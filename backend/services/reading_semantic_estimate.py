@@ -99,16 +99,17 @@ def independent_work(chunks: list[dict[str, object]], saved: dict[str, Any], rev
 def independent_estimate(reviewer: Any, count: Callable[[str], int], passages: int, targeted: int,
                          extra: int, synthesis: int, typical: int) -> tuple[int, int, int, int]:
     """Count shared framing once per group, but price the evidence for every selected primary."""
+    from backend.domains.llm_wiki.audit_corrections import MAX_CORRECTION_BATCH_SIZE
     framing = count(reviewer.instructions) + 4096
     material = 6 * typical
     capacity = max(1, (reviewer.input_budget - framing) // max(material, 1))
     size = max(1, min(getattr(reviewer, "audit_batch_size", 1), capacity))
     grouped = max(0, passages - targeted)
     batches = math.ceil(grouped / size)
-    singles = targeted + extra
-    calls = batches + singles + synthesis
+    corrections = math.ceil(targeted / min(MAX_CORRECTION_BATCH_SIZE, size))
+    calls = batches + corrections + extra + synthesis
     inputs = calls * framing + (passages + extra) * material
     # The last synthesis also reads the assessments and their source quotations.
     inputs += synthesis * (material + 128 * passages)
-    outputs = (128 if size > 1 else 768) * grouped + 768 * (singles + synthesis)
+    outputs = (128 if size > 1 else 768) * grouped + 768 * (targeted + extra + synthesis)
     return calls, inputs, outputs, 16384 * calls

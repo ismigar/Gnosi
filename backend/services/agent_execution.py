@@ -24,6 +24,7 @@ from backend.services.agent_run_middleware import report_run
 from backend.services.agent_execution_models import AgentExecutionSnapshot, AgentOperation, AgentRun, ExecutionOrigin, ExecutionScope
 from backend.services.agent_execution_scope import current_origin, current_scope, execution_scope, revalidate_scope, revalidate_scope_async
 from backend.services.agent_operation_catalog import skill_id
+from backend.services.reading_visual_message import reading_message, validate_reading_crop
 from backend.services.agent_behavior import operation_input, resource, inventory, frozen_resources
 from backend.services.agent_output_repair import OutputRepair, RepairBuilder
 from backend.services.structured_output_diagnostics import ModelOutputError, ModelOutputJSONError
@@ -436,18 +437,10 @@ async def _operation_response(application: Any, inputs: dict[str, Any], request:
                     # Responses API models return typed content blocks. Their
                     # Python representation is not the model's JSON answer.
                     text = str(message.text)
-                    if request.operation == "knowledge.process-source.phase" and request.options.get("reading_prose"):
-                        from backend.domains.llm_wiki.semantic_map_windows import ensure_complete
-                        ensure_complete(text, getattr(message, "response_metadata", {}) or {})
-                    elif request.operation == "knowledge.process-source.phase" and request.options.get("reading_review_notes"):
-                        from backend.domains.llm_wiki.semantic_map_windows import ensure_complete, MapOutputLimit
-                        from backend.domains.llm_wiki.reading_batch_recovery import IncompleteReadingBatch
-                        try:
-                            ensure_complete(text, getattr(message, "response_metadata", {}) or {})
-                        except MapOutputLimit as error:
-                            # Even valid JSON can be an incomplete review. The
-                            # reader must split unsaved work, never accept it.
-                            raise IncompleteReadingBatch() from error
+                    if request.operation == "knowledge.process-source.phase":
+                        from backend.services.reading_truncated_cache import check_completion
+                        await asyncio.to_thread(check_completion, request, text, getattr(message, "response_metadata", {}) or {},
+                                                _snapshot.get(), _run.get())
     # Keep source evidence for a format repair. Dropping these messages makes
     # the repair repeat the original read and spend its last call on a tool.
     inputs["messages"].extend(tool_history)
@@ -529,10 +522,11 @@ async def _build_output_repair(request: AgentOperation, builder: RepairBuilder |
         await require_active()
 
 
-async def execute_operation(request: AgentOperation, *, snapshot: AgentExecutionSnapshot | None = None, output_validator: Callable[[str], str] | None = None, output_repair: RepairBuilder | None = None, private_result: bool = False, draft_schema: dict[str, Any] | None = None, observe_model_output: Callable[[str, bool], None] | None = None) -> AgentRun:
+async def execute_operation(request: AgentOperation, *, snapshot: AgentExecutionSnapshot | None = None, output_validator: Callable[[str], str] | None = None, output_repair: RepairBuilder | None = None, private_result: bool = False, draft_schema: dict[str, Any] | None = None, observe_model_output: Callable[[str, bool], None] | None = None, reading_crop: bytes | None = None) -> AgentRun:
     from backend.domains.agent.team_help import OptionalTeamHelpDeclined
     from backend.services.agent_cancellation import AgentTurnCancelled, create_cancel_token, release, cancel
 
+    validate_reading_crop(request, reading_crop)
     context = await asyncio.to_thread(_operation_context, request, snapshot)
     snapshot, ai, runtime = context
     parent_id = request.parent_run_id or snapshot.parent_run_id or _run.get()
@@ -580,7 +574,9 @@ async def execute_operation(request: AgentOperation, *, snapshot: AgentExecution
             require_active)
         if reused is not None:
             return reused
-        messages: list[BaseMessage] = [HumanMessage(content=operation_input(request, provider=str(selection.get("provider") or "")))]
+        from backend.services.reading_truncated_cache import check_previous
+        await asyncio.to_thread(check_previous, request, snapshot, reading_cache_key, selection, run_id)
+        messages: list[BaseMessage] = [reading_message(request, str(selection.get("provider") or ""), reading_crop)]
         deadline = time.monotonic() + request.timeout_seconds
         text = ""
         partial_repair: OutputRepair | None = None
@@ -675,14 +671,14 @@ async def execute_operation(request: AgentOperation, *, snapshot: AgentExecution
             _run.reset(run_token)
 
 
-def run_sync(request: AgentOperation, *, snapshot: AgentExecutionSnapshot | None = None, output_validator: Callable[[str], str] | None = None, output_repair: RepairBuilder | None = None, draft_schema: dict[str, Any] | None = None, observe_model_output: Callable[[str, bool], None] | None = None) -> AgentRun:
+def run_sync(request: AgentOperation, *, snapshot: AgentExecutionSnapshot | None = None, output_validator: Callable[[str], str] | None = None, output_repair: RepairBuilder | None = None, draft_schema: dict[str, Any] | None = None, observe_model_output: Callable[[str, bool], None] | None = None, reading_crop: bytes | None = None) -> AgentRun:
     # Sync services run in worker threads. Reject accidental event-loop blocking.
     try:
         asyncio.get_running_loop()
     except RuntimeError:
         return asyncio.run(execute_operation(request, snapshot=snapshot, output_validator=output_validator,
                                            output_repair=output_repair, draft_schema=draft_schema,
-                                           observe_model_output=observe_model_output))
+                                           observe_model_output=observe_model_output, reading_crop=reading_crop))
     raise RuntimeError("Use execute_operation from asynchronous handlers")
 
 

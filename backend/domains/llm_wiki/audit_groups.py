@@ -7,6 +7,7 @@ from typing import Any, TYPE_CHECKING
 
 from backend.domains.llm_wiki.audit_checkpoint_provenance import passage_sources
 from backend.domains.llm_wiki.audit_findings import issue_texts
+from backend.domains.llm_wiki.audit_reference_context import reference_source_key, save_references
 from backend.domains.llm_wiki.chunking import record, records
 from backend.domains.llm_wiki.contextual_reading import fingerprint
 from backend.domains.llm_wiki.pdf_page_context import page_context
@@ -82,7 +83,7 @@ def _draft(note: dict[str, object], dimensions: list[dict[str, object]], sources
     return {**{k: v for k, v in value.items() if k != "quotes"}, "quote_ids": citations}
 
 
-def batch_request(worker: ContextualReader, cases: list[ReviewPassage]) -> dict[str, Any]:
+def batch_request(worker: ContextualReader, cases: list[ReviewPassage], *, source_keys: list[str | None] | None = None) -> dict[str, Any]:
     originals: list[dict[str, object]] = []
     positions: dict[str, int] = {}
     passages = {}
@@ -97,6 +98,13 @@ def batch_request(worker: ContextualReader, cases: list[ReviewPassage]) -> dict[
             if key not in positions:
                 positions[key] = len(originals) + 1
                 originals.append(source_view(source))
+                if source_keys is not None:
+                    ambiguous = segment_source_key(source) in getattr(worker, "ambiguous_pdf_segments", ())
+                    source_keys.append(None if ambiguous and source.get("origin_id") is None else reference_source_key(source))
+            elif source_keys is not None:
+                prior_index = positions[key] - 1
+                if source_keys[prior_index] != reference_source_key(source):
+                    source_keys[prior_index] = None
             numbers.append(positions[key])
         passages[f"passage_{index}"] = {
             "primary": numbers[0], "support": numbers[1:], "coverage": case.coverage,
@@ -166,7 +174,8 @@ def fill_batch(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
         return
     cases = [case for case, _ in entries]
     try:
-        payload = batch_request(worker, cases)
+        source_keys: list[str | None] = []
+        payload = batch_request(worker, cases, source_keys=source_keys)
         if not fits_review(reviewer, "source-audit-batch", worker.title, worker.language, payload):
             raise ReadingInputTooLarge("This group exceeds the reviewer's context")
     except (ReadingInputTooLarge, PassageReviewIssue):
@@ -206,6 +215,10 @@ def fill_batch(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
             engine.state["pending_audits"][case.occurrence] = {**pending_review(worker, case, reason),
                                                             "audit_findings": issue_texts(decision.get("unresolved_issues"))
                                                             if not extra_issues and decision.get("unresolved_issues") else [reason]}
+            issues = issue_texts(decision.get("unresolved_issues"))
+            if issues and not extra_issues:
+                engine.state["pending_audits"][case.occurrence]["review_references"] = save_references(
+                    case.occurrence, issues, source_keys, payload["passages"][slot], payload["quotes"])
         else:
             engine.state["independent_reviews"][case.receipt] = {"key": key, "answer": answer}
             engine.state["step"] += 1

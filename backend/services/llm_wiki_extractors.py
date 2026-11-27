@@ -233,8 +233,11 @@ def _extract_path(
     path: Path, input_order: int, *, label: str = "", source_path: Path | None = None,
 ) -> list[dict[str, object]]:
     suffix = path.suffix.lower()
+    source_metadata: dict[str, object] = {}
     if suffix in PDF_EXTENSIONS:
-        kind, segments = "pdf", _extract_pdf(path, source_path=source_path)
+        kind = "pdf"
+        segments, digest = _extract_bound_pdf(path, source_path=source_path)
+        source_metadata["_annotation_pdf_sha256"] = digest
     elif suffix in DOCX_EXTENSIONS:
         kind, segments = "docx", _extract_docx(path)
     elif suffix in EPUB_EXTENSIONS:
@@ -261,6 +264,7 @@ def _extract_path(
         _finalize_origin(
             {
                 "kind": kind,
+                **source_metadata,
                 "label": label or path.name,
                 "source_url": "",
                 "input_order": input_order,
@@ -271,10 +275,14 @@ def _extract_path(
 
 
 def _extract_pdf(path: Path, *, source_path: Path | None = None) -> list[dict[str, object]]:
-    from backend.config.data_dir import resolve_data_dir
-    from backend.domains.llm_wiki.pdf_extraction_cache import extract_cached_pdf
+    return _extract_bound_pdf(path, source_path=source_path)[0]
 
-    return extract_cached_pdf(path, resolve_data_dir() / "llm_wiki" / "pdf-extractions",
+
+def _extract_bound_pdf(path: Path, *, source_path: Path | None = None) -> tuple[list[dict[str, object]], str]:
+    from backend.config.data_dir import resolve_data_dir
+    from backend.domains.llm_wiki.pdf_extraction_cache import extract_bound_pdf
+
+    return extract_bound_pdf(path, resolve_data_dir() / "llm_wiki" / "pdf-extractions",
                               lambda: document_domain.extract_pdf(path, run_tesseract=_run_tesseract,
                                                                   temporary_root=_temporary_root, logger=logger),
                               source_path=source_path)

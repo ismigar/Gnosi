@@ -44,14 +44,14 @@ def ambiguous_pdf_segments(chunks: list[dict[str, object]]) -> set[str]:
         if c.get("kind") == "pdf":
             origins[str(c.get("origin_label", ""))].add(str(c["origin_id"]))
     duplicates = {label for label, ids in origins.items() if len(ids) > 1}
-    owners: dict[str, set[str]] = defaultdict(set)
+    owners: dict[str, set[tuple[str, str]]] = defaultdict(set)
     for c in chunks:
         label = str(c.get("origin_label", ""))
         if label in duplicates and c.get("kind") == "pdf":
             for raw in records(c.get("segments")):
                 s = {**raw, "origin_label": label}
-                owners[source_key(source_view(s))].add(segment_source_key(s))
-    return {key for keys in owners.values() if len(keys) > 1 for key in keys}
+                owners[source_key(source_view(s))].add((str(c["origin_id"]), segment_source_key(s)))
+    return {key for entries in owners.values() if len(entries) > 1 for _, key in entries}
 
 
 def identifies_legacy_primaries(chunks: list[dict[str, object]], request: dict[str, object]) -> bool:

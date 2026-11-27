@@ -71,6 +71,30 @@ def authorize(book: BookAccount, budget_id: str, *, total_usd: Decimal, addition
         db.execute("UPDATE reading_budgets SET limit_usd=? WHERE id=?", (str(total_usd), budget_id))
 
 
+def increase_ceiling(book: BookAccount, budget_id: str, *, previous: Decimal, total: Decimal) -> None:
+    """Apply an explicitly approved increase once, retaining the original baseline and all usage."""
+    from backend.services import ai_usage_ledger as ledger, reading_budget as budget
+
+    if not previous.is_finite() or not total.is_finite() or not 0 < previous < total:
+        raise ValueError("reading_budget_invalid")
+    if not book.key or budget_id not in book.history:
+        raise budget.ReadingBudgetError("reading_budget_book_mismatch")
+    with ledger.connect() as db:
+        budget.schema(db)
+        db.execute("BEGIN IMMEDIATE")
+        budget._attach_book(db, budget_id, book)
+        grant = db.execute("SELECT total_usd,additional_usd FROM reading_book_grants WHERE book_key=?",
+                           (book.key,)).fetchone()
+        if grant and Decimal(grant[0]) == total:
+            return
+        if not grant or Decimal(grant[0]) != previous:
+            raise budget.ReadingBudgetError("reading_budget_grant_mismatch")
+        supplement = Decimal(grant[1]) + (total - previous)
+        db.execute("UPDATE reading_book_grants SET total_usd=?,additional_usd=? WHERE book_key=?",
+                   (str(total), str(supplement), book.key))
+        db.execute("UPDATE reading_budgets SET limit_usd=? WHERE id=?", (str(total), budget_id))
+
+
 def main() -> None:
     """Grant a local operator-approved resume to the named, existing checkpoint."""
     import argparse
@@ -82,14 +106,20 @@ def main() -> None:
     parser.add_argument("--resource", required=True)
     parser.add_argument("--expected-job", required=True)
     parser.add_argument("--total-usd", required=True, type=Decimal)
-    parser.add_argument("--additional-usd", required=True, type=Decimal)
+    authority = parser.add_mutually_exclusive_group(required=True)
+    authority.add_argument("--additional-usd", type=Decimal)
+    authority.add_argument("--previous-total-usd", type=Decimal)
     args = parser.parse_args()
     previous = llm_wiki_storage.get_job_status(args.resource, args.source_table)
     if (previous.get("job_id") != args.expected_job or previous.get("resource_id") != args.resource
             or previous.get("source_table_id") != args.source_table or previous.get("phase") not in {"partial", "error"}):
         parser.error("The current resumable book does not match the expected checkpoint.")
     book = reading_budget.book_account(legacy_ports.path_for("VAULT"), args.source_table, args.resource)
-    authorize(book, str(previous.get("budget_id") or ""), total_usd=args.total_usd, additional_usd=args.additional_usd)
+    budget_id = str(previous.get("budget_id") or "")
+    if args.previous_total_usd is not None:
+        increase_ceiling(book, budget_id, previous=args.previous_total_usd, total=args.total_usd)
+    else:
+        authorize(book, budget_id, total_usd=args.total_usd, additional_usd=args.additional_usd)
 
 
 if __name__ == "__main__":
