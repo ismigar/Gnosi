@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from backend.utils.metadata_io import MetadataUnavailable, read_metadata_text
 
+import contextvars
 import hashlib
 import json
 import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from pathlib import Path
 from typing import Optional
@@ -78,18 +80,21 @@ def _read_page_state(path: Path) -> dict[str, object]:
     try:
         stat = path.stat()
     except OSError:
-        _PAGE_STATE_CACHE.pop(str(path), None)
+        with _LOCK:
+            _PAGE_STATE_CACHE.pop(str(path), None)
         return {}
     cache_key = str(path)
-    cached = _PAGE_STATE_CACHE.get(cache_key)
     signature = (stat.st_mtime_ns, stat.st_size)
+    with _LOCK:
+        cached = _PAGE_STATE_CACHE.get(cache_key)
     if cached and cached[:2] == signature:
         return deepcopy(cached[2])
     payload = _read_json(path)
     raw_state = payload.get("metadata") if isinstance(payload, dict) else None
     state: dict[str, object] = raw_state if isinstance(raw_state, dict) else {}
     clean_state = {str(key): deepcopy(value) for key, value in state.items()}
-    _PAGE_STATE_CACHE[cache_key] = (*signature, clean_state)
+    with _LOCK:
+        _PAGE_STATE_CACHE[cache_key] = (*signature, clean_state)
     return deepcopy(clean_state)
 
 
@@ -134,6 +139,18 @@ def page_metadata(page: object) -> PageMetadata:
         raw, "id"
     )
     return merge_page_metadata(raw, str(page_id or ""))
+
+
+def page_metadata_batch(pages: list[object]) -> list[PageMetadata]:
+    """Load page metadata concurrently while preserving caller contextvars."""
+    if len(pages) <= 4:
+        return [page_metadata(page) for page in pages]
+    with ThreadPoolExecutor(max_workers=min(16, len(pages))) as pool:
+        futures = [
+            pool.submit(contextvars.copy_context().run, page_metadata, page)
+            for page in pages
+        ]
+        return [future.result() for future in futures]
 
 
 def prepare_managed_markdown(metadata: PageMetadata) -> PageMetadata:
