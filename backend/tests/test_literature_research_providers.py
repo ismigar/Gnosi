@@ -2,6 +2,7 @@
 
 import asyncio
 
+import httpx
 import pytest
 
 from backend.domains.literature import search
@@ -14,6 +15,35 @@ ORIGIN = "a" * 40
 NEIGHBOR = "b" * 40
 PRIOR = "c" * 40
 DERIVATIVE = "d" * 40
+
+
+def test_openalex_partial_citations_keep_audit_and_seed_retractions(monkeypatch, tmp_path):
+    async def get(url, *, params):
+        request = httpx.Request("GET", url, params=params)
+        academic_connectors._record_request(httpx.Response(200, request=request))
+        if url.endswith("/works"):
+            return {"results": [
+                {"id": "https://openalex.org/W200", "display_name": "Retracted neighbor", "is_retracted": True},
+                None,  # An invalid row after valid evidence.
+            ]}, url, {}
+        return {"id": "https://openalex.org/W100", "is_retracted": True}, url, {}
+
+    monkeypatch.setattr(search, "_credential_value", lambda _: "fixture-secret")
+    monkeypatch.setattr(academic_connectors, "safe_get_json", get)
+    seed = canonical_work("openalex", "W100", title="Seed", identifiers={"provider": {"openalex": "W100"}})
+
+    result = asyncio.run(search.discover_citation_neighbors(
+        tmp_path, [seed], direction="forward", allowed_sources={"openalex"},
+        retain_seed_matches=True, allow_partial=True,
+    ))
+
+    assert result["partial"] is True
+    assert {work["title"] for work in result["works"]} == {"Seed", "Retracted neighbor"}
+    assert all(work["is_retracted"] for work in result["works"])
+    assert next(work["id"] for work in result["works"] if work["title"] == "Seed") == seed["id"]
+    requests = result["exact_queries"]["openalex"]["requests"]
+    assert len(requests) == 2
+    assert all("fixture-secret" not in request["url"] for request in requests)
 
 
 def test_consensus_search_preserves_study_metadata_and_filters(monkeypatch):

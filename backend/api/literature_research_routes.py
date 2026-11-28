@@ -47,6 +47,7 @@ def register_research_routes(router: APIRouter) -> None:
             review_id, "deep_review",
             {
                 "strategy": {"queries": report["queries"], "search_ids": report["search_ids"]},
+                "exact_queries": report["citation_queries"],
                 "counts": {"analyzed": len(report["works"]), "partial": report["partial"]},
                 "ai_audit": report["analysis"]["audit"],
                 "notes": json.dumps(report, ensure_ascii=False),

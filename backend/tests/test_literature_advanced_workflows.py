@@ -51,23 +51,42 @@ def test_model_can_extract_a_custom_column_only_from_a_pinned_quotation():
     assert cells[0]["source_kind"] == "open_text"
 
 
-def test_deep_report_merges_searches_and_excludes_retractions_before_analysis(monkeypatch):
+@pytest.mark.parametrize("graph", ["excluded", "available", "failed", "seed-retracted"])
+def test_deep_report_merges_searches_and_excludes_retractions_before_analysis(monkeypatch, graph):
     good = canonical_work("crossref", "good", title="Included", abstract="An abstract.")
     old = canonical_work("crossref", "old", title="Retracted", abstract="Old abstract.", identifiers={"doi": "10.1234/old"})
     retracted = {**old, "is_retracted": True}
+    neighbor = canonical_work("openalex", "related", title="Related", abstract="A related abstract.")
     captured = []
+    expansions = []
+
     def operation(operation, payload):
         if operation == "query_strategy":
             return {"result": {"boolean_query": "question AND population"}}
         if operation == "rerank":
-            assert [work["id"] for work in payload["works"]] == [good["id"]]
-            return {"result": {"ranking": [{"id": good["id"]}]}}
+            ids = [work["id"] for work in payload["works"]]
+            assert ids in ([good["id"]], [good["id"], neighbor["id"]], [neighbor["id"]])
+            return {"result": {"ranking": [{"id": identifier} for identifier in ids]}}
         captured.append(payload)
         return {"result": {"claims": []}, "audit": {}}
 
+    async def discover(vault, seeds, *, limit_per_seed, allowed_sources, retain_seed_matches, allow_partial):
+        expansions.append(seeds)
+        assert allowed_sources == {"openalex"}
+        assert limit_per_seed == 5
+        assert retain_seed_matches and allow_partial
+        if graph == "failed":
+            raise HTTPException(502, "temporarily unavailable")
+        related = [neighbor, old]
+        if graph == "seed-retracted":
+            related.append({**good, "is_retracted": True})
+        return {"works": related, "exact_queries": {"openalex": {"original_query": "citations"}}, "partial": False}
+
     monkeypatch.setattr(deep_review.literature_service, "catalog", lambda *_: [
-        {"id": "crossref", "available": True, "automated": True}
+        {"id": source, "available": True, "automated": True, "enabled": True}
+        for source in ("crossref", "openalex", "semantic-scholar")
     ])
+    monkeypatch.setattr(deep_review.literature_service, "discover_citation_neighbors", discover)
     monkeypatch.setattr(deep_review.literature_ai_service, "run_operation", operation)
     monkeypatch.setattr(deep_review.literature_service, "start_search", lambda vault, **kwargs: {"id": kwargs["query"]})
     monkeypatch.setattr(deep_review, "_read_search", lambda vault, search_id, **kwargs: {
@@ -76,10 +95,17 @@ def test_deep_report_merges_searches_and_excludes_retractions_before_analysis(mo
         "results": [good, old] if search_id == "question" else [retracted],
     })
     report = asyncio.run(deep_review.build_report(
-        {"question": "question", "criteria": {}}, ["crossref"], {},
+        {"question": "question", "criteria": {}},
+        ["crossref"] if graph == "excluded" else ["crossref", "openalex"], {},
         SimpleNamespace(vault_path="test", user_id="author"),
     ))
-    assert [work["id"] for work in report["works"]] == [good["id"]]
+    expected = [good["id"], neighbor["id"]] if graph == "available" else [good["id"]]
+    if graph == "seed-retracted":
+        expected = [neighbor["id"]]
+    assert [work["id"] for work in report["works"]] == expected
+    assert bool(expansions) is (graph != "excluded")
+    assert bool(report["citation_queries"]) is (graph in {"available", "seed-retracted"})
+    assert report["partial"] is (graph == "failed")
     assert captured and len(report["search_ids"]) == 2
 
 

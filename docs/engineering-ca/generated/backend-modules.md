@@ -11,12 +11,12 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | Grup | Mòduls | Línies |
 | --- | ---: | ---: |
 | `agent` | 54 | 9652 |
-| `api` | 41 | 13814 |
+| `api` | 41 | 13824 |
 | `app` | 8 | 830 |
 | `application root` | 2 | 68 |
 | `config` | 14 | 1454 |
 | `data` | 2 | 221 |
-| `domains` | 663 | 130262 |
+| `domains` | 663 | 130351 |
 | `mcp` | 3 | 429 |
 | `migrations` | 41 | 2464 |
 | `models` | 14 | 1325 |
@@ -24,11 +24,11 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | `scheduler` | 9 | 1522 |
 | `scripts` | 2 | 69 |
 | `security` | 6 | 948 |
-| `services` | 295 | 58469 |
+| `services` | 295 | 58478 |
 | `sync` | 1 | 1 |
 | `utils` | 8 | 1318 |
 
-Total: **1179 modules** and **225041 source lines**.
+Total: **1179 modules** and **225149 source lines**.
 
 ## agent
 
@@ -111,8 +111,8 @@ Total: **1179 modules** and **225041 source lines**.
 | [`backend/api/handwriting_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/api/handwriting_routes.py) | 149 | 4 | 4 | 4 | 3 | LOCAL handwriting recognition endpoint (ink → text) using TrOCR. |
 | [`backend/api/identity_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/api/identity_routes.py) | 81 | 0 | 4 | 2 | 1 | No module docstring |
 | [`backend/api/integrations_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/api/integrations_routes.py) | 566 | 0 | 17 | 12 | 16 | No module docstring |
-| [`backend/api/literature_research_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/api/literature_research_routes.py) | 110 | 0 | 1 | 0 | 0 | Evidence extraction and expanded bibliographic workflows. |
-| [`backend/api/literature_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/api/literature_routes.py) | 789 | 0 | 35 | 15 | 0 | HTTP contracts for academic search and systematic literature review. |
+| [`backend/api/literature_research_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/api/literature_research_routes.py) | 111 | 0 | 1 | 0 | 0 | Evidence extraction and expanded bibliographic workflows. |
+| [`backend/api/literature_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/api/literature_routes.py) | 798 | 1 | 35 | 15 | 0 | HTTP contracts for academic search and systematic literature review. |
 | [`backend/api/mail_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/api/mail_routes.py) | 309 | 0 | 7 | 7 | 6 | Compatibility facade and composition boundary for the mail domain. |
 | [`backend/api/meeting_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/api/meeting_routes.py) | 100 | 2 | 4 | 2 | 3 | Endpoints for the AI meeting notetaker. |
 | [`backend/api/microsoft_auth_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/api/microsoft_auth_routes.py) | 336 | 3 | 6 | 3 | 0 | Microsoft OAuth2 authentication routes. |
@@ -362,28 +362,28 @@ Total: **1179 modules** and **225041 source lines**.
 | [`backend/domains/integrations/__init__.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/integrations/__init__.py) | 2 | 0 | 0 | 0 | 0 | Provider-neutral integration domain contracts. |
 | [`backend/domains/integrations/contracts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/integrations/contracts.py) | 71 | 9 | 0 | 0 | 3 | Public contracts for masked, provider-neutral integration settings. |
 | [`backend/domains/literature/__init__.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/__init__.py) | 49 | 0 | 0 | 0 | 0 | Canonical academic literature domain. |
-| [`backend/domains/literature/citation_map.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/citation_map.py) | 118 | 0 | 3 | 1 | 0 | Summarize a bounded set of observed citation relations. |
+| [`backend/domains/literature/citation_map.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/citation_map.py) | 126 | 0 | 3 | 1 | 0 | Summarize a bounded set of observed citation relations. |
 | [`backend/domains/literature/connectors/__init__.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/connectors/__init__.py) | 1 | 0 | 0 | 0 | 0 | Typed academic connector adapters and orchestration. |
 | [`backend/domains/literature/connectors/commercial.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/connectors/commercial.py) | 322 | 0 | 4 | 4 | 0 | Credentialed commercial academic provider adapters. |
 | [`backend/domains/literature/connectors/crossref.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/connectors/crossref.py) | 230 | 0 | 4 | 3 | 1 | Crossref and DataCite provider adapters. |
 | [`backend/domains/literature/connectors/dispatcher.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/connectors/dispatcher.py) | 134 | 0 | 3 | 2 | 3 | Connector dispatch, enrichment, and worker bridging. |
 | [`backend/domains/literature/connectors/generic.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/connectors/generic.py) | 207 | 1 | 8 | 2 | 1 | Declarative custom JSON repository adapter. |
-| [`backend/domains/literature/connectors/graphs.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/connectors/graphs.py) | 294 | 0 | 9 | 4 | 2 | OpenAlex and Semantic Scholar graph adapters. |
+| [`backend/domains/literature/connectors/graphs.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/connectors/graphs.py) | 312 | 0 | 10 | 4 | 2 | OpenAlex and Semantic Scholar graph adapters. |
 | [`backend/domains/literature/connectors/normalization.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/connectors/normalization.py) | 216 | 0 | 9 | 0 | 3 | Canonical normalization shared by academic provider adapters. |
 | [`backend/domains/literature/connectors/public.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/connectors/public.py) | 603 | 0 | 8 | 8 | 0 | Public and open academic repository adapters. |
-| [`backend/domains/literature/connectors/research_providers.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/connectors/research_providers.py) | 307 | 0 | 7 | 4 | 2 | Adapters for the official Consensus and Connected Papers APIs. |
+| [`backend/domains/literature/connectors/research_providers.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/connectors/research_providers.py) | 311 | 0 | 7 | 4 | 2 | Adapters for the official Consensus and Connected Papers APIs. |
 | [`backend/domains/literature/connectors/runtime.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/connectors/runtime.py) | 99 | 6 | 2 | 0 | 2 | Typed late-bound compatibility seam for academic connector adapters. |
 | [`backend/domains/literature/connectors/transport.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/connectors/transport.py) | 282 | 1 | 11 | 4 | 7 | Bounded transport, SSRF protection, and request auditing. |
 | [`backend/domains/literature/connectors/xml.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/connectors/xml.py) | 215 | 0 | 6 | 2 | 3 | XML, arXiv, and OAI-PMH provider adapters. |
-| [`backend/domains/literature/deep_review.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/deep_review.py) | 103 | 0 | 1 | 1 | 1 | Bounded academic search and synthesis over persisted search results. |
+| [`backend/domains/literature/deep_review.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/deep_review.py) | 127 | 0 | 1 | 1 | 1 | Bounded academic search and synthesis over persisted search results. |
 | [`backend/domains/literature/evidence.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/evidence.py) | 40 | 0 | 3 | 0 | 1 | Resolve study evidence against a candidate or a pinned notebook revision. |
-| [`backend/domains/literature/open_full_text.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/open_full_text.py) | 108 | 0 | 5 | 1 | 0 | Read licensed article bodies from Europe PMC's open-access REST endpoint. |
+| [`backend/domains/literature/open_full_text.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/open_full_text.py) | 111 | 0 | 5 | 1 | 0 | Read licensed article bodies from Europe PMC's open-access REST endpoint. |
 | [`backend/domains/literature/recommendations.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/recommendations.py) | 58 | 0 | 1 | 1 | 0 | Recommend scholarly works related to public identifiers in a saved notebook. |
 | [`backend/domains/literature/repositories.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/repositories.py) | 759 | 0 | 14 | 1 | 4 | Academic repository catalog and configuration. |
-| [`backend/domains/literature/review_evidence.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/review_evidence.py) | 121 | 0 | 4 | 3 | 0 | Manage immutable source references and custom evidence fields in reviews. |
+| [`backend/domains/literature/review_evidence.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/review_evidence.py) | 125 | 0 | 4 | 3 | 0 | Manage immutable source references and custom evidence fields in reviews. |
 | [`backend/domains/literature/review_logic.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/review_logic.py) | 311 | 0 | 10 | 0 | 4 | Pure systematic-review workflow, PRISMA, and export logic. |
 | [`backend/domains/literature/schemas.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/schemas.py) | 738 | 75 | 0 | 0 | 2 | Typed HTTP response contracts for literature workflows. |
-| [`backend/domains/literature/search.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/search.py) | 700 | 0 | 18 | 3 | 4 | Federated and indexed academic search orchestration. |
+| [`backend/domains/literature/search.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/search.py) | 725 | 0 | 18 | 3 | 4 | Federated and indexed academic search orchestration. |
 | [`backend/domains/literature/state.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/state.py) | 33 | 0 | 0 | 0 | 0 | Shared mutable state for federated literature workflows. |
 | [`backend/domains/literature/storage.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/storage.py) | 71 | 0 | 8 | 0 | 0 | Vault-native files and local SQLite storage for literature workflows. |
 | [`backend/domains/literature/study_metadata.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/study_metadata.py) | 119 | 0 | 9 | 0 | 2 | Provider-reported scholarly metadata and matching for literature searches. |
@@ -672,7 +672,7 @@ Total: **1179 modules** and **225041 source lines**.
 | [`backend/domains/vault/citations/state.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/citations/state.py) | 32 | 2 | 0 | 0 | 0 | Single owner for the per-vault citation-key index. |
 | [`backend/domains/vault/citations/title_regex.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/citations/title_regex.py) | 22 | 0 | 1 | 0 | 1 | Typed regex adapter retaining native errors for historical raw titles. |
 | [`backend/domains/vault/citations/web_capture.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/citations/web_capture.py) | 119 | 1 | 3 | 1 | 2 | Read-only Zotero translation-server web capture orchestration. |
-| [`backend/domains/vault/citations/zotero_rdf.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/citations/zotero_rdf.py) | 201 | 0 | 10 | 0 | 0 | Read metadata and collection membership from an offline Zotero RDF export. |
+| [`backend/domains/vault/citations/zotero_rdf.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/citations/zotero_rdf.py) | 204 | 0 | 10 | 0 | 0 | Read metadata and collection membership from an offline Zotero RDF export. |
 | [`backend/domains/vault/comments/__init__.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/comments/__init__.py) | 15 | 0 | 0 | 0 | 0 | Vault page and inline comment domain. |
 | [`backend/domains/vault/comments/api.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/comments/api.py) | 301 | 1 | 2 | 0 | 0 | HTTP registration for page and inline comments. |
 | [`backend/domains/vault/comments/composition.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/comments/composition.py) | 66 | 0 | 5 | 0 | 0 | Checked comment composition invoked at the historical registration point. |
@@ -1130,9 +1130,9 @@ Total: **1179 modules** and **225041 source lines**.
 | [`backend/services/json_contracts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/json_contracts.py) | 38 | 0 | 1 | 0 | 0 | JSON contract validation independent of optional format-checking packages. |
 | [`backend/services/library_paths.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/library_paths.py) | 29 | 0 | 2 | 0 | 2 | SINGLE resolution of the attachments folder: ALWAYS `<vault>/Library`. |
 | [`backend/services/literature_ai_contracts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/literature_ai_contracts.py) | 77 | 0 | 2 | 0 | 1 | Output contracts supplied to the governed literature executor. |
-| [`backend/services/literature_ai_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/literature_ai_service.py) | 222 | 0 | 11 | 0 | 2 | Explicit, audited AI assistance for literature workflows. |
+| [`backend/services/literature_ai_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/literature_ai_service.py) | 224 | 0 | 11 | 0 | 2 | Explicit, audited AI assistance for literature workflows. |
 | [`backend/services/literature_import_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/literature_import_service.py) | 295 | 0 | 8 | 1 | 6 | Atomic AcademicWork import into the designated Resources table. |
-| [`backend/services/literature_models.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/literature_models.py) | 531 | 0 | 23 | 0 | 10 | Canonical academic-work normalization and deterministic deduplication. |
+| [`backend/services/literature_models.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/literature_models.py) | 536 | 0 | 23 | 0 | 10 | Canonical academic-work normalization and deterministic deduplication. |
 | [`backend/services/literature_review_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/literature_review_service.py) | 800 | 0 | 24 | 10 | 3 | Vault-native systematic-review records, blind decisions, and exports. |
 | [`backend/services/literature_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/literature_service.py) | 144 | 0 | 0 | 0 | 0 | Compatibility facade for the canonical literature domain. |
 | [`backend/services/llm_wiki.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki.py) | 799 | 1 | 27 | 0 | 13 | Incremental Zettelkasten ingestion for Gnosi's built-in LLM Wiki. |
@@ -1230,7 +1230,7 @@ Total: **1179 modules** and **225041 source lines**.
 | [`backend/services/public_workflow_scope.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/public_workflow_scope.py) | 109 | 0 | 5 | 0 | 3 | Resolve public workflows against their stored owner and vault, never headers. |
 | [`backend/services/reader_analysis.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reader_analysis.py) | 125 | 0 | 0 | 0 | 0 | Compatibility facade for the canonical Reader analysis domain. |
 | [`backend/services/reading_budget.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_budget.py) | 269 | 3 | 18 | 0 | 3 | Durable per-book reservations: a retry or resumed worker cannot reset spending. |
-| [`backend/services/reading_budget_grant.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_budget_grant.py) | 153 | 1 | 5 | 0 | 3 | Local, non-renewing authority to resume one book within two spending ceilings. |
+| [`backend/services/reading_budget_grant.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_budget_grant.py) | 155 | 1 | 5 | 0 | 3 | Local, non-renewing authority to resume one book within two spending ceilings. |
 | [`backend/services/reading_cache_transport.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_cache_transport.py) | 89 | 2 | 3 | 0 | 3 | Keep variable reading schemas after the reusable native Responses prefix. |
 | [`backend/services/reading_estimate.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_estimate.py) | 205 | 0 | 4 | 0 | 0 | Read-only source preflight; includes repeated context, output and repair allowance. |
 | [`backend/services/reading_performance.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_performance.py) | 79 | 0 | 5 | 0 | 1 | Lossless shared-prefix caching for direct Sol source-reading operations. |

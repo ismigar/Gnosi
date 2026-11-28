@@ -610,6 +610,9 @@ async def discover_citation_neighbors(
     limit_per_seed: int = 25,
     include_map: bool = False,
     provider: str | None = None,
+    allowed_sources: set[str] | None = None,
+    retain_seed_matches: bool = False,
+    allow_partial: bool = False,
 ) -> dict[str, Any]:
     """Retrieve deterministic backward or forward citation links from an authorized API."""
     selected = [seed for seed in seeds if isinstance(seed, dict)][:20]
@@ -626,8 +629,14 @@ async def discover_citation_neighbors(
         raise HTTPException(
             status_code=400, detail="Connected Papers requires one origin and a citation map."
         )
-    semantic_key = _credential_value("semantic_scholar_api_key")
-    openalex_key = "" if connected_papers else _credential_value("openalex_api_key")
+    semantic_key = (
+        _credential_value("semantic_scholar_api_key")
+        if allowed_sources is None or "semantic-scholar" in allowed_sources else ""
+    )
+    openalex_key = (
+        _credential_value("openalex_api_key")
+        if not connected_papers and (allowed_sources is None or "openalex" in allowed_sources) else ""
+    )
     connected_key = _credential_value("connected_papers_api_key") if connected_papers else ""
     if connected_papers and not connected_key:
         raise HTTPException(
@@ -642,7 +651,9 @@ async def discover_citation_neighbors(
     key = semantic_key or openalex_key
     directions = [direction] if direction != "both" else ["backward", "forward"]
     raw: list[dict[str, Any]] = []
+    observed_retractions: list[dict[str, Any]] = []
     bibliography = None
+    partial = False
     audit_token, requests = academic_connectors.begin_request_audit()
     try:
         discover = (
@@ -662,20 +673,34 @@ async def discover_citation_neighbors(
             directions = ["backward", "forward"]
             raw, bibliography = await fetch_map(selected[:5], discover, key, min(25, limit_per_seed))
         else:
-            for selected_direction in directions:
-                raw.extend(await discover(selected, selected_direction, limit_per_seed, key))
+            async with asyncio.timeout(30 if allow_partial else None):
+                for selected_direction in directions:
+                    if retain_seed_matches and provider == "openalex":
+                        raw.extend(await academic_connectors.openalex_neighbors(
+                            selected, selected_direction, limit_per_seed, key, observed_retractions=observed_retractions,
+                        ))
+                    else:
+                        raw.extend(await discover(selected, selected_direction, limit_per_seed, key))
     except academic_connectors.ConnectorError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        if not allow_partial:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        partial = True
+    except (AttributeError, TypeError, ValueError, TimeoutError):
+        if not allow_partial:
+            raise
+        partial = True
     finally:
         academic_connectors.end_request_audit(audit_token)
     seed_keys = {deterministic_key(seed) for seed in selected if deterministic_key(seed)}
     deduplicated = [
-        work for work in deduplicate_works(raw) if deterministic_key(work) not in seed_keys
+        work for work in deduplicate_works([*raw, *observed_retractions])
+        if retain_seed_matches or deterministic_key(work) not in seed_keys
     ]
     possible_pairs = sum(len(work.get("possible_duplicates") or []) for work in deduplicated) // 2
     return {
         "provider": provider,
         "direction": "both" if include_map else direction,
+        **({"partial": partial} if allow_partial else {}),
         **({"bibliography": bibliography} if bibliography is not None else {}),
         "works": deduplicated,
         "counts": {

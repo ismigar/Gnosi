@@ -21,11 +21,15 @@ async def build_report(
 ) -> dict[str, Any]:
     """Plan focused academic queries, run them, and ground the report in retrieved sources."""
     eligible = {
-        item["id"] for item in literature_service.catalog(context.vault_path)
+        item["id"]: item for item in literature_service.catalog(context.vault_path)
         if item.get("available") and item.get("automated")
     }
-    if source_ids and not set(source_ids) <= eligible:
+    if source_ids and not set(source_ids) <= eligible.keys():
         raise HTTPException(422, "A selected academic source is unavailable.")
+    selected_sources = set(source_ids) or {
+        identifier for identifier, item in eligible.items() if item.get("enabled")
+    }
+    graph_sources = selected_sources & {"openalex", "semantic-scholar"}
     question = review["question"]
     plan = await asyncio.to_thread(
         literature_ai_service.run_operation,
@@ -56,21 +60,40 @@ async def build_report(
 
     searches = await asyncio.gather(*(lookup(query) for query in queries), return_exceptions=True)
     completed = [job for job in searches if isinstance(job, dict)]
-    merged = deduplicate_works([
-        work for job in completed for work in job.get("results", [])
-    ])
-    works = [
-        work for work in filter_works(merged, filters)
-        if not is_retracted(work) and work.get("abstract")
-    ]
-    if not works:
-        raise HTTPException(422, "The selected sources returned no studies with an available abstract.")
-    ranking = await asyncio.to_thread(
-        literature_ai_service.run_operation,
-        "rerank", {"mode": "local", "query": question, "works": works},
-    )
-    by_id = {item["id"]: item for item in works}
-    selected = [by_id[item["id"]] for item in ranking["result"]["ranking"] if item["id"] in by_id][:30]
+    search_works = [work for job in completed for work in job.get("results", [])]
+
+    async def select_works(raw: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        retracted_ids = {work["id"] for work in raw if is_retracted(work)}
+        works = [
+            work for work in filter_works(deduplicate_works(raw), filters)
+            if work["id"] not in retracted_ids and not is_retracted(work) and work.get("abstract")
+        ]
+        if not works:
+            raise HTTPException(422, "The selected sources returned no studies with an available abstract.")
+        ranking = await asyncio.to_thread(
+            literature_ai_service.run_operation,
+            "rerank", {"mode": "local", "query": question, "works": works},
+        )
+        by_id = {item["id"]: item for item in works}
+        return [by_id[item["id"]] for item in ranking["result"]["ranking"] if item["id"] in by_id][:30]
+
+    selected = await select_works(search_works)
+    citation_queries: dict[str, Any] = {}
+    citation_partial = False
+    if graph_sources:
+        try:
+            neighbors = await literature_service.discover_citation_neighbors(
+                context.vault_path, selected[:3], limit_per_seed=5, allowed_sources=graph_sources,
+                retain_seed_matches=True, allow_partial=True,
+            )
+        except HTTPException:
+            citation_partial = True
+        else:
+            citation_partial = neighbors["partial"]
+            citation_queries = neighbors["exact_queries"]
+            if neighbors["works"]:
+                selected = await select_works(search_works + neighbors["works"])
+
     async def open_article(work: dict[str, Any]) -> tuple[str, dict[str, Any] | None]:
         try:
             return work["id"], await open_full_text.retrieve(work)
@@ -97,7 +120,8 @@ async def build_report(
         "full_texts": full_texts,
         "search_ids": [job["id"] for job in completed],
         "queries": queries,
-        "partial": len(completed) != len(queries) or any(
+        "citation_queries": citation_queries,
+        "partial": citation_partial or len(completed) != len(queries) or any(
             job["state"] != "completed" or job.get("errors") for job in completed
         ),
     }
