@@ -3461,7 +3461,14 @@
       },
       "out_of_scope_label": "Out of scope (what it does not do)",
       "out_of_scope_desc": "Define boundaries and requests this bot must refuse or defer.",
-      "out_of_scope_placeholder": "e.g., Do not send emails without review, do not modify invoices, do not give legal advice…"
+      "out_of_scope_placeholder": "e.g., Do not send emails without review, do not modify invoices, do not give legal advice…",
+      "model_tier_label": "Model tier (optional)",
+      "model_tier_desc": "By default this profile uses its fixed model. Choosing a tier follows the global model tier table.",
+      "model_tier_pinned": "Fixed profile model (no tier)",
+      "model_tier_minimal": "Minimal (fast & economical)",
+      "model_tier_standard": "Standard (balanced)",
+      "model_tier_advanced": "Advanced (highest capability)",
+      "model_tier_fallback_label": "Automatically fall back to the next tier model on transient or quota errors"
     },
     "footer": {
       "close": "Close",

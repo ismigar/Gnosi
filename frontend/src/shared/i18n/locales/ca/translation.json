@@ -3481,7 +3481,14 @@
       },
       "out_of_scope_label": "Fora d’abast (què no fa)",
       "out_of_scope_desc": "Defineix els límits i les peticions que aquest bot ha de rebutjar o derivar.",
-      "out_of_scope_placeholder": "Ex.: No enviïs correus sense revisió, no modifiquis factures, no responguis sobre temes legals…"
+      "out_of_scope_placeholder": "Ex.: No enviïs correus sense revisió, no modifiquis factures, no responguis sobre temes legals…",
+      "model_tier_label": "Nivell de model (opcional)",
+      "model_tier_desc": "Per defecte s’usa el model fix del perfil. Si tries un nivell, aquest perfil segueix la taula global de nivells.",
+      "model_tier_pinned": "Model fix del perfil (sense nivell)",
+      "model_tier_minimal": "Mínim (ràpid i econòmic)",
+      "model_tier_standard": "Estàndard (equilibrat)",
+      "model_tier_advanced": "Avançat (màxima capacitat)",
+      "model_tier_fallback_label": "Salt automàtic al següent model del nivell en cas d’error temporal o quota"
     },
     "footer": {
       "close": "Tancar",

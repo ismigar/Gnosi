@@ -1589,7 +1589,14 @@
       },
       "out_of_scope_label": "Hors périmètre (ce qu’il ne fait pas)",
       "out_of_scope_desc": "Définissez les limites et les demandes que ce bot doit refuser ou rediriger.",
-      "out_of_scope_placeholder": "Ex. : Ne pas envoyer d’e-mails sans relecture, ne pas modifier les factures, ne pas donner d’avis juridique…"
+      "out_of_scope_placeholder": "Ex. : Ne pas envoyer d’e-mails sans relecture, ne pas modifier les factures, ne pas donner d’avis juridique…",
+      "model_tier_label": "Niveau de modèle (facultatif)",
+      "model_tier_desc": "Par défaut, ce profil utilise son modèle fixe. Choisir un niveau suit la table globale des niveaux.",
+      "model_tier_pinned": "Modèle fixe du profil (sans niveau)",
+      "model_tier_minimal": "Minimal (rapide et économique)",
+      "model_tier_standard": "Standard (équilibré)",
+      "model_tier_advanced": "Avancé (capacité maximale)",
+      "model_tier_fallback_label": "Basculer automatiquement vers le modèle suivant du niveau en cas d’erreur temporaire ou de quota"
     },
     "footer": {
       "close": "Fermer",
