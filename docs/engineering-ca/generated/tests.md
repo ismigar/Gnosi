@@ -12,7 +12,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | --- | ---: | ---: |
 | Playwright | 40 | 130 |
 | Vitest | 792 | 3665 |
-| pytest | 876 | 6774 |
+| pytest | 876 | 6775 |
 
 ## Fitxers
 
@@ -1147,7 +1147,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | pytest | [`backend/tests/test_literature_ai_contracts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_ai_contracts.py) | 4 | Python AST |
 | pytest | [`backend/tests/test_literature_ai_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_ai_service.py) | 3 | Python AST |
 | pytest | [`backend/tests/test_literature_citation_map.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_citation_map.py) | 2 | Python AST |
-| pytest | [`backend/tests/test_literature_evidence.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_evidence.py) | 3 | Python AST |
+| pytest | [`backend/tests/test_literature_evidence.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_evidence.py) | 4 | Python AST |
 | pytest | [`backend/tests/test_literature_import_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_import_service.py) | 2 | Python AST |
 | pytest | [`backend/tests/test_literature_live_smoke.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_live_smoke.py) | 2 | Python AST |
 | pytest | [`backend/tests/test_literature_models.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_models.py) | 9 | Python AST |

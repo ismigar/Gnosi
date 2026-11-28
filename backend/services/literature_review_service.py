@@ -121,18 +121,17 @@ _decode = review_logic.decode
 
 async def ensure_tables() -> dict[str, str]:
     """Create all four managed tables idempotently in the Principal vault."""
-    from backend.api.vault_routes import create_table, load_registry
+    from backend.api.vault_routes import create_table_from_registry, load_registry
 
     primary = get_primary_vault_path()
     token = active_vault_path.set(primary) if primary else None
     try:
         load_registry_typed = cast(Callable[[], dict[str, Any]], load_registry)
-        create_table_typed = cast(Callable[[dict[str, Any]], Any], create_table)
         existing = {table.get("id") for table in load_registry_typed().get("tables", [])}
         for spec in TABLE_SPECS:
             if spec["id"] in existing:
                 continue
-            await create_table_typed(
+            await create_table_from_registry(
                 {
                     "id": spec["id"],
                     "name": spec["name"],
