@@ -17,7 +17,9 @@ router = APIRouter(prefix="/api/agent/runs", tags=["Agent runs"], dependencies=[
 ])
 
 from backend.domains.agent.routes.task_evaluations import router as task_evaluation_router
+from backend.domains.agent.routes.workflow_chains import router as workflow_chains_router
 router.include_router(task_evaluation_router)
+router.include_router(workflow_chains_router)
 
 
 class TraceRetention(BaseModel):
@@ -140,6 +142,7 @@ class OperationBindingResponse(BaseModel):
 
 class BehaviorPreviewResponse(BaseModel):
     instructions: str
+    out_of_scope: str = ""
     context: str
     sources: list[dict[str, Any]]
     system: str
@@ -165,6 +168,7 @@ def preview(payload: BehaviorPreviewRequest) -> dict[str, Any]:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return {
         "instructions": str(payload.profile.get("persona") or ""),
+        "out_of_scope": str(payload.profile.get("out_of_scope") or ""),
         "context": str(payload.profile.get("context") or ""),
         "sources": payload.profile.get("context_refs") or [],
         "system": resource("system/data-boundary.md"),

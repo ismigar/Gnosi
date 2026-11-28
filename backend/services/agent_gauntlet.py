@@ -29,7 +29,7 @@ def public_summary(work: dict[str, Any]) -> dict[str, Any]:
 def _fresh_snapshot(source: AgentExecutionSnapshot, phase: str, root_id: str) -> AgentExecutionSnapshot:
     """Keep frozen authority and methodology, discard personal/context history."""
     profile = copy.deepcopy(source.profile)
-    profile.update(persona="", context="", _execution_detailed_persona="", _execution_reviewed_memory=[], team={"enabled": False})
+    profile.update(persona="", out_of_scope="", context="", _execution_detailed_persona="", _execution_reviewed_memory=[], team={"enabled": False})
     if phase == "review":
         from backend.services.agent_model_tiers import apply_gauntlet_reviewer_tier
         apply_gauntlet_reviewer_tier(profile)

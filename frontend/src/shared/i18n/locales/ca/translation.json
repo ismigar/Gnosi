@@ -3485,7 +3485,10 @@
       "model_tier_minimal": "Mínim (ràpid i econòmic)",
       "model_tier_standard": "Estàndard (equilibrat)",
       "model_tier_advanced": "Avançat (màxima capacitat)",
-      "model_tier_fallback_label": "Salt automàtic al següent model del nivell en cas d’error temporal o quota"
+      "model_tier_fallback_label": "Salt automàtic al següent model del nivell en cas d’error temporal o quota",
+      "out_of_scope_label": "Fora d’abast (què no fa)",
+      "out_of_scope_desc": "Defineix els límits i les peticions que aquest bot ha de rebutjar o derivar.",
+      "out_of_scope_placeholder": "Ex.: No enviïs correus sense revisió, no modifiquis factures, no responguis sobre temes legals…"
     },
     "footer": {
       "close": "Tancar",
@@ -8552,7 +8555,8 @@
     "update": "Nova versió de l’original",
     "use_update": "Aplicar la nova versió",
     "executor": "Bot executor",
-    "assign_operation": "Utilitza aquest bot per a aquesta operació"
+    "assign_operation": "Utilitza aquest bot per a aquesta operació",
+    "out_of_scope": "Fora d’abast"
   },
   "agent_team": {
     "routes_help": "Opcional: tria quins bots poden rebre cada tipus de tasca quan es demana ajuda a l’equip. Sense assignació, el principal en planifica la distribució. Es tria un bot adequat amb el menor cost estimat; un cost desconegut no es considera zero.",
@@ -9935,5 +9939,21 @@
     "noSites": "Crea primer un web a Webs.",
     "binding": "Vinculació",
     "newBinding": "Afegeix una altra secció…"
+  },
+  "workflow_chains": {
+    "title": "Cadenes d’agents",
+    "subtitle": "Fluxos asíncrons en diversos passos amb traspàs persistent de resultats.",
+    "empty": "Encara no hi ha cap cadena d’agents.",
+    "run": "Executa",
+    "resume": "Reprèn",
+    "cancel": "Cancel·la",
+    "status": {
+      "pending": "Pendent",
+      "running": "En curs",
+      "awaiting_confirmation": "Esperant confirmació",
+      "completed": "Completada",
+      "failed": "Fallada",
+      "cancelled": "Cancel·lada"
+    }
   }
 }

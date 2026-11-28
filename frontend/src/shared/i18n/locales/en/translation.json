@@ -3465,7 +3465,10 @@
       "model_tier_minimal": "Minimal (fast & economical)",
       "model_tier_standard": "Standard (balanced)",
       "model_tier_advanced": "Advanced (highest capability)",
-      "model_tier_fallback_label": "Automatically fall back to the next tier model on transient or quota errors"
+      "model_tier_fallback_label": "Automatically fall back to the next tier model on transient or quota errors",
+      "out_of_scope_label": "Out of scope (what it does not do)",
+      "out_of_scope_desc": "Define boundaries and requests this bot must refuse or defer.",
+      "out_of_scope_placeholder": "e.g., Do not send emails without review, do not modify invoices, do not give legal advice…"
     },
     "footer": {
       "close": "Close",
@@ -8491,7 +8494,8 @@
     "update": "Updated original",
     "use_update": "Apply updated original",
     "executor": "Executing bot",
-    "assign_operation": "Use this bot for this operation"
+    "assign_operation": "Use this bot for this operation",
+    "out_of_scope": "Out of scope"
   },
   "agent_team": {
     "routes_help": "Optional: choose which bots can receive each task type when team help is requested. Without an assignment, the primary plans its distribution. The suitable bot with the lowest estimated cost is selected; unknown cost is not treated as zero.",
@@ -9874,5 +9878,21 @@
     "noSites": "Create a website in Webs first.",
     "binding": "Binding",
     "newBinding": "Add another section…"
+  },
+  "workflow_chains": {
+    "title": "Agent chains",
+    "subtitle": "Asynchronous multi-step workflows with persistent output handoffs.",
+    "empty": "No agent chains yet.",
+    "run": "Run",
+    "resume": "Resume",
+    "cancel": "Cancel",
+    "status": {
+      "pending": "Pending",
+      "running": "Running",
+      "awaiting_confirmation": "Awaiting confirmation",
+      "completed": "Completed",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    }
   }
 }
