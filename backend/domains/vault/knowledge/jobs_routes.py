@@ -776,4 +776,3 @@ async def llm_wiki_publish_saved(
         )
     except LlmWikiActionError as exc:
         raise _legacy.HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
-
