@@ -80,6 +80,11 @@ class ActivityRequest(BaseModel):
     notes: str = Field(default="", max_length=50_000)
 
 
+class DeepReviewRequest(BaseModel):
+    source_ids: list[str] = Field(default_factory=list, max_length=12)
+    filters: LegacyJsonObject = Field(default_factory=dict)
+
+
 class ReviewScheduleRequest(BaseModel):
     enabled: bool = False
     interval_days: int = Field(default=7, ge=1, le=365)
@@ -124,10 +129,20 @@ class EvidenceCellInput(BaseModel):
     value: str = Field(min_length=1, max_length=2000)
     excerpt: str = Field(min_length=1, max_length=1500)
     notebook: NotebookEvidenceReference | None = None
+    source_kind: Literal["abstract", "open_text"] | None = None
+
+
+class EvidenceColumn(BaseModel):
+    id: str = Field(pattern=r"^custom_[a-f0-9]{32}$")
+    label: str = Field(min_length=1, max_length=120)
+
+
+class EvidenceColumnsRequest(BaseModel):
+    columns: list[EvidenceColumn] = Field(max_length=12)
 
 
 class EvidenceCellRequest(BaseModel):
-    field: Literal["design", "population", "intervention", "comparison", "sample", "outcome"]
+    field: str = Field(pattern=r"^(design|population|intervention|comparison|sample|outcome|custom_[a-f0-9]{32})$")
     cell: EvidenceCellInput | None
 
 
@@ -137,6 +152,7 @@ class EvidenceCellResponse(BaseModel):
     href: str
     label: str
     notebook: NotebookEvidenceReference | None = None
+    source_kind: Literal["abstract", "open_text"] | None = None
 
 
 class SnowballRequest(BaseModel):
@@ -144,6 +160,7 @@ class SnowballRequest(BaseModel):
     direction: Literal["backward", "forward", "both"] = "both"
     limit_per_seed: int = Field(default=25, ge=1, le=100)
     include_map: bool = False
+    provider: Literal["connected-papers"] | None = None
 
 
 class ManualCaptureRequest(BaseModel):
@@ -355,6 +372,15 @@ class LiteratureWorkResponse(LiteratureExtensibleResponse):
     duplicate_key: str | None = None
     possible_duplicates: list[str] | None = None
     in_resources: bool | None = None
+    is_retracted: bool | None = None
+    retraction_sources: list[str] | None = None
+    study_designs: list[str] | None = None
+    study_populations: list[str] | None = None
+    study_countries: list[str] | None = None
+    sample_size: int | None = None
+    study_duration_days: int | None = None
+    journal_quartile: int | None = None
+    is_preprint: bool | None = None
     resource_id: str | None = None
 
 
@@ -531,6 +557,13 @@ class LiteratureFullTextEvidenceResponse(LiteratureExtensibleResponse):
     provider_asserted_oa: bool | None = None
 
 
+class LiteratureOpenTextResponse(BaseModel):
+    text: str
+    url: str
+    license: str
+    truncated: bool
+
+
 class LiteratureCandidateResponse(LiteratureExtensibleResponse):
     id: str | None
     title: str | None
@@ -547,6 +580,7 @@ class LiteratureCandidateResponse(LiteratureExtensibleResponse):
     conflict: bool
     decisions: list[LiteratureDecisionResponse] | None = None
     blind_pending: bool | None = None
+    open_full_text: LiteratureOpenTextResponse | None = None
     evidence_cells: dict[str, EvidenceCellResponse] = Field(default_factory=dict)
 
 
@@ -597,8 +631,9 @@ class CitationMapPair(BaseModel):
 
 
 class CitationMapSimilarity(CitationMapPair):
-    shared_references: int
-    shared_citers: int
+    shared_references: int | None = None
+    shared_citers: int | None = None
+    weight: float | None = None
 
 
 class CitationMapPaper(BaseModel):
@@ -644,6 +679,21 @@ class LiteratureAiResponse(LiteratureExtensibleResponse):
     operation: str
     result: JsonValue
     audit: LiteratureAiAuditResponse
+
+
+class LiteratureDeepReviewResponse(BaseModel):
+    analysis: LiteratureAiResponse
+    works: list[LiteratureWorkResponse]
+    search_ids: list[str]
+    queries: list[str]
+    full_texts: dict[str, LiteratureOpenTextResponse]
+    partial: bool
+
+
+class LiteratureRecommendationsResponse(BaseModel):
+    provider: str
+    works: list[LiteratureWorkResponse]
+    seed_count: int
 
 
 __all__ = [

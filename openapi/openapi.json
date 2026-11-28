@@ -8191,12 +8191,26 @@
       "CitationMapSimilarity": {
         "properties": {
           "shared_citers": {
-            "title": "Shared Citers",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared Citers"
           },
           "shared_references": {
-            "title": "Shared References",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared References"
           },
           "source": {
             "title": "Source",
@@ -8205,13 +8219,22 @@
           "target": {
             "title": "Target",
             "type": "string"
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight"
           }
         },
         "required": [
           "source",
-          "target",
-          "shared_references",
-          "shared_citers"
+          "target"
         ],
         "title": "CitationMapSimilarity",
         "type": "object"
@@ -11181,6 +11204,25 @@
         "title": "DecisionRequest",
         "type": "object"
       },
+      "DeepReviewRequest": {
+        "properties": {
+          "filters": {
+            "additionalProperties": true,
+            "title": "Filters",
+            "type": "object"
+          },
+          "source_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 12,
+            "title": "Source Ids",
+            "type": "array"
+          }
+        },
+        "title": "DeepReviewRequest",
+        "type": "object"
+      },
       "DefaultAccountRequest": {
         "properties": {
           "email": {
@@ -12022,6 +12064,21 @@
               }
             ]
           },
+          "source_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "abstract",
+                  "open_text"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Kind"
+          },
           "value": {
             "maxLength": 2000,
             "minLength": 1,
@@ -12049,14 +12106,7 @@
             ]
           },
           "field": {
-            "enum": [
-              "design",
-              "population",
-              "intervention",
-              "comparison",
-              "sample",
-              "outcome"
-            ],
+            "pattern": "^(design|population|intervention|comparison|sample|outcome|custom_[a-f0-9]{32})$",
             "title": "Field",
             "type": "string"
           }
@@ -12092,6 +12142,21 @@
               }
             ]
           },
+          "source_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "abstract",
+                  "open_text"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Kind"
+          },
           "value": {
             "title": "Value",
             "type": "string"
@@ -12104,6 +12169,44 @@
           "label"
         ],
         "title": "EvidenceCellResponse",
+        "type": "object"
+      },
+      "EvidenceColumn": {
+        "properties": {
+          "id": {
+            "pattern": "^custom_[a-f0-9]{32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "EvidenceColumn",
+        "type": "object"
+      },
+      "EvidenceColumnsRequest": {
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceColumn"
+            },
+            "maxItems": 12,
+            "title": "Columns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "columns"
+        ],
+        "title": "EvidenceColumnsRequest",
         "type": "object"
       },
       "ExecuteButtonActionRequest": {
@@ -17451,6 +17554,16 @@
               }
             ]
           },
+          "open_full_text": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiteratureOpenTextResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "phase": {
             "title": "Phase",
             "type": "string"
@@ -17938,6 +18051,55 @@
           }
         },
         "title": "LiteratureDecisionResponse",
+        "type": "object"
+      },
+      "LiteratureDeepReviewResponse": {
+        "properties": {
+          "analysis": {
+            "$ref": "#/components/schemas/LiteratureAiResponse"
+          },
+          "full_texts": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LiteratureOpenTextResponse"
+            },
+            "title": "Full Texts",
+            "type": "object"
+          },
+          "partial": {
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "queries": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Queries",
+            "type": "array"
+          },
+          "search_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Search Ids",
+            "type": "array"
+          },
+          "works": {
+            "items": {
+              "$ref": "#/components/schemas/LiteratureWorkResponse"
+            },
+            "title": "Works",
+            "type": "array"
+          }
+        },
+        "required": [
+          "analysis",
+          "works",
+          "search_ids",
+          "queries",
+          "full_texts",
+          "partial"
+        ],
+        "title": "LiteratureDeepReviewResponse",
         "type": "object"
       },
       "LiteratureErrorResponse": {
@@ -18575,6 +18737,34 @@
         "title": "LiteratureOpenAccessResponse",
         "type": "object"
       },
+      "LiteratureOpenTextResponse": {
+        "properties": {
+          "license": {
+            "title": "License",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "url",
+          "license",
+          "truncated"
+        ],
+        "title": "LiteratureOpenTextResponse",
+        "type": "object"
+      },
       "LiteraturePrismaResponse": {
         "additionalProperties": true,
         "properties": {
@@ -18744,6 +18934,32 @@
           }
         },
         "title": "LiteraturePublicationResponse",
+        "type": "object"
+      },
+      "LiteratureRecommendationsResponse": {
+        "properties": {
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "seed_count": {
+            "title": "Seed Count",
+            "type": "integer"
+          },
+          "works": {
+            "items": {
+              "$ref": "#/components/schemas/LiteratureWorkResponse"
+            },
+            "title": "Works",
+            "type": "array"
+          }
+        },
+        "required": [
+          "provider",
+          "works",
+          "seed_count"
+        ],
+        "title": "LiteratureRecommendationsResponse",
         "type": "object"
       },
       "LiteratureRepositoryDeletionResponse": {
@@ -20115,6 +20331,39 @@
             ],
             "title": "In Resources"
           },
+          "is_preprint": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Preprint"
+          },
+          "is_retracted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Retracted"
+          },
+          "journal_quartile": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Journal Quartile"
+          },
           "language": {
             "anyOf": [
               {
@@ -20234,6 +20483,31 @@
             ],
             "title": "Resource Id"
           },
+          "retraction_sources": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retraction Sources"
+          },
+          "sample_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Size"
+          },
           "sources": {
             "anyOf": [
               {
@@ -20247,6 +20521,59 @@
               }
             ],
             "title": "Sources"
+          },
+          "study_countries": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Study Countries"
+          },
+          "study_designs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Study Designs"
+          },
+          "study_duration_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Study Duration Days"
+          },
+          "study_populations": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Study Populations"
           },
           "title": {
             "anyOf": [
@@ -20416,6 +20743,42 @@
           "segment_id"
         ],
         "title": "LlmWikiBrokenCitationResponse",
+        "type": "object"
+      },
+      "LlmWikiBudgetExtendRequest": {
+        "properties": {
+          "additional_usd": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 500.0,
+            "title": "Additional Usd",
+            "type": "number"
+          },
+          "item_id": {
+            "default": "",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "operation_id": {
+            "pattern": "^[a-f0-9-]{36}$",
+            "title": "Operation Id",
+            "type": "string"
+          },
+          "resource_id": {
+            "default": "",
+            "title": "Resource Id",
+            "type": "string"
+          },
+          "source_table_id": {
+            "default": "",
+            "title": "Source Table Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "additional_usd",
+          "operation_id"
+        ],
+        "title": "LlmWikiBudgetExtendRequest",
         "type": "object"
       },
       "LlmWikiBudgetResponse": {
@@ -38320,6 +38683,18 @@
             "minimum": 1.0,
             "title": "Limit Per Seed",
             "type": "integer"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "const": "connected-papers",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
           },
           "seeds": {
             "items": {
@@ -95352,7 +95727,7 @@
     },
     "/api/vault/import-references": {
       "post": {
-        "description": "Imports a .bib/.ris file, creating pages in the `table_id` table.\n\nGenerates `Citation Key` when missing. Skips duplicate entries by comparing\nagainst the vault using four criteria (in priority order):\n  1. Identical Citation Key\n  2. Normalized DOI\n  3. Normalized ISBN\n  4. Normalized title (lowercase, no accents/punctuation)\n\nResponse:\n    {\n      \"created\": N, \"skipped\": M,\n      \"items\": [{id, citation_key, title}, ...],\n      \"skipped_details\": [\n          {\"key\": \"smith2020\", \"reason\": \"doi\", \"existing_key\": \"smith2020a\"},\n          {\"key\": \"...\", \"reason\": \"title\", \"existing_key\": \"...\"},\n          ...\n      ],\n      \"skipped_keys\": [...],          # compat: keys only (deprecated)\n      \"skip_summary\": {\"citation_key\": N1, \"doi\": N2, \"isbn\": N3, \"title\": N4},\n      \"errors\": [...],\n      \"format\": \"bibtex\" | \"ris\"\n    }\n\nNever touches existing pages under any circumstance.",
+        "description": "Import a bibliography or a Zotero RDF export into the selected table.\n\nGenerates `Citation Key` when missing. Skips duplicate entries by comparing\nagainst the vault using four criteria (in priority order):\n  1. Identical Citation Key\n  2. Normalized DOI\n  3. Normalized ISBN\n  4. Normalized title (lowercase, no accents/punctuation)\n\nResponse:\n    {\n      \"created\": N, \"skipped\": M,\n      \"items\": [{id, citation_key, title}, ...],\n      \"skipped_details\": [\n          {\"key\": \"smith2020\", \"reason\": \"doi\", \"existing_key\": \"smith2020a\"},\n          {\"key\": \"...\", \"reason\": \"title\", \"existing_key\": \"...\"},\n          ...\n      ],\n      \"skipped_keys\": [...],          # compat: keys only (deprecated)\n      \"skip_summary\": {\"citation_key\": N1, \"doi\": N2, \"isbn\": N3, \"title\": N4},\n      \"errors\": [...],\n      \"format\": \"bibtex\" | \"ris\"\n    }\n\nNever touches existing pages under any circumstance.",
         "operationId": "import_references_api_vault_import_references_post",
         "parameters": [
           {
@@ -95733,6 +96108,130 @@
           }
         },
         "summary": "Knowledge Create Standard Llm Wiki Brain",
+        "tags": [
+          "Knowledge"
+        ]
+      }
+    },
+    "/api/vault/knowledge/budget/extend": {
+      "post": {
+        "description": "Extend the authorized spending ceiling for an existing resumable book.",
+        "operationId": "knowledge_llm_wiki_budget_extend_llm_wiki_budget_extend_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-vault-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Vault-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "gnosi_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gnosi Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LlmWikiBudgetExtendRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlmWikiBudgetResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Knowledge Llm Wiki Budget Extend",
         "tags": [
           "Knowledge"
         ]
@@ -99690,6 +100189,128 @@
         ]
       }
     },
+    "/api/vault/literature/notebooks/{notebook_id}/recommendations": {
+      "post": {
+        "operationId": "recommend_notebook_works_api_vault_literature_notebooks__notebook_id__recommendations_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-vault-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Vault-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "gnosi_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gnosi Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiteratureRecommendationsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Recommend Notebook Works",
+        "tags": [
+          "Literature"
+        ]
+      }
+    },
     "/api/vault/literature/repositories": {
       "post": {
         "operationId": "create_repository_api_vault_literature_repositories_post",
@@ -101636,6 +102257,401 @@
         ]
       }
     },
+    "/api/vault/literature/reviews/{review_id}/candidates/{candidate_id}/open-text": {
+      "post": {
+        "operationId": "retrieve_candidate_open_text_api_vault_literature_reviews__review_id__candidates__candidate_id__open_text_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "title": "Candidate Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-vault-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Vault-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "gnosi_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gnosi Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiteratureOpenTextResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retrieve Candidate Open Text",
+        "tags": [
+          "Literature"
+        ]
+      }
+    },
+    "/api/vault/literature/reviews/{review_id}/deep": {
+      "post": {
+        "operationId": "run_deep_review_api_vault_literature_reviews__review_id__deep_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-vault-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Vault-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "gnosi_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gnosi Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeepReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiteratureDeepReviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Deep Review",
+        "tags": [
+          "Literature"
+        ]
+      }
+    },
+    "/api/vault/literature/reviews/{review_id}/evidence-columns": {
+      "put": {
+        "operationId": "update_evidence_columns_api_vault_literature_reviews__review_id__evidence_columns_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-vault-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Vault-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "gnosi_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gnosi Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvidenceColumnsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiteratureReviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Evidence Columns",
+        "tags": [
+          "Literature"
+        ]
+      }
+    },
     "/api/vault/literature/reviews/{review_id}/exports/{export_format}": {
       "get": {
         "operationId": "export_review_api_vault_literature_reviews__review_id__exports__export_format__get",
@@ -103416,6 +104432,130 @@
           }
         },
         "summary": "Create Standard Llm Wiki Brain",
+        "tags": [
+          "Vault"
+        ]
+      }
+    },
+    "/api/vault/llm-wiki/budget/extend": {
+      "post": {
+        "description": "Extend the authorized spending ceiling for an existing resumable book.",
+        "operationId": "llm_wiki_budget_extend_api_vault_llm_wiki_budget_extend_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-vault-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Vault-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "gnosi_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gnosi Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LlmWikiBudgetExtendRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlmWikiBudgetResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Llm Wiki Budget Extend",
         "tags": [
           "Vault"
         ]

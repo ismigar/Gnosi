@@ -12,6 +12,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from backend.services.literature_models import normalize_title
+from backend.domains.literature.study_metadata import is_retracted
 from backend.services.literature_ai_contracts import literature_output_schema
 
 
@@ -47,10 +48,13 @@ def _clean_json(raw: str) -> Any:
 
 def _bounded_works(values: Any, limit: int = 100) -> list[dict[str, Any]]:
     works = [item for item in values if isinstance(item, dict)] if isinstance(values, list) else []
+    works = works[:limit]
+    full_text_limit = min(48_000, 96_000 // max(1, len(works)))
     return [{
         "id": item.get("id"), "title": str(item.get("title") or ""),
-        "abstract": str(item.get("abstract") or ""), "year": item.get("year"),
-        "full_text": str(item.get("full_text") or ""),
+        "abstract": str(item.get("abstract") or "")[:4_000], "year": item.get("year"),
+        "full_text": str(item.get("full_text") or "")[:full_text_limit] if item.get("verified_full_text") is True else "",
+        "verified_full_text": item.get("verified_full_text") is True,
         "authors": item.get("authors") or [], "type": item.get("type") or "other",
         "evidence_level": _evidence_level(item),
     } for item in works]
@@ -113,38 +117,56 @@ def _prompt(operation: str, payload: dict[str, Any]) -> tuple[str, str, list[dic
     return "", task_input(f"literature.{operation}", **data), works
 
 
-def _grounded_findings(operation: str, result: dict, works: list[dict]) -> dict:
+def _ground_claims(result, verified):
+    claims = []
+    for claim in result.get("claims") or []:
+        if not isinstance(claim, dict) or not isinstance(claim.get("text"), str):
+            continue
+        sources = [source for source in claim.get("sources") or [] if verified(source)]
+        if sources:
+            claims.append({"text": claim["text"], "sources": sources})
+    result["claims"] = claims
+
+
+def _ground_extractions(result, verified, fields):
+    cells = {}
+    for item in result.get("cells") or []:
+        if (
+            verified(item) and isinstance(item.get("field"), str)
+            and item["field"] in fields and isinstance(item.get("value"), str)
+            and 0 < len(item["value"].strip()) <= 2000 and len(item["excerpt"]) <= 1500
+        ):
+            cells.setdefault((item["id"], item["field"]), item)
+    result["cells"] = list(cells.values())
+
+
+def _grounded_findings(operation: str, result: dict, works: list[dict], custom_fields: dict | None = None) -> dict:
     from backend.domains.literature.evidence import EVIDENCE_FIELDS, contains_quote
 
     abstracts = {str(work["id"]): work["abstract"] for work in works if work.get("id")}
+    full_texts = {str(work["id"]): work.get("full_text", "") for work in works if work.get("verified_full_text")}
+
 
     def verified(item):
         if not isinstance(item, dict):
             return False
         excerpt = item.get("excerpt")
-        return isinstance(excerpt, str) and contains_quote(abstracts.get(str(item.get("id")), ""), excerpt)
+        if not isinstance(excerpt, str):
+            return False
+        identifier = str(item.get("id"))
+        if contains_quote(abstracts.get(identifier, ""), excerpt):
+            return True
+        if contains_quote(full_texts.get(identifier, ""), excerpt):
+            item["source_kind"] = "open_text"
+            return True
+        return False
 
     if not isinstance(result, dict):
         raise ValueError("Literature AI output must be an object.")
     if operation == "synthesize":
-        claims = []
-        for claim in result.get("claims") or []:
-            if not isinstance(claim, dict) or not isinstance(claim.get("text"), str):
-                continue
-            sources = [source for source in claim.get("sources") or [] if verified(source)]
-            if sources:
-                claims.append({"text": claim["text"], "sources": sources})
-        result["claims"] = claims
+        _ground_claims(result, verified)
     if operation == "extract":
-        cells = {}
-        for item in result.get("cells") or []:
-            if (
-                verified(item) and isinstance(item.get("field"), str)
-                and item["field"] in EVIDENCE_FIELDS and isinstance(item.get("value"), str)
-                and 0 < len(item["value"].strip()) <= 2000 and len(item["excerpt"]) <= 1500
-            ):
-                cells.setdefault((item["id"], item["field"]), item)
-        result["cells"] = list(cells.values())
+        _ground_extractions(result, verified, {*EVIDENCE_FIELDS, *(custom_fields or {})})
     if operation == "positions":
         positions = {}
         for item in result.get("positions") or []:
@@ -161,21 +183,31 @@ def run_operation(operation: str, payload: dict[str, Any], agent_id: str = "") -
     """Run an explicit AI aid or a zero-cost local reranking operation."""
     if operation not in OPERATIONS:
         raise HTTPException(status_code=400, detail="Unsupported literature AI operation.")
+    original = payload.get("works")
+    excluded = []
+    if isinstance(original, list) and operation in {"synthesize", "extract", "positions", "screen"}:
+        excluded = [item.get("id") for item in original if isinstance(item, dict) and is_retracted(item)]
+        payload = {**payload, "works": [item for item in original if isinstance(item, dict) and not is_retracted(item)]}
+        if excluded and not payload["works"]:
+            raise HTTPException(422, "All selected studies are marked as retracted.")
     works = _bounded_works(payload.get("works"), 100)
     if operation == "rerank" and str(payload.get("mode") or "local") == "local":
         from backend.services.agent_specialized_tools import run_engine
         result, model, fallback_reason = run_engine("semantic-ranking", "literature selection", lambda: _local_embedding_rerank(str(payload.get("query") or ""), works))
         return {"operation": operation, "result": result, "audit": {"model": model, "provider": "local", "usage": {"input_tokens": 0, "output_tokens": 0}, "cost": 0, "fallback_reason": fallback_reason, "performed_at": _now(), "evidence_levels": sorted({_evidence_level(work) for work in works}), "resource_ids": [work.get("id") for work in works if work.get("id")], "operation_version": 1, "human_decision_required": True}}
+    custom_fields = payload.get("custom_fields")
+    if not isinstance(custom_fields, dict):
+        custom_fields = {}
     system_prompt, user_message, works = _prompt(operation, payload)
     try:
         from backend.services.agent_execution import generate_result_for
         run = generate_result_for(
             "literature", user_message, timeout=120,
-            output_schema=literature_output_schema(operation, works),
+            output_schema=literature_output_schema(operation, works, custom_fields),
         )
         raw, model = run.result, run.model
         agent_id = run.agent_id
-        result = _grounded_findings(operation, _clean_json(raw), works)
+        result = _grounded_findings(operation, _clean_json(raw), works, custom_fields)
     except RuntimeError as exc:
         if str(exc).startswith("agent_"):
             raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -187,4 +219,4 @@ def run_operation(operation: str, payload: dict[str, Any], agent_id: str = "") -
         "output_tokens_estimate": max(1, len(str(raw or "")) // 4),
         "reported_by_provider": False,
     }
-    return {"operation": operation, "result": result, "audit": {"run_id": run.run_id, "agent_id": agent_id, "model": model, "provider": run.provider, "usage": usage, "cost": None, "cost_status": "Provider cost was not reported; usage is estimated.", "performed_at": _now(), "evidence_levels": sorted({_evidence_level(work) for work in works}), "resource_ids": [work.get("id") for work in works if work.get("id")], "operation_version": 1, "human_decision_required": True}}
+    return {"operation": operation, "result": result, "audit": {"run_id": run.run_id, "agent_id": agent_id, "model": model, "provider": run.provider, "usage": usage, "cost": None, "cost_status": "Provider cost was not reported; usage is estimated.", "excluded_retracted_ids": excluded, "performed_at": _now(), "evidence_levels": sorted({_evidence_level(work) for work in works}), "resource_ids": [work.get("id") for work in works if work.get("id")], "operation_version": 1, "human_decision_required": True}}

@@ -120,6 +120,7 @@ export interface LiteratureScheduleInput {
 
 export interface LiteratureSnowballInput {
   readonly include_map?: boolean;
+  readonly provider?: "connected-papers";
   readonly direction: 'backward' | 'both' | 'forward';
   readonly limit_per_seed: number;
   readonly seeds: LiteratureWork[];
@@ -306,6 +307,26 @@ export async function updateLiteratureFullText(
 export type EvidenceCell = components['schemas']['EvidenceCellResponse'];
 export type EvidenceCellInput = components['schemas']['EvidenceCellRequest'];
 
+export type LiteratureOpenText = components['schemas']['LiteratureOpenTextResponse'];
+
+export async function retrieveLiteratureOpenText(reviewId: string, candidateId: string): Promise<LiteratureOpenText> {
+  return unwrapApiResult(await apiClient.POST('/api/vault/literature/reviews/{review_id}/candidates/{candidate_id}/open-text', {
+    params: { path: { review_id: reviewId, candidate_id: candidateId } },
+  }));
+}
+
+export type EvidenceColumn = components['schemas']['EvidenceColumn'];
+
+export async function updateLiteratureEvidenceColumns(
+  reviewId: string,
+  columns: EvidenceColumn[],
+): Promise<void> {
+  unwrapApiResult(await apiClient.PUT('/api/vault/literature/reviews/{review_id}/evidence-columns', {
+    body: { columns },
+    params: { path: { review_id: reviewId } },
+  }));
+}
+
 export async function updateLiteratureEvidence(
   reviewId: string,
   candidateId: string,
@@ -333,6 +354,21 @@ export async function createLiteratureActivity(
     }),
     'The API returned an invalid literature activity',
   );
+}
+
+export type LiteratureDeepReport = components['schemas']['LiteratureDeepReviewResponse'];
+
+export async function runLiteratureDeepReview(
+  reviewId: string,
+  sourceIds: readonly string[],
+  filters: LiteratureJson,
+  signal?: AbortSignal,
+): Promise<LiteratureDeepReport> {
+  return unwrapApiResult(await apiClient.POST('/api/vault/literature/reviews/{review_id}/deep', {
+    body: { source_ids: [...sourceIds], filters },
+    params: { path: { review_id: reviewId } },
+    signal,
+  }));
 }
 
 export async function updateLiteratureReviewSchedule(
@@ -411,13 +447,22 @@ export async function captureLiteratureWork(
   return payload.work;
 }
 
+export type LiteratureRecommendations = components['schemas']['LiteratureRecommendationsResponse'];
+
+export async function recommendNotebookWorks(notebookId: string, signal?: AbortSignal): Promise<LiteratureRecommendations> {
+  return unwrapApiResult(await apiClient.POST('/api/vault/literature/notebooks/{notebook_id}/recommendations', {
+    params: { path: { notebook_id: notebookId } }, signal,
+  }));
+}
+
 export async function importLiteratureWorks(
   works: LiteratureWork[],
   signal?: AbortSignal,
+  notebookId?: string,
 ): Promise<LiteratureImportResult> {
   const result = await apiClient.POST('/api/vault/literature/imports', {
     // Keep the historical body: notebook defaults remain server-owned.
-    body: { works } as components['schemas']['backend__api__literature_routes__ImportRequest'],
+    body: { works, ...(notebookId ? { notebook_id: notebookId } : {}) } as components['schemas']['backend__api__literature_routes__ImportRequest'],
     signal,
   });
   const payload = recordResult(result, 'The API returned an invalid literature import');

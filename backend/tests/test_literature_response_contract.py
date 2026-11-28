@@ -64,6 +64,17 @@ EXPECTED_MODELS: dict[tuple[str, str], type[BaseModel]] = {
         "/api/vault/literature/reviews/{review_id}/activities",
         "POST",
     ): schemas.LiteratureActivityResponse,
+    ("/api/vault/literature/notebooks/{notebook_id}/recommendations", "POST"): schemas.LiteratureRecommendationsResponse,
+    ("/api/vault/literature/reviews/{review_id}/deep", "POST"): schemas.LiteratureDeepReviewResponse,
+    ("/api/vault/literature/reviews/{review_id}/evidence-columns", "PUT"): schemas.LiteratureReviewResponse,
+    (
+        "/api/vault/literature/reviews/{review_id}/candidates/{candidate_id}/evidence",
+        "PUT",
+    ): schemas.LiteratureCandidateResponse,
+    (
+        "/api/vault/literature/reviews/{review_id}/candidates/{candidate_id}/open-text",
+        "POST",
+    ): schemas.LiteratureOpenTextResponse,
     ("/api/vault/literature/reviews/{review_id}/schedule", "PUT"): schemas.LiteratureReviewResponse,
     (
         "/api/vault/literature/reviews/{review_id}/candidates",

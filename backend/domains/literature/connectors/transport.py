@@ -156,11 +156,12 @@ async def safe_get_bytes(
         "text/plain",
     ),
     max_bytes: int = MAX_RESPONSE_BYTES,
+    allow_redirects: bool = True,
 ) -> tuple[bytes, str, dict[str, str]]:
     """Fetch one bounded public HTTPS response with manual redirect validation."""
     return await _safe_request_bytes(
         "GET", url, params=params, headers=headers,
-        accepted_types=accepted_types, max_bytes=max_bytes,
+        accepted_types=accepted_types, max_bytes=max_bytes, allow_redirects=allow_redirects,
     )
 
 
@@ -174,6 +175,7 @@ async def _safe_request_bytes(
     max_bytes: int = MAX_RESPONSE_BYTES,
     json_body: dict[str, Any] | None = None,
     content: bytes | None = None,
+    allow_redirects: bool = True,
 ) -> tuple[bytes, str, dict[str, str]]:
     runtime = current_runtime()
     current = runtime.validate_public_https_url(url)
@@ -197,6 +199,8 @@ async def _safe_request_bytes(
                     if response.status_code in {301, 302, 303, 307, 308}:
                         if method == "POST":
                             raise ConnectorError("The repository redirected a credentialed POST request.")
+                        if not allow_redirects:
+                            raise ConnectorError("The repository redirected an API request.")
                         if redirect_count >= runtime.MAX_REDIRECTS:
                             raise ConnectorError("The repository exceeded the redirect limit.")
                         location = response.headers.get("location")

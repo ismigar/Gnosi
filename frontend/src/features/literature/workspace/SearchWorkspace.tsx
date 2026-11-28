@@ -106,6 +106,12 @@ function SearchPanel({ controller, language, queryInputRef, t }: SearchPanelProp
               <Sparkles size={14} /> {t('literature.ai.rerank')}
             </button>
           )}
+          {state.results.length > 1 && (
+            <button className="literature-link-button" disabled={Boolean(state.busy)}
+              onClick={() => void actions.rerankResults('agent')} type="button">
+              <Sparkles size={14} /> {t('literature.ai.rerank_agent')}
+            </button>
+          )}
           {state.rerankAudit && (
             <span className="literature-search-state">
               {t('literature.ai.reranked_by', { model: rerankModel })}
@@ -190,6 +196,53 @@ function SearchPanel({ controller, language, queryInputRef, t }: SearchPanelProp
               />
             </label>
             {([
+              ['study_design', ['randomized-controlled-trial', 'clinical-trial', 'observational-study', 'case-report', 'systematic-review', 'meta-analysis', 'study-protocol']],
+              ['study_population', ['humans', 'animals']],
+            ] as const).map(([field, values]) => (
+              <label key={field}>
+                <span>{t(`literature.search.${field}`)}</span>
+                <select value={state.filters[field] ?? ''} onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  setters.setFilters((current) => ({ ...current, [field]: value }));
+                }}>
+                  <option value="">{t('literature.search.any')}</option>
+                  {values.map((value) => <option value={value} key={value}>{t(`literature.study.${value}`)}</option>)}
+                </select>
+              </label>
+            ))}
+            {(['study_country', 'journal', 'publisher'] as const).map((field) => (
+              <label key={field}>
+                <span>{t(`literature.search.${field}`)}</span>
+                <input value={state.filters[field] ?? ''} maxLength={160} onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  setters.setFilters((current) => ({ ...current, [field]: value }));
+                }} />
+              </label>
+            ))}
+            {(['min_sample_size', 'max_study_duration_days'] as const).map((field) => (
+              <label key={field}>
+                <span>{t(`literature.search.${field}`)}</span>
+                <input type="number" min={1} step={1} value={state.filters[field] ?? ''} onChange={(event) => {
+                  const count = event.currentTarget.valueAsNumber;
+                  setters.setFilters((current) => ({
+                    ...current, [field]: Number.isInteger(count) && count > 0 ? count : undefined,
+                  }));
+                }} />
+              </label>
+            ))}
+            <label>
+              <span>{t('literature.search.journal_quartile')}</span>
+              <select value={state.filters.journal_quartile ?? ''} onChange={(event) => {
+                const number = Number(event.currentTarget.value);
+                setters.setFilters((current) => ({ ...current, journal_quartile: number || undefined }));
+              }}>
+                <option value="">{t('literature.search.any')}</option>
+                {[1, 2, 3, 4].map((quartile) => <option key={quartile} value={quartile}>Q{quartile}</option>)}
+              </select>
+            </label>
+            {([
+              ['exclude_retracted', 'literature.search.exclude_retracted'],
+              ['exclude_preprints', 'literature.search.exclude_preprints'],
               ['open_access', 'literature.search.open_access_only'],
               ['full_text', 'literature.search.full_text_only'],
               ['peer_reviewed', 'literature.search.peer_reviewed_only'],
@@ -207,6 +260,13 @@ function SearchPanel({ controller, language, queryInputRef, t }: SearchPanelProp
               </label>
             ))}
           </div>
+        )}
+        {state.configuration.sources.some((source) => (
+          (source.id === 'pubmed' || source.id === 'europe-pmc') && source.available && source.automated
+        )) && (
+          <button className="literature-link-button" type="button" onClick={actions.selectBiomedicalSources}>
+            {t('literature.search.biomedical_sources')}
+          </button>
         )}
         <SourcePicker
           onChange={actions.toggleSource}

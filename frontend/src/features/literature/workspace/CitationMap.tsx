@@ -16,7 +16,7 @@ function graphEdge(source: string, target: string, directed: boolean, size: numb
   };
 }
 
-export function CitationMap({ bibliography, t }: { bibliography: LiteratureCitationMap; t: Translate }) {
+export function CitationMap({ bibliography, external, t }: { bibliography: LiteratureCitationMap; external: boolean; t: Translate }) {
   const [showSimilarity, setShowSimilarity] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
   const tx = (key: string) => t(`literature.citation_map.${key}`);
@@ -27,8 +27,8 @@ export function CitationMap({ bibliography, t }: { bibliography: LiteratureCitat
       table_id: null, database_id: null,
     })),
     edges: showSimilarity
-      ? bibliography.similarity.map(({ source, target, shared_references, shared_citers }) => (
-        graphEdge(source, target, false, Math.min(5, 1 + shared_references + shared_citers))
+      ? bibliography.similarity.map(({ source, target, shared_references, shared_citers, weight }) => (
+        graphEdge(source, target, false, Math.min(5, 1 + (weight ?? ((shared_references ?? 0) + (shared_citers ?? 0)))))
       ))
       : bibliography.citations.map(({ source, target }) => graphEdge(source, target, true, 1)),
     legend: { kinds: [], clusters: [] },
@@ -37,11 +37,11 @@ export function CitationMap({ bibliography, t }: { bibliography: LiteratureCitat
   return (
     <section className="literature-review-protocol">
       <h3>{tx('title')}</h3>
-      <p>{tx('scope')}</p>
-      <button className="btn-gnosi-secondary" type="button" aria-pressed={showSimilarity}
+      <p>{tx(external ? 'external_scope' : 'scope')}</p>
+      {!external && <button className="btn-gnosi-secondary" type="button" aria-pressed={showSimilarity}
         onClick={() => setShowSimilarity((current) => !current)}>
         {showSimilarity ? tx('show_citations') : tx('show_similarity')}
-      </button>
+      </button>}
       {graphData.nodes.length ? (
         <div className="h-96">
           {typeof WebGL2RenderingContext !== 'undefined' && (
@@ -63,7 +63,7 @@ export function CitationMap({ bibliography, t }: { bibliography: LiteratureCitat
         <ul>{bibliography.similarity.flatMap((edge) => {
           const otherKey = edge.source === selected ? edge.target : edge.target === selected ? edge.source : null;
           const other = bibliography.papers.find(({ key }) => key === otherKey);
-          return other ? [<li key={other.key}>{other.work.title} · {tx('references')} {edge.shared_references} · {tx('citers')} {edge.shared_citers}</li>] : [];
+          return other ? [<li key={other.key}>{other.work.title} · {edge.weight != null ? `${tx('weight')} ${edge.weight.toFixed(2)}` : `${tx('references')} ${edge.shared_references ?? 0} · ${tx('citers')} ${edge.shared_citers ?? 0}`}</li>] : [];
         })}</ul>
       </section>}
       {(['prior', 'derivative'] as const).map((direction) => (

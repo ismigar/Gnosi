@@ -1,4 +1,4 @@
-import type { EvidenceCell } from '../../../shared/api/literature';
+import type { EvidenceCell, LiteratureOpenText } from '../../../shared/api/literature';
 import type { TFunction } from 'i18next';
 
 import type {
@@ -27,6 +27,16 @@ export type FullTextStatus =
 export interface LiteratureFilters extends LiteratureJson {
   readonly date_from: string;
   readonly min_citations?: number;
+  readonly min_sample_size?: number;
+  readonly max_study_duration_days?: number;
+  readonly journal_quartile?: number;
+  readonly study_design?: string;
+  readonly study_population?: string;
+  readonly study_country?: string;
+  readonly journal?: string;
+  readonly publisher?: string;
+  readonly exclude_retracted?: boolean | null;
+  readonly exclude_preprints?: boolean | null;
   readonly date_to: string;
   readonly full_text: boolean | null;
   readonly languages: readonly string[];
@@ -70,7 +80,10 @@ export interface LiteratureWorkView extends LiteratureWork {
     readonly doi?: string;
     readonly isbn13?: readonly string[];
     readonly pmid?: string;
+    readonly pmcid?: string;
   };
+  readonly is_retracted?: boolean | null;
+  readonly study_designs?: readonly string[] | null;
   readonly in_resources?: boolean;
   readonly language?: string;
   readonly locations?: readonly WorkLocation[];
@@ -139,6 +152,7 @@ export interface FullTextEvidence {
 }
 
 export interface LiteratureCandidate extends LiteratureJson {
+  readonly open_full_text?: LiteratureOpenText | null;
   readonly evidence_cells?: Readonly<Record<string, EvidenceCell>>;
   readonly blind_pending?: boolean;
   readonly conflict?: boolean;

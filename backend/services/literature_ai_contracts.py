@@ -11,7 +11,7 @@ def _object(properties: dict[str, Any]) -> dict[str, Any]:
     return {"type": "object", "properties": properties, "required": list(properties)}
 
 
-def literature_output_schema(operation: str, works: list[dict[str, Any]]) -> dict[str, Any]:
+def literature_output_schema(operation: str, works: list[dict[str, Any]], custom_fields: dict[str, str] | None = None) -> dict[str, Any]:
     """Describe each public result, including the selected evidence identifiers."""
     text = {"type": "string"}
     texts = {"type": "array", "items": text}
@@ -50,7 +50,7 @@ def literature_output_schema(operation: str, works: list[dict[str, Any]]) -> dic
         }),
         "extract": _object({
             "cells": {"type": "array", "items": _object({
-                "id": selected_id, "field": {"enum": list(EVIDENCE_FIELDS)},
+                "id": selected_id, "field": {"enum": [*EVIDENCE_FIELDS, *(custom_fields or {})]},
                 "value": text, "excerpt": text,
             })},
         }),

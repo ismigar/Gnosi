@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 
+import { asAiResult, asWork } from './literatureTypes';
 import { authorLine } from './literatureModel';
 import { CandidateCard } from './CandidateCard';
 import { CitationMap } from './CitationMap';
@@ -205,6 +206,10 @@ function ReviewDetail({ controller, selectedWorksCount, t }: ReviewDetailProps) 
             onClick={() => void actions.runReviewAi('snowball')}>
             {t('literature.review.snowball_suggestions')}
           </button>
+          <button className="btn-gnosi-secondary" type="button" disabled={Boolean(state.busy)}
+            onClick={() => void actions.runDeep()}>
+            {t(state.busy === 'deep' ? 'literature.review.deep_running' : 'literature.review.deep_run')}
+          </button>
           <div className="literature-snowball-action">
             <select
               aria-label={t('literature.review.snowball_direction')}
@@ -230,6 +235,11 @@ function ReviewDetail({ controller, selectedWorksCount, t }: ReviewDetailProps) 
               onClick={() => void actions.runSnowball(true)}>
               {t('literature.citation_map.build')}
             </button>
+            <button className="btn-gnosi-secondary" type="button"
+              disabled={state.snowballSeedIds.size !== 1 || Boolean(state.busy)}
+              onClick={() => void actions.runSnowball(true, 'connected-papers')}>
+              {t('literature.citation_map.external')}
+            </button>
           </div>
           <div className="literature-export-menu">
             <Download size={14} />
@@ -241,6 +251,25 @@ function ReviewDetail({ controller, selectedWorksCount, t }: ReviewDetailProps) 
           </div>
         </div>
       </header>
+      {state.deepReport && (
+        <section className="literature-review-protocol">
+          <h3>{t('literature.review.deep_title')}</h3>
+          <p>{t('literature.review.deep_scope', { count: state.deepReport.works.length, fullTexts: Object.keys(state.deepReport.full_texts).length })}</p>
+          {state.deepReport.partial && <p role="status">{t('literature.review.deep_partial')}</p>}
+          <details>
+            <summary>{t('literature.review.analysis_next_searches')}</summary>
+            <ul>{state.deepReport.queries.map((query) => <li key={query}>{query}</li>)}</ul>
+          </details>
+          <ReviewEvidenceAnalysis
+            insight={asAiResult(state.deepReport.analysis)}
+            candidates={state.deepReport.works.map((work) => ({
+              id: String(work.id ?? ''), title: String(work.title ?? ''), phase: 'identified', work: asWork(work),
+              open_full_text: state.deepReport?.full_texts[String(work.id ?? '')],
+            }))}
+            t={t}
+          />
+        </section>
+      )}
       {state.aiInsight && (
         <div className="literature-ai-proposal">
           <header>
@@ -345,7 +374,7 @@ function ReviewDetail({ controller, selectedWorksCount, t }: ReviewDetailProps) 
         <span><strong>{detail.prisma.included}</strong>{t('literature.review.prisma_included')}</span>
       </div>
       {state.snowballResult?.bibliography && (
-        <CitationMap bibliography={state.snowballResult.bibliography} t={t} />
+        <CitationMap key={state.snowballResult.provider} bibliography={state.snowballResult.bibliography} external={state.snowballResult.provider === 'connected-papers'} t={t} />
       )}
       {state.snowballResult && (
         <section className="literature-snowball-results">

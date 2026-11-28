@@ -320,13 +320,13 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
 
   const results = searchWorks(searchResult);
 
-  const rerankResults = async (): Promise<void> => {
+  const rerankResults = async (mode: "local" | "agent" = "local"): Promise<void> => {
     if (!results.length || !searchResult?.query) return;
     setBusy('rerank');
     try {
       const aiResult = asAiResult(await runLiteratureAi({
         operation: 'rerank',
-        payload: { mode: 'local', query: searchResult.query, works: results },
+        payload: { mode, query: searchResult.query, works: results },
         search_id: searchResult.id,
       }));
       const ranks = new Map(aiResult.result.ranking?.map((item) => [item.id, item]) ?? []);
@@ -421,6 +421,13 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
     emitAppEvent('open-settings', { pluginId: 'resources', tab: 'plugins' });
   };
 
+  const selectBiomedicalSources = (): void => {
+    const eligible = new Set(['pubmed', 'europe-pmc']);
+    setSelectedSources(new Set(configuration.sources
+      .filter((source) => eligible.has(source.id) && source.available && source.automated)
+      .map((source) => source.id)));
+  };
+
   const toggleSource = (sourceId: string, checked: boolean): void => {
     setSelectedSources((current) => {
       const next = new Set(current);
@@ -446,6 +453,7 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
       runAiTranslation,
       startSearch,
       toggleSource,
+      selectBiomedicalSources,
       toggleWork,
     },
     state: {

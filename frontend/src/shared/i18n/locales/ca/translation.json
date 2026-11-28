@@ -5163,6 +5163,7 @@
     "title": "Subratllats del PDF"
   },
   "references_io": {
+    "import_zotero_hint": "Exporta la biblioteca com a Zotero RDF i selecciona el fitxer aquí.",
     "export": "Exportar",
     "export_failed": "Error exportant",
     "export_title": "Exportar referències",
@@ -5821,6 +5822,7 @@
     "label_prefix": "Espai de treball: {{name}}"
   },
   "zotero_extras": {
+    "collection_paths": "Col·leccions de Zotero",
     "add_field": "Afegeix camp",
     "duplicate_key": "Aquest camp ja existeix",
     "new_key_placeholder": "nou camp",
@@ -6241,6 +6243,11 @@
         "count_many": "{{count}} resultats"
       },
       "notebooks": {
+    "recommendations_title": "Articles relacionats",
+    "recommendations_scope": "Cerca referències citades i articles citants a partir dels identificadors acadèmics de fins a cinc recursos del quadern.",
+    "recommendations_find": "Cerca articles relacionats",
+    "recommendations_empty": "No s’han trobat articles nous.",
+    "recommendations_error": "No s’han pogut cercar articles relacionats.",
         "title": "Quaderns recents",
         "empty": "Encara no tens cap quadern en aquest espai de treball.",
         "count_one": "{{count}} font",
@@ -7187,6 +7194,10 @@
     "reprocess": "Reprocessar",
     "checkpoint_incompatible_details": "Els {{count}} fragments desats no es poden reutilitzar amb la font o els ajustos actuals. Es conserven. Tria Reprocessar per revisar una estimació nova abans de començar de zero.",
     "budget_limit": "Límit de despesa ({{currency}})",
+    "budget_extend_label": "Pressupost addicional ({{currency}})",
+    "budget_extend_action": "Autoritzar ampliació",
+    "budget_extend_busy": "Autoritzant…",
+    "budget_extend_failed": "No s’ha pogut ampliar el límit de despesa d’aquest llibre.",
     "batch_size": "Fragments per lot",
     "estimate_loading": "Calculant sense crides d’IA…",
     "estimate_failed": "No s’ha pogut calcular l’estimació. Tanca i torna a obrir per reintentar-ho.",
@@ -7781,7 +7792,21 @@
     }
   },
   "literature": {
+    "study": {
+      "randomized-controlled-trial": "Assaig controlat aleatoritzat",
+      "clinical-trial": "Assaig clínic",
+      "observational-study": "Estudi observacional",
+      "case-report": "Informe de cas",
+      "systematic-review": "Revisió sistemàtica",
+      "meta-analysis": "Metaanàlisi",
+      "study-protocol": "Protocol d’estudi",
+      "humans": "Humans",
+      "animals": "Animals"
+    },
     "citation_map": {
+      "external": "Genera el mapa amb Connected Papers",
+      "external_scope": "Connected Papers mostra articles semblants i treballs previs i derivats segons el seu índex.",
+      "weight": "Semblança",
       "build": "Genera el mapa (1–5 articles)",
       "title": "Mapa bibliogràfic",
       "prior": "Treballs previs",
@@ -7795,6 +7820,16 @@
       "show_similarity": "Mostra la semblança"
     },
     "evidence": {
+      "manage_columns": "Gestiona les columnes",
+      "column_name": "Nom de la columna",
+      "remove_column": "Treu la columna",
+      "add_column": "Afegeix una columna",
+      "column_error": "No s’han pogut desar les columnes.",
+      "use_open_text": "Descarrega el text obert",
+      "open_text": "Text obert de l’article",
+      "open_text_error": "No s’ha pogut obtenir el text obert.",
+      "open_text_truncated": "Es mostren els primers fragments del text.",
+      "open_text_license": "Llicència",
       "export_csv": "Evidència CSV",
       "extract": "Proposa valors dels resums seleccionats",
       "extract_error": "No s’han pogut extreure valors dels estudis seleccionats.",
@@ -7836,6 +7871,17 @@
       "help": "Activa'l a Configuració > Plugins per utilitzar la cerca bibliogràfica."
     },
     "search": {
+      "biomedical_sources": "Selecciona les fonts biomèdiques",
+      "study_design": "Disseny de l’estudi",
+      "study_population": "Població de l’estudi",
+      "study_country": "País de l’estudi",
+      "journal": "Revista",
+      "publisher": "Editorial",
+      "min_sample_size": "Mida mínima de la mostra",
+      "max_study_duration_days": "Durada màxima en dies",
+      "journal_quartile": "Quartil de la revista",
+      "exclude_retracted": "Exclou retractacions conegudes",
+      "exclude_preprints": "Exclou preprints",
       "placeholder": "Pregunta, títol, autor o consulta booleana…",
       "query": "Consulta bibliogràfica",
       "submit": "Cerca",
@@ -7898,6 +7944,7 @@
       "no_results_help": "Prova una consulta més àmplia o activa més fonts."
     },
     "result": {
+      "retracted": "Retractat",
       "authors": "Autoria",
       "year": "Any",
       "publication": "Publicació",
@@ -7936,6 +7983,7 @@
       "error": "No s'han pogut importar els recursos."
     },
     "ai": {
+      "rerank_agent": "Reordena amb el model d’IA configurat",
       "enter_question": "Escriu una pregunta o consulta abans de demanar ajuda a la IA.",
       "assist": "Ajuda IA",
       "generating": "Preparant…",
@@ -7975,6 +8023,12 @@
       "error": "No s'han pogut recuperar les metadades."
     },
     "review": {
+      "deep_run": "Inicia una revisió profunda amb IA",
+      "deep_running": "Cercant i analitzant estudis…",
+      "deep_title": "Revisió profunda",
+      "deep_scope": "Estudis analitzats: {{count}}. Textos oberts disponibles per a l’anàlisi: {{fullTexts}}. Consulta les cites literals per comprovar les afirmacions.",
+      "deep_partial": "Algunes fonts no han respost o han retornat resultats parcials.",
+      "deep_error": "No s’ha pogut completar la revisió profunda.",
       "title": "Revisions de literatura",
       "question": "Pregunta de recerca",
       "protocol": "Protocol",

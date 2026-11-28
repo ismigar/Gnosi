@@ -135,6 +135,12 @@ Seuls les hachages des PAT et un préfixe reconnaissable sont enregistrés. Les
 jetons de partage public sont des identifiants opaques ; leurs lignes conservent
 le créateur, le vault, les permissions, l'expiration et l'état de révocation.
 
+## Preuves bibliographiques
+
+Les revues de littérature conservent des instantanés des études et des cellules de preuve dans le coffre. Chaque colonne personnalisée possède un identifiant stable indépendant de son nom. Lors de l’enregistrement, Gnosi vérifie la citation exacte dans le résumé conservé, dans le corps de l’article obtenu auprès d’Europe PMC sous licence compatible ou dans un extrait d’un carnet accessible. La révision de chaque extrait de carnet est épinglée. Les corps d’articles sont conservés dans un fichier géré par le serveur, identifié par la revue, le candidat et l’identifiant PubMed Central.
+
+La revue approfondie conserve les requêtes et les rapports comme activités de la revue. Elle fusionne les résultats avant de les filtrer et exclut les rétractations connues avant l’analyse. La carte utilise des identifiants scientifiques publics et distingue les citations directes de la similarité. L’import Zotero RDF conserve les chemins de collections et de sous-collections de chaque référence. Consensus et Connected Papers sont des fournisseurs facultatifs dotés de clés distinctes. Chaque augmentation explicite du budget de lecture enregistre un identifiant d’opération afin qu’une nouvelle tentative ne relève pas une seconde fois le plafond.
+
 ## Isolation des données locales
 
 `GNOSI_DATA_DIR` désigne la racine de chaque instance. Le résolveur crée les

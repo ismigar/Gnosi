@@ -6,17 +6,18 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, cast
-from urllib.parse import urlencode
 
 from fastapi import BackgroundTasks, HTTPException
 
 from backend.utils.metadata_io import MetadataUnavailable, read_vault_text
-from backend.domains.literature import evidence, review_logic
-from backend.domains.literature.schemas import EvidenceCellRequest
+from backend.domains.literature import evidence, open_full_text, review_logic
+from backend.domains.literature.review_evidence import (
+    retrieve_open_full_text as retrieve_open_full_text, update_evidence_cell as update_evidence_cell,
+    update_evidence_columns as update_evidence_columns,
+)
 from backend.services.context_vars import active_vault_path, get_primary_vault_path
 from backend.services.literature_models import deterministic_key
 from backend.services.workspace_service import ROLE_WEIGHTS, WorkspaceContext
-
 
 REVIEWS_TABLE_ID = "gnosi_literature_reviews"
 ACTIVITIES_TABLE_ID = "gnosi_literature_activities"
@@ -401,7 +402,7 @@ def list_activities(review_id: str) -> list[dict[str, Any]]:
     ]
 
 
-def _candidate_public(row: dict[str, Any]) -> dict[str, Any]:
+def _candidate_public(row: dict[str, Any], custom_fields: Iterable[str] = ()) -> dict[str, Any]:
     work = _decode(row.get("Work Snapshot"), {})
     full_text_evidence = work.pop("_review_full_text", {}) if isinstance(work, dict) else {}
     return {
@@ -415,9 +416,10 @@ def _candidate_public(row: dict[str, Any]) -> dict[str, Any]:
         "phase": row.get("Phase") or "identified",
         "full_text": row.get("Full Text") or "not_requested",
         "full_text_evidence": full_text_evidence,
+        "open_full_text": open_full_text.read_snapshot(row.get("Review ID"), row.get("id"), work),
         "evidence_cells": {
-            key: cell for key, column in evidence.EVIDENCE_FIELDS.items()
-            if (cell := _decode(row.get(column), {}))
+            key: cell for key in (*evidence.EVIDENCE_FIELDS, *custom_fields)
+            if (cell := _decode(row.get(evidence.cell_property(key)), {}))
         },
         "resource_id": row.get("Resource ID") or None,
         "activity_id": row.get("Activity ID") or None,
@@ -513,8 +515,9 @@ def list_candidates(
     review_id: str, context: WorkspaceContext, phase: str = ""
 ) -> list[dict[str, Any]]:
     review = get_review(review_id)
+    custom = evidence.configured_fields(review["configuration"])
     rows = [
-        _candidate_public(row)
+        _candidate_public(row, custom)
         for row in _records(CANDIDATES_TABLE_ID)
         if str(row.get("Review ID")) == review_id
     ]
@@ -761,65 +764,6 @@ async def update_full_text(
         "resource_id": resource_id or None,
         "activity_id": activity.get("id"),
     }
-
-
-async def update_evidence_cell(
-    review_id: str,
-    candidate_id: str,
-    request: EvidenceCellRequest,
-    background_tasks: BackgroundTasks,
-    context: WorkspaceContext,
-) -> dict[str, Any]:
-    get_review(review_id)
-    candidate = _candidate_public(_record(CANDIDATES_TABLE_ID, candidate_id))
-    if candidate["review_id"] != review_id:
-        raise HTTPException(404, "Candidate does not belong to this review.")
-
-    cell: dict[str, Any] | None = None
-    if request.cell is not None:
-        value = request.cell.value.strip()
-        excerpt = request.cell.excerpt.strip()
-        if not value or not excerpt:
-            raise HTTPException(422, "A value and quotation are required.")
-        if ref := request.cell.notebook:
-            from backend.services import notebook_service
-
-            notebook = notebook_service.authorize(ref.notebook_id, context)
-            if notebook["visibility"] != "workspace":
-                raise HTTPException(422, "Choose evidence from a workspace-visible notebook.")
-            try:
-                source = notebook_service.read_notebook_evidence(
-                    ref.notebook_id, ref.chunk_id, revision=ref.revision
-                )
-            except KeyError as exc:
-                raise HTTPException(404, "The original fragment is unavailable.") from exc
-            resource_id = candidate.get("resource_id") or candidate["work"].get("resource_id")
-            if source["resource_id"] != resource_id or not evidence.contains_quote(source["text"], excerpt):
-                raise HTTPException(422, "The quotation must match a fragment of this candidate's resource.")
-            query = {
-                "res": source["resource_id"], "notebook": ref.notebook_id,
-                "revision": ref.revision, "chunk": ref.chunk_id,
-                "highlightText": excerpt,
-            }
-            href = "gnosi-cite:?" + urlencode(query)
-            label = source["citation"]["label"]
-        else:
-            if not evidence.contains_quote(str(candidate["work"].get("abstract") or ""), excerpt):
-                raise HTTPException(422, "The quotation does not match the saved abstract.")
-            href = ""
-            label = "abstract"
-        cell = {"value": value, "excerpt": excerpt, "href": href, "label": label}
-        if request.cell.notebook:
-            cell["notebook"] = request.cell.notebook.model_dump()
-    await ensure_tables()
-    await _patch_record(
-        candidate_id, {evidence.EVIDENCE_FIELDS[request.field]: _json(cell)}, background_tasks, context
-    )
-    if cell is None:
-        candidate["evidence_cells"].pop(request.field, None)
-    else:
-        candidate["evidence_cells"][request.field] = cell
-    return candidate
 
 
 def review_audit(review_id: str, context: WorkspaceContext) -> dict[str, Any]:

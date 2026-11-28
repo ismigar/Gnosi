@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import {
   runLiteratureAi,
+  retrieveLiteratureOpenText,
   updateLiteratureEvidence,
+  updateLiteratureEvidenceColumns,
+  type EvidenceColumn,
   type EvidenceCell,
   type EvidenceCellInput,
 } from '../../../shared/api/literature';
@@ -11,9 +14,8 @@ import { VaultMarkdown } from '../../../shared/editor/VaultMarkdown';
 import { isCitationHref } from '../../../shared/resources/citationDeepLink';
 import { isRecord, type LiteratureCandidate, type LiteratureReviewDetailView, type Translate } from './literatureTypes';
 
-const fields = ['design', 'population', 'intervention', 'comparison', 'sample', 'outcome'] as const;
-type Field = typeof fields[number];
-type Target = { candidate: LiteratureCandidate; field: Field; current?: EvidenceCell; proposed?: { value: string; excerpt: string } };
+const defaultFields = ['design', 'population', 'intervention', 'comparison', 'sample', 'outcome'];
+type Target = { candidate: LiteratureCandidate; field: string; label: string; current?: EvidenceCell; proposed?: { value: string; excerpt: string; sourceKind?: "open_text" } };
 
 function EvidenceEditor({ target, reviewId, onSave, onClose, t }: {
   target: Target;
@@ -32,6 +34,8 @@ function EvidenceEditor({ target, reviewId, onSave, onClose, t }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [useNotebook, setUseNotebook] = useState(false);
+  const [openText, setOpenText] = useState(target.candidate.open_full_text);
+  const [sourceKind, setSourceKind] = useState(target.proposed?.sourceKind ?? target.current?.source_kind ?? 'abstract');
   const [existingReference, setExistingReference] = useState(target.proposed ? undefined : target.current?.notebook);
   const tx = (key: string) => t(`literature.evidence.${key}`);
   const resourceId = target.candidate.resource_id ?? target.candidate.work.resource_id;
@@ -43,11 +47,29 @@ function EvidenceEditor({ target, reviewId, onSave, onClose, t }: {
       const notebook = source && result?.revision
         ? { notebook_id: notebookId, revision: result.revision, chunk_id: source.chunk_id }
         : existingReference ?? undefined;
-      const cell: EvidenceCellInput['cell'] = remove ? null : { value, excerpt, notebook };
+      const cell: EvidenceCellInput['cell'] = remove ? null : { value, excerpt, notebook, source_kind: notebook ? undefined : sourceKind };
       await updateLiteratureEvidence(reviewId, target.candidate.id, { field: target.field, cell });
       await onSave();
     } catch {
       setError(tx('save_error'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadOpenText() {
+    setBusy(true);
+    setError('');
+    try {
+      const text = openText ?? await retrieveLiteratureOpenText(reviewId, target.candidate.id);
+      setOpenText(text);
+      setExistingReference(null);
+      setUseNotebook(false);
+      setSource(null);
+      setSourceKind('open_text');
+      setExcerpt('');
+    } catch {
+      setError(tx('open_text_error'));
     } finally {
       setBusy(false);
     }
@@ -94,7 +116,7 @@ function EvidenceEditor({ target, reviewId, onSave, onClose, t }: {
 
   return (
     <fieldset className="literature-review-protocol" disabled={busy}>
-      <legend>{target.candidate.title} · {tx(target.field)}</legend>
+      <legend>{target.candidate.title} · {target.label}</legend>
       <label>{tx('value')} <input maxLength={2000} value={value} onChange={(event) => setValue(event.target.value)} /></label>
       {resourceId && !useNotebook && (
         <button className="btn-gnosi-secondary" type="button" onClick={() => void selectSource()}>{tx('use_notebook')}</button>
@@ -126,7 +148,24 @@ function EvidenceEditor({ target, reviewId, onSave, onClose, t }: {
           setExistingReference(null); setExcerpt('');
         }}>{tx('use_abstract')}</button>
       )}
-      {!existingReference && !useNotebook && target.candidate.work.abstract && (
+      {!useNotebook && target.candidate.work.identifiers?.pmcid && sourceKind !== 'open_text' && (
+        <button className="btn-gnosi-secondary" type="button" onClick={() => void loadOpenText()}>
+          {tx('use_open_text')}
+        </button>
+      )}
+      {!useNotebook && sourceKind === 'open_text' && openText && (
+        <details open>
+          <summary>{tx('open_text')}</summary>
+          {openText.truncated && <p>{tx('open_text_truncated')}</p>}
+          <a href={openText.url} target="_blank" rel="noreferrer">Europe PMC</a>
+          {' · '}<a href={openText.license} target="_blank" rel="noreferrer">{tx('open_text_license')}</a>
+          <p className="max-h-64 overflow-auto whitespace-pre-line">{openText.text}</p>
+          <button className="btn-gnosi-secondary" type="button" onClick={() => {
+            setSourceKind('abstract'); setExcerpt('');
+          }}>{tx('use_abstract')}</button>
+        </details>
+      )}
+      {!existingReference && !useNotebook && sourceKind === 'abstract' && target.candidate.work.abstract && (
         <details><summary>{tx('abstract')}</summary><p>{target.candidate.work.abstract}</p></details>
       )}
       {source && <blockquote>{source.text}</blockquote>}
@@ -160,8 +199,35 @@ export function EvidenceTable({ detail, selected, reload, t }: {
   const [suggestions, setSuggestions] = useState<Target[]>([]);
   const [extracting, setExtracting] = useState(false);
   const [extractionError, setExtractionError] = useState(false);
+  const [columns, setColumns] = useState<EvidenceColumn[] | null>(null);
+  const [savingColumns, setSavingColumns] = useState(false);
+  const [columnError, setColumnError] = useState(false);
 
   const tx = (key: string) => t(`literature.evidence.${key}`);
+  const rawColumns = detail.review.configuration.evidence_columns;
+  const custom = Array.isArray(rawColumns) ? rawColumns.flatMap((column): EvidenceColumn[] => (
+    isRecord(column) && typeof column.id === 'string' && typeof column.label === 'string'
+      ? [{ id: column.id, label: column.label }] : []
+  )) : [];
+  const fields = [...defaultFields.map((id) => ({ id, label: tx(id) })), ...custom];
+
+  async function saveColumns() {
+    if (!columns) return;
+    setSavingColumns(true);
+    setColumnError(false);
+    try {
+      await updateLiteratureEvidenceColumns(detail.review.id, columns);
+      await reload();
+      setSuggestions([]);
+      setTarget(null);
+      setColumns(null);
+    } catch {
+      setColumnError(true);
+    } finally {
+      setSavingColumns(false);
+    }
+  }
+
   async function extract() {
     setExtracting(true);
     setExtractionError(false);
@@ -177,10 +243,10 @@ export function EvidenceTable({ detail, selected, reload, t }: {
         if (!isRecord(cell) || typeof cell.id !== 'string' || typeof cell.value !== 'string'
           || typeof cell.excerpt !== 'string') return [];
         const candidate = byWork.get(cell.id);
-        const field = fields.find((key) => key === cell.field);
+        const field = fields.find(({ id }) => id === cell.field);
         return candidate && field ? [{
-          candidate, field, current: candidate.evidence_cells?.[field],
-          proposed: { value: cell.value, excerpt: cell.excerpt },
+          candidate, field: field.id, label: field.label, current: candidate.evidence_cells?.[field.id],
+          proposed: { value: cell.value, excerpt: cell.excerpt, sourceKind: cell.source_kind === 'open_text' ? 'open_text' : undefined },
         }] : [];
       }) : []);
     } catch {
@@ -193,24 +259,47 @@ export function EvidenceTable({ detail, selected, reload, t }: {
   return (
     <details className="literature-review-protocol">
       <summary>{tx('title')}</summary>
+      {canEdit && columns === null && <button className="btn-gnosi-secondary" type="button"
+        onClick={() => setColumns(custom)}>{tx('manage_columns')}</button>}
+      {canEdit && columns !== null && <fieldset disabled={savingColumns}>
+        <legend>{tx('manage_columns')}</legend>
+        {columns.map((column) => <div key={column.id}>
+          <label>{tx('column_name')} <input value={column.label} maxLength={120}
+            onChange={(event) => {
+              const label = event.currentTarget.value;
+              setColumns(columns.map((item) => item.id === column.id ? { ...item, label } : item));
+            }} />
+          </label>
+          <button className="btn-gnosi-secondary" type="button"
+            onClick={() => setColumns(columns.filter((item) => item.id !== column.id))}>{tx('remove_column')}</button>
+        </div>)}
+        <button className="btn-gnosi-secondary" type="button" disabled={columns.length >= 12}
+          onClick={() => setColumns([...columns, { id: `custom_${crypto.randomUUID().replaceAll('-', '')}`, label: '' }])}>
+          {tx('add_column')}
+        </button>
+        <button className="btn-gnosi-secondary" type="button" disabled={columns.some((item) => !item.label.trim())}
+          onClick={() => void saveColumns()}>{t('common.save')}</button>
+        <button className="btn-gnosi-secondary" type="button" onClick={() => setColumns(null)}>{t('common.cancel')}</button>
+        {columnError && <p role="alert">{tx('column_error')}</p>}
+      </fieldset>}
       {canEdit && <button className="btn-gnosi-secondary" type="button" disabled={!selected.size || extracting}
         onClick={() => void extract()}>{tx('extract')}</button>}
       {extractionError && <p role="alert">{tx('extract_error')}</p>}
       {suggestions.length > 0 && <ul>
         {suggestions.map((item) => <li key={`${item.candidate.id}:${item.field}`}>
           <button className="btn-gnosi-secondary" type="button" onClick={() => setTarget(item)}>
-            {item.candidate.title} · {tx(item.field)} · {item.proposed?.value}
+            {item.candidate.title} · {item.label} · {item.proposed?.value}
           </button>
         </li>)}
       </ul>}
       <div className="overflow-x-auto">
         <table className="w-full text-left">
-          <thead><tr><th scope="col">{tx('study')}</th>{fields.map((field) => <th className="p-2" scope="col" key={field}>{tx(field)}</th>)}</tr></thead>
+          <thead><tr><th scope="col">{tx('study')}</th>{fields.map(({ id, label }) => <th className="p-2" scope="col" key={id}>{label}</th>)}</tr></thead>
           <tbody>
             {detail.candidates.map((candidate) => (
               <tr key={candidate.id}>
                 <th scope="row">{candidate.title}</th>
-                {fields.map((field) => {
+                {fields.map(({ id: field, label }) => {
                   const cell = candidate.evidence_cells?.[field];
                   return (
                     <td className="p-2 align-top" key={field}>
@@ -222,12 +311,15 @@ export function EvidenceTable({ detail, selected, reload, t }: {
                         ) : (
                           <details>
                             <summary>{tx('original')}</summary>
-                            <AbstractFragment text={candidate.work.abstract ?? ''} excerpt={cell.excerpt} />
+                            {cell.source_kind === 'open_text' && candidate.open_full_text && (
+                              <a href={candidate.open_full_text.url} target="_blank" rel="noreferrer">Europe PMC</a>
+                            )}
+                            <AbstractFragment text={cell.source_kind === 'open_text' ? candidate.open_full_text?.text ?? '' : candidate.work.abstract ?? ''} excerpt={cell.excerpt} />
                           </details>
                         )}
                       </details>}
-                      {canEdit && <button className="btn-gnosi-secondary" type="button" aria-label={`${tx(cell ? 'edit' : 'add')} · ${candidate.title} · ${tx(field)}`}
-                        onClick={() => setTarget({ candidate, field, current: cell ?? undefined })}>
+                      {canEdit && <button className="btn-gnosi-secondary" type="button" aria-label={`${tx(cell ? 'edit' : 'add')} · ${candidate.title} · ${label}`}
+                        onClick={() => setTarget({ candidate, field, label, current: cell ?? undefined })}>
                         {tx(cell ? 'edit' : 'add')}
                       </button>}
                     </td>

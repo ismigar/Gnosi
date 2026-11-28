@@ -11,6 +11,8 @@ import {
   fetchLiteratureReviews,
   resolveLiteratureConflict,
   runLiteratureAi,
+  runLiteratureDeepReview,
+  type LiteratureDeepReport,
   submitLiteratureDecision,
   updateLiteratureFullText,
   updateLiteratureReviewSchedule,
@@ -37,6 +39,7 @@ import {
   asReview,
   asReviewDetail,
   asWork,
+  isRecord,
 } from './literatureTypes';
 
 interface UseLiteratureReviewOptions {
@@ -48,6 +51,23 @@ interface UseLiteratureReviewOptions {
 function exportFilename(contentDisposition: string, format: string): string {
   return contentDisposition.match(/filename="([^"]+)"/)?.[1]
     ?? `literature-review.${format === 'prisma-svg' ? 'svg' : format}`;
+}
+
+function savedDeepReport(detail: LiteratureReviewDetailView | null): LiteratureDeepReport | null {
+  const notes = detail?.activities.find((activity) => activity.activity_type === 'deep_review')?.notes;
+  if (typeof notes !== 'string') return null;
+  try {
+    const report: unknown = JSON.parse(notes);
+    if (isRecord(report) && isRecord(report.analysis) && isRecord(report.analysis.audit)
+      && typeof report.analysis.operation === 'string' && Array.isArray(report.works)
+      && report.works.every(isRecord) && Array.isArray(report.queries) && report.queries.every((query) => typeof query === 'string')
+      && isRecord(report.full_texts) && typeof report.partial === 'boolean') {
+      return report as unknown as LiteratureDeepReport;
+    }
+  } catch {
+    // Old audits may contain prose rather than a report snapshot.
+  }
+  return null;
 }
 
 export function useLiteratureReview({
@@ -69,6 +89,7 @@ export function useLiteratureReview({
   const [reviewers, setReviewers] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [deepReport, setDeepReport] = useState<LiteratureDeepReport | null>(null);
   const [aiInsight, setAiInsight] = useState<LiteratureAiResultView | null>(null);
   const [scheduleEnabled, setScheduleEnabled] = useState(false);
   const [scheduleDays, setScheduleDays] = useState(7);
@@ -84,6 +105,7 @@ export function useLiteratureReview({
     detailRequest.current += 1;
     setDetail(null);
     setAiInsight(null);
+    setDeepReport(null);
     setSnowballResult(null);
     setSnowballSeedIds(new Set());
     setSnowballSelectedIds(new Set());
@@ -292,7 +314,27 @@ export function useLiteratureReview({
     }
   };
 
-  const runSnowball = async (includeMap = false): Promise<void> => {
+  const runDeep = async (): Promise<void> => {
+    if (!detail || busy) return;
+    const version = selectionVersion.current;
+    setError('');
+    setBusy('deep');
+    try {
+      const report = await runLiteratureDeepReview(
+        detail.review.id, currentSearch?.source_ids ?? [], currentSearch?.filters ?? {},
+      );
+      if (selectionVersion.current === version) {
+        setDeepReport(report);
+        await loadDetail(detail.review.id);
+      }
+    } catch (requestError) {
+      if (selectionVersion.current === version) setError(apiErrorDetail(requestError, t('literature.review.deep_error')));
+    } finally {
+      if (selectionVersion.current === version) setBusy('');
+    }
+  };
+
+  const runSnowball = async (includeMap = false, provider?: "connected-papers"): Promise<void> => {
     const seeds = (detail?.candidates ?? [])
       .filter((candidate) => snowballSeedIds.has(candidate.id))
       .map((candidate) => candidate.work);
@@ -303,6 +345,7 @@ export function useLiteratureReview({
       const response = await discoverLiteratureCitations(selectedReviewId, {
         direction: includeMap ? "both" : snowballDirection,
         ...(includeMap ? { include_map: true } : {}),
+        ...(provider ? { provider } : {}),
         limit_per_seed: 25,
         seeds,
       });
@@ -399,6 +442,7 @@ export function useLiteratureReview({
       exportReview,
       resolve,
       runReviewAi,
+      runDeep,
       runSnowball,
       saveSchedule,
       saveStrategy,
@@ -410,6 +454,7 @@ export function useLiteratureReview({
       aiInsight,
       busy,
       detail,
+      deepReport: deepReport ?? savedDeepReport(detail),
       error,
       excludeCriteria,
       includeCriteria,

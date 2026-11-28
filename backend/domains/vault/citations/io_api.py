@@ -21,6 +21,7 @@ from backend.domains.vault.citations.export_contracts import (
 )
 from backend.domains.vault.citations.keys import generate_citation_key
 from backend.domains.vault.citations.state import citation_index_state
+from backend.domains.vault.citations.zotero_rdf import ZOTERO_RDF_MAX_BYTES, parse_zotero_rdf
 from backend.domains.vault.schemas.pages import PageSaveRequest
 from backend.services.workspace_service import WorkspaceContext, get_workspace_context
 from backend.utils.metadata_io import MetadataUnavailable, read_vault_text
@@ -335,7 +336,7 @@ def register_import_route(
         fmt: str = Query("auto"),
         context: WorkspaceContext = Depends(get_workspace_context),
     ) -> dict[str, object]:
-        """Imports a .bib/.ris file, creating pages in the `table_id` table.
+        """Import a bibliography or a Zotero RDF export into the selected table.
 
         Generates `Citation Key` when missing. Skips duplicate entries by comparing
         against the vault using four criteria (in priority order):
@@ -361,9 +362,17 @@ def register_import_route(
 
         Never touches existing pages under any circumstance.
         """
-        raw = (await file.read()).decode("utf-8", errors="replace")
-        detected = dependencies.detect_format(raw) if fmt == "auto" else fmt
-        entries = dependencies.parse_references(raw, fmt)
+        if fmt == "zotero-rdf" or (fmt == "auto" and (file.filename or "").lower().endswith(".rdf")):
+            detected = "zotero-rdf"
+            try:
+                rdf = await file.read(ZOTERO_RDF_MAX_BYTES + 1)
+                entries = await asyncio.to_thread(parse_zotero_rdf, rdf)
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+        else:
+            raw = (await file.read()).decode("utf-8", errors="replace")
+            detected = dependencies.detect_format(raw) if fmt == "auto" else fmt
+            entries = dependencies.parse_references(raw, fmt)
         if not entries:
             return {
                 "created": 0,

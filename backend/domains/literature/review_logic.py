@@ -33,6 +33,9 @@ def decode(value: Any, fallback: Any) -> Any:
 
 
 def review_public(row: dict[str, Any]) -> dict[str, Any]:
+    configuration = dict(decode(row.get("Configuration"), {}))
+    if "Evidence Columns" in row:
+        configuration["evidence_columns"] = decode(row["Evidence Columns"], [])
     return {
         "id": row.get("id"),
         "title": row.get("title"),
@@ -42,7 +45,7 @@ def review_public(row: dict[str, Any]) -> dict[str, Any]:
         "reviewer_mode": row.get("Reviewer Mode") or "single",
         "reviewers": decode(row.get("Reviewers"), []),
         "status": row.get("Status") or "draft",
-        "configuration": decode(row.get("Configuration"), {}),
+        "configuration": configuration,
         "created_at": row.get("created_at"),
         "updated_at": row.get("last_edited_at"),
     }
@@ -185,10 +188,13 @@ def render_export(audit: dict[str, Any], export_format: str) -> tuple[bytes, str
         output = io.StringIO()
         writer = csv.writer(output)
         writer.writerow(("candidate_id", "study", "field", "value", "quotation", "source", "link"))
+        from backend.domains.literature.evidence import configured_fields
+
+        labels = configured_fields(audit["review"].get("configuration", {}))
         for candidate in audit["candidates"]:
             for field, cell in candidate.get("evidence_cells", {}).items():
                 row = [
-                    candidate["id"], candidate["title"], field, cell["value"],
+                    candidate["id"], candidate["title"], labels.get(field, field), cell["value"],
                     cell["excerpt"], cell["label"], cell["href"],
                 ]
                 writer.writerow([

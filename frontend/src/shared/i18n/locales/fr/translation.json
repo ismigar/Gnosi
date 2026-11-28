@@ -5163,6 +5163,7 @@
     "title": "Surlignages du PDF"
   },
   "references_io": {
+    "import_zotero_hint": "Exportez la bibliothèque au format Zotero RDF, puis sélectionnez le fichier ici.",
     "export": "Exporter",
     "export_failed": "Erreur lors de l'export",
     "export_title": "Exporter les références",
@@ -5821,6 +5822,7 @@
     "label_prefix": "Espace de travail : {{name}}"
   },
   "zotero_extras": {
+    "collection_paths": "Collections Zotero",
     "add_field": "Ajouter un champ",
     "duplicate_key": "Ce champ existe déjà",
     "new_key_placeholder": "nouveau champ",
@@ -6241,6 +6243,11 @@
         "count_many": "{{count}} résultats"
       },
       "notebooks": {
+    "recommendations_title": "Articles associés",
+    "recommendations_scope": "Recherchez les références et les articles citants à partir des identifiants de cinq ressources du carnet au maximum.",
+    "recommendations_find": "Rechercher des articles associés",
+    "recommendations_empty": "Aucun nouvel article trouvé.",
+    "recommendations_error": "La recherche d’articles associés a échoué.",
         "title": "Carnets récents",
         "empty": "Vous n’avez pas encore de carnet dans cet espace de travail.",
         "count_one": "{{count}} source",
@@ -7187,6 +7194,10 @@
     "reprocess": "Retraiter",
     "checkpoint_incompatible_details": "Les {{count}} fragments enregistrés ne peuvent être réutilisés avec la source ou les réglages actuels. Ils restent enregistrés. Choisissez Retraiter pour examiner une nouvelle estimation avant de recommencer.",
     "budget_limit": "Limite de dépenses ({{currency}})",
+    "budget_extend_label": "Budget supplémentaire ({{currency}})",
+    "budget_extend_action": "Autoriser l’extension",
+    "budget_extend_busy": "Autorisation…",
+    "budget_extend_failed": "Impossible d’augmenter la limite de dépenses pour ce livre.",
     "batch_size": "Fragments par lot",
     "estimate_loading": "Calcul sans appels IA…",
     "estimate_failed": "Impossible de calculer l’estimation. Fermez puis rouvrez pour réessayer.",
@@ -7781,7 +7792,21 @@
     }
   },
   "literature": {
+    "study": {
+      "randomized-controlled-trial": "Essai contrôlé randomisé",
+      "clinical-trial": "Essai clinique",
+      "observational-study": "Étude observationnelle",
+      "case-report": "Rapport de cas",
+      "systematic-review": "Revue systématique",
+      "meta-analysis": "Méta-analyse",
+      "study-protocol": "Protocole d’étude",
+      "humans": "Humains",
+      "animals": "Animaux"
+    },
     "citation_map": {
+      "external": "Créer la carte avec Connected Papers",
+      "external_scope": "Connected Papers affiche les articles similaires et les travaux antérieurs et dérivés de son index.",
+      "weight": "Similarité",
       "build": "Créer la carte (1–5 articles)",
       "title": "Carte bibliographique",
       "prior": "Travaux antérieurs",
@@ -7795,6 +7820,16 @@
       "show_similarity": "Afficher la similarité"
     },
     "evidence": {
+      "manage_columns": "Gérer les colonnes",
+      "column_name": "Nom de la colonne",
+      "remove_column": "Retirer la colonne",
+      "add_column": "Ajouter une colonne",
+      "column_error": "Impossible d’enregistrer les colonnes.",
+      "use_open_text": "Récupérer le texte ouvert",
+      "open_text": "Texte ouvert de l’article",
+      "open_text_error": "Impossible de récupérer le texte ouvert.",
+      "open_text_truncated": "Seuls les premiers passages sont affichés.",
+      "open_text_license": "Licence",
       "export_csv": "Preuves CSV",
       "extract": "Proposer des valeurs à partir des résumés sélectionnés",
       "extract_error": "Impossible d’extraire des valeurs des études sélectionnées.",
@@ -7836,6 +7871,17 @@
       "help": "Activez-le dans Configuration > Plugins pour utiliser la recherche bibliographique."
     },
     "search": {
+      "biomedical_sources": "Sélectionner les sources biomédicales",
+      "study_design": "Plan de l’étude",
+      "study_population": "Population étudiée",
+      "study_country": "Pays de l’étude",
+      "journal": "Revue",
+      "publisher": "Éditeur",
+      "min_sample_size": "Taille minimale de l’échantillon",
+      "max_study_duration_days": "Durée maximale en jours",
+      "journal_quartile": "Quartile de la revue",
+      "exclude_retracted": "Exclure les rétractations connues",
+      "exclude_preprints": "Exclure les prépublications",
       "placeholder": "Question, titre, auteur ou requête booléenne…",
       "query": "Requête bibliographique",
       "submit": "Rechercher",
@@ -7898,6 +7944,7 @@
       "no_results_help": "Essayez une requête plus large ou activez davantage de sources."
     },
     "result": {
+      "retracted": "Rétracté",
       "authors": "Auteurs",
       "year": "Année",
       "publication": "Publication",
@@ -7936,6 +7983,7 @@
       "error": "Impossible d'importer les ressources."
     },
     "ai": {
+      "rerank_agent": "Reclasser avec le modèle d’IA configuré",
       "enter_question": "Écrivez une question ou une requête avant de demander l'aide de l'IA.",
       "assist": "Aide IA",
       "generating": "Préparation…",
@@ -7975,6 +8023,12 @@
       "error": "Les métadonnées n’ont pas pu être récupérées."
     },
     "review": {
+      "deep_run": "Lancer une revue approfondie avec l’IA",
+      "deep_running": "Recherche et analyse des études…",
+      "deep_title": "Revue approfondie",
+      "deep_scope": "Études analysées : {{count}}. Textes ouverts disponibles pour l’analyse : {{fullTexts}}. Ouvrez les citations pour vérifier les affirmations.",
+      "deep_partial": "Certaines sources ont échoué ou renvoyé des résultats partiels.",
+      "deep_error": "Impossible de terminer la revue approfondie.",
       "title": "Revues de littérature",
       "question": "Question de recherche",
       "protocol": "Protocole",

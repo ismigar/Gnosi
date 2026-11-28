@@ -27,7 +27,7 @@ export function ReviewEvidenceAnalysis({ insight, candidates, t }: {
     return study && excerpt ? (
       <details key={`${study.id}:${excerpt}`}>
         <summary>{study.title} · {t('literature.evidence.original')}</summary>
-        <AbstractFragment text={study.work.abstract ?? ''} excerpt={excerpt} />
+        <AbstractFragment text={source.source_kind === 'open_text' ? study.open_full_text?.text ?? '' : study.work.abstract ?? ''} excerpt={excerpt} />
       </details>
     ) : null;
   };

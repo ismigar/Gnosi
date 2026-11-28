@@ -8,6 +8,20 @@ from urllib.parse import quote
 from backend.domains.literature.connectors.normalization import _location, _occurrence
 from backend.domains.literature.connectors.runtime import current_runtime
 from backend.domains.literature.connectors.transport import ConnectorError
+from backend.domains.literature.study_metadata import study_designs
+
+
+def _openalex_abstract(inverted_index: Any) -> str:
+    if not isinstance(inverted_index, dict):
+        return ""
+    tokens = {
+        position: word
+        for word, positions in inverted_index.items()
+        if isinstance(word, str) and isinstance(positions, list)
+        for position in positions
+        if type(position) is int and 0 <= position < 15_000
+    }
+    return " ".join(tokens[position] for position in sorted(tokens))
 
 
 def _openalex_work(item: dict[str, Any]) -> dict[str, Any]:
@@ -17,6 +31,20 @@ def _openalex_work(item: dict[str, Any]) -> dict[str, Any]:
     pdf = primary.get("pdf_url") or ""
     oa = bool((item.get("open_access") or {}).get("is_oa"))
     citations = item.get("cited_by_count")
+    retracted = item.get("is_retracted")
+    if any(
+        isinstance(notice, dict) and notice.get("link_type") == "retraction"
+        for notice in item.get("pull_notice_works") or []
+    ):
+        retracted = True
+    best_oa = item.get("best_oa_location") or {}
+    locations = _location(url, pdf_url=pdf, is_oa=primary.get("is_oa"), license_value=primary.get("license"))
+    oa_locations = _location(
+        best_oa.get("landing_page_url"), pdf_url=best_oa.get("pdf_url"),
+        is_oa=True, license_value=best_oa.get("license"),
+    )
+    if oa_locations and oa_locations[0] not in locations:
+        locations += oa_locations
     return current_runtime().canonical_work(
         "openalex",
         item.get("id"),
@@ -34,7 +62,11 @@ def _openalex_work(item: dict[str, Any]) -> dict[str, Any]:
             "print": "",
         },
         year=item.get("publication_year"),
+        abstract=_openalex_abstract(item.get("abstract_inverted_index")),
         type=item.get("type") or "other",
+        study_designs=study_designs(item.get("study_designs")),
+        is_retracted=retracted if isinstance(retracted, bool) else None,
+        retraction_sources=["openalex"] if retracted is True else [],
         publication={
             "container_title": source.get("display_name") or "",
             "publisher": source.get("host_organization_name") or "",
@@ -52,12 +84,10 @@ def _openalex_work(item: dict[str, Any]) -> dict[str, Any]:
         },
         open_access={
             "is_oa": oa,
-            "license": primary.get("license") or "",
-            "best_location": _location(
-                url, pdf_url=pdf, is_oa=oa, license_value=primary.get("license")
-            )[0],
+            "license": best_oa.get("license") or primary.get("license") or "",
+            "best_location": next(iter(oa_locations or locations), None),
         },
-        locations=_location(url, pdf_url=pdf, is_oa=oa, license_value=primary.get("license")),
+        locations=locations,
         sources=_occurrence("openalex", item.get("id"), url, citations=citations),
         metrics={"citations": {"openalex": citations} if citations is not None else {}},
     )

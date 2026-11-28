@@ -37,6 +37,16 @@ def _crossref_work(item: dict[str, Any], provider: str = "crossref") -> dict[str
         license_value=(licenses[0].get("URL") if licenses else ""),
     )
     citations = item.get("is-referenced-by-count")
+    # Crossref reports incoming update notices through updated-by.
+    # "is-update" also includes notices/corrections themselves.
+    retractions = [
+        update for update in item.get("updated-by") or []
+        if isinstance(update, dict) and str(update.get("type") or "").strip().lower() == "retraction"
+    ]
+    retraction_sources = list(dict.fromkeys(
+        f"{provider}:{update['source']}" if update.get("source") in {"publisher", "retraction-watch"} else provider
+        for update in retractions
+    ))
     return current_runtime().canonical_work(
         provider,
         doi or item.get("URL"),
@@ -51,6 +61,9 @@ def _crossref_work(item: dict[str, Any], provider: str = "crossref") -> dict[str
         year=_date_parts((item.get("issued") or {}).get("date-parts")),
         abstract=item.get("abstract"),
         type=item.get("type") or "other",
+        is_retracted=True if retractions else None,
+        retraction_sources=retraction_sources,
+        is_preprint=item.get("subtype") == "preprint" if item.get("subtype") else None,
         publication={
             "container_title": ((item.get("container-title") or [""])[0]),
             "publisher": item.get("publisher") or "",

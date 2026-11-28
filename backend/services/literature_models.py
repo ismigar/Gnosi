@@ -11,6 +11,8 @@ from difflib import SequenceMatcher
 from html import unescape
 from typing import Any, Iterable
 
+from backend.domains.literature.study_metadata import string_values, study_designs, study_populations
+
 
 PROVIDER_PRIORITY = {
     "crossref": 10,
@@ -146,6 +148,10 @@ def _year(value: Any) -> int | None:
     return int(match.group(1)) if match else None
 
 
+_STUDY_LIST_FIELDS = ("study_designs", "study_populations", "study_countries", "retraction_sources")
+_STUDY_SCALAR_FIELDS = ("sample_size", "study_duration_days", "journal_quartile", "is_preprint")
+
+
 def empty_work(provider: str, provider_id: Any = "") -> dict[str, Any]:
     """Create a complete canonical work shell for one provider occurrence."""
     retrieved_at = now_iso()
@@ -161,6 +167,9 @@ def empty_work(provider: str, provider_id: Any = "") -> dict[str, Any]:
         "abstract_available": False,
         "type": "other",
         "peer_reviewed": None,
+        "is_retracted": None,
+        **{name: [] for name in _STUDY_LIST_FIELDS},
+        **dict.fromkeys(_STUDY_SCALAR_FIELDS),
         "publication": {
             "container_title": "",
             "publisher": "",
@@ -206,6 +215,19 @@ def canonical_work(provider: str, provider_id: Any, **fields: Any) -> dict[str, 
     for key, value in fields.items():
         if key in work and value is not None:
             work[key] = value
+    work["study_designs"] = study_designs(work["study_designs"])
+    work["study_populations"] = study_populations(work["study_populations"])
+    for name in ("study_countries", "retraction_sources"):
+        work[name] = string_values(work[name])
+    for name in ("is_retracted", "is_preprint"):
+        if type(work[name]) is not bool:
+            work[name] = None
+    for name, minimum, maximum in (
+        ("sample_size", 1, None), ("study_duration_days", 0, None), ("journal_quartile", 1, 4)
+    ):
+        value = work[name]
+        if type(value) is not int or value < minimum or (maximum is not None and value > maximum):
+            work[name] = None
     work["title"] = clean_text(work.get("title"), 2_000)
     work["normalized_title"] = normalize_title(work["title"])
     work["authors"] = normalize_authors(work.get("authors"))
@@ -293,6 +315,9 @@ def _initial_provenance(work: dict[str, Any], provider: str) -> dict[str, list[s
         "abstract",
         "type",
         "peer_reviewed",
+        "is_retracted",
+        *_STUDY_LIST_FIELDS,
+        *_STUDY_SCALAR_FIELDS,
         "publication",
         "bibliography",
         "dates",
@@ -339,6 +364,52 @@ def _merge_bibliography_and_dates(merged: dict[str, Any], right: dict[str, Any],
                 combined[key] = deepcopy(new)
 
 
+def _merge_study_metadata(merged, left, right, left_provider, right_provider):
+    for field in _STUDY_LIST_FIELDS:
+        merged[field] = list(dict.fromkeys(
+            item
+            for work in (left, right)
+            for item in string_values(work.get(field))
+        ))
+        if merged[field]:
+            merged.setdefault("provenance", {})[field] = list(dict.fromkeys(
+                provider
+                for work, fallback in ((left, left_provider), (right, right_provider))
+                if work.get(field)
+                for provider in work.get("provenance", {}).get(field, [fallback])
+                if provider
+            ))
+    for field in _STUDY_SCALAR_FIELDS:
+        new = right.get(field)
+        if new is None:
+            continue
+        old = merged.get(field)
+        if old is not None and old != new:
+            variants = merged.setdefault("conflicts", {}).setdefault(field, [])
+            for value, provider in ((old, left_provider), (new, right_provider)):
+                item = {"value": value, "provider": provider}
+                if item not in variants:
+                    variants.append(item)
+        if old is None or _field_score(field, new, right_provider) < _field_score(field, old, left_provider):
+            merged[field] = new
+            merged.setdefault("provenance", {})[field] = right.get("provenance", {}).get(field, [right_provider])
+    # Preserve a positive in a merged record even when another provider has no
+    # matching notice or has not yet indexed the retraction.
+    retracted = (left.get("is_retracted"), right.get("is_retracted"))
+    merged["is_retracted"] = True if any(value is True for value in retracted) else (
+        False if any(value is False for value in retracted) else None
+    )
+    if merged["is_retracted"] is not None:
+        merged.setdefault("provenance", {})["is_retracted"] = list(dict.fromkeys(
+            provider
+            for work, fallback in ((left, left_provider), (right, right_provider))
+            if work.get("is_retracted") is merged["is_retracted"]
+            for provider in work.get("provenance", {}).get("is_retracted", [fallback])
+            if provider
+        ))
+
+
+
 def merge_works(left: dict[str, Any], right: dict[str, Any]) -> dict[str, Any]:
     """Merge deterministic duplicates while preserving provenance and conflicts."""
     merged = deepcopy(left)
@@ -374,6 +445,7 @@ def merge_works(left: dict[str, Any], right: dict[str, Any]) -> dict[str, Any]:
             if provider and provider not in providers:
                 providers.append(provider)
 
+    _merge_study_metadata(merged, left, right, left_provider, right_provider)
     _merge_bibliography_and_dates(merged, right, left_provider, right_provider)
 
     identifiers = merged.setdefault("identifiers", {})

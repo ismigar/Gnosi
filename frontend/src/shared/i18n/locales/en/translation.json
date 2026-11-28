@@ -5130,6 +5130,7 @@
     "title": "PDF highlights"
   },
   "references_io": {
+    "import_zotero_hint": "Export your library as Zotero RDF and select the file here.",
     "export": "Export",
     "export_failed": "Error exporting",
     "export_title": "Export references",
@@ -5276,6 +5277,7 @@
     "label_prefix": "Workspace: {{name}}"
   },
   "zotero_extras": {
+    "collection_paths": "Zotero collections",
     "add_field": "Add field",
     "duplicate_key": "This field already exists",
     "new_key_placeholder": "new field",
@@ -5692,6 +5694,11 @@
         "count_other": "{{count}} results"
       },
       "notebooks": {
+    "recommendations_title": "Related papers",
+    "recommendations_scope": "Find references and citing papers using scholarly identifiers from up to five resources in this notebook.",
+    "recommendations_find": "Find related papers",
+    "recommendations_empty": "No new papers found.",
+    "recommendations_error": "Could not find related papers.",
         "title": "Recent notebooks",
         "empty": "You do not have any notebooks in this workspace yet.",
         "count_one": "{{count}} source",
@@ -6624,6 +6631,10 @@
     "reprocess": "Reprocess",
     "checkpoint_incompatible_details": "{{count}} saved fragments cannot be reused with the current source or processing settings. They remain saved. Choose Reprocess to review a fresh estimate before starting again.",
     "budget_limit": "Spending limit ({{currency}})",
+    "budget_extend_label": "Additional budget ({{currency}})",
+    "budget_extend_action": "Authorize extension",
+    "budget_extend_busy": "Authorizing…",
+    "budget_extend_failed": "Could not extend the spending limit for this book.",
     "batch_size": "Fragments per batch",
     "estimate_loading": "Estimating without AI calls…",
     "estimate_failed": "Could not estimate processing. Close and reopen to retry.",
@@ -7722,7 +7733,21 @@
     }
   },
   "literature": {
+    "study": {
+      "randomized-controlled-trial": "Randomized controlled trial",
+      "clinical-trial": "Clinical trial",
+      "observational-study": "Observational study",
+      "case-report": "Case report",
+      "systematic-review": "Systematic review",
+      "meta-analysis": "Meta-analysis",
+      "study-protocol": "Study protocol",
+      "humans": "Humans",
+      "animals": "Animals"
+    },
     "citation_map": {
+      "external": "Build map with Connected Papers",
+      "external_scope": "Connected Papers shows related papers and prior and derivative works from its index.",
+      "weight": "Similarity",
       "build": "Build map (1–5 papers)",
       "title": "Bibliographic map",
       "prior": "Prior works",
@@ -7736,6 +7761,16 @@
       "show_similarity": "Show similarity"
     },
     "evidence": {
+      "manage_columns": "Manage columns",
+      "column_name": "Column name",
+      "remove_column": "Remove column",
+      "add_column": "Add column",
+      "column_error": "Could not save the columns.",
+      "use_open_text": "Retrieve open full text",
+      "open_text": "Open article text",
+      "open_text_error": "Could not retrieve open full text.",
+      "open_text_truncated": "Only the beginning of the article is shown.",
+      "open_text_license": "License",
       "export_csv": "Evidence CSV",
       "extract": "Suggest values from selected abstracts",
       "extract_error": "Could not extract values from the selected studies.",
@@ -7777,6 +7812,17 @@
       "help": "Enable it in Settings > Plugins to use literature search."
     },
     "search": {
+      "biomedical_sources": "Select biomedical sources",
+      "study_design": "Study design",
+      "study_population": "Study population",
+      "study_country": "Study country",
+      "journal": "Journal",
+      "publisher": "Publisher",
+      "min_sample_size": "Minimum sample size",
+      "max_study_duration_days": "Maximum duration in days",
+      "journal_quartile": "Journal quartile",
+      "exclude_retracted": "Exclude known retractions",
+      "exclude_preprints": "Exclude preprints",
       "placeholder": "Question, title, author, or Boolean query…",
       "query": "Literature query",
       "submit": "Search",
@@ -7839,6 +7885,7 @@
       "no_results_help": "Try a broader query or enable more sources."
     },
     "result": {
+      "retracted": "Retracted",
       "authors": "Authors",
       "year": "Year",
       "publication": "Publication",
@@ -7877,6 +7924,7 @@
       "error": "Could not import the resources."
     },
     "ai": {
+      "rerank_agent": "Rerank with the configured AI model",
       "enter_question": "Write a question or query before asking AI for help.",
       "assist": "AI assist",
       "generating": "Preparing…",
@@ -7916,6 +7964,12 @@
       "error": "Could not retrieve the metadata."
     },
     "review": {
+      "deep_run": "Start deep review with AI",
+      "deep_running": "Searching and analyzing studies…",
+      "deep_title": "Deep review",
+      "deep_scope": "Studies analyzed: {{count}}. Open article texts available for analysis: {{fullTexts}}. Open the quotations to verify claims.",
+      "deep_partial": "Some sources failed or returned partial results.",
+      "deep_error": "Could not complete the deep review.",
       "title": "Literature reviews",
       "question": "Research question",
       "protocol": "Protocol",
