@@ -22,6 +22,8 @@ def test_openalex_partial_citations_keep_audit_and_seed_retractions(monkeypatch,
         request = httpx.Request("GET", url, params=params)
         academic_connectors._record_request(httpx.Response(200, request=request))
         if url.endswith("/works"):
+            assert params["filter"] == "cites:W100"
+            assert params["sort"] == "publication_date:desc"
             return {"results": [
                 {"id": "https://openalex.org/W200", "display_name": "Retracted neighbor", "is_retracted": True},
                 None,  # An invalid row after valid evidence.
