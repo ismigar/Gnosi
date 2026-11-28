@@ -144,6 +144,9 @@ def run_steps(root: Path, steps: Sequence[Step], environment: Mapping[str, str],
         LOG.info("[%d/%d] %s", index, len(steps), step.name)
         started = monotonic()
         step_environment = dict(environment)
+        if step.name == "Complete Python suite" and step_environment.get("PYTHONPYCACHEPREFIX"):
+            # Subprocess tests can reuse bytecode in the gate's disposable directory.
+            step_environment.pop("PYTHONDONTWRITEBYTECODE", None)
         if step.name != "Frontend types":
             step_environment.pop("GNOSI_TYPECHECK_CACHE", None)
             step_environment.pop("GNOSI_TYPECHECK_CACHE_SHA256", None)
@@ -194,7 +197,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         base_sha = resolve_commit(ROOT, args.base_ref)
         head_sha = resolve_commit(ROOT, "HEAD")
-        steps = build_steps(ROOT, base_sha, quick=args.quick)
+        steps = build_steps(ROOT, base_sha, quick=args.quick, threaded_frontend=args.resource_profile is not None)
         LOG.info(
             "Local %s validation; HEAD %s; base %s",
             "quick" if args.quick else "full",
