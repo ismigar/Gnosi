@@ -9940,6 +9940,7 @@
     "binding": "Vinculación",
     "newBinding": "Añadir otra sección…"
   },
+<<<<<<< HEAD
   "workflow_chains": {
     "title": "Cadenas de agentes",
     "subtitle": "Flujos asíncronos de varios pasos con traspaso persistente de resultados.",
@@ -9954,6 +9955,19 @@
       "completed": "Completada",
       "failed": "Fallida",
       "cancelled": "Cancelada"
+=======
+  "skill_audits": {
+    "title": "Auditorías de regresión de habilidades",
+    "subtitle": "Ejecuta periódicamente casos de prueba sin herramientas para detectar regresiones en habilidades.",
+    "empty": "Todavía no hay ninguna batería de auditoría configurada.",
+    "run_now": "Ejecutar ahora",
+    "every_days": "Cada {{days}} días",
+    "cases_count": "{{count}} casos",
+    "status": {
+      "passed": "Superada",
+      "regressed": "Regresión detectada",
+      "failed": "Fallida"
+>>>>>>> origin/feat/skill-regression-audits
     }
   }
 }

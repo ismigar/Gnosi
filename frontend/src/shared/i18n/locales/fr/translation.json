@@ -9940,6 +9940,7 @@
     "binding": "Liaison",
     "newBinding": "Ajouter une autre section…"
   },
+<<<<<<< HEAD
   "workflow_chains": {
     "title": "Chaînes d’agents",
     "subtitle": "Flux asynchrones en plusieurs étapes avec transfert persistant des résultats.",
@@ -9954,6 +9955,19 @@
       "completed": "Terminée",
       "failed": "Échouée",
       "cancelled": "Annulée"
+=======
+  "skill_audits": {
+    "title": "Audits de régression des compétences",
+    "subtitle": "Exécutez périodiquement des cas de test sans outils pour détecter les régressions.",
+    "empty": "Aucune suite d’audit configurée pour le moment.",
+    "run_now": "Exécuter maintenant",
+    "every_days": "Tous les {{days}} jours",
+    "cases_count": "{{count}} cas",
+    "status": {
+      "passed": "Réussi",
+      "regressed": "Régression détectée",
+      "failed": "Échoué"
+>>>>>>> origin/feat/skill-regression-audits
     }
   }
 }

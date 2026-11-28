@@ -9940,6 +9940,7 @@
     "binding": "Vinculació",
     "newBinding": "Afegeix una altra secció…"
   },
+<<<<<<< HEAD
   "workflow_chains": {
     "title": "Cadenes d’agents",
     "subtitle": "Fluxos asíncrons en diversos passos amb traspàs persistent de resultats.",
@@ -9954,6 +9955,19 @@
       "completed": "Completada",
       "failed": "Fallada",
       "cancelled": "Cancel·lada"
+=======
+  "skill_audits": {
+    "title": "Auditories de regressió d’habilitats",
+    "subtitle": "Executa periòdicament casos de prova sense eines per detectar regressions en habilitats.",
+    "empty": "Encara no hi ha cap bateria d’auditoria configurada.",
+    "run_now": "Executa ara",
+    "every_days": "Cada {{days}} dies",
+    "cases_count": "{{count}} casos",
+    "status": {
+      "passed": "Superada",
+      "regressed": "Regressió detectada",
+      "failed": "Fallada"
+>>>>>>> origin/feat/skill-regression-audits
     }
   }
 }
