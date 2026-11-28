@@ -39,6 +39,7 @@ def review_plans(engine: SemanticReader, global_map: str, notes_map: str, *,
             engine.state["reviewed_groups"] = {}
             engine.state["reviewed_ranges"] = {}
             engine.state["review_sources"] = {}
+            engine.state["pdf_review_revisions"] = {}
         engine.state["review_quality_version"] = REVIEW_QUALITY_VERSION
         engine.state["completed"] = False
         engine.save()

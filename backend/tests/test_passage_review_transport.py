@@ -125,6 +125,6 @@ def test_rejected_passage_reaches_only_the_reviewer_even_after_length_failure(ru
         assert calls == [("personal", "interpret")] + [("specialist", "source-repair")] * (2 if interrupted else 1)
         assert len(active.state["plans"]) == 3
         observation, = active.state["observations"].values()
-        assert len(observation["review_passages"]) == 1
+        assert observation["review_passages"] == []
         note, = active.state["plans"]["chunk-1"]["notes"]
         assert all(c["segment_id"] == note["source_segment_id"] for c in note["citations"])

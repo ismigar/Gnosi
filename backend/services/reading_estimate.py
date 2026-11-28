@@ -155,11 +155,12 @@ def _rates(runtime: Any) -> dict[str, Any] | None:
 def _quote(runtime: Any, rates: Any, semantic: bool, input_bound: int, output_assumed: int,
            output_bound: int, evidence: dict[str, Any]) -> tuple[float | None, float | None, bool]:
     low = high = None
-    from backend.services.reading_performance import eligible
-    flex = eligible(runtime.provider, runtime.model) and getattr(runtime, "cost_optimization", True)
+    from backend.services.reading_performance import direct_endpoint, eligible
+    base_url = getattr(runtime, "provider_base_url", None)
+    flex = eligible(runtime.provider, runtime.model, base_url) and getattr(runtime, "cost_optimization", True)
     if rates:
         from backend.services.openai_usage_pricing import LONG_INPUT, reading_model
-        direct = reading_model(runtime.provider, runtime.model)
+        direct = direct_endpoint(base_url) and reading_model(runtime.provider, runtime.model)
         multiplier = 0.5 if flex else 1.0
         # Hits depend on actual provider cache reuse. Forecast no hits and
         # include the 30-minute write premium instead of promising a discount.

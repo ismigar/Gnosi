@@ -9,11 +9,15 @@ from backend.domains.llm_wiki.reading_quality import REVIEW_QUALITY_VERSION, val
 
 from copy import deepcopy
 from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
+from backend.domains.llm_wiki.audit_findings import ReportedAuditIssues, issue_texts
 from backend.domains.llm_wiki.chunking import encoded, records
 from backend.domains.llm_wiki.contextual_reading import ContextualReader, fingerprint
 from backend.domains.llm_wiki.reading_batch_recovery import PendingPassagesRemaining, batch_limit, reduce_batch, resume_incomplete_review
+from backend.domains.llm_wiki.reading_concurrency import (
+    ReadingOutcome, is_sibling_stop, reading_queue, reading_worker,
+)
 from backend.domains.llm_wiki.reading_identity import reading_identity, identity_parts, map_identity, resume_semantic_state
 from backend.domains.llm_wiki.semantic_map_windows import map_windows
 from backend.domains.llm_wiki.semantic_map_reduction import MapSizeLimit, map_limit, reduce_maps
@@ -22,7 +26,15 @@ from backend.domains.llm_wiki.semantic_contracts import (
     MAP_SCHEMA, bind_interpretation, fields, interpretation_schema, validate_schema,
 )
 
+if TYPE_CHECKING:
+    from backend.domains.llm_wiki.passage_repair import DraftReview
+
+RepairResult = tuple[dict[str, object], list[dict[str, object]], list[str]]
+RepairOutcomes = dict[tuple[str, int], ReadingOutcome[tuple[str, int], RepairResult]]
+
 ENGINE_VERSION = 2
+EXTRACTION_WORKERS = 3
+REPAIR_WORKERS = 4
 
 
 def _labelled_chunks(chunks: list[dict[str, object]]) -> list[dict[str, object]]:
@@ -174,7 +186,7 @@ class SemanticReader:
             self.save()
         return str(self.state["global_map"])
 
-    def interpret(self, selected: list[dict[str, object]], global_map: str) -> dict[str, Any]:
+    def prepare_interpretation(self, selected: list[dict[str, object]], global_map: str) -> tuple[str, dict[str, Any]]:
         # Chunks own the document label; their stored segment records need not
         # duplicate it. Bind exactly the same source view as the model receives.
         selected = _labelled_chunks(selected)
@@ -184,15 +196,6 @@ class SemanticReader:
         reviewer = getattr(self.deps, "reviewer", None)
         paired = reviewer is not None
         schema = interpretation_schema(len(primary), self.reader.dimensions, flag_review=paired)
-        draft_schema = deepcopy(schema)
-        draft_schema["properties"]["passages"]["items"] = {}
-        def validate(answer: dict[str, object]) -> None:
-            if paired:
-                # This is only a staged draft. Each passage must pass its
-                # source and review-capacity checks before any chunk is credited.
-                validate_schema(answer, draft_schema)
-            else:
-                bind_interpretation(answer, selected, evidence, self.reader.dimensions)
         from backend.domains.llm_wiki.semantic_context import relevant
         observations: list[dict[str, object]] = [{"text": encoded(value)} for value in self.state["observations"].values()]
         selected_memory = relevant(observations, encoded([source_view(s) for s in primary]), self.deps.count_tokens,
@@ -208,12 +211,49 @@ class SemanticReader:
                 "missing evidence or a difficult inference needs an independent check. An open question from the author "
                 "that the draft faithfully preserves need not trigger another review.")
         key = "semantic-extract-" + fingerprint([c["id"] for c in selected])[:20]
-        answer = self.ask(key, "interpret", payload, schema, validate, quote_evidence=evidence)
-        if reviewer is not None:
-            draft = {"chunks": [str(c["id"]) for c in selected], "evidence": evidence, "answer": answer, "issues": {}}
-            return self.review_draft(key, selected, draft)
+        return key, {"chunks": [str(c["id"]) for c in selected], "payload": payload,
+                     "schema": schema, "evidence": evidence, "paired": paired}
+
+    @staticmethod
+    def ask_interpretation(reader: ContextualReader, key: str, prepared: dict[str, Any],
+                           selected: list[dict[str, object]]) -> dict[str, object]:
+        schema, evidence, paired = prepared["schema"], prepared["evidence"], prepared["paired"]
+        draft_schema = deepcopy(schema)
+        draft_schema["properties"]["passages"]["items"] = {}
+        def validate(answer: dict[str, object]) -> None:
+            if paired:
+                # This is only a staged draft. Each passage must pass its
+                # source and review-capacity checks before any chunk is credited.
+                validate_schema(answer, draft_schema)
+            else:
+                bind_interpretation(answer, selected, evidence, reader.dimensions)
+        return reader.ask(key, "interpret", {"reading_engine": "semantic", **prepared["payload"],
+                          "output_schema": schema}, validate, schema, quote_evidence=evidence)
+
+    def accept_interpretation(self, key: str, prepared: dict[str, Any], selected: list[dict[str, object]],
+                              answer: dict[str, object]) -> dict[str, Any]:
+        evidence = prepared["evidence"]
+        if prepared["paired"]:
+            draft = {"chunks": prepared["chunks"], "evidence": evidence, "answer": answer, "issues": {},
+                     "review_jobs": list(self.reader.checkpoint_jobs)}
+            self.state.setdefault("review_drafts", {})[key] = draft
+            self.state["completed"] = False
+            return {}
         plans = bind_interpretation(answer, selected, evidence, self.reader.dimensions)
         self.state["observations"][key] = {k: answer[k] for k in ("themes", "questions", "contradictions", "warnings")}
+        return plans
+
+    def interpret(self, selected: list[dict[str, object]], global_map: str) -> dict[str, Any]:
+        key, prepared = self.prepare_interpretation(selected, global_map)
+        selected = _labelled_chunks(selected)
+        answer = self.ask_interpretation(self.reader, key, prepared, selected)
+        self.state["step"] += 1
+        plans = self.accept_interpretation(key, prepared, selected, answer)
+        self.save()
+        if prepared["paired"]:
+            self.review_drafts({key: self.state["review_drafts"][key]}, {str(c["id"]): c for c in selected})
+            return {str(c["id"]): self.state["plans"][str(c["id"])]
+                    for c in selected if str(c["id"]) in self.state["plans"]}
         return plans
 
     def pending_count(self) -> int:
@@ -222,42 +262,126 @@ class SemanticReader:
             passages.update(group["passages"])
         return len(passages) + sum(len(draft["issues"]) for draft in self.state.get("review_drafts", {}).values())
 
-    def review_draft(self, key: str, selected: list[dict[str, object]], draft: dict[str, Any]) -> dict[str, Any]:
-        from backend.domains.llm_wiki.passage_repair import bind_reviewed_interpretation
+    def review_drafts(self, drafts: dict[str, dict[str, Any]], chunks: dict[str, dict[str, object]]) -> None:
+        from backend.domains.llm_wiki.passage_repair import prepare_draft_review, resolve_rejection
+        from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue
+        from backend.domains.llm_wiki.reading_quality import adjacent_originals
         from backend.domains.llm_wiki.review_selection import passage_key
+        from backend.services.reading_budget import ReadingBudgetError
+
+        if not drafts:
+            return
         reviewer = getattr(self.deps, "reviewer", None)
         if reviewer is None:
             raise RuntimeError("A pending reading draft requires its independent reviewer")
-        drafts = self.state.setdefault("review_drafts", {})
+        neighbours = adjacent_originals(self.reader.chunks, key=passage_key)
+        reviews = {}
+        for key, draft in drafts.items():
+            jobs = draft.setdefault("review_jobs", [])
+            if self.reader.job_id and self.reader.job_id not in jobs:
+                jobs.append(self.reader.job_id)
+            selected = _labelled_chunks([chunks[i] for i in draft["chunks"]])
+            review = prepare_draft_review(self.reader, reviewer, selected, draft["evidence"], draft["answer"],
+                                          self.state["plans"])
+            for position in tuple(review.rejected):
+                saved = draft.get("accepted_repairs", {}).get(str(position), {})
+                if saved.get("reviewer") == reviewer.identity:
+                    review.accept(position, saved["answer"], saved["evidence"])
+                    del review.rejected[position]
+            reviews[key] = review
+        self.save()
+
+        def repair(item: tuple[str, int], _report: Callable[[list[str]], None]) -> RepairResult:
+            key, position = item
+            draft, review = drafts[key], reviews[key]
+            worker = reading_worker(self.reader)
+            source, owner = review.primary[position], review.owners[position]
+            prior: dict[str, Any] = next((issue for issue in draft["issues"].values()
+                          if issue["chunk_id"] == owner and issue["source"] == passage_key(source)), {})
+            passage, sources = resolve_rejection(worker, reviewer, review, position, neighbours, draft["evidence"],
+                                                 tuple(draft["review_jobs"]), prior.get("reason", ""),
+                                                 tuple(issue_texts(prior["prior_findings"])) if "prior_findings" in prior else None)
+            return passage, sources, worker.models
+
+        def pending_cost(error: Exception) -> bool:
+            return isinstance(error, ReadingBudgetError) and str(error) == "reading_budget_pending_cost"
+
+        remaining = [(key, position) for key, review in reviews.items() for position in review.rejected]
+        outcomes: RepairOutcomes = {}
+        while remaining:
+            wave = {result.item: result for result in reading_queue(
+                remaining, repair, workers=REPAIR_WORKERS,
+                pause_on_error=lambda error: not isinstance(error, PassageReviewIssue),
+                stop_on_error=lambda _item, error: not (pending_cost(error) or isinstance(error, PassageReviewIssue)),
+            )}
+            settled = any(result.error is None for result in wave.values())
+            outcomes.update((item, result) for item, result in wave.items()
+                            if not (settled and result.error and pending_cost(result.error)))
+            if not (settled and any(result.error and pending_cost(result.error) for result in wave.values())):
+                break
+            remaining = [item for item in remaining if item not in outcomes]
+
+        failure = None
+        for key, review in reviews.items():
+            error = self.merge_draft_repair(key, drafts[key], review, outcomes, reviewer.identity)
+            failure = failure or error
+        self.order_extraction()
+        self.save()
+        if failure is not None:
+            raise failure
+
+    def merge_draft_repair(self, key: str, draft: dict[str, Any], review: DraftReview,
+                           outcomes: RepairOutcomes, reviewer_identity: str) -> Exception | None:
+        from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue
+        from backend.domains.llm_wiki.review_selection import passage_key
+
+        failure = None
         issues: dict[str, Any] = {}
-        owners = draft.setdefault("review_jobs", [])
+        incomplete = False
+        for position in review.rejected:
+            result = outcomes.get((key, position))
+            if result is None:
+                incomplete = True
+                continue
+            error = result.error
+            if isinstance(error, PassageReviewIssue):
+                source, owner = review.primary[position], review.owners[position]
+                prior = draft["issues"].get(str(position), {})
+                findings = issue_texts(prior.get("prior_findings", prior.get("reason")))
+                if isinstance(error, ReportedAuditIssues):
+                    findings = list(dict.fromkeys([*findings, *error.issues]))
+                issues[str(position)] = {"chunk_id": owner, "source": passage_key(source), "locator": source.get("locator"),
+                                        "reason": str(error), "prior_findings": findings}
+                review.withheld.add(owner)
+            elif error is not None:
+                if not is_sibling_stop(error):
+                    failure = failure or error
+                incomplete = True
+            else:
+                passage, sources, models = result.future.result()
+                self.reader.models.extend(models)
+                review.accept(position, passage, sources)
+                draft.setdefault("accepted_repairs", {})[str(position)] = {
+                    "reviewer": reviewer_identity, "answer": passage, "evidence": sources,
+                }
+        if incomplete:
+            draft["issues"].update(issues)
+        else:
+            plans, answer = review.bind(self.reader.dimensions)
+            self.accept_draft(key, review.chunks, draft, plans, answer, issues)
+        self.save()
+        return failure
 
-        def stage() -> None:
-            if key not in drafts or (self.reader.job_id and self.reader.job_id not in owners):
-                # Freeze the paid reader's evidence before review. Later chunks can
-                # add observations to the normal prompt without invalidating it.
-                drafts[key] = draft
-                if self.reader.job_id and self.reader.job_id not in owners:
-                    owners.append(self.reader.job_id)
-                self.state["completed"] = False
-                self.save()
-
-        def defer(position: int, owner: str, source: dict[str, object], reason: str) -> None:
-            entry = {"chunk_id": owner, "source": passage_key(source), "locator": source.get("locator"),
-                     "reason": reason}
-            issues[str(position)] = entry
-            draft["issues"][str(position)] = entry
-            self.save()
-
-        prior_issues = {(issue["chunk_id"], issue["source"]): issue["reason"] for issue in draft["issues"].values()}
-        plans, answer = bind_reviewed_interpretation(self.reader, reviewer, selected, draft["evidence"], draft["answer"],
-            completed=self.state["plans"], before_repair=stage, defer=defer, checkpoint_jobs=tuple(owners),
-            prior_issues=prior_issues)
+    def accept_draft(self, key: str, selected: list[dict[str, object]], draft: dict[str, Any], plans: dict[str, Any],
+                     answer: dict[str, object], issues: dict[str, Any]) -> None:
+        from backend.domains.llm_wiki.review_selection import passage_key
         self.state["plans"].update(plans)
         flags = list(draft.get("review_passages", []))
-        primary = [s for c in selected for s in records(c.get("segments"))]
-        flags.extend(passage_key(s) for s, outcome in zip(primary, records(answer["passages"]), strict=True)
-                     if outcome.get("needs_specialist"))
+        primary = [(str(c["id"]), s) for c in selected for s in records(c.get("segments"))]
+        # Only credit escalation flags from accepted passages. An invalid
+        # draft held for repair must not retain its old flag after correction.
+        flags.extend(passage_key(s) for (owner, s), outcome in zip(primary, records(answer["passages"]), strict=True)
+                     if owner in plans and outcome.get("needs_specialist"))
         if issues:
             draft["issues"] = issues
             draft["review_passages"] = list(dict.fromkeys(flags))
@@ -265,47 +389,115 @@ class SemanticReader:
             observations = {k: answer[k] for k in ("themes", "questions", "contradictions", "warnings")}
             observations["review_passages"] = list(dict.fromkeys(flags))
             self.state["observations"][key] = observations
-            drafts.pop(key, None)
-        return plans
+            self.state["review_drafts"].pop(key, None)
+
+    def order_extraction(self) -> None:
+        # A failed earlier batch may be completed on resume after a paid sibling.
+        # Keep retrieval ties and synthesis material in source order either way.
+        chunks = self.reader.chunks
+        plans = self.state["plans"]
+        self.state["plans"] = {str(c["id"]): plans[str(c["id"])] for c in chunks if str(c["id"]) in plans}
+        observations = self.state["observations"]
+        ordered = {}
+        for start in range(len(chunks)):
+            ids: list[object] = []
+            for chunk in chunks[start:start + 4]:
+                ids.append(chunk["id"])
+                key = "semantic-extract-" + fingerprint(ids)[:20]
+                if key in observations:
+                    ordered[key] = observations[key]
+        self.state["observations"] = {**ordered, **observations}
 
     def extract(self, global_map: str) -> None:
+        self.order_extraction()
         existing = dict(self.state.get("review_drafts", {}))
         previously_pending = {key for key, draft in existing.items() if draft["issues"]}
         chunks = {str(c["id"]): c for c in self.reader.chunks}
         staged_ids = {identifier for draft in existing.values() for identifier in draft["chunks"]}
 
-        def resume_draft(key: str, draft: dict[str, Any]) -> None:
-            self.review_draft(key, _labelled_chunks([chunks[i] for i in draft["chunks"]]), draft)
-            self.save()
-
-        for key, draft in existing.items():
-            if key not in previously_pending:
-                resume_draft(key, draft)
-        remaining = [c for i, c in chunks.items() if i not in self.state["plans"] and i not in staged_ids]
-        while remaining:
-            cap = batch_limit(self.deps.batch_size, self.state)
-            views = groups([chunk_view(c) for c in remaining], self.deps.count_tokens, self.reader.budget // 5, cap)
-            selected = remaining[:len(views[0])]
-            self.reader.phase("planning", 20 + round(35 * len(self.state["plans"]) / len(self.reader.chunks)))
-            self.state.update(last_action={"delivery": "automatic"}, last_result={"delivery": "batch", "sources": selected})
-            self.save()
-            try:
-                plans = self.interpret(selected, global_map)
-            except Exception as error:
-                if not reduce_batch(self.state, error):
-                    raise
+        self.review_drafts({key: draft for key, draft in existing.items() if key not in previously_pending}, chunks)
+        requests = self.state.setdefault("extraction_requests", {})
+        while True:
+            if not requests:
+                remaining = [c for i, c in chunks.items() if i not in self.state["plans"] and i not in staged_ids]
+                if not remaining:
+                    break
+                cap = batch_limit(self.deps.batch_size, self.state)
+                views = groups([chunk_view(c) for c in remaining[:cap * EXTRACTION_WORKERS]],
+                               self.deps.count_tokens, self.reader.budget // 5, cap)
+                offset = 0
+                # All batches in this wave see the same accepted observations.
+                # Save their actual inputs before payment so a resume also sees
+                # precisely that context, even if a sibling was already merged.
+                for view in views[:EXTRACTION_WORKERS]:
+                    key, prepared = self.prepare_interpretation(remaining[offset:offset + len(view)], global_map)
+                    requests[key] = prepared
+                    offset += len(view)
                 self.save()
-                continue
-            self.state["plans"].update(plans)
-            remaining = remaining[len(selected):]
-            self.save()
+            self.reader.phase("planning", 20 + round(35 * len(self.state["plans"]) / len(self.reader.chunks)))
+            fresh = self.extract_wave(requests, chunks)
+            staged = self.state.get("review_drafts", {})
+            drafts = {key: staged[key] for key in fresh if key in staged}
+            self.review_drafts(drafts, chunks)
+            staged_ids.update(identifier for draft in drafts.values() for identifier in draft["chunks"])
         # Each previous unresolved batch gets one turn after untouched material.
         # A newly deferred passage is retried only on an explicit later resume.
-        for key, draft in existing.items():
-            if key in previously_pending:
-                resume_draft(key, draft)
+        self.review_drafts({key: draft for key, draft in existing.items() if key in previously_pending}, chunks)
         if count := sum(len(draft["issues"]) for draft in self.state.get("review_drafts", {}).values()):
             raise PendingPassagesRemaining(count)
+
+    def extract_wave(self, requests: dict[str, Any], chunks: dict[str, dict[str, object]]) -> list[str]:
+        from backend.domains.llm_wiki.reading_batch_recovery import _has_answer_tokens
+        from backend.services.reading_budget import ReadingBudgetError
+
+        def interpret(key: str, _report: Callable[[list[str]], None]) -> tuple[dict[str, object], list[str]]:
+            prepared = requests[key]
+            worker = reading_worker(self.reader)
+            selected = _labelled_chunks([chunks[i] for i in prepared["chunks"]])
+            return self.ask_interpretation(worker, key, prepared, selected), worker.models
+
+        def wait_for_balance(error: Exception) -> bool:
+            return isinstance(error, ReadingBudgetError) and str(error) == "reading_budget_pending_cost"
+
+        keys = list(requests)
+        outcomes = {result.item: result for result in reading_queue(
+            keys, interpret, workers=EXTRACTION_WORKERS, pause_on_error=lambda error: not _has_answer_tokens(error),
+            stop_on_error=lambda _item, error: not (_has_answer_tokens(error) or wait_for_balance(error)),
+        )}
+        fresh = []
+        deferred: list[Exception] = []
+        for key in keys:
+            outcome = outcomes.get(key)
+            if outcome is None:
+                continue
+            prepared = requests[key]
+            selected = [chunks[i] for i in prepared["chunks"]]
+            if error := outcome.error:
+                if is_sibling_stop(error):
+                    continue
+                self.state.update(last_action={"delivery": "automatic"}, last_result={"delivery": "batch", "sources": selected})
+                if reduce_batch(self.state, error) or (
+                    _has_answer_tokens(error) and len(selected) > batch_limit(self.deps.batch_size, self.state)
+                ):
+                    del requests[key]
+                else:
+                    deferred.append(error)
+                self.save()
+                continue
+            answer, models = outcome.future.result()
+            self.reader.models.extend(models)
+            self.state["step"] += 1
+            self.state.update(last_action={"phase": "interpretation-received"}, last_result={})
+            self.state["plans"].update(self.accept_interpretation(key, prepared, _labelled_chunks(selected), answer))
+            del requests[key]
+            fresh.append(key)
+            self.save()
+        self.order_extraction()
+        self.save()
+        for error in deferred:
+            if not wait_for_balance(error) or not fresh:
+                raise error
+        return fresh
 
     def note_map(self) -> str:
         if (not self.state.get("notes_map")

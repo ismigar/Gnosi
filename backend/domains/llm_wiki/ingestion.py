@@ -5,6 +5,7 @@ from __future__ import annotations
 from backend.domains.llm_wiki.reading_quality import REVIEW_QUALITY_VERSION
 
 import logging
+from copy import deepcopy
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -52,6 +53,8 @@ class ApplyPlan(Protocol):
         source_config: dict[str, object] | None = None,
         config: dict[str, object] | None = None,
         source_dimensions: dict[str, object] | None = None,
+        on_progress: Callable[[int], None] | None = None,
+        check_write: Callable[[], None] | None = None,
     ) -> dict[str, list[str]]: ...
 
 
@@ -129,6 +132,7 @@ class IngestionDependencies:
     citation_issues: Callable[[list[dict[str, object]], list[dict[str, object]]], list[list[str]]] | None = None
     input_budget: int = 24000
     count_tokens: Callable[[str], int] = lambda text: len(text.encode("utf-8"))
+    check_write: Callable[[], None] | None = None
     pdf_quote_excerpts: Callable[[list[dict[str, object]], list[dict[str, object]], list[tuple[str, str]]],
                                  dict[str, dict[str, list[tuple[int, int]]]]] | None = None
 
@@ -197,17 +201,21 @@ def process_resource(
     identity = job_identity(identity, review_revision)
     if dependencies.expected_reading_identity and dependencies.expected_reading_identity != identity:
         raise RuntimeError("reading_estimate_changed")
-    reading_revision = fingerprint([dependencies.execution_revision, source_title, language,
-                                    source_dimensions, ai_dimensions, brain_index, sources.chunks,
-                                    [document_key(origin) for origin in sources.origins]])
-    reading_revision = job_identity(reading_revision, review_revision)
+    revision_context = [dependencies.execution_revision, source_title, language, source_dimensions, ai_dimensions]
+    revision_sources = [sources.chunks, [document_key(origin) for origin in sources.origins]]
+    previous_writing_revision = job_identity(fingerprint([
+        *revision_context, brain_index, *revision_sources,
+    ]), review_revision)
+    reading_revision = previous_writing_revision
+    if dependencies.semantic_reading:
+        reading_revision = job_identity(fingerprint([*revision_context, *revision_sources]), review_revision)
     plan, models = _resolve_plan(
         source_title,
         language,
         sources,
         brain_index,
         ai_dimensions,
-        reading_revision,
+        (reading_revision, previous_writing_revision),
         resume_checkpoint,
         resume_job_id,
         job_id,
@@ -226,6 +234,18 @@ def process_resource(
         dependencies,
         reading_revision,
     )
+    if dependencies.semantic_reading:
+        from backend.domains.llm_wiki.reading_links import refresh_reading_links
+
+        # Keep raw navigation proposals in the durable plan so a later
+        # index change can restore links from the same reviewed content.
+        notes = deepcopy(notes)
+        refresh_reading_links(notes, brain_index)
+        plan = {**plan, "notes": notes}
+
+    def writing_progress(progress: int) -> None:
+        dependencies.update_job(job_id, phase=dependencies.phases.writing, progress=progress)
+
     result = dependencies.apply_plan(
         plan,
         source_page_id,
@@ -235,7 +255,11 @@ def process_resource(
         source_config=resolved_config,
         config=config,
         source_dimensions=source_dimensions,
+        on_progress=writing_progress if job_id else None,
+        check_write=dependencies.check_write,
     )
+    if dependencies.check_write is not None:
+        dependencies.check_write()
     annotation_report = _sync_annotations(
         notes,
         sources.origins,
@@ -254,6 +278,8 @@ def process_resource(
         model,
         annotation_report,
     )
+    if dependencies.check_write is not None:
+        dependencies.check_write()
     report["execution"] = dependencies.execution_metadata or {}
     report["coverage"] = plan.get("coverage", [])
     report["review_completed"] = plan.get("reviewed", False)
@@ -270,6 +296,10 @@ def process_resource(
         report,
         dependencies,
     )
+    if dependencies.check_write is not None:
+        dependencies.check_write()
+    if job_id:
+        writing_progress(90)
     return report
 
 
@@ -329,7 +359,7 @@ def _resolve_plan(
     sources: _PreparedSources,
     brain_index: list[dict[str, object]],
     ai_dimensions: list[dict[str, object]],
-    reading_revision: str,
+    reading_revisions: tuple[str, str],
     resume_checkpoint: dict[str, object] | None,
     resume_job_id: str,
     job_id: str,
@@ -344,7 +374,7 @@ def _resolve_plan(
     )
     if (checkpoint_plan and checkpoint_hashes == current_hashes
             and resume_checkpoint is not None
-            and resume_checkpoint.get("reading_revision") == reading_revision
+            and resume_checkpoint.get("reading_revision") in reading_revisions
             and checkpoint_plan.get("reviewed") is True
             and (not dependencies.semantic_reading or checkpoint_plan.get("quality_review_version") == REVIEW_QUALITY_VERSION)):
         model = str(resume_checkpoint.get("model") or "") if resume_checkpoint else ""
