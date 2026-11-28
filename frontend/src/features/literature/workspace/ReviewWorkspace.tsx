@@ -10,11 +10,10 @@ import {
   X,
 } from 'lucide-react';
 
-import { asAiResult, asWork } from './literatureTypes';
 import { authorLine } from './literatureModel';
 import { CandidateCard } from './CandidateCard';
 import { CitationMap } from './CitationMap';
-import { ReviewEvidenceAnalysis } from './ReviewEvidenceAnalysis';
+import { ReviewAnalysisResults } from './ReviewEvidenceAnalysis';
 import { EvidenceTable } from './EvidenceTable';
 import type {
   LiteratureSearchView,
@@ -251,43 +250,13 @@ function ReviewDetail({ controller, selectedWorksCount, t }: ReviewDetailProps) 
           </div>
         </div>
       </header>
-      {state.deepReport && (
-        <section className="literature-review-protocol">
-          <h3>{t('literature.review.deep_title')}</h3>
-          <p>{t('literature.review.deep_scope', { count: state.deepReport.works.length, fullTexts: Object.keys(state.deepReport.full_texts).length })}</p>
-          {state.deepReport.partial && <p role="status">{t('literature.review.deep_partial')}</p>}
-          <details>
-            <summary>{t('literature.review.analysis_next_searches')}</summary>
-            <ul>{state.deepReport.queries.map((query) => <li key={query}>{query}</li>)}</ul>
-          </details>
-          <ReviewEvidenceAnalysis
-            insight={asAiResult(state.deepReport.analysis)}
-            candidates={state.deepReport.works.map((work) => ({
-              id: String(work.id ?? ''), title: String(work.title ?? ''), phase: 'identified', work: asWork(work),
-              open_full_text: state.deepReport?.full_texts[String(work.id ?? '')],
-            }))}
-            t={t}
-          />
-        </section>
-      )}
-      {state.aiInsight && (
-        <div className="literature-ai-proposal">
-          <header>
-            <Bot size={16} />
-            <strong>{t(`literature.review.ai_${state.aiInsight.operation}`)}</strong>
-            <span>{state.aiInsight.audit.model}</span>
-            <button
-              aria-label={t('common.close')}
-              onClick={() => { setters.setAiInsight(null); }}
-              type="button"
-            >
-              <X size={14} />
-            </button>
-          </header>
-          <ReviewEvidenceAnalysis insight={state.aiInsight} candidates={detail.candidates} t={t} />
-          <small>{t('literature.ai.human_control')}</small>
-        </div>
-      )}
+      <ReviewAnalysisResults
+        report={state.deepReport}
+        insight={state.aiInsight}
+        candidates={detail.candidates}
+        onClose={() => { setters.setAiInsight(null); }}
+        t={t}
+      />
       <details className="literature-review-protocol">
         <summary>{t('literature.review.protocol_and_criteria')}</summary>
         <h3>{t('literature.review.protocol')}</h3>

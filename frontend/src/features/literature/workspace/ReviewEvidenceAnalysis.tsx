@@ -1,5 +1,9 @@
+import { Bot, X } from 'lucide-react';
+
+import type { LiteratureDeepReport } from '../../../shared/api/literature';
+
 import { AbstractFragment } from './EvidenceTable';
-import { isRecord, type LiteratureAiResultView, type LiteratureCandidate, type Translate } from './literatureTypes';
+import { asAiResult, asWork, isRecord, type LiteratureAiResultView, type LiteratureCandidate, type Translate } from './literatureTypes';
 
 const positions = ['yes', 'no', 'possible', 'mixed', 'unclear'];
 
@@ -69,4 +73,56 @@ export function ReviewEvidenceAnalysis({ insight, candidates, t }: {
     return <>{['backward_queries', 'forward_queries', 'identifiers', 'cautions'].map(list)}</>;
   }
   return <pre>{JSON.stringify(insight.result, null, 2)}</pre>;
+}
+
+export function ReviewAnalysisResults({
+  report, insight, candidates, onClose, t,
+}: {
+  readonly report: LiteratureDeepReport | null;
+  readonly insight: LiteratureAiResultView | null;
+  readonly candidates: readonly LiteratureCandidate[];
+  readonly onClose: () => void;
+  readonly t: Translate;
+}) {
+  return (
+    <>
+      {report && (
+        <section className="literature-review-protocol">
+          <h3>{t('literature.review.deep_title')}</h3>
+          <p>{t('literature.review.deep_scope', { count: report.works.length, fullTexts: Object.keys(report.full_texts).length })}</p>
+          {report.partial && <p role="status">{t('literature.review.deep_partial')}</p>}
+          <details>
+            <summary>{t('literature.review.analysis_next_searches')}</summary>
+            <ul>{report.queries.map((query) => <li key={query}>{query}</li>)}</ul>
+          </details>
+          <ReviewEvidenceAnalysis
+            insight={asAiResult(report.analysis)}
+            candidates={report.works.map((work) => ({
+              id: work.id ?? '', title: work.title ?? '', phase: 'identified', work: asWork(work),
+              open_full_text: report.full_texts[work.id ?? ''],
+            }))}
+            t={t}
+          />
+        </section>
+      )}
+      {insight && (
+        <div className="literature-ai-proposal">
+          <header>
+            <Bot size={16} />
+            <strong>{t(`literature.review.ai_${insight.operation}`)}</strong>
+            <span>{insight.audit.model}</span>
+            <button
+              aria-label={t('common.close')}
+              onClick={onClose}
+              type="button"
+            >
+              <X size={14} />
+            </button>
+          </header>
+          <ReviewEvidenceAnalysis insight={insight} candidates={candidates} t={t} />
+          <small>{t('literature.ai.human_control')}</small>
+        </div>
+      )}
+    </>
+  );
 }

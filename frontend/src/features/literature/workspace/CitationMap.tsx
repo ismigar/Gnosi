@@ -39,7 +39,7 @@ export function CitationMap({ bibliography, external, t }: { bibliography: Liter
       <h3>{tx('title')}</h3>
       <p>{tx(external ? 'external_scope' : 'scope')}</p>
       {!external && <button className="btn-gnosi-secondary" type="button" aria-pressed={showSimilarity}
-        onClick={() => setShowSimilarity((current) => !current)}>
+        onClick={() => { setShowSimilarity((current) => !current); }}>
         {showSimilarity ? tx('show_citations') : tx('show_similarity')}
       </button>}
       {graphData.nodes.length ? (
@@ -53,7 +53,7 @@ export function CitationMap({ bibliography, external, t }: { bibliography: Liter
       ) : <p>{tx('empty')}</p>}
       <div className="flex flex-wrap gap-2">
         {bibliography.papers.map(({ key, work }) => (
-          <button key={key} type="button" className="btn-gnosi-secondary" aria-pressed={selected === key} onClick={() => setSelected(key)}>
+          <button key={key} type="button" className="btn-gnosi-secondary" aria-pressed={selected === key} onClick={() => { setSelected(key); }}>
             {work.title ?? key}
           </button>
         ))}
@@ -63,7 +63,7 @@ export function CitationMap({ bibliography, external, t }: { bibliography: Liter
         <ul>{bibliography.similarity.flatMap((edge) => {
           const otherKey = edge.source === selected ? edge.target : edge.target === selected ? edge.source : null;
           const other = bibliography.papers.find(({ key }) => key === otherKey);
-          return other ? [<li key={other.key}>{other.work.title} · {edge.weight != null ? `${tx('weight')} ${edge.weight.toFixed(2)}` : `${tx('references')} ${edge.shared_references ?? 0} · ${tx('citers')} ${edge.shared_citers ?? 0}`}</li>] : [];
+          return other ? [<li key={other.key}>{other.work.title} · {edge.weight != null ? `${tx('weight')} ${edge.weight.toFixed(2)}` : `${tx('references')} ${String(edge.shared_references ?? 0)} · ${tx('citers')} ${String(edge.shared_citers ?? 0)}`}</li>] : [];
         })}</ul>
       </section>}
       {(['prior', 'derivative'] as const).map((direction) => (

@@ -60,7 +60,9 @@ function savedDeepReport(detail: LiteratureReviewDetailView | null): LiteratureD
     const report: unknown = JSON.parse(notes);
     if (isRecord(report) && isRecord(report.analysis) && isRecord(report.analysis.audit)
       && typeof report.analysis.operation === 'string' && Array.isArray(report.works)
-      && report.works.every(isRecord) && Array.isArray(report.queries) && report.queries.every((query) => typeof query === 'string')
+      && report.works.every((work: unknown) => isRecord(work)
+        && typeof work.id === 'string' && typeof work.title === 'string')
+      && Array.isArray(report.queries) && report.queries.every((query) => typeof query === 'string')
       && isRecord(report.full_texts) && typeof report.partial === 'boolean') {
       return report as unknown as LiteratureDeepReport;
     }

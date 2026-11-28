@@ -53,7 +53,7 @@ export function NotebookRecommendations({ notebookId, onImport }: {
       {error && <p role="alert">{error}</p>}
       {result && (result.works.length ? <ul>{result.works.map((work) => (
         <li key={work.id}>
-          {work.title}{work.year ? ` · ${work.year}` : ''}
+          {work.title}{work.year ? ` · ${String(work.year)}` : ''}
           <button type="button" className="btn-gnosi-secondary" disabled={busy} onClick={() => void add(work)}>
             {t('common.add')}
           </button>

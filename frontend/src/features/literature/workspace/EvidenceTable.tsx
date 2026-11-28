@@ -117,7 +117,7 @@ function EvidenceEditor({ target, reviewId, onSave, onClose, t }: {
   return (
     <fieldset className="literature-review-protocol" disabled={busy}>
       <legend>{target.candidate.title} · {target.label}</legend>
-      <label>{tx('value')} <input maxLength={2000} value={value} onChange={(event) => setValue(event.target.value)} /></label>
+      <label>{tx('value')} <input maxLength={2000} value={value} onChange={(event) => { setValue(event.target.value); }} /></label>
       {resourceId && !useNotebook && (
         <button className="btn-gnosi-secondary" type="button" onClick={() => void selectSource()}>{tx('use_notebook')}</button>
       )}
@@ -129,7 +129,7 @@ function EvidenceEditor({ target, reviewId, onSave, onClose, t }: {
             <option value="">{tx('choose_notebook')}</option>
             {notebooks.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
           </select></label>
-          <label>{tx('query')} <input value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+          <label>{tx('query')} <input value={search} onChange={(event) => { setSearch(event.target.value); }} /></label>
           <button className="btn-gnosi-secondary" type="button" disabled={!notebookId || !search.trim()} onClick={() => void findPassages()}>{tx('find')}</button>
           {result && (result.results.length === 0 ? <p>{tx('no_passages')}</p> : (
             <ul>{result.results.map((item) => (
@@ -169,7 +169,7 @@ function EvidenceEditor({ target, reviewId, onSave, onClose, t }: {
         <details><summary>{tx('abstract')}</summary><p>{target.candidate.work.abstract}</p></details>
       )}
       {source && <blockquote>{source.text}</blockquote>}
-      <label>{tx('excerpt')} <textarea maxLength={1500} rows={3} value={excerpt} onChange={(event) => setExcerpt(event.target.value)} /></label>
+      <label>{tx('excerpt')} <textarea maxLength={1500} rows={3} value={excerpt} onChange={(event) => { setExcerpt(event.target.value); }} /></label>
       {error && <p role="alert" className="is-error">{error}</p>}
       <button className="btn-gnosi-secondary" type="button" disabled={!value.trim() || !excerpt.trim() || (useNotebook && !source)} onClick={() => void save()}>{t('common.save')}</button>
       {target.current && <button className="btn-gnosi-secondary" type="button" onClick={() => void save(true)}>{tx('clear')}</button>}
@@ -260,7 +260,7 @@ export function EvidenceTable({ detail, selected, reload, t }: {
     <details className="literature-review-protocol">
       <summary>{tx('title')}</summary>
       {canEdit && columns === null && <button className="btn-gnosi-secondary" type="button"
-        onClick={() => setColumns(custom)}>{tx('manage_columns')}</button>}
+        onClick={() => { setColumns(custom); }}>{tx('manage_columns')}</button>}
       {canEdit && columns !== null && <fieldset disabled={savingColumns}>
         <legend>{tx('manage_columns')}</legend>
         {columns.map((column) => <div key={column.id}>
@@ -271,15 +271,15 @@ export function EvidenceTable({ detail, selected, reload, t }: {
             }} />
           </label>
           <button className="btn-gnosi-secondary" type="button"
-            onClick={() => setColumns(columns.filter((item) => item.id !== column.id))}>{tx('remove_column')}</button>
+            onClick={() => { setColumns(columns.filter((item) => item.id !== column.id)); }}>{tx('remove_column')}</button>
         </div>)}
         <button className="btn-gnosi-secondary" type="button" disabled={columns.length >= 12}
-          onClick={() => setColumns([...columns, { id: `custom_${crypto.randomUUID().replaceAll('-', '')}`, label: '' }])}>
+          onClick={() => { setColumns([...columns, { id: `custom_${crypto.randomUUID().replaceAll('-', '')}`, label: '' }]); }}>
           {tx('add_column')}
         </button>
         <button className="btn-gnosi-secondary" type="button" disabled={columns.some((item) => !item.label.trim())}
           onClick={() => void saveColumns()}>{t('common.save')}</button>
-        <button className="btn-gnosi-secondary" type="button" onClick={() => setColumns(null)}>{t('common.cancel')}</button>
+        <button className="btn-gnosi-secondary" type="button" onClick={() => { setColumns(null); }}>{t('common.cancel')}</button>
         {columnError && <p role="alert">{tx('column_error')}</p>}
       </fieldset>}
       {canEdit && <button className="btn-gnosi-secondary" type="button" disabled={!selected.size || extracting}
@@ -287,7 +287,7 @@ export function EvidenceTable({ detail, selected, reload, t }: {
       {extractionError && <p role="alert">{tx('extract_error')}</p>}
       {suggestions.length > 0 && <ul>
         {suggestions.map((item) => <li key={`${item.candidate.id}:${item.field}`}>
-          <button className="btn-gnosi-secondary" type="button" onClick={() => setTarget(item)}>
+          <button className="btn-gnosi-secondary" type="button" onClick={() => { setTarget(item); }}>
             {item.candidate.title} · {item.label} · {item.proposed?.value}
           </button>
         </li>)}
@@ -319,7 +319,7 @@ export function EvidenceTable({ detail, selected, reload, t }: {
                         )}
                       </details>}
                       {canEdit && <button className="btn-gnosi-secondary" type="button" aria-label={`${tx(cell ? 'edit' : 'add')} · ${candidate.title} · ${label}`}
-                        onClick={() => setTarget({ candidate, field, label, current: cell ?? undefined })}>
+                        onClick={() => { setTarget({ candidate, field, label, current: cell ?? undefined }); }}>
                         {tx(cell ? 'edit' : 'add')}
                       </button>}
                     </td>
@@ -335,7 +335,7 @@ export function EvidenceTable({ detail, selected, reload, t }: {
         target={target}
         reviewId={detail.review.id}
         t={t}
-        onClose={() => setTarget(null)}
+        onClose={() => { setTarget(null); }}
         onSave={async () => {
           await reload();
           setSuggestions((items) => items.filter((item) => item.candidate.id !== target.candidate.id || item.field !== target.field));

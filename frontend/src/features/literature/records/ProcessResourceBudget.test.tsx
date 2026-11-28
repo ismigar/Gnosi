@@ -1,6 +1,6 @@
 import React, { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
     estimateResourceProcessing,
@@ -292,11 +292,14 @@ it('allows authorizing an additional budget extension when the estimate exceeds 
     expect(extendButton).toBeTruthy();
     act(() => { extendButton.click(); });
     await flushProcessing();
-    expect(extendResourceProcessingBudget).toHaveBeenCalledWith({
+    const extension = vi.mocked(extendResourceProcessingBudget).mock.calls[0]?.[0];
+    assert(extension);
+    const { operation_id: operationId, ...payload } = extension;
+    expect(operationId).toMatch(/^[a-f0-9-]{36}$/);
+    expect(payload).toEqual({
         resource_id: 'note-1',
         source_table_id: 'table-1',
         additional_usd: 9,
-        operation_id: expect.any(String),
     });
     expect(dialog.textContent).toContain('limit of 70 USD per book');
 });
