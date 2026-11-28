@@ -69,6 +69,7 @@ export function filtersFromSearch(value: LiteratureJson | undefined): Literature
   return {
     ...EMPTY_FILTERS,
     ...source,
+    min_citations: typeof source.min_citations === 'number' ? source.min_citations : undefined,
     date_from: typeof source.date_from === 'string' ? source.date_from : '',
     date_to: typeof source.date_to === 'string' ? source.date_to : '',
     full_text: typeof source.full_text === 'boolean' ? source.full_text : null,

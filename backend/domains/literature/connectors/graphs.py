@@ -129,7 +129,8 @@ async def openalex_neighbors(
                 for value in seed_data.get("referenced_works") or []
                 if value
             ]
-            for start in range(0, min(len(reference_ids), per_seed), 100):
+            reference_ids = reference_ids[:per_seed]
+            for start in range(0, len(reference_ids), 100):
                 batch = reference_ids[start : start + 100]
                 if not batch:
                     continue

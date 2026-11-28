@@ -20,6 +20,7 @@ from backend.domains.literature.schemas import (
     ConflictRequest,
     DecisionRequest,
     FullTextRequest,
+    EvidenceCellRequest,
     ImportRequest,
     LiteratureActivityResponse,
     LiteratureAiResponse,
@@ -607,6 +608,40 @@ async def update_candidate_full_text(
     )
 
 
+@router.put(
+    "/reviews/{review_id}/candidates/{candidate_id}/evidence",
+    response_model=LiteratureCandidateResponse,
+    response_model_exclude_unset=True,
+)
+async def update_candidate_evidence(
+    review_id: str,
+    candidate_id: str,
+    payload: EvidenceCellRequest,
+    background_tasks: BackgroundTasks,
+    context: WorkspaceContext = Depends(require_role("editor")),
+) -> LiteratureCandidateResponse:
+    return _validated_response(
+        LiteratureCandidateResponse,
+        await literature_review_service.update_evidence_cell(
+            review_id, candidate_id, payload, background_tasks, context
+        ),
+    )
+
+
+def _review_selected_works(review_id: str, requested: object, context: WorkspaceContext) -> list[dict]:
+    requested_ids = {
+        item.get("id") for item in requested
+        if isinstance(item, dict) and isinstance(item.get("id"), str)
+    } if isinstance(requested, list) else set()
+    works = [
+        candidate["work"] for candidate in literature_review_service.list_candidates(review_id, context)
+        if candidate["work"].get("id") in requested_ids
+    ]
+    if not works or {work["id"] for work in works} != requested_ids:
+        raise HTTPException(422, detail="Select existing candidates from this review.")
+    return works
+
+
 @router.post(
     "/reviews/{review_id}/snowball",
     response_model=LiteratureSnowballResponse,
@@ -619,11 +654,13 @@ async def discover_review_citations(
     context: WorkspaceContext = Depends(require_role("editor")),
 ) -> LiteratureSnowballResponse:
     literature_review_service.get_review(review_id)
+    seeds = _review_selected_works(review_id, payload.seeds, context) if payload.include_map else payload.seeds
     result = await literature_service.discover_citation_neighbors(
         context.vault_path,
-        payload.seeds,
+        seeds,
         direction=payload.direction,
         limit_per_seed=payload.limit_per_seed,
+        **({"include_map": True} if payload.include_map else {}),
     )
     result["works"] = literature_import_service.mark_resource_membership(result["works"], context)
     activity = await literature_review_service.append_activity(
@@ -632,7 +669,7 @@ async def discover_review_citations(
         {
             "strategy": {
                 "direction": payload.direction,
-                "seed_ids": [seed.get("id") for seed in payload.seeds],
+                "seed_ids": [seed.get("id") for seed in seeds],
             },
             "exact_queries": result["exact_queries"],
             "source_snapshot": [{"id": result["provider"], "kind": "citation_graph"}],
@@ -699,8 +736,13 @@ async def run_ai_operation(
     background_tasks: BackgroundTasks,
     context: WorkspaceContext = Depends(require_role("editor")),
 ) -> LiteratureAiResponse:
+    data = payload.payload
+    if payload.review_id and payload.operation in {"extract", "positions", "synthesize", "snowball"}:
+        review = literature_review_service.get_review(payload.review_id)
+        works = _review_selected_works(payload.review_id, data.get("works"), context)
+        data = {"works": works, "question": review["question"], "criteria": review["criteria"]}
     result = await asyncio.to_thread(
-        literature_ai_service.run_operation, payload.operation, payload.payload, payload.agent_id
+        literature_ai_service.run_operation, payload.operation, data, payload.agent_id
     )
     if payload.review_id:
         await literature_review_service.append_activity(

@@ -32,7 +32,10 @@ export interface LiteratureAiResult extends LiteratureJson {
   readonly result: unknown;
 }
 
+export type LiteratureCitationMap = components["schemas"]["LiteratureCitationMap"];
+
 export interface LiteratureSnowballResult extends LiteratureJson {
+  readonly bibliography?: LiteratureCitationMap | null;
   readonly activity_id: string | null;
   readonly counts: LiteratureJson;
   readonly exact_queries: LiteratureJson;
@@ -116,6 +119,7 @@ export interface LiteratureScheduleInput {
 }
 
 export interface LiteratureSnowballInput {
+  readonly include_map?: boolean;
   readonly direction: 'backward' | 'both' | 'forward';
   readonly limit_per_seed: number;
   readonly seeds: LiteratureWork[];
@@ -126,6 +130,8 @@ export interface LiteratureAiInput {
   readonly operation:
     | 'query_strategy'
     | 'rerank'
+    | 'extract'
+    | 'positions'
     | 'screen'
     | 'snowball'
     | 'synthesize'
@@ -297,6 +303,23 @@ export async function updateLiteratureFullText(
   );
 }
 
+export type EvidenceCell = components['schemas']['EvidenceCellResponse'];
+export type EvidenceCellInput = components['schemas']['EvidenceCellRequest'];
+
+export async function updateLiteratureEvidence(
+  reviewId: string,
+  candidateId: string,
+  input: EvidenceCellInput,
+): Promise<components['schemas']['LiteratureCandidateResponse']> {
+  return unwrapApiResult(await apiClient.PUT(
+    '/api/vault/literature/reviews/{review_id}/candidates/{candidate_id}/evidence',
+    {
+      body: input,
+      params: { path: { candidate_id: candidateId, review_id: reviewId } },
+    },
+  ));
+}
+
 export async function createLiteratureActivity(
   reviewId: string,
   input: LiteratureActivityInput,
@@ -336,7 +359,7 @@ export async function discoverLiteratureCitations(
   const result = await apiClient.POST(
     '/api/vault/literature/reviews/{review_id}/snowball',
     {
-      body: input,
+      body: { ...input, include_map: input.include_map ?? false },
       params: { path: { review_id: reviewId } },
       signal,
     },

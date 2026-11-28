@@ -15,7 +15,7 @@ from backend.services.literature_models import normalize_title
 from backend.services.literature_ai_contracts import literature_output_schema
 
 
-OPERATIONS = {"query_strategy", "translate_query", "rerank", "screen", "synthesize", "snowball"}
+OPERATIONS = {"query_strategy", "translate_query", "rerank", "screen", "synthesize", "snowball", "positions", "extract"}
 _EMBEDDING_MODEL: Any = None
 _EMBEDDING_UNAVAILABLE = False
 _EMBEDDING_LOCK = threading.Lock()
@@ -113,6 +113,50 @@ def _prompt(operation: str, payload: dict[str, Any]) -> tuple[str, str, list[dic
     return "", task_input(f"literature.{operation}", **data), works
 
 
+def _grounded_findings(operation: str, result: dict, works: list[dict]) -> dict:
+    from backend.domains.literature.evidence import EVIDENCE_FIELDS, contains_quote
+
+    abstracts = {str(work["id"]): work["abstract"] for work in works if work.get("id")}
+
+    def verified(item):
+        if not isinstance(item, dict):
+            return False
+        excerpt = item.get("excerpt")
+        return isinstance(excerpt, str) and contains_quote(abstracts.get(str(item.get("id")), ""), excerpt)
+
+    if not isinstance(result, dict):
+        raise ValueError("Literature AI output must be an object.")
+    if operation == "synthesize":
+        claims = []
+        for claim in result.get("claims") or []:
+            if not isinstance(claim, dict) or not isinstance(claim.get("text"), str):
+                continue
+            sources = [source for source in claim.get("sources") or [] if verified(source)]
+            if sources:
+                claims.append({"text": claim["text"], "sources": sources})
+        result["claims"] = claims
+    if operation == "extract":
+        cells = {}
+        for item in result.get("cells") or []:
+            if (
+                verified(item) and isinstance(item.get("field"), str)
+                and item["field"] in EVIDENCE_FIELDS and isinstance(item.get("value"), str)
+                and 0 < len(item["value"].strip()) <= 2000 and len(item["excerpt"]) <= 1500
+            ):
+                cells.setdefault((item["id"], item["field"]), item)
+        result["cells"] = list(cells.values())
+    if operation == "positions":
+        positions = {}
+        for item in result.get("positions") or []:
+            if verified(item) and item.get("position") in {"yes", "no", "possible", "mixed"}:
+                positions.setdefault(str(item["id"]), item)
+        result["positions"] = [
+            positions.get(work_id, {"id": work_id, "position": "unclear", "excerpt": ""})
+            for work_id in abstracts
+        ]
+    return result
+
+
 def run_operation(operation: str, payload: dict[str, Any], agent_id: str = "") -> dict[str, Any]:
     """Run an explicit AI aid or a zero-cost local reranking operation."""
     if operation not in OPERATIONS:
@@ -131,7 +175,7 @@ def run_operation(operation: str, payload: dict[str, Any], agent_id: str = "") -
         )
         raw, model = run.result, run.model
         agent_id = run.agent_id
-        result = _clean_json(raw)
+        result = _grounded_findings(operation, _clean_json(raw), works)
     except RuntimeError as exc:
         if str(exc).startswith("agent_"):
             raise HTTPException(status_code=409, detail=str(exc)) from exc

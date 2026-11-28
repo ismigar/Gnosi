@@ -8039,6 +8039,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vault/literature/reviews/{review_id}/candidates/{candidate_id}/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Candidate Evidence */
+        put: operations["update_candidate_evidence_api_vault_literature_reviews__review_id__candidates__candidate_id__evidence_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vault/literature/reviews/{review_id}/candidates/{candidate_id}/full-text": {
         parameters: {
             query?: never;
@@ -13203,7 +13220,7 @@ export interface components {
              * Operation
              * @enum {string}
              */
-            operation: "query_strategy" | "translate_query" | "rerank" | "screen" | "synthesize" | "snowball";
+            operation: "query_strategy" | "translate_query" | "rerank" | "screen" | "synthesize" | "snowball" | "positions" | "extract";
             /** Payload */
             payload?: {
                 [key: string]: unknown;
@@ -15650,6 +15667,38 @@ export interface components {
             /** Citation Key */
             citation_key: string;
         };
+        /** CitationMapPair */
+        CitationMapPair: {
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+        };
+        /** CitationMapPaper */
+        CitationMapPaper: {
+            /** Key */
+            key: string;
+            /** Origin */
+            origin: boolean;
+            work: components["schemas"]["LiteratureWorkResponse"];
+        };
+        /** CitationMapRankedWork */
+        CitationMapRankedWork: {
+            /** Count */
+            count: number;
+            work: components["schemas"]["LiteratureWorkResponse"];
+        };
+        /** CitationMapSimilarity */
+        CitationMapSimilarity: {
+            /** Shared Citers */
+            shared_citers: number;
+            /** Shared References */
+            shared_references: number;
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+        };
         /** CitationResolutionResponse */
         CitationResolutionResponse: {
             /** Author */
@@ -17094,6 +17143,35 @@ export interface components {
              * @enum {string}
              */
             role: "director" | "allrounder" | "documentalist" | "expert" | "administrative" | "worker";
+        };
+        /** EvidenceCellInput */
+        EvidenceCellInput: {
+            /** Excerpt */
+            excerpt: string;
+            notebook?: components["schemas"]["NotebookEvidenceReference"] | null;
+            /** Value */
+            value: string;
+        };
+        /** EvidenceCellRequest */
+        EvidenceCellRequest: {
+            cell: components["schemas"]["EvidenceCellInput"] | null;
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "design" | "population" | "intervention" | "comparison" | "sample" | "outcome";
+        };
+        /** EvidenceCellResponse */
+        EvidenceCellResponse: {
+            /** Excerpt */
+            excerpt: string;
+            /** Href */
+            href: string;
+            /** Label */
+            label: string;
+            notebook?: components["schemas"]["NotebookEvidenceReference"] | null;
+            /** Value */
+            value: string;
         };
         /** ExecuteButtonActionRequest */
         ExecuteButtonActionRequest: {
@@ -19181,6 +19259,10 @@ export interface components {
             conflict: boolean;
             /** Decisions */
             decisions?: components["schemas"]["LiteratureDecisionResponse"][] | null;
+            /** Evidence Cells */
+            evidence_cells?: {
+                [key: string]: components["schemas"]["EvidenceCellResponse"];
+            };
             /** Full Text */
             full_text: string;
             full_text_evidence: components["schemas"]["LiteratureFullTextEvidenceResponse"];
@@ -19216,6 +19298,19 @@ export interface components {
             sources: components["schemas"]["LiteratureSourceResponse"][];
         } & {
             [key: string]: unknown;
+        };
+        /** LiteratureCitationMap */
+        LiteratureCitationMap: {
+            /** Citations */
+            citations: components["schemas"]["CitationMapPair"][];
+            /** Derivative */
+            derivative: components["schemas"]["CitationMapRankedWork"][];
+            /** Papers */
+            papers: components["schemas"]["CitationMapPaper"][];
+            /** Prior */
+            prior: components["schemas"]["CitationMapRankedWork"][];
+            /** Similarity */
+            similarity: components["schemas"]["CitationMapSimilarity"][];
         };
         /** LiteratureConfigurationResponse */
         LiteratureConfigurationResponse: {
@@ -19705,6 +19800,7 @@ export interface components {
         LiteratureSnowballResponse: {
             /** Activity Id */
             activity_id: string | null;
+            bibliography?: components["schemas"]["LiteratureCitationMap"] | null;
             counts: components["schemas"]["LiteratureCountsResponse"];
             /** Exact Queries */
             exact_queries: {
@@ -22431,6 +22527,15 @@ export interface components {
             visibility: string;
             /** Workspace Id */
             workspace_id: string;
+        };
+        /** NotebookEvidenceReference */
+        NotebookEvidenceReference: {
+            /** Chunk Id */
+            chunk_id: string;
+            /** Notebook Id */
+            notebook_id: string;
+            /** Revision */
+            revision: number;
         };
         /**
          * NotebookEvidenceResponse
@@ -27056,6 +27161,11 @@ export interface components {
              * @enum {string}
              */
             direction: "backward" | "forward" | "both";
+            /**
+             * Include Map
+             * @default false
+             */
+            include_map: boolean;
             /**
              * Limit Per Seed
              * @default 25
@@ -47457,6 +47567,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiteratureDecisionMutationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_candidate_evidence_api_vault_literature_reviews__review_id__candidates__candidate_id__evidence_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                candidate_id: string;
+                review_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvidenceCellRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiteratureCandidateResponse"];
                 };
             };
             /** @description Validation Error */

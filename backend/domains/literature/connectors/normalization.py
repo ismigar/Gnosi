@@ -140,8 +140,14 @@ def filter_works(works: list[dict[str, Any]], filters: dict[str, Any]) -> list[d
     wanted_type = clean_text(selected.get("type"), 100).lower()
     aliases = {"article": "journal-article", "journalarticle": "journal-article"}
     wanted_type = aliases.get(wanted_type, wanted_type)
+    minimum = selected.get("min_citations")
     result: list[dict[str, Any]] = []
     for work in works:
+        citations = ((work.get("metrics") or {}).get("citations") or {}).values()
+        if type(minimum) is int and minimum >= 0 and not any(
+            type(count) is int and count >= minimum for count in citations
+        ):
+            continue
         year = work.get("year")
         if year_from and (not isinstance(year, int) or year < year_from):
             continue

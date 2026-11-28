@@ -178,6 +178,17 @@ function SearchPanel({ controller, language, queryInputRef, t }: SearchPanelProp
                 <option value="preprint">{t('literature.search.preprint')}</option>
               </select>
             </label>
+            <label>
+              <span>{t('literature.search.min_citations')}</span>
+              <input type="number" min={0} step={1} value={state.filters.min_citations ?? ''}
+                onChange={(event) => {
+                  const value = event.currentTarget.valueAsNumber;
+                  setters.setFilters((current) => ({
+                    ...current, min_citations: Number.isInteger(value) && value >= 0 ? value : undefined,
+                  }));
+                }}
+              />
+            </label>
             {([
               ['open_access', 'literature.search.open_access_only'],
               ['full_text', 'literature.search.full_text_only'],

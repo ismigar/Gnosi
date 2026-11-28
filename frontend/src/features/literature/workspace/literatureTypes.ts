@@ -1,3 +1,4 @@
+import type { EvidenceCell } from '../../../shared/api/literature';
 import type { TFunction } from 'i18next';
 
 import type {
@@ -25,6 +26,7 @@ export type FullTextStatus =
 
 export interface LiteratureFilters extends LiteratureJson {
   readonly date_from: string;
+  readonly min_citations?: number;
   readonly date_to: string;
   readonly full_text: boolean | null;
   readonly languages: readonly string[];
@@ -137,6 +139,7 @@ export interface FullTextEvidence {
 }
 
 export interface LiteratureCandidate extends LiteratureJson {
+  readonly evidence_cells?: Readonly<Record<string, EvidenceCell>>;
   readonly blind_pending?: boolean;
   readonly conflict?: boolean;
   readonly full_text?: FullTextStatus;

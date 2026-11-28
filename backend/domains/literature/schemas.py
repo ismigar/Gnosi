@@ -114,10 +114,36 @@ class FullTextRequest(BaseModel):
     notes: str = Field(default="", max_length=20_000)
 
 
+class NotebookEvidenceReference(BaseModel):
+    notebook_id: str = Field(min_length=1, max_length=160)
+    chunk_id: str = Field(min_length=1, max_length=160)
+    revision: int = Field(ge=1)
+
+
+class EvidenceCellInput(BaseModel):
+    value: str = Field(min_length=1, max_length=2000)
+    excerpt: str = Field(min_length=1, max_length=1500)
+    notebook: NotebookEvidenceReference | None = None
+
+
+class EvidenceCellRequest(BaseModel):
+    field: Literal["design", "population", "intervention", "comparison", "sample", "outcome"]
+    cell: EvidenceCellInput | None
+
+
+class EvidenceCellResponse(BaseModel):
+    value: str
+    excerpt: str
+    href: str
+    label: str
+    notebook: NotebookEvidenceReference | None = None
+
+
 class SnowballRequest(BaseModel):
     seeds: list[LegacyJsonObject] = Field(min_length=1, max_length=20)
     direction: Literal["backward", "forward", "both"] = "both"
     limit_per_seed: int = Field(default=25, ge=1, le=100)
+    include_map: bool = False
 
 
 class ManualCaptureRequest(BaseModel):
@@ -127,7 +153,7 @@ class ManualCaptureRequest(BaseModel):
 
 class AiOperationRequest(BaseModel):
     operation: Literal[
-        "query_strategy", "translate_query", "rerank", "screen", "synthesize", "snowball"
+        "query_strategy", "translate_query", "rerank", "screen", "synthesize", "snowball", "positions", "extract"
     ]
     payload: LegacyJsonObject = Field(default_factory=dict)
     review_id: str = Field(default="", max_length=64)
@@ -521,6 +547,7 @@ class LiteratureCandidateResponse(LiteratureExtensibleResponse):
     conflict: bool
     decisions: list[LiteratureDecisionResponse] | None = None
     blind_pending: bool | None = None
+    evidence_cells: dict[str, EvidenceCellResponse] = Field(default_factory=dict)
 
 
 class LiteraturePrismaResponse(LiteratureExtensibleResponse):
@@ -564,7 +591,37 @@ class LiteratureDecisionMutationResponse(LiteratureExtensibleResponse):
     blind_released: bool | None = None
 
 
+class CitationMapPair(BaseModel):
+    source: str
+    target: str
+
+
+class CitationMapSimilarity(CitationMapPair):
+    shared_references: int
+    shared_citers: int
+
+
+class CitationMapPaper(BaseModel):
+    key: str
+    origin: bool
+    work: LiteratureWorkResponse
+
+
+class CitationMapRankedWork(BaseModel):
+    work: LiteratureWorkResponse
+    count: int
+
+
+class LiteratureCitationMap(BaseModel):
+    papers: list[CitationMapPaper]
+    citations: list[CitationMapPair]
+    similarity: list[CitationMapSimilarity]
+    prior: list[CitationMapRankedWork]
+    derivative: list[CitationMapRankedWork]
+
+
 class LiteratureSnowballResponse(LiteratureExtensibleResponse):
+    bibliography: LiteratureCitationMap | None = None
     provider: str
     works: list[LiteratureWorkResponse]
     exact_queries: dict[str, LiteratureExactQueryResponse]

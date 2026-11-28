@@ -13,6 +13,7 @@ from typing import Any, Iterable, cast
 from fastapi import HTTPException
 
 from backend.config.logger_config import get_logger
+from backend.domains.literature.citation_map import fetch_map
 from backend.domains.literature.repositories import (
     _credential_value,
     _search_plugin_adapter,
@@ -585,6 +586,7 @@ async def discover_citation_neighbors(
     *,
     direction: str = "both",
     limit_per_seed: int = 25,
+    include_map: bool = False,
 ) -> dict[str, Any]:
     """Retrieve deterministic backward or forward citation links from an authorized API."""
     selected = [seed for seed in seeds if isinstance(seed, dict)][:20]
@@ -605,21 +607,19 @@ async def discover_citation_neighbors(
     key = semantic_key or openalex_key
     directions = [direction] if direction != "both" else ["backward", "forward"]
     raw: list[dict[str, Any]] = []
+    bibliography = None
     audit_token, requests = academic_connectors.begin_request_audit()
     try:
-        for selected_direction in directions:
-            if provider == "semantic-scholar":
-                raw.extend(
-                    await academic_connectors.semantic_scholar_neighbors(
-                        selected, selected_direction, limit_per_seed, key
-                    )
-                )
-            else:
-                raw.extend(
-                    await academic_connectors.openalex_neighbors(
-                        selected, selected_direction, limit_per_seed, key
-                    )
-                )
+        discover = (
+            academic_connectors.semantic_scholar_neighbors
+            if semantic_key else academic_connectors.openalex_neighbors
+        )
+        if include_map:
+            directions = ["backward", "forward"]
+            raw, bibliography = await fetch_map(selected[:5], discover, key, min(25, limit_per_seed))
+        else:
+            for selected_direction in directions:
+                raw.extend(await discover(selected, selected_direction, limit_per_seed, key))
     except academic_connectors.ConnectorError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     finally:
@@ -631,7 +631,8 @@ async def discover_citation_neighbors(
     possible_pairs = sum(len(work.get("possible_duplicates") or []) for work in deduplicated) // 2
     return {
         "provider": provider,
-        "direction": direction,
+        "direction": "both" if include_map else direction,
+        **({"bibliography": bibliography} if bibliography is not None else {}),
         "works": deduplicated,
         "counts": {
             "raw_occurrences": len(raw),

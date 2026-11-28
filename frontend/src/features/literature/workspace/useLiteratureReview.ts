@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { toast } from '../../../shared/notifications/toast';
 import { apiErrorDetail } from '../../../shared/api/errors';
@@ -56,7 +56,10 @@ export function useLiteratureReview({
   t,
 }: UseLiteratureReviewOptions) {
   const [reviews, setReviews] = useState<readonly LiteratureReviewView[]>([]);
-  const [selectedReviewId, setSelectedReviewId] = useState('');
+  const [selectedReviewId, setSelectedReview] = useState('');
+  const activeReview = useRef('');
+  const detailRequest = useRef(0);
+  const selectionVersion = useRef(0);
   const [detail, setDetail] = useState<LiteratureReviewDetailView | null>(null);
   const [question, setQuestion] = useState('');
   const [protocol, setProtocol] = useState('');
@@ -74,6 +77,21 @@ export function useLiteratureReview({
   const [snowballResult, setSnowballResult] = useState<LiteratureSnowballResult | null>(null);
   const [snowballSelectedIds, setSnowballSelectedIds] = useState<ReadonlySet<string>>(new Set());
 
+  const setSelectedReviewId = (id: string) => {
+    if (activeReview.current === id) return;
+    activeReview.current = id;
+    selectionVersion.current += 1;
+    detailRequest.current += 1;
+    setDetail(null);
+    setAiInsight(null);
+    setSnowballResult(null);
+    setSnowballSeedIds(new Set());
+    setSnowballSelectedIds(new Set());
+    setError('');
+    setBusy('');
+    setSelectedReview(id);
+  };
+
   const loadReviews = useCallback(async () => {
     try {
       setReviews((await fetchLiteratureReviews()).map(asReview));
@@ -83,12 +101,11 @@ export function useLiteratureReview({
   }, [t]);
 
   const loadDetail = useCallback(async (reviewId: string) => {
-    if (!reviewId) {
-      setDetail(null);
-      return;
-    }
+    if (!reviewId || activeReview.current !== reviewId) return;
+    const request = ++detailRequest.current;
     try {
       const nextDetail = asReviewDetail(await fetchLiteratureReview(reviewId));
+      if (request !== detailRequest.current) return;
       setDetail(nextDetail);
       const schedule = nextDetail.review.configuration.schedule ?? {};
       setScheduleEnabled(Boolean(schedule.enabled));
@@ -98,6 +115,7 @@ export function useLiteratureReview({
         return new Set([...current].filter((candidateId) => available.has(candidateId)));
       });
     } catch (requestError) {
+      if (request !== detailRequest.current) return;
       setError(apiErrorDetail(requestError, t('literature.review.load_error')));
     }
   }, [t]);
@@ -250,43 +268,51 @@ export function useLiteratureReview({
     }
   };
 
-  const runReviewAi = async (operation: 'screen' | 'synthesize'): Promise<void> => {
+  const runReviewAi = async (operation: 'screen' | 'synthesize' | 'snowball' | 'positions'): Promise<void> => {
     if (!detail?.candidates.length) return;
+    const version = selectionVersion.current;
     setBusy(`ai:${operation}`);
     try {
-      setAiInsight(asAiResult(await runLiteratureAi({
+      const response = await runLiteratureAi({
         operation,
         payload: {
           criteria: detail.review.criteria,
           question: detail.review.question,
-          works: detail.candidates.map((candidate) => candidate.work),
+          works: (operation === 'positions'
+            ? detail.candidates.filter((candidate) => snowballSeedIds.has(candidate.id))
+            : detail.candidates).map((candidate) => candidate.work),
         },
         review_id: selectedReviewId,
-      })));
+      });
+      if (selectionVersion.current === version) setAiInsight(asAiResult(response));
     } catch (requestError) {
-      setError(apiErrorDetail(requestError, t('literature.ai.error')));
+      if (selectionVersion.current === version) setError(apiErrorDetail(requestError, t('literature.ai.error')));
     } finally {
-      setBusy('');
+      if (selectionVersion.current === version) setBusy('');
     }
   };
 
-  const runSnowball = async (): Promise<void> => {
+  const runSnowball = async (includeMap = false): Promise<void> => {
     const seeds = (detail?.candidates ?? [])
       .filter((candidate) => snowballSeedIds.has(candidate.id))
       .map((candidate) => candidate.work);
     if (!seeds.length) return;
+    const version = selectionVersion.current;
     setBusy('snowball');
     try {
-      setSnowballResult(await discoverLiteratureCitations(selectedReviewId, {
-        direction: snowballDirection,
+      const response = await discoverLiteratureCitations(selectedReviewId, {
+        direction: includeMap ? "both" : snowballDirection,
+        ...(includeMap ? { include_map: true } : {}),
         limit_per_seed: 25,
         seeds,
-      }));
+      });
+      if (selectionVersion.current !== version) return;
+      setSnowballResult(response);
       setSnowballSelectedIds(new Set());
     } catch (requestError) {
-      setError(apiErrorDetail(requestError, t('literature.review.snowball_error')));
+      if (selectionVersion.current === version) setError(apiErrorDetail(requestError, t('literature.review.snowball_error')));
     } finally {
-      setBusy('');
+      if (selectionVersion.current === version) setBusy('');
     }
   };
 
@@ -295,20 +321,23 @@ export function useLiteratureReview({
       .map(asWork)
       .filter((work) => snowballSelectedIds.has(work.id));
     if (!works.length) return;
+    const version = selectionVersion.current;
     setBusy('snowball-add');
     try {
       await addLiteratureCandidates(selectedReviewId, {
         activity_id: snowballResult?.activity_id ?? '',
         works,
       });
+      if (selectionVersion.current !== version) return;
       await loadDetail(selectedReviewId);
+      if (selectionVersion.current !== version) return;
       setSnowballResult(null);
       setSnowballSelectedIds(new Set());
       toast.success(t('literature.review.candidates_added'));
     } catch (requestError) {
-      setError(apiErrorDetail(requestError, t('literature.review.candidates_error')));
+      if (selectionVersion.current === version) setError(apiErrorDetail(requestError, t('literature.review.candidates_error')));
     } finally {
-      setBusy('');
+      if (selectionVersion.current === version) setBusy('');
     }
   };
 
@@ -362,6 +391,7 @@ export function useLiteratureReview({
 
   return {
     actions: {
+      loadDetail,
       addSelected,
       addSnowballCandidates,
       createReview,

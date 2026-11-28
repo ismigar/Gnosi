@@ -1690,7 +1690,9 @@
               "rerank",
               "screen",
               "synthesize",
-              "snowball"
+              "snowball",
+              "positions",
+              "extract"
             ],
             "title": "Operation",
             "type": "string"
@@ -8129,6 +8131,91 @@
         "title": "CitationKeyResponse",
         "type": "object"
       },
+      "CitationMapPair": {
+        "properties": {
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "target"
+        ],
+        "title": "CitationMapPair",
+        "type": "object"
+      },
+      "CitationMapPaper": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "origin": {
+            "title": "Origin",
+            "type": "boolean"
+          },
+          "work": {
+            "$ref": "#/components/schemas/LiteratureWorkResponse"
+          }
+        },
+        "required": [
+          "key",
+          "origin",
+          "work"
+        ],
+        "title": "CitationMapPaper",
+        "type": "object"
+      },
+      "CitationMapRankedWork": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "work": {
+            "$ref": "#/components/schemas/LiteratureWorkResponse"
+          }
+        },
+        "required": [
+          "work",
+          "count"
+        ],
+        "title": "CitationMapRankedWork",
+        "type": "object"
+      },
+      "CitationMapSimilarity": {
+        "properties": {
+          "shared_citers": {
+            "title": "Shared Citers",
+            "type": "integer"
+          },
+          "shared_references": {
+            "title": "Shared References",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "target",
+          "shared_references",
+          "shared_citers"
+        ],
+        "title": "CitationMapSimilarity",
+        "type": "object"
+      },
       "CitationResolutionResponse": {
         "additionalProperties": true,
         "properties": {
@@ -11915,6 +12002,108 @@
           "agent_id"
         ],
         "title": "EvaluationRequest",
+        "type": "object"
+      },
+      "EvidenceCellInput": {
+        "properties": {
+          "excerpt": {
+            "maxLength": 1500,
+            "minLength": 1,
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "notebook": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotebookEvidenceReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "value": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "excerpt"
+        ],
+        "title": "EvidenceCellInput",
+        "type": "object"
+      },
+      "EvidenceCellRequest": {
+        "properties": {
+          "cell": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceCellInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "field": {
+            "enum": [
+              "design",
+              "population",
+              "intervention",
+              "comparison",
+              "sample",
+              "outcome"
+            ],
+            "title": "Field",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "cell"
+        ],
+        "title": "EvidenceCellRequest",
+        "type": "object"
+      },
+      "EvidenceCellResponse": {
+        "properties": {
+          "excerpt": {
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "href": {
+            "title": "Href",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "notebook": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotebookEvidenceReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "excerpt",
+          "href",
+          "label"
+        ],
+        "title": "EvidenceCellResponse",
         "type": "object"
       },
       "ExecuteButtonActionRequest": {
@@ -17227,6 +17416,13 @@
             ],
             "title": "Decisions"
           },
+          "evidence_cells": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/EvidenceCellResponse"
+            },
+            "title": "Evidence Cells",
+            "type": "object"
+          },
           "full_text": {
             "title": "Full Text",
             "type": "string"
@@ -17368,6 +17564,54 @@
           "sources"
         ],
         "title": "LiteratureCatalogResponse",
+        "type": "object"
+      },
+      "LiteratureCitationMap": {
+        "properties": {
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/CitationMapPair"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "derivative": {
+            "items": {
+              "$ref": "#/components/schemas/CitationMapRankedWork"
+            },
+            "title": "Derivative",
+            "type": "array"
+          },
+          "papers": {
+            "items": {
+              "$ref": "#/components/schemas/CitationMapPaper"
+            },
+            "title": "Papers",
+            "type": "array"
+          },
+          "prior": {
+            "items": {
+              "$ref": "#/components/schemas/CitationMapRankedWork"
+            },
+            "title": "Prior",
+            "type": "array"
+          },
+          "similarity": {
+            "items": {
+              "$ref": "#/components/schemas/CitationMapSimilarity"
+            },
+            "title": "Similarity",
+            "type": "array"
+          }
+        },
+        "required": [
+          "papers",
+          "citations",
+          "similarity",
+          "prior",
+          "derivative"
+        ],
+        "title": "LiteratureCitationMap",
         "type": "object"
       },
       "LiteratureConfigurationResponse": {
@@ -19244,6 +19488,16 @@
               }
             ],
             "title": "Activity Id"
+          },
+          "bibliography": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiteratureCitationMap"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "counts": {
             "$ref": "#/components/schemas/LiteratureCountsResponse"
@@ -27023,6 +27277,34 @@
           "conversation_session_id"
         ],
         "title": "NotebookDetailResponse",
+        "type": "object"
+      },
+      "NotebookEvidenceReference": {
+        "properties": {
+          "chunk_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "notebook_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Notebook Id",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "notebook_id",
+          "chunk_id",
+          "revision"
+        ],
+        "title": "NotebookEvidenceReference",
         "type": "object"
       },
       "NotebookEvidenceResponse": {
@@ -38026,6 +38308,11 @@
             ],
             "title": "Direction",
             "type": "string"
+          },
+          "include_map": {
+            "default": false,
+            "title": "Include Map",
+            "type": "boolean"
           },
           "limit_per_seed": {
             "default": 25,
@@ -101062,6 +101349,147 @@
           }
         },
         "summary": "Submit Decision",
+        "tags": [
+          "Literature"
+        ]
+      }
+    },
+    "/api/vault/literature/reviews/{review_id}/candidates/{candidate_id}/evidence": {
+      "put": {
+        "operationId": "update_candidate_evidence_api_vault_literature_reviews__review_id__candidates__candidate_id__evidence_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "title": "Candidate Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-vault-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Vault-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "gnosi_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gnosi Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvidenceCellRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiteratureCandidateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Candidate Evidence",
         "tags": [
           "Literature"
         ]

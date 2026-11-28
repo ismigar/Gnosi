@@ -181,6 +181,22 @@ def render_export(audit: dict[str, Any], export_format: str) -> tuple[bytes, str
             "application/json",
             f"{safe_title}-audit.json",
         )
+    if export_format == "evidence-csv":
+        output = io.StringIO()
+        writer = csv.writer(output)
+        writer.writerow(("candidate_id", "study", "field", "value", "quotation", "source", "link"))
+        for candidate in audit["candidates"]:
+            for field, cell in candidate.get("evidence_cells", {}).items():
+                row = [
+                    candidate["id"], candidate["title"], field, cell["value"],
+                    cell["excerpt"], cell["label"], cell["href"],
+                ]
+                writer.writerow([
+                    "'" + value if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@"))
+                    else value
+                    for value in row
+                ])
+        return output.getvalue().encode("utf-8-sig"), "text/csv; charset=utf-8", f"{safe_title}-evidence.csv"
     if export_format == "csv":
         output = io.StringIO()
         fields = ("candidate_id", "title", "phase", "resource_id", "sources", "identifiers")
@@ -237,7 +253,7 @@ def render_export(audit: dict[str, Any], export_format: str) -> tuple[bytes, str
     if export_format == "prisma-svg":
         return _prisma_svg(audit).encode(), "image/svg+xml", f"{safe_title}-prisma.svg"
     raise HTTPException(
-        status_code=400, detail="Export format must be csv, json, markdown, or prisma-svg."
+        status_code=400, detail="Export format must be csv, evidence-csv, json, markdown, or prisma-svg."
     )
 
 
