@@ -9940,7 +9940,6 @@
     "binding": "Vinculació",
     "newBinding": "Afegeix una altra secció…"
   },
-<<<<<<< HEAD
   "workflow_chains": {
     "title": "Cadenes d’agents",
     "subtitle": "Fluxos asíncrons en diversos passos amb traspàs persistent de resultats.",
@@ -9955,7 +9954,8 @@
       "completed": "Completada",
       "failed": "Fallada",
       "cancelled": "Cancel·lada"
-=======
+    }
+  },
   "skill_audits": {
     "title": "Auditories de regressió d’habilitats",
     "subtitle": "Executa periòdicament casos de prova sense eines per detectar regressions en habilitats.",
@@ -9967,7 +9967,23 @@
       "passed": "Superada",
       "regressed": "Regressió detectada",
       "failed": "Fallada"
->>>>>>> origin/feat/skill-regression-audits
+    }
+  },
+  "watchdog": {
+    "title": "Vigilant d’execucions",
+    "subtitle": "Detecta execucions encallades o errors temporals i proposa accions segures de recuperació.",
+    "empty": "No hi ha cap alerta oberta del vigilant.",
+    "sweep_now": "Comprova ara",
+    "dismiss": "Descarta",
+    "kind": {
+      "stale_run": "Execució encallada",
+      "transient_failure": "Error temporal",
+      "persistent_failure": "Error persistent"
+    },
+    "action": {
+      "resume": "Acció suggerida: reprendre",
+      "switch_model": "Acció suggerida: canviar de model",
+      "inspect": "Acció suggerida: revisar traça"
     }
   }
 }

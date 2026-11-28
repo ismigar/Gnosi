@@ -9879,7 +9879,6 @@
     "binding": "Binding",
     "newBinding": "Add another section…"
   },
-<<<<<<< HEAD
   "workflow_chains": {
     "title": "Agent chains",
     "subtitle": "Asynchronous multi-step workflows with persistent output handoffs.",
@@ -9894,7 +9893,8 @@
       "completed": "Completed",
       "failed": "Failed",
       "cancelled": "Cancelled"
-=======
+    }
+  },
   "skill_audits": {
     "title": "Skill regression audits",
     "subtitle": "Periodically run tool-free test cases to detect regressions in skills.",
@@ -9906,7 +9906,23 @@
       "passed": "Passed",
       "regressed": "Regression detected",
       "failed": "Failed"
->>>>>>> origin/feat/skill-regression-audits
+    }
+  },
+  "watchdog": {
+    "title": "Execution watchdog",
+    "subtitle": "Detects stuck runs or transient errors and suggests safe recovery actions.",
+    "empty": "No open watchdog alerts.",
+    "sweep_now": "Check now",
+    "dismiss": "Dismiss",
+    "kind": {
+      "stale_run": "Stuck run",
+      "transient_failure": "Transient error",
+      "persistent_failure": "Persistent error"
+    },
+    "action": {
+      "resume": "Suggested action: resume",
+      "switch_model": "Suggested action: switch model",
+      "inspect": "Suggested action: inspect trace"
     }
   }
 }
