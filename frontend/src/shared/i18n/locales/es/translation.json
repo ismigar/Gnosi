@@ -3424,7 +3424,17 @@
         "remaining": "Presupuesto mensual restante: {{amount}}",
         "budget_partial": "El consumo mensual y el presupuesto restante son parciales: hay llamadas con coste desconocido.",
         "budget_estimated": "El consumo mensual incluye costes estimados."
-      }
+      },
+      "out_of_scope_label": "Fuera de alcance (qué no hace)",
+      "out_of_scope_desc": "Define los límites y las peticiones que este bot debe rechazar o derivar.",
+      "out_of_scope_placeholder": "Ej.: No envíes correos sin revisión, no modifiques facturas, no des asesoramiento legal…",
+      "model_tier_label": "Nivel de modelo (opcional)",
+      "model_tier_desc": "Por defecto se usa el modelo fijo del perfil. Si eliges un nivel, este perfil sigue la tabla global de niveles.",
+      "model_tier_pinned": "Modelo fijo del perfil (sin nivel)",
+      "model_tier_minimal": "Mínimo (rápido y económico)",
+      "model_tier_standard": "Estándar (equilibrado)",
+      "model_tier_advanced": "Avanzado (máxima capacidad)",
+      "model_tier_fallback_label": "Salto automático al siguiente modelo del nivel ante errores temporales o de cuota"
     },
     "footer": {
       "close": "Cerrar",
@@ -8663,7 +8673,8 @@
     "update": "Nueva versión del original",
     "use_update": "Aplicar la nueva versión",
     "executor": "Bot ejecutor",
-    "assign_operation": "Usar este bot para esta operación"
+    "assign_operation": "Usar este bot para esta operación",
+    "out_of_scope": "Fuera de alcance"
   },
   "agent_team": {
     "routes_help": "Opcional: elige qué bots pueden recibir cada tipo de tarea cuando se pide ayuda al equipo. Sin asignación, el principal planifica su distribución. Se elige un bot adecuado con el menor coste estimado; un coste desconocido no se considera cero.",
@@ -10061,6 +10072,36 @@
       "completed": "Completada",
       "failed": "Fallida",
       "cancelled": "Cancelada"
+    }
+  },
+  "skill_audits": {
+    "title": "Auditorías de regresión de habilidades",
+    "subtitle": "Ejecuta periódicamente casos de prueba sin herramientas para detectar regresiones en habilidades.",
+    "empty": "Todavía no hay ninguna batería de auditoría configurada.",
+    "run_now": "Ejecutar ahora",
+    "every_days": "Cada {{days}} días",
+    "cases_count": "{{count}} casos",
+    "status": {
+      "passed": "Superada",
+      "regressed": "Regresión detectada",
+      "failed": "Fallida"
+    }
+  },
+  "watchdog": {
+    "title": "Vigilante de ejecuciones",
+    "subtitle": "Detecta ejecuciones atascadas o errores temporales y propone acciones seguras de recuperación.",
+    "empty": "No hay alertas abiertas del vigilante.",
+    "sweep_now": "Comprobar ahora",
+    "dismiss": "Descartar",
+    "kind": {
+      "stale_run": "Ejecución atascada",
+      "transient_failure": "Error temporal",
+      "persistent_failure": "Error persistente"
+    },
+    "action": {
+      "resume": "Acción sugerida: reanudar",
+      "switch_model": "Acción sugerida: cambiar de modelo",
+      "inspect": "Acción sugerida: revisar traza"
     }
   }
 }

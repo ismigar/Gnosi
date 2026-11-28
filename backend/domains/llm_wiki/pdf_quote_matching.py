@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from collections.abc import Callable
 from typing import Protocol
 
 
@@ -50,12 +51,54 @@ class PageTextIndex:
         return first, last - first + 1
 
 
-def index_page(page: TextPage) -> PageTextIndex:
+
+def paragraph_span(index: PageTextIndex, page_text: str, paragraph: int, source: str,
+                   quote: str, normalize: Callable[[str], str] = compact) -> tuple[int, int] | None:
+    """Bind a quotation to one extracted paragraph and its native PDF character positions."""
+    from backend.domains.llm_wiki.documents import split_paragraphs
+
+    parts = split_paragraphs(page_text)
+    if not 1 <= paragraph <= len(parts) or parts[paragraph - 1] != source:
+        return None
+    body = normalize(source)
+    matches = occurrences(body, normalize(quote))
+    if len(matches) != 1:
+        return None
+    local = matches[0]
+    before = normalize(parts[paragraph - 2])[-48:] if paragraph > 1 else ""
+    after = normalize(parts[paragraph])[:48] if paragraph < len(parts) else ""
+    window = before + body + after
+    original = normalize(page_text)
+    source_start = sum(len(normalize(part)) for part in parts[:paragraph - 1])
+    original_windows = occurrences(original, window)
+    native_windows = occurrences(index.text, window)
+    if len(original_windows) != 1 or len(native_windows) != 1:
+        return None
+    if original_windows[0][0] + len(before) != source_start:
+        return None
+    native_start = native_windows[0][0] + len(before)
+    source_end = source_start + len(body)
+    native_end = native_start + len(body)
+    if paragraph == 1 and native_start != 0 or paragraph == len(parts) and native_end != len(index.text):
+        return None
+    # A locally unique window can move between repeated quotes if the decoders
+    # disagree on reading order. Bind its paragraph to at least one page edge.
+    prefix_matches = original[:source_end] == index.text[:native_end]
+    suffix_matches = original[source_start:] == index.text[native_start:]
+    if not (prefix_matches or suffix_matches):
+        return None
+    first = index.indices[native_start + local[0]]
+    last = index.indices[native_start + local[1] - 1]
+    return first, last - first + 1
+
+def index_page(page: TextPage, *, preserve_soft_hyphens: bool = False) -> PageTextIndex:
     # PDFium text-string offsets can differ from character-list offsets.
     # Read individual native characters so rectangle indices stay exact.
     text, indices = [], []
     for index in range(page.count_chars()):
-        value = compact(page.get_text_range(index, 1))
+        raw = page.get_text_range(index, 1)
+        value = (''.join(ch.casefold() for ch in raw if not ch.isspace())
+                 if preserve_soft_hyphens else compact(raw))
         text.append(value)
         indices.extend([index] * len(value))
     return PageTextIndex("".join(text), tuple(indices))
@@ -91,3 +134,122 @@ def reconcile_unknown_characters(index: PageTextIndex, extracted_page: str) -> P
         return PageTextIndex("".join(char for char, _ in retained),
                              tuple(position for _, position in retained))
     return PageTextIndex(text, index.indices)
+
+def reconcile_page_layout(page: TextPage, index: PageTextIndex, extracted: str) -> PageTextIndex:
+    """Recover mixed known and undecoded glyphs only after full independent page alignment."""
+    resolved = reconcile_unknown_characters(index, extracted)
+    if resolved is not index or '\u00ad' not in extracted:
+        return resolved
+    # A decoded soft hyphen disappeared from the normal search index, while an
+    # undecoded one still occupies a native position. Compare both intact streams.
+    native = index_page(page, preserve_soft_hyphens=True)
+    if native.text == index.text:
+        return index
+    aligned = reconcile_unknown_characters(native, extracted)
+    return index if aligned is native else aligned
+
+def inferred_paragraph(extracted: str, context: str, quote: str) -> tuple[int, str] | None:
+    """Infer an omitted locator only from a unique normalized source quotation or full paragraph."""
+    from backend.domains.llm_wiki.documents import split_paragraphs
+    if not context and len(occurrences(compact(extracted), compact(quote))) != 1:
+        return None
+    candidates = [(i, part) for i, part in enumerate(split_paragraphs(extracted), 1)
+                  if (not context or part == context) and compact(quote) in compact(part)]
+    return candidates[0] if len(candidates) == 1 else None
+
+
+
+def plain_span_agrees_with_page_edge(
+    page: TextPage, extracted: str, quote: str, match: tuple[int, int],
+    paragraph: int = 0, context: str = "",
+) -> bool:
+    """Verify the native offsets of a plain quote when another glyph is unknown."""
+    source = "".join(char.casefold() for char in extracted if not char.isspace())
+    offsets = [i for i, char in enumerate(source) if char != "\u00ad"]
+    hits = occurrences(compact(source), compact(quote))
+    if len(hits) > 1 and paragraph:
+        from backend.domains.llm_wiki.documents import split_paragraphs
+
+        parts = split_paragraphs(extracted)
+        if not 1 <= paragraph <= len(parts) or parts[paragraph - 1] != context:
+            return False
+        start = sum(len(compact(part)) for part in parts[:paragraph - 1])
+        end = start + len(compact(context))
+        hits = [(first, last) for first, last in hits if start <= first and last <= end]
+    if len(hits) != 1:
+        return False
+    a, b = hits[0]
+    source_start, source_end = offsets[a], offsets[b - 1] + 1
+    raw = index_page(page, preserve_soft_hyphens=True)
+    start, count = match
+    selected = [i for i, pos in enumerate(raw.indices) if start <= pos < start + count]
+    if not selected:
+        return False
+    native_start, native_end = selected[0], selected[-1] + 1
+    if compact(raw.text[native_start:native_end]) != compact(quote):
+        return False
+
+    def same_known_characters(native: str, decoded: str) -> bool:
+        return len(native) == len(decoded) and all(
+            left == right or left == "\ufffe" for left, right in zip(native, decoded, strict=True)
+        )
+
+    def agrees(native: str, decoded: str, *, reverse: bool = False) -> bool:
+        if same_known_characters(native, decoded):
+            return True
+        # If page size and quote offsets agree from both edges, bind by a
+        # unique adjacent anchor even if unrelated characters differ.
+        anchor = decoded[:16]
+        page_anchor = anchor[::-1] if reverse else anchor
+        if (len(anchor) != 16 or native[:16] != anchor or len(occurrences(source, page_anchor)) != 1
+                or len(occurrences(raw.text, page_anchor)) != 1):
+            return False
+        if len(source) == len(raw.text) and len(decoded) == len(native):
+            return True
+        # A decoder may omit one character outside the quote and its anchor.
+        if len(quote) < 16 or len(decoded) != len(native) + 1:
+            return False
+        mismatch = next((i for i, (left, right) in enumerate(zip(native, decoded))
+                         if left not in (right, "\ufffe")), len(native))
+        return same_known_characters(native[mismatch:], decoded[mismatch + 1:])
+
+    return (agrees(raw.text[:native_start][::-1], source[:source_start][::-1], reverse=True)
+            or agrees(raw.text[native_end:], source[source_end:]))
+
+
+
+def flagged_hyphen_span(page: TextPage, extracted: str, paragraph: int, source: str,
+                       quote: str, is_hyphen: Callable[[int], bool]) -> tuple[int, int] | None:
+    """Confirm discretionary hyphens at the same offsets in two independent paragraph readings."""
+    if not source or not quote:
+        return None
+    # Resolve the exact source spelling before comparing the two decoders.
+    # Folded characters can occupy multiple positions in the normalized stream.
+    offsets = [position for position, char in enumerate(source) for _ in compact(char)]
+    local = unique_span(compact(source), quote)
+    if local is None:
+        return None
+    literal = source[offsets[local[0]]:offsets[local[1] - 1] + 1]
+    raw = index_page(page, preserve_soft_hyphens=True)
+    text = "".join("\u00ad" if char == "\ufffe" and is_hyphen(index) else char
+                   for char, index in zip(raw.text, raw.indices, strict=True))
+
+    def preserve_hyphens(value: str) -> str:
+        return "".join(char.casefold() for char in value if not char.isspace())
+    # The compact offsets omit discretionary hyphens at the quote boundaries.
+    # Retain an explicit spelling and verify it against both paragraph readings.
+    if "\u00ad" in quote:
+        literal = quote
+    # A full match can independently recover other undecoded glyphs around the
+    # quote. Discretionary hyphens must already be decoded or flagged natively.
+    original = preserve_hyphens(extracted)
+    if len(raw.text) == len(original) and not any(
+        native != decoded and (
+            native != "\ufffe" or decoded == "\ufffd"
+            or (is_hyphen(position) != (decoded in {"\u00ad", "-"}))
+        )
+        for native, decoded, position in zip(raw.text, original, raw.indices, strict=True)
+    ):
+        text = original
+    return paragraph_span(PageTextIndex(text, raw.indices), extracted, paragraph,
+                          source, literal, normalize=preserve_hyphens)

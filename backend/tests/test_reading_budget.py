@@ -465,3 +465,24 @@ def test_extend_book_budget_grant_adds_allowance_and_updates_ceiling():
     assert created["limit_usd"] == 15.0
     assert created["authorized_limit_usd"] == 15.0
     assert created["remaining_usd"] == 10.0
+
+
+def test_operator_increase_preserves_holds_and_the_original_baseline():
+    from backend.services.reading_budget_grant import authorize, increase_ceiling
+
+    identifier = budget.configure(25)
+    book = budget.BookAccount("vault/table/book", (identifier,))
+    with ledger.connect() as db:
+        db.execute("INSERT INTO reading_reservations VALUES (?,?,?,?)", ("old", identifier, "16.5", None))
+    authorize(book, identifier, total_usd=Decimal("21.50"), additional_usd=Decimal(5))
+    with ledger.connect() as db:
+        db.execute("INSERT INTO reading_reservations VALUES (?,?,?,?)", ("new", identifier, "4.9", None))
+    for _ in range(2):
+        increase_ceiling(book, identifier, previous=Decimal("21.50"), total=Decimal(40))
+        result = budget.status(identifier)
+        assert result["reserved_usd"] == 21.4 and result["remaining_usd"] == 18.6
+        assert result["authorized_limit_usd"] == 40 and result["additional_remaining_usd"] == 18.6
+    with pytest.raises(budget.ReadingBudgetError, match="grant_mismatch"):
+        increase_ceiling(book, identifier, previous=Decimal(30), total=Decimal(50))
+    with ledger.connect() as db:
+        assert [row[0] for row in db.execute("SELECT call_id FROM reading_book_grant_baseline")] == ["old"]

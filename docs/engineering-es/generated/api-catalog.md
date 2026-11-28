@@ -427,6 +427,11 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | `GET` | `/sites/{site_id}/theme/history` | `theme_history` | sites | [Depends(require_plugins('web-publishing'))] | Theme history | [`backend/domains/sites/api.py:271`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/sites/api.py#L271) |
 | `GET` | `/sites/{site_id}/theme/image` | `theme_image` | sites | [Depends(require_plugins('web-publishing'))] | Theme image | [`backend/domains/sites/api.py:254`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/sites/api.py#L254) |
 | `POST` | `/sites/{site_id}/theme/import` | `import_theme` | sites | [Depends(require_plugins('web-publishing'))] | Import theme | [`backend/domains/sites/api.py:219`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/sites/api.py#L219) |
+| `GET` | `/skill-audits` | `get_skill_audit_suites` | — | — | Get skill audit suites | [`backend/domains/agent/routes/skill_audits.py:27`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/routes/skill_audits.py#L27) |
+| `POST` | `/skill-audits` | `post_skill_audit_suite` | — | — | Post skill audit suite | [`backend/domains/agent/routes/skill_audits.py:32`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/routes/skill_audits.py#L32) |
+| `DELETE` | `/skill-audits/{suite_id}` | `remove_skill_audit_suite` | — | — | Remove skill audit suite | [`backend/domains/agent/routes/skill_audits.py:43`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/routes/skill_audits.py#L43) |
+| `POST` | `/skill-audits/{suite_id}/run` | `trigger_skill_audit_suite` | — | — | Trigger skill audit suite | [`backend/domains/agent/routes/skill_audits.py:63`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/routes/skill_audits.py#L63) |
+| `GET` | `/skill-audits/{suite_id}/runs` | `get_skill_audit_runs` | — | — | Get skill audit runs | [`backend/domains/agent/routes/skill_audits.py:55`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/routes/skill_audits.py#L55) |
 | `GET` | `/skills/{skill_id}/package` | `export_learning_package` | — | Depends(require_role('viewer')) | Export procedure, explicit examples and text resources, never private memory. | [`backend/domains/configuration/agent/learning_routes.py:141`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/configuration/agent/learning_routes.py#L141) |
 | `GET` | `/tables` | `list_tables` | — | [Depends(get_workspace_context)] | List tables | [`backend/domains/vault/tables/routes.py:98`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/tables/routes.py#L98) |
 | `POST` | `/tables` | `create_table` | — | [Depends(get_workspace_context)], [Depends(require_role('editor'))] | Create table | [`backend/domains/vault/tables/routes.py:118`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/tables/routes.py#L118) |
@@ -466,6 +471,7 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 These files contain an `APIRouter` or route-oriented module name but are not mounted by the FastAPI composition registry. They may be obsolete, imported indirectly, or under development and require human review.
 
 - [`backend/domains/agent/routes/runs.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/routes/runs.py)
+- [`backend/domains/agent/routes/skill_audits.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/routes/skill_audits.py)
 - [`backend/domains/agent/routes/task_evaluations.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/routes/task_evaluations.py)
 - [`backend/domains/agent/routes/workflow_chains.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/routes/workflow_chains.py)
 - [`backend/domains/configuration/agent/learning_project_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/configuration/agent/learning_project_routes.py)

@@ -322,6 +322,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agent/runs/skill-audits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Skill Audit Suites */
+        get: operations["get_skill_audit_suites_api_agent_runs_skill_audits_get"];
+        put?: never;
+        /** Post Skill Audit Suite */
+        post: operations["post_skill_audit_suite_api_agent_runs_skill_audits_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent/runs/skill-audits/{suite_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Skill Audit Suite */
+        delete: operations["remove_skill_audit_suite_api_agent_runs_skill_audits__suite_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent/runs/skill-audits/{suite_id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Trigger Skill Audit Suite */
+        post: operations["trigger_skill_audit_suite_api_agent_runs_skill_audits__suite_id__run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent/runs/skill-audits/{suite_id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Skill Audit Runs */
+        get: operations["get_skill_audit_runs_api_agent_runs_skill_audits__suite_id__runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agent/runs/task-evaluation-suite": {
         parameters: {
             query?: never;
@@ -437,6 +506,57 @@ export interface paths {
         /** Update Trace Settings */
         put: operations["update_trace_settings_api_agent_runs_trace_settings_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent/runs/watchdog/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Watchdog Alerts */
+        get: operations["get_watchdog_alerts_api_agent_runs_watchdog_alerts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent/runs/watchdog/alerts/{alert_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Dismiss Watchdog Alert */
+        post: operations["post_dismiss_watchdog_alert_api_agent_runs_watchdog_alerts__alert_id__dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent/runs/watchdog/sweep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Watchdog Sweep */
+        post: operations["post_watchdog_sweep_api_agent_runs_watchdog_sweep_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1141,6 +1261,24 @@ export interface paths {
          */
         get: operations["model_reliability_api_ai_model_reliability_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/model-tiers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Model Tiers */
+        get: operations["get_model_tiers_api_ai_model_tiers_get"];
+        /** Update Model Tiers */
+        put: operations["update_model_tiers_api_ai_model_tiers_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -14246,6 +14384,11 @@ export interface components {
             operations: {
                 [key: string]: string;
             }[];
+            /**
+             * Out Of Scope
+             * @default
+             */
+            out_of_scope: string;
             /** Skills */
             skills: {
                 [key: string]: unknown;
@@ -16900,6 +17043,14 @@ export interface components {
              * @default
              */
             source: string;
+        };
+        /** DeleteAuditSuiteResponse */
+        DeleteAuditSuiteResponse: {
+            /**
+             * Deleted
+             * @default true
+             */
+            deleted: boolean;
         };
         /**
          * DirectiveAnalyticsPageResponse
@@ -22270,6 +22421,28 @@ export interface components {
             /** Models */
             models: components["schemas"]["JsonValue"][];
         };
+        /** ModelTierRoute */
+        ModelTierRoute: {
+            /** Model */
+            model: string;
+            /** Provider */
+            provider: string;
+        };
+        /** ModelTiersConfig */
+        ModelTiersConfig: {
+            /** Advanced */
+            advanced?: components["schemas"]["ModelTierRoute"][];
+            /**
+             * Gauntlet Reviewer Tier
+             * @default
+             * @enum {string}
+             */
+            gauntlet_reviewer_tier: "" | "minimal" | "standard" | "advanced";
+            /** Minimal */
+            minimal?: components["schemas"]["ModelTierRoute"][];
+            /** Standard */
+            standard?: components["schemas"]["ModelTierRoute"][];
+        };
         /** NativeCompletion */
         NativeCompletion: {
             /** Agent Id */
@@ -27168,6 +27341,115 @@ export interface components {
          * @enum {string}
          */
         SkillActivation: "always" | "automatic" | "explicit";
+        /** SkillAuditCase */
+        SkillAuditCase: {
+            /** Expected Substrings */
+            expected_substrings?: string[];
+            /** Forbidden Substrings */
+            forbidden_substrings?: string[];
+            /** Id */
+            id: string;
+            /** Prompt */
+            prompt: string;
+        };
+        /** SkillAuditCaseOutcome */
+        SkillAuditCaseOutcome: {
+            /** Case Id */
+            case_id: string;
+            /**
+             * Error
+             * @default
+             */
+            error: string;
+            /** Forbidden Hits */
+            forbidden_hits?: string[];
+            /** Matched */
+            matched?: string[];
+            /** Missing */
+            missing?: string[];
+            /**
+             * Output Preview
+             * @default
+             */
+            output_preview: string;
+            /** Passed */
+            passed: boolean;
+        };
+        /** SkillAuditRun */
+        SkillAuditRun: {
+            /** Created At */
+            created_at: number;
+            /** Outcomes */
+            outcomes: components["schemas"]["SkillAuditCaseOutcome"][];
+            /** Passed Count */
+            passed_count: number;
+            /** Regressed Case Ids */
+            regressed_case_ids?: string[];
+            /** Run Id */
+            run_id: string;
+            /** Skill Id */
+            skill_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "passed" | "regressed" | "failed";
+            /** Suite Id */
+            suite_id: string;
+            /** Total Count */
+            total_count: number;
+        };
+        /** SkillAuditSuite */
+        SkillAuditSuite: {
+            /** Agent Id */
+            agent_id: string;
+            /** Cases */
+            cases: components["schemas"]["SkillAuditCase"][];
+            /** Created At */
+            created_at: number;
+            /** Enabled */
+            enabled: boolean;
+            /** Interval Days */
+            interval_days: number;
+            /** Last Run At */
+            last_run_at?: number | null;
+            /**
+             * Last Status
+             * @default
+             */
+            last_status: string;
+            /** Name */
+            name: string;
+            /** Next Run At */
+            next_run_at?: number | null;
+            /** Skill Id */
+            skill_id: string;
+            /** Suite Id */
+            suite_id: string;
+            /** Updated At */
+            updated_at: number;
+        };
+        /** SkillAuditSuiteCreate */
+        SkillAuditSuiteCreate: {
+            /** Agent Id */
+            agent_id: string;
+            /** Cases */
+            cases: components["schemas"]["SkillAuditCase"][];
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled: boolean;
+            /**
+             * Interval Days
+             * @default 7
+             */
+            interval_days: number;
+            /** Name */
+            name: string;
+            /** Skill Id */
+            skill_id: string;
+        };
         /** SkillAutomationDeleteResponse */
         SkillAutomationDeleteResponse: {
             /** Automation Id */
@@ -29224,6 +29506,79 @@ export interface components {
             /** Computers */
             computers: components["schemas"]["VirtualFieldComputerResponse"][];
         };
+        /** WatchdogAlert */
+        WatchdogAlert: {
+            /** Agent Id */
+            agent_id: string;
+            /** Alert Id */
+            alert_id: string;
+            /** Created At */
+            created_at: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "stale_run" | "transient_failure" | "persistent_failure";
+            /** Last Retry At */
+            last_retry_at?: number | null;
+            /** Operation */
+            operation: string;
+            /**
+             * Retry Count
+             * @default 0
+             */
+            retry_count: number;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "retried" | "dismissed";
+            /**
+             * Suggested Action
+             * @enum {string}
+             */
+            suggested_action: "resume" | "switch_model" | "inspect";
+            /** Summary */
+            summary: string;
+            /** Updated At */
+            updated_at: number;
+        };
+        /** WatchdogSweepRequest */
+        WatchdogSweepRequest: {
+            /**
+             * Auto Retry
+             * @default false
+             */
+            auto_retry: boolean;
+            /**
+             * Cooldown Seconds
+             * @default 600
+             */
+            cooldown_seconds: number;
+            /**
+             * Max Auto Retries
+             * @default 2
+             */
+            max_auto_retries: number;
+            /**
+             * Stale After Seconds
+             * @default 900
+             */
+            stale_after_seconds: number;
+        };
+        /** WatchdogSweepResult */
+        WatchdogSweepResult: {
+            /** Auto Retried */
+            auto_retried: number;
+            /** New Alerts */
+            new_alerts: number;
+            /** Open Alerts */
+            open_alerts: components["schemas"]["WatchdogAlert"][];
+            /** Scanned Runs */
+            scanned_runs: number;
+        };
         /** WebChange */
         WebChange: {
             /**
@@ -30474,6 +30829,198 @@ export interface operations {
             };
         };
     };
+    get_skill_audit_suites_api_agent_runs_skill_audits_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillAuditSuite"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_skill_audit_suite_api_agent_runs_skill_audits_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkillAuditSuiteCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillAuditSuite"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_skill_audit_suite_api_agent_runs_skill_audits__suite_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                suite_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteAuditSuiteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trigger_skill_audit_suite_api_agent_runs_skill_audits__suite_id__run_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                suite_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillAuditRun"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_skill_audit_runs_api_agent_runs_skill_audits__suite_id__runs_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                suite_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillAuditRun"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     suite_api_agent_runs_task_evaluation_suite_get: {
         parameters: {
             query?: {
@@ -30809,6 +31356,122 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TraceRetention"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_watchdog_alerts_api_agent_runs_watchdog_alerts_get: {
+        parameters: {
+            query?: {
+                include_dismissed?: boolean;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchdogAlert"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_dismiss_watchdog_alert_api_agent_runs_watchdog_alerts__alert_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                alert_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchdogAlert"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_watchdog_sweep_api_agent_runs_watchdog_sweep_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WatchdogSweepRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchdogSweepResult"];
                 };
             };
             /** @description Validation Error */
@@ -32493,6 +33156,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelReliabilityResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_model_tiers_api_ai_model_tiers_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelTiersConfig"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_model_tiers_api_ai_model_tiers_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelTiersConfig"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelTiersConfig"];
                 };
             };
             /** @description Validation Error */

@@ -24,8 +24,10 @@ class PendingPassagesRemaining(RuntimeError):
 class IncompleteReadingBatch(ValueError):
     """A structured answer ended before its JSON was complete."""
 
-    def __init__(self) -> None:
+    def __init__(self, text: str = "", source_binding: str = "") -> None:
         super().__init__("reading_batch_response_incomplete")
+        self.text = text
+        self.source_binding = source_binding
 
 
 def batch_limit(requested: int, state: dict[str, Any]) -> int:

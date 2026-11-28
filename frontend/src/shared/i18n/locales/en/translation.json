@@ -3458,7 +3458,17 @@
         "remaining": "Monthly budget remaining: {{amount}}",
         "budget_partial": "Monthly spend and remaining budget are partial: some calls have unknown cost.",
         "budget_estimated": "Monthly spend includes estimated costs."
-      }
+      },
+      "out_of_scope_label": "Out of scope (what it does not do)",
+      "out_of_scope_desc": "Define boundaries and requests this bot must refuse or defer.",
+      "out_of_scope_placeholder": "e.g., Do not send emails without review, do not modify invoices, do not give legal advice…",
+      "model_tier_label": "Model tier (optional)",
+      "model_tier_desc": "By default this profile uses its fixed model. Choosing a tier follows the global model tier table.",
+      "model_tier_pinned": "Fixed profile model (no tier)",
+      "model_tier_minimal": "Minimal (fast & economical)",
+      "model_tier_standard": "Standard (balanced)",
+      "model_tier_advanced": "Advanced (highest capability)",
+      "model_tier_fallback_label": "Automatically fall back to the next tier model on transient or quota errors"
     },
     "footer": {
       "close": "Close",
@@ -8602,7 +8612,8 @@
     "update": "Updated original",
     "use_update": "Apply updated original",
     "executor": "Executing bot",
-    "assign_operation": "Use this bot for this operation"
+    "assign_operation": "Use this bot for this operation",
+    "out_of_scope": "Out of scope"
   },
   "agent_team": {
     "routes_help": "Optional: choose which bots can receive each task type when team help is requested. Without an assignment, the primary plans its distribution. The suitable bot with the lowest estimated cost is selected; unknown cost is not treated as zero.",
@@ -10000,6 +10011,36 @@
       "completed": "Completed",
       "failed": "Failed",
       "cancelled": "Cancelled"
+    }
+  },
+  "skill_audits": {
+    "title": "Skill regression audits",
+    "subtitle": "Periodically run tool-free test cases to detect regressions in skills.",
+    "empty": "No skill audit suites configured yet.",
+    "run_now": "Run now",
+    "every_days": "Every {{days}} days",
+    "cases_count": "{{count}} cases",
+    "status": {
+      "passed": "Passed",
+      "regressed": "Regression detected",
+      "failed": "Failed"
+    }
+  },
+  "watchdog": {
+    "title": "Execution watchdog",
+    "subtitle": "Detects stuck runs or transient errors and suggests safe recovery actions.",
+    "empty": "No open watchdog alerts.",
+    "sweep_now": "Check now",
+    "dismiss": "Dismiss",
+    "kind": {
+      "stale_run": "Stuck run",
+      "transient_failure": "Transient error",
+      "persistent_failure": "Persistent error"
+    },
+    "action": {
+      "resume": "Suggested action: resume",
+      "switch_model": "Suggested action: switch model",
+      "inspect": "Suggested action: inspect trace"
     }
   }
 }

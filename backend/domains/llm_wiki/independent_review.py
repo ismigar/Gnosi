@@ -6,6 +6,7 @@ from functools import partial
 from collections.abc import Callable
 from typing import Any, TYPE_CHECKING, cast
 
+from backend.domains.llm_wiki.audit_reference_context import bound_references
 from backend.domains.llm_wiki.audit_findings import (
     ReportedAuditIssues, check_resolutions, finding_coverage, named_findings, resolution_schema, saved_findings, without_resolutions,
 )
@@ -209,6 +210,7 @@ def audit_passage(worker: ContextualReader, reviewer: ReviewRuntime, primary: di
                   plan: dict[str, object], saved: dict[str, Any],
                   citation_issues: Callable[[list[dict[str, object]], list[dict[str, object]]], list[list[str]]] | None,
                   *, lookup_only: bool = False, findings: list[str] | None = None,
+                  reference_owner: str = "", references: Any = None,
                   ) -> tuple[str, dict[str, object]]:
     coverage: list[object] = [row["reason"] for row in records(plan["coverage"]) if row["segment_id"] == primary["id"]]
     coverage.extend(finding_coverage(findings or []))
@@ -221,6 +223,10 @@ def audit_passage(worker: ContextualReader, reviewer: ReviewRuntime, primary: di
     state_key = fingerprint([key, scope.identity]) if scope else key
     context = page_context(worker.pdf_edges, original_sources, [primary, *(s for s in support if s["id"] in cited)])
     evidence = [*original_sources, *context.additions]
+    def bind_references(request: dict[str, object], sources: list[dict[str, object]]) -> dict[str, object]:
+        mapping = bound_references(references, reference_owner, findings or [], sources, getattr(worker, "ambiguous_pdf_segments", frozenset()))
+        return {**request, "prior_review_references": mapping} if mapping else request
+    payload = bind_references(payload, evidence)
     validate = partial(_validate_audit, worker, primary, citation_issues)
     def validate_transport(answer: dict[str, object], subset: list[dict[str, object]], sources: list[dict[str, object]]) -> None:
         try:
@@ -253,7 +259,7 @@ def audit_passage(worker: ContextualReader, reviewer: ReviewRuntime, primary: di
         if fits and not drafts:
             # Empty groups have no saved range. A coverage operation may have committed before the phase write.
             try:
-                covered = review_coverage(worker, reviewer, primary, coverage, [], key, validate_transport, scope, recover_only=True)
+                covered = review_coverage(worker, reviewer, primary, coverage, [], key, validate_transport, scope, recover_only=True, bind_references=bind_references if references else None)
             except ReadingCheckpointUnavailable:
                 pass
             else:
@@ -271,7 +277,7 @@ def audit_passage(worker: ContextualReader, reviewer: ReviewRuntime, primary: di
         if lookup_only:
             raise
         from backend.domains.llm_wiki.review_draft_batches import audit_in_batches
-        answer = audit_in_batches(worker, reviewer, primary, drafts, support, coverage, key, validate_transport, scope)
+        answer = audit_in_batches(worker, reviewer, primary, drafts, support, coverage, key, validate_transport, scope, bind_references=bind_references if references else None)
         validate_complete(answer)
     return state_key, answer
 
@@ -325,7 +331,7 @@ def _stage_findings(engine: SemanticReader, worker: ContextualReader, case: Revi
     existing = saved_findings(pending.get(case.occurrence, {})) or initial
     combined = list(dict.fromkeys([*existing, *reported]))
     if combined != existing:
-        pending[case.occurrence] = {**pending_review(worker, case, " ".join(reported)), "audit_findings": combined}
+        pending[case.occurrence] = {**pending.get(case.occurrence, {}), **pending_review(worker, case, " ".join(reported)), "audit_findings": combined}
         engine.state["completed"] = False
         engine.save()
 
@@ -346,9 +352,13 @@ def review_reading(engine: SemanticReader, reviewed: list[tuple[dict[str, object
     cases = review_passages(engine, reviewed)
     findings = []
     reader.phase("reviewing", 73)
+    from backend.domains.llm_wiki.audit_corrections import correct_pending
     fill_grouped_reviews(engine, worker, reviewer, cases)
+    blocked = correct_pending(engine, worker, reviewer, cases)
     for index, case in enumerate(cases):
         reader.phase("reviewing", 73 + round(10 * index / max(1, len(cases))))
+        if case.occurrence in blocked:
+            continue
         saved = results.get(case.receipt, results.get(passage_key(case.primary), {}))
         prior = pending.get(case.occurrence, {})
         outstanding = saved_findings(prior or saved)
@@ -359,11 +369,12 @@ def review_reading(engine: SemanticReader, reviewed: list[tuple[dict[str, object
             engine.save()
         try:
             key, answer = audit_passage(worker, reviewer, case.primary, case.drafts, case.evidence, case.plan,
-                                       saved, engine.deps.citation_issues, findings=outstanding)
+                                       saved, engine.deps.citation_issues, findings=outstanding, reference_owner=case.occurrence,
+                                       references=pending.get(case.occurrence, {}).get("review_references"))
         except PassageReviewIssue as issue:
             reported = issue.issues if isinstance(issue, ReportedAuditIssues) else [str(issue)]
             existing = saved_findings(pending.get(case.occurrence, {})) or outstanding
-            pending[case.occurrence] = {**pending_review(worker, case, str(issue)),
+            pending[case.occurrence] = {**pending.get(case.occurrence, {}), **pending_review(worker, case, str(issue)),
                                         "audit_findings": list(dict.fromkeys([*existing, *reported]))}
             engine.state["completed"] = False
             engine.save()
