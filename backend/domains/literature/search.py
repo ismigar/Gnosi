@@ -681,12 +681,10 @@ async def discover_citation_neighbors(
                         ))
                     else:
                         raw.extend(await discover(selected, selected_direction, limit_per_seed, key))
-    except academic_connectors.ConnectorError as exc:
+    except (academic_connectors.ConnectorError, AttributeError, TypeError, ValueError, TimeoutError) as exc:
         if not allow_partial:
-            raise HTTPException(status_code=502, detail=str(exc)) from exc
-        partial = True
-    except (AttributeError, TypeError, ValueError, TimeoutError):
-        if not allow_partial:
+            if isinstance(exc, academic_connectors.ConnectorError):
+                raise HTTPException(status_code=502, detail=str(exc)) from exc
             raise
         partial = True
     finally:
