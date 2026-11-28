@@ -49,6 +49,7 @@ export type ResourceProcessingBudgetExtendInput = Partial<components['schemas'][
   readonly additional_usd: number;
   readonly operation_id: string;
 };
+export type ResourceProcessingPublishSavedInput = Partial<components['schemas']['LlmWikiPublishSavedRequest']>;
 export async function findResumableResourceProcessing(itemId: string, sourceTableId = '', signal?: AbortSignal): Promise<ResourceProcessingJob | null> {
   const job = await fetchResourceProcessingStatus(itemId, sourceTableId, signal);
   return job.phase !== 'idle' && (job.running || job.phase === 'error' || job.phase === 'partial') ? job : null;
@@ -65,6 +66,18 @@ export async function extendResourceProcessingBudget(
   return unwrapApiResult<ResourceProcessingBudget, unknown>(
     await apiClient.POST('/api/vault/llm-wiki/budget/extend', {
       body: input as components['schemas']['LlmWikiBudgetExtendRequest'],
+      signal,
+    }),
+  );
+}
+
+export async function publishSavedResourceProcessing(
+  input: ResourceProcessingPublishSavedInput,
+  signal?: AbortSignal,
+): Promise<ResourceProcessingStart> {
+  return unwrapApiResult<ResourceProcessingStart, unknown>(
+    await apiClient.POST('/api/vault/llm-wiki/publish-saved', {
+      body: input as components['schemas']['LlmWikiPublishSavedRequest'],
       signal,
     }),
   );

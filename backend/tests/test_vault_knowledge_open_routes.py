@@ -160,7 +160,7 @@ def test_models_and_routes_keep_module_identity_and_open_fields() -> None:
         for route in facade.router.routes
         if isinstance(route, APIRoute) and route.endpoint.__module__ == jobs.__name__
     ]
-    assert len(routes) == 14
+    assert len(routes) == 15
     assert [route.path for route in routes][:5] == [
         "/llm-wiki/process",
         "/llm-wiki/estimate",
@@ -170,5 +170,6 @@ def test_models_and_routes_keep_module_identity_and_open_fields() -> None:
     ]
     assert routes[0].response_model is jobs.LlmWikiProcessStartResponse
     assert routes[0].response_model_exclude_unset
+    assert routes[-1].path == "/llm-wiki/publish-saved"
     assert routes[2].methods == {"POST"}
     assert routes[2].response_model is jobs.LlmWikiBudgetResponse
