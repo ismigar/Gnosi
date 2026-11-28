@@ -165,7 +165,7 @@ async def openalex_neighbors(
                 "https://api.openalex.org/works",
                 params={
                     "filter": f"cites:{openalex_id}",
-                    "sort": "-publication_date",
+                    "sort": "publication_date:desc",
                     "per_page": per_seed,
                     "api_key": api_key,
                 },
