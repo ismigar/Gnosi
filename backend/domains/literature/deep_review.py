@@ -71,7 +71,7 @@ async def build_report(
     )
     by_id = {item["id"]: item for item in works}
     selected = [by_id[item["id"]] for item in ranking["result"]["ranking"] if item["id"] in by_id][:30]
-    async def open_article(work):
+    async def open_article(work: dict[str, Any]) -> tuple[str, dict[str, Any] | None]:
         try:
             return work["id"], await open_full_text.retrieve(work)
         except HTTPException:

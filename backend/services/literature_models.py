@@ -364,7 +364,13 @@ def _merge_bibliography_and_dates(merged: dict[str, Any], right: dict[str, Any],
                 combined[key] = deepcopy(new)
 
 
-def _merge_study_metadata(merged, left, right, left_provider, right_provider):
+def _merge_study_metadata(
+    merged: dict[str, Any],
+    left: dict[str, Any],
+    right: dict[str, Any],
+    left_provider: str,
+    right_provider: str,
+) -> None:
     for field in _STUDY_LIST_FIELDS:
         merged[field] = list(dict.fromkeys(
             item
@@ -407,7 +413,6 @@ def _merge_study_metadata(merged, left, right, left_provider, right_provider):
             for provider in work.get("provenance", {}).get("is_retracted", [fallback])
             if provider
         ))
-
 
 
 def merge_works(left: dict[str, Any], right: dict[str, Any]) -> dict[str, Any]:

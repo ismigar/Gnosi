@@ -238,8 +238,8 @@ async def import_works(
         if notebook_id:
             from backend.domains.notebooks.repository import authorize
 
-            notebook = authorize(notebook_id, context, action="manage")
-            if str(notebook["source_table_id"]) != table_id:
+            target_notebook = authorize(notebook_id, context, action="manage")
+            if str(target_notebook["source_table_id"]) != table_id:
                 raise HTTPException(409, "This notebook belongs to a previous Resources table.")
         ensure_schema(table_id)
         imported: list[dict[str, Any]] = []

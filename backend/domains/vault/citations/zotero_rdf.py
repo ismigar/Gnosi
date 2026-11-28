@@ -8,6 +8,7 @@ from xml.etree.ElementTree import Element, ParseError
 from defusedxml.ElementTree import fromstring
 from defusedxml.common import DefusedXmlException
 
+from backend.domains.vault.citations.export_contracts import Metadata
 from backend.services.zotero_to_recursos_mapper import zotero_item_to_recursos
 
 RDF = "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}"
@@ -103,7 +104,9 @@ def _creators(node: Element, nodes: dict[str, Element]) -> list[dict[str, str]]:
     return creators
 
 
-def _is_web_url(value: str) -> bool:
+def _is_web_url(value: object) -> bool:
+    if not isinstance(value, str):
+        return False
     try:
         parts = urlsplit(value)
         return parts.scheme in {"http", "https"} and bool(parts.hostname) and not parts.username
@@ -111,7 +114,7 @@ def _is_web_url(value: str) -> bool:
         return False
 
 
-def _merge_containers(item: dict, node: Element, nodes: dict[str, Element]) -> None:
+def _merge_containers(item: Metadata, node: Element, nodes: dict[str, Element]) -> None:
     targets = [node]
     for relation in node.findall(TERMS + "isPartOf"):
         if (target := _target(relation, nodes)) is not None:
@@ -138,8 +141,8 @@ def _merge_containers(item: dict, node: Element, nodes: dict[str, Element]) -> N
                     item.setdefault("url", url)
 
 
-def _bibliography(node: Element, nodes: dict[str, Element]) -> dict:
-    item = {
+def _bibliography(node: Element, nodes: dict[str, Element]) -> Metadata:
+    item: Metadata = {
         tag.tag.removeprefix(Z): tag.text.strip()
         for tag in node
         if tag.tag.startswith(Z) and tag.text and not len(tag)
@@ -167,7 +170,7 @@ def _bibliography(node: Element, nodes: dict[str, Element]) -> dict:
     return item
 
 
-def parse_zotero_rdf(data: bytes) -> list[dict]:
+def parse_zotero_rdf(data: bytes) -> list[Metadata]:
     if len(data) > ZOTERO_RDF_MAX_BYTES:
         raise ValueError("The Zotero RDF export exceeds 20 MiB.")
     try:
@@ -187,7 +190,7 @@ def parse_zotero_rdf(data: bytes) -> list[dict]:
         raise ValueError("The file does not contain Zotero references or collections.")
 
     memberships = _collection_paths(nodes)
-    entries = []
+    entries: list[Metadata] = []
     for key, node in nodes.items():
         if _text(node, Z + "itemType") in {"", "attachment", "note", "annotation"}:
             continue

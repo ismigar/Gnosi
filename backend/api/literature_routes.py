@@ -6,7 +6,7 @@ import asyncio
 import json
 from datetime import datetime, timezone
 from collections.abc import AsyncIterator
-from typing import TypeVar
+from typing import Any, TypedDict, TypeVar
 
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Query, Response
 from fastapi.responses import StreamingResponse
@@ -63,6 +63,11 @@ from backend.services.workspace_service import WorkspaceContext, require_role
 
 router = APIRouter(prefix="/api/vault/literature", tags=["Literature"])
 ResponseModelT = TypeVar("ResponseModelT", bound=BaseModel)
+
+
+class CitationNeighborOptions(TypedDict, total=False):
+    include_map: bool
+    provider: str
 
 
 def _validated_response(model: type[ResponseModelT], payload: object) -> ResponseModelT:
@@ -610,7 +615,7 @@ async def update_candidate_full_text(
 
 def _review_selected_works(
     review_id: str, requested: object, context: WorkspaceContext, *, include_full_text: bool = False,
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     requested_ids = {
         item.get("id") for item in requested
         if isinstance(item, dict) and isinstance(item.get("id"), str)
@@ -644,13 +649,17 @@ async def discover_review_citations(
     if payload.provider and (not payload.include_map or len(payload.seeds) != 1):
         raise HTTPException(422, detail="The external graph requires exactly one origin.")
     seeds = _review_selected_works(review_id, payload.seeds, context) if payload.include_map else payload.seeds
+    options: CitationNeighborOptions = {}
+    if payload.include_map:
+        options["include_map"] = True
+    if payload.provider:
+        options["provider"] = payload.provider
     result = await literature_service.discover_citation_neighbors(
         context.vault_path,
         seeds,
         direction=payload.direction,
         limit_per_seed=payload.limit_per_seed,
-        **({"include_map": True} if payload.include_map else {}),
-        **({"provider": payload.provider} if payload.provider else {}),
+        **options,
     )
     result["works"] = literature_import_service.mark_resource_membership(result["works"], context)
     activity = await literature_review_service.append_activity(

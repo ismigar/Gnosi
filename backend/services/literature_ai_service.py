@@ -7,7 +7,7 @@ import json
 import re
 import threading
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Callable
 
 from fastapi import HTTPException
 
@@ -117,7 +117,7 @@ def _prompt(operation: str, payload: dict[str, Any]) -> tuple[str, str, list[dic
     return "", task_input(f"literature.{operation}", **data), works
 
 
-def _ground_claims(result, verified):
+def _ground_claims(result: dict[str, Any], verified: Callable[[Any], bool]) -> None:
     claims = []
     for claim in result.get("claims") or []:
         if not isinstance(claim, dict) or not isinstance(claim.get("text"), str):
@@ -128,8 +128,8 @@ def _ground_claims(result, verified):
     result["claims"] = claims
 
 
-def _ground_extractions(result, verified, fields):
-    cells = {}
+def _ground_extractions(result: dict[str, Any], verified: Callable[[Any], bool], fields: set[str]) -> None:
+    cells: dict[tuple[str, str], dict[str, Any]] = {}
     for item in result.get("cells") or []:
         if (
             verified(item) and isinstance(item.get("field"), str)
@@ -140,14 +140,16 @@ def _ground_extractions(result, verified, fields):
     result["cells"] = list(cells.values())
 
 
-def _grounded_findings(operation: str, result: dict, works: list[dict], custom_fields: dict | None = None) -> dict:
+def _grounded_findings(
+    operation: str, result: dict[str, Any], works: list[dict[str, Any]], custom_fields: dict[str, str] | None = None,
+) -> dict[str, Any]:
     from backend.domains.literature.evidence import EVIDENCE_FIELDS, contains_quote
 
     abstracts = {str(work["id"]): work["abstract"] for work in works if work.get("id")}
     full_texts = {str(work["id"]): work.get("full_text", "") for work in works if work.get("verified_full_text")}
 
 
-    def verified(item):
+    def verified(item: Any) -> bool:
         if not isinstance(item, dict):
             return False
         excerpt = item.get("excerpt")
@@ -168,7 +170,7 @@ def _grounded_findings(operation: str, result: dict, works: list[dict], custom_f
     if operation == "extract":
         _ground_extractions(result, verified, {*EVIDENCE_FIELDS, *(custom_fields or {})})
     if operation == "positions":
-        positions = {}
+        positions: dict[str, dict[str, Any]] = {}
         for item in result.get("positions") or []:
             if verified(item) and item.get("position") in {"yes", "no", "possible", "mixed"}:
                 positions.setdefault(str(item["id"]), item)

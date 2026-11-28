@@ -26,7 +26,7 @@ async def recommend(notebook_id: str, context: WorkspaceContext) -> dict[str, An
             )
         }
 
-    def scholarly_ids(work):
+    def scholarly_ids(work: dict[str, Any]) -> dict[str, Any]:
         identifiers = work.get("identifiers") or {}
         return {name: identifiers[name] for name in ("doi", "pmid", "arxiv") if identifiers.get(name)}
 

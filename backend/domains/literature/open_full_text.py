@@ -5,6 +5,9 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from pathlib import Path
+from typing import Any, cast
+from xml.etree.ElementTree import Element, ParseError
 
 from defusedxml import ElementTree
 from defusedxml.common import DefusedXmlException
@@ -20,7 +23,7 @@ MAX_BODY_LENGTH = 48_000
 LICENSE = re.compile(r"https?://creativecommons\.org/(?:licenses/(?:by|by-sa)/[234]\.0|publicdomain/zero/1\.0)/?")
 
 
-def _snapshot_path(review_id, candidate_id, work):
+def _snapshot_path(review_id: object, candidate_id: object, work: dict[str, Any]) -> Path | None:
     pmcid = normalize_pmcid((work.get("identifiers") or {}).get("pmcid"))
     if not pmcid or not review_id or not candidate_id:
         return None
@@ -28,17 +31,17 @@ def _snapshot_path(review_id, candidate_id, work):
     return literature_dir(create=False) / "open-text" / f"{key}.json"
 
 
-def read_snapshot(review_id, candidate_id, work):
+def read_snapshot(review_id: object, candidate_id: object, work: dict[str, Any]) -> dict[str, Any] | None:
     path = _snapshot_path(review_id, candidate_id, work)
     if path is None:
         return None
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return cast(dict[str, Any], json.loads(path.read_text(encoding="utf-8")))
     except FileNotFoundError:
         return None
 
 
-def write_snapshot(review_id, candidate_id, work, text):
+def write_snapshot(review_id: str, candidate_id: str, work: dict[str, Any], text: dict[str, Any]) -> None:
     path = _snapshot_path(review_id, candidate_id, work)
     if path is None:
         raise HTTPException(422, "The study does not have a valid source identifier.")
@@ -46,13 +49,13 @@ def write_snapshot(review_id, candidate_id, work, text):
     safe_write_json(path, text)
 
 
-def parse_article(body: bytes, pmcid: str) -> dict:
+def parse_article(body: bytes, pmcid: str) -> dict[str, Any]:
     try:
         root = ElementTree.fromstring(body)
-    except (ElementTree.ParseError, DefusedXmlException) as exc:
+    except (ParseError, DefusedXmlException) as exc:
         raise HTTPException(502, "Europe PMC returned an invalid article document.") from exc
 
-    def local(element):
+    def local(element: Element) -> str:
         return element.tag.rsplit("}", 1)[-1]
 
     article = root if local(root) == "article" else next(
@@ -94,7 +97,7 @@ def parse_article(body: bytes, pmcid: str) -> dict:
     }
 
 
-async def retrieve(work: dict) -> dict:
+async def retrieve(work: dict[str, Any]) -> dict[str, Any]:
     pmcid = normalize_pmcid((work.get("identifiers") or {}).get("pmcid"))
     if not pmcid:
         raise HTTPException(422, "This study does not have a PubMed Central identifier.")

@@ -186,8 +186,8 @@ def render_export(audit: dict[str, Any], export_format: str) -> tuple[bytes, str
         )
     if export_format == "evidence-csv":
         output = io.StringIO()
-        writer = csv.writer(output)
-        writer.writerow(("candidate_id", "study", "field", "value", "quotation", "source", "link"))
+        evidence_writer = csv.writer(output)
+        evidence_writer.writerow(("candidate_id", "study", "field", "value", "quotation", "source", "link"))
         from backend.domains.literature.evidence import configured_fields
 
         labels = configured_fields(audit["review"].get("configuration", {}))
@@ -197,7 +197,7 @@ def render_export(audit: dict[str, Any], export_format: str) -> tuple[bytes, str
                     candidate["id"], candidate["title"], labels.get(field, field), cell["value"],
                     cell["excerpt"], cell["label"], cell["href"],
                 ]
-                writer.writerow([
+                evidence_writer.writerow([
                     "'" + value if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@"))
                     else value
                     for value in row

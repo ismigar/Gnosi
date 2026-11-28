@@ -1,6 +1,6 @@
 """Manage immutable source references and custom evidence fields in reviews."""
 
-from typing import Any
+from typing import Any, cast
 from urllib.parse import urlencode
 
 from fastapi import BackgroundTasks, HTTPException
@@ -10,7 +10,9 @@ from backend.domains.literature.schemas import EvidenceCellRequest
 from backend.services.workspace_service import WorkspaceContext
 
 
-async def retrieve_open_full_text(review_id, candidate_id, background_tasks, context):
+async def retrieve_open_full_text(
+    review_id: str, candidate_id: str, background_tasks: BackgroundTasks, context: WorkspaceContext,
+) -> dict[str, Any]:
     from backend.domains.literature.open_full_text import retrieve, write_snapshot
     from backend.services import literature_review_service as review_service
 
@@ -19,13 +21,15 @@ async def retrieve_open_full_text(review_id, candidate_id, background_tasks, con
         raise HTTPException(404, "Candidate does not belong to this review.")
     candidate = review_service._candidate_public(row)
     if candidate["open_full_text"]:
-        return candidate["open_full_text"]
+        return cast(dict[str, Any], candidate["open_full_text"])
     full_text = await retrieve(candidate["work"])
     write_snapshot(review_id, candidate_id, candidate["work"], full_text)
     return full_text
 
 
-async def update_evidence_columns(review_id, columns, background_tasks, context):
+async def update_evidence_columns(
+    review_id: str, columns: list[dict[str, Any]], background_tasks: BackgroundTasks, context: WorkspaceContext,
+) -> dict[str, Any]:
     from backend.services import literature_review_service as review_service
 
     ids = [column["id"] for column in columns]

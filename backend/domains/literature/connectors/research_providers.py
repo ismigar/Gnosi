@@ -116,12 +116,12 @@ async def search_consensus(
     if peer_reviewed_only or filters.get("exclude_preprints") is True:
         params["exclude_preprints"] = True
     for filter_key, suffix in (("date_from", "min"), ("date_to", "max")):
-        value = str(filters.get(filter_key) or "")
-        year = value[:4]
+        date_filter = str(filters.get(filter_key) or "")
+        year = date_filter[:4]
         if year.isascii() and year.isdigit() and int(year) > 0:
             params[f"year_{suffix}"] = int(year)
             try:
-                parsed = date.fromisoformat(value)
+                parsed = date.fromisoformat(date_filter)
             except ValueError:
                 continue
             params[f"month_{suffix}"] = parsed.month
@@ -159,7 +159,8 @@ async def search_consensus(
 
 def _connected_paper(paper_id: str, paper: dict[str, Any]) -> dict[str, Any]:
     source = "connected-papers"
-    external = paper.get("externalIds") if isinstance(paper.get("externalIds"), dict) else {}
+    raw_external = paper.get("externalIds")
+    external = raw_external if isinstance(raw_external, dict) else {}
     pdf_urls = paper.get("pdfUrls")
     pdf = next((url for url in pdf_urls if isinstance(url, str) and url), "") if isinstance(pdf_urls, list) else ""
     is_oa = paper.get("isOpenAccess")
@@ -246,7 +247,7 @@ def _connected_graph(graph: dict[str, Any], origin: str) -> tuple[list[dict[str,
         entries = graph.get(field)
         if not isinstance(entries, list):
             return []
-        result = []
+        result: list[tuple[int, dict[str, Any]]] = []
         seen = set(papers)
         for row in entries[:100]:
             if not isinstance(row, dict) or not row.get("title"):
@@ -259,9 +260,12 @@ def _connected_graph(graph: dict[str, Any], origin: str) -> tuple[list[dict[str,
                 continue
             count = len({item for item in links if isinstance(item, str) and item in papers})
             if count:
-                result.append({"work": _connected_paper(paper_id, row), "count": count})
+                result.append((count, _connected_paper(paper_id, row)))
                 seen.add(paper_id)
-        return sorted(result, key=lambda item: -item["count"])[:25]
+        return [
+            {"work": work, "count": count}
+            for count, work in sorted(result, key=lambda item: -item[0])[:25]
+        ]
 
     prior = ranked("common_references", "local_citations")
     derivative = ranked("common_citations", "local_references")
