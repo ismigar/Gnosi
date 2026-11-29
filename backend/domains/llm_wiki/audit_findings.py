@@ -1,6 +1,7 @@
 """Keep each outstanding observation attached to its original until Sol accounts for it."""
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from backend.domains.llm_wiki.chunking import record
@@ -65,3 +66,303 @@ def check_resolutions(answer: dict[str, object], findings: dict[str, str]) -> No
 
 def without_resolutions(answer: dict[str, object]) -> dict[str, object]:
     return {key: value for key, value in answer.items() if key != "finding_resolutions"}
+
+
+class UnresolvedPriorFindings(PassageReviewIssue):
+    """A resumed decision still lacks evidence addressing an earlier finding."""
+
+
+_NAMED_NOTE = re.compile(r"\b(?:note|nota)[ _]+([1-9]\d*)\b", re.I)
+_MULTI_PROOF = (" When a finding explicitly names several notes, its resolution_proofs entry must"
+                " contain an array with one complete decision for each listed note.")
+
+
+def _required_positions(finding: str, positions: list[int]) -> set[int]:
+    named = {int(label) for label in _NAMED_NOTE.findall(finding)}
+    return set(positions) or named if len(named) > 1 else set()
+
+
+def add_resolution_proofs(payload: dict[str, object], schema: dict[str, Any],
+                          findings: dict[str, list[int]], *, note_count: int | None = None) -> None:
+    """Request a finding-by-finding decision without changing first-pass contracts."""
+    has_instructions = "prior_findings" in payload
+    payload["prior_findings"] = {f"issue_{i}": {"finding": text, "notes": positions}
+                                 for i, (text, positions) in enumerate(findings.items(), 1)}
+    count_limit = {"maximum": note_count} if note_count is not None else {}
+    disposition = obj({"note": {"type": "integer", "minimum": 0, **count_limit},
+                       "evidence_quote": TEXT, "reason": TEXT})
+    decisions = {}
+    for key, (text, positions) in zip(record(payload["prior_findings"]), findings.items(), strict=True):
+        expected = _required_positions(text, positions)
+        decisions[key] = ({"type": "array", "items": disposition, "minItems": len(expected), "maxItems": len(expected)}
+                          if len(expected) > 1 else disposition)
+    proofs = obj(decisions)
+    schema["properties"]["resolution_proofs"] = {"anyOf": [proofs, {"type": "null"}]}
+    schema["required"].append("resolution_proofs")
+    if any(schema.get("type") == "array" for schema in decisions.values()) and _MULTI_PROOF not in str(payload["instruction"]):
+        payload["instruction"] = str(payload["instruction"]) + _MULTI_PROOF
+    if has_instructions:
+        return
+    payload["instruction"] = str(payload["instruction"]) + (
+        " Address each named prior_findings item against its original source. For each issue provide"
+        " resolution_proofs with the one-based position of a note whose claim, attribution, or"
+        " original evidence changed to address the issue. Quote the complete bound source segment"
+        " exactly, including its punctuation, questions, qualifications and surrounding sentences."
+        " Keep that full text together with its supplied adjoining same-document segments in source order"
+        " in the corrected body, and bind all of those complete segments. If the saved finding identifies the title,"
+        " keep the body unchanged and use a complete standalone source statement as the title."
+        " Do not resolve a change of title from an isolated segment when same-document context is supplied."
+        " When the saved finding quotes a disputed body assertion, replace only that assertion."
+        " Otherwise both title and body must be fully source-verifiable. Retain unrelated evidence."
+        " For a missing citation, bind a separate supplied source for the same complete statement."
+        " If the available evidence cannot settle the finding, keep it in unresolved_issues,"
+        " or request the missing evidence when permitted. Return null resolution_proofs if evidence"
+        " is still missing or an issue remains unresolved.")
+
+
+_NOTE_PREFIX = re.compile(r"^note[_ ]\d+\s*:\s*", re.IGNORECASE)
+_TITLE_ONLY = re.compile(r"^(?:title\s*:|the title (?!page\b)|el títol |el título |le titre )", re.IGNORECASE)
+_BODY_WORD = re.compile(r"\b(body|cos|cuerpo|corps)\b", re.IGNORECASE)
+_BODY_TARGET = re.compile(
+    r'^(?:body|cos|cuerpo|corps)\s*:\s*(?:"([^"]+)"|“([^”]+)”|«([^»]+)»)\s*[.!?]?$', re.IGNORECASE,
+)
+_EVIDENCE_GAP = re.compile(
+    r"\b(missing evidence|missing a source citation|needs? (an? )?(citation|original source)|"
+    r"lacks? (an? )?(citation|source)|falta (la |una )?(cita|font|fuente)|"
+    r"manque (de |une )?(citation|source))\b", re.IGNORECASE,
+)
+
+
+_SENTENCE_END = re.compile(r"[.!?](?=\s|$)|[\r\n]")
+_SEGMENT_ORIGIN = re.compile(r"^(.+)-s(\d+)-[a-f0-9]+$")
+
+
+def _bound_segments(note: dict[str, object], sources: list[dict[str, object]]) -> dict[str, set[object]]:
+    from backend.domains.llm_wiki.chunking import records
+    from backend.domains.llm_wiki.semantic_repairs import original_spans
+
+    citations = records(note.get("citations"))
+    segments: dict[str, set[object]] = {}
+    for source in sources:
+        text = str(source["text"]).strip()
+        excerpts = {str(c["quote"]).strip() for c in citations if c["segment_id"] == source["id"]}
+        if not text or not excerpts:
+            continue
+        # The numeric quote transport can cite the whole segment in its
+        # canonical pieces. Every distinct piece must be present. If pieces
+        # repeat, only a whole-segment citation has unambiguous coverage.
+        parts = [part.strip() for part in original_spans(text)]
+        if text in excerpts or (len(parts) == len(set(parts)) and set(parts) <= excerpts):
+            segments.setdefault(text, set()).add(source["id"])
+    return segments
+
+
+def _standalone_title(title: object, attested: dict[str, set[object]]) -> bool:
+    text = str(title).strip()
+    return text in attested and "?" not in text and not _SENTENCE_END.search(text[:-1])
+
+
+def _document_identity(source: dict[str, object]) -> str:
+    segment_origin = _SEGMENT_ORIGIN.match(str(source["id"]))
+    return str(source.get("origin_id") or (segment_origin[1] if segment_origin else source.get("origin_label", "")))
+
+
+def _title_needs_context(title: str, primary_id: object, attested: dict[str, set[object]],
+                         sources: list[dict[str, object]]) -> bool:
+    anchors = {primary_id, *attested.get(title, set())}
+    supplied: dict[str, set[tuple[object, str]]] = {}
+    relevant_documents = set()
+    for source in sources:
+        document = _document_identity(source)
+        if not document:
+            continue
+        supplied.setdefault(document, set()).add((source["id"], str(source["text"]).strip()))
+        if source["id"] in anchors:
+            relevant_documents.add(document)
+    return any(len(supplied[document]) > 1 for document in relevant_documents)
+
+
+def _segment_position(source: dict[str, object]) -> tuple[int, int] | None:
+    match = _SEGMENT_ORIGIN.match(str(source["id"]))
+    order = source.get("order")
+    if not isinstance(order, int):
+        if match is None:
+            return None
+        order = int(match[2])
+    start = record(source.get("locator")).get("char_start")
+    return order, int(start) if isinstance(start, int) else 0
+
+
+def _body_context(original: str, attested: dict[str, set[object]],
+                  sources: list[dict[str, object]]) -> tuple[str, ...] | None:
+    contexts: set[tuple[str, ...]] = set()
+    for source in sources:
+        if source["id"] not in attested[original] or str(source["text"]).strip() != original:
+            continue
+        document, position = _document_identity(source), _segment_position(source)
+        if not document:
+            contexts.add((original,))
+            continue
+        adjacent = _adjoining_source_texts(sources, document, position, attested)
+        if adjacent is None:
+            return None
+        contexts.add(adjacent)
+    return next(iter(contexts)) if len(contexts) == 1 else None
+
+
+def _adjoining_source_texts(sources: list[dict[str, object]], document: str, anchor: tuple[int, int] | None,
+                             attested: dict[str, set[object]]) -> tuple[str, ...] | None:
+    adjacent: dict[tuple[int, int], str] = {}
+    unknown: set[str] = set()
+    for source in sources:
+        if _document_identity(source) != document:
+            continue
+        position = _segment_position(source)
+        if anchor is not None and position is not None and abs(position[0] - anchor[0]) > 1:
+            continue
+        text = str(source["text"]).strip()
+        if source["id"] not in attested.get(text, set()):
+            return None
+        if position is None:
+            unknown.add(text)
+            continue
+        if adjacent.setdefault(position, text) != text:
+            return None
+    if unknown and adjacent or len(unknown) > 1:
+        return None
+    return tuple(adjacent[position] for position in sorted(adjacent)) if adjacent else tuple(unknown)
+
+
+def _context_pattern(context: tuple[str, ...]) -> str:
+    return r"\s+".join(re.escape(text) for text in context)
+
+
+def _verbatim_body(body: str, attested: dict[str, set[object]]) -> list[str] | None:
+    """Partition only on boundaries between complete bound source segments."""
+    remaining = body.strip()
+    parts = []
+    segments = sorted(attested, key=len, reverse=True)
+    while remaining:
+        matched = next((text for text in segments if remaining.startswith(text)
+                        and (len(text) == len(remaining) or remaining[len(text)].isspace())), None)
+        if matched is None:
+            return None
+        parts.append(matched)
+        remaining = remaining[len(matched):].lstrip()
+    return parts
+
+
+def _explicit_body_replacement(old: dict[str, object], note: dict[str, object], target: str, original: str,
+                               attested: dict[str, set[object]], context: tuple[str, ...]) -> bool:
+    body = str(old.get("body_md", ""))
+    # An exact saved target must be the entire original assertion, including
+    # its punctuation. Replace precisely that span without rewriting neighbors.
+    start, end = r"(?:\A|(?<=\n))[ \t]*", r"(?=[ \t]*(?:[\r\n]|\Z))"
+    if target.endswith((".", "!", "?")):
+        start, end = r"(?:\A|(?<=[.!?])\s+|(?<=\n)[ \t]*)", r"(?=\s|\Z)"
+    bounded_target = re.compile(start + re.escape(target) + end)
+    if target == original or body.count(target) != 1 or not bounded_target.search(body):
+        return False
+    before, after = body.split(target)
+    corrected = re.escape(before) + _context_pattern(context) + re.escape(after)
+    return (note.get("title") == old.get("title") and _standalone_title(note.get("title"), attested)
+            and bool(re.fullmatch(corrected, str(note.get("body_md", "")))))
+
+
+def _whole_literal_resolution(old: dict[str, object], note: dict[str, object], original: str,
+                              attested: dict[str, set[object]], finding: str,
+                              sources: list[dict[str, object]]) -> bool:
+    from backend.domains.llm_wiki.chunking import records
+
+    title = str(note.get("title", "")).strip()
+    body = str(note.get("body_md", "")).strip()
+    current = _verbatim_body(body, attested)
+    if not _standalone_title(title, attested) or not current:
+        return False
+    old_title, old_body = str(old.get("title", "")).strip(), str(old.get("body_md", "")).strip()
+    if title == old_title and body == old_body:
+        earlier = {c["segment_id"] for c in records(old.get("citations"))}
+        return (_EVIDENCE_GAP.search(finding) is not None and original in (title, *current)
+                and len(attested[original] - earlier) == 1)
+    prior_bound = {text for text in _bound_segments(old, sources) if text in old_body}
+    return prior_bound <= set(current) and ((original == title and title != old_title)
+                                            or (original in current and body != old_body))
+
+
+def _prior_note(prior: list[dict[str, object]], selected: dict[str, object], position: int, primary_id: object,
+                *, aligned: bool) -> dict[str, object] | None:
+    if aligned:
+        if position > len(prior):
+            return None
+        note = prior[position - 1]
+        return note if note.get("source_segment_id") == primary_id else None
+    matching = [item for item in prior if item.get("source_segment_id") == primary_id]
+    if len(matching) == 1:
+        return matching[0]
+    unchanged_fields = [item for item in matching if item.get("title") == selected.get("title")
+                        or item.get("body_md") == selected.get("body_md")]
+    return unchanged_fields[0] if len(unchanged_fields) == 1 else None
+
+
+def _material_resolution(note: dict[str, object], old: dict[str, object], finding: str, quote: str,
+                          sources: list[dict[str, object]]) -> bool:
+    attested = _bound_segments(note, sources)
+    if quote not in attested:
+        return False
+    title = str(note.get("title", "")).strip()
+    title_changed = title != str(old.get("title", "")).strip()
+    if title_changed and _title_needs_context(title, note["source_segment_id"], attested, sources):
+        return False
+    scope = _NOTE_PREFIX.sub("", finding)
+    if _TITLE_ONLY.match(scope) and not _BODY_WORD.search(scope) and not _SENTENCE_END.search(scope[:-1]):
+        return (title_changed and title == quote
+                and _standalone_title(title, attested) and note.get("body_md") == old.get("body_md"))
+    context = _body_context(quote, attested, sources)
+    if not context:
+        return False
+    if match := _BODY_TARGET.match(scope):
+        target = next(value for value in match.groups() if value)
+        return _explicit_body_replacement(old, note, target, quote, attested, context)
+    body = str(note.get("body_md", "")).strip()
+    if len(context) > 1 and not re.search(r"(?<!\S)" + _context_pattern(context) + r"(?!\S)", body):
+        return False
+    return _whole_literal_resolution(old, note, quote, attested, scope, sources)
+
+
+def _valid_disposition(decision: dict[str, object], allowed: set[int], issue: str,
+                       notes: list[dict[str, object]], primaries: list[dict[str, object]],
+                       prior_notes: list[dict[str, object]], sources: list[dict[str, object]],
+                       *, aligned_prior: bool) -> bool:
+    position = decision.get("note")
+    if type(position) is not int or not 0 < position <= len(notes) or (allowed and position not in allowed):
+        return False
+    selected, primary = notes[position - 1], primaries[position - 1]
+    old = _prior_note(prior_notes, selected, position, primary["id"], aligned=aligned_prior)
+    quote, reason = str(decision.get("evidence_quote", "")).strip(), str(decision.get("reason", "")).strip()
+    return bool(old is not None and selected.get("source_segment_id") == primary["id"]
+                and "_review_omission" not in selected and quote and reason
+                and _material_resolution(selected, old, issue, quote, sources))
+
+
+def validate_resolution_proofs(answer: dict[str, object], findings: dict[str, object],
+                               notes: list[dict[str, object]], primaries: list[dict[str, object]],
+                               prior_notes: list[dict[str, object]], sources: list[dict[str, object]], *,
+                               aligned_prior: bool = True) -> None:
+    from backend.domains.llm_wiki.chunking import records
+
+    proof = record(answer.get("resolution_proofs"))
+    for key, binding in findings.items():
+        finding = record(binding)
+        issue = str(finding.get("finding", ""))
+        allowed = finding.get("notes")
+        positions = [i for i in allowed if type(i) is int] if isinstance(allowed, list) else []
+        expected = _required_positions(issue, positions)
+        decisions = records(proof.get(key)) if len(expected) > 1 else [record(proof.get(key))]
+        covered = {item["note"] for item in decisions if type(item.get("note")) is int}
+        if (not expected or (len(decisions) == len(expected) and covered == expected)) and all(
+            _valid_disposition(item, set(positions), issue, notes, primaries, prior_notes, sources,
+                               aligned_prior=aligned_prior) for item in decisions
+        ):
+            continue
+        raise UnresolvedPriorFindings(
+            f"Substantiate {key} for every affected note, with a changed claim or newly bound original evidence: {issue}")

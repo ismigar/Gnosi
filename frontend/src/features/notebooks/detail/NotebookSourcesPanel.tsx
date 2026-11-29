@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { NotebookController } from './useNotebookController';
 import { CheckCheck, ChevronDown, ChevronLeft, ChevronRight, Folder, FolderPlus, Pencil, Plus, Trash2 } from 'lucide-react';
+import { NotebookRecommendations } from './NotebookRecommendations';
 import NotebookResourceCard from './NotebookResourceCard';
 
 export default function NotebookSourcesPanel({ controller }: { controller: NotebookController }) {
@@ -59,6 +60,9 @@ export default function NotebookSourcesPanel({ controller }: { controller: Noteb
                             )}
                         </div>
                     </div>
+                    {notebook.can_manage && notebook.resource_count > 0 && (
+                        <NotebookRecommendations key={notebook.id} notebookId={notebook.id} onImport={() => load()} />
+                    )}
                     <div className="notebook-source-list">
                         {customGroups.map((group) => {
                             const grpSourceIds = getGroupSourceIds(group);

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import threading
+from collections.abc import Callable
 from pathlib import Path
 
 from backend.utils.safe_io import safe_write_json
@@ -21,6 +22,7 @@ CACHE_VERSION = 1
 PageStateEntry = tuple[int, int, dict[str, object]]
 
 _GUARD = threading.RLock()
+_FLUSH_LOCK = threading.Lock()
 _LOADED_PATHS: set[str] = set()
 _DIRTY_COUNTS: dict[str, int] = {}
 
@@ -73,31 +75,34 @@ def mark_dirty(cache_path: Path, *, threshold: int = 64) -> bool:
 
 def flush(
     cache_path: Path,
-    source: dict[str, PageStateEntry],
+    snapshot: Callable[[], dict[str, PageStateEntry]],
     *,
     prefix: str = "",
     force: bool = False,
 ) -> None:
-    """Persist ``source`` entries for this vault to ``cache_path`` if dirty."""
+    """Snapshot and publish the current state in order, while mutations continue."""
     key = str(cache_path)
-    with _GUARD:
-        if not force and _DIRTY_COUNTS.get(key, 0) == 0:
-            return
-        _DIRTY_COUNTS[key] = 0
-        snapshot = {
+    with _FLUSH_LOCK:
+        with _GUARD:
+            count = _DIRTY_COUNTS.get(key, 0)
+            if not force and count == 0:
+                return
+            _DIRTY_COUNTS[key] = 0
+        entries = {
             path_key: [entry[0], entry[1], entry[2]]
-            for path_key, entry in source.items()
+            for path_key, entry in snapshot().items()
             if not prefix or path_key.startswith(prefix)
         }
-    try:
-        cache_path.parent.mkdir(parents=True, exist_ok=True)
-        safe_write_json(
-            cache_path,
-            {"version": CACHE_VERSION, "entries": snapshot},
-            ensure_ascii=False,
-        )
-    except Exception:  # noqa: BLE001
-        return
+        try:
+            cache_path.parent.mkdir(parents=True, exist_ok=True)
+            safe_write_json(
+                cache_path,
+                {"version": CACHE_VERSION, "entries": entries},
+                ensure_ascii=False,
+            )
+        except Exception:  # noqa: BLE001
+            with _GUARD:
+                _DIRTY_COUNTS[key] = _DIRTY_COUNTS.get(key, 0) + count
 
 
 def reset_state() -> None:

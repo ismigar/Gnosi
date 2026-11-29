@@ -986,9 +986,11 @@ def test_streaming_refresh_uses_metadata_fingerprint_without_reextracting(
     assert probes == [(page.metadata["url-field"], "stream-v1")]
 
 
-def test_revision_retention_preserves_pinned_conversation_evidence(
+@pytest.mark.parametrize("pin_type", ["conversation", "literature_evidence"])
+def test_revision_retention_preserves_pinned_evidence(
     notebook_env,
     monkeypatch,
+    pin_type,
 ):
     monkeypatch.setenv("GNOSI_NOTEBOOK_COMPLETED_REVISION_RETENTION", "1")
     context = notebook_env["context"]
@@ -1000,9 +1002,14 @@ def test_revision_retention_preserves_pinned_conversation_evidence(
         resource_ids=["resource-1"],
     )
     _run_queued_ingest(notebook_env["vault"])
-    notebook_service.resolve_chat_context(
-        notebook["id"], context, schedule_refresh=False
-    )
+    if pin_type == "conversation":
+        notebook_service.resolve_chat_context(notebook["id"], context, schedule_refresh=False)
+    else:
+        from backend.domains.notebooks.resources import pin_notebook_revision
+
+        assert pin_notebook_revision(
+            notebook["id"], revision=1, pin_type=pin_type, pin_id="candidate:sample",
+        ) == 1
 
     for revision in range(2, 5):
         notebook_env["attachment"].write_text(

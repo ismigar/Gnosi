@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from contextlib import AbstractContextManager, nullcontext
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Protocol
@@ -78,6 +79,17 @@ class WritingDependencies:
     today: Callable[[], str]
     uuid_factory: Callable[[], str]
     generated_note_type: str
+    managed_markdown_write: Callable[[Path, PageMetadata], AbstractContextManager[PageMetadata]] | None = None
+    check_write: Callable[[], None] | None = None
+
+    def write_managed_page(self, path: Path, metadata: PageMetadata, body: str | Callable[[], str]) -> None:
+        if self.check_write is not None:
+            self.check_write()
+        guard = self.managed_markdown_write
+        prepared = guard(path, metadata) if guard else nullcontext(self.prepare_managed_markdown(metadata))
+        with prepared as portable:
+            self.save_page_md(path, portable, body() if callable(body) else body)
+        self.register_page_in_index(path)
 
 
 @dataclass
@@ -117,8 +129,13 @@ def apply_plan(
     config: dict[str, object] | None = None,
     source_dimensions: dict[str, object] | None = None,
     dependencies: WritingDependencies,
+    on_progress: Callable[[int], None] | None = None,
+    check_write: Callable[[], None] | None = None,
 ) -> dict[str, list[str]]:
     """Apply validated reading notes idempotently using stable managed keys."""
+    if check_write is not None:
+        check_write()
+        dependencies = replace(dependencies, check_write=check_write)
     resolved_config = config or dependencies.load_config()
     resolved_source_config = source_config or {}
     resolved_source_dimensions = source_dimensions or {}
@@ -176,18 +193,20 @@ def apply_plan(
             ids = sections.get(str(note.get("managed_key") or ""), [])
             note["source_section_id"] = ids[-1] if ids else ""
             note["source_section_ancestor_ids"] = ids[:-1]
-    for raw_note in notes:
-        if not isinstance(raw_note, dict):
-            continue
-        outcome = _apply_note(dict(raw_note), context, active_keys)
-        if outcome is None:
-            continue
-        action, title, identifier = outcome
-        if action == "updated":
-            updated.append(title)
-        else:
-            created.append(title)
-            created_ids.append(identifier)
+    progress = 75
+    for position, note in enumerate(notes, 1):
+        outcome = _apply_note(note, context, active_keys)
+        if outcome is not None:
+            action, title, identifier = outcome
+            if action == "updated":
+                updated.append(title)
+            else:
+                created.append(title)
+                created_ids.append(identifier)
+        next_progress = min(89, 75 + 15 * position // len(notes))
+        if on_progress is not None and next_progress > progress:
+            on_progress(next_progress)
+            progress = next_progress
     _mark_stale_notes(context, active_keys)
     return {"created": created, "created_ids": created_ids, "updated": updated}
 
@@ -260,13 +279,11 @@ def _apply_note(
         metadata[str(status["name"])] = STATUS_DRAFT
     stamp_system_dates(metadata, table, is_create=True)
     path = context.dependencies.get_unique_filepath(context.brain_dir, title, ".md")
-    portable = context.dependencies.prepare_managed_markdown(metadata)
-    context.dependencies.save_page_md(
+    context.dependencies.write_managed_page(
         path,
-        portable,
-        context.dependencies.replace_note_block("", managed_key, managed_body),
+        metadata,
+        lambda: context.dependencies.replace_note_block("", managed_key, managed_body),
     )
-    context.dependencies.register_page_in_index(path)
     return "created", title, identifier
 
 
@@ -431,13 +448,11 @@ def _update_existing_page(
     _preserve_user_fields(old_metadata, metadata, dependencies)
     old_metadata.update(metadata)
     _stamp_existing_dates(old_metadata, path, dependencies)
-    portable = dependencies.prepare_managed_markdown(old_metadata)
-    dependencies.save_page_md(
+    dependencies.write_managed_page(
         path,
-        portable,
-        dependencies.replace_note_block(old_body, managed_key, managed_body),
+        old_metadata,
+        lambda: dependencies.replace_note_block(old_body, managed_key, managed_body),
     )
-    dependencies.register_page_in_index(path)
     return True
 
 
@@ -499,12 +514,7 @@ def _mark_stale_notes(context: _WriteContext, active_keys: set[str]) -> None:
         )
         old_metadata["llm_wiki_stale"] = True
         _stamp_existing_dates(old_metadata, path, context.dependencies)
-        context.dependencies.save_page_md(
-            path,
-            context.dependencies.prepare_managed_markdown(old_metadata),
-            old_body,
-        )
-        context.dependencies.register_page_in_index(path)
+        context.dependencies.write_managed_page(path, old_metadata, old_body)
 
 
 def _properties_by_id(table: RegistryData) -> dict[str, RegistryData]:

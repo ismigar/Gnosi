@@ -129,7 +129,7 @@ def test_transport_recovery_retries_only_proven_connection_failures(monkeypatch,
     from backend.domains.llm_wiki import recovery
 
     ambiguous = failure is not httpx.ConnectError
-    recovers = not ambiguous and limit == .10
+    recovers = not ambiguous
     waits, calls = [], []
     monkeypatch.setattr(recovery, 'time', SimpleNamespace(monotonic=lambda: 0, sleep=waits.append))
     monkeypatch.setattr(recovery, 'random', SimpleNamespace(uniform=lambda *_args: 0))
@@ -157,17 +157,14 @@ def test_transport_recovery_retries_only_proven_connection_failures(monkeypatch,
         with budget.session(identifier):
             if recovers:
                 assert run().content == 'saved notes'
-            elif ambiguous:
-                with pytest.raises(APIStatusError if isinstance(failure, int) else APIConnectionError):
-                    run()
             else:
-                with pytest.raises(budget.ReadingBudgetError, match='reading_budget_pending_cost'):
+                with pytest.raises(APIStatusError if isinstance(failure, int) else APIConnectionError):
                     run()
     assert waits == ([] if ambiguous else [5])
     assert len(calls) == (2 if recovers else 1)
     status = budget.status(identifier)
     assert status['limit_usd'] == limit
-    assert status['reserved_usd'] > 0
+    assert (status['reserved_usd'] > 0) == ambiguous
     assert status['spent_usd'] == (.001 if recovers else 0)
 
 
@@ -426,3 +423,42 @@ def test_direct_providers_refine_estimated_reservation_on_completion():
         rows = dict(db.execute("SELECT call_id, reserved_usd FROM reading_reservations WHERE budget_id=?", (identifier,)).fetchall())
     assert Decimal(rows["anthropic-ok"]) == Decimal("0.00660")
     assert Decimal(rows["google-fail"]) > Decimal("0.01")
+
+
+def test_extend_book_budget_grant_adds_allowance_and_updates_ceiling():
+    from backend.services.reading_budget_grant import authorize, extend
+
+    first = budget.configure(5.0)
+    with ledger.connect() as db:
+        db.execute("INSERT INTO reading_reservations VALUES (?,?,?,?)", ("spent-1", first, "5", "4.8"))
+    book = budget.BookAccount("book-extend", (first,))
+    authorize(book, first, total_usd=Decimal("10"), additional_usd=Decimal("5"))
+    with ledger.connect() as db:
+        db.execute("INSERT INTO reading_reservations VALUES (?,?,?,?)", ("spent-2", first, "5", "5.0"))
+    assert budget.status(first)["remaining_usd"] == 0
+
+    extended = extend(book, first, additional_usd=Decimal("15"), operation_id="first-operation")
+    assert extended["limit_usd"] == 25.0
+    assert extended["authorized_limit_usd"] == 25.0
+    assert extended["additional_remaining_usd"] == 15.0
+    assert extended["remaining_usd"] == 15.0
+
+    replay = extend(book, first, additional_usd=Decimal("15"), operation_id="first-operation")
+    assert replay["limit_usd"] == 25.0
+    with pytest.raises(budget.ReadingBudgetError, match="extension_conflict"):
+        extend(book, first, additional_usd=Decimal("16"), operation_id="first-operation")
+
+    again = extend(book, first, additional_usd=Decimal("2"), operation_id="added-operation")
+    assert again["limit_usd"] == 27.0
+    assert again["additional_remaining_usd"] == 17.0
+    assert again["remaining_usd"] == 17.0
+
+    # Extending a book with no prior grant creates one above its current ceiling.
+    second = budget.configure(5.0)
+    with ledger.connect() as db:
+        db.execute("INSERT INTO reading_reservations VALUES (?,?,?,?)", ("spent-3", second, "5", "4.9"))
+    fresh_book = budget.BookAccount("book-extend-fresh", (second,))
+    created = extend(fresh_book, second, additional_usd=Decimal("10"), operation_id="second-operation")
+    assert created["limit_usd"] == 15.0
+    assert created["authorized_limit_usd"] == 15.0
+    assert created["remaining_usd"] == 10.0

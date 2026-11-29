@@ -135,6 +135,12 @@ Només es desen els hashes dels PAT i un prefix recognoscible. Els tokens de
 compartició pública són identificadors opacs; les seves files conserven el creador,
 el vault, el permís, la caducitat i l'estat de revocació.
 
+## Evidència bibliogràfica
+
+Les revisions de literatura desen còpies dels estudis i cel·les d’evidència al vault. Cada columna personalitzada té un identificador estable independent del nom. En desar una cel·la, Gnosi comprova la citació literal contra el resum capturat, el cos de l’article que Europe PMC ofereix amb una llicència compatible o un fragment concret d’un quadern accessible. La revisió de cada fragment de quadern queda fixada. Els cossos dels articles es desen en un fitxer que gestiona el servidor i que s’identifica per revisió, candidat i identificador de PubMed Central.
+
+La revisió profunda desa les consultes i els informes com a activitats de la revisió. Quan OpenAlex o Semantic Scholar forma part de les fonts triades, segueix les citacions en tots dos sentits a partir de fins a tres treballs i registra les consultes al proveïdor. Fusiona els resultats abans de filtrar i exclou les retractacions conegudes abans d’analitzar-los. El mapa fa servir identificadors acadèmics públics i distingeix les citacions directes de la semblança. La importació de Zotero RDF desa les rutes de col·leccions i subcol·leccions de cada referència. Consensus i Connected Papers són proveïdors opcionals amb claus pròpies. Cada ampliació explícita del pressupost de lectura registra un identificador d’operació perquè repetir la mateixa petició no torni a apujar el límit. Amb OpenAlex, Gnosi demana els treballs citants per data de publicació descendent. La resposta del mapa conserva els avisos de possibles duplicats, amb l’altre registre i la semblança entre els títols.
+
 ## Aïllament de les dades locals
 
 `GNOSI_DATA_DIR` apunta a l'arrel de cada instància. El resolutor de rutes crea

@@ -105,9 +105,12 @@ def independent_estimate(reviewer: Any, count: Callable[[str], int], passages: i
     size = max(1, min(getattr(reviewer, "audit_batch_size", 1), capacity))
     grouped = max(0, passages - targeted)
     batches = math.ceil(grouped / size)
-    singles = targeted + extra
+    # The grouped pass can send further occurrences to individual review.
+    # Outstanding individual work is already in targeted.
+    escalation = math.ceil(grouped * 0.28) if size > 1 else 0
+    singles = targeted + extra + escalation
     calls = batches + singles + synthesis
-    inputs = calls * framing + (passages + extra) * material
+    inputs = calls * framing + (passages + extra + escalation) * material
     # The last synthesis also reads the assessments and their source quotations.
     inputs += synthesis * (material + 128 * passages)
     outputs = (128 if size > 1 else 768) * grouped + 768 * (singles + synthesis)

@@ -101,14 +101,15 @@ export function ReferenceImportExport({
             type="button"
         ><LibraryBig size={13} />{t('literature.title')}</button>
         <input
-            accept=".bib,.ris,application/x-bibtex,application/x-research-info-systems,text/plain"
+            accept=".bib,.ris,.rdf,application/x-bibtex,application/x-research-info-systems,text/plain"
             className="hidden"
             onChange={(event) => { void handleImport(event); }}
             ref={fileRef}
             type="file"
         />
         <button
-            aria-label={t('references_io.import_title', { defaultValue: 'Import references (.bib / .ris)' })}
+            aria-label={`${t('references_io.import', { defaultValue: 'Import' })} (BibTeX, RIS, Zotero RDF)`}
+            title={t('references_io.import_zotero_hint', { defaultValue: 'Export your library as Zotero RDF and select the file here.' })}
             className={buttonClass}
             disabled={busy}
             onClick={() => { fileRef.current?.click(); }}

@@ -11,8 +11,7 @@ from backend.services.agent_execution_scope import execution_scope
 
 
 @pytest.fixture
-def configured(monkeypatch, tmp_path):
-    monkeypatch.setenv("GNOSI_DATA_DIR", str(tmp_path / "data"))
+def configured(monkeypatch, tmp_path, isolated_validation_runtime):
     principal = {"id": "builtin.llm-wiki.default", "managed_by": "builtin:llm-wiki", "enabled": True, "provider": "openai", "model": "fixture",
                  "persona": "Personal reading style", "context": "Research context", "skill_ids": [SKILL_ID]}
     ai = {"agents": [principal, {"id": "personal", "model": "different"}], "active_agent_id": "personal", "providers": {"openai": {"enabled": True}}}
