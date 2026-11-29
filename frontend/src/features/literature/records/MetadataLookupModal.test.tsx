@@ -173,10 +173,11 @@ describe('MetadataLookupModal', () => {
         expect(lookupMetadata).not.toHaveBeenCalled();
     });
 
-    it('forwards the original PDF for attachment and cover creation', async () => {
+    it('forwards the resolved ISBN metadata with the original PDF', async () => {
+        const isbn = '9780306406157';
         recognizePdf.mockResolvedValue({
-            error: null, identifiers: {}, source: 'pdf',
-            suggested: { Title: 'Uploaded report', 'Item Type': 'report' },
+            error: null, identifiers: { isbn }, source: 'openlibrary',
+            suggested: { Title: 'Uploaded book', 'Item Type': 'book', ISBN: isbn },
         });
         const onCreate = vi.fn();
         await render(<MetadataLookupModal isOpen mode="create" onCreate={onCreate} />);
@@ -188,7 +189,7 @@ describe('MetadataLookupModal', () => {
             input.dispatchEvent(new Event('change', { bubbles: true }));
             await Promise.resolve();
         });
-        expect(onCreate).toHaveBeenCalledWith({ Title: 'Uploaded report', 'Item Type': 'report' }, file);
+        expect(onCreate).toHaveBeenCalledWith({ Title: 'Uploaded book', 'Item Type': 'book', ISBN: isbn }, file);
     });
 
     it('shows a cover preview and leaves an existing cover unselected', async () => {
@@ -206,5 +207,39 @@ describe('MetadataLookupModal', () => {
         expect(document.body.querySelector('img[src="https://example.org/proposed.jpg"]')).not.toBeNull();
         act(() => { buttonByText(container, 'Apply selection').click(); });
         expect(onApply).toHaveBeenCalledWith({ Title: 'Paper' });
+    });
+
+    it.each(['edition', 'pdf'])('waits for an edition choice and creates with %s metadata', async (choice) => {
+        const fallback = { Title: 'Book from the PDF', 'Item Type': 'document' };
+        const first = { Title: 'The blue garden', 'Item Type': 'book', Authors: 'Smith, Ada', Editorial: 'First Press', Any: 1999 };
+        const second = { ...first, Editorial: 'Second Press', Any: 2025, ISBN: '9780306406157' };
+        recognizePdf.mockResolvedValue({
+            error: null,
+            identifiers: {},
+            source: 'pdf',
+            suggested: fallback,
+            candidates: [{ id: '/books/OL123M', suggested: first }, { id: '/books/OL456M', suggested: second }],
+        });
+        const onCreate = vi.fn();
+        const onClose = vi.fn();
+        const container = await render(<MetadataLookupModal isOpen mode="create" onCreate={onCreate} onClose={onClose} />);
+        const input = document.body.querySelector<HTMLInputElement>('input[type="file"]');
+        if (!input) throw new Error('Missing PDF input');
+        const file = new File(['pdf'], 'book.pdf', { type: 'application/pdf' });
+        Object.defineProperty(input, 'files', { value: [file] });
+
+        await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+
+        expect(document.activeElement?.textContent).toBe('Choose the edition of your PDF');
+        expect(document.body.textContent).toContain('First Press · 1999');
+        expect(document.body.textContent).toContain('Second Press · 2025');
+        expect(document.body.textContent).not.toContain('Apply selection');
+        expect(onCreate).not.toHaveBeenCalled();
+        expect(onClose).not.toHaveBeenCalled();
+
+        act(() => { buttonByText(container, choice === 'edition' ? 'Second Press' : 'Use the PDF details').click(); });
+
+        expect(onCreate).toHaveBeenCalledExactlyOnceWith(choice === 'edition' ? second : fallback, file);
+        expect(onClose).toHaveBeenCalledOnce();
     });
 });

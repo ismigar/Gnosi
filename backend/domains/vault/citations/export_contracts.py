@@ -18,6 +18,7 @@ class ReferenceProperty(TypedDict, total=False):
     type: str
     config: Metadata
     options: list[object]
+    aliases: list[str]
 
 
 class ReferenceTable(TypedDict, total=False):

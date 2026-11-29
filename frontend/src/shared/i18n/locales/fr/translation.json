@@ -4354,6 +4354,8 @@
     "ai_edit_stale": "La page a changé. Fermez cet aperçu et demandez une nouvelle modification."
   },
   "metadata_lookup": {
+    "choose_edition": "Choisissez l’édition du PDF",
+    "use_pdf_details": "Utiliser les données du PDF",
     "creating_resource": "Préparation de la ressource…",
     "saving_file": "Enregistrement du PDF…",
     "creating_cover": "Création de la couverture…",

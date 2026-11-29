@@ -4797,6 +4797,8 @@
     "height_percent": "Alçada màxima de la finestra (%)"
   },
   "metadata_lookup": {
+    "choose_edition": "Tria l’edició del PDF",
+    "use_pdf_details": "Fes servir les dades del PDF",
     "creating_resource": "Preparant el recurs…",
     "saving_file": "Desant el PDF…",
     "creating_cover": "Creant la portada…",

@@ -16,6 +16,7 @@ import {
     recognizePdf,
     translateUrl,
     type MetadataLookupInput,
+    type PdfEditionCandidate,
 } from '../../../../shared/api/resource-lookup';
 import { validateIdentifier } from '../identifierValidators';
 import {
@@ -124,6 +125,10 @@ export function useMetadataLookup({
 
     const populate = useCallback((raw: RawLookupResult): void => {
         const normalized = normalizeLookupResult(raw);
+        if (normalized.candidates?.length) {
+            setResult(normalized);
+            return;
+        }
         if (mode === 'create') {
             if (normalized.error || Object.keys(normalized.suggested).length === 0) {
                 toast.error(normalized.error ?? t('metadata_lookup.no_data', {
@@ -131,7 +136,9 @@ export function useMetadataLookup({
                 }));
                 return;
             }
-            if (pdfFileRef.current) onCreate?.(normalized.suggested, pdfFileRef.current);
+            const pdfFile = pdfFileRef.current;
+            pdfFileRef.current = null;
+            if (pdfFile) onCreate?.(normalized.suggested, pdfFile);
             else onCreate?.(normalized.suggested);
             onClose?.();
             return;
@@ -153,6 +160,8 @@ export function useMetadataLookup({
         requestRef.current?.abort();
         const controller = new AbortController();
         requestRef.current = controller;
+        setResult(null);
+        setSelectedFields({});
         setLoading(true);
         try {
             const response = await request(controller.signal);
@@ -219,7 +228,19 @@ export function useMetadataLookup({
         );
     }, [execute]);
 
+    const handlePdfEdition = useCallback((edition?: PdfEditionCandidate): void => {
+        if (!result?.candidates?.length || !pdfFileRef.current) return;
+        setResult(null);
+        populate({
+            identifiers: {},
+            error: null,
+            source: edition ? 'openlibrary' : 'pdf',
+            suggested: edition?.suggested ?? result.suggested,
+        });
+    }, [populate, result]);
+
     const handleApply = useCallback((): void => {
+        if (result?.candidates?.length) return;
         const patch = selectedMetadataPatch(result?.suggested ?? {}, selectedFields);
         if (Object.keys(patch).length === 0) {
             toast.error(t('metadata_lookup.nothing_selected', {
@@ -269,6 +290,7 @@ export function useMetadataLookup({
         grouped,
         handleApply,
         handleKeyDown,
+        handlePdfEdition,
         handlePdfUpload,
         handleSearch,
         hasIdentifier,

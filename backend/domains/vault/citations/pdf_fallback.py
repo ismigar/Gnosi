@@ -60,6 +60,8 @@ def pdf_fallback_metadata(
         item["DOI"] = ids["doi"]
     if ids.get("arxiv"):
         item["url"] = f"https://arxiv.org/abs/{ids['arxiv']}"
+    if ids.get("isbn"):
+        item["ISBN"] = ids["isbn"]
     author = embedded.get("author")
     if author:
         creators = _creators(cast(str, author), dependencies)

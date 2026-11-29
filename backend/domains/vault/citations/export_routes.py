@@ -8,7 +8,7 @@ import shutil as _shutil
 import subprocess as _ext_subprocess
 import tempfile as _ext_tempfile
 import uuid as _uuid
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from pathlib import Path
 
 from fastapi import Depends, Query
@@ -33,6 +33,7 @@ from backend.domains.vault.citations.export_contracts import (
 )
 from backend.services.csl_styles import CslStyle
 from backend.services.csl_type_resolver import resolve_csl_type as _resolve_csl_type
+from backend.services.reference_field_names import citation_key_property_name
 from backend.services.workspace_service import require_role as _require_role
 
 _log = _logging.getLogger("backend.api.vault_routes")
@@ -131,6 +132,7 @@ _CITATION_SEARCH_DEPENDENCIES: _search.CitationSearchDependencies = (
         canonicalize_id=lambda page_id: _vault._canonicalize_id(page_id),
         active_vault_path=_vault.get_active_vault_path,
         resolve_ensure_index=lambda: _vault._ensure_cite_key_index,
+        citation_key_column=lambda table_id: _citation_key_prop_name(_vault._table_by_id(table_id)),
     )
 )
 _REFERENCE_API_DEPENDENCIES = _references_api.ReferenceApiDependencies(
@@ -164,6 +166,7 @@ _REFERENCES_IO_DEPENDENCIES: _io_api.ReferencesIoDependencies = _io_api.Referenc
     page_snapshot=lambda: _vault._get_pages_snapshot(),
     list_styles=_references_list_styles,
     save_uploaded_style=_references_save_style,
+    citation_key_column=lambda table_id: _citation_key_prop_name(_vault._table_by_id(table_id)),
 )
 
 
@@ -481,28 +484,8 @@ def _normalize_suggested_item_type(
 def _citation_key_prop_name(
     table: Mapping[str, object] | Mapping[object, object] | None,
 ) -> str | None:
-    """Actual name of the 'Citation Key' column of a citable table, or None.
-
-    Backend mirror of the frontend's `tableHasCitationKey` (VaultDashboard.jsx):
-    a table is "a Recursos table" (citable) if it has a column whose name,
-    normalized (lowercase, no spaces), is `citationkey`. We return the
-    actual name (e.g. 'Citation Key') so we can write to it with the exact key
-    read by `_recursos_metadata_to_csl` and the citation index."""
-    properties = (table or {}).get("properties", []) or []
-    if not isinstance(properties, Iterable):
-        raise TypeError("Citation table properties must be iterable")
-    raw_property: object
-    for raw_property in properties:
-        if not isinstance(raw_property, Mapping):
-            raise TypeError("Citation table properties must contain mappings")
-        prop: Mapping[object, object] = raw_property
-        name = prop.get("name")
-        if str(name or "").lower().replace(" ", "") == "citationkey":
-            name = prop.get("name")
-            if not isinstance(name, str):
-                raise TypeError("Citation Key property name must be a string")
-            return name
-    return None
+    """Actual name of the citation-key column defined by the table."""
+    return citation_key_property_name(table)
 
 
 def get_reference_table_id() -> str | None:

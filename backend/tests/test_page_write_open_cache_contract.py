@@ -54,6 +54,20 @@ def test_patch_cache_preserves_entry_and_list_identity_with_shallow_copy(
     assert events == ["bump", "resolver", "pages", "citations"]
 
 
+def test_patch_invalidates_citation_index_after_a_renamed_key_changes(tmp_path: Path) -> None:
+    path = tmp_path / "page.md"
+    path.write_text("body", encoding="utf-8")
+    events: list[str] = []
+    helper = replace(
+        _patch_helpers(tmp_path),
+        get_table_id=lambda _: "references",
+        table_by_id=lambda _: {"properties": [{"name": "Catalog ID", "aliases": ["Citation Key"]}]},
+        invalidate_citation_index=lambda: events.append("citations"),
+    )
+    patch_helpers.update_patch_caches("page", path, {"Catalog ID": "new"}, "body", {"Catalog ID": "old"}, helper)
+    assert events == ["citations"]
+
+
 @pytest.mark.parametrize("cache_id", [None, "", "renamed"])
 def test_patch_cache_id_fallback_preserves_resolver_argument(
     tmp_path: Path,

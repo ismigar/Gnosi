@@ -70,7 +70,7 @@ async function fetchCslItem(citationKey: string): Promise<CslItem | null> {
             return null;
         }
         const page = await fetchVaultPage(resolved.id);
-        const item = recursosPageToCsl(page);
+        const item = recursosPageToCsl(page, citationKey);
         CSL_ITEM_CACHE.set(citationKey, { ts: Date.now(), value: item });
         return item;
     } catch {
