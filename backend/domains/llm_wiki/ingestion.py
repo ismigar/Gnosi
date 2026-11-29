@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Protocol, cast
 
 from backend.domains.llm_wiki.contextual_reading import ContextualReader, fingerprint
-from backend.domains.llm_wiki.source_structure import bind_note_structure, document_key, structure_catalog
+from backend.domains.llm_wiki.source_structure import bind_note_structure, structure_catalog
 from backend.domains.vault.registry.records import is_record
 from backend.utils.open_values import iterable_values
 
@@ -194,21 +194,17 @@ def process_resource(
         resolved_config,
         metadata,
     )
-    from backend.domains.llm_wiki.reading_identity import job_identity, reading_identity
+    from backend.domains.llm_wiki.reading_identity import job_identity, plan_revisions, reading_identity
     identity = (reading_identity(dependencies.execution_revision, sources.chunks, ai_dimensions, brain_index)
                 if dependencies.semantic_reading else fingerprint([dependencies.execution_revision, sources.chunks, ai_dimensions, brain_index]))
     review_revision = dependencies.reviewer.identity if dependencies.reviewer else ""
     identity = job_identity(identity, review_revision)
     if dependencies.expected_reading_identity and dependencies.expected_reading_identity != identity:
         raise RuntimeError("reading_estimate_changed")
-    revision_context = [dependencies.execution_revision, source_title, language, source_dimensions, ai_dimensions]
-    revision_sources = [sources.chunks, [document_key(origin) for origin in sources.origins]]
-    previous_writing_revision = job_identity(fingerprint([
-        *revision_context, brain_index, *revision_sources,
-    ]), review_revision)
-    reading_revision = previous_writing_revision
-    if dependencies.semantic_reading:
-        reading_revision = job_identity(fingerprint([*revision_context, *revision_sources]), review_revision)
+    reading_revision, previous_writing_revision = plan_revisions(
+        dependencies.execution_revision, source_title, language, source_dimensions, ai_dimensions,
+        brain_index, sources.chunks, sources.origins, review_revision, semantic=dependencies.semantic_reading,
+    )
     plan, models = _resolve_plan(
         source_title,
         language,
@@ -387,6 +383,8 @@ def _resolve_plan(
                 model=model or None,
             )
         return checkpoint_plan, [model]
+    if checkpoint_plan and checkpoint_plan.get("operator_published") is True:
+        raise RuntimeError("Saved review changed before offline publication")
     return ContextualReader(
         dependencies, sources.chunks, sources.origins, source_title, language,
         brain_index, ai_dimensions, job_id, resume_job_id,

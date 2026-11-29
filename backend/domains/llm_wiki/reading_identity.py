@@ -53,3 +53,19 @@ def map_identity(revision: str, title: str, language: str, material: Any) -> str
 
 def job_identity(reader_identity: str, review_revision: str = "") -> str:
     return canonical_hash([reader_identity, review_revision]) if review_revision else reader_identity
+
+
+def plan_revisions(
+    execution_revision: str, title: str, language: str,
+    source_dimensions: dict[str, object], ai_dimensions: list[dict[str, object]],
+    index: list[dict[str, object]], chunks: list[dict[str, object]],
+    origins: list[dict[str, object]], review_revision: str, *, semantic: bool,
+) -> tuple[str, str]:
+    from backend.domains.llm_wiki.contextual_reading import fingerprint
+    from backend.domains.llm_wiki.source_structure import document_key
+
+    context = [execution_revision, title, language, source_dimensions, ai_dimensions]
+    sources = [chunks, [document_key(origin) for origin in origins]]
+    previous = job_identity(fingerprint([*context, index, *sources]), review_revision)
+    current = job_identity(fingerprint([*context, *sources]), review_revision) if semantic else previous
+    return current, previous
