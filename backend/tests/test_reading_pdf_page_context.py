@@ -122,7 +122,8 @@ def test_audit_and_joint_review_both_preserve_a_citation_from_the_other_page():
     from backend.domains.llm_wiki.independent_review import apply_changes, audit_passage
     from backend.domains.llm_wiki.semantic_context import source_view
     from backend.domains.llm_wiki.semantic_contracts import bind_note, review_schema, semantic_note
-    from backend.domains.llm_wiki.semantic_review_execution import ReviewBatch, ask_batch
+    from backend.domains.llm_wiki.semantic_reading import SemanticReader
+    from backend.domains.llm_wiki.semantic_review_execution import ReviewBatch, ask_batch, revalidate_saved_batch, store_result
 
     left = segment("a", 3, 4, "The apparent relation holds only")
     right = segment("b", 4, 1, "while water remains liquid.")
@@ -173,6 +174,21 @@ def test_audit_and_joint_review_both_preserve_a_citation_from_the_other_page():
     assert retrieved == [left]
     assert answer["changes"][0]["replacement"]["quotes"] == corrected["quotes"]
     assert calls == ["source-audit", "verify"]
+
+    engine = SemanticReader(book)
+    # A legacy receipt with no reviewer revision must be rebound through the
+    # original raw checkpoint. A changed specialist needs its own decision.
+    engine.state["reviewed_groups"][batch.key] = answer
+    pending = revalidate_saved_batch(engine, batch)
+    assert pending == batch
+    store_result(engine, pending, ask_batch(book, pending))
+    assert calls == ["source-audit", "verify"]
+    assert revalidate_saved_batch(engine, batch) is None
+    rv.identity = "new-reviewer"
+    pending = revalidate_saved_batch(engine, batch)
+    assert pending == batch
+    store_result(engine, pending, ask_batch(book, pending))
+    assert calls == ["source-audit", "verify", "verify"]
 
 
 def test_lookalike_pages_in_separate_books_do_not_share_a_contextual_checkpoint():

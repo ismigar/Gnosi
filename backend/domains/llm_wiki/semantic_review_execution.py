@@ -1,21 +1,21 @@
 """Two independent reviews with one coordinator and inherited spending scope."""
 from __future__ import annotations
 
-from collections.abc import Iterator
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from contextvars import copy_context
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from typing import Any, TYPE_CHECKING, cast
 
-from backend.domains.llm_wiki.chunking import encoded, records
+from backend.domains.llm_wiki.audit_findings import validate_resolution_proofs
+from backend.domains.llm_wiki.chunking import encoded, record, records
 from backend.domains.llm_wiki.contextual_reading import ContextualReader, ReadingCheckpointUnavailable, fingerprint
 from backend.domains.llm_wiki.pdf_page_context import page_context
 from backend.domains.llm_wiki.reading_batch_recovery import (
     PassageReviewIssue, PendingPassagesRemaining, ReadingInputTooLarge, _has_answer_tokens,
 )
-from backend.domains.llm_wiki.semantic_review_findings import defer_review, isolate_findings
+from backend.domains.llm_wiki.semantic_review_findings import ReportedJointIssues, defer_review, include_prior_findings, isolate_findings
+from backend.domains.llm_wiki.reading_concurrency import is_sibling_stop, reading_queue, reading_worker
 from backend.domains.llm_wiki.pdf_review_excerpts import partial_citations
-from backend.domains.llm_wiki.semantic_context import auxiliary_limit, groups, relevant, source_view
+from backend.domains.llm_wiki.semantic_context import auxiliary_limit, iter_groups, relevant, source_view
 from backend.domains.llm_wiki.semantic_contracts import bind_review, fields, review_schema
 from backend.domains.llm_wiki.semantic_quote_contracts import segment_source_key
 from backend.domains.llm_wiki.reading_quality import REVIEW_QUALITY_VERSION, validate_reviewed_prose
@@ -24,7 +24,7 @@ from backend.domains.llm_wiki import semantic_review_evidence as evidence_lookup
 if TYPE_CHECKING:
     from backend.domains.llm_wiki.semantic_reading import SemanticReader
 
-REVIEW_WORKERS = 2
+REVIEW_WORKERS = 4
 Target = tuple[int, int, dict[str, object], dict[str, object], list[dict[str, object]]]
 
 
@@ -56,7 +56,7 @@ def prepare_batch(engine: SemanticReader, entries: list[dict[str, object]], dest
                   checkpoints: evidence_lookup.ReviewCheckpointKeys) -> ReviewBatch:
     reader = engine.reader
     maximum = engine.state.get("review_size_limit", len(entries))
-    batch = groups(entries[offset:], engine.deps.count_tokens, reader.budget // 3, maximum)[0]
+    batch = next(iter_groups(entries[offset:offset + maximum], engine.deps.count_tokens, reader.budget // 3, maximum))
     ranges = {}
     accepted = engine.state["reviewed_groups"]
     for start, size in engine.state.get("reviewed_ranges", {}).items():
@@ -116,11 +116,17 @@ def prepare_batch(engine: SemanticReader, entries: list[dict[str, object]], dest
 def validate_answer(answer: dict[str, object], batch: ReviewBatch, reader: ContextualReader) -> None:
     from backend.domains.llm_wiki.semantic_contracts import validate_schema
     try:
-        validate_schema(answer, batch.schema)
+        findings = record(batch.payload.get("prior_findings"))
+        canonical = {key: value for key, value in answer.items() if key != "resolution_proofs"}
+        base_schema = dict(batch.schema)
+        if findings:
+            base_schema["properties"] = {k: v for k, v in batch.schema["properties"].items() if k not in ("resolution_proofs", "_prior_findings")}
+            base_schema["required"] = [k for k in batch.schema["required"] if k != "resolution_proofs"]
+        validate_schema(canonical, base_schema)
         requests = records(answer.get("evidence_requests"))
         if any(not str(r["query"]).strip() and not r["pages"] for r in requests):
             raise ValueError("Evidence requests need a query or concrete pages")
-        notes = bind_review(answer, batch.evidence_targets, reader.dimensions, shared_evidence=batch.evidence)
+        notes = bind_review(canonical, batch.evidence_targets, reader.dimensions, shared_evidence=batch.evidence)
         if not requests:
             validate_reviewed_prose(notes, batch.evidence, reader.language)
     except ValueError as error:
@@ -139,19 +145,24 @@ def validate_answer(answer: dict[str, object], batch: ReviewBatch, reader: Conte
             # its existing single correction can act on the actual diagnosis.
             # The prior implementation accepted the operation, then stopped
             # outside the repair boundary without offering any correction.
-            raise PassageReviewIssue("reading_quality_unresolved: " + encoded(unresolved) +
+            raise ReportedJointIssues(unresolved, "reading_quality_unresolved: " + encoded(unresolved) +
                 " This review is unfinished. Correct the affected notes, use a source-grounded exclusion only as allowed"
                 " by the active policy, or request the particular missing originals in evidence_requests."
                 " Do not merely clear this list or move unfinished corrections into warnings."
                 " Keep source uncertainty and author attribution qualified in the note; do not invent a resolution."
                 " Describe resolved findings in assessment. Warnings are for unresolved reading defects, not"
                 " a request for independent external fact-checking of correctly attributed source claims.")
+        if findings:
+            validate_resolution_proofs(answer, findings, notes, [t[3] for t in batch.targets],
+                                       [t[2] for t in batch.targets], batch.evidence)
 
 
-def ask_batch(reader: ContextualReader, batch: ReviewBatch) -> tuple[dict[str, object], list[str], list[dict[str, object]]]:
+def ask_batch(reader: ContextualReader, batch: ReviewBatch,
+              report: Callable[[list[str]], None] | None = None,
+              ) -> tuple[dict[str, object], list[str], list[dict[str, object]]]:
     # Only this isolated reader writes its unique phase checkpoint. Shared state,
     # progress, warnings and the final note order belong to the coordinator.
-    worker = replace(reader, models=[], warnings=[], report_progress=False, checkpoint_owners=batch.checkpoint_owners)
+    worker = reading_worker(reader, owners=batch.checkpoint_owners)
     reviewer = getattr(reader.dependencies, "reviewer", None)
     retained = partial_citations([t[2] for t in batch.targets], batch.evidence) if reviewer else []
     seen: set[str] = set()
@@ -192,7 +203,10 @@ def ask_batch(reader: ContextualReader, batch: ReviewBatch) -> tuple[dict[str, o
         if not requests:
             if answer["unresolved_issues"]:
                 raise PassageReviewIssue("reading_quality_unresolved: " + encoded(answer["unresolved_issues"]))
+            if "resolution_proofs" in answer:
+                answer = {**answer, "_prior_findings": batch.payload.get("prior_findings", {})}
             return answer, worker.models, batch.retrieved
+        batch = retain_round_findings(batch, answer, report)
         seen.add(fingerprint(requests))
         found, reports = evidence_lookup.retrieve(evidence_lookup.originals(reader.chunks), requests, batch.evidence,
                                                   reader.dependencies.count_tokens, reader.budget // 4)
@@ -203,13 +217,35 @@ def ask_batch(reader: ContextualReader, batch: ReviewBatch) -> tuple[dict[str, o
     raise AssertionError("unreachable")
 
 
+def retain_round_findings(batch: ReviewBatch, answer: dict[str, object],
+                          report: Callable[[list[str]], None] | None) -> ReviewBatch:
+    findings = [*cast(list[str], answer.get("unresolved_issues", [])), *cast(list[str], answer.get("warnings", []))]
+    if not findings:
+        return batch
+    if report:
+        report(findings)
+    return include_prior_findings(batch, {"round": {
+        "offset": batch.offset, "size": len(batch.targets), "prior_findings": findings,
+    }})
+
+
 def store_result(engine: SemanticReader, batch: ReviewBatch,
                  result: tuple[dict[str, object], list[str], list[dict[str, object]]]) -> None:
     answer, models, retrieved = result
     engine.reader.models.extend(models)
     engine.state["step"] += 1
-    engine.state["reviewed_groups"][batch.key] = answer
+    proofs = answer.get("resolution_proofs")
+    if proofs is not None:
+        engine.state.setdefault("resolved_review_findings", {})[batch.key] = {
+            "findings": answer.get("_prior_findings", batch.payload.get("prior_findings", {})), "proofs": proofs,
+        }
+    engine.state["reviewed_groups"][batch.key] = {k: v for k, v in answer.items() if k not in ("resolution_proofs", "_prior_findings")}
+    if batch.pdf_reviewer:
+        reviewer = engine.deps.reviewer
+        assert reviewer is not None
+        engine.state.setdefault("pdf_review_revisions", {})[batch.key] = reviewer.identity
     engine.state.get("pending_review_groups", {}).pop(batch.key, None)
+    engine.state.get("evidence_round_findings", {}).pop(batch.key, None)
     engine.state.setdefault("reviewed_ranges", {})[str(batch.offset)] = len(batch.entries)
     engine.state.setdefault("review_sources", {})[batch.key] = evidence_lookup.references(retrieved)
     engine.save()
@@ -247,37 +283,65 @@ def recover_wave(engine: SemanticReader, failures: list[tuple[ReviewBatch, Excep
     return not failures
 
 
-def run_wave(engine: SemanticReader, batches: list[ReviewBatch], deferred: set[str],
-             checkpoints: evidence_lookup.ReviewCheckpointKeys) -> bool:
-    pending = [checked for batch in batches if batch.key not in deferred
-               if (checked := revalidate_saved_batch(engine, batch)) is not None]
-    if not pending:
+def stage_evidence_findings(engine: SemanticReader, batch: ReviewBatch, findings: list[str]) -> None:
+    staged = engine.state.setdefault("evidence_round_findings", {})
+    prior = staged.get(batch.key, {}).get("prior_findings", [])
+    staged[batch.key] = {
+        "offset": batch.offset, "size": len(batch.targets),
+        "prior_findings": list(dict.fromkeys([*prior, *findings])),
+    }
+    engine.state["completed"] = False
+    engine.save()
+
+
+def run_review_queue(engine: SemanticReader, batches: Iterator[ReviewBatch], deferred: set[str],
+                     checkpoints: evidence_lookup.ReviewCheckpointKeys) -> bool:
+    from backend.services.reading_budget import ReadingBudgetError
+
+    def pending_batches() -> Iterator[ReviewBatch]:
+        prior = engine.state.get("pending_review_groups", {})
+        for batch in batches:
+            if batch.key in deferred or (checked := revalidate_saved_batch(engine, batch)) is None:
+                continue
+            if batch.key in prior and engine.reader.job_id:
+                prior[batch.key]["review_jobs"] = list(dict.fromkeys((*batch.checkpoint_owners, engine.reader.job_id)))
+                engine.save()
+            round_findings = engine.state.get("evidence_round_findings", {})
+            # The same range replays its paid evidence round before injecting
+            # its new findings. A split range still inherits those findings.
+            inherited = {key: value for key, value in round_findings.items() if key != batch.key}
+            yield include_prior_findings(checked, {**inherited, **prior})
+
+    def fatal_error(batch: ReviewBatch, error: Exception) -> bool:
+        if isinstance(error, PassageReviewIssue):
+            return False
+        if isinstance(error, ReadingBudgetError):
+            if str(error) == "reading_budget_pending_cost":
+                return False
+            return len(batch.entries) == 1 or str(error) != "reading_budget_exhausted"
+        if isinstance(error, ReadingInputTooLarge) or _has_answer_tokens(error):
+            return len(batch.entries) == 1
         return True
-    prior = engine.state.get("pending_review_groups", {})
-    for batch in pending:
-        if batch.key in prior and engine.reader.job_id:
-            prior[batch.key]["review_jobs"] = list(dict.fromkeys((*batch.checkpoint_owners, engine.reader.job_id)))
+
     engine.state.update(last_action={"phase": "verify"}, last_result={})
     engine.save()
     failures: list[tuple[ReviewBatch, Exception]] = []
     completed = 0
-    # A fresh context per task propagates vault, authenticated scope, parent run,
-    # cancellation ancestry and the same atomic per-book budget reservation.
-    with ThreadPoolExecutor(max_workers=REVIEW_WORKERS, thread_name_prefix="reading-review") as pool:
-        futures = {pool.submit(copy_context().run, ask_batch, engine.reader, batch): batch for batch in pending}
-        for future in as_completed(futures):
-            batch = futures[future]
-            try:
-                result = future.result()
-            except PassageReviewIssue as issue:
-                defer_review(engine, batch, issue, deferred, checkpoints)
-            except Exception as error:
+    for outcome in reading_queue(
+        pending_batches(), lambda batch, report: ask_batch(engine.reader, batch, report), workers=REVIEW_WORKERS,
+        pause_on_error=lambda error: not isinstance(error, PassageReviewIssue),
+        stop_on_error=fatal_error,
+        on_findings=lambda batch, findings: stage_evidence_findings(engine, batch, findings),
+    ):
+        batch, error = outcome.item, outcome.error
+        if isinstance(error, PassageReviewIssue):
+            defer_review(engine, batch, error, deferred, checkpoints)
+        elif error is not None:
+            if not is_sibling_stop(error):
                 failures.append((batch, error))
-            else:
-                store_result(engine, batch, result)
-                completed += 1
-    # Drain both calls and save every successful result before propagating any
-    # failure. Never abandon paid work or enqueue a third review in this wave.
+        else:
+            store_result(engine, batch, outcome.future.result())
+            completed += 1
     return recover_wave(engine, failures, completed)
 
 
@@ -287,6 +351,22 @@ def revalidate_saved_batch(engine: SemanticReader, batch: ReviewBatch) -> Review
     answer = engine.state["reviewed_groups"].get(batch.key)
     if answer is None:
         return batch
+    revisions = engine.state.get("pdf_review_revisions", {})
+    previous_revision = revisions.get(batch.key)
+    if batch.pdf_reviewer and batch.key not in revisions:
+        previous_revision = engine.state.get("independent_revision")
+    reviewer = getattr(engine.deps, "reviewer", None)
+    if (batch.pdf_reviewer or previous_revision) and previous_revision != getattr(reviewer, "identity", None):
+        engine.state.setdefault("invalidated_review_groups", {})[batch.key] = {
+            "answer": answer, "error": "The PDF source reviewer revision could not be verified",
+        }
+        del engine.state["reviewed_groups"][batch.key]
+        revisions.pop(batch.key, None)
+        engine.state["completed"] = False
+        engine.save()
+        # Keep the original prompt so a legacy raw checkpoint can still prove
+        # that the same specialist already paid for and validated this batch.
+        return batch
     saved_sources = engine.state.get("review_sources", {}).get(batch.key)
     if saved_sources is not None:
         batch = replace(batch, retrieved=evidence_lookup.restore(evidence_lookup.originals(engine.reader.chunks), saved_sources))
@@ -295,49 +375,67 @@ def revalidate_saved_batch(engine: SemanticReader, batch: ReviewBatch) -> Review
     except (ValueError, TypeError, KeyError, ValidationError) as error:
         engine.state.setdefault("invalidated_review_groups", {})[batch.key] = {"answer": answer, "error": str(error)}
         del engine.state["reviewed_groups"][batch.key]
+        engine.state.get("pdf_review_revisions", {}).pop(batch.key, None)
         engine.save()
         return replace(batch, payload={**batch.payload, "prior_review_failure": str(error),
                                        "retrieved_originals": [source_view(s) for s in batch.retrieved]})
     return None
 
 
+def restore_review_result(engine: SemanticReader, batch: ReviewBatch) -> tuple[ReviewBatch, list[dict[str, object]]]:
+    if batch.key not in engine.state["reviewed_groups"]:
+        raise ReadingCheckpointUnavailable("The original joint review is incomplete")
+    saved_sources = engine.state.get("review_sources", {}).get(batch.key)
+    if saved_sources is not None:
+        batch = replace(batch, retrieved=evidence_lookup.restore(evidence_lookup.originals(engine.reader.chunks), saved_sources))
+    answer = engine.state["reviewed_groups"][batch.key]
+    validated = bind_review(answer, batch.evidence_targets, engine.reader.dimensions, shared_evidence=batch.evidence)
+    validate_reviewed_prose([n for n in validated if "_review_omission" not in n], batch.evidence, engine.reader.language)
+    if answer.get("unresolved_issues"):
+        raise RuntimeError("reading_quality_unresolved: " + encoded(answer["unresolved_issues"]))
+    engine.reader.warnings.extend(str(w) for w in answer["warnings"])
+    return batch, validated
+
+
 def review_batches(engine: SemanticReader, entries: list[dict[str, object]], destinations: list[Target],
                    global_map: str, notes_map: str, pdf_repairs: set[int], *,
                    checkpoints_only: bool = False) -> Iterator[tuple[ReviewBatch, list[dict[str, object]]]]:
-    offset = 0
     deferred: set[str] = set()
     checkpoints = evidence_lookup.ReviewCheckpointKeys(entries, [t[4] for t in destinations],
                                                       engine.state.setdefault("positioned_review_notes", {}))
     checkpoints.recover_unique_ranges(engine.state)
-    while offset < len(entries):
-        engine.reader.phase("reviewing", 55 + round(18 * offset / max(1, len(entries))))
-        batches = []
-        end = offset
-        for _ in range(REVIEW_WORKERS):
-            if end >= len(entries):
-                break
-            batch = prepare_batch(engine, entries, destinations, end, global_map, notes_map, pdf_repairs, checkpoints)
-            batches.append(batch)
-            end += len(batch.entries)
-        if checkpoints_only:
-            if any(b.key not in engine.state["reviewed_groups"] for b in batches):
-                raise ReadingCheckpointUnavailable("The original joint review is incomplete")
-        elif not run_wave(engine, batches, deferred, checkpoints):
+
+    prepared: dict[int, ReviewBatch] = {}
+    last_progress = 54
+
+    def batches(*, schedule: bool = False) -> Iterator[ReviewBatch]:
+        nonlocal last_progress
+        offset = 0
+        while offset < len(entries):
+            if schedule:
+                progress = 55 + round(18 * offset / max(1, len(entries)))
+                if progress > last_progress:
+                    engine.reader.phase("reviewing", progress)
+                    last_progress = progress
+            cached = prepared.get(offset)
+            if not schedule and cached is not None and cached.key in engine.state["reviewed_groups"]:
+                batch = cached
+            else:
+                batch = prepare_batch(engine, entries, destinations, offset, global_map, notes_map, pdf_repairs, checkpoints)
+            if schedule:
+                prepared[offset] = batch
+            yield batch
+            offset += len(batch.entries)
+
+    # Capacity recovery inspects the drained results before allowing the next
+    # queue to shrink unaccepted ranges. Accepted siblings stay addressable.
+    if not checkpoints_only:
+        while not run_review_queue(engine, batches(schedule=True), deferred, checkpoints):
+            pass
+    for batch in batches():
+        if batch.key in deferred:
             continue
-        for batch in batches:
-            if batch.key in deferred:
-                continue
-            saved_sources = engine.state.get("review_sources", {}).get(batch.key)
-            if saved_sources is not None:
-                batch = replace(batch, retrieved=evidence_lookup.restore(evidence_lookup.originals(engine.reader.chunks), saved_sources))
-            answer = engine.state["reviewed_groups"][batch.key]
-            validated = bind_review(answer, batch.evidence_targets, engine.reader.dimensions, shared_evidence=batch.evidence)
-            validate_reviewed_prose([n for n in validated if "_review_omission" not in n], batch.evidence, engine.reader.language)
-            if answer.get("unresolved_issues"):
-                raise RuntimeError("reading_quality_unresolved: " + encoded(answer["unresolved_issues"]))
-            engine.reader.warnings.extend(str(w) for w in answer["warnings"])
-            yield batch, validated
-        offset = end
+        yield restore_review_result(engine, batch)
     if not checkpoints_only:
         pending = engine.state.get("pending_review_groups", {})
         # A changed batch size can replace old ranges with fully verified new

@@ -1119,10 +1119,12 @@ def test_prose_map_output_reservation_is_smaller_and_frozen(runtime, monkeypatch
     ('knowledge.process-source.phase', 'openai', 'gpt-6.1-sol', False, True),
     ('knowledge.process-source.phase', 'openai', 'gpt-6.1-sol', True, False),
     ('knowledge.process-source.phase', 'openrouter', 'openai/gpt-6.1-sol', False, False),
-    ('knowledge.process-source.phase', 'openai', 'gpt-6-luna', False, False),
+    ('knowledge.process-source.phase', 'openai', 'gpt-6-luna', False, True),
+    ('knowledge.process-source.phase', 'openai', 'gpt-5.6-luna', False, False),
+    ('knowledge.process-source.phase', 'openai', 'gpt-6.2-sol', False, False),
     ('podcast.coverage.briefs', 'openai', 'gpt-6.1-sol', False, False),
 ])
-def test_reading_flex_is_scoped_to_direct_sol_phases(runtime, monkeypatch, operation, provider, model, opt_out, enabled):
+def test_reading_flex_is_scoped_to_supported_direct_phases(runtime, monkeypatch, operation, provider, model, opt_out, enabled):
     _, snapshot = runtime
     snapshot = snapshot.model_copy(update={'profile': {**snapshot.profile, 'provider': provider, 'model': model}})
     captured = {}
@@ -1134,6 +1136,30 @@ def test_reading_flex_is_scoped_to_direct_sol_phases(runtime, monkeypatch, opera
         input='complete sources', options={'reading_performance': False} if opt_out else {})
     asyncio.run(execution._operation_application(request, snapshot, {}, None))
     assert captured['operation_reading_performance'] is enabled
+
+
+@pytest.mark.parametrize("model_calls", [1, 3])
+@pytest.mark.parametrize(("marked_read_timeout", "expected_calls"), [(True, 2), (False, 1)])
+def test_reading_retries_one_standard_socket_timeout_within_call_limit(runtime, monkeypatch, model_calls, marked_read_timeout, expected_calls):
+    from openai import APITimeoutError
+    import httpx
+
+    scope, snapshot = runtime
+    install_workflow(monkeypatch, [])
+    calls = []
+    async def respond(_application, inputs, *_args):
+        calls.append(inputs["messages"][0].content)
+        error = APITimeoutError(httpx.Request("POST", "https://api.openai.com/v1/responses"))
+        if marked_read_timeout:
+            error.gnosi_reading_socket_timeout = True
+        raise error
+    monkeypatch.setattr(execution, "_operation_response", respond)
+    request = AgentOperation(skill_id=snapshot.skill_ids[0], operation="knowledge.process-source.phase",
+                             input="original source", max_model_calls=model_calls)
+    with execution_scope(scope), pytest.raises(APITimeoutError):
+        asyncio.run(execution.execute_operation(request, snapshot=snapshot))
+    assert len(calls) == expected_calls
+    assert len(set(calls)) == 1
 
 
 def test_existing_note_classification_has_bounded_output_and_no_team_handoff(runtime, monkeypatch):
@@ -1544,3 +1570,27 @@ def test_book_phase_checks_the_actual_model_before_any_paid_call(runtime, monkey
     else:
         with pytest.raises(RuntimeError, match="reading_profile_route_changed"):
             asyncio.run(execution._operation_application(request, snapshot, {}, None))
+
+
+def test_semantic_finding_survives_the_governed_format_repair_boundary(runtime, monkeypatch):
+    from backend.domains.llm_wiki.reading_batch_recovery import PendingPassagesRemaining
+    from backend.services.llm_wiki_reading_runtime import ReadingRuntime
+    from backend.tests.test_semantic_review_parallel import prepared
+
+    scope, snapshot = runtime
+    finding = "The supplied manuscript does not establish the named author."
+    initial = {"assessment": "Authorship needs qualification.", "changes": {"note_1": None, "note_2": None},
+               "warnings": [], "unresolved_issues": [finding], "evidence_requests": []}
+    erased = {**initial, "assessment": "Looks fine.", "unresolved_issues": []}
+    calls = install_workflow(monkeypatch, [json.dumps(initial), json.dumps(erased)])
+    engine, global_map, notes_map, _, checkpoints = prepared(count=2)
+    with execution_scope(scope):
+        frozen = execution.create_job_run(snapshot, "review-finding-parent", "knowledge.process-source")
+        reader = ReadingRuntime(snapshot.agent_id, "test", "fake", "", 1_000_000, frozen,
+                                skill_id=snapshot.skill_ids[0])
+        engine.deps.generate_structured = reader.generate_structured
+        with execution.operation_session(frozen), pytest.raises(PendingPassagesRemaining):
+            engine.review(global_map, notes_map)
+    state = checkpoints["new", "semantic-state"]
+    assert len(calls) == 1 and not state["reviewed_groups"]
+    assert finding in json.dumps(state["pending_review_groups"])

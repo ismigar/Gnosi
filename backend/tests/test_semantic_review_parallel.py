@@ -37,6 +37,26 @@ def test_unique_review_groups_keep_historical_keys_and_colliding_groups_keep_onl
     assert not mixed["reviewed_groups"] and mixed["invalidated_review_groups"][legacy]["answer"] == answer
 
 
+@pytest.mark.parametrize("owners", [{"2": 2}, {"0": 2, "2": 2}])
+def test_identical_group_checkpoint_migrates_only_to_its_recorded_owner(owners):
+    from backend.domains.llm_wiki.contextual_reading import fingerprint
+    from backend.domains.llm_wiki.semantic_review_evidence import ReviewCheckpointKeys
+
+    entries = [{"note": "Identical draft"} for _ in range(4)]
+    sources = [[{"id": "shared", "text": "One original", "origin_label": "Book"}] for _ in entries]
+    keys = ReviewCheckpointKeys(entries, sources)
+    assert keys.key(0, 2) != keys.key(2, 2)
+    old = fingerprint(entries[:2])
+    answer = {"assessment": "Previously checked positions"}
+    state = {"reviewed_groups": {old: answer}, "reviewed_ranges": owners}
+    keys.recover_unique_ranges(state)
+    if len(owners) == 1:
+        assert state["reviewed_groups"] == {keys.key(2, 2): answer}
+    else:
+        assert not state["reviewed_groups"]
+        assert state["invalidated_review_groups"][old]["answer"] == answer
+
+
 def prepared(generate=response, *, count=8, size=2):
     reader, calls, checkpoints = setup(count=count, generate=generate)
     engine = SemanticReader(reader)
@@ -48,10 +68,10 @@ def prepared(generate=response, *, count=8, size=2):
     return engine, global_map, notes_map, calls, checkpoints
 
 
-def test_two_reviews_overlap_with_identical_serial_context_and_order(monkeypatch):
+def test_four_reviews_overlap_with_identical_serial_context_and_order(monkeypatch):
     inherited = ContextVar('review_test_scope', default='missing')
     inherited.set('authenticated-vault-and-parent')
-    barrier, lock = Barrier(2), Lock()
+    barrier, lock = Barrier(4), Lock()
     active, maximum = 0, 0
     def generate(request):
         nonlocal active, maximum
@@ -74,7 +94,7 @@ def test_two_reviews_overlap_with_identical_serial_context_and_order(monkeypatch
     parallel.deps.save_checkpoint = checkpoint
     parallel.deps.update_job.side_effect = lambda *args, **kwargs: pytest.fail('worker progress') if get_ident() != owner else None
     result = parallel.review(global_map, notes_map)
-    assert maximum == 2
+    assert maximum == 4
     parallel_calls = [c for c in calls if c['phase'] == 'verify']
     monkeypatch.setattr(execution, 'REVIEW_WORKERS', 1)
     serial, gm, nm, baseline_calls, _ = prepared()
@@ -85,7 +105,8 @@ def test_two_reviews_overlap_with_identical_serial_context_and_order(monkeypatch
 
 
 @pytest.mark.parametrize('error', ['agent_run_cancelled', 'provider_failed'])
-def test_failed_wave_drains_and_retains_other_success_then_resumes_only_missing(error):
+def test_failed_wave_drains_and_retains_other_success_then_resumes_only_missing(error, monkeypatch):
+    monkeypatch.setattr(execution, 'REVIEW_WORKERS', 2)
     both = Barrier(2)
     def generate(request):
         if request['phase'] == 'verify':
@@ -160,7 +181,7 @@ def test_budget_rejection_stops_at_one_note_with_all_drafts_preserved():
         engine.review(gm, nm)
     assert engine.state['review_size_limit'] == 1
     assert engine.state['plans'] == original and not engine.state['reviewed_groups']
-    assert set(attempts) == {4,2,1} and len(attempts) <= 6
+    assert set(attempts) == {4,2,1} and len(attempts) <= 10
 
 
 @pytest.mark.parametrize('cancelled', [False, True])
@@ -253,3 +274,74 @@ def test_concurrent_budget_reservations_share_cap_and_preserve_pending_cost(tmp_
     assert len(provider_calls) == (2 if settled else 1)
     assert len(checkpoints['new', 'semantic-state']['reviewed_groups']) == len(provider_calls)
     assert total['reserved_usd'] == 0 if settled else total['reserved_usd'] > 0
+
+
+def test_joint_review_refills_a_free_slot_while_the_first_batch_is_still_active():
+    slow_started, release_slow = Event(), Event()
+    def generate(request):
+        if request['phase'] == 'verify':
+            title = request['notes'][0]['note']['title']
+            if title.startswith('Argument 0:'):
+                slow_started.set()
+                assert release_slow.wait(5), 'A free review slot was left idle'
+            elif title.startswith('Argument 2:'):
+                assert slow_started.wait(5)
+            elif title.startswith('Argument 8:'):
+                release_slow.set()
+        return response(request)
+    engine, gm, nm, _, _ = prepared(generate, count=12)
+    result = engine.review(gm, nm)
+    assert [c["id"] for c, _ in result] == [c["id"] for c in engine.reader.chunks]
+
+
+def test_extraction_workers_keep_frozen_context_and_merge_out_of_order_batches_by_source():
+    simultaneous, entered, release = Barrier(3), Event(), Event()
+    def generate(request):
+        if request['phase'] == 'interpret':
+            text = request['primary_passages'][0]['text']
+            if not text.startswith('Argument 12:'):
+                simultaneous.wait(timeout=5)
+            if text.startswith('Argument 0:'):
+                entered.set()
+                assert release.wait(5)
+            elif text.startswith(('Argument 4:', 'Argument 8:')):
+                assert entered.wait(5)
+                assert not request['related_notes']
+                release.set()
+            else:
+                assert request['related_notes'] and request['related_observations']
+        return response(request)
+    reader, _, checkpoints = setup(count=16, generate=generate)
+    owner = get_ident()
+    save = reader.dependencies.save_checkpoint
+    def checkpoint(job, key, value):
+        if key == 'semantic-state':
+            assert get_ident() == owner
+        save(job, key, value)
+    reader.dependencies.save_checkpoint = checkpoint
+    result, _ = reader.run()
+    assert len(result['coverage']) == 16
+    assert list(checkpoints['new', 'semantic-state']['plans']) == [c['id'] for c in reader.chunks]
+
+
+def test_sibling_stop_blocks_an_already_running_worker_before_its_next_provider_attempt():
+    from backend.domains.llm_wiki.reading_concurrency import check_reading_stop, is_sibling_stop, reading_queue
+    started, released = Event(), Event()
+    calls = []
+    def work(item, report):
+        if item == 0:
+            started.set()
+            assert released.wait(5)
+            check_reading_stop()
+        elif item == 1:
+            assert started.wait(5)
+            raise RuntimeError('provider_fatal')
+        calls.append(item)
+    failures = []
+    for outcome in reading_queue(range(3), work, workers=2, pause_on_error=lambda _: True, stop_on_error=lambda _item, _error: True):
+        failures.append(outcome.error)
+        if str(outcome.error) == 'provider_fatal':
+            released.set()
+    assert not calls
+    assert str(failures[0]) == 'provider_fatal'
+    assert is_sibling_stop(failures[1])
