@@ -1772,3 +1772,5 @@ Source-reading review also checks conceptual coverage in note bodies: argument s
 ## Skill preferred-role routing and request classification
 
 In `adaptive` model-routing mode, `backend/services/agent_model_strategy.py` resolves `preferred_role_from_runtime` from the active skills in the profile's `resolved_runtime` using the precedence order `expert`, `director`, `documentalist`, `administrative`, `allrounder`, `worker`. `backend/agent/model_router.py` (`classify_request`, `route_model`) combines that `preferred_role` hint with hardened request classification (`_TOKEN_RE` tokenization, fenced code detection, multi-step question/line detection, and tightened simple-query criteria) while keeping hard routing constraints (`backend/services/agent_routing_policy.py`) authoritative. `backend/services/agent_operation_catalog.py` exposes skill operation metadata so catalog-driven operations participate in the same capability-aware routing.
+
+Standard conversation profiles use their configured model. The optional model tier follows its own routing policy. The skill hint applies only when the adaptive strategy is explicitly invoked.

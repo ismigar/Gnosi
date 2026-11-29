@@ -386,3 +386,9 @@ def test_operation_catalog_and_runtime_preferred_role():
     )
     profile = SimpleNamespace(resolved_runtime=runtime)
     assert preferred_role_from_runtime(profile) == "expert"
+
+    runtime.active_skill_ids = ("core.gnosi-translation-workflow",)
+    assert preferred_role_from_runtime(profile) == "worker"
+
+    runtime.active_skill_ids = ()
+    assert preferred_role_from_runtime(profile) is None
