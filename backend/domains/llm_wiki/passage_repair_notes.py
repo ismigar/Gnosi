@@ -21,6 +21,7 @@ def amended_passage(answer: dict[str, object], retained: list[dict[str, object]]
     proposed = records(passage["notes"])
     amended: set[int] = set()
     replacements: set[int] = set()
+    excluded: list[dict[str, object]] = []
     for change in records(answer.get("amendments")):
         original, replacement = int(str(change["retained_note"])), int(str(change["replacement_note"]))
         quote, reason = str(change["evidence_quote"]), str(change["reason"])
@@ -32,5 +33,10 @@ def amended_passage(answer: dict[str, object], retained: list[dict[str, object]]
         amended.add(original)
         if replacement:
             replacements.add(replacement)
+        else:
+            excluded.append(retained[original - 1])
     kept = [note for i, note in enumerate(retained, 1) if i not in amended]
-    return {**passage, "notes": [*kept, *(note for note in proposed if note not in kept)]}
+    accepted = [*kept, *(note for note in proposed if note not in kept)]
+    if any(note not in accepted for note in excluded):
+        raise ValueError("Keep a grounded original note unless an identical copy remains. Correct its text or leave the exclusion unresolved.")
+    return {**passage, "notes": accepted}

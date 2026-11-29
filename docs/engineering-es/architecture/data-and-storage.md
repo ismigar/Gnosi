@@ -134,6 +134,12 @@ Solo se guardan los hashes de los PAT y un prefijo reconocible. Los tokens de
 compartición pública son identificadores opacos; sus filas conservan el creador,
 el vault, los permisos, la caducidad y el estado de revocación.
 
+## Evidencia bibliográfica
+
+Las revisiones de literatura guardan copias de los estudios y celdas de evidencia en el vault. Cada columna personalizada tiene un identificador estable independiente de su nombre. Al guardar una celda, Gnosi comprueba la cita literal en el resumen capturado, el cuerpo del artículo accesible en Europe PMC con una licencia compatible o un fragmento de un cuaderno accesible. La revisión de cada fragmento de cuaderno queda fijada. Los cuerpos de los artículos se guardan en un archivo gestionado por el servidor e identificado por la revisión, el candidato y el identificador de PubMed Central.
+
+La revisión profunda conserva las consultas y los informes como actividades de la revisión. Si OpenAlex o Semantic Scholar forma parte de las fuentes elegidas, sigue las citas en ambas direcciones desde un máximo de tres trabajos y registra las consultas al proveedor. Fusiona los resultados antes de filtrar y excluye las retractaciones conocidas antes de analizarlos. El mapa usa identificadores académicos públicos y distingue las citas directas de la similitud. La importación Zotero RDF guarda las rutas de colecciones y subcolecciones de cada referencia. Consensus y Connected Papers son proveedores opcionales con claves propias. Cada ampliación explícita del presupuesto de lectura registra un identificador de operación para que repetir la misma solicitud no vuelva a subir el límite. Con OpenAlex, Gnosi solicita los trabajos citantes en orden descendente de fecha de publicación. La respuesta del mapa conserva los avisos de posibles duplicados, con el otro registro y la similitud entre los títulos.
+
 ## Aislamiento de datos locales
 
 `GNOSI_DATA_DIR` apunta a la raíz de cada instancia. El resolutor de rutas crea

@@ -26,6 +26,7 @@ from backend.services.agent_execution_scope import current_origin, current_scope
 from backend.services.agent_operation_catalog import skill_id
 from backend.services.agent_behavior import operation_input, resource, inventory, frozen_resources
 from backend.services.agent_output_repair import OutputRepair, RepairBuilder
+from backend.services.agent_operation_retry import provider_attempt_limit, retry_provider_failure
 from backend.services.structured_output_diagnostics import ModelOutputError, ModelOutputJSONError
 
 _snapshot: ContextVar[AgentExecutionSnapshot | None] = ContextVar("agent_execution_snapshot", default=None)
@@ -167,6 +168,8 @@ def operation_session(snapshot: AgentExecutionSnapshot) -> Iterator[None]:
 
 
 def before_model_call() -> None:
+    from backend.domains.llm_wiki.reading_concurrency import check_reading_stop
+    check_reading_stop()
     run_id = _run.get()
     if not run_id:
         return
@@ -494,7 +497,8 @@ async def _operation_application(request: AgentOperation, snapshot: AgentExecuti
         output_schema=request.output_schema,
         operation_reading_performance=(request.operation == "knowledge.process-source.phase"
             and request.options.get("reading_performance", True) is True
-            and eligible(str(snapshot.profile.get("provider", "")), str(snapshot.profile.get("model", "")))),
+            and eligible(str(snapshot.profile.get("provider", "")), str(snapshot.profile.get("model", "")),
+                         ((ai.get("providers") or {}).get("openai") or {}).get("base_url"))),
     )
     if workflow is None:
         raise RuntimeError("principal_agent_model_unavailable")
@@ -566,7 +570,8 @@ async def execute_operation(request: AgentOperation, *, snapshot: AgentExecution
     run_token = _run.set(run_id)
     snapshot_token = _snapshot.set(snapshot)
     resource_token = frozen_resources.set(snapshot.behavior_resources)
-    call_limit_token = _call_limit.set(8 if team_enabled else request.max_model_calls)
+    attempt_limit = provider_attempt_limit(request)
+    call_limit_token = _call_limit.set(8 if team_enabled else attempt_limit)
     timeout_token = _operation_timeout.set(request.timeout_seconds)
     tool_mode_token = _operation_tool_mode.set(request.tool_mode)
     cancel_token = create_cancel_token()
@@ -585,7 +590,8 @@ async def execute_operation(request: AgentOperation, *, snapshot: AgentExecution
         text = ""
         partial_repair: OutputRepair | None = None
         response_schema = initial_schema
-        for attempt in range(request.max_model_calls):
+        retried_reading_socket = False
+        for attempt in range(attempt_limit):
             previous_text = text if attempt else ""
             text = ""
             inputs = {"messages": messages, "cancel_token": cancel_token, "trace_id": run_id,
@@ -596,9 +602,10 @@ async def execute_operation(request: AgentOperation, *, snapshot: AgentExecution
                     text = await _operation_response(application, inputs, request, previous_text,
                                                      str(messages[-1].content) if attempt and partial_repair is None else "")
             except (RateLimitError, InternalServerError, APIConnectionError) as error:
-                from backend.services.podcast_provider_retry import wait_for_capacity
-                await wait_for_capacity(error, request, calls_left=request.max_model_calls - attempt - 1,
-                                        deadline=deadline, scope=snapshot.scope, run_id=run_id, cancel_token=cancel_token)
+                retried_reading_socket = await retry_provider_failure(
+                    error, request, calls_left=attempt_limit - attempt - 1,
+                    deadline=deadline, scope=snapshot.scope, run_id=run_id, cancel_token=cancel_token,
+                    reading_socket_retried=retried_reading_socket, require_active=require_active)
                 continue
             except OptionalTeamHelpDeclined as handoff:
                 if attempt + 1 >= request.max_model_calls:

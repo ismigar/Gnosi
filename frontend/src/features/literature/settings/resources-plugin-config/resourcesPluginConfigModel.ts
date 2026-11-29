@@ -21,6 +21,8 @@ export interface RepositoryDraft extends LiteratureRepositoryInput {
 export const ACADEMIC_SERVICES: readonly AcademicService[] = [
     { key: 'openalex_api_key', name: 'OpenAlex', badge: 'Gratuïta / Free', docsUrl: 'https://developers.openalex.org' },
     { key: 'semantic_scholar_api_key', name: 'Semantic Scholar', badge: 'Gratuïta / Academic', docsUrl: 'https://www.semanticscholar.org/product/api' },
+    { key: 'consensus_api_key', name: 'Consensus', badge: 'API', docsUrl: 'https://docs.consensus.app/api-get-started' },
+    { key: 'connected_papers_api_key', name: 'Connected Papers', badge: 'API', docsUrl: 'https://github.com/ConnectedPapers/connectedpapers-py' },
     { key: 'core_api_key', name: 'CORE', badge: 'Gratuïta / Free', docsUrl: 'https://core.ac.uk/services/api' },
     { key: 'springer_nature_api_key', name: 'Springer Nature', badge: 'Institucional', docsUrl: 'https://dev.springernature.com/' },
     { key: 'scopus_api_key', name: 'Scopus', badge: 'Institucional', docsUrl: 'https://dev.elsevier.com/sc_apis.html' },

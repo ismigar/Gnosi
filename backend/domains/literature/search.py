@@ -13,6 +13,11 @@ from typing import Any, Iterable, cast
 from fastapi import HTTPException
 
 from backend.config.logger_config import get_logger
+from backend.domains.literature.citation_map import fetch_map
+from backend.domains.literature.connectors.research_providers import (
+    fetch_connected_papers,
+    resolve_connected_papers_id,
+)
 from backend.domains.literature.repositories import (
     _credential_value,
     _search_plugin_adapter,
@@ -31,6 +36,7 @@ from backend.domains.literature.storage import (
     _search_path,
     literature_dir,
 )
+from backend.domains.literature.study_metadata import SCHOLARLY_FILTER_KEYS, matches_scholarly_filters
 from backend.services import academic_connectors
 from backend.services.literature_models import (
     deduplicate_works,
@@ -239,6 +245,15 @@ def start_search(
     return _public_search(search, include_results=False)
 
 
+def visible_search_works(search: dict[str, Any]) -> list[dict[str, Any]]:
+    """Filter merged records so provider duplicates retain all known evidence."""
+    results = search.get("results") or []
+    filters = search.get("filters") or {}
+    if SCHOLARLY_FILTER_KEYS.isdisjoint(filters):
+        return results
+    return [work for work in results if matches_scholarly_filters(work, filters)]
+
+
 async def _execute_source(
     vault_path: Path,
     search_id: str,
@@ -261,6 +276,14 @@ async def _execute_source(
         _write_search(vault_path, search)
     audit_token, request_audit = academic_connectors.begin_request_audit()
     effective_query = str((search.get("source_queries") or {}).get(source_id) or search["query"])
+    provider_hints = {
+        "study_design", "study_population", "min_sample_size", "max_study_duration_days",
+        "journal_quartile", "study_country", "exclude_preprints",
+    } if source_id == "consensus" else set()
+    source_filters = {
+        key: value for key, value in search["filters"].items()
+        if key not in SCHOLARLY_FILTER_KEYS or key in provider_hints
+    }
     try:
         try:
             if not source.get("available"):
@@ -273,14 +296,14 @@ async def _execute_source(
                     vault_path,
                     source_id,
                     effective_query,
-                    search["filters"],
+                    source_filters,
                     search["limit_per_source"],
                 )
                 request_audit.append(
                     {
                         "method": "LOCAL_FTS",
                         "expression": _oai_fts_expression(effective_query),
-                        "filters": deepcopy(search["filters"]),
+                        "filters": deepcopy(source_filters),
                         "connector_audit_version": 1,
                     }
                 )
@@ -290,7 +313,7 @@ async def _execute_source(
                     vault_path,
                     source,
                     effective_query,
-                    search["filters"],
+                    source_filters,
                     search["limit_per_source"],
                 )
                 request_audit.append(
@@ -315,7 +338,7 @@ async def _execute_source(
                 works = await academic_connectors.search_source(
                     source_id,
                     effective_query,
-                    search["filters"],
+                    source_filters,
                     search["limit_per_source"],
                     credential=credential,
                     definition=definition,
@@ -342,7 +365,7 @@ async def _execute_source(
                 "unique_works": len(deduplicated),
                 "duplicates_removed": max(0, raw_occurrences - len(deduplicated)),
                 "possible_duplicate_pairs": possible_pairs,
-                "returned_works": len(returned),
+                "returned_works": len(visible_search_works(search)),
                 "truncated_works": max(0, len(deduplicated) - len(returned)),
             }
             search["source_status"][source_id] = {
@@ -356,7 +379,7 @@ async def _execute_source(
                 "source.completed",
                 source_id=source_id,
                 count=len(works),
-                total_results=len(search["results"]),
+                total_results=len(visible_search_works(search)),
                 duplicates_removed=search["counts"]["duplicates_removed"],
             )
             search["updated_at"] = _now()
@@ -465,7 +488,7 @@ async def _execute_search(vault_path: Path, search_id: str) -> None:
                 "source.completed",
                 source_id="unpaywall",
                 count=enriched_count,
-                total_results=len(enriched),
+                total_results=len(visible_search_works(search)),
             )
         elif "unpaywall" in search["source_ids"]:
             search["source_status"]["unpaywall"] = {
@@ -478,7 +501,7 @@ async def _execute_search(vault_path: Path, search_id: str) -> None:
         _event(
             search,
             "search.completed",
-            total_results=len(search.get("results") or []),
+            total_results=len(visible_search_works(search)),
             failed_sources=len(search.get("errors") or []),
         )
     search["updated_at"] = _now()
@@ -492,7 +515,7 @@ def _public_search(
     payload = {
         key: deepcopy(value) for key, value in search.items() if key not in {"events", "results"}
     }
-    results = search.get("results") or []
+    results = visible_search_works(search)
     payload["result_count"] = len(results)
     if include_results:
         payload["results"] = results[max(0, offset) : max(0, offset) + max(1, min(limit, 200))]
@@ -511,7 +534,7 @@ def get_search_result(vault_path: Path | str, search_id: str, result_id: str) ->
     result = next(
         (
             item
-            for item in _read_search(vault_path, search_id).get("results") or []
+            for item in visible_search_works(_read_search(vault_path, search_id))
             if str(item.get("id")) == result_id
         ),
         None,
@@ -585,6 +608,11 @@ async def discover_citation_neighbors(
     *,
     direction: str = "both",
     limit_per_seed: int = 25,
+    include_map: bool = False,
+    provider: str | None = None,
+    allowed_sources: set[str] | None = None,
+    retain_seed_matches: bool = False,
+    allow_partial: bool = False,
 ) -> dict[str, Any]:
     """Retrieve deterministic backward or forward citation links from an authorized API."""
     selected = [seed for seed in seeds if isinstance(seed, dict)][:20]
@@ -594,44 +622,84 @@ async def discover_citation_neighbors(
         raise HTTPException(
             status_code=400, detail="Citation direction must be backward, forward, or both."
         )
-    semantic_key = _credential_value("semantic_scholar_api_key")
-    openalex_key = _credential_value("openalex_api_key")
-    if not semantic_key and not openalex_key:
+    if provider not in {None, "connected-papers"}:
+        raise HTTPException(status_code=400, detail="Unknown citation map provider.")
+    connected_papers = provider == "connected-papers"
+    if connected_papers and (not include_map or len(seeds) != 1 or direction != "both"):
+        raise HTTPException(
+            status_code=400, detail="Connected Papers requires one origin and a citation map."
+        )
+    semantic_key = (
+        _credential_value("semantic_scholar_api_key")
+        if allowed_sources is None or "semantic-scholar" in allowed_sources else ""
+    )
+    openalex_key = (
+        _credential_value("openalex_api_key")
+        if not connected_papers and (allowed_sources is None or "openalex" in allowed_sources) else ""
+    )
+    connected_key = _credential_value("connected_papers_api_key") if connected_papers else ""
+    if connected_papers and not connected_key:
+        raise HTTPException(
+            status_code=409, detail="Configure a Connected Papers API key in Resources settings."
+        )
+    if not connected_papers and not semantic_key and not openalex_key:
         raise HTTPException(
             status_code=409,
             detail="Configure a Semantic Scholar or OpenAlex API key for citation expansion.",
         )
-    provider = "semantic-scholar" if semantic_key else "openalex"
+    provider = "connected-papers" if connected_papers else ("semantic-scholar" if semantic_key else "openalex")
     key = semantic_key or openalex_key
     directions = [direction] if direction != "both" else ["backward", "forward"]
     raw: list[dict[str, Any]] = []
+    observed_retractions: list[dict[str, Any]] = []
+    bibliography = None
+    partial = False
     audit_token, requests = academic_connectors.begin_request_audit()
     try:
-        for selected_direction in directions:
-            if provider == "semantic-scholar":
-                raw.extend(
-                    await academic_connectors.semantic_scholar_neighbors(
-                        selected, selected_direction, limit_per_seed, key
-                    )
+        discover = (
+            academic_connectors.semantic_scholar_neighbors
+            if semantic_key else academic_connectors.openalex_neighbors
+        )
+        if connected_papers:
+            paper_id = await resolve_connected_papers_id(selected[0], semantic_key)
+            if not paper_id:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Select a paper with a Semantic Scholar ID or configure its API key to resolve this paper.",
                 )
-            else:
-                raw.extend(
-                    await academic_connectors.openalex_neighbors(
-                        selected, selected_direction, limit_per_seed, key
-                    )
-                )
-    except academic_connectors.ConnectorError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+            directions = ["similarity", "prior", "derivative"]
+            raw, bibliography = await fetch_connected_papers(paper_id, connected_key)
+        elif include_map:
+            directions = ["backward", "forward"]
+            raw, bibliography = await fetch_map(selected[:5], discover, key, min(25, limit_per_seed))
+        else:
+            async with asyncio.timeout(30 if allow_partial else None):
+                for selected_direction in directions:
+                    if retain_seed_matches and provider == "openalex":
+                        raw.extend(await academic_connectors.openalex_neighbors(
+                            selected, selected_direction, limit_per_seed, key, observed_retractions=observed_retractions,
+                        ))
+                    else:
+                        raw.extend(await discover(selected, selected_direction, limit_per_seed, key))
+    except (academic_connectors.ConnectorError, AttributeError, TypeError, ValueError, TimeoutError) as exc:
+        if not allow_partial:
+            if isinstance(exc, academic_connectors.ConnectorError):
+                raise HTTPException(status_code=502, detail=str(exc)) from exc
+            raise
+        partial = True
     finally:
         academic_connectors.end_request_audit(audit_token)
     seed_keys = {deterministic_key(seed) for seed in selected if deterministic_key(seed)}
     deduplicated = [
-        work for work in deduplicate_works(raw) if deterministic_key(work) not in seed_keys
+        work for work in deduplicate_works([*raw, *observed_retractions])
+        if retain_seed_matches or deterministic_key(work) not in seed_keys
     ]
     possible_pairs = sum(len(work.get("possible_duplicates") or []) for work in deduplicated) // 2
     return {
         "provider": provider,
-        "direction": direction,
+        "direction": "both" if include_map else direction,
+        **({"partial": partial} if allow_partial else {}),
+        **({"bibliography": bibliography} if bibliography is not None else {}),
         "works": deduplicated,
         "counts": {
             "raw_occurrences": len(raw),

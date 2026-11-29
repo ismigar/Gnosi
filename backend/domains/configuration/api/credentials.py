@@ -61,6 +61,8 @@ CREDENTIAL_INFO: dict[str, dict[str, str]] = {
     "core_api_key": {"name": "CORE", "description": "API key for CORE academic search"},
     "openalex_api_key": {"name": "OpenAlex", "description": "API key for OpenAlex academic search"},
     "semantic_scholar_api_key": {"name": "Semantic Scholar", "description": "API key for Semantic Scholar"},
+    "consensus_api_key": {"name": "Consensus", "description": "API key for Consensus paper search"},
+    "connected_papers_api_key": {"name": "Connected Papers", "description": "API key for Connected Papers graphs"},
     "springer_nature_api_key": {"name": "Springer Nature", "description": "API key for Springer Nature"},
     "scopus_api_key": {"name": "Scopus", "description": "API key for Scopus"},
     "web_of_science_api_key": {"name": "Web of Science", "description": "API key for Web of Science"},

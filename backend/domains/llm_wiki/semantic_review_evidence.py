@@ -35,7 +35,7 @@ def originals(chunks: list[dict[str, object]]) -> list[dict[str, object]]:
 
 
 class ReviewCheckpointKeys:
-    """Retain historical group keys unless an entire display-identical group has different originals."""
+    """Keep review checkpoints bound to original evidence and distinct note occurrences."""
 
     def __init__(self, entries: list[dict[str, object]], sources: list[list[dict[str, object]]],
                  positioned: dict[str, str] | None = None) -> None:
@@ -47,17 +47,21 @@ class ReviewCheckpointKeys:
             self.positions[digest].append(i)
         self.sources = [tuple(segment_source_key(s) for s in group) for group in sources]
         self.keys: dict[tuple[int, int], str] = {}
+        self.position_collisions: set[tuple[int, int]] = set()
 
     def key(self, start: int, size: int) -> str:
         if (start, size) not in self.keys:
             stop = start + size
             visible, sources = self.display[start:stop], self.sources[start:stop]
             legacy = fingerprint(self.entries[start:stop])
-            collision = any(other != start and self.display[other:other + size] == visible
-                            and self.sources[other:other + size] != sources for other in self.positions[visible[0]])
-            self.keys[start, size] = fingerprint([legacy, sources]) if collision else legacy
+            matches = [self.sources[other:other + size] for other in self.positions[visible[0]]
+                       if other != start and self.display[other:other + size] == visible]
+            self.keys[start, size] = fingerprint([legacy, sources]) if any(match != sources for match in matches) else legacy
+            if sources in matches:
+                self.position_collisions.add((start, size))
         key = self.keys[start, size]
-        return fingerprint([key, start]) if size == 1 and self.positioned.get(str(start)) == key else key
+        positioned = (start, size) in self.position_collisions or (size == 1 and self.positioned.get(str(start)) == key)
+        return fingerprint([key, start]) if positioned else key
 
     def individual_key(self, start: int) -> str:
         # Two identical drafts can receive different decisions in the same
@@ -75,21 +79,27 @@ class ReviewCheckpointKeys:
         for position, size in state.get("reviewed_ranges", {}).items():
             start = int(position)
             if size > 0 and start >= 0 and start + size <= len(self.entries):
-                old = fingerprint(self.entries[start:start + size])
-                if old in groups and (new := self.key(start, size)) != old:
-                    migrated[old].append(new)
+                new = self.key(start, size)
+                previous = {fingerprint(self.entries[start:start + size]), self.keys[start, size]}
+                for old in previous:
+                    if old in groups and old != new:
+                        migrated[old].append(new)
         for old, owners in migrated.items():
             answer = groups.pop(old)
             sources = state.get("review_sources", {})
+            revisions = state.get("pdf_review_revisions", {})
             if len(set(owners)) == 1:
                 new = owners[0]
                 groups.setdefault(new, answer)
                 if old in sources:
                     sources.setdefault(new, sources.pop(old))
+                if old in revisions:
+                    revisions.setdefault(new, revisions.pop(old))
             else:
+                revisions.pop(old, None)
                 state.setdefault("invalidated_review_groups", {})[old] = {
                     "answer": answer, "sources": sources.pop(old, []),
-                    "error": "The saved review has multiple matching ranges with different originals."}
+                    "error": "The saved review has multiple matching ranges without a unique owner."}
 
 
 def catalog(sources: list[dict[str, object]], count: Callable[[str], int], limit: int) -> dict[str, object]:
