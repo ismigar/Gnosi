@@ -207,9 +207,7 @@ def _select_model_route(
     registry = load_registry()
     usage, budget = current_routing_limits()
     strategy = choose_agent_model(
-        user_message,
-        profile.agent_data,
-        registry,
+        user_message, profile.agent_data, registry,
         is_available=lambda provider: dependencies.provider_is_available(
             provider,
             (profile.providers or {}).get(provider) or {},
