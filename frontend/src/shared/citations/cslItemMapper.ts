@@ -1,4 +1,5 @@
 import { bibliographicDetails, bibliographicValues, creatorRoles } from './bibliographicMetadata';
+import { withReferenceFieldNames } from './referenceFieldNames';
 import {
     LABEL_TO_ZOTERO_TYPE,
     ZOTERO_TO_CSL_TYPE,
@@ -154,18 +155,14 @@ function structuredAuthorsToCsl(authors: readonly StructuredAuthor[]): CslName[]
     return output;
 }
 
-function optionalScalar(metadata: MetadataRecord, key: string): string {
-    return scalarText(metadata[key]);
-}
-
-export function recursosPageToCsl(page: VaultResourcePage | null): CslItem | null {
+export function recursosPageToCsl(page: VaultResourcePage | null, resolvedCitationKey?: string): CslItem | null {
     if (!page) return null;
-    const metadata = bibliographicValues(isRecord(page.metadata) ? page.metadata : {});
-    const id = optionalScalar(metadata, 'Citation Key');
+    const metadata = bibliographicValues(withReferenceFieldNames(isRecord(page.metadata) ? page.metadata : {}));
+    const id = resolvedCitationKey || scalarText(metadata['Citation Key']);
     if (!id) return null;
-    const typeRaw = optionalScalar(metadata, 'Item Type');
+    const typeRaw = scalarText(metadata['Item Type']);
     const type = LEGACY_TYPE_ALIASES[typeRaw] || resolveCslType(typeRaw);
-    const title = scalarText(page.title) || optionalScalar(metadata, 'Title');
+    const title = scalarText(page.title) || scalarText(metadata.Title);
     const item: Record<string, unknown> & {
         author?: readonly CslName[];
         id: string;
@@ -176,7 +173,7 @@ export function recursosPageToCsl(page: VaultResourcePage | null): CslItem | nul
     const structured = findStructuredAuthors(metadata);
     const authors = structured
         ? structuredAuthorsToCsl(structured)
-        : parseAuthors(metadata.Authors);
+        : parseAuthors(metadata.Authors || metadata['Autoría']);
     if (authors.length > 0) item.author = authors;
 
     Object.assign(item, bibliographicDetails(metadata));

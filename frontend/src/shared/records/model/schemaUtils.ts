@@ -119,6 +119,8 @@ export function buildSchemaFromTableProperties(
             : (Array.isArray(prop.options) ? prop.options : null);
         if (propOptions) config.options = propOptions;
         if (prop.id) config.id = prop.id;
+        if (Array.isArray(prop.aliases)) config.aliases = prop.aliases;
+        if (typeof prop.citation_role === 'string' && config.citation_role === undefined) config.citation_role = prop.citation_role;
         if (Object.keys(config).length > 0) {
             schema[`${prop.name}${RESERVED_KEYS_SUFFIX}`] = config;
         }

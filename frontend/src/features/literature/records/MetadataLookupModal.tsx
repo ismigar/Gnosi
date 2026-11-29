@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useModalKeyboard } from '../../../shared/hooks/useModalKeyboard';
 import { MetadataLookupForm } from './metadata-lookup/MetadataLookupForm';
 import { MetadataLookupResults } from './metadata-lookup/MetadataLookupResults';
+import { PdfEditionChoices } from './metadata-lookup/PdfEditionChoices';
 import type {
     MetadataLookupMode,
     MetadataRecord,
@@ -68,6 +69,8 @@ export function MetadataLookupModal({
             defaultValue: 'Create from a source',
         })
         : t('metadata_lookup.title', { defaultValue: 'Fill in metadata' });
+    const candidates = controller.result?.candidates;
+    const choosingEdition = Boolean(candidates?.length);
     return createPortal(
         <ModalPortal><div
             className="fixed inset-0 z-[var(--z-modal)] flex items-start justify-center pt-16 bg-black/40"
@@ -94,14 +97,12 @@ export function MetadataLookupModal({
                         <X size={18} />
                     </button>
                 </div>
-                <MetadataLookupForm
-                    controller={controller}
-                    language={i18n.language}
-                />
-                <MetadataLookupResults
-                    controller={controller}
-                    currentMetadata={currentMetadata}
-                />
+                {candidates?.length ? <PdfEditionChoices candidates={candidates} onChoose={controller.handlePdfEdition} /> : (
+                    <>
+                        <MetadataLookupForm controller={controller} language={i18n.language} />
+                        <MetadataLookupResults controller={controller} currentMetadata={currentMetadata} />
+                    </>
+                )}
                 <div className="px-4 py-3 border-t border-[var(--border-secondary)] flex items-center justify-end gap-2 shrink-0">
                     <button
                         className="px-3 py-1.5 rounded-md text-sm text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
@@ -110,7 +111,7 @@ export function MetadataLookupModal({
                     >
                         {t('common.cancel', { defaultValue: 'Cancel' })}
                     </button>
-                    <button
+                    {!choosingEdition && <button
                         className="px-3 py-1.5 rounded-md bg-[var(--gnosi-primary)] text-white text-sm font-medium hover:opacity-90 disabled:opacity-50 flex items-center gap-2"
                         disabled={!controller.result
                             || controller.grouped.fieldEntries.length === 0}
@@ -121,7 +122,7 @@ export function MetadataLookupModal({
                         {t('metadata_lookup.apply', {
                             defaultValue: 'Apply selection',
                         })}
-                    </button>
+                    </button>}
                 </div>
             </div>
         </div></ModalPortal>,

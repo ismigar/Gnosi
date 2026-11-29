@@ -3,6 +3,7 @@ import {
     REFERENCE_ZOTERO_FIELDS, ZOTERO_CREATOR_COLUMNS,
 } from '../../generated/referenceCatalog';
 import { LABEL_TO_ZOTERO_TYPE } from './zoteroSchema';
+import { referenceFieldName } from './referenceFieldNames';
 
 type Metadata = Readonly<Record<string, unknown>>;
 export const isMetadata = (value: unknown): value is Metadata => (
@@ -11,6 +12,11 @@ export const isMetadata = (value: unknown): value is Metadata => (
 
 export function creatorRoles(metadata: Metadata): Readonly<Record<string, string>> {
     const roles = { ...REFERENCE_CREATOR_ROLES };
+    for (const name of Object.keys(metadata)) {
+        const field = referenceFieldName(name);
+        const role = field && REFERENCE_CREATOR_ROLES[field];
+        if (role) roles[name] = role;
+    }
     if (isMetadata(metadata._citation_roles)) {
         for (const [name, role] of Object.entries(metadata._citation_roles)) {
             if (typeof role === 'string' && Object.values(REFERENCE_CREATOR_ROLES).includes(role)) roles[name] = role;

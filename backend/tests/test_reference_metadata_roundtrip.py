@@ -123,6 +123,31 @@ def test_renamed_role_columns_are_explicit_and_do_not_create_duplicate_author_co
     assert "author" not in csl and csl["editor"][0]["family"] == "Puig"
 
 
+def test_reference_schema_and_csl_keep_an_existing_equivalent_citation_key_column():
+    properties = [{"id": "key", "name": "Clau de citació", "type": "text"}]
+    completed, added = complete_properties(properties, [("Citation Key", "text")], lambda: "unused")
+    assert completed == properties and added == 0
+    assert recursos_metadata_to_csl("A book", {"Clau de citació": "book2026"}, resolve_csl_type)["id"] == "book2026"
+
+
+def test_reference_schema_does_not_duplicate_an_explicit_citation_key_alias():
+    properties = [{"id": "key", "name": "Catalog ID", "type": "text", "aliases": ["Citation Key"]}]
+    assert complete_properties(properties, [("Citation Key", "text")], lambda: "unused") == (properties, 0)
+
+
+def test_csl_formats_equivalent_book_columns():
+    metadata = {
+        "Citation-Key": "smith2025", "item type": "book", "Autor": "Smith, Ada",
+        "Año de publicación": 2025, "Publisher": "Example Press",
+    }
+    result = recursos_metadata_to_csl("Sample", metadata, resolve_csl_type)
+    assert result == {
+        "id": "smith2025", "type": "book", "title": "Sample",
+        "author": [{"family": "Smith", "given": "Ada"}], "publisher": "Example Press",
+        "issued": {"date-parts": [[2025]]},
+    }
+
+
 def test_full_dates_and_specialized_publication_fields_reach_csl(full_record):
     csl = recursos_metadata_to_csl("T", full_record, resolve_csl_type)
     assert csl["issued"] == {"date-parts": [[2024, 6, 12]]}
