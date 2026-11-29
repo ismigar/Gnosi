@@ -235,6 +235,12 @@ async def import_works(
         table_id = str(get_reference_table_id() or "")
         if not table_id:
             raise HTTPException(status_code=409, detail="Configure a Resources table before importing literature.")
+        if notebook_id:
+            from backend.domains.notebooks.repository import authorize
+
+            target_notebook = authorize(notebook_id, context, action="manage")
+            if str(target_notebook["source_table_id"]) != table_id:
+                raise HTTPException(409, "This notebook belongs to a previous Resources table.")
         ensure_schema(table_id)
         imported: list[dict[str, Any]] = []
         existing_rows: list[dict[str, Any]] = []

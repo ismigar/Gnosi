@@ -15,6 +15,7 @@ from backend.services.literature_models import canonical_work
 
 EXPECTED_SEARCHERS = {
     "arxiv": "search_arxiv",
+    "consensus": "search_consensus",
     "core": "search_core",
     "crossref": "search_crossref",
     "datacite": "search_datacite",
@@ -39,7 +40,7 @@ EXPECTED_SIGNATURES = {
         "(url: 'str', *, params: 'dict[str, Any] | None' = None, "
         "headers: 'dict[str, str] | None' = None, accepted_types: 'tuple[str, ...]' = "
         "('application/json', 'application/xml', 'text/xml', 'application/atom+xml', "
-        "'text/plain'), max_bytes: 'int' = 8388608) -> "
+        "'text/plain'), max_bytes: 'int' = 8388608, allow_redirects: 'bool' = True) -> "
         "'tuple[bytes, str, dict[str, str]]'"
     ),
     "search_generic_json": (

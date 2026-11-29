@@ -196,6 +196,8 @@ export function ResultCard({
           {(work.sources ?? []).length > 1 && (
             <strong>{t('literature.result.occurrences', { count: work.sources?.length })}</strong>
           )}
+          {work.is_retracted && <strong>{t('literature.result.retracted')}</strong>}
+          {(work.study_designs ?? []).map((design) => <span key={design}>{t(`literature.study.${design}`)}</span>)}
           {work.open_access?.is_oa && <span className="is-oa">{t('literature.result.oa')}</span>}
           {work.in_resources && (
             <span className="is-added"><Check size={11} /> {t('literature.result.already_added')}</span>
