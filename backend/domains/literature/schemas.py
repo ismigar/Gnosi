@@ -349,6 +349,12 @@ class LiteratureMetricsResponse(LiteratureExtensibleResponse):
     citations: dict[str, int | float | None] | None = None
 
 
+class LiteraturePossibleDuplicateResponse(LiteratureExtensibleResponse):
+    result_id: str | None = None
+    title: str | None = None
+    similarity: float
+
+
 class LiteratureWorkResponse(LiteratureExtensibleResponse):
     id: str | None = None
     title: str | None = None
@@ -370,7 +376,7 @@ class LiteratureWorkResponse(LiteratureExtensibleResponse):
     provenance: dict[str, list[str]] | None = None
     conflicts: JsonObject | None = None
     duplicate_key: str | None = None
-    possible_duplicates: list[str] | None = None
+    possible_duplicates: list[LiteraturePossibleDuplicateResponse | str] | None = None
     in_resources: bool | None = None
     is_retracted: bool | None = None
     retraction_sources: list[str] | None = None

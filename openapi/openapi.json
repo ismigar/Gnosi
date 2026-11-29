@@ -18781,6 +18781,42 @@
         "title": "LiteratureOpenTextResponse",
         "type": "object"
       },
+      "LiteraturePossibleDuplicateResponse": {
+        "additionalProperties": true,
+        "properties": {
+          "result_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Id"
+          },
+          "similarity": {
+            "title": "Similarity",
+            "type": "number"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "similarity"
+        ],
+        "title": "LiteraturePossibleDuplicateResponse",
+        "type": "object"
+      },
       "LiteraturePrismaResponse": {
         "additionalProperties": true,
         "properties": {
@@ -20451,7 +20487,14 @@
             "anyOf": [
               {
                 "items": {
-                  "type": "string"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/LiteraturePossibleDuplicateResponse"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "type": "array"
               },

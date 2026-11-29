@@ -19914,6 +19914,17 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** LiteraturePossibleDuplicateResponse */
+        LiteraturePossibleDuplicateResponse: {
+            /** Result Id */
+            result_id?: string | null;
+            /** Similarity */
+            similarity: number;
+            /** Title */
+            title?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
         /** LiteraturePrismaResponse */
         LiteraturePrismaResponse: {
             /** Duplicates Removed */
@@ -20313,7 +20324,7 @@ export interface components {
             /** Peer Reviewed */
             peer_reviewed?: boolean | null;
             /** Possible Duplicates */
-            possible_duplicates?: string[] | null;
+            possible_duplicates?: (components["schemas"]["LiteraturePossibleDuplicateResponse"] | string)[] | null;
             /** Provenance */
             provenance?: {
                 [key: string]: string[];
