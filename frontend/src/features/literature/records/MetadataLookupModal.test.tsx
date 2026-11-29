@@ -228,7 +228,10 @@ describe('MetadataLookupModal', () => {
         const file = new File(['pdf'], 'book.pdf', { type: 'application/pdf' });
         Object.defineProperty(input, 'files', { value: [file] });
 
-        await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+        await act(async () => {
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+            await Promise.resolve();
+        });
 
         expect(document.activeElement?.textContent).toBe('Choose the edition of your PDF');
         expect(document.body.textContent).toContain('First Press · 1999');
