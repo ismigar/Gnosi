@@ -117,7 +117,7 @@ def write_call(*, provider: str, model_id: str, input_tokens: int | None,
                duration_ms: float = 0, status: str = "completed",
                metadata: dict[str, str] | None = None, generation_id: str = "",
                settle_budget: bool = True, pricing_details: dict[str, Any] | None = None,
-               refine_budget: bool = False) -> bool:
+               refine_budget: bool = False, measured_budget_cost: Decimal | None = None) -> bool:
     attribution = {**context_metadata(), **(metadata or {})}
     stamp = created if created is not None else time.time()
     cost = decimal_cost(cost_usd)
@@ -138,12 +138,16 @@ def write_call(*, provider: str, model_id: str, input_tokens: int | None,
                        (identifier, generation_id,
                         str(cost) if cost is not None and cost_source == "estimated" else None,
                         str(cost) if cost is not None and cost_source == "reported" else None))
-        if cursor.rowcount and settle_budget and cost_source in {"reported", "local"}:
+        if cursor.rowcount and measured_budget_cost is not None:
+            from backend.services.reading_budget import settle
+            settle(db, identifier, measured_budget_cost)
+        elif cursor.rowcount and settle_budget and cost_source in {"reported", "local"}:
             from backend.services.reading_budget import settle
             settle(db, identifier, cost)
         if cursor.rowcount and pricing_details is not None:
             db.execute("INSERT INTO usage_pricing VALUES (?,?)", (identifier, json.dumps(pricing_details)))
-        if cursor.rowcount and status == "completed" and (refine_budget or (settle_budget and cost_source == "estimated")):
+        if (cursor.rowcount and measured_budget_cost is None and status == "completed"
+                and (refine_budget or (settle_budget and cost_source == "estimated"))):
             from backend.services.reading_budget import refine_reservation
             if pricing_details is not None and generation_id:
                 bound = decimal_cost(pricing_details.get("reservation_bound_usd"))

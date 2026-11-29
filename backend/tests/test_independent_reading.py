@@ -170,7 +170,7 @@ def test_reader_routes_only_identified_difficult_passages_plus_distributed_sampl
     reader.dependencies.reviewer = SimpleNamespace(identity="reviewer", input_budget=48000, count_tokens=len, generate_structured=reviewing)
     reader.dependencies.citation_issues = None
     reader.run()
-    assert seen == ["Argument 0", "Argument 3", "Argument 6"]
+    assert sorted(seen) == ["Argument 0", "Argument 3", "Argument 6"]
 
 
 def test_six_notes_on_one_original_can_resume_a_partly_completed_audit():

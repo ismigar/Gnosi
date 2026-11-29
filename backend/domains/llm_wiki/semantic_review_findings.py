@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from copy import deepcopy
 from dataclasses import replace
 import re
-from typing import TYPE_CHECKING, cast
+from typing import Any, TYPE_CHECKING, cast
 
-from backend.domains.llm_wiki.chunking import records
+from backend.domains.llm_wiki.audit_findings import add_resolution_proofs, issue_texts
+from backend.domains.llm_wiki.chunking import record, records
 from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue
 from backend.domains.llm_wiki.review_selection import passage_occurrence
 from backend.domains.llm_wiki.semantic_contracts import review_schema, validate_schema
@@ -20,6 +22,12 @@ if TYPE_CHECKING:
 
 Accepted = tuple[dict[str, object], list[dict[str, object]]]
 _NOTE = re.compile(r"\b(?:note|nota)[ _]+([1-9]\d*)\b", re.I)
+
+
+class ReportedJointIssues(PassageReviewIssue):
+    def __init__(self, findings: list[str], diagnostic: str) -> None:
+        super().__init__(diagnostic)
+        self.findings = findings
 
 
 class PartialJointReview(PassageReviewIssue):
@@ -49,7 +57,7 @@ def isolate_findings(answer: dict[str, object], batch: ReviewBatch, reader: Cont
                      check: Callable[[dict[str, object], ReviewBatch, ContextualReader], None],
                      issue: PassageReviewIssue) -> PartialJointReview | None:
     size = len(batch.targets)
-    if size <= 1 or answer.get("evidence_requests"):
+    if size <= 1 or answer.get("evidence_requests") or batch.payload.get("prior_findings"):
         return None
     try:
         validate_schema(answer, batch.schema)
@@ -86,15 +94,47 @@ def isolate_findings(answer: dict[str, object], batch: ReviewBatch, reader: Cont
     return PartialJointReview(str(issue), accepted, pending) if accepted and pending else None
 
 
+def _finding_offsets(item: dict[str, Any], finding: str, start: int, size: int) -> set[int]:
+    saved = record(item.get("prior_finding_offsets")).get(finding)
+    if isinstance(saved, list):
+        return {offset for offset in saved if type(offset) is int and start <= offset < start + size}
+    labels = {start + int(number) - 1 for number in _NOTE.findall(finding) if 1 <= int(number) <= size}
+    return labels or set(range(start, start + size))
+
+
+def include_prior_findings(batch: ReviewBatch, pending: dict[str, Any]) -> ReviewBatch:
+    existing = records(list(record(batch.payload.get("prior_findings")).values()))
+    findings = {str(item["finding"]): list(cast(list[int], item["notes"])) for item in existing}
+    for item in pending.values():
+        start, size = item["offset"], item["size"]
+        common = range(max(start, batch.offset), min(start + size, batch.offset + len(batch.targets)))
+        if common:
+            for finding in issue_texts(item.get("prior_findings", item.get("reason"))):
+                offsets = _finding_offsets(item, finding, start, size)
+                local = [i - batch.offset + 1 for i in common if i in offsets]
+                if local:
+                    positions = findings.setdefault(finding, [])
+                    positions.extend(number for number in local if number not in positions)
+    if not findings:
+        return batch
+    payload, schema = dict(batch.payload), deepcopy(batch.schema)
+    if existing:
+        schema["required"].remove("resolution_proofs")
+    add_resolution_proofs(payload, schema, findings, note_count=len(batch.targets))
+    return replace(batch, payload=payload, schema=schema)
+
+
 def defer_review(engine: SemanticReader, batch: ReviewBatch, issue: PassageReviewIssue, deferred: set[str],
                  keys: evidence_lookup.ReviewCheckpointKeys) -> None:
     state = engine.state
     pending = state.setdefault("pending_review_groups", {})
     owners = list(dict.fromkeys(job for job in
         (*batch.checkpoint_owners, engine.reader.resume_job_id, engine.reader.job_id) if job))
-    def hold(key: str, offset: int, targets: list[Target], reason: str) -> None:
+    def hold(key: str, offset: int, targets: list[Target], reason: str,
+             findings: dict[str, list[int]]) -> None:
         pending[key] = {"passages": {passage_occurrence(engine.reader.chunks[t[0]], t[3]): t[3].get("locator") for t in targets},
-                        "offset": offset, "size": len(targets), "reason": reason, "review_jobs": owners}
+                        "offset": offset, "size": len(targets), "reason": reason, "review_jobs": owners,
+                        "prior_findings": list(findings), "prior_finding_offsets": findings}
         deferred.add(key)
 
     deferred.add(batch.key)
@@ -102,16 +142,34 @@ def defer_review(engine: SemanticReader, batch: ReviewBatch, issue: PassageRevie
         pending.pop(batch.key, None)
         for index, reason in issue.pending.items():
             offset = batch.offset + index
-            hold(keys.individual_key(offset), offset, [batch.targets[index]], reason)
+            hold(keys.individual_key(offset), offset, [batch.targets[index]], reason, {reason: [offset]})
         for index, (answer, sources) in issue.accepted.items():
             offset = batch.offset + index
             key = keys.individual_key(offset)
             state["reviewed_groups"][key] = answer
+            if batch.pdf_reviewer:
+                reviewer = engine.deps.reviewer
+                assert reviewer is not None
+                state.setdefault("pdf_review_revisions", {})[key] = reviewer.identity
             state.setdefault("reviewed_ranges", {})[str(offset)] = 1
             state.setdefault("review_sources", {})[key] = evidence_lookup.references(sources)
             pending.pop(key, None)
         state["step"] += 1
     else:
-        hold(batch.key, batch.offset, batch.targets, str(issue))
+        prior = pending.get(batch.key, {})
+        round_findings = state.get("evidence_round_findings", {}).pop(batch.key, {})
+        found = {
+            str(item["finding"]): [batch.offset + number - 1 for number in cast(list[int], item["notes"])]
+            for item in records(list(record(batch.payload.get("prior_findings")).values()))
+        }
+        # Project the currently assigned notes back into durable source-order
+        # offsets. Their original text still names the parent batch positions.
+        for item in (prior, round_findings):
+            for finding in issue_texts(item.get("prior_findings")):
+                found.setdefault(finding, sorted(_finding_offsets(item, finding, batch.offset, len(batch.targets))))
+        reported = issue.findings if isinstance(issue, ReportedJointIssues) else []
+        for finding in reported:
+            found.setdefault(finding, sorted(_finding_offsets({}, finding, batch.offset, len(batch.targets))))
+        hold(batch.key, batch.offset, batch.targets, str(issue), found)
     state["completed"] = False
     engine.save()

@@ -196,29 +196,22 @@ def _select_model_route(
             fallback_model=model_name,
         )
         return str(provider_name or ""), str(model_name) if model_name else None, strategy
-    if llm_mode != "agent_default" or not provider_name or not model_name:
+    if llm_mode != "agent_default":
         return provider_name, model_name, strategy
-
+    if profile.agent_data.get("model_tier"):
+        from backend.services.agent_model_tiers import resolve_tier_route
+        if (tier_route := resolve_tier_route(profile.agent_data, profile.ai_cfg, load_registry(), is_available=lambda p: dependencies.provider_is_available(p, (profile.providers or {}).get(p) or {}), message=user_message)) is not None:
+            return tier_route
+    if not provider_name or not model_name or normalize_model_strategy(profile.agent_data)["mode"] == "pinned":
+        return provider_name, model_name, strategy
     configured_strategy = normalize_model_strategy(profile.agent_data)
-    if configured_strategy["mode"] == "pinned":
-        return provider_name, model_name, strategy
     registry = load_registry()
     usage, budget = current_routing_limits()
     strategy = choose_agent_model(
-        user_message,
-        profile.agent_data,
-        registry,
-        is_available=lambda provider: dependencies.provider_is_available(
-            provider,
-            (profile.providers or {}).get(provider) or {},
-        ),
-        quality_scores=quality_scores(),
-        usage=usage,
-        budget=budget,
-        selector=decision_selector(
-            configured_strategy["decision_engine"], profile.providers, budget,
-            disconnected=profile.ai_cfg.get("disconnected_providers") or [],
-        ),
+        user_message, profile.agent_data, registry,
+        is_available=lambda provider: dependencies.provider_is_available(provider, (profile.providers or {}).get(provider) or {}),
+        quality_scores=quality_scores(), usage=usage, budget=budget,
+        selector=decision_selector(configured_strategy["decision_engine"], profile.providers, budget, disconnected=profile.ai_cfg.get("disconnected_providers") or []),
     )
     selected_route = strategy["selected"]
     return str(selected_route["provider"]), str(selected_route["model"]), strategy
@@ -492,14 +485,15 @@ def build_prompts(
     context_window_tokens = _model_context_window(model.provider_name, model.model_name)
     model_input_chars = max(8_000, int(context_window_tokens * 0.75 * 3))
     persona = str(profile.agent_data.get("persona", ""))
-    from backend.services.agent_behavior import resource
+    from backend.services.agent_behavior import out_of_scope_block, resource
     boundary = str(profile.agent_data.get("_execution_data_boundary") or resource("system/data-boundary.md"))
     if not preserve_instructions:
         persona = persona[:8_000]
     if "_execution_detailed_persona" not in profile.agent_data:
         profile.agent_data["_execution_detailed_persona"] = _detailed_persona(instructions_dir, profile.target_id)
     detailed = str(profile.agent_data["_execution_detailed_persona"])
-    combined = f"{persona}\n\n{detailed}" if detailed else persona
+    scope_block = out_of_scope_block(profile.agent_data, preserve_instructions=preserve_instructions)
+    combined = "\n\n".join(part for part in (persona, detailed, scope_block) if part)
     active_runtime_ids = tuple(
         str(skill_id)
         for skill_id in (getattr(profile.resolved_runtime, "active_skill_ids", ()) or ())

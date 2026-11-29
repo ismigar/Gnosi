@@ -9,7 +9,10 @@ from contextvars import ContextVar
 from decimal import Decimal
 from typing import Any, AsyncIterator, Iterator
 
+import httpx
+import httpx2
 from langchain_core.callbacks import BaseCallbackHandler
+from openai import APIConnectionError, RateLimitError
 
 from backend.services import ai_usage_ledger as ledger
 
@@ -38,6 +41,8 @@ def observe(value: Any, *, state: dict[str, Any] | None = None) -> None:
         state["generation_id"] = str(response["id"])
     if response.get("model"):
         state["actual_model"] = str(response["model"])
+    if response.get("status"):
+        state["response_status"] = str(response["status"])
     if response.get("service_tier"):
         state["service_tier"] = str(response["service_tier"])
 
@@ -97,6 +102,17 @@ def _observed_result(value: Any) -> Any:
     return value
 
 
+
+def _standard_reading_timeout(current: Any) -> httpx.Timeout | None:
+    """Limit connection setup and socket inactivity, leaving the operation deadline separate."""
+    if current is None or isinstance(current, (float, int)):
+        current = httpx.Timeout(current)
+    if not isinstance(current, (httpx.Timeout, httpx2.Timeout)):
+        return None
+    connect = 45 if current.connect is None else min(current.connect, 45)
+    read = 60 if current.read is None else min(current.read, 60)
+    return httpx.Timeout(connect=connect, read=read, write=current.write, pool=current.pool)
+
 class ObservedResource:
     """Preserve the SDK surface, including raw-response parse and streams."""
     def __init__(self, resource: Any, sdk_client: Any = None) -> None:
@@ -111,12 +127,24 @@ class ObservedResource:
         def call(*args: Any, **kwargs: Any) -> Any:
             from backend.services import reading_budget
             state = _active.get()
-            if state is not None and "sdk_started" not in state and name in {"create", "parse"}:
-                state["sdk_started"] = time.perf_counter()
             if reading_budget.active():
                 sdk = self.sdk_client
                 if sdk is not None and hasattr(sdk, "max_retries"):
                     sdk.max_retries = 0
+            if state is not None and "sdk_started" not in state:
+                state["sdk_started"] = time.perf_counter()
+                if (state["direct_openai"] and state["attribution"].get("operation") == "knowledge.process-source.phase"
+                        and kwargs.get("service_tier") in {None, "auto", "default"}):
+                    from backend.services.openai_usage_pricing import reading_model
+                    if reading_model(state["provider"], state["model"]):
+                        # Bind the quoted Standard tariff independently of the
+                        # OpenAI project's automatic service-tier preference.
+                        kwargs["service_tier"] = "default"
+                    current = kwargs.get("timeout", getattr(self.sdk_client, "timeout", None))
+                    timeout = _standard_reading_timeout(current)
+                    if timeout is not None:
+                        kwargs["timeout"] = timeout
+                        state["standard_reading_transport"] = True
             result = attribute(*args, **kwargs)
             if inspect.isawaitable(result):
                 async def finish() -> Any:
@@ -165,19 +193,39 @@ def _attach_provider_timing(messages: list[Any], state: dict[str, Any]) -> None:
         item.response_metadata["gnosi_provider_timing"] = timing
 
 
+def _connection_failure(error: BaseException) -> BaseException | None:
+    cause = error.__cause__
+    while isinstance(cause, APIConnectionError):
+        cause = cause.__cause__
+    return cause
+
+
+def _rejected_without_usage(error: Any, state: dict[str, Any]) -> bool:
+    if state.get("raw_usage") or not state.get("sdk_started"):
+        return False
+    if state["direct_openai"] and isinstance(error, RateLimitError):
+        body = _mapping(error.body)
+        return error.status_code == 429 and not (body.get("usage") or _mapping(body.get("error")).get("usage"))
+    if isinstance(error, APIConnectionError):
+        return isinstance(_connection_failure(error), (
+            httpx.ConnectError, httpx.ConnectTimeout, httpx2.ConnectError, httpx2.ConnectTimeout))
+    return False
+
+
 class UsageCallback(BaseCallbackHandler):
     run_inline = True
     raise_error = True
-    def __init__(self, provider: str, model: str, api_key: str = "") -> None:
+    def __init__(self, provider: str, model: str, api_key: str = "", *, direct_openai: bool = False) -> None:
         self.provider, self.model = provider, model
         self.api_key = api_key
+        self.direct_openai = direct_openai
         self.pending: dict[str, dict[str, Any]] = {}
         self.lock = threading.Lock()
     def on_chat_model_start(self, serialized: Any, messages: Any, *, run_id: Any, **kwargs: Any) -> None:
         from backend.services import reading_budget
         state: dict[str, Any] = {"id": str(run_id), "provider": self.provider, "model": self.model, "started": time.time(),
             "started_monotonic": time.perf_counter(), "attribution": ledger.context_metadata(), "raw_usage": {},
-            "reading_budget_active": reading_budget.active()}
+            "reading_budget_active": reading_budget.active(), "direct_openai": self.direct_openai}
         try:
             from backend.agent.model_catalog import catalog_model_cost
             from backend.agent.model_router import load_registry
@@ -199,7 +247,8 @@ class UsageCallback(BaseCallbackHandler):
             state.setdefault("rates", None)
         parameters = kwargs.get("invocation_params") or {}
         state["cache_options"] = parameters.get("prompt_cache_options")
-        reading_budget.reserve(str(run_id), messages, parameters, state.get("rates"), self.provider, self.model)
+        reading_budget.reserve(str(run_id), messages, parameters, state.get("rates"), self.provider, self.model,
+                               direct_openai=self.direct_openai)
         with self.lock:
             self.pending[str(run_id)] = state
         _active.set(state)
@@ -222,15 +271,23 @@ class UsageCallback(BaseCallbackHandler):
             # a native vendor's tariff inferred from an OpenRouter model prefix.
             cost, source = price(self.provider, model, tokens, raw, state.get("rates"))
             from backend.services.openai_usage_pricing import measured
-            pricing = measured(self.provider, model, tokens, raw, state.get("rates"),
+            provider_tokens = normalize(raw, {})
+            pricing = measured(self.provider, model, provider_tokens, raw, state.get("rates"),
                 state.get("service_tier") or response_meta.get("service_tier"), state.get("cache_options"))
-            if pricing is not None and source != "reported":
-                cost, source = Decimal(pricing["cost_usd"]), "estimated"
             from backend.services.openai_usage_pricing import reading_model
             observed = state.get("actual_model", "")
             same_model = observed == self.model or (bool(observed) and self.model == reading_model(self.provider, observed))
-            if error is not None or not same_model:
-                pricing = None  # Keep the full hold for failed/changed-model calls.
+            if not self.direct_openai or not same_model:
+                pricing = None
+            if pricing is not None and source != "reported":
+                cost, source = Decimal(pricing["cost_usd"]), "estimated"
+            measured_budget_cost = None
+            if state["reading_budget_active"] and self.direct_openai:
+                if (pricing is not None and pricing["cache_breakdown_complete"] and state.get("generation_id")
+                        and state.get("raw_usage") and (error is None or state.get("response_status") in {"completed", "incomplete"})):
+                    measured_budget_cost = Decimal(pricing["cost_usd"])
+            if state["reading_budget_active"] and _rejected_without_usage(error, state):
+                measured_budget_cost = Decimal(0)
             # A wallet charge of zero does not mean subscription credits were
             # unused. Keep the direct provider's measured consumption separate.
             defer_budget = self.provider in {'openrouter', 'openai'} and state.get('reading_budget_active', False)
@@ -239,7 +296,8 @@ class UsageCallback(BaseCallbackHandler):
                 duration_ms=(time.time() - state["started"]) * 1000,
                 status="cancelled" if isinstance(error, BaseException) and (type(error).__name__ in {"CancelledError", "AgentTurnCancelled"}) else "failed" if error is not None else "completed",
                 metadata=state["attribution"], generation_id=generation_id, settle_budget=not defer_budget,
-                pricing_details=pricing, refine_budget=self.provider != "openrouter" and state.get("reading_budget_active", False))
+                pricing_details=pricing, refine_budget=pricing is not None and state["reading_budget_active"],
+                measured_budget_cost=measured_budget_cost)
             funding_confirmed = False
             if added and defer_budget and self.provider == 'openrouter':
                 from backend.services.ai_usage_openrouter import budget_cost
@@ -272,6 +330,9 @@ class UsageCallback(BaseCallbackHandler):
             if state is not None:
                 observe(getattr(error, "completion", None), state=state)
                 _observe_http_response(getattr(error, "response", None), state=state)
+                if (state.get("standard_reading_transport") and isinstance(error, APIConnectionError)
+                        and isinstance(_connection_failure(error), (httpx.ReadTimeout, httpx2.ReadTimeout))):
+                    setattr(error, "gnosi_reading_socket_timeout", True)
         self._finish(run_id, result=kwargs.get("response"), error=error)
 
 
@@ -293,7 +354,11 @@ def instrument(model: Any, provider: str, model_id: str | None) -> Any:
     credential = getattr(model, "openai_api_key", None)
     get_secret = getattr(credential, "get_secret_value", None)
     api_key = get_secret() if callable(get_secret) else str(credential or "")
-    callback = UsageCallback(provider, actual, api_key if provider == "openrouter" else "")
+    from backend.services.reading_performance import direct_endpoint
+    root_url = getattr(getattr(model, "root_client", None), "base_url", None)
+    direct_openai = (provider == "openai" and root_url is not None and direct_endpoint(str(root_url))
+                     and not getattr(model, "extra_body", None))
+    callback = UsageCallback(provider, actual, api_key if provider == "openrouter" else "", direct_openai=direct_openai)
     if model.callbacks is not None and not isinstance(model.callbacks, list):
         manager = model.callbacks.copy()
         manager.add_handler(callback, inherit=True)
