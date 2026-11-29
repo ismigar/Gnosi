@@ -1148,6 +1148,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ai/model-tiers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Model Tiers */
+        get: operations["get_model_tiers_api_ai_model_tiers_get"];
+        /** Update Model Tiers */
+        put: operations["update_model_tiers_api_ai_model_tiers_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ai/models": {
         parameters: {
             query?: never;
@@ -14246,6 +14264,11 @@ export interface components {
             operations: {
                 [key: string]: string;
             }[];
+            /**
+             * Out Of Scope
+             * @default
+             */
+            out_of_scope: string;
             /** Skills */
             skills: {
                 [key: string]: unknown;
@@ -19723,6 +19746,17 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** LiteraturePossibleDuplicateResponse */
+        LiteraturePossibleDuplicateResponse: {
+            /** Result Id */
+            result_id?: string | null;
+            /** Similarity */
+            similarity: number;
+            /** Title */
+            title?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
         /** LiteraturePrismaResponse */
         LiteraturePrismaResponse: {
             /** Duplicates Removed */
@@ -20122,7 +20156,7 @@ export interface components {
             /** Peer Reviewed */
             peer_reviewed?: boolean | null;
             /** Possible Duplicates */
-            possible_duplicates?: string[] | null;
+            possible_duplicates?: (components["schemas"]["LiteraturePossibleDuplicateResponse"] | string)[] | null;
             /** Provenance */
             provenance?: {
                 [key: string]: string[];
@@ -22269,6 +22303,28 @@ export interface components {
             expected_revision?: string | null;
             /** Models */
             models: components["schemas"]["JsonValue"][];
+        };
+        /** ModelTierRoute */
+        ModelTierRoute: {
+            /** Model */
+            model: string;
+            /** Provider */
+            provider: string;
+        };
+        /** ModelTiersConfig */
+        ModelTiersConfig: {
+            /** Advanced */
+            advanced?: components["schemas"]["ModelTierRoute"][];
+            /**
+             * Gauntlet Reviewer Tier
+             * @default
+             * @enum {string}
+             */
+            gauntlet_reviewer_tier: "" | "minimal" | "standard" | "advanced";
+            /** Minimal */
+            minimal?: components["schemas"]["ModelTierRoute"][];
+            /** Standard */
+            standard?: components["schemas"]["ModelTierRoute"][];
         };
         /** NativeCompletion */
         NativeCompletion: {
@@ -32493,6 +32549,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelReliabilityResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_model_tiers_api_ai_model_tiers_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelTiersConfig"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_model_tiers_api_ai_model_tiers_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelTiersConfig"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelTiersConfig"];
                 };
             };
             /** @description Validation Error */
