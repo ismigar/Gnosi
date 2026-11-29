@@ -4766,6 +4766,8 @@
     "height_percent": "Maximum window height (%)"
   },
   "metadata_lookup": {
+    "choose_edition": "Choose the edition of your PDF",
+    "use_pdf_details": "Use the PDF details",
     "creating_resource": "Preparing the resource…",
     "saving_file": "Saving the PDF…",
     "creating_cover": "Creating the cover…",

@@ -8,6 +8,7 @@ from typing import Any, TypeVar
 
 from backend.domains.vault.registry.records import RecordReader, is_object_list, is_record
 from backend.services.reference_names import role_fields
+from backend.services.reference_field_names import citation_key_value, with_reference_field_names
 from backend.services.reference_metadata import bibliographic_values, csl_details
 
 MetadataKey = TypeVar("MetadataKey", str, object)
@@ -115,8 +116,8 @@ def recursos_metadata_to_csl(
     metadata: dict[str, Any],
     resolve_csl_type: Callable[[object], str],
 ) -> dict[str, Any] | None:
-    metadata = bibliographic_values(metadata)
-    citation_key = metadata.get("Citation Key")
+    metadata = bibliographic_values(with_reference_field_names(metadata))
+    citation_key = citation_key_value(metadata)
     if not citation_key:
         return None
     item: dict[str, Any] = {
@@ -126,7 +127,7 @@ def recursos_metadata_to_csl(
     }
     authors = structured_authors_to_csl(find_structured_authors(metadata))
     if not authors:
-        authors = parse_authors_to_csl(str(metadata.get("Authors") or ""))
+        authors = parse_authors_to_csl(str(metadata.get("Authors") or metadata.get("Autoría") or ""))
     if authors:
         item["author"] = authors
     item.update(csl_details(metadata))

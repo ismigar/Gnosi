@@ -8,12 +8,14 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+import yaml
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict
 
 from backend.domains.vault.citations.authors import find_structured_authors
 from backend.domains.vault.citations.state import CitationIndexState
 from backend.platform.files.coordinated import is_cloud_placeholder
+from backend.services.reference_field_names import citation_key_value, with_reference_field_names
 
 
 @dataclass(frozen=True)
@@ -24,6 +26,7 @@ class CitationSearchDependencies:
     canonicalize_id: Callable[[str], str]
     active_vault_path: Callable[[], str | Path | None]
     resolve_ensure_index: Callable[[], Callable[[str], dict[str, dict[str, object]]]]
+    citation_key_column: Callable[[str], str | None] | None = None
 
 
 class CitationSearchItemResponse(BaseModel):
@@ -68,7 +71,7 @@ def cite_author_from_metadata(metadata: dict[str, object]) -> str | None:
         )
         if joined:
             return joined
-    for key in ("Authors", "Autor", "Autors", "Author"):
+    for key in ("Authors", "Autoría", "Autor", "Autors", "Author"):
         value = metadata.get(key)
         if not value:
             continue
@@ -83,7 +86,7 @@ def cite_author_from_metadata(metadata: dict[str, object]) -> str | None:
 
 
 def cite_year_from_metadata(metadata: dict[str, object]) -> str | None:
-    for key in ("Any", "Year", "Data", "Date"):
+    for key in ("Any", "Data de publicació", "Year", "Data", "Date"):
         value = metadata.get(key)
         if value in (None, ""):
             continue
@@ -185,15 +188,17 @@ def _metadata_citation_entry(
     metadata: dict[str, object],
     canonical_reference: str | None,
     dependencies: CitationSearchDependencies,
+    key_column: str | None = None,
 ) -> tuple[str, dict[str, object]] | None:
-    citation_key = str(metadata.get("Citation Key") or "").strip()
+    citation_key = str(citation_key_value(metadata, key_column) or "").strip()
     if not citation_key:
         return None
     table_value = metadata.get("table_id") or metadata.get("database_table_id")
     if not _matches_reference_table(table_value, canonical_reference, dependencies):
         return "", {}
-    author = cite_author_from_metadata(metadata)
-    year = cite_year_from_metadata(metadata)
+    values = with_reference_field_names(metadata)
+    author = cite_author_from_metadata(values)
+    year = cite_year_from_metadata(values)
     return citation_key, {
         "id": entry.get("id"),
         "title": entry.get("title"),
@@ -207,8 +212,27 @@ def _metadata_citation_entry(
             citation_key,
             author,
             year,
-            metadata,
+            values,
         ),
+    }
+
+
+def _bounded_citation_metadata(head: str) -> dict[str, object]:
+    if not head.startswith("---\n"):
+        return {}
+    frontmatter, delimiter, _ = head[4:].partition("\n---\n")
+    if delimiter or frontmatter.endswith("\n---"):
+        try:
+            values = yaml.load(frontmatter.removesuffix("\n---"), Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
+        except yaml.YAMLError:
+            pass
+        else:
+            if isinstance(values, dict):
+                return {key: value for key, value in values.items() if isinstance(key, str)}
+    # An older or oversized header may be incomplete in the bounded read.
+    return {
+        match[1].strip().strip("'\""): match[2].strip().strip("'\"")
+        for match in re.finditer(r"^([^:\s][^:\r\n]*):[ \t]*([^\n\r]+)", frontmatter, re.MULTILINE)
     }
 
 
@@ -216,6 +240,7 @@ def _file_citation_entry(
     entry: Mapping[str, object],
     canonical_reference: str | None,
     dependencies: CitationSearchDependencies,
+    key_column: str | None = None,
 ) -> tuple[str, dict[str, object]] | None:
     path_value = entry.get("path")
     if not path_value:
@@ -228,40 +253,30 @@ def _file_citation_entry(
             return None
         with path.open("r", encoding="utf-8") as source:
             head = source.read(4096)
-        if not head.startswith("---"):
-            return None
-        key_match = re.search(
-            r"^Citation Key:\s*['\"]?([^'\"\n\r]+)",
-            head,
-            re.MULTILINE,
-        )
-        if not key_match:
-            return None
-        table_match = re.search(
-            r"^(?:database_table_id|table_id):\s*['\"]?([^'\"\n\r]+)",
-            head,
-            re.MULTILINE,
-        )
-        table_value = table_match.group(1).strip() if table_match else ""
-        if not _matches_reference_table(table_value, canonical_reference, dependencies):
-            return None
-        citation_key = key_match.group(1).strip()
+        metadata = _bounded_citation_metadata(head)
+        citation_key = str(citation_key_value(metadata, key_column) or "").strip()
         if not citation_key:
             return None
+        table_value = metadata.get("table_id") or metadata.get("database_table_id")
+        if not _matches_reference_table(table_value, canonical_reference, dependencies):
+            return None
+        values = with_reference_field_names(metadata)
+        author = cite_author_from_metadata(values)
+        year = cite_year_from_metadata(values)
         return citation_key, {
             "id": entry.get("id"),
             "title": entry.get("title"),
             "folder": entry.get("folder"),
             "citation_key": citation_key,
-            "author": None,
-            "year": None,
+            "author": author,
+            "year": year,
             "path": str(path),
             "search": cite_search_blob(
                 entry.get("title"),
                 citation_key,
-                None,
-                None,
-                None,
+                author,
+                year,
+                values,
             ),
         }
     except OSError:
@@ -275,11 +290,17 @@ def ensure_citation_index(
 ) -> dict[str, dict[str, object]]:
     with state.lock:
         current_size = dependencies.page_entry_count(vault_key)
-        if vault_key in state.indexes and state.sizes_at_build.get(vault_key) == current_size:
-            return state.indexes[vault_key]
-        index: dict[str, dict[str, object]] = {}
         reference_id = dependencies.resolve_reference_table_id()
         canonical_reference = dependencies.canonicalize_id(reference_id) if reference_id else None
+        key_column = dependencies.citation_key_column(reference_id) if reference_id and dependencies.citation_key_column else None
+        scope = (canonical_reference, key_column)
+        if (
+            vault_key in state.indexes
+            and state.sizes_at_build.get(vault_key) == current_size
+            and state.scope_at_build.get(vault_key) == scope
+        ):
+            return state.indexes[vault_key]
+        index: dict[str, dict[str, object]] = {}
         for entry in dependencies.page_entries(vault_key):
             metadata = entry.get("metadata") or {}
             if not isinstance(metadata, dict):
@@ -297,19 +318,21 @@ def ensure_citation_index(
                 metadata,
                 canonical_reference,
                 dependencies,
+                key_column,
             )
             if metadata_entry is not None:
                 citation_key, citation = metadata_entry
                 if citation_key and citation_key not in index:
                     index[citation_key] = citation
                 continue
-            file_entry = _file_citation_entry(entry, canonical_reference, dependencies)
+            file_entry = _file_citation_entry(entry, canonical_reference, dependencies, key_column)
             if file_entry is not None:
                 citation_key, citation = file_entry
                 if citation_key not in index:
                     index[citation_key] = citation
         state.indexes[vault_key] = index
         state.sizes_at_build[vault_key] = current_size
+        state.scope_at_build[vault_key] = scope
         return index
 
 
@@ -321,9 +344,11 @@ def invalidate_citation_index(
         if vault_key is None:
             state.indexes.clear()
             state.sizes_at_build.clear()
+            state.scope_at_build.clear()
         else:
             state.indexes.pop(vault_key, None)
             state.sizes_at_build.pop(vault_key, None)
+            state.scope_at_build.pop(vault_key, None)
 
 
 def _build_search_citations(

@@ -16,11 +16,18 @@ from backend.api.vault_routes import router as router
 from backend.domains.vault.citations import io_api as citation_io_api
 from backend.domains.vault.citations import keys_api as citation_keys_api
 from backend.domains.vault.citations import metadata_lookup
+from backend.domains.vault.citations import pdf_book_lookup
 from backend.domains.vault.citations import pdf_fallback as citation_pdf_fallback
 from backend.domains.vault.citations import search as citation_search
 from backend.domains.vault.citations import web_capture as citation_web_capture
 from backend.domains.vault.citations.authors import MetadataKey
-from backend.domains.vault.citations.cover_metadata import add_page_cover
+from backend.domains.vault.citations.cover_metadata import add_page_cover, openlibrary_cover
+from backend.domains.vault.citations.normalizers.identifiers import find_isbn_in_text
+from backend.domains.vault.citations.pdf_document import (
+    extract_text_from_pdf as _extract_text_from_pdf,
+    pdf_embedded_metadata as _pdf_embedded_metadata,
+    title_from_filename as _title_from_filename,
+)
 from backend.domains.vault.citations.request_contracts import (
     MetadataLookupRequest,
     UrlTranslationRequest,
@@ -68,6 +75,13 @@ class UrlTranslationResponse(BaseModel):
     error: str | None
 
 
+class PdfEditionCandidate(BaseModel):
+    """One matching catalogue edition the user can select."""
+
+    id: str
+    suggested: ResourceMetadata
+
+
 class PdfRecognitionResponse(BaseModel):
     """Metadata recognized from an uploaded PDF."""
 
@@ -75,6 +89,7 @@ class PdfRecognitionResponse(BaseModel):
     source: MetadataLookupSource | Literal["pdf"] | None
     suggested: ResourceMetadata
     error: str | None
+    candidates: list[PdfEditionCandidate] | None = None
 
 
 class ZoteroExtraPromotionResponse(BaseModel):
@@ -110,7 +125,7 @@ def _ensure_recursos_citation_key(
     any name/column heuristic. If the user changes the table in Settings, the
     generation follows the new one.
 
-    Generates only when (1) it's the references table, (2) the cell is empty
+    Generates only when (1) the references table defines a citation-key column, (2) the cell is empty
     —or `regenerate=True`, e.g. when duplicating so the copy doesn't collide—
     and (3) there is some bibliographic data (Authors/Any/Title), so as not to
     stamp junk keys on completely empty rows. The key is unique against the
@@ -120,7 +135,9 @@ def _ensure_recursos_citation_key(
         return metadata
     if table is None:
         table = _vault._table_by_id(ref_id)
-    ck_name = _vault._citation_key_prop_name(table) or "Citation Key"
+    ck_name = _vault._citation_key_prop_name(table)
+    if not ck_name:
+        return metadata
     if not regenerate and str(metadata.get(ck_name) or "").strip():
         return metadata
     authors = _vault._find_structured_authors(metadata) or metadata.get("Authors")
@@ -232,6 +249,10 @@ def _fill_autoria_from_authors(
     from backend.services.reference_names import structured_names, text_names
 
     properties = (table or {}).get("properties", [])
+    registered_names = {
+        prop.get("name") for prop in properties
+        if isinstance(prop, dict) and isinstance(prop.get("name"), str)
+    } if isinstance(properties, list) else set()
     if isinstance(properties, list):
         bind_roles(metadata, properties)
         for candidate in properties:
@@ -240,7 +261,7 @@ def _fill_autoria_from_authors(
             role = property_role(candidate)
             source = next((key for key, value in REFERENCE_CREATOR_ROLES.items() if value == role), None)
             target = candidate.get("name")
-            if source and isinstance(target, str) and source != target and metadata.get(target) in (None, "", []) and metadata.get(source):
+            if source and source not in registered_names and isinstance(target, str) and source != target and metadata.get(target) in (None, "", []) and metadata.get(source):
                 metadata[target] = metadata.pop(source)
     prop = _reference_autoria_prop(table)
     if not prop or not isinstance(prop.get("name"), str):
@@ -248,14 +269,17 @@ def _fill_autoria_from_authors(
     name = str(prop["name"])
     if metadata.get(name) not in (None, "", []):
         # Imported structured authors take precedence over their compatibility alias.
-        if structured_names(metadata.get(name)) and "; ".join(text_names(metadata.get(name))) == metadata.get("Authors"):
+        if "Authors" not in registered_names and structured_names(metadata.get(name)) and "; ".join(text_names(metadata.get(name))) == metadata.get("Authors"):
             metadata.pop("Authors", None)
         return metadata
-    parsed = structured_names(metadata.get("Autoría")) or _authors_string_to_autoria(str(metadata.get("Authors") or ""))
+    legacy_autoria = metadata.get("Autoría") if "Autoría" not in registered_names else None
+    legacy_authors = metadata.get("Authors") if "Authors" not in registered_names else None
+    parsed = structured_names(legacy_autoria) or _authors_string_to_autoria(str(legacy_authors or ""))
     if parsed:
         metadata[name] = parsed
-        metadata.pop("Authors", None)
-        if name != "Autoría":
+        if "Authors" not in registered_names:
+            metadata.pop("Authors", None)
+        if name != "Autoría" and "Autoría" not in registered_names:
             metadata.pop("Autoría", None)
     return metadata
 
@@ -338,32 +362,8 @@ generate_citation_key_endpoint = citation_keys_api.register_route(
 )
 
 
-def _extract_text_from_pdf(data: bytes, max_pages: int = 5) -> str:
-    """Text of the first `max_pages` pages of a PDF. Empty if pypdf is not
-    available or the PDF is scanned (no text layer)."""
-    try:
-        from pypdf import PdfReader
-    except ImportError:
-        _log.warning("pypdf not installed: PDF recognition disabled")
-        return ""
-    import io
-
-    try:
-        reader = PdfReader(io.BytesIO(data))
-        parts = []
-        for page in reader.pages[:max_pages]:
-            try:
-                parts.append(page.extract_text() or "")
-            except Exception:
-                continue
-        return "\n".join(parts)
-    except Exception as e:
-        _log.warning(f"PDF il·legible: {e}")
-        return ""
-
-
 def _identifiers_from_text(text: str) -> dict[str, object]:
-    """First DOI (and arXiv if there's an explicit prefix) found in a PDF's text."""
+    """Find the first DOI, explicitly labelled arXiv ID, and valid ISBN in PDF text."""
     found: dict[str, object] = {}
     doi = _vault._normalize_doi(text or "")
     if doi:
@@ -372,59 +372,10 @@ def _identifiers_from_text(text: str) -> dict[str, object]:
         arx = _vault._normalize_arxiv(text)
         if arx:
             found["arxiv"] = arx
+    isbn = find_isbn_in_text(text)
+    if isbn:
+        found["isbn"] = isbn
     return found
-
-
-def _pdf_embedded_metadata(data: bytes) -> dict[str, object]:
-    """Best-effort bibliographic metadata from a PDF's document-info dictionary.
-
-    Reads `/Title`, `/Author` and the year from `/CreationDate`. These fields
-    exist even in scanned PDFs with no text layer, so they let us register a
-    source that carries no DOI/ISBN/arXiv. Returns `{}` when pypdf is missing or
-    the PDF exposes nothing usable.
-    """
-    try:
-        from pypdf import PdfReader
-    except ImportError:
-        return {}
-    import io
-
-    try:
-        info = PdfReader(io.BytesIO(data)).metadata
-    except Exception as e:
-        _log.warning(f"PDF metadata unreadable: {e}")
-        return {}
-    if not info:
-        return {}
-    out: dict[str, object] = {}
-    try:
-        title = (info.title or "").strip()
-        if title:
-            out["title"] = title
-        author = (info.author or "").strip()
-        if author:
-            out["author"] = author
-        m = re.search("\\d{4}", str(info.creation_date_raw or ""))
-        if m:
-            out["year"] = m.group(0)
-    except Exception as e:
-        _log.warning(f"PDF metadata fields unreadable: {e}")
-    return out
-
-
-def _title_from_filename(filename: str) -> str:
-    """Human-readable title guessed from a PDF filename (last-resort source).
-
-    Strips any path and the `.pdf` extension and turns underscores into spaces.
-    Hyphens are kept (they are often part of real titles). Returns '' for an
-    empty or extension-only name.
-    """
-    if not filename:
-        return ""
-    stem = filename.rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
-    stem = re.sub("\\.pdf$", "", stem, flags=re.IGNORECASE)
-    stem = re.sub("_+", " ", stem)
-    return re.sub("\\s+", " ", stem).strip()
 
 
 def _pdf_fallback_to_recursos(
@@ -450,10 +401,26 @@ def _pdf_fallback_to_recursos(
     return citation_pdf_fallback.pdf_fallback_metadata(data, filename, ids, dependencies)
 
 
+def _pdf_edition_suggestion(edition: pdf_book_lookup.PdfBookEdition, fallback: ResourceMetadata) -> ResourceMetadata:
+    book = edition.metadata
+    suggested = _vault._openlibrary_to_recursos(book)
+    for column in ("Autoría", "Authors"):
+        if fallback.get(column):
+            suggested.setdefault(column, fallback[column])
+    for column, key in (("URL", "url"), ("Idioma", "language"), ("Suport", "format")):
+        if book.get(key):
+            suggested[column] = book[key]
+    cover = openlibrary_cover(book)
+    if cover:
+        suggested["cover"] = cover
+    return _vault._normalize_suggested_item_type(_vault._inject_citation_key(suggested))
+
+
 @router.post(
     "/recognize-pdf",
     dependencies=[Depends(require_role("editor"))],
     response_model=PdfRecognitionResponse,
+    response_model_exclude_unset=True,
 )
 async def recognize_pdf(
     file: UploadFile = File(...),
@@ -461,36 +428,60 @@ async def recognize_pdf(
     """Detects a PDF's reference, with a metadata fallback for id-less sources.
 
     Strategy:
-      1. Extract the first pages' text and look for a DOI/arXiv. If found, run
-         the external lookup (CrossRef/arXiv) — the richest result.
-      2. Otherwise (or if that lookup returns nothing) build a minimal record
+      1. Look for DOI, arXiv and ISBN in the first pages. Use the metadata
+         lookup, retrying with just the ISBN if a higher-priority lookup fails.
+      2. When no identifier was detected, search editions by PDF title and author.
+         Return choices if a unique edition cannot be confirmed.
+      3. Otherwise build a minimal record
          from the PDF's own document-info (`/Title`, `/Author`, `/CreationDate`)
          or the filename, so a scanned book / paper with no DOI/ISBN/arXiv can
          still be created and cited.
 
-    Response: { identifiers, source, suggested, error }. The `suggested` already
-    carries a `Citation Key`. Never writes anything to the Vault.
+    Returns metadata suggestions and, when needed, edition candidates. The
+    suggestions already carry a citation key. Never writes anything to the Vault.
     """
     data = await file.read()
     text = await asyncio.to_thread(_extract_text_from_pdf, data)
     ids = _identifiers_from_text(text) if text.strip() else {}
     if ids:
         result = await lookup_metadata(MetadataLookupRequest.model_validate(ids))
+        isbn = ids.get("isbn")
+        if isbn and not result["suggested"] and ("doi" in ids or "arxiv" in ids):
+            result = await lookup_metadata(MetadataLookupRequest.model_validate({"isbn": isbn}))
         if result.get("suggested"):
+            suggested = result["suggested"]
+            if isbn and result["source"] == "openlibrary" and not suggested.get("ISBN"):
+                suggested = {**suggested, "ISBN": isbn}
             return {
                 "identifiers": ids,
                 "source": result.get("source"),
-                "suggested": result.get("suggested", {}),
+                "suggested": suggested,
                 "error": result.get("error"),
             }
     fallback = await asyncio.to_thread(_pdf_fallback_to_recursos, data, file.filename or "", ids)
     if fallback:
-        return {
+        response: ResourceMetadata = {
             "identifiers": ids,
             "source": "pdf",
             "suggested": _vault._normalize_suggested_item_type(fallback),
             "error": None,
         }
+        if not ids:
+            search = await asyncio.to_thread(
+                pdf_book_lookup.search_pdf_book_editions,
+                str(fallback.get("Title") or ""),
+                str(fallback.get("Authors") or ""),
+                _vault._http_get,
+            )
+            match = search.clear_match()
+            if match:
+                response.update(source="openlibrary", suggested=_pdf_edition_suggestion(match, fallback))
+            elif search.editions:
+                response["candidates"] = [
+                    {"id": edition.key, "suggested": _pdf_edition_suggestion(edition, fallback)}
+                    for edition in search.editions
+                ]
+        return response
     return {
         "identifiers": ids,
         "source": None,

@@ -4743,6 +4743,8 @@
     "height_percent": "Altura máxima de la ventana (%)"
   },
   "metadata_lookup": {
+    "choose_edition": "Elige la edición del PDF",
+    "use_pdf_details": "Usar los datos del PDF",
     "creating_resource": "Preparando el recurso…",
     "saving_file": "Guardando el PDF…",
     "creating_cover": "Creando la portada…",

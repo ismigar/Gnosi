@@ -30933,9 +30933,43 @@
         "title": "PdfAnnotationResponse",
         "type": "object"
       },
+      "PdfEditionCandidate": {
+        "description": "One matching catalogue edition the user can select.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "suggested": {
+            "additionalProperties": true,
+            "title": "Suggested",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "suggested"
+        ],
+        "title": "PdfEditionCandidate",
+        "type": "object"
+      },
       "PdfRecognitionResponse": {
         "description": "Metadata recognized from an uploaded PDF.",
         "properties": {
+          "candidates": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PdfEditionCandidate"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidates"
+          },
           "error": {
             "anyOf": [
               {
@@ -119506,7 +119540,7 @@
     },
     "/api/vault/recognize-pdf": {
       "post": {
-        "description": "Detects a PDF's reference, with a metadata fallback for id-less sources.\n\nStrategy:\n  1. Extract the first pages' text and look for a DOI/arXiv. If found, run\n     the external lookup (CrossRef/arXiv) \u2014 the richest result.\n  2. Otherwise (or if that lookup returns nothing) build a minimal record\n     from the PDF's own document-info (`/Title`, `/Author`, `/CreationDate`)\n     or the filename, so a scanned book / paper with no DOI/ISBN/arXiv can\n     still be created and cited.\n\nResponse: { identifiers, source, suggested, error }. The `suggested` already\ncarries a `Citation Key`. Never writes anything to the Vault.",
+        "description": "Detects a PDF's reference, with a metadata fallback for id-less sources.\n\nStrategy:\n  1. Look for DOI, arXiv and ISBN in the first pages. Use the metadata\n     lookup, retrying with just the ISBN if a higher-priority lookup fails.\n  2. When no identifier was detected, search editions by PDF title and author.\n     Return choices if a unique edition cannot be confirmed.\n  3. Otherwise build a minimal record\n     from the PDF's own document-info (`/Title`, `/Author`, `/CreationDate`)\n     or the filename, so a scanned book / paper with no DOI/ISBN/arXiv can\n     still be created and cited.\n\nReturns metadata suggestions and, when needed, edition candidates. The\nsuggestions already carry a citation key. Never writes anything to the Vault.",
         "operationId": "recognize_pdf_api_vault_recognize_pdf_post",
         "parameters": [
           {
