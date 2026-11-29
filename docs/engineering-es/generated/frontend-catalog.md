@@ -52,7 +52,7 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | Grupo | Archivos | Líneas | Referencias literales a la API |
 | --- | ---: | ---: | ---: |
 | `app` | 22 | 2476 | 0 |
-| `features` | 1340 | 140605 | 57 |
+| `features` | 1340 | 140607 | 57 |
 | `generated` | 3 | 58866 | 608 |
 | `shared` | 363 | 38056 | 521 |
 
@@ -890,7 +890,7 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/vault/drawings/tldraw-editor/useTldrawPageCards.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/drawings/tldraw-editor/useTldrawPageCards.ts) | 227 | `useTldrawPageCards` | — |
 | [`frontend/src/features/vault/drawings/tldraw-editor/useTldrawPersistence.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/drawings/tldraw-editor/useTldrawPersistence.ts) | 167 | `useTldrawPersistence` | — |
 | [`frontend/src/features/vault/editor/AICorrectLayer.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/AICorrectLayer.tsx) | 178 | `AICorrectLayer`, `function` | — |
-| [`frontend/src/features/vault/editor/AIGenerateModal.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/AIGenerateModal.tsx) | 246 | `AIGenerateModal`, `function` | — |
+| [`frontend/src/features/vault/editor/AIGenerateModal.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/AIGenerateModal.tsx) | 248 | `AIGenerateModal`, `function` | — |
 | [`frontend/src/features/vault/editor/BibliographyBlock.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/BibliographyBlock.tsx) | 267 | `BibliographyBlock` | — |
 | [`frontend/src/features/vault/editor/BlockEditor.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/BlockEditor.tsx) | 12 | `BlockEditor` | — |
 | [`frontend/src/features/vault/editor/CiteInline.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/CiteInline.tsx) | 212 | `CiteInline` | — |
