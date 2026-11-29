@@ -11,6 +11,9 @@ from pathlib import Path
 from typing import Any
 from contextvars import ContextVar
 
+READING_PREFIX = ("reading_engine", "phase", "instruction", "properties", "global_map", "all_notes_map",
+                  "output_schema", "resource", "language", "dimensions", "source_document")
+
 ROOT = Path(__file__).resolve().parents[1] / "agent" / "behavior"
 frozen_resources: ContextVar[dict[str, str] | None] = ContextVar("agent_behavior_resources", default=None)
 
@@ -37,14 +40,27 @@ def task_input(task: str, **data: Any) -> str:
 def operation_input(request: Any, *, provider: str = "") -> str:
     """A stable, inspectable data envelope, including legacy caller input."""
     options = request.options
+    operation_text = request.input
     if request.operation == "knowledge.process-source.phase":
         # The tier/cache selector governs transport, not the reading task.
         options = {key: value for key, value in options.items()
                    if key not in {"reading_performance", "reading_review_notes", "reading_result_cache", "reading_pinned"}}
-    payload = {"operation": request.operation, "input": request.input,
+        try:
+            reading = json.loads(operation_text)
+        except (TypeError, ValueError):
+            reading = None
+        if isinstance(reading, dict) and set(reading).intersection(READING_PREFIX):
+            ordered = {key: reading[key] for key in READING_PREFIX if key in reading}
+            operation_text = json.dumps({**ordered, **reading}, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    payload = {"operation": request.operation, "input": operation_text,
                        "data": request.data, "options": options,
                        "language": request.language, "sources": request.context_refs,
                        "output_schema": request.output_schema}
+    if (request.operation == "knowledge.process-source.phase"
+            and request.output_schema and "$defs" not in request.output_schema):
+        # Quote-selection schemas carry passage-specific evidence in $defs.
+        # Keep those contracts after the shared JSON prefix.
+        payload = {"operation": request.operation, "output_schema": request.output_schema, **payload}
     if provider == "openrouter" and request.operation in {"team.plan", "team.replan", "team.view_edit"} and request.output_schema:
         from backend.domains.agent.structured_output import _has_dynamic_object
         if not _has_dynamic_object(request.output_schema):

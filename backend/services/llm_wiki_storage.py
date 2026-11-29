@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
-from backend.utils.metadata_io import MetadataUnavailable, read_metadata_text
+from backend.utils.metadata_io import MetadataUnavailable, read_metadata_bytes, read_metadata_text
 
-import contextvars
 import hashlib
 import json
 import threading
 import time
 import uuid
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from contextvars import ContextVar, copy_context
 from copy import deepcopy
 from pathlib import Path
 from typing import Optional
@@ -20,12 +22,14 @@ from backend.domains.vault.pages.foundation_values import PageMetadata
 from backend.domains.vault.registry.records import is_record
 from backend.services import llm_wiki_page_cache
 from backend.utils.open_values import float_value, get_value
-from backend.utils.safe_io import safe_write_json
+from backend.utils.safe_io import safe_write_bytes, safe_write_json
 
 _LOCK = threading.RLock()
 _JOBS: dict[str, dict[str, object]] = {}
 _RUNNING_BY_RESOURCE: dict[tuple[str, str], str] = {}
+_PAGE_STATE_LOCKS = tuple(threading.RLock() for _ in range(64))
 _PAGE_STATE_CACHE: dict[str, tuple[int, int, dict[str, object]]] = {}
+_DEFER_PAGE_CACHE_FLUSH = ContextVar("llm_wiki_defer_page_cache_flush", default=False)
 
 PAGE_STATE_VERSION = 1
 MANAGED_METADATA_PREFIX = "llm_wiki_"
@@ -86,6 +90,8 @@ def _page_cache_path() -> Path | None:
 
 def flush_page_state_cache() -> None:
     """Persist dirty sidecar cache entries to local storage for fast cold starts."""
+    if _DEFER_PAGE_CACHE_FLUSH.get():
+        return
     cache_path = _page_cache_path()
     if cache_path is None:
         return
@@ -93,9 +99,26 @@ def flush_page_state_cache() -> None:
         prefix = str(synced_root() / "pages")
     except (KeyError, RuntimeError, TypeError, OSError):
         prefix = ""
+    llm_wiki_page_cache.flush(cache_path, _snapshot_page_state_cache, prefix=prefix)
+
+
+def _snapshot_page_state_cache() -> dict[str, llm_wiki_page_cache.PageStateEntry]:
     with _LOCK:
-        snapshot = dict(_PAGE_STATE_CACHE)
-    llm_wiki_page_cache.flush(cache_path, snapshot, prefix=prefix)
+        return dict(_PAGE_STATE_CACHE)
+
+
+@contextmanager
+def batch_page_state_cache() -> Iterator[None]:
+    """Persist the derived cache once after a managed write or group of writes."""
+    if _DEFER_PAGE_CACHE_FLUSH.get():
+        yield
+        return
+    token = _DEFER_PAGE_CACHE_FLUSH.set(True)
+    try:
+        yield
+    finally:
+        _DEFER_PAGE_CACHE_FLUSH.reset(token)
+        flush_page_state_cache()
 
 
 def _read_page_state(path: Path) -> dict[str, object]:
@@ -177,55 +200,121 @@ def page_metadata_batch(pages: list[object]) -> list[PageMetadata]:
         return [page_metadata(page) for page in pages]
     with ThreadPoolExecutor(max_workers=min(16, len(pages))) as pool:
         futures = [
-            pool.submit(contextvars.copy_context().run, page_metadata, page)
+            pool.submit(copy_context().run, page_metadata, page)
             for page in pages
         ]
         return [future.result() for future in futures]
 
 
 def prepare_managed_markdown(metadata: PageMetadata) -> PageMetadata:
-    """Persist managed state and return portable Markdown frontmatter.
+    """Persist managed state before returning portable frontmatter."""
+    return _prepare_managed_markdown(metadata)
 
-    The sidecar is written before the caller rewrites the Markdown file. A
-    failure can therefore leave legacy metadata in the document, but never
-    removes the only durable copy of the managed state.
-    """
+
+def _page_state_lock(page_id: str) -> threading.RLock:
+    return _PAGE_STATE_LOCKS[hash(_safe_component(page_id)) % len(_PAGE_STATE_LOCKS)]
+
+
+def _prepare_managed_markdown(
+    metadata: PageMetadata,
+    before_write: Callable[[Path, dict[str, object]], None] | None = None,
+) -> PageMetadata:
     portable = deepcopy(metadata)
     page_id = str(portable.get("id") or "")
-    legacy_state = _legacy_page_state(portable)
-    if not page_id or (not legacy_state and not load_page_state(page_id)):
+    if not page_id:
         return portable
-
-    with _LOCK:
+    legacy_state = _legacy_page_state(portable)
+    with _page_state_lock(page_id):
         stored_state = load_page_state(page_id)
+        if not legacy_state and not stored_state:
+            return portable
         state = {**stored_state, **legacy_state}
-        path = page_state_path(page_id)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        payload = {
-            "version": PAGE_STATE_VERSION,
-            "page_id": page_id,
-            "metadata": state,
-        }
-        safe_write_json(path, payload, indent=2, ensure_ascii=False)
-        try:
-            stat = path.stat()
-            _PAGE_STATE_CACHE[str(path)] = (
-                stat.st_mtime_ns,
-                stat.st_size,
-                deepcopy(state),
-            )
-        except OSError:
-            _PAGE_STATE_CACHE.pop(str(path), None)
-        cache_path = _page_cache_path()
-        if cache_path is not None:
-            llm_wiki_page_cache.mark_dirty(cache_path)
-            flush_page_state_cache()
+        if state != stored_state or json.dumps(state) != json.dumps(stored_state):
+            path = page_state_path(page_id)
+            payload = {"version": PAGE_STATE_VERSION, "page_id": page_id, "metadata": state}
+            if before_write is not None:
+                before_write(path, payload)
+            _persist_page_state(path, state, payload)
 
     for key in list(portable):
         if str(key).startswith(MANAGED_METADATA_PREFIX):
             portable.pop(key, None)
     portable.pop("note_type", None)
     return portable
+
+
+def _file_revision(path: Path) -> tuple[int, int, int, int, int] | None:
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return None
+    return stat.st_dev, stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size
+
+
+@contextmanager
+def managed_markdown_write(path: Path, metadata: PageMetadata) -> Iterator[PageMetadata]:
+    """Stage the sidecar durably first and undo it if Markdown did not commit."""
+    page_id = str(metadata.get("id") or "")
+    if not page_id:
+        yield _prepare_managed_markdown(metadata)
+        return
+    sidecar: Path | None = None
+    before_markdown = before_sidecar = None
+    original: bytes | None = None
+    attempted: dict[str, object] = {}
+
+    def snapshot(candidate: Path, payload: dict[str, object]) -> None:
+        nonlocal sidecar, before_markdown, before_sidecar, original, attempted
+        before_markdown = _file_revision(path)
+        before_sidecar = _file_revision(candidate)
+        original = read_metadata_bytes(candidate) if before_sidecar is not None else None
+        sidecar = candidate
+        attempted = payload
+
+    with batch_page_state_cache(), _page_state_lock(page_id):
+        try:
+            yield _prepare_managed_markdown(metadata, snapshot)
+        except BaseException as error:
+            try:
+                # The Markdown writer replaces atomically. If a cancellation or
+                # exception follows that replace, its new sidecar is still valid.
+                if sidecar is not None and _file_revision(path) == before_markdown:
+                    changed = _file_revision(sidecar)
+                    if changed is not None and changed != before_sidecar:
+                        expected = json.dumps(attempted, indent=2, ensure_ascii=False).encode("utf-8")
+                        # A sync client may already have installed another version.
+                        if read_metadata_bytes(sidecar) == expected:
+                            try:
+                                if original is None:
+                                    sidecar.unlink()
+                                else:
+                                    safe_write_bytes(sidecar, original)
+                            finally:
+                                with _LOCK:
+                                    _PAGE_STATE_CACHE.pop(str(sidecar), None)
+                                _page_state_changed()
+            except Exception as rollback_error:
+                error.add_note(f"Could not restore managed state for {path}: {rollback_error}")
+            raise
+
+
+def _persist_page_state(path: Path, state: dict[str, object], payload: dict[str, object]) -> None:
+    safe_write_json(path, payload, indent=2, ensure_ascii=False)
+    try:
+        stat = path.stat()
+        with _LOCK:
+            _PAGE_STATE_CACHE[str(path)] = (stat.st_mtime_ns, stat.st_size, deepcopy(state))
+    except OSError:
+        with _LOCK:
+            _PAGE_STATE_CACHE.pop(str(path), None)
+    _page_state_changed()
+
+
+def _page_state_changed() -> None:
+    cache_path = _page_cache_path()
+    if cache_path is not None:
+        llm_wiki_page_cache.mark_dirty(cache_path)
+        flush_page_state_cache()
 
 
 def _job_path(job_id: str) -> Path:
