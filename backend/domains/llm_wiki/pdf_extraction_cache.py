@@ -43,9 +43,15 @@ def _read(path: Path, digest: str) -> list[dict[str, object]] | None:
         return None
 
 
-def extract_cached_pdf(path: Path, root: Path, extract: Callable[[], list[dict[str, object]]],
+def extract_cached_pdf(path: Path, root: Path,
+                       extract: Callable[[], list[dict[str, object]]],
                        *, source_path: Path | None = None) -> list[dict[str, object]]:
-    """Serialize concurrent misses; changed files or corrupt caches cannot reuse text."""
+    return extract_bound_pdf(path, root, extract, source_path=source_path)[0]
+
+
+def extract_bound_pdf(path: Path, root: Path, extract: Callable[[], list[dict[str, object]]],
+                      *, source_path: Path | None = None) -> tuple[list[dict[str, object]], str]:
+    """Return both the extracted text and the byte digest checked under the cache lock."""
     digest = file_digest(path)
     target = cache_path(root, source_path or path, digest)
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -54,10 +60,10 @@ def extract_cached_pdf(path: Path, root: Path, extract: Callable[[], list[dict[s
         if segments is None:
             segments = extract()
             if not segments:
-                return segments
+                return segments, digest
             if file_digest(path) != digest:
                 raise RuntimeError("The PDF changed during extraction; retry after the file finishes saving")
             safe_write_json(target, payload(digest, segments), ensure_ascii=False)
         elif file_digest(path) != digest:
             raise RuntimeError("The PDF changed while loading its extracted text")
-        return segments
+        return segments, digest

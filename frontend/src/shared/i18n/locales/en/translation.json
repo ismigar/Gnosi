@@ -6650,6 +6650,8 @@
     "estimate_loading": "Estimating without AI calls…",
     "estimate_failed": "Could not estimate processing. Close and reopen to retry.",
     "estimate_progress": "{{saved}} saved fragments; {{remaining}} remaining; about {{calls}} calls.",
+    "publish_saved_hint": "All fragments and the joint review are complete. You can publish the reviewed notes now without additional AI calls.",
+    "publish_saved_action": "Publish now (no AI)",
     "estimate_cost": "Conservative estimate for all remaining work: {{cost}}.",
     "estimate_unpriced": "The selected model has no verified tariff. Processing is blocked until its price is configured.",
     "estimate_tokens": "Estimated input: {{input}}; assumed output: {{output}} tokens. Repeated context is included.",
@@ -10012,6 +10014,36 @@
       "completed": "Completed",
       "failed": "Failed",
       "cancelled": "Cancelled"
+    }
+  },
+  "skill_audits": {
+    "title": "Skill regression audits",
+    "subtitle": "Periodically run tool-free test cases to detect regressions in skills.",
+    "empty": "No skill audit suites configured yet.",
+    "run_now": "Run now",
+    "every_days": "Every {{days}} days",
+    "cases_count": "{{count}} cases",
+    "status": {
+      "passed": "Passed",
+      "regressed": "Regression detected",
+      "failed": "Failed"
+    }
+  },
+  "watchdog": {
+    "title": "Execution watchdog",
+    "subtitle": "Detects stuck runs or transient errors and suggests safe recovery actions.",
+    "empty": "No open watchdog alerts.",
+    "sweep_now": "Check now",
+    "dismiss": "Dismiss",
+    "kind": {
+      "stale_run": "Stuck run",
+      "transient_failure": "Transient error",
+      "persistent_failure": "Persistent error"
+    },
+    "action": {
+      "resume": "Suggested action: resume",
+      "switch_model": "Suggested action: switch model",
+      "inspect": "Suggested action: inspect trace"
     }
   }
 }

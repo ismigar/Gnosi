@@ -18,6 +18,7 @@ function ProcessingDetails({ task, onClose }: { readonly task: ResourceProcessin
         extendingBudget={controller.extendingBudget} extendBudgetError={controller.extendBudgetError}
         onExtendBudget={(additionalUsd) => { void controller.extendBudget(additionalUsd); }}
         batchSize={controller.batchSize} onBatchSize={controller.setBatchSize} canStart={controller.canStart}
+        canPublishSaved={controller.canPublishSaved} onPublishSaved={() => { void controller.publishSaved(); }}
         error={task.error} force={controller.force} fresh={controller.fresh} onReprocess={controller.reprocess} job={task.job} modalRef={modalRef}
         onCancel={onClose} onDismiss={onClose} onStart={() => { void controller.start(); }}
         state={task.state} title={task.title} />;

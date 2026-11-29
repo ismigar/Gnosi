@@ -7213,6 +7213,8 @@
     "estimate_loading": "Calculando sin llamadas de IA…",
     "estimate_failed": "No se pudo calcular la estimación. Cierra y vuelve a abrir para reintentar.",
     "estimate_progress": "{{saved}} fragmentos guardados; {{remaining}} pendientes; unas {{calls}} llamadas.",
+    "publish_saved_hint": "Todos los fragmentos y la revisión conjunta están completados. Puedes publicar ya las notas revisadas en el Conocimiento sin más llamadas de IA.",
+    "publish_saved_action": "Publicar ahora (sin IA)",
     "estimate_cost": "Estimación conservadora de todo el trabajo pendiente: {{cost}}.",
     "estimate_unpriced": "El modelo elegido no tiene una tarifa verificada. El procesamiento queda bloqueado hasta configurar su precio.",
     "estimate_tokens": "Entrada estimada: {{input}}; salida prevista: {{output}} tokens. Incluye el contexto repetido.",
@@ -10073,6 +10075,36 @@
       "completed": "Completada",
       "failed": "Fallida",
       "cancelled": "Cancelada"
+    }
+  },
+  "skill_audits": {
+    "title": "Auditorías de regresión de habilidades",
+    "subtitle": "Ejecuta periódicamente casos de prueba sin herramientas para detectar regresiones en habilidades.",
+    "empty": "Todavía no hay ninguna batería de auditoría configurada.",
+    "run_now": "Ejecutar ahora",
+    "every_days": "Cada {{days}} días",
+    "cases_count": "{{count}} casos",
+    "status": {
+      "passed": "Superada",
+      "regressed": "Regresión detectada",
+      "failed": "Fallida"
+    }
+  },
+  "watchdog": {
+    "title": "Vigilante de ejecuciones",
+    "subtitle": "Detecta ejecuciones atascadas o errores temporales y propone acciones seguras de recuperación.",
+    "empty": "No hay alertas abiertas del vigilante.",
+    "sweep_now": "Comprobar ahora",
+    "dismiss": "Descartar",
+    "kind": {
+      "stale_run": "Ejecución atascada",
+      "transient_failure": "Error temporal",
+      "persistent_failure": "Error persistente"
+    },
+    "action": {
+      "resume": "Acción sugerida: reanudar",
+      "switch_model": "Acción sugerida: cambiar de modelo",
+      "inspect": "Acción sugerida: revisar traza"
     }
   }
 }

@@ -10,6 +10,8 @@ from collections.abc import Callable
 from typing import Any, Never, TYPE_CHECKING, TypedDict
 
 if TYPE_CHECKING:
+    from backend.domains.llm_wiki.audit_corrections import Correction
+    from backend.domains.llm_wiki.contextual_reading import ContextualReader
     from backend.domains.llm_wiki.semantic_quote_selection import QuoteSelection
     from backend.services.agent_output_repair import OutputRepair
 
@@ -143,6 +145,7 @@ class ReadingRuntime:
     reuse_results: bool = True
     skill_id: str = SKILL_ID
     provider_base_url: str | None = None
+    correction_crop: bytes | None = None
 
     @property
     def audit_batch_size(self) -> int:
@@ -310,6 +313,9 @@ class ReadingRuntime:
         from backend.domains.llm_wiki.semantic_quote_selection import quote_selection
         from backend.services.agent_execution import recover_reading_operation
         envelope = json.loads(prompt)
+        if envelope.get('phase') == 'source-audit-batch' and envelope.get('source_binding'):
+            from backend.services.reading_correction_facsimile import recover_batch
+            return recover_batch(self, prompt, envelope, validate, timeout)
         for numbered in ((False,) if literal_only else (False, True)):
             selection = quote_selection(envelope, number_audit_evidence=numbered)
             wire = compact_structured_input(selection.input) if selection else prompt
@@ -334,6 +340,19 @@ class ReadingRuntime:
         elif data.get("phase") == "verify" and data.get("reading_engine") == "semantic":
             options["reading_review_notes"] = len(data.get("notes", []))
         return self._structured_operation(prompt, schema, timeout, calls, options)
+
+    def with_correction_facsimile(self, worker: ContextualReader, entries: list[Correction],
+                                 payload: dict[str, Any]) -> tuple[ReadingRuntime, dict[str, Any]]:
+        from backend.services.reading_correction_facsimile import with_facsimile
+        return with_facsimile(self, worker, entries, payload)
+
+    def targeted_correction(self, worker: ContextualReader, entry: Correction, decision: dict[str, Any], *,
+                            source: dict[str, object] | None = None, anchor: str = '',
+                            extra_targets: list[tuple[dict[str, object], str]] | None = None,
+                            recover_only: bool = False) -> dict[str, Any] | None:
+        from backend.services.reading_targeted_repair import prepare_targeted_review, execute_targeted_review
+        repair = prepare_targeted_review(worker, self, entry, decision, source=source, anchor=anchor, extra_targets=extra_targets)
+        return execute_targeted_review(self, repair, recover_only=recover_only)
 
     def generate_structured(self, prompt: str, validate: Callable[[dict[str, object]], None], timeout: int) -> tuple[str, str]:
         import jsonschema
@@ -375,11 +394,13 @@ class ReadingRuntime:
                 except ReadingCheckpointUnavailable:
                     pass
             options: _OutputOptions = {}
+            from backend.services.reading_correction_facsimile import bind_image
+            bind_image(operation, envelope, self.correction_crop)
             if draft_schema is not None:
                 options["draft_schema"] = draft_schema
             if individual:
                 options["observe_model_output"] = observe
-            result = run_sync(operation, snapshot=self.snapshot, output_validator=checked, output_repair=repair, **options)
+            result = run_sync(operation, snapshot=self.snapshot, output_validator=checked, output_repair=repair, reading_crop=self.correction_crop, **options)
         except (ValueError, jsonschema.ValidationError) as error:
             _structured_error(error, audit_findings, source_review, selection)
         return selection.restore(result.result, draft_schema=draft_schema) if selection else result.result, result.model

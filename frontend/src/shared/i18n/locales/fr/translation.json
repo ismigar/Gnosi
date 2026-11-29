@@ -7213,6 +7213,8 @@
     "estimate_loading": "Calcul sans appels IA…",
     "estimate_failed": "Impossible de calculer l’estimation. Fermez puis rouvrez pour réessayer.",
     "estimate_progress": "{{saved}} fragments enregistrés ; {{remaining}} restants ; environ {{calls}} appels.",
+    "publish_saved_hint": "Tous les fragments et la révision conjointe sont terminés. Vous pouvez publier les notes révisées maintenant sans appels d’IA supplémentaires.",
+    "publish_saved_action": "Publier maintenant (sans IA)",
     "estimate_cost": "Estimation prudente de tout le travail restant : {{cost}}.",
     "estimate_unpriced": "Le modèle choisi ne dispose pas de tarif vérifié. Le traitement est bloqué jusqu’à la configuration du prix.",
     "estimate_tokens": "Entrée estimée : {{input}} ; sortie prévue : {{output}} jetons. Le contexte répété est inclus.",
@@ -10073,6 +10075,36 @@
       "completed": "Terminée",
       "failed": "Échouée",
       "cancelled": "Annulée"
+    }
+  },
+  "skill_audits": {
+    "title": "Audits de régression des compétences",
+    "subtitle": "Exécutez périodiquement des cas de test sans outils pour détecter les régressions.",
+    "empty": "Aucune suite d’audit configurée pour le moment.",
+    "run_now": "Exécuter maintenant",
+    "every_days": "Tous les {{days}} jours",
+    "cases_count": "{{count}} cas",
+    "status": {
+      "passed": "Réussi",
+      "regressed": "Régression détectée",
+      "failed": "Échoué"
+    }
+  },
+  "watchdog": {
+    "title": "Superviseur d’exécutions",
+    "subtitle": "Détecte les exécutions bloquées ou erreurs temporaires et propose des actions de reprise sûres.",
+    "empty": "Aucune alerte ouverte du superviseur.",
+    "sweep_now": "Vérifier maintenant",
+    "dismiss": "Ignorer",
+    "kind": {
+      "stale_run": "Exécution bloquée",
+      "transient_failure": "Erreur temporaire",
+      "persistent_failure": "Erreur persistante"
+    },
+    "action": {
+      "resume": "Action suggérée : reprendre",
+      "switch_model": "Action suggérée : changer de modèle",
+      "inspect": "Action suggérée : examiner la trace"
     }
   }
 }

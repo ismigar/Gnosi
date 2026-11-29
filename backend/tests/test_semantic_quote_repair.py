@@ -168,10 +168,10 @@ def test_quote_selection_uses_the_same_governed_runtime_and_two_call_allowance(m
     calls = []
     snapshot = SimpleNamespace(behavior_resources=True)
     runtime = ReadingRuntime('test-agent', 'openrouter', 'test-model', '', 48000, snapshot)
-    def execute(request, *, snapshot, output_validator, output_repair):
+    def execute(request, *, snapshot, output_validator, output_repair, reading_crop):
         assert request.max_model_calls == 2 and request.timeout_seconds == 240
         assert request.resume_requires_parent and request.operation == 'knowledge.process-source.phase'
-        assert snapshot is runtime.snapshot
+        assert snapshot is runtime.snapshot and reading_crop is None
         wire = json.loads(request.input)
         draft = selected_answer(answer, wire)
         draft['passages']['passage_1']['notes'][0]['primary_quote_ids'] = draft['passages']['passage_2']['notes'][0]['primary_quote_ids']

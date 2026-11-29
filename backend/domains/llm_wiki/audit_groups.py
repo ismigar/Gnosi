@@ -8,6 +8,7 @@ from typing import Any, TYPE_CHECKING, cast
 
 from backend.domains.llm_wiki.audit_checkpoint_provenance import passage_sources
 from backend.domains.llm_wiki.audit_findings import issue_texts
+from backend.domains.llm_wiki.audit_reference_context import reference_source_key, save_references
 from backend.domains.llm_wiki.chunking import record, records
 from backend.domains.llm_wiki.contextual_reading import ReadingCheckpointUnavailable, fingerprint
 from backend.domains.llm_wiki.pdf_page_context import page_context
@@ -86,7 +87,8 @@ def _draft(note: dict[str, object], dimensions: list[dict[str, object]], sources
 
 
 def batch_request(worker: ContextualReader, cases: list[ReviewPassage], *, corrections: bool = True,
-                  original_sources: list[dict[str, object]] | None = None) -> dict[str, Any]:
+                  original_sources: list[dict[str, object]] | None = None,
+                  source_keys: list[str | None] | None = None) -> dict[str, Any]:
     originals: list[dict[str, object]] = []
     positions: dict[str, int] = {}
     passages = {}
@@ -103,6 +105,13 @@ def batch_request(worker: ContextualReader, cases: list[ReviewPassage], *, corre
                 originals.append(source_view(source))
                 if original_sources is not None:
                     original_sources.append(source)
+                if source_keys is not None:
+                    ambiguous = key in getattr(worker, "ambiguous_pdf_segments", ())
+                    source_keys.append(None if ambiguous and source.get("origin_id") is None else reference_source_key(source))
+            elif source_keys is not None:
+                prior_index = positions[key] - 1
+                if source_keys[prior_index] != reference_source_key(source):
+                    source_keys[prior_index] = None
             numbers.append(positions[key])
         passages[f"passage_{index}"] = {
             "primary": numbers[0], "support": numbers[1:], "coverage": case.coverage,
@@ -211,8 +220,9 @@ def audit_batch(worker: ContextualReader, reviewer: ReviewRuntime,
     from backend.domains.llm_wiki.reading_batch_recovery import IncompleteReadingBatch, ReadingInputTooLarge
     cases = [case for case, _ in entries]
     original_sources: list[dict[str, object]] = []
+    source_keys: list[str | None] = []
     try:
-        payload = batch_request(worker, cases, original_sources=original_sources)
+        payload = batch_request(worker, cases, original_sources=original_sources, source_keys=source_keys)
         if not fits_review(reviewer, "source-audit-batch", worker.title, worker.language, payload):
             raise ReadingInputTooLarge("This group exceeds the reviewer's context")
     except (ReadingInputTooLarge, PassageReviewIssue):
@@ -258,9 +268,12 @@ def audit_batch(worker: ContextualReader, reviewer: ReviewRuntime,
             answer = checked_decision(case, decision, worker, payload, slot, original_sources)
         except ValueError as error:
             reason = str(error)
+            issues = issue_texts(decision.get("unresolved_issues")) if not extra_issues else []
             receipt = {**pending_review(worker, case, reason),
-                       "audit_findings": issue_texts(decision.get("unresolved_issues"))
-                       if not extra_issues and decision.get("unresolved_issues") else [reason]}
+                       "audit_findings": issues or [reason]}
+            if issues:
+                receipt["review_references"] = save_references(
+                    case.occurrence, issues, source_keys, payload["passages"][slot], payload["quotes"])
             receipts.append((case, key, "pending", receipt))
         else:
             receipts.append((case, key, "accepted", answer))
