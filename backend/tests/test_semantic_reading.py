@@ -1,6 +1,7 @@
 """Deterministic source reading: semantic work only, grounding and resumability."""
 from copy import deepcopy
 import json
+import re
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -14,11 +15,68 @@ from backend.domains.llm_wiki.semantic_repairs import build_semantic_repair
 from backend.services.llm_wiki_reading_runtime import token_bound
 
 
+def contradictory_drafts(request, answer):
+    if request["phase"] == "interpret":
+        for passage in answer["passages"]:
+            for note in passage["notes"]:
+                note["body_md"] = "The author claims innate knowledge. experience contradicts this."
+    return answer
+
+
+def finding_proofs(request, source_for_note):
+    findings = request.get("prior_findings", {})
+    if not findings:
+        return {}
+    proofs = {}
+    for issue, binding in findings.items():
+        note = binding["notes"][0] if binding["notes"] else 1
+        quote = source_for_note(note)
+        proofs[issue] = {"note": note, "evidence_quote": quote, "reason":
+                         f"The original explicitly states '{quote}', addressing {binding['finding']}"}
+    return {"resolution_proofs": proofs}
+
+
+def adjoining_fixture_sources(request, original, position):
+    order = re.match(r"Argument (\d+):", original)
+    if not order:
+        return [original]
+    sources = []
+    if request["phase"] == "verify":
+        for item in request["notes"]:
+            sources.extend([item["primary"], *item["support"]])
+        sources.extend(request["retrieved_originals"])
+        primary = request["notes"][position - 1]["primary"]
+    else:
+        primary = request["primary_passages"][0]
+        sources = [primary, *request["neighbours"]]
+    indexed = {}
+    for candidate in sources:
+        other = re.match(r"Argument (\d+):", candidate["text"])
+        if other and candidate["document"] == primary["document"] and abs(int(other[1]) - int(order[1])) <= 1:
+            indexed[int(other[1])] = candidate["text"]
+    return [indexed[number] for number in sorted(indexed)]
+
+
+def findings_note(request, note, quote, position):
+    if any(not binding["notes"] or position in binding["notes"]
+           for binding in request.get("prior_findings", {}).values()):
+        context = adjoining_fixture_sources(request, quote, position)
+        return {**note, "title": quote, "body_md": " ".join(context), "quotes": [quote, *(x for x in context if x != quote)]}
+    return note
+
+
 def response(request):
     if request['phase'] == 'overview':
         return {'summary': 'The opponent claims knowledge is innate; the author rejects this in the conclusion. Uncertainty remains.'}
     if request['phase'] == 'verify':
-        return {'assessment': 'Checked attribution against the conclusion and all proposed notes.', 'changes': [], 'warnings': [],
+        changes = []
+        for position, item in enumerate(request['notes'], 1):
+            original = item['note']
+            amended = findings_note(request, original, item['primary']['text'], position)
+            if amended != original:
+                changes.append({"note": position, "replacement": amended})
+        return {'assessment': 'Checked attribution against the conclusion and all proposed notes.', 'changes': changes, 'warnings': [],
+                **finding_proofs(request, lambda i: request["notes"][i - 1]["primary"]["text"]),
                 **({'unresolved_issues': []} if 'unresolved_issues' in request['output_schema']['properties'] else {})}
     return {'passages': [{**({'needs_specialist': False} if request.get('output_schema') and 'needs_specialist' in request['output_schema']['properties']['passages']['items']['properties'] else {}),
         'reason': 'Substantive idea with attribution.', 'notes': [{
@@ -50,27 +108,28 @@ def setup(*, count=8, checkpoints=None, resume='', generate=response, revision='
 
 
 def test_semantic_pipeline_covers_sources_and_reviews_every_note_with_whole_argument():
-    reader, calls, checkpoints = setup()
+    reader, calls, checkpoints = setup(count=16)
     result, models = reader.run()
     assert result['reviewed'] is True and len(result['notes']) == len(reader.chunks)
     assert len(result['coverage']) == len(reader.chunks)
     assert models and all(m == 'test-model' for m in models)
     phases = [c['phase'] for c in calls]
-    assert phases == ['overview', 'interpret', 'interpret', 'overview', 'verify']
-    assert sum(len(c['primary_passages']) for c in calls if c['phase'] == 'interpret') == 8
-    assert sum(len(c['notes']) for c in calls if c['phase'] == 'verify') == 8
+    assert phases == ['overview', 'interpret', 'interpret', 'interpret', 'interpret', 'overview', 'verify']
+    assert sum(len(c['primary_passages']) for c in calls if c['phase'] == 'interpret') == 16
+    assert sum(len(c['notes']) for c in calls if c['phase'] == 'verify') == 16
     for call in calls:
         prompt = encoded(call)
         assert all(key not in prompt for key in ['source_segment_id', 'chunk_id', 'memory_updates', 'available_actions'])
         if call['phase'] in {'interpret', 'verify'}:
             assert 'rejects this in the conclusion' in call['global_map']
-    assert calls[2]['related_notes'] and calls[2]['related_observations']
+    assert all(not call['related_notes'] and not call['related_observations'] for call in calls[1:4])
+    assert calls[4]['related_notes'] and calls[4]['related_observations']
     assert calls[-1]['all_notes_map']
     for note, segment in zip(result['notes'], reader.origins[0]['segments'], strict=True):
         assert note['source_segment_id'] == segment['id']
         assert note['citations'] == [{'segment_id': segment['id'], 'quote': segment['text']}]
     state = checkpoints['new', 'semantic-state']
-    assert state['completed'] and len(state['observations']) == 2 and len(state['plans']) == 8
+    assert state['completed'] and len(state['observations']) == 4 and len(state['plans']) == 16
     assert 'memory' not in state
 
 
@@ -82,14 +141,59 @@ def test_completed_resume_reuses_maps_plans_and_review_without_paid_calls():
     assert not calls and again == result and models == ['test-model']
 
 
-def test_interruption_after_one_batch_keeps_it_and_resumes_remaining_only():
-    batches = 0
+
+def test_knowledge_only_resume_reuses_paid_review_and_refreshes_navigation():
+    from backend.domains.llm_wiki.reading_links import refresh_reading_links
+
     def generate(request):
-        nonlocal batches
+        answer = response(request)
         if request['phase'] == 'interpret':
-            batches += 1
-            if batches == 2:
+            note = answer['passages'][0]['notes'][0]
+            note['body_md'] += ' See [[knowledge-old|the original topic]] and [[New topic]].'
+        return answer
+
+    reader, _, checkpoints = setup(count=1, generate=generate)
+    reader.brain_index = [{'id': 'knowledge-old', 'title': 'Old topic'}]
+    original, _ = reader.run()
+    refresh_reading_links(original['notes'], reader.brain_index)
+    assert '[[knowledge-old|the original topic]]' in original['notes'][0]['body_md']
+
+    resumed, calls, _ = setup(count=1, checkpoints=checkpoints, resume='new', generate=lambda _: pytest.fail('paid repeat'))
+    resumed.brain_index = [{'id': 'knowledge-new', 'title': 'New topic'}]
+    updated, _ = resumed.run()
+    refresh_reading_links(updated['notes'], resumed.brain_index)
+    assert not calls and updated['reviewed'] is True
+    assert updated['coverage'] == original['coverage']
+    assert updated['notes'][0]['citations'] == original['notes'][0]['citations']
+    assert updated['notes'][0]['body_md'].endswith('See the original topic and [[knowledge-new|New topic]].')
+
+
+def test_navigation_refresh_leaves_markdown_literals_and_ambiguous_titles_unlinked():
+    from backend.domains.llm_wiki.reading_links import refresh_reading_links
+
+    note = {'title': 'A generated sibling', 'body_md': (
+        '[[Title#Section|Label]], [[Duplicate]], [[A generated sibling]] '
+        'and `[[Unchanged]]`.\n\n```\n[[Code]]\n```\n'
+    )}
+    index = [{'id': 'b', 'title': 'Duplicate'}, {'id': 'a', 'title': 'duplicate'}, {'id': 'c', 'title': 'Title'}]
+    refresh_reading_links([note], index)
+    assert note['body_md'] == ('[[c#Section|Label]], Duplicate, [[A generated sibling]] '
+                               'and `[[Unchanged]]`.\n\n```\n[[Code]]\n```\n')
+    expected = note.copy()
+    refresh_reading_links([note], list(reversed(index)))
+    assert note == expected
+
+
+def test_interruption_after_one_batch_keeps_it_and_resumes_remaining_only():
+    from threading import Event
+
+    started = Event()
+    def generate(request):
+        if request['phase'] == 'interpret':
+            if 'Argument 4:' in request['primary_passages'][0]['text']:
+                assert started.wait(5)
                 raise RuntimeError('budget_pause')
+            started.set()
         return response(request)
     reader, _, checkpoints = setup(generate=generate)
     with pytest.raises(RuntimeError, match='budget_pause'):
@@ -157,7 +261,7 @@ def test_output_exhaustion_reduces_delivery_without_model_actions_or_losing_prog
     reader, calls, checkpoints = setup(generate=generate)
     result, _ = reader.run()
     assert len(result['notes']) == 8
-    assert [len(c['primary_passages']) for c in calls if c['phase'] == 'interpret'] == [4, 2, 2, 2, 2]
+    assert [len(c['primary_passages']) for c in calls if c['phase'] == 'interpret'] == [4, 4, 2, 2]
     assert checkpoints['new', 'semantic-state']['batch_size_limit'] == 2
 
 
@@ -371,7 +475,7 @@ def test_resume_identity_ignores_dictionary_order_and_knowledge_index_order():
     assert not calls
 
 
-def test_changed_knowledge_context_retains_drafts_but_repeats_every_review():
+def test_changed_knowledge_context_reuses_paid_prose_maps_and_reviews():
     reader, _, checkpoints = setup()
     calls = []
     def prose(prompt, validator, timeout):
@@ -384,12 +488,9 @@ def test_changed_knowledge_context_retains_drafts_but_repeats_every_review():
     resumed.dependencies.generate_prose = prose
     before = len(calls)
     resumed.run()
-    assert all('passages' not in item for request in calls[before:] for item in request['material'] if isinstance(item, dict))
-    assert not any(c['phase'] == 'interpret' for c in interpretations)
-    reviews = [c for c in interpretations if c['phase'] == 'verify']
-    assert sum(len(c['notes']) for c in reviews) == 8
-    assert all(c['brain_notes'] == [{**resumed.brain_index[0], 'type': None}] for c in reviews)
+    assert not interpretations
     assert len(calls) == before
+
 
 
 def test_map_window_truncation_splits_and_resumes_without_repeating_complete_sibling():

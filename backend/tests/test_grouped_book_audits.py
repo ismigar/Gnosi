@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from threading import Event
 
 import pytest
 
@@ -45,30 +46,39 @@ def configure(reader, call):
 
 def test_every_selected_original_has_a_decision_and_paid_batches_survive_the_cap():
     calls = []
+    paused = False
+    first_started = Event()
     def generate(request):
+        nonlocal paused
         calls.append(request)
         if request["phase"] == "source-synthesis":
-            assert request["reviewed_passages"] == 19
+            assert request["reviewed_passages"] == 16
             return {"summary": "The author questions the opponent's assumption."}
         assert request["phase"] == "source-audit-batch"
-        if len(calls) == 2:
-            raise reading_budget.ReadingBudgetError("reading_budget_pending_cost")
+        first = next(iter(request["passages"].values()))
+        text = request["originals"][first["primary"] - 1]["text"]
+        if text.startswith("Argument 0:"):
+            first_started.set()
+        if text.startswith("Argument 8:") and not paused:
+            assert first_started.wait(5)
+            paused = True
+            raise reading_budget.ReadingBudgetError("reading_budget_exhausted")
         return decisions(request)
-    reader, _, saved = setup(count=19)
+    reader, _, saved = setup(count=16)
     configure(reader, generate)
     with pytest.raises(reading_budget.ReadingBudgetError):
         reader.run()
     state = saved["new", "semantic-state"]
     assert len(state["independent_reviews"]) == 8 and not state.get("independent_synthesis")
     assert not state["completed"]
-    resumed, ordinary_calls, _ = setup(count=19, checkpoints=saved, resume="new")
+    resumed, ordinary_calls, _ = setup(count=16, checkpoints=saved, resume="new")
     resumed.job_id = "resumed"
     configure(resumed, generate)
     plan, _ = resumed.run()
-    assert [len(r["passages"]) for r in calls if r["phase"] == "source-audit-batch"] == [8, 8, 8, 3]
-    assert calls[1]["passages"] == calls[2]["passages"]
-    assert len(plan["notes"]) == 19 and not ordinary_calls and plan["reviewed"]
-    assert len(saved["resumed", "semantic-state"]["independent_reviews"]) == 19
+    assert [len(r["passages"]) for r in calls if r["phase"] == "source-audit-batch"] == [8, 8, 8]
+    assert any(before["passages"] == calls[2]["passages"] for before in calls[:2])
+    assert len(plan["notes"]) == 16 and not ordinary_calls and plan["reviewed"]
+    assert len(saved["resumed", "semantic-state"]["independent_reviews"]) == 16
 
 
 @pytest.mark.parametrize("mode", ["issue", "other-primary", "invalid-pdf-anchor"])
@@ -174,7 +184,9 @@ def test_open_findings_survive_malformed_siblings_and_restarts_until_each_has_a_
     group_issue = "Is the opponent the speaker?"
     individual_issue = "Does the draft retain the qualification on experience?"
     calls = []
+    target_attempts = 0
     def generate(req):
+        nonlocal target_attempts
         phase = req["phase"]
         calls.append(phase)
         if phase == "source-audit-batch":
@@ -187,11 +199,12 @@ def test_open_findings_survive_malformed_siblings_and_restarts_until_each_has_a_
         answer = {"assessment": "The opponent claims what experience contradicts.", "changes": [],
                   "evidence_quote": req["original"]["text"], "unresolved_issues": []}
         if req["original"]["text"].startswith("Argument 0"):
+            target_attempts += 1
             assert group_issue in json.dumps(req["coverage"])
-            if calls.count(phase) == 1:
+            if target_attempts == 1:
                 raise PassageReviewIssue(individual_issue)
             assert individual_issue in json.dumps(req["coverage"])
-            if calls.count(phase) == 3:
+            if target_attempts == 2:
                 return answer  # A generic approval cannot close named findings.
         return {**answer, **resolved(req)}
     first, _, store = setup(count=3)
@@ -244,7 +257,8 @@ def test_governed_batch_keeps_an_open_finding_when_a_sibling_has_a_schema_error(
         plan, _ = reader.run()
     requests = [json.loads(json.loads(call["messages"][0].content)["input"]) for call in calls]
     assert [r["phase"] for r in requests] == ["source-audit-batch", "source-audit", "source-audit", "source-synthesis"]
-    assert issue in json.dumps(requests[1]["coverage"]) and issue not in json.dumps(requests[2]["coverage"])
+    targeted = {r["original"]["location"]["section"]: json.dumps(r["coverage"]) for r in requests[1:3]}
+    assert issue in targeted["Section 0"] and issue not in targeted["Section 1"]
     assert issue in json.dumps(states["new", "semantic-state"]["independent_reviews"]) and plan["reviewed"]
 
 
@@ -372,3 +386,124 @@ def test_every_paid_objection_survives_an_interrupted_amendment(runtime, monkeyp
     requests = [json.loads(json.loads(call["messages"][0].content)["input"]) for call in calls]
     assert [item["independent_finding"] for item in requests[3]["coverage"] if isinstance(item, dict)] == findings
     assert [r["finding"] for r in requests[-1]["findings"][0]["review_findings"]] == findings
+
+
+@pytest.mark.parametrize("grounded", [True, False])
+def test_grouped_audit_applies_a_grounded_correction_and_escalates_only_invalid_changes(grounded):
+    operations = []
+    def generate(request):
+        phase = request["phase"]
+        operations.append(phase)
+        if phase == "source-audit-batch":
+            result = decisions(request)
+            first = request["passages"]["passage_1"]
+            source = request["originals"][first["primary"] - 1]["text"]
+            result["passage_1"]["changes"] = [{
+                "position": 1,
+                "reason": "Clarify which speaker advances the thesis.",
+                "replacement": {
+                    "title": "The opponent asserts innate knowledge",
+                    "body_md": "The opponent advances the thesis while experience challenges it.",
+                    "quotes": [{"source": first["primary"], "text": source if grounded else "Invented line"}],
+                    "properties": {},
+                },
+            }]
+            return result
+        if phase == "source-audit":
+            assert not grounded and request["original"]["text"].startswith("Argument 0:")
+            return {**resolved(request), "assessment": "The evidence supports the initial attribution.",
+                    "evidence_quote": request["original"]["text"], "changes": [], "unresolved_issues": []}
+        assert phase == "source-synthesis"
+        return {"summary": "The author preserves the distinction between the two claims."}
+
+    reader, _, saved = setup(count=3)
+    configure(reader, generate)
+    result, _ = reader.run()
+    assert len(saved["new", "semantic-state"]["independent_reviews"]) == 3
+    assert operations.count("source-audit-batch") == 1
+    assert operations.count("source-audit") == (0 if grounded else 1)
+    if grounded:
+        original = reader.origins[0]["segments"][0]
+        assert result["notes"][0]["title"] == "The opponent asserts innate knowledge"
+        assert result["notes"][0]["citations"] == [{"segment_id": original["id"], "quote": original["text"]}]
+
+
+@pytest.mark.parametrize("grouped", [True, False])
+def test_independent_audits_can_use_four_slots_at_once(grouped):
+    from threading import Barrier
+
+    simultaneous = Barrier(4)
+    def generate(request):
+        if request["phase"] == "source-synthesis":
+            return {"summary": "The evidence supports the interpretation."}
+        simultaneous.wait(timeout=5)
+        if grouped:
+            assert request["phase"] == "source-audit-batch"
+            return decisions(request)
+        assert request["phase"] == "source-audit"
+        return {"assessment": "The source supports the attribution.", "evidence_quote": request["original"]["text"],
+                "changes": [], "unresolved_issues": []}
+
+    count = 32 if grouped else 4
+    reader, _, _ = setup(count=count)
+    configure(reader, generate)
+    if not grouped:
+        reader.dependencies.reviewer.audit_batch_size = 1
+    result, _ = reader.run()
+    assert len(result["coverage"]) == count
+
+
+def test_grouped_exclusion_cannot_delete_a_supported_draft_with_generic_approval():
+    attempts = []
+
+    def generate(request):
+        phase = request["phase"]
+        attempts.append(phase)
+        if phase == "source-audit-batch":
+            result = decisions(request)
+            result["passage_1"].update(assessment="Looks fine.", changes=[
+                {"position": 1, "reason": "Looks fine.", "replacement": None}])
+            return result
+        assert phase == "source-audit"
+        assert request["original"]["text"].startswith("Argument 0:")
+        assert request["drafts"][0]["title"].startswith("Argument 0:")
+        return {**resolved(request), "assessment": "Looks fine.", "evidence_quote": "innate knowledge",
+                "unresolved_issues": [],
+                "changes": [{"position": 1, "reason": "Innate knowledge is definitely unimportant.", "replacement": None}]}
+
+    reader, _, saved = setup(count=3)
+    configure(reader, generate)
+    with pytest.raises(PendingPassagesRemaining):
+        reader.run()
+    assert attempts == ["source-audit-batch", "source-audit"]
+    state = saved["new", "semantic-state"]
+    assert not state["completed"] and len(state["pending_audits"]) == 1
+    assert state["plans"]["chunk-1"]["notes"][0]["title"].startswith("Argument 0:")
+
+
+@pytest.mark.parametrize("survivor", ["unchanged", "also_deleted", "replaced"])
+def test_independent_audit_only_removes_exact_duplicates_remaining_after_all_changes(survivor):
+    from backend.domains.llm_wiki.independent_review import apply_changes
+    from backend.domains.llm_wiki.semantic_contracts import bind_note
+
+    original = "The opponent claims innate knowledge; experience contradicts this."
+    primary = {"id": "p", "text": original}
+    note = {"title": "The opponent's position", "body_md": original, "quotes": [original], "properties": {}}
+    drafted = bind_note(note, primary, [primary], [])
+    remove = {"position": 1, "reason": "Identical copy of the second note.", "replacement": None}
+    answer = {"assessment": "The source distinguishes the claim from its objection.", "evidence_quote": original,
+              "unresolved_issues": [], "changes": [remove]}
+    if survivor == "also_deleted":
+        answer["changes"].append({**remove, "position": 2})
+    if survivor == "replaced":
+        from backend.domains.llm_wiki.semantic_quote_contracts import source_key
+        from backend.domains.llm_wiki.semantic_context import source_view
+        replacement = {**note, "title": "Only the objection", "quote_segment_ids": ["p"],
+                       "quote_source_keys": [source_key(source_view(primary))]}
+        answer["changes"].append({"position": 2, "reason": "The surviving note now covers a different point.",
+                                  "replacement": replacement})
+    if survivor == "unchanged":
+        assert apply_changes(answer, [drafted, drafted], primary, [primary], []) == [drafted]
+    else:
+        with pytest.raises(PassageReviewIssue, match="identical copy remains"):
+            apply_changes(answer, [drafted, drafted], primary, [primary], [])

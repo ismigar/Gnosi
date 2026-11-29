@@ -80,9 +80,7 @@ def persist_sections(notes: list[dict[str, object]], prop: Mapping[object, objec
             metadata = {**current, **metadata}
         else:
             path = folder / f"{identifier}.md"
-        portable = dependencies.prepare_managed_markdown(metadata)
-        dependencies.save_page_md(path, portable, body)
-        dependencies.register_page_in_index(path)
+        dependencies.write_managed_page(path, metadata, body)
     for identifier, page in existing.items():
         metadata = dependencies.page_metadata(page)
         if (identifier in rows or metadata.get("llm_wiki_resource_id") != resource_id
@@ -94,7 +92,5 @@ def persist_sections(notes: list[dict[str, object]], prop: Mapping[object, objec
             continue
         _current, body = dependencies.parse_frontmatter(read_vault_text(path, encoding="utf-8"), path)
         metadata["llm_wiki_section_stale"] = True
-        portable = dependencies.prepare_managed_markdown(metadata)
-        dependencies.save_page_md(path, portable, body)
-        dependencies.register_page_in_index(path)
+        dependencies.write_managed_page(path, metadata, body)
     return result

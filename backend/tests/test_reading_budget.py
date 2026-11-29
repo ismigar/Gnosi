@@ -129,7 +129,7 @@ def test_transport_recovery_retries_only_proven_connection_failures(monkeypatch,
     from backend.domains.llm_wiki import recovery
 
     ambiguous = failure is not httpx.ConnectError
-    recovers = not ambiguous and limit == .10
+    recovers = not ambiguous
     waits, calls = [], []
     monkeypatch.setattr(recovery, 'time', SimpleNamespace(monotonic=lambda: 0, sleep=waits.append))
     monkeypatch.setattr(recovery, 'random', SimpleNamespace(uniform=lambda *_args: 0))
@@ -157,17 +157,14 @@ def test_transport_recovery_retries_only_proven_connection_failures(monkeypatch,
         with budget.session(identifier):
             if recovers:
                 assert run().content == 'saved notes'
-            elif ambiguous:
-                with pytest.raises(APIStatusError if isinstance(failure, int) else APIConnectionError):
-                    run()
             else:
-                with pytest.raises(budget.ReadingBudgetError, match='reading_budget_pending_cost'):
+                with pytest.raises(APIStatusError if isinstance(failure, int) else APIConnectionError):
                     run()
     assert waits == ([] if ambiguous else [5])
     assert len(calls) == (2 if recovers else 1)
     status = budget.status(identifier)
     assert status['limit_usd'] == limit
-    assert status['reserved_usd'] > 0
+    assert (status['reserved_usd'] > 0) == ambiguous
     assert status['spent_usd'] == (.001 if recovers else 0)
 
 

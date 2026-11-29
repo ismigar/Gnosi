@@ -26,7 +26,7 @@ def reading_identity(revision: str, chunks: list[dict[str, object]], dimensions:
 
 def resume_semantic_state(saved: object, identity: str, parts: dict[str, str],
                           context: str, legacy_revision: Callable[[], str] | None = None) -> dict[str, Any] | None:
-    """Keep source-grounded drafts after index changes, requiring a fresh review."""
+    """Resume source-grounded work across changes to navigation candidates."""
     if not isinstance(saved, dict) or saved.get("engine") != 2 or saved.get("reading_context") != context:
         return None
     if saved.get("identity") == identity:
@@ -42,10 +42,6 @@ def resume_semantic_state(saved: object, identity: str, parts: dict[str, str],
             return None
     restored = deepcopy(saved)
     restored.update(identity=identity, identity_parts=parts, completed=False)
-    if previous.get("knowledge") == parts.get("knowledge"):
-        return restored
-    restored.update(previous_reviewed_groups=restored.get("reviewed_groups", {}),
-                    reviewed_groups={}, reviewed_ranges={}, independent_reviews={}, independent_synthesis=None, knowledge_context_changed=True)
     return restored
 
 
