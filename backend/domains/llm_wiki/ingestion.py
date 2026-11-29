@@ -160,6 +160,7 @@ def process_resource(
     job_id: str = "",
     resume_checkpoint: dict[str, object] | None = None,
     resume_job_id: str = "",
+    offline_only: bool = False,
     dependencies: IngestionDependencies,
 ) -> dict[str, object]:
     """Run one complete blocking ingest through explicit application ports."""
@@ -216,6 +217,7 @@ def process_resource(
         resume_job_id,
         job_id,
         dependencies,
+        offline_only=offline_only,
     )
     notes = _plan_notes(plan)
     if not notes:
@@ -360,6 +362,8 @@ def _resolve_plan(
     resume_job_id: str,
     job_id: str,
     dependencies: IngestionDependencies,
+    *,
+    offline_only: bool = False,
 ) -> tuple[dict[str, object], list[str]]:
     current_hashes = [str(origin.get("content_hash") or "") for origin in sources.origins]
     checkpoint_plan = _checkpoint_plan(resume_checkpoint)
@@ -383,7 +387,7 @@ def _resolve_plan(
                 model=model or None,
             )
         return checkpoint_plan, [model]
-    if checkpoint_plan and checkpoint_plan.get("operator_published") is True:
+    if offline_only:
         raise RuntimeError("Saved review changed before offline publication")
     return ContextualReader(
         dependencies, sources.chunks, sources.origins, source_title, language,

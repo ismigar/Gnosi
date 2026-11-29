@@ -286,7 +286,7 @@ def _execute_publish_worker(
                 item_id, source_title, metadata, body, brain_table_id, vault_root, resolved_language,
                 source_table_id=resolved_table_id, source_table=source_table, source_config=source_config,
                 job_id=job_id, resume_checkpoint=resume_checkpoint, resume_job_id=resume_job_id,
-                reuse_results=True, review_runtime=rev_runtime,
+                reuse_results=True, review_runtime=rev_runtime, offline_only=True,
             )
             llm_wiki_storage.update_job(job_id, phase=llm_wiki.PHASE_INDEXING, progress=90)
             index_report = llm_wiki_indices.rebuild_indexes(brain_table_id, llm_wiki_config.load_config())

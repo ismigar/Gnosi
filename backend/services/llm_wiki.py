@@ -383,6 +383,7 @@ def process_resource(
     reuse_results: bool = True,
     review_runtime: ReadingRuntime | None = None,
     check_write: Callable[[], None] | None = None,
+    offline_only: bool = False,
 ) -> Dict[str, object]:
     """Run a complete blocking ingest. Call from :func:`start_ingest`."""
     from backend.domains.llm_wiki.chunking import reading_chunk_budget, reading_chunks
@@ -465,6 +466,7 @@ def process_resource(
         job_id=job_id,
         resume_checkpoint=resume_checkpoint,
         resume_job_id=resume_job_id,
+        offline_only=offline_only,
         dependencies=dependencies,
     )
 

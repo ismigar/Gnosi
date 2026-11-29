@@ -62,7 +62,7 @@ def test_can_publish_saved_requires_completed_joint_review_and_pending_audits(
     assert reading_estimate._can_publish_saved(semantic, remaining, saved) is expected
 
 
-def test_resolve_plan_accepts_operator_published_checkpoint_without_rereading() -> None:
+def test_resolve_plan_accepts_operator_published_checkpoint_without_rereading(monkeypatch: pytest.MonkeyPatch) -> None:
     origin = finalize_origin(
         {
             "kind": "text",
@@ -113,16 +113,25 @@ def test_resolve_plan_accepts_operator_published_checkpoint_without_rereading() 
         "job-1",
         "job-2",
         deps,  # type: ignore[arg-type]
+        offline_only=True,
     )
     assert plan is saved_plan
     assert models == ["gpt-5.6-luna"]
     deps.update_job.assert_called_once()
+    reader = Mock()
+    monkeypatch.setattr(llm_wiki_ingestion, "ContextualReader", reader)
     checkpoint["reading_revision"] = "changed-source-or-config"
     with pytest.raises(RuntimeError, match="Saved review changed before offline publication"):
         llm_wiki_ingestion._resolve_plan(
             "Ethics", "ca", sources, [], [], revisions, checkpoint, "job-1", "job-2",
-            deps,  # type: ignore[arg-type]
+            deps, offline_only=True,  # type: ignore[arg-type]
         )
+    reader.assert_not_called()
+    llm_wiki_ingestion._resolve_plan(
+        "Ethics", "ca", sources, [], [], revisions, checkpoint, "job-1", "job-2",
+        deps,  # type: ignore[arg-type]
+    )
+    reader.return_value.run.assert_called_once()
 
 
 def test_build_offline_plan_applies_saved_audits_and_never_calls_ai(monkeypatch: pytest.MonkeyPatch) -> None:
