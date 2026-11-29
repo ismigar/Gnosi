@@ -266,24 +266,25 @@ def _retention_limit(name: str, default: int, maximum: int) -> int:
     return max(1, min(value, maximum))
 
 
-def _pin_active_notebook_revision(
+def pin_notebook_revision(
     notebook_id: str,
     *,
     pin_type: str,
+    revision: int | None = None,
     pin_id: str,
 ) -> int:
-    """Atomically pin and return the currently active evidence revision."""
+    """Atomically pin durable evidence, using the active revision when omitted."""
     with _WRITE_LOCK, _connect() as connection:
-        row = connection.execute(
-            "SELECT active_revision FROM notebooks WHERE id=?",
-            (str(notebook_id),),
-        ).fetchone()
-        revision = int(row["active_revision"] or 0) if row else 0
-        if revision <= 0:
-            raise HTTPException(
-                status_code=409,
-                detail="The notebook has no active evidence revision.",
-            )
+        if revision is None:
+            row = connection.execute(
+                "SELECT active_revision FROM notebooks WHERE id=?", (str(notebook_id),)
+            ).fetchone()
+            revision = int(row["active_revision"] or 0) if row else 0
+        if revision <= 0 or connection.execute(
+            "SELECT 1 FROM notebook_revisions WHERE notebook_id=? AND revision=?",
+            (str(notebook_id), revision),
+        ).fetchone() is None:
+            raise HTTPException(409, "The notebook evidence revision is unavailable.")
         connection.execute(
             """INSERT OR IGNORE INTO notebook_revision_pins
             (notebook_id,revision,pin_type,pin_id,created_at) VALUES(?,?,?,?,?)""",
@@ -297,6 +298,10 @@ def _pin_active_notebook_revision(
         )
         connection.commit()
     return revision
+
+
+def _pin_active_notebook_revision(notebook_id: str, *, pin_type: str, pin_id: str) -> int:
+    return pin_notebook_revision(notebook_id, pin_type=pin_type, pin_id=pin_id)
 
 
 def _prune_notebook_revisions(

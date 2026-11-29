@@ -115,3 +115,26 @@ def test_export_resolves_labels_back_to_bibtex_types(client, table):
     assert "@phdthesis{turing1938," in bib
     assert "@article{turkle2015," in bib
     assert "@misc" not in bib
+
+
+def test_zotero_import_retains_collection_paths_in_the_saved_resource(client, table):
+    zotero = b"""<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+  xmlns:z="http://www.zotero.org/namespaces/export#" xmlns:dc="http://purl.org/dc/elements/1.1/"
+  xmlns:dcterms="http://purl.org/dc/terms/" xmlns:bib="http://purl.org/net/biblio#">
+  <z:Collection rdf:about="#c1"><dc:title>Reading</dc:title><dcterms:hasPart rdf:resource="#c2"/></z:Collection>
+  <z:Collection rdf:about="#c2"><dc:title>Research</dc:title><dcterms:hasPart rdf:resource="#i"/></z:Collection>
+  <bib:Book rdf:about="#i"><z:itemType>book</z:itemType><dc:title>Zotero E2E book</dc:title></bib:Book>
+</rdf:RDF>"""
+    endpoint = f"/api/vault/import-references?table_id={table['id']}&fmt=auto"
+
+    first = client.post(endpoint, files={"file": ("library.rdf", zotero, "application/rdf+xml")})
+    assert first.status_code == 200, first.text
+    assert first.json()["format"] == "zotero-rdf"
+    assert first.json()["created"] == 1
+    [record] = [item for item in _frontmatters() if item.get("title") == "Zotero E2E book"]
+    assert record["Zotero Extras"]["collectionPaths"] == [["Reading", "Research"]]
+
+    repeat = client.post(endpoint, files={"file": ("library.rdf", zotero, "application/rdf+xml")})
+    assert repeat.status_code == 200, repeat.text
+    assert repeat.json()["created"] == 0
+    assert repeat.json()["skipped"] == 1

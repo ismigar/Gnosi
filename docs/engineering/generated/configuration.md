@@ -115,7 +115,7 @@ Discovered **136 variables** across **273 source references**.
 | `NEXTCLOUD_PLACEHOLDER_EXT` | Python | '.nc-virt' | [`backend/platform/files/nextcloud.py:72`](https://github.com/ismigar/Gnosi/blob/main/backend/platform/files/nextcloud.py#L72) |
 | `NODE_OPTIONS` | Python | required, unset | [`scripts/ci/browser_acceptance.py:168`](https://github.com/ismigar/Gnosi/blob/main/scripts/ci/browser_acceptance.py#L168)<br>[`scripts/ci/browser_acceptance.py:169`](https://github.com/ismigar/Gnosi/blob/main/scripts/ci/browser_acceptance.py#L169) |
 | `OAUTHLIB_RELAX_TOKEN_SCOPE` | Python | redacted | [`backend/api/google_auth_routes.py:10`](https://github.com/ismigar/Gnosi/blob/main/backend/api/google_auth_routes.py#L10) |
-| `OLLAMA_BASE_URL` | Python | unset | [`backend/config/env_config.py:161`](https://github.com/ismigar/Gnosi/blob/main/backend/config/env_config.py#L161) |
+| `OLLAMA_BASE_URL` | Python | unset | [`backend/config/env_config.py:163`](https://github.com/ismigar/Gnosi/blob/main/backend/config/env_config.py#L163) |
 | `ONEDRIVE_AUTO_RESTART` | Python | '1' | [`backend/platform/files/onedrive.py:50`](https://github.com/ismigar/Gnosi/blob/main/backend/platform/files/onedrive.py#L50) |
 | `ONEDRIVE_RESTART_COOLDOWN` | Python | '300' | [`backend/platform/files/onedrive.py:54`](https://github.com/ismigar/Gnosi/blob/main/backend/platform/files/onedrive.py#L54) |
 | `ONEDRIVE_RESTART_WAIT` | Python | '30' | [`backend/platform/files/onedrive.py:55`](https://github.com/ismigar/Gnosi/blob/main/backend/platform/files/onedrive.py#L55) |
@@ -135,7 +135,7 @@ Discovered **136 variables** across **273 source references**.
 | `TEMENOS_MASTODON_INSTANCE` | Python | 'https://mastodon.social' | [`backend/services/social_clients.py:25`](https://github.com/ismigar/Gnosi/blob/main/backend/services/social_clients.py#L25) |
 | `TEST_UPDATER_ARCH` | Node.js | runtime-provided | [`desktop/release-artifacts.test.js:248`](https://github.com/ismigar/Gnosi/blob/main/desktop/release-artifacts.test.js#L248)<br>[`desktop/release-artifacts.test.js:249`](https://github.com/ismigar/Gnosi/blob/main/desktop/release-artifacts.test.js#L249)<br>[`desktop/release-artifacts.test.js:251`](https://github.com/ismigar/Gnosi/blob/main/desktop/release-artifacts.test.js#L251)<br>[`desktop/release-artifacts.test.js:252`](https://github.com/ismigar/Gnosi/blob/main/desktop/release-artifacts.test.js#L252) |
 | `THUMB_DAEMON_TIMEOUT` | Python | '45' | [`backend/domains/vault/media/routes.py:295`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/media/routes.py#L295) |
-| `THUMB_DAEMON_URL` | Python | unset | [`backend/config/env_config.py:170`](https://github.com/ismigar/Gnosi/blob/main/backend/config/env_config.py#L170) |
+| `THUMB_DAEMON_URL` | Python | unset | [`backend/config/env_config.py:172`](https://github.com/ismigar/Gnosi/blob/main/backend/config/env_config.py#L172) |
 | `TIKTOKEN_CACHE_DIR` | Python | redacted | [`backend/services/agent_context_budget.py:86`](https://github.com/ismigar/Gnosi/blob/main/backend/services/agent_context_budget.py#L86) |
 | `TRANSLATION_SERVER_URL` | Python | 'http://translation-server:1969' | [`backend/domains/vault/citations/lookup_routes.py:553`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/citations/lookup_routes.py#L553) |
 | `TZ` | Python | '' | [`backend/domains/vault/pages/index_service.py:39`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/pages/index_service.py#L39) |

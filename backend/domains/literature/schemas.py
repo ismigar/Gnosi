@@ -80,6 +80,11 @@ class ActivityRequest(BaseModel):
     notes: str = Field(default="", max_length=50_000)
 
 
+class DeepReviewRequest(BaseModel):
+    source_ids: list[str] = Field(default_factory=list, max_length=12)
+    filters: LegacyJsonObject = Field(default_factory=dict)
+
+
 class ReviewScheduleRequest(BaseModel):
     enabled: bool = False
     interval_days: int = Field(default=7, ge=1, le=365)
@@ -114,10 +119,48 @@ class FullTextRequest(BaseModel):
     notes: str = Field(default="", max_length=20_000)
 
 
+class NotebookEvidenceReference(BaseModel):
+    notebook_id: str = Field(min_length=1, max_length=160)
+    chunk_id: str = Field(min_length=1, max_length=160)
+    revision: int = Field(ge=1)
+
+
+class EvidenceCellInput(BaseModel):
+    value: str = Field(min_length=1, max_length=2000)
+    excerpt: str = Field(min_length=1, max_length=1500)
+    notebook: NotebookEvidenceReference | None = None
+    source_kind: Literal["abstract", "open_text"] | None = None
+
+
+class EvidenceColumn(BaseModel):
+    id: str = Field(pattern=r"^custom_[a-f0-9]{32}$")
+    label: str = Field(min_length=1, max_length=120)
+
+
+class EvidenceColumnsRequest(BaseModel):
+    columns: list[EvidenceColumn] = Field(max_length=12)
+
+
+class EvidenceCellRequest(BaseModel):
+    field: str = Field(pattern=r"^(design|population|intervention|comparison|sample|outcome|custom_[a-f0-9]{32})$")
+    cell: EvidenceCellInput | None
+
+
+class EvidenceCellResponse(BaseModel):
+    value: str
+    excerpt: str
+    href: str
+    label: str
+    notebook: NotebookEvidenceReference | None = None
+    source_kind: Literal["abstract", "open_text"] | None = None
+
+
 class SnowballRequest(BaseModel):
     seeds: list[LegacyJsonObject] = Field(min_length=1, max_length=20)
     direction: Literal["backward", "forward", "both"] = "both"
     limit_per_seed: int = Field(default=25, ge=1, le=100)
+    include_map: bool = False
+    provider: Literal["connected-papers"] | None = None
 
 
 class ManualCaptureRequest(BaseModel):
@@ -127,7 +170,7 @@ class ManualCaptureRequest(BaseModel):
 
 class AiOperationRequest(BaseModel):
     operation: Literal[
-        "query_strategy", "translate_query", "rerank", "screen", "synthesize", "snowball"
+        "query_strategy", "translate_query", "rerank", "screen", "synthesize", "snowball", "positions", "extract"
     ]
     payload: LegacyJsonObject = Field(default_factory=dict)
     review_id: str = Field(default="", max_length=64)
@@ -306,6 +349,12 @@ class LiteratureMetricsResponse(LiteratureExtensibleResponse):
     citations: dict[str, int | float | None] | None = None
 
 
+class LiteraturePossibleDuplicateResponse(LiteratureExtensibleResponse):
+    result_id: str | None = None
+    title: str | None = None
+    similarity: float
+
+
 class LiteratureWorkResponse(LiteratureExtensibleResponse):
     id: str | None = None
     title: str | None = None
@@ -327,8 +376,17 @@ class LiteratureWorkResponse(LiteratureExtensibleResponse):
     provenance: dict[str, list[str]] | None = None
     conflicts: JsonObject | None = None
     duplicate_key: str | None = None
-    possible_duplicates: list[str] | None = None
+    possible_duplicates: list[LiteraturePossibleDuplicateResponse | str] | None = None
     in_resources: bool | None = None
+    is_retracted: bool | None = None
+    retraction_sources: list[str] | None = None
+    study_designs: list[str] | None = None
+    study_populations: list[str] | None = None
+    study_countries: list[str] | None = None
+    sample_size: int | None = None
+    study_duration_days: int | None = None
+    journal_quartile: int | None = None
+    is_preprint: bool | None = None
     resource_id: str | None = None
 
 
@@ -505,6 +563,13 @@ class LiteratureFullTextEvidenceResponse(LiteratureExtensibleResponse):
     provider_asserted_oa: bool | None = None
 
 
+class LiteratureOpenTextResponse(BaseModel):
+    text: str
+    url: str
+    license: str
+    truncated: bool
+
+
 class LiteratureCandidateResponse(LiteratureExtensibleResponse):
     id: str | None
     title: str | None
@@ -521,6 +586,8 @@ class LiteratureCandidateResponse(LiteratureExtensibleResponse):
     conflict: bool
     decisions: list[LiteratureDecisionResponse] | None = None
     blind_pending: bool | None = None
+    open_full_text: LiteratureOpenTextResponse | None = None
+    evidence_cells: dict[str, EvidenceCellResponse] = Field(default_factory=dict)
 
 
 class LiteraturePrismaResponse(LiteratureExtensibleResponse):
@@ -564,7 +631,38 @@ class LiteratureDecisionMutationResponse(LiteratureExtensibleResponse):
     blind_released: bool | None = None
 
 
+class CitationMapPair(BaseModel):
+    source: str
+    target: str
+
+
+class CitationMapSimilarity(CitationMapPair):
+    shared_references: int | None = None
+    shared_citers: int | None = None
+    weight: float | None = None
+
+
+class CitationMapPaper(BaseModel):
+    key: str
+    origin: bool
+    work: LiteratureWorkResponse
+
+
+class CitationMapRankedWork(BaseModel):
+    work: LiteratureWorkResponse
+    count: int
+
+
+class LiteratureCitationMap(BaseModel):
+    papers: list[CitationMapPaper]
+    citations: list[CitationMapPair]
+    similarity: list[CitationMapSimilarity]
+    prior: list[CitationMapRankedWork]
+    derivative: list[CitationMapRankedWork]
+
+
 class LiteratureSnowballResponse(LiteratureExtensibleResponse):
+    bibliography: LiteratureCitationMap | None = None
     provider: str
     works: list[LiteratureWorkResponse]
     exact_queries: dict[str, LiteratureExactQueryResponse]
@@ -587,6 +685,21 @@ class LiteratureAiResponse(LiteratureExtensibleResponse):
     operation: str
     result: JsonValue
     audit: LiteratureAiAuditResponse
+
+
+class LiteratureDeepReviewResponse(BaseModel):
+    analysis: LiteratureAiResponse
+    works: list[LiteratureWorkResponse]
+    search_ids: list[str]
+    queries: list[str]
+    full_texts: dict[str, LiteratureOpenTextResponse]
+    partial: bool
+
+
+class LiteratureRecommendationsResponse(BaseModel):
+    provider: str
+    works: list[LiteratureWorkResponse]
+    seed_count: int
 
 
 __all__ = [

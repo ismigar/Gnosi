@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { toast } from '../../../shared/notifications/toast';
 import { apiErrorDetail } from '../../../shared/api/errors';
@@ -11,6 +11,8 @@ import {
   fetchLiteratureReviews,
   resolveLiteratureConflict,
   runLiteratureAi,
+  runLiteratureDeepReview,
+  type LiteratureDeepReport,
   submitLiteratureDecision,
   updateLiteratureFullText,
   updateLiteratureReviewSchedule,
@@ -37,6 +39,7 @@ import {
   asReview,
   asReviewDetail,
   asWork,
+  isRecord,
 } from './literatureTypes';
 
 interface UseLiteratureReviewOptions {
@@ -50,13 +53,35 @@ function exportFilename(contentDisposition: string, format: string): string {
     ?? `literature-review.${format === 'prisma-svg' ? 'svg' : format}`;
 }
 
+function savedDeepReport(detail: LiteratureReviewDetailView | null): LiteratureDeepReport | null {
+  const notes = detail?.activities.find((activity) => activity.activity_type === 'deep_review')?.notes;
+  if (typeof notes !== 'string') return null;
+  try {
+    const report: unknown = JSON.parse(notes);
+    if (isRecord(report) && isRecord(report.analysis) && isRecord(report.analysis.audit)
+      && typeof report.analysis.operation === 'string' && Array.isArray(report.works)
+      && report.works.every((work: unknown) => isRecord(work)
+        && typeof work.id === 'string' && typeof work.title === 'string')
+      && Array.isArray(report.queries) && report.queries.every((query) => typeof query === 'string')
+      && isRecord(report.full_texts) && typeof report.partial === 'boolean') {
+      return report as unknown as LiteratureDeepReport;
+    }
+  } catch {
+    // Old audits may contain prose rather than a report snapshot.
+  }
+  return null;
+}
+
 export function useLiteratureReview({
   currentSearch,
   selectedWorks,
   t,
 }: UseLiteratureReviewOptions) {
   const [reviews, setReviews] = useState<readonly LiteratureReviewView[]>([]);
-  const [selectedReviewId, setSelectedReviewId] = useState('');
+  const [selectedReviewId, setSelectedReview] = useState('');
+  const activeReview = useRef('');
+  const detailRequest = useRef(0);
+  const selectionVersion = useRef(0);
   const [detail, setDetail] = useState<LiteratureReviewDetailView | null>(null);
   const [question, setQuestion] = useState('');
   const [protocol, setProtocol] = useState('');
@@ -66,6 +91,7 @@ export function useLiteratureReview({
   const [reviewers, setReviewers] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [deepReport, setDeepReport] = useState<LiteratureDeepReport | null>(null);
   const [aiInsight, setAiInsight] = useState<LiteratureAiResultView | null>(null);
   const [scheduleEnabled, setScheduleEnabled] = useState(false);
   const [scheduleDays, setScheduleDays] = useState(7);
@@ -73,6 +99,22 @@ export function useLiteratureReview({
   const [snowballSeedIds, setSnowballSeedIds] = useState<ReadonlySet<string>>(new Set());
   const [snowballResult, setSnowballResult] = useState<LiteratureSnowballResult | null>(null);
   const [snowballSelectedIds, setSnowballSelectedIds] = useState<ReadonlySet<string>>(new Set());
+
+  const setSelectedReviewId = (id: string) => {
+    if (activeReview.current === id) return;
+    activeReview.current = id;
+    selectionVersion.current += 1;
+    detailRequest.current += 1;
+    setDetail(null);
+    setAiInsight(null);
+    setDeepReport(null);
+    setSnowballResult(null);
+    setSnowballSeedIds(new Set());
+    setSnowballSelectedIds(new Set());
+    setError('');
+    setBusy('');
+    setSelectedReview(id);
+  };
 
   const loadReviews = useCallback(async () => {
     try {
@@ -83,12 +125,11 @@ export function useLiteratureReview({
   }, [t]);
 
   const loadDetail = useCallback(async (reviewId: string) => {
-    if (!reviewId) {
-      setDetail(null);
-      return;
-    }
+    if (!reviewId || activeReview.current !== reviewId) return;
+    const request = ++detailRequest.current;
     try {
       const nextDetail = asReviewDetail(await fetchLiteratureReview(reviewId));
+      if (request !== detailRequest.current) return;
       setDetail(nextDetail);
       const schedule = nextDetail.review.configuration.schedule ?? {};
       setScheduleEnabled(Boolean(schedule.enabled));
@@ -98,6 +139,7 @@ export function useLiteratureReview({
         return new Set([...current].filter((candidateId) => available.has(candidateId)));
       });
     } catch (requestError) {
+      if (request !== detailRequest.current) return;
       setError(apiErrorDetail(requestError, t('literature.review.load_error')));
     }
   }, [t]);
@@ -250,43 +292,72 @@ export function useLiteratureReview({
     }
   };
 
-  const runReviewAi = async (operation: 'screen' | 'synthesize'): Promise<void> => {
+  const runReviewAi = async (operation: 'screen' | 'synthesize' | 'snowball' | 'positions'): Promise<void> => {
     if (!detail?.candidates.length) return;
+    const version = selectionVersion.current;
     setBusy(`ai:${operation}`);
     try {
-      setAiInsight(asAiResult(await runLiteratureAi({
+      const response = await runLiteratureAi({
         operation,
         payload: {
           criteria: detail.review.criteria,
           question: detail.review.question,
-          works: detail.candidates.map((candidate) => candidate.work),
+          works: (operation === 'positions'
+            ? detail.candidates.filter((candidate) => snowballSeedIds.has(candidate.id))
+            : detail.candidates).map((candidate) => candidate.work),
         },
         review_id: selectedReviewId,
-      })));
+      });
+      if (selectionVersion.current === version) setAiInsight(asAiResult(response));
     } catch (requestError) {
-      setError(apiErrorDetail(requestError, t('literature.ai.error')));
+      if (selectionVersion.current === version) setError(apiErrorDetail(requestError, t('literature.ai.error')));
     } finally {
-      setBusy('');
+      if (selectionVersion.current === version) setBusy('');
     }
   };
 
-  const runSnowball = async (): Promise<void> => {
+  const runDeep = async (): Promise<void> => {
+    if (!detail || busy) return;
+    const version = selectionVersion.current;
+    setError('');
+    setBusy('deep');
+    try {
+      const report = await runLiteratureDeepReview(
+        detail.review.id, currentSearch?.source_ids ?? [], currentSearch?.filters ?? {},
+      );
+      if (selectionVersion.current === version) {
+        setDeepReport(report);
+        await loadDetail(detail.review.id);
+      }
+    } catch (requestError) {
+      if (selectionVersion.current === version) setError(apiErrorDetail(requestError, t('literature.review.deep_error')));
+    } finally {
+      if (selectionVersion.current === version) setBusy('');
+    }
+  };
+
+  const runSnowball = async (includeMap = false, provider?: "connected-papers"): Promise<void> => {
     const seeds = (detail?.candidates ?? [])
       .filter((candidate) => snowballSeedIds.has(candidate.id))
       .map((candidate) => candidate.work);
     if (!seeds.length) return;
+    const version = selectionVersion.current;
     setBusy('snowball');
     try {
-      setSnowballResult(await discoverLiteratureCitations(selectedReviewId, {
-        direction: snowballDirection,
+      const response = await discoverLiteratureCitations(selectedReviewId, {
+        direction: includeMap ? "both" : snowballDirection,
+        ...(includeMap ? { include_map: true } : {}),
+        ...(provider ? { provider } : {}),
         limit_per_seed: 25,
         seeds,
-      }));
+      });
+      if (selectionVersion.current !== version) return;
+      setSnowballResult(response);
       setSnowballSelectedIds(new Set());
     } catch (requestError) {
-      setError(apiErrorDetail(requestError, t('literature.review.snowball_error')));
+      if (selectionVersion.current === version) setError(apiErrorDetail(requestError, t('literature.review.snowball_error')));
     } finally {
-      setBusy('');
+      if (selectionVersion.current === version) setBusy('');
     }
   };
 
@@ -295,20 +366,23 @@ export function useLiteratureReview({
       .map(asWork)
       .filter((work) => snowballSelectedIds.has(work.id));
     if (!works.length) return;
+    const version = selectionVersion.current;
     setBusy('snowball-add');
     try {
       await addLiteratureCandidates(selectedReviewId, {
         activity_id: snowballResult?.activity_id ?? '',
         works,
       });
+      if (selectionVersion.current !== version) return;
       await loadDetail(selectedReviewId);
+      if (selectionVersion.current !== version) return;
       setSnowballResult(null);
       setSnowballSelectedIds(new Set());
       toast.success(t('literature.review.candidates_added'));
     } catch (requestError) {
-      setError(apiErrorDetail(requestError, t('literature.review.candidates_error')));
+      if (selectionVersion.current === version) setError(apiErrorDetail(requestError, t('literature.review.candidates_error')));
     } finally {
-      setBusy('');
+      if (selectionVersion.current === version) setBusy('');
     }
   };
 
@@ -362,6 +436,7 @@ export function useLiteratureReview({
 
   return {
     actions: {
+      loadDetail,
       addSelected,
       addSnowballCandidates,
       createReview,
@@ -369,6 +444,7 @@ export function useLiteratureReview({
       exportReview,
       resolve,
       runReviewAi,
+      runDeep,
       runSnowball,
       saveSchedule,
       saveStrategy,
@@ -380,6 +456,7 @@ export function useLiteratureReview({
       aiInsight,
       busy,
       detail,
+      deepReport: deepReport ?? savedDeepReport(detail),
       error,
       excludeCriteria,
       includeCriteria,

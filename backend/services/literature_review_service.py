@@ -10,11 +10,14 @@ from typing import Any, Callable, Iterable, cast
 from fastapi import BackgroundTasks, HTTPException
 
 from backend.utils.metadata_io import MetadataUnavailable, read_vault_text
-from backend.domains.literature import review_logic
+from backend.domains.literature import evidence, open_full_text, review_logic
+from backend.domains.literature.review_evidence import (
+    retrieve_open_full_text as retrieve_open_full_text, update_evidence_cell as update_evidence_cell,
+    update_evidence_columns as update_evidence_columns,
+)
 from backend.services.context_vars import active_vault_path, get_primary_vault_path
 from backend.services.literature_models import deterministic_key
 from backend.services.workspace_service import ROLE_WEIGHTS, WorkspaceContext
-
 
 REVIEWS_TABLE_ID = "gnosi_literature_reviews"
 ACTIVITIES_TABLE_ID = "gnosi_literature_activities"
@@ -69,6 +72,7 @@ TABLE_SPECS: tuple[dict[str, Any], ...] = (
             ("Resource ID", "text"),
             ("Activity ID", "text"),
             ("Conflict", "checkbox"),
+            *((name, "text") for name in evidence.EVIDENCE_FIELDS.values()),
         ),
     },
     {
@@ -117,18 +121,17 @@ _decode = review_logic.decode
 
 async def ensure_tables() -> dict[str, str]:
     """Create all four managed tables idempotently in the Principal vault."""
-    from backend.api.vault_routes import create_table, load_registry
+    from backend.api.vault_routes import create_table_from_registry, load_registry
 
     primary = get_primary_vault_path()
     token = active_vault_path.set(primary) if primary else None
     try:
         load_registry_typed = cast(Callable[[], dict[str, Any]], load_registry)
-        create_table_typed = cast(Callable[[dict[str, Any]], Any], create_table)
         existing = {table.get("id") for table in load_registry_typed().get("tables", [])}
         for spec in TABLE_SPECS:
             if spec["id"] in existing:
                 continue
-            await create_table_typed(
+            await create_table_from_registry(
                 {
                     "id": spec["id"],
                     "name": spec["name"],
@@ -398,9 +401,9 @@ def list_activities(review_id: str) -> list[dict[str, Any]]:
     ]
 
 
-def _candidate_public(row: dict[str, Any]) -> dict[str, Any]:
+def _candidate_public(row: dict[str, Any], custom_fields: Iterable[str] = ()) -> dict[str, Any]:
     work = _decode(row.get("Work Snapshot"), {})
-    evidence = work.pop("_review_full_text", {}) if isinstance(work, dict) else {}
+    full_text_evidence = work.pop("_review_full_text", {}) if isinstance(work, dict) else {}
     return {
         "id": row.get("id"),
         "title": row.get("title") or work.get("title"),
@@ -411,7 +414,12 @@ def _candidate_public(row: dict[str, Any]) -> dict[str, Any]:
         "identifiers": _decode(row.get("Identifiers"), {}),
         "phase": row.get("Phase") or "identified",
         "full_text": row.get("Full Text") or "not_requested",
-        "full_text_evidence": evidence,
+        "full_text_evidence": full_text_evidence,
+        "open_full_text": open_full_text.read_snapshot(row.get("Review ID"), row.get("id"), work),
+        "evidence_cells": {
+            key: cell for key in (*evidence.EVIDENCE_FIELDS, *custom_fields)
+            if (cell := _decode(row.get(evidence.cell_property(key)), {}))
+        },
         "resource_id": row.get("Resource ID") or None,
         "activity_id": row.get("Activity ID") or None,
         "conflict": bool(row.get("Conflict")),
@@ -506,8 +514,9 @@ def list_candidates(
     review_id: str, context: WorkspaceContext, phase: str = ""
 ) -> list[dict[str, Any]]:
     review = get_review(review_id)
+    custom = evidence.configured_fields(review["configuration"])
     rows = [
-        _candidate_public(row)
+        _candidate_public(row, custom)
         for row in _records(CANDIDATES_TABLE_ID)
         if str(row.get("Review ID")) == review_id
     ]
