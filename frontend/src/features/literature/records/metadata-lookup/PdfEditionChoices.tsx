@@ -38,7 +38,7 @@ export function PdfEditionChoices({ candidates, onChoose }: PdfEditionChoicesPro
                             >
                                 <span className="block text-sm font-medium text-[var(--text-primary)]">{title}</span>
                                 {lines.map((line, index) => (
-                                    <span className="block text-xs text-[var(--text-secondary)]" key={`${index}-${line}`}>{line}</span>
+                                    <span className="block text-xs text-[var(--text-secondary)]" key={`${String(index)}-${line}`}>{line}</span>
                                 ))}
                             </button>
                         </li>
