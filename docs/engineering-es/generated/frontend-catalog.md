@@ -52,7 +52,7 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | Grupo | Archivos | Líneas | Referencias literales a la API |
 | --- | ---: | ---: | ---: |
 | `app` | 22 | 2476 | 0 |
-| `features` | 1344 | 141541 | 57 |
+| `features` | 1344 | 141533 | 57 |
 | `generated` | 3 | 59482 | 615 |
 | `shared` | 363 | 38140 | 527 |
 
@@ -910,7 +910,7 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/vault/editor/MentionInline.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/MentionInline.tsx) | 48 | `MentionInline`, `function` | — |
 | [`frontend/src/features/vault/editor/MermaidBlock.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/MermaidBlock.tsx) | 235 | `MermaidBlock`, `function` | — |
 | [`frontend/src/features/vault/editor/PageActionsBar.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/PageActionsBar.tsx) | 169 | `PageActionsBar` | — |
-| [`frontend/src/features/vault/editor/PageHistory.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/PageHistory.tsx) | 218 | `PageHistory` | — |
+| [`frontend/src/features/vault/editor/PageHistory.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/PageHistory.tsx) | 229 | `PageHistory` | — |
 | [`frontend/src/features/vault/editor/PageLinksGraph.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/PageLinksGraph.tsx) | 224 | `PageLinksGraph` | — |
 | [`frontend/src/features/vault/editor/PresentationMode.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/PresentationMode.tsx) | 113 | `PresentationMode`, `function` | — |
 | [`frontend/src/features/vault/editor/RichLinkInsert.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/RichLinkInsert.tsx) | 172 | `RichLinkInsertModal` | — |
@@ -1060,8 +1060,8 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/vault/editor/locales/registry.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/locales/registry.ts) | 1 | — | — |
 | [`frontend/src/features/vault/editor/metadataVisibilityUtils.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/metadataVisibilityUtils.ts) | 33 | `isManagedInternalMetadataKey`, `shouldShowKnowledgePanels` | — |
 | [`frontend/src/features/vault/editor/page-actions-bar/pageActionsBarModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/page-actions-bar/pageActionsBarModel.ts) | 265 | `buildPageActionItems`, `inlinePageActionBudget`, `pageActionButtonClass`, `pageActionIconFill`, `partitionPageActions` | — |
-| [`frontend/src/features/vault/editor/page-history/PageHistoryPreview.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/page-history/PageHistoryPreview.tsx) | 82 | `PageHistoryPreview` | — |
-| [`frontend/src/features/vault/editor/page-history/PageHistoryVersions.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/page-history/PageHistoryVersions.tsx) | 92 | `PageHistoryVersions` | — |
+| [`frontend/src/features/vault/editor/page-history/PageHistoryPreview.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/page-history/PageHistoryPreview.tsx) | 76 | `PageHistoryPreview` | — |
+| [`frontend/src/features/vault/editor/page-history/PageHistoryVersions.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/page-history/PageHistoryVersions.tsx) | 79 | `PageHistoryVersions` | — |
 | [`frontend/src/features/vault/editor/page-history/pageHistoryModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/page-history/pageHistoryModel.ts) | 64 | `nextOlderHistoryVersion`, `pageHistoryDiffLines`, `pageHistoryDiffSummary` | — |
 | [`frontend/src/features/vault/editor/pageLinksGraphModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/pageLinksGraphModel.ts) | 132 | `buildPageLinksGraphModel`, `truncateGraphLabel` | — |
 | [`frontend/src/features/vault/editor/patchEditedPage.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/patchEditedPage.ts) | 7 | `patchEditedPage` | — |
