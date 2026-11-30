@@ -1900,3 +1900,9 @@ Le chat, les podcasts du Lecteur et l’audio généré partagent la configurati
 ## Couverture dans le corps des notes
 
 La révision de lecture vérifie aussi la couverture conceptuelle dans le corps des notes : les étapes argumentatives, les conditions et le caractère provisoire des prémisses doivent rester expliqués. Une citation littérale ou un marqueur de couverture ne suffisent pas à établir cette couverture. La politique de révision 9 invalide les anciens lots de révision tout en conservant les interprétations payées, les cartes et les originaux complets ; le critère sémantique renforcé exige une nouvelle révision par le modèle. Les contrôles mécaniques de citations et de prose restent obligatoires et ne certifient pas à eux seuls la qualité sémantique.
+
+## Routage par rôle préféré des compétences et classification des demandes
+
+En mode de routage de modèles `adaptive`, `backend/services/agent_model_strategy.py` résout `preferred_role_from_runtime` à partir des compétences actives dans le `resolved_runtime` du profil selon l’ordre de priorité `expert`, `director`, `documentalist`, `administrative`, `allrounder`, `worker`. `backend/agent/model_router.py` (`classify_request`, `route_model`) combine cet indice `preferred_role` avec une classification des demandes renforcée (tokenisation avec `_TOKEN_RE`, détection de blocs de code délimités, détection de questions ou lignes à plusieurs étapes et critères plus stricts pour les requêtes simples) tout en maintenant l’autorité des contraintes strictes de routage (`backend/services/agent_routing_policy.py`). `backend/services/agent_operation_catalog.py` déclare les métadonnées de rôle de ces opérations.
+
+Les conversations et les opérations du catalogue utilisent le modèle configuré dans le profil sélectionné ou son niveau de modèle facultatif. Le rôle préféré de la compétence s’applique lorsqu’un appelant invoque explicitement la stratégie adaptative.
