@@ -15,7 +15,7 @@ from fastapi import BackgroundTasks, HTTPException
 
 from backend.config.logger_config import get_logger
 from backend.domains.literature.repositories import _sync_summary, catalog
-from backend.domains.literature.search import _read_search, start_search
+from backend.domains.literature.search import _read_search, start_search, visible_search_works
 from backend.domains.literature.state import (
     _INDEX_LOCK,
     _REVIEW_THREADS,
@@ -446,7 +446,7 @@ def _run_review_update(
                 "source_snapshot": search.get("source_snapshots") or [],
                 "errors": search.get("errors") or [],
                 "counts": search.get("counts")
-                or {"unique_works": len(search.get("results") or [])},
+                or {"unique_works": len(visible_search_works(search))},
                 "notes": "Automated update; only newly deduplicated candidates are added.",
             },
             background_tasks,
@@ -454,7 +454,7 @@ def _run_review_update(
         )
         candidates = await literature_review_service.add_candidates(
             review_id,
-            search.get("results") or [],
+            visible_search_works(search),
             background_tasks,
             context,
             activity.get("id") or "",

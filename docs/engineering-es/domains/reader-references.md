@@ -153,6 +153,18 @@ el guardado y la apertura al empezar cada etapa. El mismo aviso confirma el
 éxito cuando se ha abierto el registro, o muestra un error si falla la creación.
 Las importaciones por identificador muestran solo las etapas aplicables.
 
+La importación valida el ISBN-10 y el ISBN-13 del texto de las cinco primeras
+páginas del PDF y usa la consulta por ISBN de Open Library. Si el PDF carece de
+DOI, identificador de arXiv e ISBN, busca ediciones por título y autoría. Si las
+propiedades del PDF carecen de título, se usa el nombre del archivo. Cuando los
+resultados completos confirman una única edición por título y autoría, se aplica
+automáticamente. Si quedan dudas, se puede elegir una edición o conservar los
+datos del PDF.
+
+Los datos de la fuente y la plantilla rellenan columnas existentes. Los nombres
+actuales y los alias registrados tienen prioridad sobre las equivalencias
+bibliográficas inequívocas. Se omiten los campos sin columna de destino.
+
 ## Metadatos bibliográficos completos
 
 Los campos `Autoría`, `Editors`, `Traductors` y los demás roles CSL de Recursos usan el editor de tipo `autoria`. La configuración `citation_role` y los metadatos internos `_citation_roles` mantienen los roles diferenciados al renombrar campos. La ampliación del esquema es aditiva e idempotente.

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import math
-from copy import deepcopy
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -134,7 +133,22 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
             "batch_size": batch_size, "planned_calls": calls, "memory_restore_calls": restore_calls,
             "source_token_bound": source_tokens, "token_count_method": token_method, "input_token_bound": input_bound,
             "output_tokens_assumed": output_assumed, "output_token_bound": output_bound,
-            "cost_usd": low, "cost_with_repairs_usd": high, "budget": budget, "warnings": warnings}
+            "cost_usd": low, "cost_with_repairs_usd": high, "budget": budget, "warnings": warnings,
+            "can_publish_saved_review": _can_publish_saved(semantic, remaining, saved)}
+
+
+def _can_publish_saved(semantic: bool, remaining: list[dict[str, object]], saved: dict[str, Any]) -> bool:
+    reviewed = saved.get("reviewed_groups") or saved.get("previous_reviewed_groups")
+    return bool(
+        semantic
+        and not remaining
+        and not saved.get("review_drafts")
+        and saved.get("global_map")
+        and saved.get("notes_map")
+        and reviewed
+        and not saved.get("pending_review_groups")
+        and (saved.get("pending_audits") or saved.get("independent_revision"))
+    )
 
 
 
@@ -156,11 +170,12 @@ def _rates(runtime: Any) -> dict[str, Any] | None:
 def _quote(runtime: Any, rates: Any, semantic: bool, input_bound: int, output_assumed: int,
            output_bound: int, evidence: dict[str, Any]) -> tuple[float | None, float | None, bool]:
     low = high = None
-    from backend.services.reading_performance import eligible
-    flex = eligible(runtime.provider, runtime.model) and getattr(runtime, "cost_optimization", True)
+    from backend.services.reading_performance import direct_endpoint, eligible
+    base_url = getattr(runtime, "provider_base_url", None)
+    flex = eligible(runtime.provider, runtime.model, base_url) and getattr(runtime, "cost_optimization", True)
     if rates:
         from backend.services.openai_usage_pricing import LONG_INPUT, reading_model
-        direct = reading_model(runtime.provider, runtime.model)
+        direct = direct_endpoint(base_url) and reading_model(runtime.provider, runtime.model)
         multiplier = 0.5 if flex else 1.0
         # Hits depend on actual provider cache reuse. Forecast no hits and
         # include the 30-minute write premium instead of promising a discount.
@@ -200,6 +215,6 @@ def _saved_state(previous: dict[str, Any], identity: str, semantic: bool, force:
                          and checkpoint.get("reading_context") == fingerprint([source_title, language])))):
                 plans = checkpoint.get("plans", {})
                 if isinstance(plans, dict) and (not saved or state_progress(checkpoint) > state_progress(saved)):
-                    saved = deepcopy(checkpoint)
+                    saved = dict(checkpoint)
                     reduce_batch(saved, str(llm_wiki_storage.get_job_status(job_id).get("error") or ""))
     return saved, previous_plans

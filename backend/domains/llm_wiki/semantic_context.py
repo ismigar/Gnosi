@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 import re
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any
 
 from backend.domains.llm_wiki.chunking import encoded, records
@@ -25,16 +25,23 @@ def chunk_view(chunk: dict[str, object]) -> dict[str, object]:
             "passages": [source_view(s) for s in records(chunk.get("segments"))]}
 
 
-def groups(values: list[Any], count: Callable[[str], int], limit: int,
-           maximum: int = 1000000) -> list[list[Any]]:
-    result: list[list[Any]] = []
+def iter_groups(values: list[Any], count: Callable[[str], int], limit: int,
+                maximum: int) -> Iterator[list[Any]]:
+    current: list[Any] = []
     for value in values:
+        if current and (len(current) >= maximum or count(encoded([*current, value])) > limit):
+            yield current
+            current = []
         if count(encoded([value])) > limit:
             raise RuntimeError("A reading item exceeds the selected model's context budget")
-        if not result or len(result[-1]) >= maximum or count(encoded([*result[-1], value])) > limit:
-            result.append([])
-        result[-1].append(value)
-    return result
+        current.append(value)
+    if current:
+        yield current
+
+
+def groups(values: list[Any], count: Callable[[str], int], limit: int,
+           maximum: int = 1000000) -> list[list[Any]]:
+    return list(iter_groups(values, count, limit, maximum))
 
 
 def overview_groups(chunks: list[dict[str, object]], count: Callable[[str], int], budget: int) -> list[list[Any]]:

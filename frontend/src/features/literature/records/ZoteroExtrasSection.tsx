@@ -106,6 +106,11 @@ export function ZoteroExtrasSection({
     const entries = Object.entries(extras).filter(([, value]) => (
         value !== null && value !== undefined && value !== ''
     ));
+    const collectionPaths = Array.isArray(extras.collectionPaths)
+        ? extras.collectionPaths.filter((path): path is string[] => (
+            Array.isArray(path) && path.length > 0 && path.every((name) => typeof name === 'string')
+        ))
+        : [];
     if (entries.length === 0) return null;
 
     return (
@@ -124,8 +129,16 @@ export function ZoteroExtrasSection({
                         ? t('zotero_extras.hint_readonly', "Fields imported from Zotero that don't have their own column in the Vault.")
                         : t('zotero_extras.hint_editable', 'Fields imported from Zotero. Editable in the cell; X to delete; + to add.')}
                 </p>
+                {collectionPaths.length > 0 && (
+                    <section className="mb-2 text-xs text-[var(--text-secondary)]">
+                        <h3 className="font-medium">{t('zotero_extras.collection_paths', { defaultValue: 'Zotero collections' })}</h3>
+                        <ul className="list-disc ps-4">
+                            {collectionPaths.map((path) => <li key={JSON.stringify(path)}>{path.join(' › ')}</li>)}
+                        </ul>
+                    </section>
+                )}
                 <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] items-center gap-x-2 gap-y-1.5 text-xs">
-                    {entries.map(([key, value]) => (
+                    {entries.filter(([key]) => key !== 'collectionPaths' || collectionPaths.length === 0).map(([key, value]) => (
                         <Fragment key={key}>
                             <span className="truncate font-mono text-[var(--text-secondary)]" title={key}>{key}</span>
                             <input

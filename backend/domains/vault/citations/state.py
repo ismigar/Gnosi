@@ -24,6 +24,7 @@ class CitationIndexState:
     indexes: dict[str, dict[str, dict[str, Any]]] = field(default_factory=dict)
     sizes_at_build: dict[str, int] = field(default_factory=dict)
     lock: LockLike = field(default_factory=threading.Lock)
+    scope_at_build: dict[str, tuple[str | None, str | None]] = field(default_factory=dict)
 
 
 citation_index_state = CitationIndexState()

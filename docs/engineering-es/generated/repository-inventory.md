@@ -10,10 +10,10 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 
 | Área | Recuento |
 | --- | ---: |
-| Backend Python files | 1971 |
-| Backend Python test files | 803 |
-| Frontend JS/TS source files | 2496 |
-| Frontend unit test files | 769 |
+| Backend Python files | 2004 |
+| Backend Python test files | 814 |
+| Frontend JS/TS source files | 2507 |
+| Frontend unit test files | 770 |
 | Registered FastAPI routers | 42 |
 | Pipeline skill contracts | 17 |
 | Development-memory directives | 24 |
@@ -22,8 +22,8 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 
 | Área | Archivos | Alcance funcional |
 | --- | ---: | --- |
-| `backend/` | 2113 | FastAPI, services, models, agents, scheduling, and storage adapters |
-| `frontend/src/` | 2609 | React application, UI behavior, state, and browser integrations |
+| `backend/` | 2146 | FastAPI, services, models, agents, scheduling, and storage adapters |
+| `frontend/src/` | 2620 | React application, UI behavior, state, and browser integrations |
 | `pipeline/` | 108 | Reusable development and application skills, and deterministic processing tools |
 | `desktop/` | 135 | Desktop lifecycle, backend packaging, IPC, and updates |
 | `extensions/` | 122 | Office, browser, plugin, marketplace, and external-system adapters |

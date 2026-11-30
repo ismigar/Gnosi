@@ -70,6 +70,18 @@ def test_full_plan_keeps_complete_suites_build_and_updating_docs_gate() -> None:
     assert ("uv", "run", "python", "scripts/ci/browser_acceptance.py") in arguments
 
 
+def test_bounded_plan_only_selects_an_isolated_frontend_worker_thread() -> None:
+    default = build_steps(ROOT, "b" * 40, quick=False)
+    bounded = build_steps(ROOT, "b" * 40, quick=False, threaded_frontend=True)
+    assert len(default) == len(bounded) == 28
+    assert [(old, new) for old, new in zip(default, bounded) if old != new] == [
+        (
+            Step("Complete frontend suite", ("pnpm", "test:frontend")),
+            Step("Complete frontend suite", ("pnpm", "test:frontend", "--pool=threads", "--no-file-parallelism")),
+        )
+    ]
+
+
 def test_quick_plan_is_explicitly_a_subset_and_never_updates_docs() -> None:
     steps = build_steps(ROOT, "c" * 40, quick=True)
     arguments = [step.arguments for step in steps]
@@ -209,6 +221,25 @@ def test_runner_preserves_order_and_first_failure_without_retry(
     assert calls == [
         step.arguments for step in steps[: None if failure_at is None else failure_at + 1]
     ]
+
+
+def test_only_complete_python_suite_writes_private_bytecode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    environment = pre_pr.isolated_environment({}, tmp_path)
+    prefix = tmp_path / "cache" / "bytecode"
+    steps = build_steps(ROOT, "b" * 40, quick=False)
+    python_index = next(i for i, step in enumerate(steps) if step.name == "Complete Python suite")
+    observed: list[tuple[str | None, str | None]] = []
+
+    def run(args: Sequence[str], *, env: Mapping[str, str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        observed.append((env.get("PYTHONPYCACHEPREFIX"), env.get("PYTHONDONTWRITEBYTECODE")))
+        return subprocess.CompletedProcess(args, 0)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    assert pre_pr.run_steps(tmp_path, steps[python_index - 1:python_index + 2], environment) == 0
+    assert observed == [(str(prefix), "1"), (str(prefix), None), (str(prefix), "1")]
+    assert environment["PYTHONDONTWRITEBYTECODE"] == "1"
 
 
 @pytest.mark.parametrize(

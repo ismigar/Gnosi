@@ -1200,6 +1200,7 @@
     "ai_preset_translate": "Traducir",
     "ai_empty": "La IA no ha devuelto contenido.",
     "ai_error": "No se ha podido generar",
+    "ai_payment_required": "Revisa los créditos y la facturación del proveedor de IA.",
     "ai_title": "Generar con IA",
     "ai_language_placeholder": "Idioma destino (p. ej. inglés)",
     "ai_prompt_placeholder": "¿Qué quieres que escriba la IA?",
@@ -3424,7 +3425,17 @@
         "remaining": "Presupuesto mensual restante: {{amount}}",
         "budget_partial": "El consumo mensual y el presupuesto restante son parciales: hay llamadas con coste desconocido.",
         "budget_estimated": "El consumo mensual incluye costes estimados."
-      }
+      },
+      "model_tier_label": "Nivel de modelo (opcional)",
+      "model_tier_desc": "Por defecto se usa el modelo fijo del perfil. Si eliges un nivel, este perfil sigue la tabla global de niveles.",
+      "model_tier_pinned": "Modelo fijo del perfil (sin nivel)",
+      "model_tier_minimal": "Mínimo (rápido y económico)",
+      "model_tier_standard": "Estándar (equilibrado)",
+      "model_tier_advanced": "Avanzado (máxima capacidad)",
+      "model_tier_fallback_label": "Salto automático al siguiente modelo del nivel ante errores temporales o de cuota",
+      "out_of_scope_label": "Fuera de alcance (qué no hace)",
+      "out_of_scope_desc": "Define los límites y las peticiones que este bot debe rechazar o derivar.",
+      "out_of_scope_placeholder": "Ej.: No envíes correos sin revisión, no modifiques facturas, no des asesoramiento legal…"
     },
     "footer": {
       "close": "Cerrar",
@@ -4732,6 +4743,8 @@
     "height_percent": "Altura máxima de la ventana (%)"
   },
   "metadata_lookup": {
+    "choose_edition": "Elige la edición del PDF",
+    "use_pdf_details": "Usar los datos del PDF",
     "creating_resource": "Preparando el recurso…",
     "saving_file": "Guardando el PDF…",
     "creating_cover": "Creando la portada…",
@@ -5163,6 +5176,7 @@
     "title": "Subrayados del PDF"
   },
   "references_io": {
+    "import_zotero_hint": "Exporta la biblioteca como Zotero RDF y selecciona el archivo aquí.",
     "export": "Exportar",
     "export_failed": "Error al exportar",
     "export_title": "Exportar referencias",
@@ -5821,6 +5835,7 @@
     "label_prefix": "Espacio de trabajo: {{name}}"
   },
   "zotero_extras": {
+    "collection_paths": "Colecciones de Zotero",
     "add_field": "Añadir campo",
     "duplicate_key": "Este campo ya existe",
     "new_key_placeholder": "nuevo campo",
@@ -6241,6 +6256,11 @@
         "count_many": "{{count}} resultados"
       },
       "notebooks": {
+    "recommendations_title": "Artículos relacionados",
+    "recommendations_scope": "Busca referencias y artículos citantes a partir de los identificadores académicos de hasta cinco recursos del cuaderno.",
+    "recommendations_find": "Buscar artículos relacionados",
+    "recommendations_empty": "No se encontraron artículos nuevos.",
+    "recommendations_error": "No se pudieron buscar artículos relacionados.",
         "title": "Cuadernos recientes",
         "empty": "Todavía no tienes ningún cuaderno en este espacio de trabajo.",
         "count_one": "{{count}} fuente",
@@ -7187,10 +7207,16 @@
     "reprocess": "Reprocesar",
     "checkpoint_incompatible_details": "Los {{count}} fragmentos guardados no se pueden reutilizar con la fuente o los ajustes actuales. Se conservan. Elige Reprocesar para revisar una nueva estimación antes de empezar de cero.",
     "budget_limit": "Límite de gasto ({{currency}})",
+    "budget_extend_label": "Presupuesto adicional ({{currency}})",
+    "budget_extend_action": "Autorizar ampliación",
+    "budget_extend_busy": "Autorizando…",
+    "budget_extend_failed": "No se pudo ampliar el límite de gasto de este libro.",
     "batch_size": "Fragmentos por lote",
     "estimate_loading": "Calculando sin llamadas de IA…",
     "estimate_failed": "No se pudo calcular la estimación. Cierra y vuelve a abrir para reintentar.",
     "estimate_progress": "{{saved}} fragmentos guardados; {{remaining}} pendientes; unas {{calls}} llamadas.",
+    "publish_saved_hint": "Todos los fragmentos y la revisión conjunta están completados. Puedes publicar ya las notas revisadas en el Conocimiento sin más llamadas de IA.",
+    "publish_saved_action": "Publicar ahora (sin IA)",
     "estimate_cost": "Estimación conservadora de todo el trabajo pendiente: {{cost}}.",
     "estimate_unpriced": "El modelo elegido no tiene una tarifa verificada. El procesamiento queda bloqueado hasta configurar su precio.",
     "estimate_tokens": "Entrada estimada: {{input}}; salida prevista: {{output}} tokens. Incluye el contexto repetido.",
@@ -7781,6 +7807,72 @@
     }
   },
   "literature": {
+    "study": {
+      "randomized-controlled-trial": "Ensayo controlado aleatorizado",
+      "clinical-trial": "Ensayo clínico",
+      "observational-study": "Estudio observacional",
+      "case-report": "Informe de caso",
+      "systematic-review": "Revisión sistemática",
+      "meta-analysis": "Metaanálisis",
+      "study-protocol": "Protocolo de estudio",
+      "humans": "Humanos",
+      "animals": "Animales"
+    },
+    "citation_map": {
+      "external": "Generar mapa con Connected Papers",
+      "external_scope": "Connected Papers muestra artículos similares y trabajos previos y derivados de su índice.",
+      "weight": "Similitud",
+      "build": "Generar el mapa (1–5 artículos)",
+      "title": "Mapa bibliográfico",
+      "prior": "Trabajos previos",
+      "derivative": "Trabajos derivados",
+      "scope": "El mapa se limita a los orígenes seleccionados y a las citas disponibles. Alterna entre las flechas de cita directa y la similitud por referencias o artículos citantes compartidos.",
+      "count": "Citas con el conjunto del mapa",
+      "empty": "No se han encontrado trabajos.",
+      "references": "Referencias compartidas",
+      "citers": "Artículos citantes compartidos",
+      "show_citations": "Mostrar citas directas",
+      "show_similarity": "Mostrar similitud"
+    },
+    "evidence": {
+      "manage_columns": "Gestionar las columnas",
+      "column_name": "Nombre de la columna",
+      "remove_column": "Quitar columna",
+      "add_column": "Añadir columna",
+      "column_error": "No se pudieron guardar las columnas.",
+      "use_open_text": "Obtener el texto abierto",
+      "open_text": "Texto abierto del artículo",
+      "open_text_error": "No se pudo obtener el texto abierto.",
+      "open_text_truncated": "Se muestran los primeros fragmentos.",
+      "open_text_license": "Licencia",
+      "export_csv": "Evidencia CSV",
+      "extract": "Proponer valores de los resúmenes seleccionados",
+      "extract_error": "No se pudieron extraer valores de los estudios seleccionados.",
+      "title": "Tabla de evidencia",
+      "study": "Estudio",
+      "design": "Diseño",
+      "population": "Población",
+      "intervention": "Intervención",
+      "comparison": "Comparador",
+      "sample": "Muestra",
+      "outcome": "Resultado",
+      "value": "Valor",
+      "use_notebook": "Usar un fragmento del cuaderno",
+      "notebook": "Cuaderno",
+      "choose_notebook": "Elige un cuaderno compartido",
+      "query": "Términos de búsqueda",
+      "find": "Buscar fragmentos",
+      "no_passages": "No se han encontrado fragmentos de este estudio.",
+      "use_abstract": "Usar el resumen",
+      "abstract": "Resumen",
+      "excerpt": "Cita literal",
+      "original": "Abrir el fragmento original",
+      "add": "Añadir",
+      "edit": "Editar",
+      "clear": "Vaciar celda",
+      "save_error": "No se pudo guardar. Comprueba que la cita coincide con la fuente.",
+      "source_error": "No se pudo cargar la fuente."
+    },
     "eyebrow": "Recursos académicos",
     "title": "Búsqueda bibliográfica",
     "subtitle": "Busca, compara y revisa literatura académica sin perder la procedencia.",
@@ -7794,6 +7886,17 @@
       "help": "Actívalo en Configuración > Plugins para usar la búsqueda bibliográfica."
     },
     "search": {
+      "biomedical_sources": "Seleccionar fuentes biomédicas",
+      "study_design": "Diseño del estudio",
+      "study_population": "Población del estudio",
+      "study_country": "País del estudio",
+      "journal": "Revista",
+      "publisher": "Editorial",
+      "min_sample_size": "Tamaño mínimo de la muestra",
+      "max_study_duration_days": "Duración máxima en días",
+      "journal_quartile": "Cuartil de la revista",
+      "exclude_retracted": "Excluir retractaciones conocidas",
+      "exclude_preprints": "Excluir preprints",
       "placeholder": "Pregunta, título, autor o consulta booleana…",
       "query": "Consulta bibliográfica",
       "submit": "Buscar",
@@ -7810,6 +7913,7 @@
       "source_queries": "Consultas específicas por fuente",
       "source_queries_help": "Opcional: adapta manualmente o con IA la sintaxis de cada fuente. Los campos vacíos usan la consulta principal.",
       "result_count": "{{count}} resultados",
+      "min_citations": "Mínimo de citas",
       "date_from": "Desde el año",
       "date_to": "Hasta el año",
       "language": "Idioma",
@@ -7855,6 +7959,7 @@
       "no_results_help": "Prueba una consulta más amplia o activa más fuentes."
     },
     "result": {
+      "retracted": "Retractado",
       "authors": "Autoría",
       "year": "Año",
       "publication": "Publicación",
@@ -7893,6 +7998,7 @@
       "error": "No se han podido importar los recursos."
     },
     "ai": {
+      "rerank_agent": "Reordenar con el modelo de IA configurado",
       "enter_question": "Escribe una pregunta o consulta antes de pedir ayuda a la IA.",
       "assist": "Ayuda IA",
       "generating": "Preparando…",
@@ -7932,6 +8038,12 @@
       "error": "No se han podido recuperar los metadatos."
     },
     "review": {
+      "deep_run": "Iniciar una revisión profunda con IA",
+      "deep_running": "Buscando y analizando estudios…",
+      "deep_title": "Revisión profunda",
+      "deep_scope": "Estudios analizados: {{count}}. Textos abiertos disponibles para el análisis: {{fullTexts}}. Abre las citas para verificar las afirmaciones.",
+      "deep_partial": "Algunas fuentes no respondieron o devolvieron resultados parciales.",
+      "deep_error": "No se pudo completar la revisión profunda.",
       "title": "Revisiones de literatura",
       "question": "Pregunta de investigación",
       "protocol": "Protocolo",
@@ -7998,6 +8110,27 @@
       "snowball_error": "No se ha podido ampliar la red de citas.",
       "add_snowball_selected": "Añadir {{count}} candidatos",
       "snowball_human_add": "Ninguna obra se añade sin selección humana.",
+      "positions": "Clasificar estudios seleccionados",
+      "snowball_suggestions": "Proponer búsquedas de citas",
+      "ai_positions": "Posición de los estudios",
+      "ai_snowball": "Búsquedas de citas propuestas",
+      "analysis_summary": "Resumen generado",
+      "analysis_claims": "Afirmaciones con citas literales",
+      "no_verified_claims": "Ninguna afirmación con cita verificable.",
+      "analysis_themes": "Temas",
+      "analysis_contradictions": "Contradicciones",
+      "analysis_gaps": "Lagunas",
+      "analysis_next_searches": "Próximas búsquedas",
+      "positions_scope": "Resultados de los estudios seleccionados según los resúmenes. Revisa cada fragmento y clasificación.",
+      "position_yes": "Sí",
+      "position_no": "No",
+      "position_possible": "Posible",
+      "position_mixed": "Mixto",
+      "position_unclear": "Indeterminado",
+      "analysis_backward_queries": "Hacia atrás",
+      "analysis_forward_queries": "Hacia delante",
+      "analysis_identifiers": "Identificadores",
+      "analysis_cautions": "Observaciones",
       "ai_synthesize": "Síntesis asistida",
       "ai_screen": "Sugerencias de cribado",
       "ai_snowball": "Propuesta de citas",
@@ -8545,7 +8678,8 @@
     "update": "Nueva versión del original",
     "use_update": "Aplicar la nueva versión",
     "executor": "Bot ejecutor",
-    "assign_operation": "Usar este bot para esta operación"
+    "assign_operation": "Usar este bot para esta operación",
+    "out_of_scope": "Fuera de alcance"
   },
   "agent_team": {
     "routes_help": "Opcional: elige qué bots pueden recibir cada tipo de tarea cuando se pide ayuda al equipo. Sin asignación, el principal planifica su distribución. Se elige un bot adecuado con el menor coste estimado; un coste desconocido no se considera cero.",
@@ -9944,6 +10078,22 @@
       "resume": "Acción sugerida: reanudar",
       "switch_model": "Acción sugerida: cambiar de modelo",
       "inspect": "Acción sugerida: revisar traza"
+    }
+  },
+  "workflow_chains": {
+    "title": "Cadenas de agentes",
+    "subtitle": "Flujos asíncronos de varios pasos con traspaso persistente de resultados.",
+    "empty": "Todavía no hay ninguna cadena de agentes.",
+    "run": "Ejecutar",
+    "resume": "Reanudar",
+    "cancel": "Cancelar",
+    "status": {
+      "pending": "Pendiente",
+      "running": "En curso",
+      "awaiting_confirmation": "Esperando confirmación",
+      "completed": "Completada",
+      "failed": "Fallida",
+      "cancelled": "Cancelada"
     }
   }
 }

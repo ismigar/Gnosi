@@ -158,7 +158,7 @@ def build_csl_items_for_keys(
             metadata_copy = dict(metadata)
             if metadata_copy.get("Authors") is not None:
                 metadata_copy["Authors"] = normalize_authors_field(metadata_copy.get("Authors"))
-            metadata_copy.setdefault("Citation Key", key)
+            metadata_copy["Citation Key"] = key
             try:
                 csl_item = recursos_metadata_to_csl(
                     title,
@@ -179,7 +179,7 @@ def build_csl_items_for_keys(
                     )
                     csl_item = recursos_metadata_to_csl(
                         title,
-                        fallback_metadata,
+                        {**fallback_metadata, "Citation Key": key},
                         dependencies.resolve_csl_type,
                     )
             except OSError:

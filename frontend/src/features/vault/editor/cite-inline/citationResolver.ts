@@ -64,7 +64,7 @@ export async function resolveCitationKey(
         }
         try {
             const page = await fetchVaultPage(id, signal);
-            const value = { id, page, cslItem: recursosPageToCsl(page) };
+            const value = { id, page, cslItem: recursosPageToCsl(page, key) };
             if (!signal?.aborted) writeCache(key, value);
             return value;
         } catch (error) {

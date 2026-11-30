@@ -12,6 +12,9 @@ import {
 
 import { authorLine } from './literatureModel';
 import { CandidateCard } from './CandidateCard';
+import { CitationMap } from './CitationMap';
+import { ReviewAnalysisResults } from './ReviewEvidenceAnalysis';
+import { EvidenceTable } from './EvidenceTable';
 import type {
   LiteratureSearchView,
   LiteratureWorkView,
@@ -178,7 +181,7 @@ function ReviewDetail({ controller, selectedWorksCount, t }: ReviewDetailProps) 
           </button>
           <button
             className="btn-gnosi-secondary"
-            disabled={!detail.candidates.length || state.busy.startsWith('ai:')}
+            disabled={!detail.candidates.length || Boolean(state.busy)}
             onClick={() => void actions.runReviewAi('screen')}
             type="button"
           >
@@ -186,11 +189,25 @@ function ReviewDetail({ controller, selectedWorksCount, t }: ReviewDetailProps) 
           </button>
           <button
             className="btn-gnosi-secondary"
-            disabled={!detail.candidates.length || state.busy.startsWith('ai:')}
+            disabled={!detail.candidates.length || Boolean(state.busy)}
             onClick={() => void actions.runReviewAi('synthesize')}
             type="button"
           >
             <Sparkles size={14} /> {t('literature.review.synthesize')}
+          </button>
+          <button className="btn-gnosi-secondary" type="button"
+            disabled={!state.snowballSeedIds.size || Boolean(state.busy)}
+            onClick={() => void actions.runReviewAi('positions')}>
+            {t('literature.review.positions')}
+          </button>
+          <button className="btn-gnosi-secondary" type="button"
+            disabled={!detail.candidates.length || Boolean(state.busy)}
+            onClick={() => void actions.runReviewAi('snowball')}>
+            {t('literature.review.snowball_suggestions')}
+          </button>
+          <button className="btn-gnosi-secondary" type="button" disabled={Boolean(state.busy)}
+            onClick={() => void actions.runDeep()}>
+            {t(state.busy === 'deep' ? 'literature.review.deep_running' : 'literature.review.deep_run')}
           </button>
           <div className="literature-snowball-action">
             <select
@@ -206,41 +223,40 @@ function ReviewDetail({ controller, selectedWorksCount, t }: ReviewDetailProps) 
             </select>
             <button
               className="btn-gnosi-secondary"
-              disabled={!state.snowballSeedIds.size || state.busy === 'snowball'}
+              disabled={!state.snowballSeedIds.size || Boolean(state.busy)}
               onClick={() => void actions.runSnowball()}
               type="button"
             >
               <RefreshCw size={14} /> {t('literature.review.snowball')}
             </button>
+            <button className="btn-gnosi-secondary" type="button"
+              disabled={!state.snowballSeedIds.size || state.snowballSeedIds.size > 5 || Boolean(state.busy)}
+              onClick={() => void actions.runSnowball(true)}>
+              {t('literature.citation_map.build')}
+            </button>
+            <button className="btn-gnosi-secondary" type="button"
+              disabled={state.snowballSeedIds.size !== 1 || Boolean(state.busy)}
+              onClick={() => void actions.runSnowball(true, 'connected-papers')}>
+              {t('literature.citation_map.external')}
+            </button>
           </div>
           <div className="literature-export-menu">
             <Download size={14} />
-            {['csv', 'json', 'markdown', 'prisma-svg'].map((format) => (
+            {['csv', 'evidence-csv', 'json', 'markdown', 'prisma-svg'].map((format) => (
               <button key={format} onClick={() => void actions.exportReview(format)} type="button">
-                {format === 'prisma-svg' ? 'PRISMA SVG' : format.toUpperCase()}
+                {format === 'evidence-csv' ? t('literature.evidence.export_csv') : format === 'prisma-svg' ? 'PRISMA SVG' : format.toUpperCase()}
               </button>
             ))}
           </div>
         </div>
       </header>
-      {state.aiInsight && (
-        <div className="literature-ai-proposal">
-          <header>
-            <Bot size={16} />
-            <strong>{t(`literature.review.ai_${state.aiInsight.operation}`)}</strong>
-            <span>{state.aiInsight.audit.model}</span>
-            <button
-              aria-label={t('common.close')}
-              onClick={() => { setters.setAiInsight(null); }}
-              type="button"
-            >
-              <X size={14} />
-            </button>
-          </header>
-          <pre>{JSON.stringify(state.aiInsight.result, null, 2)}</pre>
-          <small>{t('literature.ai.human_control')}</small>
-        </div>
-      )}
+      <ReviewAnalysisResults
+        report={state.deepReport}
+        insight={state.aiInsight}
+        candidates={detail.candidates}
+        onClose={() => { setters.setAiInsight(null); }}
+        t={t}
+      />
       <details className="literature-review-protocol">
         <summary>{t('literature.review.protocol_and_criteria')}</summary>
         <h3>{t('literature.review.protocol')}</h3>
@@ -309,6 +325,9 @@ function ReviewDetail({ controller, selectedWorksCount, t }: ReviewDetailProps) 
         </button>
         <small>{t('literature.review.schedule_help')}</small>
       </div>
+      {detail.candidates.length > 0 && (
+        <EvidenceTable key={detail.review.id} detail={detail} selected={state.snowballSeedIds} reload={() => actions.loadDetail(detail.review.id)} t={t} />
+      )}
       <div className="literature-review-phases">
         {phases.map((phase) => (
           <span key={phase}>
@@ -323,6 +342,9 @@ function ReviewDetail({ controller, selectedWorksCount, t }: ReviewDetailProps) 
         <span><strong>{detail.prisma.screened}</strong>{t('literature.review.prisma_screened')}</span>
         <span><strong>{detail.prisma.included}</strong>{t('literature.review.prisma_included')}</span>
       </div>
+      {state.snowballResult?.bibliography && (
+        <CitationMap key={state.snowballResult.provider} bibliography={state.snowballResult.bibliography} external={state.snowballResult.provider === 'connected-papers'} t={t} />
+      )}
       {state.snowballResult && (
         <section className="literature-snowball-results">
           <header>
@@ -366,7 +388,7 @@ function ReviewDetail({ controller, selectedWorksCount, t }: ReviewDetailProps) 
           </div>
           <button
             className="btn-gnosi btn-gnosi-primary"
-            disabled={!state.snowballSelectedIds.size || state.busy === 'snowball-add'}
+            disabled={!state.snowballSelectedIds.size || Boolean(state.busy)}
             onClick={() => void actions.addSnowballCandidates()}
             type="button"
           >

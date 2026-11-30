@@ -8,6 +8,7 @@ import { uploadVaultInsertFile } from '../../../shared/api/vault-content';
 import { uploadVaultCover } from '../../../shared/api/vault-icons';
 import { createPdfCover } from '../../../shared/resources/pdfCover';
 import { toast } from '../../../shared/notifications/toast';
+import { buildSchemaFromTableProperties } from '../../../shared/records/model/schemaUtils';
 import { useSources } from './useSources';
 
 vi.mock('../../../shared/api/vaults');
@@ -53,7 +54,9 @@ beforeEach(async () => {
     context = {
         applySchemaDefaults: (_id, metadata) => ({ ...metadata }),
         fetchPages: vi.fn(() => Promise.resolve([])),
-        getSchemaFromTableId: () => ({ PDF: 'files' }),
+        getSchemaFromTableId: vi.fn<Parameters<typeof useSources>[0]['getSchemaFromTableId']>(() => ({
+            Title: 'title', PDF: 'files', 'Item Type': 'select', Status: 'status', DOI: 'url',
+        })),
         loadPage: vi.fn(() => Promise.resolve()),
         t: i18n.t,
     };
@@ -155,6 +158,115 @@ describe('source resource creation', () => {
         expect(uploadVaultCover).toHaveBeenCalledWith(coverFile);
         expect(vi.mocked(createVaultPage).mock.calls[0]?.[0].metadata).toMatchObject({
             PDF: 'Assets/Files/report.pdf', cover: 'Assets/Covers/report.jpg',
+        });
+    });
+
+    it.each([true, false])('creates a PDF record using only destination fields (ISBN column exists: %s)', async hasIsbnColumn => {
+        const isbn = '9780306406157';
+        vi.mocked(context.getSchemaFromTableId).mockReturnValue({
+            Títol: 'title', PDF: 'files', 'Item Type': 'select', Status: 'status',
+            Autoria: 'autoria', Autoria_config: { citation_role: 'author' },
+            Editorial: 'text', 'Número de document': 'text',
+            ...(hasIsbnColumn ? { ISBN: 'text' } : {}),
+        });
+        vi.mocked(fetchVaultPagesByTable).mockResolvedValue([template('matching', 'book')]);
+        vi.mocked(fetchVaultPage).mockResolvedValue({
+            id: 'matching', title: 'Template', content: '## Notes', etag: 'template-etag', folder: '',
+            metadata: { Status: 'To read', Editorial: 'Default publisher', 'Template-only': 'local', icon: '📚' },
+        });
+        const authors = [{ nom: 'Ada', cognom1: 'Example', cognom2: '' }];
+
+        await controller.handleCreateFromSource('references', {
+            Title: 'Book', 'Item Type': 'book', 'Autoría': authors, Authors: 'Example, Ada',
+            Editorial: 'Publisher', ISBN: isbn, 'Zotero Extras': { documentNumber: '42', unknown: 'local' },
+            table_id: 'other-table', cover: 'Assets/Covers/book.jpg',
+        }, sourceFile);
+
+        expect(createVaultPage).toHaveBeenCalledWith({
+            title: 'Book', content: '## Notes', is_database: false,
+            metadata: {
+                Títol: 'Book', 'Item Type': 'book', Autoria: authors, Editorial: 'Publisher',
+                'Número de document': '42', Status: 'To read', PDF: 'Assets/Files/report.pdf',
+                ...(hasIsbnColumn ? { ISBN: isbn } : {}),
+                cover: 'Assets/Covers/book.jpg', icon: '📚',
+                table_id: 'references', database_table_id: 'references',
+                is_template: false, is_default_template: false,
+            },
+        });
+    });
+
+    it('filters identifier imports and preserves template defaults stored by field ID', async () => {
+        vi.mocked(context.getSchemaFromTableId).mockReturnValue({
+            Title: 'title', 'Item Type': 'select', Autoria: 'autoria',
+            Status: 'status', Status_config: { id: 'fld_status' },
+            ISBN: 'text', ISBN_config: { id: 'fld_isbn' },
+        });
+        vi.mocked(fetchVaultPagesByTable).mockResolvedValue([template('matching', 'book')]);
+        vi.mocked(fetchVaultPage).mockResolvedValue({
+            id: 'matching', title: 'Template', content: '', etag: 'template-etag', folder: '',
+            metadata: { fld_status: 'To read', fld_isbn: 'template', fld_removed: 'local' },
+        });
+
+        await controller.handleCreateFromSource('references', {
+            Title: 'Book', 'Item Type': 'book', Authors: 'Example, Ada', ISBN: '123', DOI: '10.1234/work',
+        });
+
+        expect(vi.mocked(createVaultPage).mock.calls[0]?.[0].metadata).toEqual({
+            Title: 'Book', 'Item Type': 'book', Status: 'To read', ISBN: '123',
+            Autoria: [{ nom: 'Ada', cognom1: 'Example', cognom2: '' }],
+            table_id: 'references', database_table_id: 'references',
+            is_template: false, is_default_template: false,
+        });
+    });
+
+    it.each(['Autor', 'Autora', 'Autoria', 'Authors'])('fills equivalent table columns including %s', async authorField => {
+        vi.mocked(context.getSchemaFromTableId).mockReturnValue(buildSchemaFromTableProperties([
+            { name: 'Titre', type: 'title' }, { name: 'item type', type: 'select', id: 'fld_type' },
+            { name: authorField, type: 'autoria' }, { name: 'Año de publicación', type: 'number' },
+            { name: 'Publisher', type: 'text' }, { name: 'ÉDITION', type: 'text' },
+            { name: 'Identificador DOI', type: 'url', aliases: ['DOI'] },
+            { name: 'Fichiers', type: 'files' }, { name: 'artworkMedium', type: 'text' },
+            { name: 'Citation-Key', type: 'text' }, { name: 'Codi intern A', type: 'text' },
+            { name: 'Current code', type: 'text', aliases: ['Legacy code'] },
+        ]));
+        const typedTemplate = template('matching', 'book');
+        vi.mocked(fetchVaultPagesByTable).mockResolvedValue([
+            { ...typedTemplate, metadata: { is_template: true, table_id: 'references', fld_type: 'book' } },
+        ]);
+        vi.mocked(fetchVaultPage).mockResolvedValue({
+            id: 'matching', title: 'Template', content: '## Notes', etag: 'template-etag', folder: '', metadata: {},
+        });
+
+        await controller.handleCreateFromSource('references', {
+            'Títol': 'Book', 'Item Type': 'book', 'Autoría': [{ nom: 'Ada', cognom1: 'Example', cognom2: '' }],
+            Any: 2026, Editorial: 'Publisher text', 'Edició': '2', DOI: '10.1234/work',
+            'Citation Key': 'example2026', 'Codi intern A': 'exact', 'codi-intern-a': 'variant',
+            'LÉGACY-code': '123',
+            'Zotero Extras': { artworkMedium: 'Wood', unmatched: true },
+        }, sourceFile);
+
+        expect(createVaultPage).toHaveBeenCalledWith({
+            title: 'Book', content: '## Notes', is_database: false,
+            metadata: {
+                Titre: 'Book', 'item type': 'book', [authorField]: [{ nom: 'Ada', cognom1: 'Example', cognom2: '' }],
+                'Año de publicación': 2026, Publisher: 'Publisher text', 'ÉDITION': '2',
+                'Identificador DOI': '10.1234/work', Fichiers: 'Assets/Files/report.pdf',
+                artworkMedium: 'Wood', 'Citation-Key': 'example2026', 'Codi intern A': 'exact',
+                'Current code': '123',
+                cover: 'Assets/Covers/report.jpg', table_id: 'references', database_table_id: 'references',
+                is_template: false, is_default_template: false,
+            },
+        });
+    });
+
+    it('does not guess which table column an ambiguous source label belongs to', async () => {
+        vi.mocked(context.getSchemaFromTableId).mockReturnValue({ Title: 'title', 'Any de publicació': 'number', 'Año': 'number' });
+
+        await controller.handleCreateFromSource('references', { Title: 'Book', Year: 2026 });
+
+        expect(vi.mocked(createVaultPage).mock.calls[0]?.[0].metadata).toEqual({
+            Title: 'Book', table_id: 'references', database_table_id: 'references',
+            is_template: false, is_default_template: false,
         });
     });
 

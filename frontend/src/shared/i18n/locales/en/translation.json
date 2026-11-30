@@ -1240,6 +1240,7 @@
     "ai_preset_translate": "Translate",
     "ai_empty": "The AI didn't return any content.",
     "ai_error": "Couldn't generate",
+    "ai_payment_required": "Check the AI provider’s credits and billing settings.",
     "ai_title": "Generate with AI",
     "ai_language_placeholder": "Target language (e.g. English)",
     "ai_prompt_placeholder": "What do you want the AI to write?",
@@ -3458,7 +3459,17 @@
         "remaining": "Monthly budget remaining: {{amount}}",
         "budget_partial": "Monthly spend and remaining budget are partial: some calls have unknown cost.",
         "budget_estimated": "Monthly spend includes estimated costs."
-      }
+      },
+      "model_tier_label": "Model tier (optional)",
+      "model_tier_desc": "By default this profile uses its fixed model. Choosing a tier follows the global model tier table.",
+      "model_tier_pinned": "Fixed profile model (no tier)",
+      "model_tier_minimal": "Minimal (fast & economical)",
+      "model_tier_standard": "Standard (balanced)",
+      "model_tier_advanced": "Advanced (highest capability)",
+      "model_tier_fallback_label": "Automatically fall back to the next tier model on transient or quota errors",
+      "out_of_scope_label": "Out of scope (what it does not do)",
+      "out_of_scope_desc": "Define boundaries and requests this bot must refuse or defer.",
+      "out_of_scope_placeholder": "e.g., Do not send emails without review, do not modify invoices, do not give legal advice…"
     },
     "footer": {
       "close": "Close",
@@ -4755,6 +4766,8 @@
     "height_percent": "Maximum window height (%)"
   },
   "metadata_lookup": {
+    "choose_edition": "Choose the edition of your PDF",
+    "use_pdf_details": "Use the PDF details",
     "creating_resource": "Preparing the resource…",
     "saving_file": "Saving the PDF…",
     "creating_cover": "Creating the cover…",
@@ -5130,6 +5143,7 @@
     "title": "PDF highlights"
   },
   "references_io": {
+    "import_zotero_hint": "Export your library as Zotero RDF and select the file here.",
     "export": "Export",
     "export_failed": "Error exporting",
     "export_title": "Export references",
@@ -5276,6 +5290,7 @@
     "label_prefix": "Workspace: {{name}}"
   },
   "zotero_extras": {
+    "collection_paths": "Zotero collections",
     "add_field": "Add field",
     "duplicate_key": "This field already exists",
     "new_key_placeholder": "new field",
@@ -5692,6 +5707,11 @@
         "count_other": "{{count}} results"
       },
       "notebooks": {
+    "recommendations_title": "Related papers",
+    "recommendations_scope": "Find references and citing papers using scholarly identifiers from up to five resources in this notebook.",
+    "recommendations_find": "Find related papers",
+    "recommendations_empty": "No new papers found.",
+    "recommendations_error": "Could not find related papers.",
         "title": "Recent notebooks",
         "empty": "You do not have any notebooks in this workspace yet.",
         "count_one": "{{count}} source",
@@ -6624,10 +6644,16 @@
     "reprocess": "Reprocess",
     "checkpoint_incompatible_details": "{{count}} saved fragments cannot be reused with the current source or processing settings. They remain saved. Choose Reprocess to review a fresh estimate before starting again.",
     "budget_limit": "Spending limit ({{currency}})",
+    "budget_extend_label": "Additional budget ({{currency}})",
+    "budget_extend_action": "Authorize extension",
+    "budget_extend_busy": "Authorizing…",
+    "budget_extend_failed": "Could not extend the spending limit for this book.",
     "batch_size": "Fragments per batch",
     "estimate_loading": "Estimating without AI calls…",
     "estimate_failed": "Could not estimate processing. Close and reopen to retry.",
     "estimate_progress": "{{saved}} saved fragments; {{remaining}} remaining; about {{calls}} calls.",
+    "publish_saved_hint": "All fragments and the joint review are complete. You can publish the reviewed notes now without additional AI calls.",
+    "publish_saved_action": "Publish now (no AI)",
     "estimate_cost": "Conservative estimate for all remaining work: {{cost}}.",
     "estimate_unpriced": "The selected model has no verified tariff. Processing is blocked until its price is configured.",
     "estimate_tokens": "Estimated input: {{input}}; assumed output: {{output}} tokens. Repeated context is included.",
@@ -7722,6 +7748,72 @@
     }
   },
   "literature": {
+    "study": {
+      "randomized-controlled-trial": "Randomized controlled trial",
+      "clinical-trial": "Clinical trial",
+      "observational-study": "Observational study",
+      "case-report": "Case report",
+      "systematic-review": "Systematic review",
+      "meta-analysis": "Meta-analysis",
+      "study-protocol": "Study protocol",
+      "humans": "Humans",
+      "animals": "Animals"
+    },
+    "citation_map": {
+      "external": "Build map with Connected Papers",
+      "external_scope": "Connected Papers shows related papers and prior and derivative works from its index.",
+      "weight": "Similarity",
+      "build": "Build map (1–5 papers)",
+      "title": "Bibliographic map",
+      "prior": "Prior works",
+      "derivative": "Derivative works",
+      "scope": "Limited to the selected origins and the available citation records. Switch between direct citation arrows and similarity based on common references or citing papers.",
+      "count": "Citations with the mapped group",
+      "empty": "No works found.",
+      "references": "Common references",
+      "citers": "Shared citing papers",
+      "show_citations": "Show direct citations",
+      "show_similarity": "Show similarity"
+    },
+    "evidence": {
+      "manage_columns": "Manage columns",
+      "column_name": "Column name",
+      "remove_column": "Remove column",
+      "add_column": "Add column",
+      "column_error": "Could not save the columns.",
+      "use_open_text": "Retrieve open full text",
+      "open_text": "Open article text",
+      "open_text_error": "Could not retrieve open full text.",
+      "open_text_truncated": "Only the beginning of the article is shown.",
+      "open_text_license": "License",
+      "export_csv": "Evidence CSV",
+      "extract": "Suggest values from selected abstracts",
+      "extract_error": "Could not extract values from the selected studies.",
+      "title": "Evidence table",
+      "study": "Study",
+      "design": "Design",
+      "population": "Population",
+      "intervention": "Intervention",
+      "comparison": "Comparison",
+      "sample": "Sample",
+      "outcome": "Outcome",
+      "value": "Value",
+      "use_notebook": "Use notebook fragment",
+      "notebook": "Notebook",
+      "choose_notebook": "Choose a shared notebook",
+      "query": "Search terms",
+      "find": "Find fragments",
+      "no_passages": "No fragments from this study found.",
+      "use_abstract": "Use abstract",
+      "abstract": "Abstract",
+      "excerpt": "Exact quotation",
+      "original": "Open original fragment",
+      "add": "Add",
+      "edit": "Edit",
+      "clear": "Clear cell",
+      "save_error": "Could not save. Check that the quotation matches the source.",
+      "source_error": "Could not load the source."
+    },
     "eyebrow": "Academic resources",
     "title": "Literature search",
     "subtitle": "Search, compare, and review academic literature without losing provenance.",
@@ -7735,6 +7827,17 @@
       "help": "Enable it in Settings > Plugins to use literature search."
     },
     "search": {
+      "biomedical_sources": "Select biomedical sources",
+      "study_design": "Study design",
+      "study_population": "Study population",
+      "study_country": "Study country",
+      "journal": "Journal",
+      "publisher": "Publisher",
+      "min_sample_size": "Minimum sample size",
+      "max_study_duration_days": "Maximum duration in days",
+      "journal_quartile": "Journal quartile",
+      "exclude_retracted": "Exclude known retractions",
+      "exclude_preprints": "Exclude preprints",
       "placeholder": "Question, title, author, or Boolean query…",
       "query": "Literature query",
       "submit": "Search",
@@ -7751,6 +7854,7 @@
       "source_queries": "Source-specific queries",
       "source_queries_help": "Optional: adapt each source syntax manually or with AI. Empty fields use the main query.",
       "result_count": "{{count}} results",
+      "min_citations": "Minimum citations",
       "date_from": "From year",
       "date_to": "To year",
       "language": "Language",
@@ -7796,6 +7900,7 @@
       "no_results_help": "Try a broader query or enable more sources."
     },
     "result": {
+      "retracted": "Retracted",
       "authors": "Authors",
       "year": "Year",
       "publication": "Publication",
@@ -7834,6 +7939,7 @@
       "error": "Could not import the resources."
     },
     "ai": {
+      "rerank_agent": "Rerank with the configured AI model",
       "enter_question": "Write a question or query before asking AI for help.",
       "assist": "AI assist",
       "generating": "Preparing…",
@@ -7873,6 +7979,12 @@
       "error": "Could not retrieve the metadata."
     },
     "review": {
+      "deep_run": "Start deep review with AI",
+      "deep_running": "Searching and analyzing studies…",
+      "deep_title": "Deep review",
+      "deep_scope": "Studies analyzed: {{count}}. Open article texts available for analysis: {{fullTexts}}. Open the quotations to verify claims.",
+      "deep_partial": "Some sources failed or returned partial results.",
+      "deep_error": "Could not complete the deep review.",
       "title": "Literature reviews",
       "question": "Research question",
       "protocol": "Protocol",
@@ -7939,6 +8051,27 @@
       "snowball_error": "Could not expand the citation network.",
       "add_snowball_selected": "Add {{count}} candidates",
       "snowball_human_add": "No work is added without human selection.",
+      "positions": "Classify selected studies",
+      "snowball_suggestions": "Suggest citation searches",
+      "ai_positions": "Study positions",
+      "ai_snowball": "Suggested citation searches",
+      "analysis_summary": "Generated summary",
+      "analysis_claims": "Claims with exact quotations",
+      "no_verified_claims": "No claims with a verifiable quotation.",
+      "analysis_themes": "Themes",
+      "analysis_contradictions": "Contradictions",
+      "analysis_gaps": "Gaps",
+      "analysis_next_searches": "Next searches",
+      "positions_scope": "Results for the selected studies based on their abstracts. Review each study’s excerpt and classification.",
+      "position_yes": "Yes",
+      "position_no": "No",
+      "position_possible": "Possible",
+      "position_mixed": "Mixed",
+      "position_unclear": "Unclear",
+      "analysis_backward_queries": "Backward",
+      "analysis_forward_queries": "Forward",
+      "analysis_identifiers": "Identifiers",
+      "analysis_cautions": "Notes",
       "ai_synthesize": "Assisted synthesis",
       "ai_screen": "Screening suggestions",
       "ai_snowball": "Citation proposal",
@@ -8484,7 +8617,8 @@
     "update": "Updated original",
     "use_update": "Apply updated original",
     "executor": "Executing bot",
-    "assign_operation": "Use this bot for this operation"
+    "assign_operation": "Use this bot for this operation",
+    "out_of_scope": "Out of scope"
   },
   "agent_team": {
     "routes_help": "Optional: choose which bots can receive each task type when team help is requested. Without an assignment, the primary plans its distribution. The suitable bot with the lowest estimated cost is selected; unknown cost is not treated as zero.",
@@ -9883,6 +10017,22 @@
       "resume": "Suggested action: resume",
       "switch_model": "Suggested action: switch model",
       "inspect": "Suggested action: inspect trace"
+    }
+  },
+  "workflow_chains": {
+    "title": "Agent chains",
+    "subtitle": "Asynchronous multi-step workflows with persistent output handoffs.",
+    "empty": "No agent chains yet.",
+    "run": "Run",
+    "resume": "Resume",
+    "cancel": "Cancel",
+    "status": {
+      "pending": "Pending",
+      "running": "Running",
+      "awaiting_confirmation": "Awaiting confirmation",
+      "completed": "Completed",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
     }
   }
 }

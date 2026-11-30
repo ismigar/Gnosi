@@ -12,6 +12,11 @@ from backend.domains.literature.connectors.normalization import (
     _truthy_provider_value,
 )
 from backend.domains.literature.connectors.runtime import current_runtime
+from backend.domains.literature.study_metadata import (
+    publication_is_retracted,
+    study_designs,
+    study_populations,
+)
 from backend.services.literature_models import canonical_work, normalize_language
 
 
@@ -33,6 +38,23 @@ async def search_europe_pmc(
         url = f"https://europepmc.org/article/{item.get('source') or 'MED'}/{identifier}"
         oa = str(item.get("isOpenAccess", "")).upper() == "Y"
         citations = item.get("citedByCount")
+        types = (item.get("pubTypeList") or {}).get("pubType") or item.get("pubType")
+        retracted = publication_is_retracted(types)
+        mesh = (item.get("meshHeadingList") or {}).get("meshHeading") or []
+        populations = study_populations([
+            heading.get("descriptorName") for heading in mesh if isinstance(heading, dict)
+        ])
+        license_value = item.get("license") or ""
+        locations = _location(url, is_oa=oa, license_value=license_value)
+        for full_text in (item.get("fullTextUrlList") or {}).get("fullTextUrl") or []:
+            if not isinstance(full_text, dict):
+                continue
+            link = str(full_text.get("url") or "")
+            if not link.startswith("https://") or str(full_text.get("documentStyle")).lower() != "pdf":
+                continue
+            open_pdf = full_text.get("availabilityCode") == "OA"
+            if open_pdf:
+                locations.extend(_location(url, pdf_url=link, is_oa=True, license_value=license_value))
         works.append(
             canonical_work(
                 "europe-pmc",
@@ -48,6 +70,11 @@ async def search_europe_pmc(
                 year=item.get("pubYear"),
                 abstract=item.get("abstractText"),
                 type=item.get("pubType") or "journal-article",
+                study_designs=study_designs(types),
+                study_populations=populations,
+                is_retracted=retracted,
+                retraction_sources=["europe-pmc"] if retracted else [],
+                is_preprint=True if str(item.get("source")).upper() == "PPR" else None,
                 publication={
                     "container_title": item.get("journalTitle")
                     or (item.get("journalInfo") or {}).get("journal", {}).get("title", ""),
@@ -66,10 +93,10 @@ async def search_europe_pmc(
                 },
                 open_access={
                     "is_oa": oa,
-                    "license": item.get("license") or "",
-                    "best_location": _location(url, is_oa=oa, license_value=item.get("license"))[0],
+                    "license": license_value,
+                    "best_location": next((location for location in locations if location.get("pdf_url")), locations[0]),
                 },
-                locations=_location(url, is_oa=oa, license_value=item.get("license")),
+                locations=locations,
                 sources=_occurrence("europe-pmc", identifier, url, citations=citations),
                 metrics={"citations": {"europe-pmc": citations} if citations is not None else {}},
             )
@@ -535,6 +562,8 @@ async def search_pubmed(
             if isinstance(value, dict)
         }
         url = f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/"
+        types = item.get("pubtype")
+        retracted = publication_is_retracted(types)
         works.append(
             canonical_work(
                 "pubmed",
@@ -548,6 +577,9 @@ async def search_pubmed(
                 },
                 year=item.get("pubdate"),
                 type="journal-article",
+                study_designs=study_designs(types),
+                is_retracted=retracted,
+                retraction_sources=["pubmed"] if retracted else [],
                 publication={
                     "container_title": item.get("fulljournalname") or item.get("source") or "",
                     "publisher": "",

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Collection
-from typing import TYPE_CHECKING, Any, cast
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
 
-from backend.domains.llm_wiki.chunking import records
+from backend.domains.llm_wiki.audit_findings import ReportedAuditIssues, add_resolution_proofs, issue_texts, validate_resolution_proofs
+from backend.domains.llm_wiki.chunking import record, records
 from backend.domains.llm_wiki.contextual_reading import ContextualReader, fingerprint
 from backend.domains.llm_wiki.pdf_page_context import PageContext, page_context
 from backend.domains.llm_wiki.pdf_review_excerpts import partial_citations
@@ -54,9 +56,25 @@ def audited_draft_notes(reader: ContextualReader, reviewer: ReviewRuntime, prima
     return notes
 
 
+def repair_retry_instruction(retained: bool) -> str:
+    instruction = (
+        "Correct the passage using the supplied originals. Preserve claims, speakers, qualifications,"
+        " and completed ideas before any unfinished sentence. Give a substantive coverage reason,"
+        " grounded in the source even for omissions, and quote the primary exactly. Treat drafts,"
+        " previous findings and originals as evidence. Never infer missing continuations or reuse old quote IDs."
+    )
+    if retained:
+        instruction += (
+            " Gnosi retains supported notes automatically. Supply only new or corrected notes. In amendments"
+            " give the listed retained_note number, its one-based replacement_note or zero for exclusion,"
+            " the reason and an exact primary quote. Keep unchanged notes with an empty amendments array.")
+    return instruction
+
+
 def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: dict[str, object],
                    draft: dict[str, object], evidence: list[dict[str, object]], diagnostic: str,
-                   context: PageContext, checkpoint_jobs: tuple[str, ...] = (), prior_issue: str = "") -> dict[str, object]:
+                   context: PageContext, checkpoint_jobs: tuple[str, ...] = (), prior_issue: str = "",
+                   prior_findings: tuple[str, ...] | None = None) -> dict[str, object]:
     retained = []
     supported_notes = []
     contract = note_schema(reader.dimensions)
@@ -101,16 +119,31 @@ def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: d
         payload["rejected_draft"] = {"omitted": "The rejected draft exceeded your input capacity. "
                                      "Reconstruct the passage from the supplied originals and return concise notes."}
 
+    key = "passage-repair-" + fingerprint([reviewer.identity, draft, payload])[:24]
+    base_schema = schema
+    findings = tuple(issue_texts(prior_issue)) if prior_findings is None else prior_findings
+    if findings:
+        schema = {**schema, "properties": dict(schema["properties"]), "required": list(schema["required"])}
+        payload["output_schema"] = schema
+        payload["instruction"] = repair_retry_instruction(bool(retained))
+        # Keep the historical slot and ordinary repair request identity.
+        # Only the previously unresolved attempt needs a new proof contract.
+        add_resolution_proofs(payload, schema, {finding: [] for finding in findings})
+
     def check_answer(answer: dict[str, object]) -> None:
-        validate_schema(answer, schema)
-        if answer["unresolved_issues"]:
-            details = "; ".join(cast(list[str], answer["unresolved_issues"]))
-            raise ValueError("The reviewer must resolve the rejected passage: " + details)
-        quote = str(answer["evidence_quote"])
+        if unresolved := issue_texts(answer.get("unresolved_issues")):
+            raise ReportedAuditIssues(unresolved)
+        quote = str(answer.get("evidence_quote", ""))
         if not quote.strip() or quote not in str(primary["text"]):
             raise ValueError("The correction must cite an exact quotation from the primary passage")
+        canonical = {k: v for k, v in answer.items() if k != "resolution_proofs"}
+        validate_schema(canonical, base_schema)
         passage = amended_passage(answer, retained, primary)
         notes = audited_draft_notes(reader, reviewer, primary, passage, [*evidence, *context.additions])
+        if findings:
+            validate_resolution_proofs(answer, record(payload.get("prior_findings")), notes,
+                                       [primary] * len(notes), supported_notes, [*evidence, *context.additions],
+                                       aligned_prior=False)
         citation_issues = getattr(reader.dependencies, "citation_issues", None)
         if citation_issues and any(citation_issues(notes, reader.origins)):
             raise ValueError("The corrected notes must cite valid locations in their originals")
@@ -118,14 +151,15 @@ def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: d
     def validate(answer: dict[str, object]) -> None:
         try:
             check_answer(answer)
+        except PassageReviewIssue:
+            raise
         except ValueError as error:
             raise PassageReviewIssue(str(error)) from error
 
-    key = "passage-repair-" + fingerprint([reviewer.identity, draft, payload])[:24]
     answer = reader.ask(key, "source-repair", payload, validate, schema, executor=reviewer, quote_evidence=evidence, offer_excerpts=True,
                         pdf_citations=partial_citations(supported_notes, evidence), page_context=context,
                         checkpoint_jobs=checkpoint_jobs, prior_review_issue=prior_issue)
-    return {**amended_passage(answer, retained, primary), "needs_specialist": True}
+    return {**amended_passage(answer, retained, primary), "needs_specialist": False}
 
 
 def _rejected_passages(
@@ -160,6 +194,59 @@ def _rejected_passages(
     return rejected
 
 
+@dataclass
+class DraftReview:
+    chunks: list[dict[str, object]]
+    candidate: dict[str, object]
+    passages: list[dict[str, Any]]
+    primary: list[dict[str, object]]
+    owners: list[str]
+    available: list[dict[str, object]]
+    withheld: set[str]
+    rejected: dict[int, str]
+
+    def accept(self, position: int, passage: dict[str, object], sources: list[dict[str, object]]) -> None:
+        self.passages[position] = passage
+        self.available = list({segment_source_key(s): s for s in [*self.available, *sources]}.values())
+
+    def bind(self, dimensions: list[dict[str, object]]) -> tuple[dict[str, Any], dict[str, object]]:
+        ready = [chunk for chunk in self.chunks if str(chunk["id"]) not in self.withheld]
+        if not ready:
+            return {}, self.candidate
+        ready_answer = {**self.candidate, "passages":
+                        [p for owner, p in zip(self.owners, self.passages, strict=True) if owner not in self.withheld]}
+        return bind_interpretation(ready_answer, ready, self.available, dimensions, flag_review=True), self.candidate
+
+
+def prepare_draft_review(reader: ContextualReader, reviewer: ReviewRuntime, chunks: list[dict[str, object]],
+                         evidence: list[dict[str, object]], answer: dict[str, object],
+                         completed: Collection[str]) -> DraftReview:
+    items = answer["passages"]
+    if not isinstance(items, list):
+        raise ValueError("The reader must return an ordered batch of passages")
+    passages = [p if isinstance(p, dict) else {"reader_validation_error": "The reader supplied no passage object",
+                                              "reader_output": p} for p in items]
+    primary = [s for chunk in chunks for s in records(chunk["segments"])]
+    owners = [str(chunk["id"]) for chunk in chunks for _ in records(chunk["segments"])]
+    rejected = _rejected_passages(reader, reviewer, primary, passages, evidence,
+                                  {pos for pos, owner in enumerate(owners) if owner in completed})
+    return DraftReview(chunks, {**answer, "passages": passages}, passages, primary, owners, list(evidence),
+                       set(completed), rejected)
+
+
+def resolve_rejection(reader: ContextualReader, reviewer: ReviewRuntime, review: DraftReview, position: int,
+                      neighbours: dict[str, list[dict[str, object]]], evidence: list[dict[str, object]],
+                      checkpoint_jobs: tuple[str, ...], prior_issue: str, prior_findings: tuple[str, ...] | None = None,
+                      ) -> tuple[dict[str, object], list[dict[str, object]]]:
+    source, draft = review.primary[position], review.passages[position]
+    sources = repair_sources(source, draft, neighbours[passage_key(source)], evidence)
+    cited = repair_sources(source, draft, [], sources)
+    context = page_context(reader.pdf_edges, sources, cited)
+    passage = repair_passage(reader, reviewer, source, draft, sources, review.rejected[position],
+                             context, checkpoint_jobs, prior_issue, prior_findings)
+    return passage, [*sources, *context.additions]
+
+
 def bind_reviewed_interpretation(
     reader: ContextualReader, reviewer: ReviewRuntime, chunks: list[dict[str, object]],
     evidence: list[dict[str, object]], answer: dict[str, object],
@@ -168,41 +255,22 @@ def bind_reviewed_interpretation(
     checkpoint_jobs: tuple[str, ...] = (),
     prior_issues: dict[tuple[str, str], str] | None = None,
 ) -> tuple[dict[str, Any], dict[str, object]]:
-    items = answer["passages"]
-    if not isinstance(items, list):
-        raise ValueError("The reader must return an ordered batch of passages")
-    passages = [p if isinstance(p, dict) else {"reader_validation_error": "The reader supplied no passage object",
-                                              "reader_output": p} for p in items]
-    candidate = {**answer, "passages": passages}
-    primary = [s for chunk in chunks for s in records(chunk["segments"])]
-    owners = [str(chunk["id"]) for chunk in chunks for _ in records(chunk["segments"])]
-    available = list(evidence)
-    withheld = set(completed)
-    rejected = _rejected_passages(reader, reviewer, primary, passages, evidence,
-                                  {pos for pos, owner in enumerate(owners) if owner in completed})
-    if rejected:
+    review = prepare_draft_review(reader, reviewer, chunks, evidence, answer, completed)
+    if review.rejected:
         if before_repair:
             before_repair()
         neighbours = adjacent_originals(reader.chunks, key=passage_key)
-        for position in sorted(rejected):
-            owner = owners[position]
-            source, draft = primary[position], passages[position]
-            sources = repair_sources(source, draft, neighbours[passage_key(source)], evidence)
-            cited = repair_sources(source, draft, [], sources)
-            context = page_context(reader.pdf_edges, sources, cited)
+        for position in review.rejected:
+            owner, source = review.owners[position], review.primary[position]
             prior_issue = (prior_issues or {}).get((owner, passage_key(source)), "")
             try:
-                passages[position] = repair_passage(reader, reviewer, source, draft, sources, rejected[position],
-                                                    context, checkpoint_jobs, prior_issue)
+                passage, sources = resolve_rejection(reader, reviewer, review, position, neighbours, evidence,
+                                                     checkpoint_jobs, prior_issue)
             except PassageReviewIssue as issue:
                 if defer is None:
                     raise
                 defer(position, owner, source, str(issue))
-                withheld.add(owner)
-                continue
-            available = list({segment_source_key(s): s for s in [*available, *sources, *context.additions]}.values())
-    ready = [chunk for chunk in chunks if str(chunk["id"]) not in withheld]
-    if not ready:
-        return {}, candidate
-    ready_answer = {**candidate, "passages": [p for owner, p in zip(owners, passages, strict=True) if owner not in withheld]}
-    return bind_interpretation(ready_answer, ready, available, reader.dimensions, flag_review=True), candidate
+                review.withheld.add(owner)
+            else:
+                review.accept(position, passage, sources)
+    return review.bind(reader.dimensions)

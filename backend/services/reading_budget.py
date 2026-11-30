@@ -201,7 +201,7 @@ def _record_attempt(call_id: str, amount: Decimal) -> None:
 
 
 def reserve(call_id: str, messages: Any, parameters: dict[str, Any], rates: dict[str, Any] | None,
-            provider: str, model: str = "") -> None:
+            provider: str, model: str = "", *, direct_openai: bool = True) -> None:
     identifier = _current.get()
     if not identifier:
         return
@@ -219,7 +219,7 @@ def reserve(call_id: str, messages: Any, parameters: dict[str, Any], rates: dict
         payload = json.dumps([messages, parameters], default=lambda v: v.model_dump() if hasattr(v, "model_dump") else str(v), ensure_ascii=False)
         input_bound = len(payload.encode("utf-8")) + 4096
         from backend.services.openai_usage_pricing import LONG_INPUT, reading_model
-        direct_model = reading_model(provider, model)
+        direct_model = reading_model(provider, model) if direct_openai else ""
         if direct_model:
             options = parameters.get("prompt_cache_options") or {}
             # Reserve cache writes as well as ordinary input; never assume hits.
@@ -228,7 +228,8 @@ def reserve(call_id: str, messages: Any, parameters: dict[str, Any], rates: dict
             if input_bound > LONG_INPUT:
                 cost_in *= 2
                 cost_out *= Decimal("1.5")
-            if parameters.get("service_tier") == "flex" and direct_model == "gpt-6.1-sol":
+            from backend.services.reading_performance import eligible
+            if parameters.get("service_tier") == "flex" and eligible(provider, model):
                 # Native Flex is explicitly bound, with no automatic Standard
                 # fallback. Reserve its published tariff, including every write.
                 # A body override must never invalidate the priced request.
@@ -240,6 +241,8 @@ def reserve(call_id: str, messages: Any, parameters: dict[str, Any], rates: dict
     with ledger.connect() as db:
         schema(db)
         db.execute("BEGIN IMMEDIATE")
+        from backend.domains.llm_wiki.reading_concurrency import check_reading_stop
+        check_reading_stop()
         if db.execute("SELECT 1 FROM reading_reservations WHERE call_id=?", (call_id,)).fetchone():
             _record_attempt(call_id, amount)
             return
@@ -249,6 +252,19 @@ def reserve(call_id: str, messages: Any, parameters: dict[str, Any], rates: dict
             raise ReadingBudgetError(reason)
         db.execute("INSERT INTO reading_reservations VALUES (?,?,?,NULL)", (call_id, identifier, str(amount)))
         _record_attempt(call_id, amount)
+
+
+def settled_without_charge(call_ids: list[str]) -> bool:
+    """Replay only when every previously reserved attempt is proven free."""
+    if not call_ids:
+        return False
+    with ledger.connect() as db:
+        schema(db)
+        for call_id in call_ids:
+            row = db.execute("SELECT reported_usd FROM reading_reservations WHERE call_id=?", (call_id,)).fetchone()
+            if row is None or ledger.decimal_cost(row["reported_usd"]) != 0:
+                return False
+    return True
 
 
 def settle(db: Any, call_id: str, cost: Any) -> None:

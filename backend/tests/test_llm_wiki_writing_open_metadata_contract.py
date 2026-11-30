@@ -429,3 +429,121 @@ def test_duplicate_and_missing_registry_notes_cannot_create_another_active_copy(
     assert saved['b.md'][0]['llm_wiki_stale'] is True
     assert saved['b.md'][1] == 'Personal text for b'
     assert not (tmp_path / 'orphan.md').exists()
+
+
+@pytest.mark.parametrize("interruption", [None, "cancel", "disk failure"])
+def test_book_write_publishes_index_once_and_reports_durable_progress(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, interruption: str | None,
+) -> None:
+    from threading import Lock
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from backend.api import vault_routes
+    from backend.domains.vault.links import runtime as page_index
+    from backend.services.agent_cancellation import AgentTurnCancelled
+
+    notes = [{"title": f"Note {i}", "managed_key": str(i)} for i in range(4)]
+    progress = []
+    persisted = []
+    indexed = {}
+    bump = Mock()
+    monkeypatch.setattr(page_index, "_legacy", SimpleNamespace(
+        get_active_vault_path=lambda: tmp_path,
+        _build_page_cache_entry=lambda path, _: {"content": path.read_text(encoding="utf-8")},
+        _page_index_entries=indexed, _page_index_lock=Lock(), _bump_page_index_version=bump,
+    ))
+
+    def save(path: Path, metadata: PageMetadata, body: str) -> None:
+        if interruption == "disk failure" and len(persisted) == 2:
+            raise OSError(interruption)
+        path.write_text(body, encoding="utf-8")
+        persisted.append(str(path))
+        assert indexed == {}
+
+    def check_cancelled() -> None:
+        if interruption == "cancel" and len(persisted) == 2:
+            raise AgentTurnCancelled("agent_run_cancelled")
+
+    dependencies = replace(
+        _dependencies(tmp_path), save_page_md=save, register_page_in_index=vault_routes.register_page_in_index,
+    )
+
+    def apply() -> None:
+        with page_index.batch_page_index_updates():
+            writing.apply_plan({"notes": notes}, "source", "Source", "brain",
+                               dependencies=dependencies, on_progress=progress.append, check_write=check_cancelled)
+
+    if interruption is None:
+        apply()
+        assert progress == [78, 82, 86, 89]
+    elif interruption == "cancel":
+        with pytest.raises(AgentTurnCancelled, match="agent_run_cancelled"):
+            apply()
+        assert progress == [78, 82]
+    else:
+        with pytest.raises(OSError, match="disk failure"):
+            apply()
+        assert progress == [78, 82]
+    assert len(persisted) == (2 if interruption else 4)
+    assert set(indexed[str(tmp_path)]) == set(persisted)
+    bump.assert_called_once_with(str(tmp_path))
+
+
+@pytest.mark.parametrize("existing", [False, True])
+@pytest.mark.parametrize("failure", ["before replace", "after replace", "cancelled"])
+def test_book_write_recovers_real_sidecar_at_markdown_commit_boundary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, existing: bool, failure: str,
+) -> None:
+    from backend.services import llm_wiki_storage as storage
+    from backend.services.agent_cancellation import AgentTurnCancelled
+    from backend.utils.safe_io import safe_write_text
+
+    monkeypatch.setattr(storage, "synced_root", lambda: tmp_path / "state")
+    monkeypatch.setattr(storage, "_PAGE_STATE_CACHE", {})
+    path = tmp_path / "New.md"
+    sidecar = storage.page_state_path("synthetic-created")
+    old_metadata: PageMetadata = {
+        "id": "synthetic-created", "llm_wiki_key": "note", "llm_wiki_resource_id": "source",
+        "llm_wiki_origin_label": "Previous label",
+    }
+    if existing:
+        storage.prepare_managed_markdown(old_metadata)
+        safe_write_text(path, "Previous Markdown")
+    original = sidecar.read_bytes() if existing else None
+
+    def fail_markdown(file_path: Path, metadata: PageMetadata, body: str) -> None:
+        assert file_path == path
+        assert not any(str(key).startswith("llm_wiki_") for key in metadata)
+        assert storage.load_page_state("synthetic-created")["llm_wiki_origin_label"] == "Current label"
+        if failure == "after replace":
+            safe_write_text(path, body)
+        if failure == "cancelled":
+            raise AgentTurnCancelled(failure)
+        raise OSError(failure)
+
+    dependencies = replace(
+        _dependencies(tmp_path),
+        save_page_md=fail_markdown,
+        get_pages_for_table=lambda _: [_Page("synthetic-created", path, {"id": "synthetic-created"})] if existing else [],
+        parse_frontmatter=lambda content, _: ({"id": "synthetic-created"}, content),
+        page_metadata=storage.page_metadata,
+        merge_page_metadata=storage.merge_page_metadata,
+        prepare_managed_markdown=storage.prepare_managed_markdown,
+        managed_markdown_write=storage.managed_markdown_write,
+    )
+    with pytest.raises(AgentTurnCancelled if failure == "cancelled" else OSError, match=failure):
+        writing.apply_plan({"notes": [{"title": "New", "managed_key": "note", "origin_label": "Current label",
+                                      "body_md": "Current Markdown"}]},
+                           "source", "Source", "brain", dependencies=dependencies)
+
+    if failure == "after replace":
+        assert "Current Markdown" in path.read_text(encoding="utf-8")
+        assert storage.load_page_state("synthetic-created")["llm_wiki_origin_label"] == "Current label"
+    elif existing:
+        assert path.read_text(encoding="utf-8") == "Previous Markdown"
+        assert sidecar.read_bytes() == original
+        assert storage.load_page_state("synthetic-created")["llm_wiki_origin_label"] == "Previous label"
+    else:
+        assert not path.exists() and not sidecar.exists()
+        assert storage.load_page_state("synthetic-created") == {}
