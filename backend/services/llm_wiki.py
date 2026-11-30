@@ -21,7 +21,7 @@ import uuid
 from collections.abc import Callable, Iterable
 from functools import partial, wraps
 from pathlib import Path
-from typing import Dict, List, Optional, ParamSpec, Protocol, TypeVar
+from typing import Dict, List, Optional, ParamSpec, TypeVar
 
 from backend.services.reading_budget import BOOK_LIMIT_USD
 from backend.config.logger_config import get_logger
@@ -30,6 +30,7 @@ from backend.domains.llm_wiki import ingestion as llm_wiki_ingestion
 from backend.domains.llm_wiki import legacy_ports
 from backend.domains.llm_wiki import planning as llm_wiki_planning
 from backend.domains.llm_wiki import writing as llm_wiki_writing
+from backend.domains.llm_wiki.brain_fields import fonts_ids
 from backend.domains.llm_wiki.citation_rendering import (
     locator_label as _locator_label,
 )
@@ -57,6 +58,8 @@ from backend.services import (
 from backend.utils.open_values import iterable_values, length_value
 
 logger = get_logger(__name__)
+
+_fonts_ids = fonts_ids
 
 PHASE_IDLE = "idle"
 PHASE_READING = "reading"
@@ -142,38 +145,6 @@ def _first_value(metadata: dict[str, object], keys: tuple[str, ...]) -> object:
     return None
 
 
-class _MetadataItems(Protocol):
-    """Read-only metadata entries consumed by source-relation matching."""
-
-    def items(self) -> Iterable[tuple[object, object]]: ...
-
-
-def _fonts_ids(meta: _MetadataItems, table: dict[str, object] | None = None) -> List[str]:
-    """Extract linked page ids from any known source relation metadata."""
-    from backend.services.plugin_fields import bindings
-
-    source_keys: set[str] = set()
-    for prop in iterable_values((table or {}).get("properties") or []):
-        if isinstance(prop, dict) and bindings(prop).get("llm-wiki", "").startswith("source:"):
-            source_keys.update(str(value) for value in (prop.get("id"), prop.get("name")) if value)
-            source_keys.update(str(value) for value in iterable_values(prop.get("aliases") or []))
-    values: list[object] = []
-    for key, raw in (meta or {}).items():
-        normalized = re.sub(r"[^a-z0-9]+", "", str(key).casefold())
-        if (
-            str(key) in source_keys
-            or normalized in {"fonts", "font", "sources", "source"}
-            or str(key).startswith("Font ·")
-        ):
-            values.extend(raw if isinstance(raw, list) else ([raw] if raw else []))
-    out = []
-    for value in values:
-        text = str(value or "").strip().strip("[]")
-        if "|" in text:
-            out.append(text.rsplit("|", 1)[1].strip())
-    return list(dict.fromkeys(out))
-
-
 def _load_brain_index(brain_table_id: str, source_page_id: str = "") -> List[Dict[str, object]]:
     """Compact, bounded context packet for cross-links and connection proposals."""
     out = []
@@ -182,9 +153,9 @@ def _load_brain_index(brain_table_id: str, source_page_id: str = "") -> List[Dic
 
         table = legacy_ports.table_by_id(brain_table_id) or {}
         config = llm_wiki_config.load_config()
-        for page in legacy_ports.table_pages(brain_table_id):
-            meta = llm_wiki_storage.page_metadata(page)
-            if meta.get("is_template"):
+        pages = list(legacy_ports.table_pages(brain_table_id))
+        for page, meta in zip(pages, llm_wiki_storage.page_metadata_batch(pages), strict=True):
+            if meta.get("is_template") or meta.get("llm_wiki_stale"):
                 continue
             if source_page_id and str(meta.get("llm_wiki_resource_id") or "") == source_page_id:
                 # Generated output is not independent evidence for its own
@@ -295,6 +266,8 @@ def _apply_plan(
     source_config: Optional[dict[str, object]] = None,
     config: Optional[dict[str, object]] = None,
     source_dimensions: Optional[dict[str, object]] = None,
+    on_progress: Callable[[int], None] | None = None,
+    check_write: Callable[[], None] | None = None,
 ) -> Dict[str, List[str]]:
     """Apply validated reading notes idempotently using stable managed keys."""
     from backend.api.vault_routes import (
@@ -322,6 +295,7 @@ def _apply_plan(
         page_metadata=llm_wiki_storage.page_metadata,
         merge_page_metadata=llm_wiki_storage.merge_page_metadata,
         prepare_managed_markdown=llm_wiki_storage.prepare_managed_markdown,
+        managed_markdown_write=llm_wiki_storage.managed_markdown_write,
         base_note_metadata=_base_note_metadata,
         fonts_ids=_fonts_ids,
         page_path=_page_path,
@@ -333,17 +307,22 @@ def _apply_plan(
         uuid_factory=lambda: str(uuid.uuid4()),
         generated_note_type=GENERATED_NOTE_TYPE,
     )
-    return llm_wiki_writing.apply_plan(
-        plan,
-        source_page_id,
-        source_title,
-        brain_table_id,
-        source_table_id=source_table_id,
-        source_config=source_config,
-        config=config,
-        source_dimensions=source_dimensions,
-        dependencies=dependencies,
-    )
+    from backend.domains.vault.links.runtime import batch_page_index_updates
+
+    with batch_page_index_updates(), llm_wiki_storage.batch_page_state_cache():
+        return llm_wiki_writing.apply_plan(
+            plan,
+            source_page_id,
+            source_title,
+            brain_table_id,
+            source_table_id=source_table_id,
+            source_config=source_config,
+            config=config,
+            source_dimensions=source_dimensions,
+            dependencies=dependencies,
+            on_progress=on_progress,
+            check_write=check_write,
+        )
 
 
 def _replace_note_block(body: str, managed_key: str, content: str) -> str:
@@ -403,6 +382,7 @@ def process_resource(
     expected_reading_identity: str = "",
     reuse_results: bool = True,
     review_runtime: ReadingRuntime | None = None,
+    check_write: Callable[[], None] | None = None,
 ) -> Dict[str, object]:
     """Run a complete blocking ingest. Call from :func:`start_ingest`."""
     from backend.domains.llm_wiki.chunking import reading_chunk_budget, reading_chunks
@@ -457,6 +437,7 @@ def process_resource(
         resume_job_status=llm_wiki_storage.get_job_status,
         reduce_plans=_validate_and_reduce_plans,
         apply_plan=_apply_plan,
+        check_write=check_write,
         sync_annotations=llm_wiki_pdf_annotations.sync_generated_pdf_annotations,
         citation_issues=llm_wiki_pdf_annotations.reading_citation_issues,
         pdf_quote_excerpts=llm_wiki_pdf_annotations.reading_pdf_quote_excerpts,
@@ -590,6 +571,7 @@ def start_ingest(
             resume_checkpoint = {str(key): value for key, value in loaded_checkpoint.items()}
     from backend.domains.llm_wiki.reading_skill import SKILL_ID
     from backend.services import agent_execution_store
+    from backend.services.agent_cancellation import AgentTurnCancelled
     from backend.services.agent_execution import create_job_run, operation_session, prepare_snapshot
 
     snapshot = prepare_snapshot(SKILL_ID)
@@ -610,6 +592,10 @@ def start_ingest(
     if review_runtime:
         review_runtime.snapshot = review_runtime.snapshot.model_copy(update={"parent_run_id": job_id})
     active_vault = cv.get_active_vault_path()
+
+    def check_write() -> None:
+        if agent_execution_store.cancelled(snapshot.scope, job_id):
+            raise AgentTurnCancelled("agent_run_cancelled")
 
     def _worker() -> None:
         token = None
@@ -635,12 +621,14 @@ def start_ingest(
                     expected_reading_identity=expected_reading_identity,
                     reuse_results=not force,
                     review_runtime=review_runtime,
+                    check_write=check_write,
                 ),
                 job_id=job_id,
                 source_page_id=source_page_id,
                 resume_checkpoint=resume_checkpoint,
                 resume_job_id=resume_job_id,
             )
+            check_write()
             llm_wiki_storage.update_job(job_id, phase=PHASE_INDEXING, progress=90)
             index_report = llm_wiki_indices.rebuild_indexes(
                 brain_table_id,
@@ -654,6 +642,7 @@ def start_ingest(
                 source_table_id=source_table_id,
                 report=report,
             )
+            check_write()
             _on_ingest_success(source_page_id, source_table_id, report)
             llm_wiki_storage.finish_job(
                 job_id,
@@ -694,10 +683,13 @@ def start_ingest(
             agent_execution_store.update(snapshot.scope, job_id, status="running")
             _worker()
             status = llm_wiki_storage.get_job_status(job_id)
+            run_status = "completed" if status.get("phase") == PHASE_DONE else "failed"
+            if run_status == "failed" and agent_execution_store.cancelled(snapshot.scope, job_id):
+                run_status = "cancelled"
             agent_execution_store.update(
                 snapshot.scope,
                 job_id,
-                status="completed" if status.get("phase") == PHASE_DONE else "failed",
+                status=run_status,
                 error=str(status.get("error") or ""),
             )
 

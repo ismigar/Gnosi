@@ -175,17 +175,66 @@ def test_pdf_text_none():
     assert _identifiers_from_text("No identifiers here at all.") == {}
 
 
+@pytest.mark.parametrize("text, isbn", [
+    ("ISBN-13: 978-0-306-40615-7", "9780306406157"),
+    ("ISBN 10: 0-8044-2957-x", "080442957X"),
+    ("eISBN: 0-306-40615-2", "0306406152"),
+    ("ISBN (paperback): 0-306-40615-2", "0306406152"),
+    ("ISBN-10 (hardcover): 0-306-40615-2", "0306406152"),
+    ("ISBN:\n978‑0‑306‑40615‑7", "9780306406157"),
+    ("Printed barcode 9780306406157", "9780306406157"),
+    ("ISBN 978-0-306-40615-8\nISBN 0-306-40615-2", "0306406152"),
+    ("9780306406157 in references\nISBN: 0-8044-2957-X", "080442957X"),
+])
+def test_pdf_text_isbn(text, isbn):
+    assert _identifiers_from_text(text) == {"isbn": isbn}
+
+
+@pytest.mark.parametrize("text", [
+    "ISBN 978-0-306-40615-8",
+    "ISBN 0306406153",
+    "Order number 0306406152",
+    "Account 19780306406157",
+    "ISBN 9780306406157-5",
+    "ISBN-10: 9780306406157",
+    "ISBN 9780306406157.5",
+    "Price 12.9780306406157",
+])
+def test_pdf_text_rejects_invalid_isbn_or_unrelated_number(text):
+    assert _identifiers_from_text(text) == {}
+
+
+@pytest.mark.parametrize("suffix", ["9780306406157", "(9780306406157)"])
+def test_pdf_text_does_not_treat_a_doi_suffix_as_a_separate_isbn(suffix):
+    doi = f"10.1234/{suffix}"
+    assert _identifiers_from_text(f"DOI: {doi}") == {"doi": doi}
+
+
 # --- P4b: id-less PDF fallback (register from embedded metadata / filename) --
 
 
-def _make_pdf(*, title=None, author=None, creation_date=None) -> bytes:
+def _make_pdf(*, title=None, author=None, creation_date=None, text=None) -> bytes:
     """A minimal one-page PDF carrying the given document-info fields."""
     import io
 
     from pypdf import PdfWriter
 
     w = PdfWriter()
-    w.add_blank_page(width=200, height=200)
+    page = w.add_blank_page(width=200, height=200)
+    if text is not None:
+        from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+
+        font = DictionaryObject({
+            NameObject("/Type"): NameObject("/Font"),
+            NameObject("/Subtype"): NameObject("/Type1"),
+            NameObject("/BaseFont"): NameObject("/Helvetica"),
+        })
+        page[NameObject("/Resources")] = DictionaryObject({
+            NameObject("/Font"): DictionaryObject({NameObject("/F1"): font}),
+        })
+        content = DecodedStreamObject()
+        content.set_data(f"BT /F1 12 Tf 10 100 Td ({text}) Tj ET".encode("ascii"))
+        page[NameObject("/Contents")] = content
     meta = {}
     if title is not None:
         meta["/Title"] = title
@@ -265,6 +314,128 @@ def test_pdf_fallback_keeps_detected_identifiers():
     assert rec["DOI"] == "10.1234/abcd.5678"
     rec = _pdf_fallback_to_recursos(pdf, "x.pdf", {"arxiv": "2103.00020"})
     assert rec["URL"] == "https://arxiv.org/abs/2103.00020"
+
+
+@pytest.mark.parametrize("has_doi, book_found", [(False, True), (True, True), (False, False)])
+def test_pdf_recognition_looks_up_book_and_retains_isbn(monkeypatch, has_doi, book_found):
+    import asyncio
+    import io
+    import json
+
+    from fastapi import UploadFile
+
+    from backend.api import vault_routes
+    from backend.domains.vault.citations.lookup_routes import recognize_pdf
+
+    isbn = "9780306406157"
+    book_url = f"https://openlibrary.org/api/books?bibkeys=ISBN:{isbn}&format=json&jscmd=data"
+    doi = "10.1234/missing"
+    doi_url = f"https://api.crossref.org/works/{doi}"
+    calls = []
+
+    def http_get(url):
+        calls.append(url)
+        if url == book_url and book_found:
+            return json.dumps({f"ISBN:{isbn}": {
+                "title": "Example Book", "authors": [{"name": "Ada Smith"}],
+                "publishers": [{"name": "Example Press"}], "publish_date": "2025",
+            }})
+        return None
+
+    monkeypatch.setattr(vault_routes, "_http_get", http_get)
+    monkeypatch.setattr(vault_routes, "_existing_citation_keys", set)
+    monkeypatch.setattr(vault_routes, "_normalize_suggested_item_type", lambda metadata: metadata)
+    text = "ISBN-13: 978-0-306-40615-7"
+    if has_doi:
+        text = f"DOI: {doi} {text}"
+    pdf = UploadFile(io.BytesIO(_make_pdf(text=text)), filename="Example_scan.pdf")
+    result = asyncio.run(recognize_pdf(pdf))
+
+    assert result["identifiers"] == {"isbn": isbn, **({"doi": doi} if has_doi else {})}
+    assert calls == ([doi_url, book_url] if has_doi else [book_url])
+    assert result["error"] is None
+    suggested = result["suggested"]
+    assert suggested["ISBN"] == isbn
+    if book_found:
+        assert result["source"] == "openlibrary"
+        assert suggested["Item Type"] == "book"
+        assert suggested["Title"] == "Example Book"
+        assert suggested["Autoría"][0]["cognom1"] == "Smith"
+        assert suggested["Editorial"] == "Example Press"
+        assert suggested["Any"] == 2025
+    else:
+        assert result["source"] == "pdf"
+        assert suggested["Title"] == "Example scan"
+
+
+@pytest.mark.parametrize("scenario", [
+    "clear", "multiple", "no_author", "truncated", "wrong_author", "wrong_author_order",
+    "no_match", "unavailable", "incomplete_response",
+])
+def test_pdf_recognition_searches_title_and_author_and_preserves_edition_choices(monkeypatch, scenario):
+    import asyncio
+    import io
+    import json
+    from http.client import IncompleteRead
+    from urllib.parse import parse_qs, urlsplit
+
+    from fastapi import UploadFile
+
+    from backend.api import vault_routes
+    from backend.domains.vault.citations.lookup_routes import recognize_pdf
+
+    edition = {
+        "key": "/books/OL123M", "title": "El jardí blau", "author_name": ["Ada Smith"],
+        "publisher": ["Example Press"], "publish_date": ["2025"], "isbn": ["9780306406157"],
+        "language": ["cat"], "physical_format": "Paperback", "cover_i": 42,
+    }
+    docs = [] if scenario == "no_match" else [edition]
+    if scenario == "multiple":
+        docs.append({**edition, "key": "/books/OL456M", "publisher": ["Other Press"], "publish_date": ["1999"]})
+    if scenario == "wrong_author":
+        docs[0] = {**edition, "author_name": ["Sam Jones"]}
+    if scenario == "wrong_author_order":
+        docs[0] = {**edition, "author_name": ["Smith Ada"]}
+    calls = []
+
+    def http_get(url):
+        parts = urlsplit(url)
+        assert (parts.netloc, parts.path) == ("openlibrary.org", "/search/editions.json")
+        calls.append(parse_qs(parts.query)["q"][0])
+        if scenario == "unavailable":
+            return None
+        if scenario == "incomplete_response":
+            raise IncompleteRead(b'{"docs": [', 42)
+        return json.dumps({"numFoundExact": True, "numFound": 40 if scenario == "truncated" else len(docs), "docs": docs})
+
+    monkeypatch.setattr(vault_routes, "_http_get", http_get)
+    monkeypatch.setattr(vault_routes, "_existing_citation_keys", set)
+    monkeypatch.setattr(vault_routes, "_normalize_suggested_item_type", lambda metadata: metadata)
+    data = _make_pdf(title="El jardí blau", author=None if scenario == "no_author" else "Smith, Ada")
+    result = asyncio.run(recognize_pdf(UploadFile(io.BytesIO(data), filename="example.pdf")))
+
+    expected_query = 'title:"el jardi blau"'
+    if scenario != "no_author":
+        expected_query += ' AND author_name:"smith"'
+    assert calls == [expected_query]
+    assert result["identifiers"] == {} and result["error"] is None
+    suggested = result["suggested"]
+    if scenario == "clear":
+        assert result["source"] == "openlibrary" and "candidates" not in result
+    else:
+        assert result["source"] == "pdf" and suggested["Item Type"] == "document"
+        if scenario in {"wrong_author", "wrong_author_order", "no_match", "unavailable", "incomplete_response"}:
+            assert "candidates" not in result
+            return
+        candidates = result["candidates"]
+        assert [candidate["id"] for candidate in candidates] == (["/books/OL123M", "/books/OL456M"] if scenario == "multiple" else ["/books/OL123M"])
+        if scenario == "multiple":
+            assert candidates[1]["suggested"]["Any"] == 1999
+        suggested = candidates[0]["suggested"]
+    assert suggested["Item Type"] == "book" and suggested["ISBN"] == "9780306406157"
+    assert suggested["Title"] == "El jardí blau" and suggested["Any"] == 2025
+    assert suggested["Editorial"] == "Example Press" and suggested["Autoría"][0]["cognom1"] == "Smith"
+    assert suggested["URL"] == "https://openlibrary.org/books/OL123M"
 
 
 # --- P2: Zotero item mapping (translation-server) -------------------------
@@ -372,11 +543,34 @@ def test_reference_autoria_prop_detection():
 
 def test_fill_autoria_routes_authors_to_structured(monkeypatch):
     monkeypatch.setattr("backend.api.vault_routes.get_reference_table_id", lambda: "tbl-ref")
+    table = {"properties": [prop for prop in _AUTORIA_TABLE["properties"] if prop["name"] != "Authors"]}
     md = {"table_id": "tbl-ref", "Authors": "Turing, Alan M.", "Title": "X"}
-    out = _fill_autoria_from_authors(md, _AUTORIA_TABLE)
+    out = _fill_autoria_from_authors(md, table)
     assert out["Autoría"] == [{"nom": "Alan M.", "cognom1": "Turing", "cognom2": ""}]
-    # Legacy text column is left untouched (empty / absent).
+    # Consume the compatibility alias when the table has no such column.
     assert "Authors" not in out
+
+
+def test_fill_autoria_preserves_registered_authors_text(monkeypatch):
+    monkeypatch.setattr("backend.api.vault_routes.get_reference_table_id", lambda: "tbl-ref")
+    author = {"nom": "Alan M.", "cognom1": "Turing", "cognom2": ""}
+    out = _fill_autoria_from_authors({"table_id": "tbl-ref", "Autoría": [author], "Authors": "Turing, Alan M."}, _AUTORIA_TABLE)
+    assert out["Autoría"] == [author]
+    assert out["Authors"] == "Turing, Alan M."
+
+
+@pytest.mark.parametrize("name,field_type,value", [
+    ("Autoría", "text", "Turing, Alan M."),
+    ("Autoría", "autoria", [{"nom": "Alan M.", "cognom1": "Turing", "cognom2": ""}]),
+    ("Authors", "text", "Turing, Alan M."),
+])
+def test_fill_autoria_preserves_exact_match_when_an_equivalent_column_is_registered(monkeypatch, name, field_type, value):
+    monkeypatch.setattr("backend.api.vault_routes.get_reference_table_id", lambda: "tbl-ref")
+    table = {"properties": [{"name": "Autora", "type": "autoria"}, {"name": name, "type": field_type}]}
+    metadata = {"table_id": "tbl-ref", name: value}
+    out = _fill_autoria_from_authors(metadata, table)
+    assert out[name] == value
+    assert "Autora" not in out
 
 
 def test_fill_autoria_noop_when_not_reference_table(monkeypatch):

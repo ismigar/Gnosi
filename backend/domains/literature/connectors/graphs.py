@@ -8,6 +8,30 @@ from urllib.parse import quote
 from backend.domains.literature.connectors.normalization import _location, _occurrence
 from backend.domains.literature.connectors.runtime import current_runtime
 from backend.domains.literature.connectors.transport import ConnectorError
+from backend.domains.literature.study_metadata import study_designs
+
+
+def _openalex_abstract(inverted_index: Any) -> str:
+    if not isinstance(inverted_index, dict):
+        return ""
+    tokens = {
+        position: word
+        for word, positions in inverted_index.items()
+        if isinstance(word, str) and isinstance(positions, list)
+        for position in positions
+        if type(position) is int and 0 <= position < 15_000
+    }
+    return " ".join(tokens[position] for position in sorted(tokens))
+
+
+def _openalex_retracted(item: dict[str, Any]) -> bool | None:
+    if any(
+        isinstance(notice, dict) and notice.get("link_type") == "retraction"
+        for notice in item.get("pull_notice_works") or []
+    ):
+        return True
+    value = item.get("is_retracted")
+    return value if isinstance(value, bool) else None
 
 
 def _openalex_work(item: dict[str, Any]) -> dict[str, Any]:
@@ -17,6 +41,16 @@ def _openalex_work(item: dict[str, Any]) -> dict[str, Any]:
     pdf = primary.get("pdf_url") or ""
     oa = bool((item.get("open_access") or {}).get("is_oa"))
     citations = item.get("cited_by_count")
+    retracted = _openalex_retracted(item)
+    biblio = item.get("biblio") or {}
+    best_oa = item.get("best_oa_location") or {}
+    locations = _location(url, pdf_url=pdf, is_oa=primary.get("is_oa"), license_value=primary.get("license"))
+    oa_locations = _location(
+        best_oa.get("landing_page_url"), pdf_url=best_oa.get("pdf_url"),
+        is_oa=True, license_value=best_oa.get("license"),
+    )
+    if oa_locations and oa_locations[0] not in locations:
+        locations += oa_locations
     return current_runtime().canonical_work(
         "openalex",
         item.get("id"),
@@ -34,13 +68,17 @@ def _openalex_work(item: dict[str, Any]) -> dict[str, Any]:
             "print": "",
         },
         year=item.get("publication_year"),
+        abstract=_openalex_abstract(item.get("abstract_inverted_index")),
         type=item.get("type") or "other",
+        study_designs=study_designs(item.get("study_designs")),
+        is_retracted=retracted,
+        retraction_sources=["openalex"] if retracted is True else [],
         publication={
             "container_title": source.get("display_name") or "",
             "publisher": source.get("host_organization_name") or "",
-            "volume": item.get("biblio", {}).get("volume", ""),
-            "issue": item.get("biblio", {}).get("issue", ""),
-            "pages": item.get("biblio", {}).get("first_page", ""),
+            "volume": biblio.get("volume", ""),
+            "issue": biblio.get("issue", ""),
+            "pages": biblio.get("first_page", ""),
         },
         language=item.get("language"),
         identifiers={
@@ -52,12 +90,10 @@ def _openalex_work(item: dict[str, Any]) -> dict[str, Any]:
         },
         open_access={
             "is_oa": oa,
-            "license": primary.get("license") or "",
-            "best_location": _location(
-                url, pdf_url=pdf, is_oa=oa, license_value=primary.get("license")
-            )[0],
+            "license": best_oa.get("license") or primary.get("license") or "",
+            "best_location": next(iter(oa_locations or locations), None),
         },
-        locations=_location(url, pdf_url=pdf, is_oa=oa, license_value=primary.get("license")),
+        locations=locations,
         sources=_occurrence("openalex", item.get("id"), url, citations=citations),
         metrics={"citations": {"openalex": citations} if citations is not None else {}},
     )
@@ -93,6 +129,8 @@ async def openalex_neighbors(
     direction: str,
     limit: int,
     api_key: str,
+    *,
+    observed_retractions: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """Retrieve real citation neighbors through the documented OpenAlex graph fields."""
     if not api_key:
@@ -101,6 +139,14 @@ async def openalex_neighbors(
         raise ConnectorError("Citation direction must be backward or forward.")
     neighbors: list[dict[str, Any]] = []
     per_seed = max(1, min(int(limit), 100))
+
+    def add_results(data: dict[str, Any]) -> None:
+        for item in data.get("results") or []:
+            work = _openalex_work(item)
+            if observed_retractions is not None and work.get("is_retracted"):
+                observed_retractions.append(work)
+            neighbors.append(work)
+
     for seed in seeds[:20]:
         identifier = _openalex_identifier(seed)
         if not identifier:
@@ -109,6 +155,8 @@ async def openalex_neighbors(
             f"https://api.openalex.org/works/{quote(identifier, safe=':')}",
             params={"api_key": api_key},
         )
+        if observed_retractions is not None and _openalex_retracted(seed_data):
+            observed_retractions.append({**seed, "is_retracted": True, "retraction_sources": ["openalex"]})
         openalex_id = str(seed_data.get("id") or "").rsplit("/", 1)[-1]
         if not openalex_id:
             continue
@@ -117,19 +165,20 @@ async def openalex_neighbors(
                 "https://api.openalex.org/works",
                 params={
                     "filter": f"cites:{openalex_id}",
-                    "sort": "-publication_date",
+                    "sort": "publication_date:desc",
                     "per_page": per_seed,
                     "api_key": api_key,
                 },
             )
-            neighbors.extend(_openalex_work(item) for item in data.get("results") or [])
+            add_results(data)
         else:
             reference_ids = [
                 str(value).rsplit("/", 1)[-1]
                 for value in seed_data.get("referenced_works") or []
                 if value
             ]
-            for start in range(0, min(len(reference_ids), per_seed), 100):
+            reference_ids = reference_ids[:per_seed]
+            for start in range(0, len(reference_ids), 100):
                 batch = reference_ids[start : start + 100]
                 if not batch:
                     continue
@@ -141,7 +190,7 @@ async def openalex_neighbors(
                         "api_key": api_key,
                     },
                 )
-                neighbors.extend(_openalex_work(item) for item in data.get("results") or [])
+                add_results(data)
         if len(neighbors) >= 500:
             break
     return neighbors[:500]

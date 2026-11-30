@@ -116,7 +116,7 @@ def test_configured_metering_skips_hydration_and_protected_calls_keep_it(monkeyp
     monkeypatch.setattr(model_catalog, "catalog_model_cost", lambda p, m, prefer: lookups.append(prefer))
     hydrated = []
     monkeypatch.setattr(model_catalog, "catalog_model_metadata_index", lambda: hydrated.append(True) or {})
-    monkeypatch.setattr(reading_budget, "reserve", lambda *args: None)
+    monkeypatch.setattr(reading_budget, "reserve", lambda *args, **kwargs: None)
     callback = ai_usage_transport.UsageCallback("p", "m")
     for active in (False, True):
         monkeypatch.setattr(reading_budget, "active", lambda: active)

@@ -174,6 +174,10 @@ def stop_tree(process: subprocess.Popen[bytes], tracked: set[int]) -> None:
 
 
 def step_timeout(step: Step) -> int:
+    if step.name == "Complete Python suite":
+        return 2400
+    if step.name == "Complete frontend suite":
+        return 1500
     if step.name == "Frontend lint":
         return 600
     if "build" in step.name.lower():

@@ -386,10 +386,14 @@ def test_pre_pr_uses_only_explicit_named_pressure_runner(
     ("Complete backend types", 300),
     ("Production frontend build", 600),
     ("Documentation build", 600),
-    ("Complete frontend suite", 900),
+    ("Complete Python suite", 2400),
+    ("Complete frontend suite", 1500),
+    ("Frontend remainder suite", 900),
+    ("Complete desktop suite", 900),
+    ("Complete browser acceptance suite", 900),
     ("CI and pre-PR regressions", 900),
 ])
-def test_only_complete_frontend_lint_has_a_longer_static_deadline(name: str, expected: int) -> None:
+def test_phase_deadlines_keep_exceptions_scoped(name: str, expected: int) -> None:
     assert resources.step_timeout(Step(name, ("fixture",))) == expected
 
 

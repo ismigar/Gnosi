@@ -48,6 +48,9 @@ def _with_prior_review_issue(
 ) -> dict[str, object]:
     if not issue:
         return request
+    if request.get("prior_findings"):
+        retry = {**request, "prior_review_issue": issue[:1000]}
+        return retry if count(encoded(retry)) <= capacity else request
     retry = {
         **request,
         "prior_review_issue": issue[:1000],
@@ -268,24 +271,46 @@ class ContextualReader:
         capacity = executor.input_budget if executor else self.budget
         count_review = getattr(executor, "count_structured_tokens", count)
         request = _with_prior_review_issue(request, prior_review_issue, count_review, capacity)
+        return self._generate_answer(key, phase, request, validate, structured_generate, count, count_review, capacity,
+                                     display_phase, identity, page_context, checkpoint_only)
+
+    @staticmethod
+    def _sized_request(request: dict[str, object], phase: str, count: Callable[[str], int],
+                       count_review: Callable[[str], int], capacity: int, page_context: PageContext | None,
+                       checkpoint_only: bool) -> str:
         prompt = encoded(request)
+        size = count_review(prompt) if phase in {"source-audit", "source-audit-batch"} else count(prompt)
+        if size > capacity and phase == "source-repair" and (page_context and page_context.additions or request.get("prior_findings")):
+            # Keep both originals and retained notes when the draft would crowd them out.
+            request["rejected_draft"] = {"omitted": "Reconstruct the passage from the supplied originals and return concise notes."}
+            prompt = encoded(request)
+            size = count(prompt)
+        if size > capacity and not checkpoint_only:
+            raise ReadingInputTooLarge("The reading phase exceeds the selected model's input budget")
+        return prompt
+
+    def _generate_answer(
+        self, key: str, phase: str, request: dict[str, object], validate: Callable[[dict[str, object]], None],
+        structured_generate: Callable[[str, Callable[[dict[str, object]], None], int], tuple[str, str]] | None,
+        count: Callable[[str], int], count_review: Callable[[str], int], capacity: int, display_phase: str,
+        identity: str, page_context: PageContext | None, checkpoint_only: bool,
+    ) -> dict[str, object]:
+        def attempt_request() -> None:
+            from backend.domains.llm_wiki.reading_concurrency import check_reading_stop
+            if not checkpoint_only:
+                check_reading_stop()
+            self.phase(display_phase)
+
         attempts = 1 if structured_generate else 2
         for attempt in range(attempts):
-            size = count_review(prompt) if phase in {"source-audit", "source-audit-batch"} else count(prompt)
-            if size > capacity and page_context and page_context.additions and phase == "source-repair":
-                # Keep both originals and individually retained notes when the
-                # rejected draft would crowd them out of the reviewer's context.
-                request["rejected_draft"] = {"omitted": "Reconstruct the passage from the supplied originals and return concise notes."}
-                prompt = encoded(request)
-                size = count(prompt)
-            if size > capacity and recover_paid is None:
-                raise ReadingInputTooLarge("The reading phase exceeds the selected model's input budget")
+            prompt = self._sized_request(request, phase, count, count_review, capacity, page_context, checkpoint_only)
+
             raw, model = call_with_retry(
                 lambda timeout: structured_generate(prompt, validate, timeout) if structured_generate else self.dependencies.generate_text(
                     prompt, user_message=self.title, timeout=timeout
                 ),
                 on_wait=lambda: self.phase("retrying"),
-                on_attempt=lambda: self.phase(display_phase),
+                on_attempt=attempt_request,
                 input_bytes=len(prompt.encode("utf-8")),
                 source_bytes=self.source_bytes,
             )
@@ -297,7 +322,6 @@ class ContextualReader:
                     raise _invalid_answer(phase, exc) from exc
                 # Reissue the full evidence with the actual validation finding.
                 request["correction"] = str(exc)[:400]
-                prompt = encoded(request)
             else:
                 self.models.append(model)
                 if self.job_id:

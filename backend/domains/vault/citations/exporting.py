@@ -115,7 +115,7 @@ async def _load_csl_items(
                 continue
             raw_page = await read_vault_text_async(page_path, root=Path(vault_path))
             metadata, _body = dependencies.parse_frontmatter(raw_page, page_path)
-            item = dependencies.metadata_to_csl(str(entry.get("title") or ""), metadata)
+            item = dependencies.metadata_to_csl(str(entry.get("title") or ""), {**metadata, "Citation Key": key})
             if item:
                 items.append(item)
         except OSError:

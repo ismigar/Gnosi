@@ -443,6 +443,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agent/runs/watchdog/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Watchdog Alerts */
+        get: operations["get_watchdog_alerts_api_agent_runs_watchdog_alerts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent/runs/watchdog/alerts/{alert_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Dismiss Watchdog Alert */
+        post: operations["post_dismiss_watchdog_alert_api_agent_runs_watchdog_alerts__alert_id__dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent/runs/watchdog/sweep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Watchdog Sweep */
+        post: operations["post_watchdog_sweep_api_agent_runs_watchdog_sweep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ai/agents/{agent_id}/learning": {
         parameters: {
             query?: never;
@@ -1141,6 +1192,24 @@ export interface paths {
          */
         get: operations["model_reliability_api_ai_model_reliability_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/model-tiers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Model Tiers */
+        get: operations["get_model_tiers_api_ai_model_tiers_get"];
+        /** Update Model Tiers */
+        put: operations["update_model_tiers_api_ai_model_tiers_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -7215,7 +7284,7 @@ export interface paths {
         put?: never;
         /**
          * Import References
-         * @description Imports a .bib/.ris file, creating pages in the `table_id` table.
+         * @description Import a bibliography or a Zotero RDF export into the selected table.
          *
          *     Generates `Citation Key` when missing. Skips duplicate entries by comparing
          *     against the vault using four criteria (in priority order):
@@ -7289,6 +7358,26 @@ export interface paths {
          * @description Compatibility-namespaced alias used by the v2 Settings panel.
          */
         post: operations["knowledge_create_standard_llm_wiki_brain_llm_wiki_brain_create_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/knowledge/budget/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Knowledge Llm Wiki Budget Extend
+         * @description Extend the authorized spending ceiling for an existing resumable book.
+         */
+        post: operations["knowledge_llm_wiki_budget_extend_llm_wiki_budget_extend_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7437,6 +7526,26 @@ export interface paths {
          * @description Start a durable ingest for one row of a configured source table.
          */
         post: operations["knowledge_llm_wiki_process_llm_wiki_process_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/knowledge/publish-saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Knowledge Llm Wiki Publish Saved
+         * @description Publish validated saved reading notes directly to the Brain without AI calls.
+         */
+        post: operations["knowledge_llm_wiki_publish_saved_llm_wiki_publish_saved_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7883,6 +7992,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vault/literature/notebooks/{notebook_id}/recommendations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recommend Notebook Works */
+        post: operations["recommend_notebook_works_api_vault_literature_notebooks__notebook_id__recommendations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vault/literature/repositories": {
         parameters: {
             query?: never;
@@ -8039,6 +8165,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vault/literature/reviews/{review_id}/candidates/{candidate_id}/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Candidate Evidence */
+        put: operations["update_candidate_evidence_api_vault_literature_reviews__review_id__candidates__candidate_id__evidence_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vault/literature/reviews/{review_id}/candidates/{candidate_id}/full-text": {
         parameters: {
             query?: never;
@@ -8049,6 +8192,57 @@ export interface paths {
         get?: never;
         /** Update Candidate Full Text */
         put: operations["update_candidate_full_text_api_vault_literature_reviews__review_id__candidates__candidate_id__full_text_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/literature/reviews/{review_id}/candidates/{candidate_id}/open-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retrieve Candidate Open Text */
+        post: operations["retrieve_candidate_open_text_api_vault_literature_reviews__review_id__candidates__candidate_id__open_text_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/literature/reviews/{review_id}/deep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Deep Review */
+        post: operations["run_deep_review_api_vault_literature_reviews__review_id__deep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/literature/reviews/{review_id}/evidence-columns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Evidence Columns */
+        put: operations["update_evidence_columns_api_vault_literature_reviews__review_id__evidence_columns_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -8250,6 +8444,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vault/llm-wiki/budget/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Llm Wiki Budget Extend
+         * @description Extend the authorized spending ceiling for an existing resumable book.
+         */
+        post: operations["llm_wiki_budget_extend_api_vault_llm_wiki_budget_extend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vault/llm-wiki/config": {
         parameters: {
             query?: never;
@@ -8392,6 +8606,26 @@ export interface paths {
          * @description Start a durable ingest for one row of a configured source table.
          */
         post: operations["llm_wiki_process_api_vault_llm_wiki_process_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/llm-wiki/publish-saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Llm Wiki Publish Saved
+         * @description Publish validated saved reading notes directly to the Brain without AI calls.
+         */
+        post: operations["llm_wiki_publish_saved_api_vault_llm_wiki_publish_saved_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10104,15 +10338,17 @@ export interface paths {
          * @description Detects a PDF's reference, with a metadata fallback for id-less sources.
          *
          *     Strategy:
-         *       1. Extract the first pages' text and look for a DOI/arXiv. If found, run
-         *          the external lookup (CrossRef/arXiv) — the richest result.
-         *       2. Otherwise (or if that lookup returns nothing) build a minimal record
+         *       1. Look for DOI, arXiv and ISBN in the first pages. Use the metadata
+         *          lookup, retrying with just the ISBN if a higher-priority lookup fails.
+         *       2. When no identifier was detected, search editions by PDF title and author.
+         *          Return choices if a unique edition cannot be confirmed.
+         *       3. Otherwise build a minimal record
          *          from the PDF's own document-info (`/Title`, `/Author`, `/CreationDate`)
          *          or the filename, so a scanned book / paper with no DOI/ISBN/arXiv can
          *          still be created and cited.
          *
-         *     Response: { identifiers, source, suggested, error }. The `suggested` already
-         *     carries a `Citation Key`. Never writes anything to the Vault.
+         *     Returns metadata suggestions and, when needed, edition candidates. The
+         *     suggestions already carry a citation key. Never writes anything to the Vault.
          */
         post: operations["recognize_pdf_api_vault_recognize_pdf_post"];
         delete?: never;
@@ -13203,7 +13439,7 @@ export interface components {
              * Operation
              * @enum {string}
              */
-            operation: "query_strategy" | "translate_query" | "rerank" | "screen" | "synthesize" | "snowball";
+            operation: "query_strategy" | "translate_query" | "rerank" | "screen" | "synthesize" | "snowball" | "positions" | "extract";
             /** Payload */
             payload?: {
                 [key: string]: unknown;
@@ -14121,6 +14357,11 @@ export interface components {
             operations: {
                 [key: string]: string;
             }[];
+            /**
+             * Out Of Scope
+             * @default
+             */
+            out_of_scope: string;
             /** Skills */
             skills: {
                 [key: string]: unknown;
@@ -15650,6 +15891,40 @@ export interface components {
             /** Citation Key */
             citation_key: string;
         };
+        /** CitationMapPair */
+        CitationMapPair: {
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+        };
+        /** CitationMapPaper */
+        CitationMapPaper: {
+            /** Key */
+            key: string;
+            /** Origin */
+            origin: boolean;
+            work: components["schemas"]["LiteratureWorkResponse"];
+        };
+        /** CitationMapRankedWork */
+        CitationMapRankedWork: {
+            /** Count */
+            count: number;
+            work: components["schemas"]["LiteratureWorkResponse"];
+        };
+        /** CitationMapSimilarity */
+        CitationMapSimilarity: {
+            /** Shared Citers */
+            shared_citers?: number | null;
+            /** Shared References */
+            shared_references?: number | null;
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+            /** Weight */
+            weight?: number | null;
+        };
         /** CitationResolutionResponse */
         CitationResolutionResponse: {
             /** Author */
@@ -16717,6 +16992,15 @@ export interface components {
              */
             reason: string;
         };
+        /** DeepReviewRequest */
+        DeepReviewRequest: {
+            /** Filters */
+            filters?: {
+                [key: string]: unknown;
+            };
+            /** Source Ids */
+            source_ids?: string[];
+        };
         /** DefaultAccountRequest */
         DefaultAccountRequest: {
             /**
@@ -17094,6 +17378,48 @@ export interface components {
              * @enum {string}
              */
             role: "director" | "allrounder" | "documentalist" | "expert" | "administrative" | "worker";
+        };
+        /** EvidenceCellInput */
+        EvidenceCellInput: {
+            /** Excerpt */
+            excerpt: string;
+            notebook?: components["schemas"]["NotebookEvidenceReference"] | null;
+            /** Source Kind */
+            source_kind?: ("abstract" | "open_text") | null;
+            /** Value */
+            value: string;
+        };
+        /** EvidenceCellRequest */
+        EvidenceCellRequest: {
+            cell: components["schemas"]["EvidenceCellInput"] | null;
+            /** Field */
+            field: string;
+        };
+        /** EvidenceCellResponse */
+        EvidenceCellResponse: {
+            /** Excerpt */
+            excerpt: string;
+            /** Href */
+            href: string;
+            /** Label */
+            label: string;
+            notebook?: components["schemas"]["NotebookEvidenceReference"] | null;
+            /** Source Kind */
+            source_kind?: ("abstract" | "open_text") | null;
+            /** Value */
+            value: string;
+        };
+        /** EvidenceColumn */
+        EvidenceColumn: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /** EvidenceColumnsRequest */
+        EvidenceColumnsRequest: {
+            /** Columns */
+            columns: components["schemas"]["EvidenceColumn"][];
         };
         /** ExecuteButtonActionRequest */
         ExecuteButtonActionRequest: {
@@ -19181,12 +19507,17 @@ export interface components {
             conflict: boolean;
             /** Decisions */
             decisions?: components["schemas"]["LiteratureDecisionResponse"][] | null;
+            /** Evidence Cells */
+            evidence_cells?: {
+                [key: string]: components["schemas"]["EvidenceCellResponse"];
+            };
             /** Full Text */
             full_text: string;
             full_text_evidence: components["schemas"]["LiteratureFullTextEvidenceResponse"];
             /** Id */
             id: string | null;
             identifiers?: components["schemas"]["LiteratureIdentifiersResponse"] | null;
+            open_full_text?: components["schemas"]["LiteratureOpenTextResponse"] | null;
             /** Phase */
             phase: string;
             /** Resource Id */
@@ -19216,6 +19547,19 @@ export interface components {
             sources: components["schemas"]["LiteratureSourceResponse"][];
         } & {
             [key: string]: unknown;
+        };
+        /** LiteratureCitationMap */
+        LiteratureCitationMap: {
+            /** Citations */
+            citations: components["schemas"]["CitationMapPair"][];
+            /** Derivative */
+            derivative: components["schemas"]["CitationMapRankedWork"][];
+            /** Papers */
+            papers: components["schemas"]["CitationMapPaper"][];
+            /** Prior */
+            prior: components["schemas"]["CitationMapRankedWork"][];
+            /** Similarity */
+            similarity: components["schemas"]["CitationMapSimilarity"][];
         };
         /** LiteratureConfigurationResponse */
         LiteratureConfigurationResponse: {
@@ -19302,6 +19646,22 @@ export interface components {
             reviewer_id?: string | null;
         } & {
             [key: string]: unknown;
+        };
+        /** LiteratureDeepReviewResponse */
+        LiteratureDeepReviewResponse: {
+            analysis: components["schemas"]["LiteratureAiResponse"];
+            /** Full Texts */
+            full_texts: {
+                [key: string]: components["schemas"]["LiteratureOpenTextResponse"];
+            };
+            /** Partial */
+            partial: boolean;
+            /** Queries */
+            queries: string[];
+            /** Search Ids */
+            search_ids: string[];
+            /** Works */
+            works: components["schemas"]["LiteratureWorkResponse"][];
         };
         /** LiteratureErrorResponse */
         LiteratureErrorResponse: {
@@ -19468,6 +19828,28 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** LiteratureOpenTextResponse */
+        LiteratureOpenTextResponse: {
+            /** License */
+            license: string;
+            /** Text */
+            text: string;
+            /** Truncated */
+            truncated: boolean;
+            /** Url */
+            url: string;
+        };
+        /** LiteraturePossibleDuplicateResponse */
+        LiteraturePossibleDuplicateResponse: {
+            /** Result Id */
+            result_id?: string | null;
+            /** Similarity */
+            similarity: number;
+            /** Title */
+            title?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
         /** LiteraturePrismaResponse */
         LiteraturePrismaResponse: {
             /** Duplicates Removed */
@@ -19507,6 +19889,15 @@ export interface components {
             volume?: string | null;
         } & {
             [key: string]: unknown;
+        };
+        /** LiteratureRecommendationsResponse */
+        LiteratureRecommendationsResponse: {
+            /** Provider */
+            provider: string;
+            /** Seed Count */
+            seed_count: number;
+            /** Works */
+            works: components["schemas"]["LiteratureWorkResponse"][];
         };
         /** LiteratureRepositoryDeletionResponse */
         LiteratureRepositoryDeletionResponse: {
@@ -19705,6 +20096,7 @@ export interface components {
         LiteratureSnowballResponse: {
             /** Activity Id */
             activity_id: string | null;
+            bibliography?: components["schemas"]["LiteratureCitationMap"] | null;
             counts: components["schemas"]["LiteratureCountsResponse"];
             /** Exact Queries */
             exact_queries: {
@@ -19840,6 +20232,12 @@ export interface components {
             identifiers?: components["schemas"]["LiteratureIdentifiersResponse"] | null;
             /** In Resources */
             in_resources?: boolean | null;
+            /** Is Preprint */
+            is_preprint?: boolean | null;
+            /** Is Retracted */
+            is_retracted?: boolean | null;
+            /** Journal Quartile */
+            journal_quartile?: number | null;
             /** Language */
             language?: string | null;
             /** Locations */
@@ -19851,7 +20249,7 @@ export interface components {
             /** Peer Reviewed */
             peer_reviewed?: boolean | null;
             /** Possible Duplicates */
-            possible_duplicates?: string[] | null;
+            possible_duplicates?: (components["schemas"]["LiteraturePossibleDuplicateResponse"] | string)[] | null;
             /** Provenance */
             provenance?: {
                 [key: string]: string[];
@@ -19859,8 +20257,20 @@ export interface components {
             publication?: components["schemas"]["LiteraturePublicationResponse"] | null;
             /** Resource Id */
             resource_id?: string | null;
+            /** Retraction Sources */
+            retraction_sources?: string[] | null;
+            /** Sample Size */
+            sample_size?: number | null;
             /** Sources */
             sources?: components["schemas"]["LiteratureSourceOccurrenceResponse"][] | null;
+            /** Study Countries */
+            study_countries?: string[] | null;
+            /** Study Designs */
+            study_designs?: string[] | null;
+            /** Study Duration Days */
+            study_duration_days?: number | null;
+            /** Study Populations */
+            study_populations?: string[] | null;
             /** Title */
             title?: string | null;
             /** Type */
@@ -19916,6 +20326,28 @@ export interface components {
             title: string;
         } & {
             [key: string]: unknown;
+        };
+        /** LlmWikiBudgetExtendRequest */
+        LlmWikiBudgetExtendRequest: {
+            /** Additional Usd */
+            additional_usd: number;
+            /**
+             * Item Id
+             * @default
+             */
+            item_id: string;
+            /** Operation Id */
+            operation_id: string;
+            /**
+             * Resource Id
+             * @default
+             */
+            resource_id: string;
+            /**
+             * Source Table Id
+             * @default
+             */
+            source_table_id: string;
         };
         /** LlmWikiBudgetResponse */
         LlmWikiBudgetResponse: {
@@ -20059,6 +20491,8 @@ export interface components {
             /** Batch Size */
             batch_size: number;
             budget: components["schemas"]["LlmWikiBudgetResponse"] | null;
+            /** Can Publish Saved Review */
+            can_publish_saved_review?: boolean | null;
             /** Chunks Total */
             chunks_total: number;
             /** Cost In Per Million Usd */
@@ -20388,6 +20822,29 @@ export interface components {
             source_table_id: string;
             /** Status */
             status: string;
+        };
+        /** LlmWikiPublishSavedRequest */
+        LlmWikiPublishSavedRequest: {
+            /**
+             * Item Id
+             * @default
+             */
+            item_id: string;
+            /**
+             * Language
+             * @default
+             */
+            language: string;
+            /**
+             * Resource Id
+             * @default
+             */
+            resource_id: string;
+            /**
+             * Source Table Id
+             * @default
+             */
+            source_table_id: string;
         };
         /** LlmWikiReprocessCandidateResponse */
         LlmWikiReprocessCandidateResponse: {
@@ -21965,6 +22422,28 @@ export interface components {
             /** Models */
             models: components["schemas"]["JsonValue"][];
         };
+        /** ModelTierRoute */
+        ModelTierRoute: {
+            /** Model */
+            model: string;
+            /** Provider */
+            provider: string;
+        };
+        /** ModelTiersConfig */
+        ModelTiersConfig: {
+            /** Advanced */
+            advanced?: components["schemas"]["ModelTierRoute"][];
+            /**
+             * Gauntlet Reviewer Tier
+             * @default
+             * @enum {string}
+             */
+            gauntlet_reviewer_tier: "" | "minimal" | "standard" | "advanced";
+            /** Minimal */
+            minimal?: components["schemas"]["ModelTierRoute"][];
+            /** Standard */
+            standard?: components["schemas"]["ModelTierRoute"][];
+        };
         /** NativeCompletion */
         NativeCompletion: {
             /** Agent Id */
@@ -22431,6 +22910,15 @@ export interface components {
             visibility: string;
             /** Workspace Id */
             workspace_id: string;
+        };
+        /** NotebookEvidenceReference */
+        NotebookEvidenceReference: {
+            /** Chunk Id */
+            chunk_id: string;
+            /** Notebook Id */
+            notebook_id: string;
+            /** Revision */
+            revision: number;
         };
         /**
          * NotebookEvidenceResponse
@@ -23563,10 +24051,24 @@ export interface components {
             updated_at: string | null;
         };
         /**
+         * PdfEditionCandidate
+         * @description One matching catalogue edition the user can select.
+         */
+        PdfEditionCandidate: {
+            /** Id */
+            id: string;
+            /** Suggested */
+            suggested: {
+                [key: string]: unknown;
+            };
+        };
+        /**
          * PdfRecognitionResponse
          * @description Metadata recognized from an uploaded PDF.
          */
         PdfRecognitionResponse: {
+            /** Candidates */
+            candidates?: components["schemas"]["PdfEditionCandidate"][] | null;
             /** Error */
             error: string | null;
             /** Identifiers */
@@ -27057,10 +27559,17 @@ export interface components {
              */
             direction: "backward" | "forward" | "both";
             /**
+             * Include Map
+             * @default false
+             */
+            include_map: boolean;
+            /**
              * Limit Per Seed
              * @default 25
              */
             limit_per_seed: number;
+            /** Provider */
+            provider?: "connected-papers" | null;
             /** Seeds */
             seeds: {
                 [key: string]: unknown;
@@ -28903,6 +29412,79 @@ export interface components {
             /** Computers */
             computers: components["schemas"]["VirtualFieldComputerResponse"][];
         };
+        /** WatchdogAlert */
+        WatchdogAlert: {
+            /** Agent Id */
+            agent_id: string;
+            /** Alert Id */
+            alert_id: string;
+            /** Created At */
+            created_at: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "stale_run" | "transient_failure" | "persistent_failure";
+            /** Last Retry At */
+            last_retry_at?: number | null;
+            /** Operation */
+            operation: string;
+            /**
+             * Retry Count
+             * @default 0
+             */
+            retry_count: number;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "retried" | "dismissed";
+            /**
+             * Suggested Action
+             * @enum {string}
+             */
+            suggested_action: "resume" | "switch_model" | "inspect";
+            /** Summary */
+            summary: string;
+            /** Updated At */
+            updated_at: number;
+        };
+        /** WatchdogSweepRequest */
+        WatchdogSweepRequest: {
+            /**
+             * Auto Retry
+             * @default false
+             */
+            auto_retry: boolean;
+            /**
+             * Cooldown Seconds
+             * @default 600
+             */
+            cooldown_seconds: number;
+            /**
+             * Max Auto Retries
+             * @default 2
+             */
+            max_auto_retries: number;
+            /**
+             * Stale After Seconds
+             * @default 900
+             */
+            stale_after_seconds: number;
+        };
+        /** WatchdogSweepResult */
+        WatchdogSweepResult: {
+            /** Auto Retried */
+            auto_retried: number;
+            /** New Alerts */
+            new_alerts: number;
+            /** Open Alerts */
+            open_alerts: components["schemas"]["WatchdogAlert"][];
+            /** Scanned Runs */
+            scanned_runs: number;
+        };
         /** WebChange */
         WebChange: {
             /**
@@ -30488,6 +31070,122 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TraceRetention"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_watchdog_alerts_api_agent_runs_watchdog_alerts_get: {
+        parameters: {
+            query?: {
+                include_dismissed?: boolean;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchdogAlert"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_dismiss_watchdog_alert_api_agent_runs_watchdog_alerts__alert_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                alert_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchdogAlert"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_watchdog_sweep_api_agent_runs_watchdog_sweep_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WatchdogSweepRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchdogSweepResult"];
                 };
             };
             /** @description Validation Error */
@@ -32172,6 +32870,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelReliabilityResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_model_tiers_api_ai_model_tiers_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelTiersConfig"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_model_tiers_api_ai_model_tiers_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelTiersConfig"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelTiersConfig"];
                 };
             };
             /** @description Validation Error */
@@ -45736,6 +46510,46 @@ export interface operations {
             };
         };
     };
+    knowledge_llm_wiki_budget_extend_llm_wiki_budget_extend_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LlmWikiBudgetExtendRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmWikiBudgetResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     knowledge_get_llm_wiki_config_llm_wiki_config_get: {
         parameters: {
             query?: never;
@@ -46025,6 +46839,46 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LlmWikiProcessRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmWikiProcessStartResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    knowledge_llm_wiki_publish_saved_llm_wiki_publish_saved_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LlmWikiPublishSavedRequest"];
             };
         };
         responses: {
@@ -46983,6 +47837,44 @@ export interface operations {
             };
         };
     };
+    recommend_notebook_works_api_vault_literature_notebooks__notebook_id__recommendations_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                notebook_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiteratureRecommendationsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_repository_api_vault_literature_repositories_post: {
         parameters: {
             query?: never;
@@ -47470,6 +48362,49 @@ export interface operations {
             };
         };
     };
+    update_candidate_evidence_api_vault_literature_reviews__review_id__candidates__candidate_id__evidence_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                candidate_id: string;
+                review_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvidenceCellRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiteratureCandidateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_candidate_full_text_api_vault_literature_reviews__review_id__candidates__candidate_id__full_text_put: {
         parameters: {
             query?: never;
@@ -47500,6 +48435,129 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiteratureCandidateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retrieve_candidate_open_text_api_vault_literature_reviews__review_id__candidates__candidate_id__open_text_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                candidate_id: string;
+                review_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiteratureOpenTextResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_deep_review_api_vault_literature_reviews__review_id__deep_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                review_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeepReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiteratureDeepReviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_evidence_columns_api_vault_literature_reviews__review_id__evidence_columns_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                review_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvidenceColumnsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiteratureReviewResponse"];
                 };
             };
             /** @description Validation Error */
@@ -48102,6 +49160,46 @@ export interface operations {
             };
         };
     };
+    llm_wiki_budget_extend_api_vault_llm_wiki_budget_extend_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LlmWikiBudgetExtendRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmWikiBudgetResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_llm_wiki_config_api_vault_llm_wiki_config_get: {
         parameters: {
             query?: never;
@@ -48391,6 +49489,46 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LlmWikiProcessRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmWikiProcessStartResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    llm_wiki_publish_saved_api_vault_llm_wiki_publish_saved_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LlmWikiPublishSavedRequest"];
             };
         };
         responses: {

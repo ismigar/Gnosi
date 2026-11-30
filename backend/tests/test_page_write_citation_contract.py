@@ -162,6 +162,18 @@ def test_existing_key_only_changes_when_regenerated(
     )
 
 
+def test_reference_table_without_key_column_does_not_get_a_local_citation_key(
+    citation_callbacks: list[str],
+) -> None:
+    from backend.domains.vault.citations.lookup_routes import _ensure_recursos_citation_key
+
+    metadata: dict[str, object] = {"table_id": "references", "Title": "Synthetic title"}
+    table: dict[str, object] = {"properties": [{"name": "Title"}]}
+    assert _ensure_recursos_citation_key(metadata, table) is metadata
+    assert "Citation Key" not in metadata
+    assert citation_callbacks == ["reference", "table-id"]
+
+
 @pytest.mark.parametrize("extra", [{}, {"Authors": [], "Any": 0, "Title": False}])
 def test_empty_bibliography_never_reads_existing_keys(
     citation_callbacks: list[str], extra: dict[object, object],

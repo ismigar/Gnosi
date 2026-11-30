@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import re
+from collections.abc import Iterable
+from typing import Protocol
+
 from backend.domains.vault.registry.records import RecordReader, is_record
 from backend.services.field_resolver import get_meta_value
-from backend.services.plugin_fields import role_property
+from backend.services.plugin_fields import bindings, role_property
 from backend.utils.open_values import iterable_values
 
 LEGACY_NAMES = {
@@ -40,3 +44,33 @@ def role_value(
         ),
         None,
     )
+
+
+class _MetadataItems(Protocol):
+    """Read-only metadata entries consumed by source-relation matching."""
+
+    def items(self) -> Iterable[tuple[object, object]]: ...
+
+
+def fonts_ids(meta: _MetadataItems, table: dict[str, object] | None = None) -> list[str]:
+    """Extract linked page ids from any known source relation metadata."""
+    source_keys: set[str] = set()
+    for prop in iterable_values((table or {}).get("properties") or []):
+        if isinstance(prop, dict) and bindings(prop).get("llm-wiki", "").startswith("source:"):
+            source_keys.update(str(value) for value in (prop.get("id"), prop.get("name")) if value)
+            source_keys.update(str(value) for value in iterable_values(prop.get("aliases") or []))
+    values: list[object] = []
+    for key, raw in (meta or {}).items():
+        normalized = re.sub(r"[^a-z0-9]+", "", str(key).casefold())
+        if (
+            str(key) in source_keys
+            or normalized in {"fonts", "font", "sources", "source"}
+            or str(key).startswith("Font ·")
+        ):
+            values.extend(raw if isinstance(raw, list) else ([raw] if raw else []))
+    out = []
+    for value in values:
+        text = str(value or "").strip().strip("[]")
+        if "|" in text:
+            out.append(text.rsplit("|", 1)[1].strip())
+    return list(dict.fromkeys(out))
