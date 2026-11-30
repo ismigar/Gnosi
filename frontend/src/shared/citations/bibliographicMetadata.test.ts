@@ -16,6 +16,17 @@ const metadata = {
 };
 
 describe('bibliographic roles and date precision', () => {
+    it('formats references with an equivalent citation key column', () => {
+        expect(recursosPageToCsl({ metadata: {
+            'Clau de citació': 'book2026', 'item type': 'book', 'Titre': 'A book',
+            'Año de publicación': 2026, 'Publisher': 'Example Press', 'Autor': 'Example, Ada',
+        } })).toMatchObject({
+            id: 'book2026', type: 'book', title: 'A book', publisher: 'Example Press',
+            issued: { 'date-parts': [[2026]] }, author: [{ family: 'Example', given: 'Ada' }],
+        });
+        expect(recursosPageToCsl({ metadata: { 'Catalog ID': 'book2026' } }, 'book2026')?.id).toBe('book2026');
+    });
+
     it('keeps authors, editors and translators separate regardless of field order', () => {
         expect(recursosPageToCsl({ title: 'A chapter', metadata })).toMatchObject({
             author: [{ family: 'García Riu', given: 'Ada' }, { literal: 'Research and Development Council' }],

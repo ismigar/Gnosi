@@ -269,7 +269,7 @@ def check_collision_suffix_crosses_alphabet_without_mutating_keys() -> None:
     assert len(occupied) == 28 and "rodoreda2026ab" not in occupied
 
 
-@pytest.mark.parametrize("name", ["Citation Key", "citationkey", "  CItation  KEY  "])
+@pytest.mark.parametrize("name", ["Citation Key", "citationkey", "  CItation  KEY  ", "Citation-Key", "Clau de citació"])
 def check_property_accepts_real_registry_mapping_without_copying(name: str) -> None:
     from backend.domains.vault.citations.export_routes import _citation_key_prop_name
 
@@ -306,7 +306,7 @@ def check_property_name_preserves_spelling_identity_and_lazy_iteration() -> None
     name = PropertyName(" Citation KEY ")
 
     def properties() -> Iterator[Mapping[str, object]]:
-        yield {"name": "Citation\tKey"}
+        yield {"name": "Other"}
         yield {"name": name}
         raise AssertionError("properties were inspected beyond the first match")
 
@@ -346,7 +346,7 @@ def check_property_reads_keep_the_original_lookup_order() -> None:
 def check_nonmatching_property_names_and_unknown_fields_are_preserved() -> None:
     from backend.domains.vault.citations.export_routes import _citation_key_prop_name
 
-    names: list[object] = [None, False, 0, 42, [], "Citation-Key", "Other"]
+    names: list[object] = [None, False, 0, 42, [], "Citation Date", "Other"]
     properties = [{"name": value} for value in names]
     table: dict[str, object] = {"properties": properties}
     assert _citation_key_prop_name(table) is None
@@ -357,7 +357,7 @@ def check_nonmatching_property_names_and_unknown_fields_are_preserved() -> None:
         0,
         42,
         [],
-        "Citation-Key",
+        "Citation Date",
         "Other",
     ]
 

@@ -10247,15 +10247,17 @@ export interface paths {
          * @description Detects a PDF's reference, with a metadata fallback for id-less sources.
          *
          *     Strategy:
-         *       1. Extract the first pages' text and look for a DOI/arXiv. If found, run
-         *          the external lookup (CrossRef/arXiv) — the richest result.
-         *       2. Otherwise (or if that lookup returns nothing) build a minimal record
+         *       1. Look for DOI, arXiv and ISBN in the first pages. Use the metadata
+         *          lookup, retrying with just the ISBN if a higher-priority lookup fails.
+         *       2. When no identifier was detected, search editions by PDF title and author.
+         *          Return choices if a unique edition cannot be confirmed.
+         *       3. Otherwise build a minimal record
          *          from the PDF's own document-info (`/Title`, `/Author`, `/CreationDate`)
          *          or the filename, so a scanned book / paper with no DOI/ISBN/arXiv can
          *          still be created and cited.
          *
-         *     Response: { identifiers, source, suggested, error }. The `suggested` already
-         *     carries a `Citation Key`. Never writes anything to the Vault.
+         *     Returns metadata suggestions and, when needed, edition candidates. The
+         *     suggestions already carry a citation key. Never writes anything to the Vault.
          */
         post: operations["recognize_pdf_api_vault_recognize_pdf_post"];
         delete?: never;
@@ -23933,10 +23935,24 @@ export interface components {
             updated_at: string | null;
         };
         /**
+         * PdfEditionCandidate
+         * @description One matching catalogue edition the user can select.
+         */
+        PdfEditionCandidate: {
+            /** Id */
+            id: string;
+            /** Suggested */
+            suggested: {
+                [key: string]: unknown;
+            };
+        };
+        /**
          * PdfRecognitionResponse
          * @description Metadata recognized from an uploaded PDF.
          */
         PdfRecognitionResponse: {
+            /** Candidates */
+            candidates?: components["schemas"]["PdfEditionCandidate"][] | null;
             /** Error */
             error: string | null;
             /** Identifiers */

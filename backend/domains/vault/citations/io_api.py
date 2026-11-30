@@ -23,6 +23,7 @@ from backend.domains.vault.citations.keys import generate_citation_key
 from backend.domains.vault.citations.state import citation_index_state
 from backend.domains.vault.citations.zotero_rdf import ZOTERO_RDF_MAX_BYTES, parse_zotero_rdf
 from backend.domains.vault.schemas.pages import PageSaveRequest
+from backend.services.reference_field_names import citation_key_value, with_reference_field_names
 from backend.services.workspace_service import WorkspaceContext, get_workspace_context
 from backend.utils.metadata_io import MetadataUnavailable, read_vault_text
 
@@ -104,6 +105,7 @@ class ReferencesIoDependencies:
     page_snapshot: Callable[[], list[object]]
     list_styles: Callable[[], Sequence[Mapping[str, object]]]
     save_uploaded_style: Callable[[bytes, str], Mapping[str, object]]
+    citation_key_column: Callable[[str], str | None] | None = None
 
 
 def _read_reference(
@@ -155,7 +157,7 @@ def build_dedup_indexes(
             metadata = _read_reference(str(entry.get("id") or ""), entry.get("path"), Path(vault_key), dependencies)
             if metadata is None:
                 continue
-            citation_key = str(metadata.get("Citation Key") or indexed_key).strip()
+            citation_key = str(citation_key_value(metadata) or indexed_key).strip()
             if not citation_key:
                 continue
             if existing_keys is not None:
@@ -247,6 +249,7 @@ def _fill_selected_exports(
     cold: list[tuple[int, object]], wanted: set[str], missing: set[str],
     matches: dict[int, Metadata], root: Path | None, table_id: str,
     dependencies: ReferencesIoDependencies,
+    key_column: str | None = None,
 ) -> None:
     entries = _export_index_entries(root, wanted, missing, dependencies)
     indexed, unknown = _indexed_export_pages(cold, entries)
@@ -262,9 +265,9 @@ def _fill_selected_exports(
                 if failure is None:
                     failure = error
                 continue
-            key = metadata.get("Citation Key") if metadata is not None else None
+            key = citation_key_value(metadata, key_column) if metadata is not None else None
             if metadata is not None and isinstance(key, str) and key in wanted:
-                matches[position] = metadata
+                matches[position] = {**with_reference_field_names(metadata), "Citation Key": key}
                 missing.discard(key)
     if missing and failure is not None:
         raise failure
@@ -277,6 +280,7 @@ def collect_table_reference_metas(
 ) -> list[Metadata]:
     vault_path = dependencies.active_vault_path()
     root = Path(vault_path) if vault_path else None
+    key_column = dependencies.citation_key_column(table_id) if dependencies.citation_key_column else None
     matches: dict[int, Metadata] = {}
     cold: list[tuple[int, object]] = []
     missing = set(wanted or ())
@@ -284,7 +288,7 @@ def collect_table_reference_metas(
         if getattr(page, "resolved_table_id", None) != table_id:
             continue
         metadata = getattr(page, "metadata", None)
-        if not isinstance(metadata, dict) or not metadata.get("Citation Key"):
+        if not isinstance(metadata, dict) or not citation_key_value(metadata, key_column):
             if wanted is not None:
                 cold.append((position, page))
                 continue
@@ -292,14 +296,14 @@ def collect_table_reference_metas(
             metadata = _read_reference(page_id, getattr(page, "path", None), root, dependencies)
         if metadata is None:
             continue
-        key = metadata.get("Citation Key")
+        key = citation_key_value(metadata, key_column)
         if key and (wanted is None or key in wanted):
-            matches[position] = metadata
+            matches[position] = {**with_reference_field_names(metadata), "Citation Key": key}
             if isinstance(key, str):
                 missing.discard(key)
 
     if wanted and cold:
-        _fill_selected_exports(cold, wanted, missing, matches, root, table_id, dependencies)
+        _fill_selected_exports(cold, wanted, missing, matches, root, table_id, dependencies, key_column)
         return [matches[position] for position in sorted(matches)]
     return list(matches.values())
 

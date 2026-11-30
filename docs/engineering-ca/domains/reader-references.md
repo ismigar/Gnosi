@@ -154,6 +154,18 @@ i l’obertura a mesura que comença cada etapa. El mateix avís confirma l’è
 quan el registre s’ha obert, o mostra un error si la creació falla. Les
 importacions per identificador mostren només les etapes aplicables.
 
+La importació valida l’ISBN-10 i l’ISBN-13 del text extret de les cinc primeres
+pàgines del PDF i fa servir la consulta ISBN d’Open Library. Si el PDF no aporta
+DOI, identificador arXiv ni ISBN, la cerca d’edicions fa servir el títol i
+l’autoria. Quan les metadades no inclouen cap títol, es fa servir el nom del
+fitxer. Un resultat complet que confirma una única edició pel títol i l’autoria
+s’aplica automàticament. També es pot triar l’edició o conservar les dades del PDF
+quan la cerca deixa dubtes.
+
+Les metadades de la font i els valors de plantilla omplen columnes existents.
+Els noms actuals i els àlies registrats tenen prioritat sobre les equivalències
+bibliogràfiques inequívoces. Els camps sense una columna de destinació s’ometen.
+
 ## Metadades bibliogràfiques completes
 
 Els camps `Autoría`, `Editors`, `Traductors` i la resta de rols CSL de Recursos fan servir l’editor de tipus `autoria`. La configuració `citation_role` i les metadades internes `_citation_roles` mantenen els rols diferenciats quan es reanomenen els camps. La compleció de l’esquema és additiva i idempotent.

@@ -10,6 +10,7 @@ export type UrlTranslationResponse =
   components['schemas']['UrlTranslationResponse'];
 export type PdfRecognitionResponse =
   components['schemas']['PdfRecognitionResponse'];
+export type PdfEditionCandidate = components['schemas']['PdfEditionCandidate'];
 export type ZoteroExtraPromotionResponse =
   components['schemas']['ZoteroExtraPromotionResponse'];
 
@@ -59,6 +60,10 @@ function isPdfRecognitionResponse(
     (value.error === null || typeof value.error === 'string') &&
     isStringRecord(value.identifiers) &&
     isRecord(value.suggested) &&
+    (value.candidates === undefined || value.candidates === null ||
+      (Array.isArray(value.candidates) && value.candidates.every((candidate: unknown) =>
+        isRecord(candidate) && typeof candidate.id === 'string' && isRecord(candidate.suggested),
+      ))) &&
     (source === null ||
       source === 'crossref' ||
       source === 'arxiv' ||
