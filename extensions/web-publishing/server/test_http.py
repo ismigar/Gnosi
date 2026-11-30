@@ -114,6 +114,37 @@ class ServiceHTTP(unittest.TestCase):
             self.assertEqual(db.execute("SELECT COUNT(*) FROM messages").fetchone()[0], 1)
             self.assertEqual(db.execute("SELECT COUNT(*) FROM subscribers").fetchone()[0], 1)
 
+    def test_contact_turnstile_requires_verification_before_storing_or_queuing(self) -> None:
+        path = "/api/contact.php?verification=1"
+        self.assertEqual(json.loads(self.request(path)[1]), {"site_key": None})
+        sidecar = self.private / "contact-turnstile.json"
+        sidecar.write_text(json.dumps({"site_key": "public-test-key", "secret_key": "private-test-key"}))
+        sidecar.chmod(0o600)
+        self.assertEqual(json.loads(self.request(path)[1]), {"site_key": "public-test-key"})
+
+        for _ in range(6):
+            status, body, _ = self.request("/api/contact.php", self.contact())
+            self.assertEqual(status, 422)
+            self.assertEqual(json.loads(body)["error"], "contact_verification")
+        status, html, headers = self.request("/api/contact.php", self.contact(), json_response=False)
+        self.assertEqual(status, 422)
+        self.assertIn('data-sitekey="public-test-key"', html)
+        self.assertNotIn("private-test-key", html)
+        self.assertIn("&lt;script&gt;example&lt;/script&gt;", html)
+        self.assertIn("frame-src https://challenges.cloudflare.com", headers["Content-Security-Policy"])
+
+        with sqlite3.connect(self.config["db_path"]) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM messages").fetchone()[0], 0)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM queue").fetchone()[0], 0)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM rates").fetchone()[0], 0)
+        sidecar.write_text("{invalid")
+        status, html, _ = self.request("/api/contact.php", self.contact(), json_response=False)
+        self.assertEqual(status, 503)
+        self.assertIn("&lt;script&gt;example&lt;/script&gt;", html)
+        self.assertNotIn("cf-turnstile", html)
+        sidecar.unlink()
+        self.assertEqual(self.request("/api/contact.php", self.contact())[0], 200)
+
     def test_contact_and_privacy(self) -> None:
         status, body, headers = self.request("/api/contact.php", self.contact())
         self.assertEqual(status, 200)
