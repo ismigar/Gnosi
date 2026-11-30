@@ -108,6 +108,7 @@ describe('Website and hosting management', () => {
     const view = mountTestComponent(<WebsitesPage />); await settle();
     act(() => { button(view.container, 'websites.manageHosting').click(); }); await settle();
     expect(view.container.querySelector('#websites-tab-hosting')?.getAttribute('aria-selected')).toBe('true');
+    expect(view.container.querySelector('details.websites-row > summary')?.textContent).toBe('Local · websites.environments.local');
     act(() => { button(view.container, 'websites.removeHosting').click(); }); await settle();
     expect(api.saveSite).not.toHaveBeenCalled();
     act(() => { button(removalConfirmation(), 'websites.cancel').click(); }); await settle();
