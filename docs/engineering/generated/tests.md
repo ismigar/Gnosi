@@ -12,7 +12,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | --- | ---: | ---: |
 | Playwright | 40 | 130 |
 | Vitest | 791 | 3667 |
-| pytest | 863 | 6772 |
+| pytest | 863 | 6773 |
 
 ## Files
 
