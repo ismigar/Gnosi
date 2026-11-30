@@ -32,10 +32,15 @@ def test_synthesis_rejects_citations_outside_the_supplied_works():
     schema = literature_output_schema("synthesize", [{"id": "work-1"}])
     result = {
         "summary": "Evidence is limited", "themes": [], "contradictions": [],
-        "gaps": [], "next_searches": [], "citations": ["work-1"],
+        "gaps": [], "next_searches": [], "citations": ["work-1"], "claims": [],
     }
     jsonschema.validate(result, schema)
     with pytest.raises(jsonschema.ValidationError):
         jsonschema.validate({**result, "citations": ["invented"]}, schema)
     with pytest.raises(jsonschema.ValidationError):
         jsonschema.validate(result, literature_output_schema("synthesize", []))
+
+
+def test_positions_contract_does_not_require_extraction():
+    schema = literature_output_schema("positions", [{"id": "study"}])
+    jsonschema.validate({"positions": [{"id": "study", "position": "unclear", "excerpt": ""}]}, schema)

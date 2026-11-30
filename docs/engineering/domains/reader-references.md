@@ -149,6 +149,17 @@ stage starts. The same notification becomes a success only after the record has
 opened, or an error if creation fails. Identifier imports use the applicable
 stages without showing file or cover progress.
 
+PDF imports validate ISBN-10 and ISBN-13 from the first five pages of extracted
+text and use the existing Open Library ISBN lookup. When no DOI, arXiv ID or
+ISBN is detected, the importer searches Open Library editions using the PDF title
+and author. The filename supplies the title when PDF metadata lacks one. A single
+edition is applied automatically when a complete result confirms both title and
+author. Otherwise the user can choose an edition or retain the PDF metadata.
+
+Source metadata and template defaults use existing destination columns. Current
+names and registered aliases take precedence over unambiguous bibliographic
+equivalences. Fields without a destination are omitted.
+
 ## Complete bibliographic metadata
 
 Resources creator columns (`Autoría`, `Editors`, `Traductors`, and the other CSL roles) all use the existing `autoria` field editor. The `citation_role` property configuration and internal `_citation_roles` metadata keep roles distinct across renamed fields. Schema completion is additive and idempotent.

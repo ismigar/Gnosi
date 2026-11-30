@@ -1,5 +1,6 @@
 import type {
     MetadataLookupResponse,
+    PdfEditionCandidate,
     PdfRecognitionResponse,
     UrlTranslationResponse,
 } from '../../../../shared/api/resource-lookup';
@@ -22,6 +23,7 @@ export type RawLookupResult =
 
 
 export interface LookupResult {
+    readonly candidates?: readonly PdfEditionCandidate[];
     readonly error: string | null;
     readonly identifier: string | null;
     readonly source: string | null;
@@ -40,7 +42,7 @@ export interface GroupedMetadataEntries {
 export const SOURCE_LABELS: Readonly<Record<string, string>> = {
     arxiv: 'arXiv (preprint)',
     crossref: 'CrossRef (DOI)',
-    openlibrary: 'Open Library (ISBN)',
+    openlibrary: 'Open Library',
     pdf: 'PDF',
     pubmed: 'PubMed (PMID)',
     url: 'Open Graph / meta tags (URL)',
@@ -50,6 +52,7 @@ export const SOURCE_LABELS: Readonly<Record<string, string>> = {
 
 export function normalizeLookupResult(result: RawLookupResult): LookupResult {
     return {
+        ...('candidates' in result && result.candidates?.length ? { candidates: result.candidates } : {}),
         error: result.error,
         identifier: 'identifier' in result ? result.identifier : null,
         source: result.source,

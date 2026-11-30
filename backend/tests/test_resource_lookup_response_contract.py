@@ -54,6 +54,7 @@ def test_pdf_recognition_route_keeps_required_multipart_upload() -> None:
     assert upload.name == "file"
     assert isinstance(upload.field_info, FileParameter)
     assert upload.field_info.media_type == "multipart/form-data"
+    assert route.response_model_exclude_unset is True
 
 
 def test_resource_lookup_models_preserve_historical_json_shapes() -> None:
@@ -100,9 +101,11 @@ def test_resource_lookup_models_preserve_historical_json_shapes() -> None:
         "error": None,
     }
     assert (
-        lookup_routes.PdfRecognitionResponse.model_validate(pdf_payload).model_dump()
+        lookup_routes.PdfRecognitionResponse.model_validate(pdf_payload).model_dump(exclude_unset=True)
         == pdf_payload
     )
+    edition_payload = {**pdf_payload, "candidates": [{"id": "/books/OL123M", "suggested": suggested}]}
+    assert lookup_routes.PdfRecognitionResponse.model_validate(edition_payload).model_dump(exclude_unset=True) == edition_payload
 
     promotion_payload = {
         "column_created": True,

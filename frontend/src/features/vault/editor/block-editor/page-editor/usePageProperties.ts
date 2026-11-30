@@ -8,6 +8,7 @@ import { sortFieldItems } from '../../../../../shared/schema/fieldOrdering';
 import { useEffect, useMemo, useState } from 'react';
 import { namedPropertyMetadata, pagePropertyConfig, pagePropertyValue } from './propertyModel';
 import { fetchOptionCatalogs } from '../../../../../shared/api/vault-schema';
+import { referenceFieldValue } from '../../../../../shared/citations/referenceFieldNames';
 import { normalizeOptions } from '../../../../../shared/records/model/optionCatalogUtils';
 import type { usePageEditorState } from './usePageEditorState';
 import type { usePageMetadata } from './usePageMetadata';
@@ -150,8 +151,8 @@ export function usePageProperties(state: Input) {
   const pdfSourceUri = useMemo(() => getPdfSourceUri(metadata), [metadata]);
 
   const pdfCitationKey = useMemo(
-    () => legacyText(metadata['Citation Key'] || '').trim() || null,
-    [metadata],
+    () => legacyText(referenceFieldValue(propertyMetadata, 'Citation Key') || '').trim() || null,
+    [propertyMetadata],
   );
 
 

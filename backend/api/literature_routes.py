@@ -6,12 +6,13 @@ import asyncio
 import json
 from datetime import datetime, timezone
 from collections.abc import AsyncIterator
-from typing import TypeVar
+from typing import Any, TypedDict, TypeVar
 
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Query, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
+from backend.api.literature_research_routes import register_research_routes
 from backend.domains.literature.schemas import (
     ActivityRequest,
     AiOperationRequest,
@@ -62,6 +63,11 @@ from backend.services.workspace_service import WorkspaceContext, require_role
 
 router = APIRouter(prefix="/api/vault/literature", tags=["Literature"])
 ResponseModelT = TypeVar("ResponseModelT", bound=BaseModel)
+
+
+class CitationNeighborOptions(TypedDict, total=False):
+    include_map: bool
+    provider: str
 
 
 def _validated_response(model: type[ResponseModelT], payload: object) -> ResponseModelT:
@@ -607,6 +613,27 @@ async def update_candidate_full_text(
     )
 
 
+def _review_selected_works(
+    review_id: str, requested: object, context: WorkspaceContext, *, include_full_text: bool = False,
+) -> list[dict[str, Any]]:
+    requested_ids = {
+        item.get("id") for item in requested
+        if isinstance(item, dict) and isinstance(item.get("id"), str)
+    } if isinstance(requested, list) else set()
+    works = [
+        {
+            **{key: value for key, value in candidate["work"].items() if key not in {"full_text", "verified_full_text"}},
+            **({"full_text": candidate["open_full_text"]["text"], "verified_full_text": True}
+               if include_full_text and candidate.get("open_full_text") else {}),
+        }
+        for candidate in literature_review_service.list_candidates(review_id, context)
+        if candidate["work"].get("id") in requested_ids
+    ]
+    if not works or {work["id"] for work in works} != requested_ids:
+        raise HTTPException(422, detail="Select existing candidates from this review.")
+    return works
+
+
 @router.post(
     "/reviews/{review_id}/snowball",
     response_model=LiteratureSnowballResponse,
@@ -619,11 +646,20 @@ async def discover_review_citations(
     context: WorkspaceContext = Depends(require_role("editor")),
 ) -> LiteratureSnowballResponse:
     literature_review_service.get_review(review_id)
+    if payload.provider and (not payload.include_map or len(payload.seeds) != 1):
+        raise HTTPException(422, detail="The external graph requires exactly one origin.")
+    seeds = _review_selected_works(review_id, payload.seeds, context) if payload.include_map else payload.seeds
+    options: CitationNeighborOptions = {}
+    if payload.include_map:
+        options["include_map"] = True
+    if payload.provider:
+        options["provider"] = payload.provider
     result = await literature_service.discover_citation_neighbors(
         context.vault_path,
-        payload.seeds,
+        seeds,
         direction=payload.direction,
         limit_per_seed=payload.limit_per_seed,
+        **options,
     )
     result["works"] = literature_import_service.mark_resource_membership(result["works"], context)
     activity = await literature_review_service.append_activity(
@@ -632,7 +668,7 @@ async def discover_review_citations(
         {
             "strategy": {
                 "direction": payload.direction,
-                "seed_ids": [seed.get("id") for seed in payload.seeds],
+                "seed_ids": [seed.get("id") for seed in seeds],
             },
             "exact_queries": result["exact_queries"],
             "source_snapshot": [{"id": result["provider"], "kind": "citation_graph"}],
@@ -699,8 +735,27 @@ async def run_ai_operation(
     background_tasks: BackgroundTasks,
     context: WorkspaceContext = Depends(require_role("editor")),
 ) -> LiteratureAiResponse:
+    data = payload.payload
+    if payload.review_id and payload.operation in {"extract", "positions", "synthesize", "snowball"}:
+        review = literature_review_service.get_review(payload.review_id)
+        works = _review_selected_works(
+            payload.review_id, data.get("works"), context, include_full_text=payload.operation != "snowball",
+        )
+        data = {"works": works, "question": review["question"], "criteria": review["criteria"]}
+        if payload.operation == "extract":
+            from backend.domains.literature.evidence import configured_fields
+
+            data["custom_fields"] = configured_fields(review["configuration"])
+    elif isinstance(data.get("works"), list):
+        data = {
+            **data,
+            "works": [
+                {key: value for key, value in work.items() if key not in {"verified_full_text", "full_text"}}
+                for work in data["works"] if isinstance(work, dict)
+            ],
+        }
     result = await asyncio.to_thread(
-        literature_ai_service.run_operation, payload.operation, payload.payload, payload.agent_id
+        literature_ai_service.run_operation, payload.operation, data, payload.agent_id
     )
     if payload.review_id:
         await literature_review_service.append_activity(
@@ -738,3 +793,6 @@ def export_review(
         media_type=media_type,
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+register_research_routes(router)

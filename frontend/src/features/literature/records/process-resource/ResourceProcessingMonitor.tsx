@@ -15,6 +15,8 @@ function ProcessingDetails({ task, onClose }: { readonly task: ResourceProcessin
     useModalKeyboard({ containerRef: modalRef, isOpen: true, onClose, trapFocus: true });
     return <ProcessResourceModalView estimate={controller.estimate} estimateError={controller.estimateError}
         budgetLimit={controller.budgetLimit} onBudgetLimit={controller.setBudgetLimit}
+        extendingBudget={controller.extendingBudget} extendBudgetError={controller.extendBudgetError}
+        onExtendBudget={(additionalUsd) => { void controller.extendBudget(additionalUsd); }}
         batchSize={controller.batchSize} onBatchSize={controller.setBatchSize} canStart={controller.canStart}
         canPublishSaved={controller.canPublishSaved} onPublishSaved={() => { void controller.publishSaved(); }}
         error={task.error} force={controller.force} fresh={controller.fresh} onReprocess={controller.reprocess} job={task.job} modalRef={modalRef}

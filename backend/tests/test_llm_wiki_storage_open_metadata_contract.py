@@ -167,6 +167,26 @@ def test_prepare_keeps_unknown_keys_and_sidecar_cache_detached() -> None:
     assert restored == metadata and restored["llm_wiki_sources"] is not cached["llm_wiki_sources"]
 
 
+
+def test_identical_managed_state_does_not_rewrite_sidecar(monkeypatch: pytest.MonkeyPatch) -> None:
+    metadata: PageMetadata = {"id": "note", "llm_wiki_key": "existing", "note_type": "lectura"}
+    portable = storage.prepare_managed_markdown(metadata)
+    write = storage.safe_write_json
+    writes = []
+
+    def record_write(path: Path, payload: object, **kwargs: object) -> None:
+        writes.append(path)
+        write(path, payload, **kwargs)
+
+    monkeypatch.setattr(storage, "safe_write_json", record_write)
+    assert storage.prepare_managed_markdown(metadata) == portable
+    assert not writes
+    changed = {**metadata, "llm_wiki_key": "updated"}
+    assert storage.prepare_managed_markdown(changed) == portable
+    assert writes == [storage.page_state_path("note")]
+    assert storage.merge_page_metadata(portable) == changed
+
+
 def test_prepare_without_id_returns_detached_unstripped_copy(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

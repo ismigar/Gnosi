@@ -31,6 +31,7 @@ from backend.domains.literature.connectors.public import (
     search_openaire,
     search_pubmed,
 )
+from backend.domains.literature.connectors.research_providers import search_consensus
 from backend.domains.literature.connectors.runtime import current_runtime
 from backend.domains.literature.connectors.transport import ConnectorError
 from backend.domains.literature.connectors.xml import search_arxiv
@@ -50,6 +51,7 @@ SEARCHERS = {
     "pubmed": search_pubmed,
     "openalex": search_openalex,
     "semantic-scholar": search_semantic_scholar,
+    "consensus": search_consensus,
     "springer-nature": search_springer_nature,
     "scopus": search_scopus,
     "web-of-science": search_web_of_science,

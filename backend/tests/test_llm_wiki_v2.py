@@ -1050,16 +1050,20 @@ def test_connection_queue_is_the_canonical_graph_overlay(monkeypatch, tmp_path: 
     assert llm_wiki_suggestions.list_graph_edges() == []
 
 
+@pytest.mark.parametrize("semantic", [False, True])
 @pytest.mark.parametrize("pending", [False, True])
-def test_matching_checkpoint_resumes_writing_without_another_llm_call(monkeypatch, tmp_path: Path, pending):
+def test_matching_checkpoint_resumes_writing_without_another_llm_call(monkeypatch, tmp_path: Path, pending, semantic):
+    from backend.domains.llm_wiki.reading_quality import REVIEW_QUALITY_VERSION
+
     origin = _origin("A grounded idea that was already planned.")
     segment_id = origin["segments"][0]["id"]
     plan = {
         "reviewed": True,
+        "quality_review_version": REVIEW_QUALITY_VERSION,
         "summary": "Stored summary",
         "notes": [{
             "title": "Stored atomic idea",
-            "body_md": "One idea.",
+            "body_md": "One idea. See [[Knowledge]]." if semantic else "One idea.",
             "managed_key": "stable-key",
             "position": 1,
             "origin_id": origin["origin_id"],
@@ -1103,13 +1107,18 @@ def test_matching_checkpoint_resumes_writing_without_another_llm_call(monkeypatc
             "source_url": "",
         },
     )
-    monkeypatch.setattr(llm_wiki, "_load_brain_index", lambda *_args: [])
+    knowledge = [{"id": "specific-knowledge", "title": "Knowledge"}] if semantic else []
+    monkeypatch.setattr(llm_wiki, "_load_brain_index", lambda *_args: knowledge)
+    job_updates = []
+    saved_checkpoints = []
+    monkeypatch.setattr(llm_wiki.llm_wiki_storage, "update_job", lambda _, **fields: job_updates.append(fields))
+    monkeypatch.setattr(llm_wiki.llm_wiki_storage, "save_checkpoint", lambda _, key, state: saved_checkpoints.append((key, state)))
     monkeypatch.setattr(llm_wiki, "_dimension_context", lambda *_args: ({}, []))
     monkeypatch.setattr(
         llm_wiki,
         "_apply_plan",
-        lambda next_plan, *_args, **_kwargs: (
-            applied.append(next_plan)
+        lambda next_plan, *_args, on_progress, **_kwargs: (
+            applied.append(next_plan) or on_progress(88)
             or {"created": [], "created_ids": [], "updated": ["Stored atomic idea"]}
         ),
     )
@@ -1139,15 +1148,22 @@ def test_matching_checkpoint_resumes_writing_without_another_llm_call(monkeypatc
     from types import SimpleNamespace
     from backend.domains.llm_wiki.chunking import reading_chunks
     from backend.domains.llm_wiki.contextual_reading import fingerprint
+    from backend.domains.llm_wiki.reading_identity import job_identity
     from backend.domains.llm_wiki.source_structure import document_key
     from backend.services.llm_wiki_reading_runtime import token_bound
     monkeypatch.setattr("backend.services.llm_wiki_reading_runtime.prepare_reading_runtime",
                         lambda *_: SimpleNamespace(
                             generate=lambda *_a, **_k: pytest.fail("Matching reviewed checkpoint must be reused"),
-                            identity="v2", metadata={}, input_budget=24000))
-    revision = fingerprint(["v2", "Resource", "English", {}, [], [],
-                            reading_chunks([origin], budget=4800, count=token_bound),
+                            identity="v2", metadata={}, input_budget=24000,
+                            snapshot=SimpleNamespace(behavior_resources=semantic)))
+    context = ["v2", "Resource", "English", {}, []]
+    if not semantic:
+        context.append([])
+    revision = fingerprint([*context, reading_chunks([origin], budget=4800, count=token_bound),
                             [document_key(origin)]])
+    reviewer = SimpleNamespace(identity="review-v2", metadata={}, input_budget=24000) if semantic else None
+    if reviewer is not None:
+        revision = job_identity(revision, reviewer.identity)
     report = llm_wiki.process_resource(
         "resource-1",
         "Resource",
@@ -1158,6 +1174,8 @@ def test_matching_checkpoint_resumes_writing_without_another_llm_call(monkeypatc
         source_table_id="sources",
         source_table={"id": "sources", "properties": []},
         source_config={"table_id": "sources"},
+        job_id="write-job",
+        review_runtime=reviewer,
         resume_checkpoint={
             "plan": plan,
             "reading_revision": revision,
@@ -1166,7 +1184,15 @@ def test_matching_checkpoint_resumes_writing_without_another_llm_call(monkeypatc
         },
     )
 
-    assert applied == [plan]
+    assert saved_checkpoints == [("reduced-plan", {"plan": plan, "reading_revision": revision,
+                                                  "origin_hashes": [origin["content_hash"]], "model": "stored-model"})]
+    if semantic:
+        expected = {**plan, "notes": [{**plan["notes"][0], "body_md": "One idea. See [[specific-knowledge|Knowledge]]."}]}
+        assert applied == [expected]
+    else:
+        assert applied == [plan]
+    progress = [fields["progress"] for fields in job_updates if fields.get("phase") == "writing"]
+    assert progress == sorted(progress) and progress[0] == 75 and progress[-2:] == [88, 90]
     assert report["model"] == "stored-model"
     assert report["updated"] == ["Stored atomic idea"]
     assert manifests[0]["managed_keys"] == ["stable-key"]

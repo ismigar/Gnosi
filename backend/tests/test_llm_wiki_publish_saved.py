@@ -226,4 +226,3 @@ def test_restore_knowledge_shifted_reviews_recovers_raw_groups() -> None:
     assert restored is True
     assert state["reviewed_groups"] == {"g1": {"warnings": []}}
     assert state["independent_reviews"] == {"r1": {"answer": {"changes": []}}}
-

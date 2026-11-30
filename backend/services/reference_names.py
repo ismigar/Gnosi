@@ -4,10 +4,15 @@ from __future__ import annotations
 from typing import Any, Mapping
 
 from backend.services.reference_catalog import REFERENCE_CREATOR_ROLES
+from backend.services.reference_field_names import reference_field_name
 
 
 def role_fields(metadata: Mapping[str, Any]) -> dict[str, str]:
     roles = dict(REFERENCE_CREATOR_ROLES)
+    for name in metadata:
+        field = reference_field_name(name) if isinstance(name, str) else None
+        if field and field in REFERENCE_CREATOR_ROLES:
+            roles[name] = REFERENCE_CREATOR_ROLES[field]
     configured = metadata.get("_citation_roles")
     if isinstance(configured, dict):
         roles.update({k: v for k, v in configured.items() if isinstance(k, str) and v in roles.values()})

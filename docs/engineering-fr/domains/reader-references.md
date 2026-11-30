@@ -155,6 +155,18 @@ la création de la couverture, l’enregistrement et l’ouverture au début de 
 erreur si la création échoue. Les imports par identifiant affichent uniquement
 les étapes applicables.
 
+L’import valide les ISBN-10 et ISBN-13 dans le texte des cinq premières pages
+du PDF et utilise la recherche ISBN d’Open Library. En l’absence de DOI,
+d’identifiant arXiv et d’ISBN, les éditions sont recherchées par titre et auteur.
+Le nom du fichier fournit le titre si celui-ci manque dans les métadonnées.
+Lorsqu’un résultat complet confirme une seule édition par son titre et son
+auteur, elle est appliquée automatiquement. En cas de doute, on peut choisir
+une édition ou conserver les données du PDF.
+
+Les données de la source et du modèle alimentent les colonnes existantes. Les
+noms actuels et les alias enregistrés priment sur les équivalences
+bibliographiques sans ambiguïté. Les champs sans colonne de destination sont omis.
+
 ## Métadonnées bibliographiques complètes
 
 Les champs `Autoría`, `Editors`, `Traductors` et les autres rôles CSL des Ressources utilisent l’éditeur de type `autoria`. La configuration `citation_role` et les métadonnées internes `_citation_roles` maintiennent les rôles distincts lorsque les champs sont renommés. L’extension du schéma est additive et idempotente.
