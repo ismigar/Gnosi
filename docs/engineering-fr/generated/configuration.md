@@ -6,7 +6,7 @@ Environment names and source-written defaults discovered through static inspecti
 
 Régénérer avec `python pipeline/skills/technical_documentation/scripts/generate.py`.
 
-Discovered **136 variables** across **273 source references**.
+Discovered **137 variables** across **274 source references**.
 
 | Variable | Environnement d’exécution | Valeur par défaut du code | Consommateurs |
 | --- | --- | --- | --- |
@@ -103,6 +103,7 @@ Discovered **136 variables** across **273 source references**.
 | `GNOSI_WEBSITE_IMPORT_ROOT` | Python | '' | [`backend/domains/sites/pangea_driver.py:26`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/sites/pangea_driver.py#L26) |
 | `GNOSI_WEB_PUBLISH_DRIVER` | Python | '' | [`backend/domains/sites/pangea_driver.py:30`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/sites/pangea_driver.py#L30) |
 | `GNOSI_WHISPER_MODEL` | Python | unset | [`backend/services/transcription.py:77`](https://github.com/ismigar/Gnosi/blob/main/backend/services/transcription.py#L77) |
+| `GOOGLE_BOOKS_API_KEY` | Python | redacted | [`backend/domains/vault/citations/lookup_routes.py:365`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/citations/lookup_routes.py#L365) |
 | `GROQ_API_KEY` | Python | redacted | [`backend/domains/agent/llm.py:157`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/llm.py#L157) |
 | `HOME_HOST_PATH` | Python | unset | [`backend/api/system_routes.py:126`](https://github.com/ismigar/Gnosi/blob/main/backend/api/system_routes.py#L126)<br>[`backend/api/system_routes.py:635`](https://github.com/ismigar/Gnosi/blob/main/backend/api/system_routes.py#L635)<br>[`backend/api/system_routes.py:677`](https://github.com/ismigar/Gnosi/blob/main/backend/api/system_routes.py#L677)<br>[`backend/domains/vault/files/local_service.py:107`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/files/local_service.py#L107)<br>[`backend/domains/vault/files/local_service.py:327`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/files/local_service.py#L327)<br>[`backend/domains/vault/files/thumbnails.py:100`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/files/thumbnails.py#L100)<br>[`backend/domains/vault/registry/runtime.py:456`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/registry/runtime.py#L456)<br>[`backend/platform/files/on_demand.py:133`](https://github.com/ismigar/Gnosi/blob/main/backend/platform/files/on_demand.py#L133)<br>[`backend/services/page_sidecar.py:86`](https://github.com/ismigar/Gnosi/blob/main/backend/services/page_sidecar.py#L86)<br>[`backend/services/vault_file_index.py:209`](https://github.com/ismigar/Gnosi/blob/main/backend/services/vault_file_index.py#L209) |
 | `MYPYPATH` | Python | '', unset | [`scripts/check_backend_types.py:87`](https://github.com/ismigar/Gnosi/blob/main/scripts/check_backend_types.py#L87)<br>[`scripts/check_backend_types.py:131`](https://github.com/ismigar/Gnosi/blob/main/scripts/check_backend_types.py#L131) |
@@ -137,7 +138,7 @@ Discovered **136 variables** across **273 source references**.
 | `THUMB_DAEMON_TIMEOUT` | Python | '45' | [`backend/domains/vault/media/routes.py:295`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/media/routes.py#L295) |
 | `THUMB_DAEMON_URL` | Python | unset | [`backend/config/env_config.py:172`](https://github.com/ismigar/Gnosi/blob/main/backend/config/env_config.py#L172) |
 | `TIKTOKEN_CACHE_DIR` | Python | redacted | [`backend/services/agent_context_budget.py:86`](https://github.com/ismigar/Gnosi/blob/main/backend/services/agent_context_budget.py#L86) |
-| `TRANSLATION_SERVER_URL` | Python | 'http://translation-server:1969' | [`backend/domains/vault/citations/lookup_routes.py:544`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/citations/lookup_routes.py#L544) |
+| `TRANSLATION_SERVER_URL` | Python | 'http://translation-server:1969' | [`backend/domains/vault/citations/lookup_routes.py:559`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/citations/lookup_routes.py#L559) |
 | `TZ` | Python | '' | [`backend/domains/vault/pages/index_service.py:39`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/pages/index_service.py#L39) |
 | `UNSPLASH_ACCESS_KEY` | Python | unset | [`backend/domains/vault/media/routes.py:445`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/media/routes.py#L445) |
 | `UV_CACHE_DIR` | Python | required | [`scripts/ci/python_cache.py:151`](https://github.com/ismigar/Gnosi/blob/main/scripts/ci/python_cache.py#L151) |

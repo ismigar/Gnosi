@@ -138,7 +138,11 @@ prioritat, però es conserva una portada existent de la plantilla. Sense
 coincidència s'utilitza la plantilla predeterminada. Els registres nous no
 hereten els indicadors de plantilla.
 
-La consulta ISBN conserva la portada de l'edició d'Open Library. Les consultes
+La cerca per ISBN consulta Open Library, la Biblioteca Nacional d’Espanya (BNE)
+i Google Books, en aquest ordre. La BNE no requereix cap clau. Per fer servir
+la quota del teu projecte de Google Books, configura la variable opcional del
+servidor `GOOGLE_BOOKS_API_KEY`. Open Library i Google Books poden proporcionar
+la portada de l’edició. Les consultes
 DOI i web utilitzen la imatge declarada per l'editor mitjançant la consulta
 existent d'URL públiques. La portada és opcional i no condiciona les metadades.
 Si el PDF pujat no té portada proposada ni de plantilla, el navegador genera
@@ -155,7 +159,7 @@ quan el registre s’ha obert, o mostra un error si la creació falla. Les
 importacions per identificador mostren només les etapes aplicables.
 
 La importació valida l’ISBN-10 i l’ISBN-13 del text extret de les cinc primeres
-pàgines del PDF i fa servir la consulta ISBN d’Open Library. Si el PDF no aporta
+pàgines del PDF i fa servir la cerca per ISBN descrita més amunt. Si el PDF no aporta
 DOI, identificador arXiv ni ISBN, la cerca d’edicions fa servir el títol i
 l’autoria. Quan les metadades no inclouen cap títol, es fa servir el nom del
 fitxer. Un resultat complet que confirma una única edició pel títol i l’autoria

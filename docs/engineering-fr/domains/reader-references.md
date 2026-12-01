@@ -137,7 +137,11 @@ priorité, mais une couverture existante du modèle est conservée. Sans
 correspondance, le modèle par défaut est utilisé. Les nouveaux enregistrements
 n'héritent pas des indicateurs de modèle.
 
-La recherche ISBN conserve la couverture de l'édition fournie par Open Library.
+La recherche par ISBN interroge Open Library, la Bibliothèque nationale
+d’Espagne (BNE), puis Google Books. La BNE ne requiert aucune clé. Pour utiliser
+le quota de votre projet Google Books, configurez la variable facultative du
+serveur `GOOGLE_BOOKS_API_KEY`. Open Library et Google Books peuvent fournir
+la couverture de l’édition.
 Les recherches DOI et web utilisent l'image déclarée par l'éditeur via la
 consultation existante des URL publiques. La couverture reste facultative et
 ne conditionne pas les métadonnées. Si le PDF importé n'a aucune couverture
@@ -156,7 +160,7 @@ erreur si la création échoue. Les imports par identifiant affichent uniquement
 les étapes applicables.
 
 L’import valide les ISBN-10 et ISBN-13 dans le texte des cinq premières pages
-du PDF et utilise la recherche ISBN d’Open Library. En l’absence de DOI,
+du PDF et utilise la recherche par ISBN décrite ci-dessus. En l’absence de DOI,
 d’identifiant arXiv et d’ISBN, les éditions sont recherchées par titre et auteur.
 Le nom du fichier fournit le titre si celui-ci manque dans les métadonnées.
 Lorsqu’un résultat complet confirme une seule édition par son titre et son

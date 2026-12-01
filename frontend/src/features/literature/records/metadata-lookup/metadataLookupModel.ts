@@ -42,6 +42,8 @@ export interface GroupedMetadataEntries {
 export const SOURCE_LABELS: Readonly<Record<string, string>> = {
     arxiv: 'arXiv (preprint)',
     crossref: 'CrossRef (DOI)',
+    bne: 'Biblioteca Nacional de España (ISBN)',
+    googlebooks: 'Google Books (ISBN)',
     openlibrary: 'Open Library',
     pdf: 'PDF',
     pubmed: 'PubMed (PMID)',

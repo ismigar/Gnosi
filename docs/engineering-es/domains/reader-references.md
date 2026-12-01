@@ -137,7 +137,11 @@ tienen prioridad, pero se conserva una portada existente de la plantilla. Sin
 coincidencia se usa la plantilla predeterminada. Los registros nuevos no
 heredan los indicadores de plantilla.
 
-La consulta ISBN conserva la portada de la edición de Open Library. Las consultas
+La búsqueda por ISBN consulta Open Library, la Biblioteca Nacional de España
+(BNE) y Google Books, en ese orden. La BNE no requiere ninguna clave. Para usar
+la cuota de tu proyecto de Google Books, configura la variable opcional del
+servidor `GOOGLE_BOOKS_API_KEY`. Open Library y Google Books pueden proporcionar
+la portada de la edición. Las consultas
 DOI y web usan la imagen declarada por el editor mediante la consulta existente
 de URL públicas. La portada es opcional y no condiciona los metadatos. Si el PDF
 subido no tiene portada propuesta ni de plantilla, el navegador genera un JPEG
@@ -154,7 +158,7 @@ el guardado y la apertura al empezar cada etapa. El mismo aviso confirma el
 Las importaciones por identificador muestran solo las etapas aplicables.
 
 La importación valida el ISBN-10 y el ISBN-13 del texto de las cinco primeras
-páginas del PDF y usa la consulta por ISBN de Open Library. Si el PDF carece de
+páginas del PDF y usa la búsqueda por ISBN descrita arriba. Si el PDF carece de
 DOI, identificador de arXiv e ISBN, busca ediciones por título y autoría. Si las
 propiedades del PDF carecen de título, se usa el nombre del archivo. Cuando los
 resultados completos confirman una única edición por título y autoría, se aplica
