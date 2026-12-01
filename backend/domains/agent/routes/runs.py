@@ -17,9 +17,11 @@ router = APIRouter(prefix="/api/agent/runs", tags=["Agent runs"], dependencies=[
 ])
 
 from backend.domains.agent.routes.task_evaluations import router as task_evaluation_router
+from backend.domains.agent.routes.skill_audits import router as skill_audits_router
 from backend.domains.agent.routes.watchdog import router as watchdog_router
 from backend.domains.agent.routes.workflow_chains import router as workflow_chains_router
 router.include_router(task_evaluation_router)
+router.include_router(skill_audits_router)
 router.include_router(watchdog_router)
 router.include_router(workflow_chains_router)
 
