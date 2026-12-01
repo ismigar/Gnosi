@@ -153,7 +153,7 @@ opened, or an error if creation fails. Identifier imports use the applicable
 stages without showing file or cover progress.
 
 PDF imports validate ISBN-10 and ISBN-13 from the first five pages of extracted
-text and use the existing Open Library ISBN lookup. When no DOI, arXiv ID or
+text and use the shared ISBN lookup described above. When no DOI, arXiv ID or
 ISBN is detected, the importer searches Open Library editions using the PDF title
 and author. The filename supplies the title when PDF metadata lacks one. A single
 edition is applied automatically when a complete result confirms both title and
