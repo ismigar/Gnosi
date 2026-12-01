@@ -54,6 +54,19 @@ and `allow_delivery:true` in private configuration. SMTP takes `host`, `port`,
 `security:none` exists solely with `allow_insecure_loopback:true` and a literal
 loopback host, for disposable fake SMTP tests. SMTP never falls back automatically to `mail()`; host mail is a separate, explicitly selected transport.
 
+For a site that needs Turnstile, install PHP cURL and provision a widget with
+the site's public hostname. Write a private `contact-turnstile.json` next to
+that destination's SQLite database, with file mode `0600`, containing
+`{"site_key":"…","secret_key":"…"}`. This file persists across site publications
+and service settings updates. The same object can be supplied as
+`contact_turnstile` in private service configuration for disposable instances.
+Deploy the updated service and renderer together before enabling the widget.
+The contact service verifies the token, public hostname and `contact` action
+before saving a message or queuing mail. A provider outage prevents submission
+and shows the retry message. Remove the private file to disable the widget.
+Use separate keys for staging and production. Disable the widget before
+rolling back to a public release that predates Turnstile.
+
 ## Public contracts
 
 Contact POST (`api/contact.php`), JSON or form encoded:
