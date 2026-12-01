@@ -4768,6 +4768,8 @@
   "metadata_lookup": {
     "choose_edition": "Choose the edition of your PDF",
     "use_pdf_details": "Use the PDF details",
+    "isbn_no_match": "None of the catalogs searched has a record for this ISBN.",
+    "isbn_lookup_unavailable": "No record was found and at least one catalog did not respond successfully. Try again later.",
     "creating_resource": "Preparing the resource…",
     "saving_file": "Saving the PDF…",
     "creating_cover": "Creating the cover…",

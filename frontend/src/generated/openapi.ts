@@ -8961,7 +8961,7 @@ export interface paths {
          *
          *     Response:
          *       {
-         *         "source": "crossref" | "arxiv" | "pubmed" | "openlibrary" | "url" | null,
+         *         "source": "crossref" | "arxiv" | "pubmed" | "openlibrary" | "bne" | "googlebooks" | "url" | null,
          *         "identifier": str | null,
          *         "suggested": { "Title": ..., "Authors": ..., "Any": ..., "Citation Key": ... },
          *         "error": null | str
@@ -22093,7 +22093,7 @@ export interface components {
             /** Identifier */
             identifier: string | null;
             /** Source */
-            source: ("crossref" | "arxiv" | "pubmed" | "openlibrary" | "url") | null;
+            source: ("crossref" | "arxiv" | "pubmed" | "openlibrary" | "bne" | "googlebooks" | "url") | null;
             /** Suggested */
             suggested: {
                 [key: string]: unknown;
@@ -24153,7 +24153,7 @@ export interface components {
                 [key: string]: string;
             };
             /** Source */
-            source: ("crossref" | "arxiv" | "pubmed" | "openlibrary" | "url") | "pdf" | null;
+            source: ("crossref" | "arxiv" | "pubmed" | "openlibrary" | "bne" | "googlebooks" | "url") | "pdf" | null;
             /** Suggested */
             suggested: {
                 [key: string]: unknown;

@@ -69,6 +69,8 @@ function isPdfRecognitionResponse(
       source === 'arxiv' ||
       source === 'pubmed' ||
       source === 'openlibrary' ||
+      source === 'bne' ||
+      source === 'googlebooks' ||
       source === 'url' ||
       source === 'pdf')
   );

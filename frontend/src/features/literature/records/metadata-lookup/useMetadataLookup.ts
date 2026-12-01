@@ -18,6 +18,7 @@ import {
     type MetadataLookupInput,
     type PdfEditionCandidate,
 } from '../../../../shared/api/resource-lookup';
+import { localizeIsbnLookupError } from '../../isbnLookupError';
 import { validateIdentifier } from '../identifierValidators';
 import {
     groupMetadataEntries,
@@ -124,7 +125,9 @@ export function useMetadataLookup({
     }, []);
 
     const populate = useCallback((raw: RawLookupResult): void => {
-        const normalized = normalizeLookupResult(raw);
+        const lookup = normalizeLookupResult(raw);
+        const error = lookup.error === null ? null : localizeIsbnLookupError(lookup.error, t);
+        const normalized = { ...lookup, error };
         if (normalized.candidates?.length) {
             setResult(normalized);
             return;

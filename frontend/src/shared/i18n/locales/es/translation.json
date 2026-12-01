@@ -4745,6 +4745,8 @@
   "metadata_lookup": {
     "choose_edition": "Elige la edición del PDF",
     "use_pdf_details": "Usar los datos del PDF",
+    "isbn_no_match": "Ninguno de los catálogos consultados tiene una ficha para este ISBN.",
+    "isbn_lookup_unavailable": "No se ha encontrado ninguna ficha y algún catálogo no ha respondido correctamente. Vuelve a intentarlo más tarde.",
     "creating_resource": "Preparando el recurso…",
     "saving_file": "Guardando el PDF…",
     "creating_cover": "Creando la portada…",

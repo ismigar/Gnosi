@@ -133,7 +133,10 @@ matching template supplies content and defaults; imported metadata takes
 precedence, while an existing template cover is preserved. An unmatched type
 uses the table default template. New records never inherit template flags.
 
-ISBN lookups retain the edition cover supplied by Open Library. DOI and other
+ISBN lookups try Open Library, the Biblioteca Nacional de España (BNE), then
+Google Books. BNE requires no key. For Google Books, set the optional backend
+process variable `GOOGLE_BOOKS_API_KEY` to use your own project quota. Open
+Library and Google Books can supply edition covers. DOI and other
 web lookups use the publisher's declared image through the existing public-URL
 fetch boundary. Covers are optional: missing images never discard reference
 metadata. If an uploaded PDF has no proposed or template cover, the browser
