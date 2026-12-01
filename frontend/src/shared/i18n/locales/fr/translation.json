@@ -4356,6 +4356,8 @@
   "metadata_lookup": {
     "choose_edition": "Choisissez l’édition du PDF",
     "use_pdf_details": "Utiliser les données du PDF",
+    "isbn_no_match": "Aucun des catalogues consultés ne contient de notice pour cet ISBN.",
+    "isbn_lookup_unavailable": "Aucune notice n’a été trouvée et au moins un catalogue n’a pas répondu correctement. Réessayez plus tard.",
     "creating_resource": "Préparation de la ressource…",
     "saving_file": "Enregistrement du PDF…",
     "creating_cover": "Création de la couverture…",
