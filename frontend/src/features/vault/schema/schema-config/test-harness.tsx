@@ -68,7 +68,7 @@ export function setupModal() {
         vi.unstubAllGlobals();
         expect(consoleErrors).not.toHaveBeenCalled();
     });
-    return { render, rerender, unmount };
+    return { render, rerender, unmount, clearCapturedConsoleErrors: () => consoleErrors.mockClear() };
 }
 
 export function button(text: string): HTMLButtonElement {
