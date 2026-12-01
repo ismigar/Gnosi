@@ -4,18 +4,31 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Literal, TypedDict, cast
+from urllib.parse import urlencode
+from xml.etree.ElementTree import Element, ParseError
+
+from defusedxml import ElementTree
+from defusedxml.common import DefusedXmlException
 
 from backend.domains.vault.citations.cover_metadata import (
     add_page_cover,
     html_cover,
+    image_url,
     openlibrary_cover,
 )
 
+from backend.domains.vault.citations.normalizers.names import (
+    pubmed_name_to_creator,
+    split_full_name,
+)
+from backend.services.zotero_to_recursos_mapper import zotero_item_to_recursos
+
 Metadata = dict[str, object]
-LookupSource = Literal["crossref", "arxiv", "pubmed", "openlibrary", "url"]
+LookupSource = Literal["crossref", "arxiv", "pubmed", "openlibrary", "bne", "googlebooks", "url"]
 
 
 class LookupResponse(TypedDict):
@@ -37,6 +50,7 @@ class MetadataLookupDependencies:
     normalize_isbn: Callable[[str], str | None]
     http_get: Callable[[str], str | None]
     http_get_public: Callable[[str], str | None]
+    google_books_get: Callable[[str], str | None]
     crossref_to_metadata: Callable[[Metadata], Metadata]
     arxiv_to_metadata: Callable[[str], Metadata]
     pubmed_to_metadata: Callable[[Metadata], Metadata]
@@ -152,7 +166,9 @@ async def _lookup_openlibrary(
         f"https://openlibrary.org/api/books?bibkeys=ISBN:{isbn}&format=json&jscmd=data",
     )
     parsed = _json_object(body) if body else None
-    book = parsed.get(f"ISBN:{isbn}") if parsed else None
+    if parsed is None:
+        return _failure("openlibrary", isbn, "isbn_lookup_unavailable")
+    book = parsed.get(f"ISBN:{isbn}")
     if isinstance(book, dict) and book:
         suggested = _suggested(dependencies.openlibrary_to_metadata(cast(Metadata, book)), dependencies)
         cover = openlibrary_cover(book)
@@ -164,7 +180,122 @@ async def _lookup_openlibrary(
             "suggested": suggested,
             "error": None,
         }
-    return _failure("openlibrary", isbn, "Open Library has no data for this ISBN")
+    return _failure("openlibrary", isbn, "isbn_no_match")
+
+
+_MARC = {"marc": "http://www.loc.gov/MARC21/slim"}
+_SRU = {"sru": "http://www.loc.gov/zing/srw/"}
+
+
+def _marc_values(record: Element, field: str, subfield: str) -> list[str]:
+    path = f'marc:datafield[@tag="{field}"]/marc:subfield[@code="{subfield}"]'
+    return [node.text.strip() for node in record.findall(path, _MARC) if node.text]
+
+
+def _bne_book(record: Element, isbn: str) -> Metadata | None:
+    if not any(
+        re.sub(r"[-\s]", "", value).upper() == isbn
+        for value in _marc_values(record, "020", "a")
+    ):
+        return None
+    titles = _marc_values(record, "245", "a")
+    if not titles:
+        return None
+    title = titles[0].rstrip(" /:")
+    subtitles = _marc_values(record, "245", "b")
+    if not title:
+        return None
+    if subtitles:
+        title = f"{title}: {subtitles[0].rstrip(' /')}"
+    return {
+        "itemType": "book",
+        "title": title,
+        "creators": [
+            creator for name in _marc_values(record, "100", "a")
+            if (creator := pubmed_name_to_creator(name.rstrip(",")))
+        ],
+        "publisher": next(iter(_marc_values(record, "264", "b") or _marc_values(record, "260", "b")), None),
+        "date": next(iter(_marc_values(record, "264", "c") or _marc_values(record, "260", "c")), None),
+        "ISBN": isbn,
+    }
+
+
+async def _lookup_bne(isbn: str, dependencies: MetadataLookupDependencies) -> LookupResponse:
+    query = urlencode({
+        "version": "1.2",
+        "operation": "searchRetrieve",
+        "query": f'alma.isbn="{isbn}"',
+        "recordSchema": "marcxml",
+        "maximumRecords": 10,
+    })
+    body = await asyncio.to_thread(
+        dependencies.http_get, f"https://catalogo.bne.es/view/sru/34BNE_INST?{query}",
+    )
+    if not body:
+        return _failure("bne", isbn, "isbn_lookup_unavailable")
+    try:
+        root = ElementTree.fromstring(body)
+    except (ParseError, DefusedXmlException):
+        return _failure("bne", isbn, "isbn_lookup_unavailable")
+    if root.find("sru:numberOfRecords", _SRU) is None or root.find("sru:diagnostics", _SRU) is not None:
+        return _failure("bne", isbn, "isbn_lookup_unavailable")
+    for record in root.findall(".//marc:record", _MARC):
+        book = _bne_book(record, isbn)
+        if book:
+            suggested = _suggested(zotero_item_to_recursos(book), dependencies)
+            return {"source": "bne", "identifier": isbn, "suggested": suggested, "error": None}
+    return _failure("bne", isbn, "isbn_no_match")
+
+
+async def _lookup_google_books(
+    isbn: str,
+    dependencies: MetadataLookupDependencies,
+) -> LookupResponse:
+    query = urlencode({"q": f"isbn:{isbn}"})
+    body = await asyncio.to_thread(
+        dependencies.google_books_get,
+        f"https://www.googleapis.com/books/v1/volumes?{query}",
+    )
+    parsed = _json_object(body) if body else None
+    if parsed is None or "error" in parsed or not isinstance(parsed.get("totalItems"), int):
+        return _failure("googlebooks", isbn, "isbn_lookup_unavailable")
+    volumes = parsed.get("items")
+    for volume in volumes if isinstance(volumes, list) else []:
+        info = volume.get("volumeInfo") if isinstance(volume, dict) else None
+        if not isinstance(info, dict):
+            continue
+        identifiers = info.get("industryIdentifiers")
+        if not isinstance(identifiers, list) or not any(
+            isinstance(entry, dict)
+            and entry.get("type") == f"ISBN_{len(isbn)}"
+            and entry.get("identifier") == isbn
+            for entry in identifiers
+        ):
+            continue
+        title = info.get("title")
+        if not isinstance(title, str) or not title.strip():
+            continue
+        authors = info.get("authors")
+        creators = [
+            creator for author in (authors if isinstance(authors, list) else [])
+            if isinstance(author, str) and (creator := split_full_name(author))
+        ]
+        item = {
+            "itemType": "book",
+            "title": title,
+            "creators": creators,
+            "publisher": info.get("publisher"),
+            "date": info.get("publishedDate"),
+            "numPages": info.get("pageCount"),
+            "language": info.get("language"),
+            "ISBN": isbn,
+        }
+        suggested = _suggested(zotero_item_to_recursos(item), dependencies)
+        images = info.get("imageLinks")
+        if isinstance(images, dict) and (cover := image_url(images.get("thumbnail"))):
+            suggested["cover"] = cover
+        return {"source": "googlebooks", "identifier": isbn, "suggested": suggested, "error": None}
+    return _failure("googlebooks", isbn, "isbn_no_match")
 
 
 async def _lookup_url(
@@ -207,7 +338,18 @@ async def resolve_metadata(
     if pmid:
         return await _lookup_pubmed(pmid, dependencies)
     if isbn:
-        return await _lookup_openlibrary(isbn, dependencies)
+        unavailable = False
+        for lookup in (_lookup_openlibrary, _lookup_bne, _lookup_google_books):
+            result = await lookup(isbn, dependencies)
+            if result["error"] is None:
+                return result
+            unavailable |= result["error"] == "isbn_lookup_unavailable"
+        return {
+            "source": None,
+            "identifier": isbn,
+            "suggested": {},
+            "error": "isbn_lookup_unavailable" if unavailable else "isbn_no_match",
+        }
     if url.startswith(("http://", "https://")):
         return await _lookup_url(url, dependencies)
     return {
