@@ -3,9 +3,11 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { GnosiApiError } from '../../shared/api/errors';
 import { toast } from '../../shared/notifications/toast';
 import {
     cancelLiteratureSearch,
+    captureLiteratureWork,
     createLiteratureReview,
     createLiteratureSearch,
     fetchLiteratureReviews,
@@ -198,6 +200,21 @@ async function submit(form: HTMLFormElement): Promise<void> {
 }
 
 describe('LiteraturePage', () => {
+    it('localizes a catalog failure during manual ISBN capture', async () => {
+        vi.mocked(captureLiteratureWork).mockRejectedValueOnce(new GnosiApiError(
+            new Response(null, { status: 404 }), { detail: 'isbn_lookup_unavailable' },
+        ));
+        await renderPage();
+        const page = requiredContainer();
+        const field = requiredInput(page, 'input[aria-label="literature.manual.value"]');
+        await typeInto(field, '9788408301073');
+        const form = field.closest('form');
+        if (!form) throw new Error('Missing manual capture form');
+        await submit(form);
+        expect(captureLiteratureWork).toHaveBeenCalledWith('9788408301073', 'auto');
+        expect(page.textContent).toContain('metadata_lookup.isbn_lookup_unavailable');
+    });
+
     it('shows deduplicated source provenance and a non-persistent preview', async () => {
         await renderPage();
         const page = requiredContainer();

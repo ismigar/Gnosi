@@ -133,7 +133,10 @@ matching template supplies content and defaults; imported metadata takes
 precedence, while an existing template cover is preserved. An unmatched type
 uses the table default template. New records never inherit template flags.
 
-ISBN lookups retain the edition cover supplied by Open Library. DOI and other
+ISBN lookups try Open Library, the Biblioteca Nacional de España (BNE), then
+Google Books. BNE requires no key. For Google Books, set the optional backend
+process variable `GOOGLE_BOOKS_API_KEY` to use your own project quota. Open
+Library and Google Books can supply edition covers. DOI and other
 web lookups use the publisher's declared image through the existing public-URL
 fetch boundary. Covers are optional: missing images never discard reference
 metadata. If an uploaded PDF has no proposed or template cover, the browser
@@ -150,7 +153,7 @@ opened, or an error if creation fails. Identifier imports use the applicable
 stages without showing file or cover progress.
 
 PDF imports validate ISBN-10 and ISBN-13 from the first five pages of extracted
-text and use the existing Open Library ISBN lookup. When no DOI, arXiv ID or
+text and use the shared ISBN lookup described above. When no DOI, arXiv ID or
 ISBN is detected, the importer searches Open Library editions using the PDF title
 and author. The filename supplies the title when PDF metadata lacks one. A single
 edition is applied automatically when a complete result confirms both title and

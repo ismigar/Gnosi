@@ -6,6 +6,8 @@ import asyncio
 import json
 from pathlib import Path
 
+import pytest
+
 from backend.domains.vault.citations import metadata_lookup, reference_configuration
 
 
@@ -30,6 +32,7 @@ def _dependencies(
         normalize_isbn=lambda raw: raw.removeprefix("isbn:") if raw.startswith("isbn:") else None,
         http_get=http_get,
         http_get_public=http_get_public,
+        google_books_get=http_get,
         crossref_to_metadata=lambda work: {"Title": work["title"]},
         arxiv_to_metadata=lambda body: {"Title": body},
         pubmed_to_metadata=lambda document: {"Title": document["title"]},
@@ -154,3 +157,78 @@ def test_url_cover_reuses_downloaded_html() -> None:
     result = asyncio.run(metadata_lookup.resolve_metadata({"url": url}, dependencies))
     assert result["suggested"]["cover"] == "https://example.org/report.png"
     assert calls == [f"public:{url}"]
+
+
+@pytest.mark.parametrize("publication_field", ["264", "260"])
+def test_isbn_lookup_falls_back_to_bne_without_calling_google_books(publication_field: str) -> None:
+    isbn = "9788408301073"
+    open_library = f"https://openlibrary.org/api/books?bibkeys=ISBN:{isbn}&format=json&jscmd=data"
+    bne = (
+        "https://catalogo.bne.es/view/sru/34BNE_INST?version=1.2&operation=searchRetrieve"
+        f"&query=alma.isbn%3D%22{isbn}%22&recordSchema=marcxml&maximumRecords=10"
+    )
+    marc = f"""
+    <searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/">
+      <numberOfRecords>1</numberOfRecords>
+      <records><record><recordData><record xmlns="http://www.loc.gov/MARC21/slim">
+        <datafield tag="020"><subfield code="a">978-84-08-30107-3</subfield></datafield>
+        <datafield tag="100"><subfield code="a">López, Encarnación</subfield></datafield>
+        <datafield tag="245"><subfield code="a">Adiós a la ansiedad</subfield></datafield>
+        <datafield tag="{publication_field}"><subfield code="b">Zenith</subfield><subfield code="c">2025</subfield></datafield>
+      </record></recordData></record></records>
+    </searchRetrieveResponse>
+    """
+    calls: list[str] = []
+    dependencies = _dependencies({open_library: "{}", bne: marc}, calls)
+
+    result = asyncio.run(metadata_lookup.resolve_metadata({"isbn": f"isbn:{isbn}"}, dependencies))
+
+    assert result["source"] == "bne"
+    assert result["error"] is None
+    assert result["suggested"]["Title"] == "Adiós a la ansiedad"
+    assert result["suggested"]["Authors"] == "López, Encarnación"
+    assert result["suggested"]["ISBN"] == isbn
+    assert result["suggested"]["Editorial"] == "Zenith"
+    assert result["suggested"]["Any"] == 2025
+    assert calls == [open_library, bne]
+
+
+def test_google_books_requires_exact_edition_and_distinguishes_unavailable_catalog() -> None:
+    from urllib.parse import urlencode
+
+    isbn = "9788408301073"
+    open_library = f"https://openlibrary.org/api/books?bibkeys=ISBN:{isbn}&format=json&jscmd=data"
+    bne_query = urlencode({
+        "version": "1.2", "operation": "searchRetrieve", "query": f'alma.isbn="{isbn}"',
+        "recordSchema": "marcxml", "maximumRecords": 10,
+    })
+    bne = f"https://catalogo.bne.es/view/sru/34BNE_INST?{bne_query}"
+    google = f"https://www.googleapis.com/books/v1/volumes?q=isbn%3A{isbn}"
+    empty_sru = (
+        '<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/">'
+        '<numberOfRecords>0</numberOfRecords></searchRetrieveResponse>'
+    )
+    wrong = {"volumeInfo": {"title": "Ebook", "industryIdentifiers": [
+        {"type": "ISBN_13", "identifier": "9788408304722"},
+    ]}}
+    exact = {"volumeInfo": {"title": "Print edition", "industryIdentifiers": [
+        {"type": "ISBN_13", "identifier": isbn},
+    ]}}
+    responses = {open_library: "{}", bne: empty_sru, google: json.dumps({"totalItems": 2, "items": [wrong, exact]})}
+    calls: list[str] = []
+    dependencies = _dependencies(responses, calls)
+    payload = {"isbn": f"isbn:{isbn}"}
+
+    result = asyncio.run(metadata_lookup.resolve_metadata(payload, dependencies))
+    assert result["source"] == "googlebooks"
+    assert result["suggested"]["Title"] == "Print edition"
+    assert calls == [open_library, bne, google]
+
+    responses[google] = json.dumps({"totalItems": 1, "items": [wrong]})
+    assert asyncio.run(metadata_lookup.resolve_metadata(payload, dependencies))["error"] == "isbn_no_match"
+
+    responses[bne] = '<!DOCTYPE xml [<!ENTITY bad "unsafe">]><xml>&bad;</xml>'
+    assert (
+        asyncio.run(metadata_lookup.resolve_metadata(payload, dependencies))["error"]
+        == "isbn_lookup_unavailable"
+    )

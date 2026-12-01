@@ -25314,6 +25314,8 @@
                   "arxiv",
                   "pubmed",
                   "openlibrary",
+                  "bne",
+                  "googlebooks",
                   "url"
                 ],
                 "type": "string"
@@ -30996,6 +30998,8 @@
                   "arxiv",
                   "pubmed",
                   "openlibrary",
+                  "bne",
+                  "googlebooks",
                   "url"
                 ],
                 "type": "string"
@@ -108978,7 +108982,7 @@
     },
     "/api/vault/lookup-metadata": {
       "post": {
-        "description": "Resolves external metadata for a given identifier.\n\nBody (accepts all and picks the best; priority DOI > arXiv > PMID > ISBN > URL):\n  { doi?: str, isbn?: str, arxiv?: str, pmid?: str, url?: str }\n\nResponse:\n  {\n    \"source\": \"crossref\" | \"arxiv\" | \"pubmed\" | \"openlibrary\" | \"url\" | null,\n    \"identifier\": str | null,\n    \"suggested\": { \"Title\": ..., \"Authors\": ..., \"Any\": ..., \"Citation Key\": ... },\n    \"error\": null | str\n  }\n\nThe `suggested` includes a `Citation Key` generated automatically (unique in\nthe vault) so the reference is citable from the very first moment. It never\nmodifies the Vault: it only suggests; the frontend accepts fields individually.",
+        "description": "Resolves external metadata for a given identifier.\n\nBody (accepts all and picks the best; priority DOI > arXiv > PMID > ISBN > URL):\n  { doi?: str, isbn?: str, arxiv?: str, pmid?: str, url?: str }\n\nResponse:\n  {\n    \"source\": \"crossref\" | \"arxiv\" | \"pubmed\" | \"openlibrary\" | \"bne\" | \"googlebooks\" | \"url\" | null,\n    \"identifier\": str | null,\n    \"suggested\": { \"Title\": ..., \"Authors\": ..., \"Any\": ..., \"Citation Key\": ... },\n    \"error\": null | str\n  }\n\nThe `suggested` includes a `Citation Key` generated automatically (unique in\nthe vault) so the reference is citable from the very first moment. It never\nmodifies the Vault: it only suggests; the frontend accepts fields individually.",
         "operationId": "lookup_metadata_api_vault_lookup_metadata_post",
         "parameters": [
           {

@@ -4799,6 +4799,8 @@
   "metadata_lookup": {
     "choose_edition": "Tria l’edició del PDF",
     "use_pdf_details": "Fes servir les dades del PDF",
+    "isbn_no_match": "Cap dels catàlegs consultats té una fitxa per a aquest ISBN.",
+    "isbn_lookup_unavailable": "No s’ha trobat cap fitxa i algun dels catàlegs no ha respost correctament. Torna-ho a provar més tard.",
     "creating_resource": "Preparant el recurs…",
     "saving_file": "Desant el PDF…",
     "creating_cover": "Creant la portada…",

@@ -8,6 +8,7 @@ from collections.abc import Iterable, Mapping
 from logging import getLogger as get_logger
 from typing import Literal, TypeAlias
 
+import httpx
 from fastapi import Body, Depends, File, UploadFile
 from pydantic import BaseModel
 
@@ -52,6 +53,8 @@ MetadataLookupSource: TypeAlias = Literal[
     "arxiv",
     "pubmed",
     "openlibrary",
+    "bne",
+    "googlebooks",
     "url",
 ]
 
@@ -328,7 +331,7 @@ async def lookup_metadata(
 
     Response:
       {
-        "source": "crossref" | "arxiv" | "pubmed" | "openlibrary" | "url" | null,
+        "source": "crossref" | "arxiv" | "pubmed" | "openlibrary" | "bne" | "googlebooks" | "url" | null,
         "identifier": str | null,
         "suggested": { "Title": ..., "Authors": ..., "Any": ..., "Citation Key": ... },
         "error": null | str
@@ -343,9 +346,10 @@ async def lookup_metadata(
         normalize_doi=lambda raw: _vault._normalize_doi(raw),
         normalize_arxiv=lambda raw: _vault._normalize_arxiv(raw),
         normalize_pmid=lambda raw: _normalize_pmid(raw),
-        normalize_isbn=lambda raw: _vault._normalize_isbn(raw),
+        normalize_isbn=lambda raw: _vault._normalize_isbn(raw.upper()),
         http_get=lambda url: _vault._http_get(url),
         http_get_public=lambda url: _vault._http_get_public(url),
+        google_books_get=_google_books_get,
         crossref_to_metadata=lambda work: _vault._crossref_to_recursos(work),
         arxiv_to_metadata=lambda body: _vault._arxiv_to_recursos(body),
         pubmed_to_metadata=lambda document: _pubmed_to_recursos(document),
@@ -355,6 +359,17 @@ async def lookup_metadata(
         normalize_item_type=lambda metadata: _vault._normalize_suggested_item_type(metadata),
     )
     return await metadata_lookup.resolve_metadata(request_payload(payload), dependencies)
+
+
+def _google_books_get(url: str) -> str | None:
+    key = os.getenv("GOOGLE_BOOKS_API_KEY", "").strip()
+    headers = {"x-goog-api-key": key} if key else {}
+    try:
+        response = httpx.get(url, headers=headers, timeout=8.0, follow_redirects=False)
+        response.raise_for_status()
+    except httpx.HTTPError:
+        return None
+    return response.text
 
 
 generate_citation_key_endpoint = citation_keys_api.register_route(

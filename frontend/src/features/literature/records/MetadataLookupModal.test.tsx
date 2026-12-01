@@ -137,6 +137,27 @@ describe('MetadataLookupModal', () => {
         });
     });
 
+    it.each(['enrich', 'create'] as const)('translates ISBN lookup errors in %s mode', async (mode) => {
+        lookupMetadata.mockResolvedValue({
+            source: null,
+            identifier: '9788408301073',
+            error: 'isbn_lookup_unavailable',
+            suggested: {},
+        });
+        const onCreate = vi.fn();
+        const container = await render(<MetadataLookupModal isOpen mode={mode}
+            currentMetadata={{ ISBN: '9788408301073' }} onCreate={onCreate} />);
+        await act(async () => {
+            buttonByText(container, 'Search').click();
+            await Promise.resolve();
+        });
+        expect(toast.error).toHaveBeenCalledWith('metadata_lookup.isbn_lookup_unavailable');
+        expect(onCreate).not.toHaveBeenCalled();
+        if (mode === 'enrich') {
+            expect(document.body.textContent).toContain('metadata_lookup.isbn_lookup_unavailable');
+        }
+    });
+
     it('uses URL translation and creates directly in create mode', async () => {
         translateUrl.mockResolvedValue({
             count: 1,
