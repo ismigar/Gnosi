@@ -42,7 +42,22 @@ function site_public_contact_link(string $url, string $base): string {
     $prefix = rtrim((string)(parse_url($base, PHP_URL_PATH) ?? ''), '/');
     return $prefix && $url !== $prefix && !str_starts_with($url, $prefix.'/') ? $prefix.$url : $url;
 }
-function site_public_contact_retry(SiteService $service, string $language, array $request, string $message, string $base = ''): never {
+function site_public_turnstile_message(string $language, int $status): string {
+    if ($status === 503) return site_public_labels($language)['unavailable'];
+    if ($status === 429) return match ($language) {
+        'ca' => 'Hi ha hagut massa intents. Espera una estona i torna-ho a provar.',
+        'es' => 'Ha habido demasiados intentos. Espera un rato y vuelve a intentarlo.',
+        'fr' => 'Trop de tentatives. Patientez, puis réessayez.',
+        default => 'Too many attempts. Wait a while and try again.',
+    };
+    return match ($language) {
+        'ca' => 'Completa la verificació antispam i torna a enviar el missatge.',
+        'es' => 'Completa la verificación antispam y vuelve a enviar el mensaje.',
+        'fr' => 'Terminez la vérification antispam et renvoyez le message.',
+        default => 'Complete the spam check and send your message again.',
+    };
+}
+function site_public_contact_retry(SiteService $service, string $language, array $request, string $message, string $base = '', array $config = []): never {
     $formId = $request['form_id'] ?? '';
     $form = is_string($formId) ? $service->publicForm($formId) : null;
     if (!$form) site_public_page($language, '<p>'.site_public_escape($message).'</p>');
@@ -83,6 +98,16 @@ function site_public_contact_retry(SiteService $service, string $language, array
     if ($privacyUrl !== '') $html .= '<a href="'.site_public_escape($privacyUrl).'">'.site_public_escape($override($form['privacy_link_label'] ?? [], $text['privacy'])).'</a>';
     if ($form['require_privacy'] ?? false) $html .= '<p><label><input type="checkbox" name="privacy" value="1" required'.(!empty($request['privacy']) ? ' checked' : '').'> '.site_public_escape($override($form['privacy_label'] ?? [], $text['privacy'])).'</label></p>';
     if (!empty($form['newsletter_list'])) $html .= '<p><label><input type="checkbox" name="newsletter_opt_in" value="1"'.(!empty($request['newsletter_opt_in']) ? ' checked' : '').'> '.site_public_escape($override($form['newsletter_label'] ?? [], $text['newsletter'])).'</label></p>';
+    try {
+        $siteKey = site_turnstile_settings($config)['site_key'] ?? null;
+    } catch (SiteTurnstileUnavailable $error) {
+        $siteKey = null;
+    }
+    if ($siteKey !== null) {
+        header("Content-Security-Policy: default-src 'none'; script-src https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; form-action 'self'; base-uri 'none'; frame-ancestors 'self'");
+        $html .= '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>'
+            .'<div class="cf-turnstile" data-sitekey="'.site_public_escape($siteKey).'" data-action="contact"></div>';
+    }
     $html .= '<button type="submit">'.site_public_escape($override($form['submit_label'] ?? [], $text['send'])).'</button></form>';
     site_public_page($language, $html);
 }

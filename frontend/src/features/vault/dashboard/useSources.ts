@@ -5,16 +5,19 @@ import { createVaultPage } from '../../../shared/api/vaults';
 import { fetchVaultPage, fetchVaultPagesByTable } from '../../../shared/api/vaults';
 import { uploadVaultInsertFile } from '../../../shared/api/vault-content';
 import { uploadVaultCover } from '../../../shared/api/vault-icons';
+import { referenceFieldValue } from '../../../shared/citations/referenceFieldNames';
 import { interpolateNamePattern } from '../../../shared/resources/fileResource';
-import { getFieldConfig } from '../../../shared/records/model/schemaUtils';
+import { getFieldConfig, getFieldType, getSchemaFieldNames } from '../../../shared/records/model/schemaUtils';
 import { toast } from '../../../shared/notifications/toast';
 import { selectResourceTemplate } from '../../literature/records/resourceTemplateSelection';
+import { canonicalColumn, sourceTableFields, tableFields } from './sourceResourceMetadata';
 import type { Metadata } from './types';
 import type { DashboardState } from './useDashboardState';
 import type { useDataLoading } from './useDataLoading';
 import type { usePageLoading } from './usePageLoading';
 import type { useRecordCatalog } from './useRecordCatalog';
 type Context = Pick<DashboardState, 't'> & Pick<ReturnType<typeof useDataLoading>, 'fetchPages'> & Pick<ReturnType<typeof usePageLoading>, 'loadPage'> & Pick<ReturnType<typeof useRecordCatalog>, 'applySchemaDefaults' | 'getSchemaFromTableId'>;
+
 export function useSources(context: Context) {
     const { applySchemaDefaults, fetchPages, getSchemaFromTableId, loadPage, t } = context;
     const handleCreateFromSource = useCallback(async (tableId: string | null, suggested: Metadata, sourceFile?: File) => {
@@ -22,39 +25,48 @@ export function useSources(context: Context) {
             return;
         const progressId = toast.loading(t('metadata_lookup.creating_resource', { defaultValue: 'Preparing the resource…' }));
         try {
-            const sug = suggested;
-            const title = stringValue(sug.Title || sug.title || t('common.new'));
+            const schema = getSchemaFromTableId(tableId);
+            const fields = getSchemaFieldNames(schema);
+            const suggestedFields = sourceTableFields(schema, suggested);
+            const titleField = fields.find(name => getFieldType(schema, name) === 'title');
+            const title = stringValue((titleField && suggestedFields[titleField]) || referenceFieldValue(suggested, 'Title') || t('common.new'));
+            const itemTypeField = fields.find(name => canonicalColumn(schema, name) === 'Item Type');
+            const readItemType = (metadata: Metadata) =>
+                (itemTypeField && tableFields(schema, metadata)[itemTypeField]) ?? referenceFieldValue(metadata, 'Item Type');
             // Embedded views and direct navigation may not have loaded this
             // table into the dashboard's page cache yet.
             const tablePages = await fetchVaultPagesByTable(tableId, { include_templates: true });
             const tableTemplates = tablePages.filter(page => page.metadata.is_template);
-            const template = selectResourceTemplate(tableTemplates, sug);
+            const template = selectResourceTemplate(tableTemplates, suggested, readItemType);
             let initialContent = '';
-            let initialMeta: Metadata = {
-                ...sug,
+            let templateFields: Metadata = {};
+            let cover = suggested.cover;
+            let icon = suggested.icon;
+            let coverManual: unknown;
+            if (template) {
+                const templateData = await fetchVaultPage(template.id);
+                initialContent = templateData.content || '';
+                templateFields = tableFields(schema, templateData.metadata);
+                icon ??= templateData.metadata.icon;
+                if (templateData.metadata.cover) {
+                    cover = templateData.metadata.cover;
+                    coverManual = templateData.metadata.cover_manual;
+                }
+            }
+            const initialMeta = applySchemaDefaults(tableId, {
+                ...templateFields,
+                ...suggestedFields,
+                ...(cover === undefined ? {} : { cover }),
+                ...(coverManual === undefined ? {} : { cover_manual: coverManual }),
+                ...(icon === undefined ? {} : { icon }),
                 is_template: false,
                 is_default_template: false,
                 table_id: tableId,
                 database_table_id: tableId,
-                id: undefined,
-            };
-            if (template) {
-                const templateData = await fetchVaultPage(template.id);
-                initialContent = templateData.content || '';
-                initialMeta = {
-                    ...templateData.metadata,
-                    ...initialMeta,
-                    is_template: false,
-                    table_id: tableId,
-                    database_table_id: tableId,
-                    id: undefined,
-                };
-                if (templateData.metadata.cover) initialMeta.cover = templateData.metadata.cover;
-            }
-            initialMeta = applySchemaDefaults(tableId, initialMeta, title);
+            }, title);
             if (sourceFile) {
-                const schema = getSchemaFromTableId(tableId);
-                const fileFieldName = Object.entries(schema).find(([, type]) => type === 'files')?.[0];
+                const fileFields = fields.filter(name => getFieldType(schema, name) === 'files');
+                const fileFieldName = fileFields.find(name => canonicalColumn(schema, name) === 'Arxiu/s') ?? fileFields[0];
                 if (!fileFieldName) throw new Error('The target table has no file field configured');
                 const fileConfig = getFieldConfig(schema, fileFieldName);
                 const storageFolder = typeof fileConfig.storage_folder === 'string'

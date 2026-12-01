@@ -22,7 +22,12 @@ interface ProcessResourceModalViewProps {
     readonly onBudgetLimit: (value: number) => void;
     readonly batchSize: number;
     readonly onBatchSize: (value: number) => void;
+    readonly extendingBudget?: boolean;
+    readonly extendBudgetError?: string;
+    readonly onExtendBudget?: (additionalUsd: number) => void;
     readonly canStart: boolean;
+    readonly canPublishSaved?: boolean;
+    readonly onPublishSaved?: () => void;
     readonly fresh: boolean;
     readonly onReprocess: () => void;
     readonly error: string;
@@ -38,7 +43,9 @@ interface ProcessResourceModalViewProps {
 
 
 export function ProcessResourceModalView({
-    estimate, estimateError, budgetLimit, onBudgetLimit, batchSize, onBatchSize, canStart,
+    estimate, estimateError, budgetLimit, onBudgetLimit, batchSize, onBatchSize,
+    extendingBudget, extendBudgetError, onExtendBudget, canStart,
+    canPublishSaved = false, onPublishSaved,
     fresh, onReprocess,
     error,
     force,
@@ -126,7 +133,9 @@ export function ProcessResourceModalView({
                     {state === 'confirm' || state === 'error' ? (
                         <ProcessResourcePreflight estimate={estimate} estimateError={estimateError}
                             budgetLimit={budgetLimit} onBudgetLimit={onBudgetLimit}
-                            batchSize={batchSize} onBatchSize={onBatchSize} />
+                            batchSize={batchSize} onBatchSize={onBatchSize}
+                            extendingBudget={extendingBudget} extendBudgetError={extendBudgetError}
+                            onExtendBudget={onExtendBudget} />
                     ) : null}
 
                     {state === 'running' ? (
@@ -249,7 +258,16 @@ export function ProcessResourceModalView({
                     ) : null}
                 </div>
 
-                <div className="px-5 py-3 border-t border-[var(--border-primary)] bg-[var(--bg-secondary)] flex justify-end gap-2">
+                <div className="px-5 py-3 border-t border-[var(--border-primary)] bg-[var(--bg-secondary)] flex flex-wrap justify-end gap-2">
+                    {(state === 'confirm' || state === 'error') && canPublishSaved && onPublishSaved ? (
+                        <button
+                            type="button"
+                            className="px-3 py-2 border border-emerald-500/50 rounded-md text-sm font-bold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 transition-colors mr-auto"
+                            onClick={onPublishSaved}
+                        >
+                            {translate('publish_saved_action', 'Publish now (no AI)')}
+                        </button>
+                    ) : null}
                     {state === 'confirm' ? (
                         <>
                             <button

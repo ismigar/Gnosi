@@ -64,6 +64,17 @@ EXPECTED_MODELS: dict[tuple[str, str], type[BaseModel]] = {
         "/api/vault/literature/reviews/{review_id}/activities",
         "POST",
     ): schemas.LiteratureActivityResponse,
+    ("/api/vault/literature/notebooks/{notebook_id}/recommendations", "POST"): schemas.LiteratureRecommendationsResponse,
+    ("/api/vault/literature/reviews/{review_id}/deep", "POST"): schemas.LiteratureDeepReviewResponse,
+    ("/api/vault/literature/reviews/{review_id}/evidence-columns", "PUT"): schemas.LiteratureReviewResponse,
+    (
+        "/api/vault/literature/reviews/{review_id}/candidates/{candidate_id}/evidence",
+        "PUT",
+    ): schemas.LiteratureCandidateResponse,
+    (
+        "/api/vault/literature/reviews/{review_id}/candidates/{candidate_id}/open-text",
+        "POST",
+    ): schemas.LiteratureOpenTextResponse,
     ("/api/vault/literature/reviews/{review_id}/schedule", "PUT"): schemas.LiteratureReviewResponse,
     (
         "/api/vault/literature/reviews/{review_id}/candidates",
@@ -165,6 +176,17 @@ def test_literature_responses_preserve_partial_and_legacy_payloads() -> None:
         schemas.LiteratureWorkResponse.model_validate(partial_work).model_dump(
             exclude_unset=True,
             mode="json",
+        )
+        == partial_work
+    )
+
+    partial_work["possible_duplicates"] = [
+        "legacy-work-id",
+        {"result_id": "work-2", "title": "A partial legacy work", "similarity": 0.97},
+    ]
+    assert (
+        schemas.LiteratureWorkResponse.model_validate(partial_work).model_dump(
+            exclude_unset=True, mode="json"
         )
         == partial_work
     )

@@ -6,14 +6,17 @@ from typing import Any
 
 from backend.domains.vault.citations.export_contracts import ReferenceProperty
 from backend.services.reference_catalog import REFERENCE_CREATOR_ROLES
+from backend.services.reference_field_names import has_citation_key_alias, is_citation_key_name, reference_field_name
 
 
 def property_role(prop: Mapping[Any, Any]) -> str | None:
     config = prop.get("config")
     configured = config.get("citation_role") if isinstance(config, dict) else None
+    configured = configured if isinstance(configured, str) else prop.get("citation_role")
     if isinstance(configured, str) and configured in REFERENCE_CREATOR_ROLES.values():
         return configured
-    return REFERENCE_CREATOR_ROLES.get(str(prop.get("name") or ""))
+    field = reference_field_name(str(prop.get("name") or ""))
+    return REFERENCE_CREATOR_ROLES.get(field) if field else None
 
 
 def author_property(properties: Sequence[Any]) -> Mapping[object, object] | None:
@@ -36,8 +39,11 @@ def complete_properties(properties: Sequence[ReferenceProperty], schema: list[tu
     author = author_property(completed)
     existing_roles = {property_role(p) for p in completed if p.get("type") == "autoria"}
     existing = {str(p.get("name") or "").casefold().replace(" ", "") for p in completed}
+    has_citation_key = any(is_citation_key_name(p.get("name")) or has_citation_key_alias(p) for p in completed)
     added = 0
     for name, kind in schema:
+        if name == "Citation Key" and has_citation_key:
+            continue
         if (name == "Autoría" and author) or REFERENCE_CREATOR_ROLES.get(name) in existing_roles - {None}:
             continue
         normalized = name.casefold().replace(" ", "")

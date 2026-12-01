@@ -9,7 +9,7 @@ from backend.domains.llm_wiki import semantic_review_evidence as lookup
 from backend.domains.llm_wiki.reading_batch_recovery import PendingPassagesRemaining
 from backend.domains.llm_wiki.chunking import encoded
 from backend.domains.llm_wiki.semantic_quote_selection import quote_selection
-from backend.tests.test_semantic_reading import response, setup
+from backend.tests.test_semantic_reading import contradictory_drafts, response, setup
 from backend.tests.test_semantic_review_parallel import prepared
 from backend.tests.test_agent_execution import runtime as runtime, install_workflow
 
@@ -31,13 +31,19 @@ def reviewing(request):
     answer = response(request)
     if 'Argument 0:' in request['notes'][0]['note']['title']:
         if not request.get('provisional_review'):
-            answer.update(evidence_requests=[request_evidence('', [8])], unresolved_issues=['Need the ending.'])
+            answer.update(evidence_requests=[request_evidence('', [8])])
         else:
             ending = next(s for s in request['retrieved_originals'] if s['location'].get('page') == 8)
             replacement = deepcopy(request['notes'][0]['note'])
             replacement.update(body_md='The later argument refutes the opponent, preserving the qualification.',
                                quotes=[request['notes'][0]['primary']['text'], ending['text']])
             answer.update(changes=[{'note': 1, 'replacement': replacement}], evidence_requests=[])
+            if request.get('prior_findings'):
+                answer['resolution_proofs'] = {
+                    key: {'note': 1, 'evidence_quote': ending['text'], 'reason':
+                          f"The later original supplies the opponent's knowledge claim: {ending['text']}. "
+                          f"This is the requested evidence for {binding['finding']}"}
+                    for key, binding in request['prior_findings'].items()}
     return answer
 
 
@@ -64,7 +70,11 @@ def test_distant_refutation_uses_complete_original_and_survives_restart(monkeypa
 
 
 @pytest.mark.parametrize('reason', ['reading_budget_pending_cost', 'reading_budget_exhausted'])
-def test_pending_cost_after_request_replays_request_without_paying_it_again(monkeypatch, reason):
+@pytest.mark.parametrize('named', [False, True])
+def test_pending_cost_after_request_replays_request_without_paying_it_again(monkeypatch, reason, named):
+    from threading import Barrier
+    first_round = Barrier(4)
+    finding = "The opponent's knowledge claim must be checked against the later original."
     engine, gm, nm, calls, checkpoints = retrieval_case(monkeypatch)
     review_attempts = []
     def generate(prompt, validate, timeout):
@@ -72,13 +82,16 @@ def test_pending_cost_after_request_replays_request_without_paying_it_again(monk
         review_attempts.append(request)
         if request.get('provisional_review'):
             raise RuntimeError(reason)
+        first_round.wait(timeout=5)
         answer = reviewing(request)
+        if named and answer.get('evidence_requests'):
+            answer['unresolved_issues'] = [finding]
         validate(answer)
         return encoded(answer), 'offline'
     engine.deps.generate_structured = generate
     with pytest.raises(RuntimeError, match=reason):
         engine.review(gm, nm)
-    assert len(engine.state['reviewed_groups']) == 1  # the independent sibling survives
+    assert len(engine.state['reviewed_groups']) == 3  # all participating peers survive
     assert sum(bool(r.get('provisional_review')) for r in review_attempts) == 1
     assert all(len(r['notes']) == 2 for r in review_attempts)
     reader, resumed_calls, _ = setup(checkpoints=checkpoints, resume='new', generate=reviewing)
@@ -86,7 +99,12 @@ def test_pending_cost_after_request_replays_request_without_paying_it_again(monk
     reader.job_id = 'resumed'
     engine.reader = reader
     engine.deps = reader.dependencies
-    engine.review(gm, nm)
+    if named:
+        with pytest.raises(PendingPassagesRemaining):
+            engine.review(gm, nm)
+        assert finding in json.dumps(engine.state['pending_review_groups'])
+    else:
+        engine.review(gm, nm)
     first_calls = [c for c in resumed_calls if 'Argument 0:' in c['notes'][0]['note']['title']]
     assert len(first_calls) == 1 and first_calls[0]['provisional_review']
     assert any(job == 'resumed' and key.endswith('evidence-0') for job, key in checkpoints)
@@ -109,7 +127,7 @@ def test_mixed_cost_failure_preserves_group_key_and_paid_evidence_on_resume(monk
         if request.get('provisional_review'):
             raise RuntimeError(reason)
         answer = response(request)
-        answer.update(evidence_requests=[request_evidence('', [8])], unresolved_issues=['Need the ending.'])
+        answer.update(evidence_requests=[request_evidence('', [8])])
         validate(answer)
         return encoded(answer), 'offline'
     engine.deps.generate_structured = generate
@@ -231,46 +249,62 @@ def test_wire_contract_requires_requests_and_preserves_exact_citations(monkeypat
 
 @pytest.mark.parametrize('corrected', [True, False])
 @pytest.mark.parametrize('diagnostic_field', ['unresolved_issues', 'warnings'])
-def test_unresolved_review_gets_one_governed_correction_and_stops_on_remaining_defects(runtime, monkeypatch, corrected, diagnostic_field):
+def test_governed_review_reopens_named_source_findings_only_on_resume(runtime, monkeypatch, corrected, diagnostic_field):
     from dataclasses import replace
     from backend.services import agent_execution as governed
     from backend.services.agent_execution_scope import execution_scope
     from backend.services.llm_wiki_reading_runtime import ReadingRuntime
     from backend.domains.llm_wiki.reading_skill import SKILL_ID
     from backend.services.agent_skill_catalog import resolve_agent_runtime
+
     scope, snapshot = runtime
     resolved = resolve_agent_runtime({})
     snapshot.skill_ids.append(SKILL_ID)
     monkeypatch.setattr('backend.services.agent_skill_catalog.resolve_agent_runtime', lambda *args, **kwargs:
         replace(resolved, active_skill_ids=tuple(snapshot.skill_ids)))
+    finding = 'note_1: unsupported attribution'
     initial = {'assessment': 'The first note needs correction.', 'changes': {'note_1': None, 'note_2': None},
                'warnings': [], 'unresolved_issues': [], 'evidence_requests': []}
-    initial[diagnostic_field] = ['note_1: unsupported attribution']
-    final = deepcopy(initial)
+    initial[diagnostic_field] = [finding]
+    final = {'assessment': 'Reassessed the attribution against the original.', 'changes': {'note_1': None},
+             'unresolved_issues': [], 'warnings': [], 'evidence_requests': [],
+             'resolution_proofs': {'issue_1': {
+                 'note': 1, 'evidence_quote': 'Argument 0: The opponent claims innate knowledge; experience contradicts this.',
+                 'reason': 'The attribution is to the opponent who claims innate knowledge in the original.'}}}
     if corrected:
-        final.update(unresolved_issues=[], warnings=[], assessment='Corrected the unsupported attribution against the original.')
-        final['changes']['note_1'] = {'title': 'Qualified claim', 'body_md': 'The opponent claims innate knowledge; experience contradicts this.',
-                                    'properties': {}, 'primary_quote_ids': [1], 'context_quote_ids': []}
+        final['changes']['note_1'] = {'title': 'Argument 0: The opponent claims innate knowledge; experience contradicts this.',
+                                    'body_md': ('Argument 0: The opponent claims innate knowledge; experience contradicts this. '
+                                                'Argument 1: The opponent claims innate knowledge; experience contradicts this.'),
+                                    'properties': {}, 'primary_quote_ids': [1], 'context_quote_ids': [2]}
     calls = install_workflow(monkeypatch, [encoded(initial), encoded(final)])
-    engine, gm, nm, _, checkpoints = prepared(count=2, size=2)
+    engine, gm, nm, _, checkpoints = prepared(lambda request: contradictory_drafts(request, response(request)), count=2, size=2)
     with execution_scope(scope):
-        frozen = governed.create_job_run(snapshot, 'quality-repair-parent', 'knowledge.process-source')
+        frozen = governed.create_job_run(snapshot, 'quality-finding-parent', 'knowledge.process-source')
+        reader = ReadingRuntime(snapshot.agent_id, 'test', 'fake', '', 1_000_000, frozen)
+        engine.deps.generate_structured = reader.generate_structured
+        with governed.operation_session(frozen), pytest.raises(PendingPassagesRemaining):
+            engine.review(gm, nm)
+        assert len(calls) == 1
+        pending, = engine.state['pending_review_groups'].values()
+        assert finding in pending['reason'] and pending['size'] == 1
+        assert len(checkpoints['new', 'semantic-state']['reviewed_groups']) == 1
+
+        engine.reader.resume_job_id, engine.reader.job_id = 'new', 'resumed-quality'
+        frozen = governed.create_job_run(snapshot, 'quality-resolution-parent', 'knowledge.process-source')
         reader = ReadingRuntime(snapshot.agent_id, 'test', 'fake', '', 1_000_000, frozen)
         engine.deps.generate_structured = reader.generate_structured
         with governed.operation_session(frozen):
             if corrected:
                 result = engine.review(gm, nm)
-                assert result[0][1]['notes'][0]['title'] == 'Qualified claim'
-                assert len(checkpoints['new', 'semantic-state']['reviewed_groups']) == 1
+                assert result[0][1]['notes'][0]['title'] == 'Argument 0: The opponent claims innate knowledge; experience contradicts this.'
+                assert not engine.state['pending_review_groups'] and engine.state['resolved_review_findings']
             else:
                 with pytest.raises(PendingPassagesRemaining):
                     engine.review(gm, nm)
-                pending, = engine.state['pending_review_groups'].values()
-                assert 'note_1: unsupported attribution' in pending['reason'] and pending['size'] == 1
-                assert len(checkpoints['new', 'semantic-state']['reviewed_groups']) == 1
+                assert finding in json.dumps(engine.state['pending_review_groups'])
     assert len(calls) == 2
-    feedback = str(calls[1]['messages'][-1].content)
-    assert 'unsupported attribution' in feedback and 'evidence_requests' in feedback
+    resumed = json.loads(json.loads(calls[1]['messages'][0].content)['input'])
+    assert resumed['prior_findings']['issue_1']['finding'] == finding
 
 
 def test_governed_review_correction_keeps_successful_changes_from_the_first_answer(runtime, monkeypatch):
@@ -336,3 +370,142 @@ def test_malformed_model_json_defers_one_range_after_governed_repair(runtime, mo
         with governed.operation_session(frozen), pytest.raises(PendingPassagesRemaining, match='reading_passages_pending: 1'):
             engine.review(overview, notes_map)
     assert len(calls) == 2 and len(engine.state['reviewed_groups']) == 3
+
+
+def test_stale_saved_review_sources_invalidates_only_affected_group_and_retries():
+    from backend.tests.test_semantic_review_parallel import prepared
+    from backend.tests.test_semantic_reading import response
+
+    engine, gm, nm, _, _ = prepared(count=2, size=1)
+    engine.review(gm, nm)
+    first_key = next(iter(engine.state['reviewed_groups']))
+    engine.state.setdefault('review_sources', {})[first_key] = [{'id': 'stale-seg', 'key': 'stale-key'}]
+    engine.state['completed'] = False
+    retried = []
+
+    def generate(prompt):
+        answer = response(prompt)
+        retried.append(prompt['notes'][0]['note']['title'])
+        return answer
+
+    engine.deps.generate_structured = lambda p, *_: (
+        encoded(generate(json.loads(p))),
+        'offline',
+    )
+    result = engine.review(gm, nm)
+    assert len(result) == 2
+    assert len(retried) == 1
+    assert first_key in engine.state['invalidated_review_groups']
+    assert 'saved review evidence changed' in engine.state['invalidated_review_groups'][first_key]['error']
+    assert engine.state['review_sources'].get(first_key) == []
+
+
+def test_resuming_a_pending_split_keeps_each_original_named_note():
+    from backend.services.reading_budget import ReadingBudgetError
+
+    finding = "The title of note_2 and the title of note_3 wrongly attribute the claim."
+
+    def initial(request):
+        result = response(request)
+        if request['phase'] == 'interpret':
+            notes = result['passages'][0]['notes']
+            notes[:] = [{**notes[0], 'title': f'Original draft {i}'} for i in range(1, 5)]
+        if request['phase'] == 'verify':
+            result['unresolved_issues'] = [finding]
+        return result
+
+    engine, overview, notes_map, _, _ = prepared(initial, count=1, size=4)
+    with pytest.raises(PendingPassagesRemaining):
+        engine.review(overview, notes_map)
+
+    def reviewer(*, after_split, right_position=2):
+        def generate(prompt, validate, timeout):
+            request = json.loads(prompt)
+            batch = request['notes']
+            named, = request['prior_findings'].values()
+            if len(batch) == 4:
+                assert named['notes'] == [2, 3]
+                raise ReadingBudgetError('reading_budget_exhausted')
+            left = batch[0]['note']['title'] == 'Original draft 1'
+            assert named['notes'] == ([2] if left else [1])
+            answer = dict(assessment='Checked original.', changes=[], unresolved_issues=[], warnings=[])
+            if after_split or left:
+                # The first retry attempts to repair original note four
+                # while the remaining finding is about original note three.
+                position = 2 if left else right_position
+                item = batch[position - 1]
+                source = item['primary']['text']
+                answer['changes'] = [
+                    {'note': position, 'replacement': {**item['note'], 'title': source}},
+                ]
+                answer['resolution_proofs'] = {'issue_1': {
+                    'note': position, 'evidence_quote': source, 'reason': 'Source correction.',
+                }}
+            validate(answer)
+            return json.dumps(answer), 'test-model'
+        return generate
+
+    engine.deps.generate_structured = reviewer(after_split=False)
+    with pytest.raises(PendingPassagesRemaining):
+        engine.review(overview, notes_map)
+    remaining, = engine.state['pending_review_groups'].values()
+    assert remaining['offset'] == 2 and remaining['size'] == 2
+    assert remaining['prior_finding_offsets'] == {finding: [2]}
+
+    engine.deps.generate_structured = reviewer(after_split=True)
+    with pytest.raises(PendingPassagesRemaining):
+        engine.review(overview, notes_map)
+    remaining, = engine.state['pending_review_groups'].values()
+    assert remaining['prior_finding_offsets'] == {finding: [2]}
+
+    engine.deps.generate_structured = reviewer(after_split=True, right_position=1)
+    result = engine.review(overview, notes_map)
+    titles = [note["title"] for _, passage in result for note in passage["notes"]]
+    assert titles[0] == "Original draft 1" and titles[3] == "Original draft 4"
+    assert titles[1] == titles[2] and titles[2] != "Original draft 3"
+    assert not engine.state["pending_review_groups"]
+
+
+def test_identical_drafts_keep_both_named_positions_after_split(monkeypatch):
+    from backend.services.reading_budget import ReadingBudgetError
+
+    monkeypatch.setattr(execution, "REVIEW_WORKERS", 1)
+    finding = "The title of note_2 and the title of note_3 wrongly attribute the claim."
+    original_title = "Original draft"
+    def initial(request):
+        result = response(request)
+        if request["phase"] == "interpret":
+            notes = result["passages"][0]["notes"]
+            notes[:] = [{**notes[0], "title": original_title} for _ in range(4)]
+        if request["phase"] == "verify":
+            result["unresolved_issues"] = [finding]
+        return result
+
+    engine, overview, notes_map, _, _ = prepared(initial, count=1, size=4)
+    with pytest.raises(PendingPassagesRemaining):
+        engine.review(overview, notes_map)
+
+    calls = []
+    def reviewer(prompt, validate, timeout):
+        request = json.loads(prompt)
+        batch = request["notes"]
+        named, = request["prior_findings"].values()
+        calls.append(named["notes"])
+        if len(batch) == 4:
+            raise ReadingBudgetError("reading_budget_exhausted")
+        position, = named["notes"]
+        item = batch[position - 1]
+        source = item["primary"]["text"]
+        answer = dict(assessment="Checked original.", changes=[
+            {"note": position, "replacement": {**item["note"], "title": source}}
+        ], unresolved_issues=[], warnings=[], resolution_proofs={
+            "issue_1": {"note": position, "evidence_quote": source, "reason": "Source correction."}
+        })
+        validate(answer)
+        return json.dumps(answer), "test-model"
+
+    engine.deps.generate_structured = reviewer
+    result = engine.review(overview, notes_map)
+    titles = [note["title"] for _, passage in result for note in passage["notes"]]
+    assert calls == [[2, 3], [2], [1]], (calls, titles)
+    assert [i for i, title in enumerate(titles, 1) if title != original_title] == [2, 3], titles

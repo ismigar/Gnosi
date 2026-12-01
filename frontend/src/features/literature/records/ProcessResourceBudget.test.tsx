@@ -1,10 +1,12 @@
 import React, { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
     estimateResourceProcessing,
+    extendResourceProcessingBudget,
     fetchResourceProcessingStatus,
+    publishSavedResourceProcessing,
     startResourceProcessing,
     type ResourceProcessingJob,
     type ResourceProcessingStart,
@@ -27,7 +29,9 @@ vi.mock('../../../shared/notifications/toast', () => ({
 
 vi.mock('../../../shared/api/resource-processing', () => ({
     estimateResourceProcessing: vi.fn(),
+    extendResourceProcessingBudget: vi.fn(),
     fetchResourceProcessingStatus: vi.fn(),
+    publishSavedResourceProcessing: vi.fn(),
     startResourceProcessing: vi.fn(),
 }));
 
@@ -260,4 +264,65 @@ it('explains automatic batch reduction while retaining the configured maximum an
     const select = dialog.querySelector('select');
     expect(select?.value).toBe('4');
     expect(startResourceProcessing).not.toHaveBeenCalled();
+});
+
+it('publishes saved review notes without AI calls even when budget is exhausted', async () => {
+    const defaults = await vi.mocked(estimateResourceProcessing)({});
+    vi.mocked(estimateResourceProcessing).mockResolvedValue({
+        ...defaults, saved_chunks: 8, remaining_chunks: 0, can_publish_saved_review: true,
+        budget: { id: 'exhausted', limit_usd: 5, spent_usd: 5, reserved_usd: 0, remaining_usd: 0 },
+    });
+    vi.mocked(publishSavedResourceProcessing).mockResolvedValue(started);
+    vi.mocked(fetchResourceProcessingStatus).mockResolvedValueOnce({
+        ...runningJob, running: false, phase: 'done', progress: 100,
+        warnings: ['Published from saved review with 3 pending independent-audit passage(s) skipped by operator.'],
+    });
+    const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="resources" onClose={vi.fn()} />);
+    expect(buttonWithText(dialog, 'Process').disabled).toBe(true);
+    expect(dialog.textContent).toContain('publish the reviewed notes now without additional AI calls');
+    act(() => { buttonWithText(dialog, 'Publish now (no AI)').click(); });
+    await flushProcessing();
+    expect(publishSavedResourceProcessing).toHaveBeenCalledWith({ resource_id: 'note-1', source_table_id: 'resources' });
+    expect(startResourceProcessing).not.toHaveBeenCalled();
+    expect(dialog.textContent).toContain('Saved with observations to review');
+});
+
+it('allows authorizing an additional budget extension when the estimate exceeds available budget', async () => {
+    const defaults = await vi.mocked(estimateResourceProcessing)({});
+    vi.mocked(estimateResourceProcessing)
+        .mockResolvedValueOnce({
+            ...defaults,
+            cost_usd: 9,
+            budget: { id: 'book-1', limit_usd: 60, authorized_limit_usd: 60, spent_usd: 34, reserved_usd: 25.9, remaining_usd: 0.1, additional_remaining_usd: 0.1 },
+        })
+        .mockResolvedValueOnce({
+            ...defaults,
+            cost_usd: 9,
+            budget: { id: 'book-1', limit_usd: 70, authorized_limit_usd: 70, spent_usd: 34, reserved_usd: 25.9, remaining_usd: 10.1, additional_remaining_usd: 10 },
+        });
+    vi.mocked(extendResourceProcessingBudget).mockResolvedValueOnce({
+        id: 'book-1',
+        limit_usd: 70,
+        authorized_limit_usd: 70,
+        spent_usd: 34,
+        reserved_usd: 25.9,
+        remaining_usd: 10.1,
+        additional_remaining_usd: 10,
+    });
+    const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="table-1" title="Book" onClose={vi.fn()} />);
+    await flushProcessing();
+    const extendButton = buttonWithText(dialog, 'Authorize extension');
+    expect(extendButton).toBeTruthy();
+    act(() => { extendButton.click(); });
+    await flushProcessing();
+    const extension = vi.mocked(extendResourceProcessingBudget).mock.calls[0]?.[0];
+    assert(extension);
+    const { operation_id: operationId, ...payload } = extension;
+    expect(operationId).toMatch(/^[a-f0-9-]{36}$/);
+    expect(payload).toEqual({
+        resource_id: 'note-1',
+        source_table_id: 'table-1',
+        additional_usd: 9,
+    });
+    expect(dialog.textContent).toContain('limit of 70 USD per book');
 });

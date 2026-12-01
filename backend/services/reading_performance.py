@@ -1,4 +1,4 @@
-"""Lossless shared-prefix caching for direct Sol source-reading operations."""
+"""Native Flex eligibility and explicit cache transport for source reading."""
 from __future__ import annotations
 
 import json
@@ -7,14 +7,21 @@ from urllib.parse import urlsplit
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
+from backend.agent.reading_model_catalog import FLEX_MODELS
+from backend.services.agent_behavior import READING_PREFIX
+
 MODEL = "gpt-6.1-sol"
 CACHE_OPTIONS = {"mode": "explicit", "ttl": "30m"}
-_SHARED = ("reading_engine", "resource", "language", "phase", "global_map",
-           "all_notes_map", "dimensions", "properties", "source_document", "instruction")
 
 
-def eligible(provider: str, model: str) -> bool:
-    return provider == "openai" and model == MODEL
+def direct_endpoint(base_url: str | None) -> bool:
+    url = urlsplit(str(base_url or "https://api.openai.com/v1"))
+    return (url.scheme, url.netloc, url.path.rstrip("/"), url.query, url.fragment) == (
+        "https", "api.openai.com", "/v1", "", "")
+
+
+def eligible(provider: str, model: str, base_url: str | None = None) -> bool:
+    return provider == "openai" and model in FLEX_MODELS and direct_endpoint(base_url)
 
 
 def validate_route(selection: Any, *, enabled: bool) -> None:
@@ -38,7 +45,7 @@ def _shared_input(content: str) -> list[dict[str, Any]] | None:
             return None
     except (ValueError, KeyError, TypeError):
         return None
-    shared = {key: inner[key] for key in _SHARED if key in inner}
+    shared = {key: inner[key] for key in READING_PREFIX if key in inner}
     rest = {key: value for key, value in inner.items() if key not in shared}
     if not shared or not rest:
         return None
@@ -60,10 +67,14 @@ def prepare(model: Any, messages: list[BaseMessage], *, enabled: bool = True) ->
     if not enabled:
         return model, messages
     base = getattr(model, "bound", model)
-    url = urlsplit(str(getattr(base, "openai_api_base", None) or "https://api.openai.com/v1"))
+    identifier = str(getattr(base, "model_name", ""))
+    if not eligible("openai", identifier, getattr(base, "openai_api_base", None)):
+        return model, messages
     extra = getattr(base, "extra_body", None) or getattr(model, "kwargs", {}).get("extra_body")
-    if url.scheme != "https" or url.netloc != "api.openai.com" or url.path.rstrip("/") != "/v1" or extra:
+    if extra:
         raise ValueError("Reading Flex requires the direct OpenAI endpoint without body overrides")
+    if identifier != MODEL:
+        return model.bind(service_tier="flex"), messages
     prepared = []
     marked_input = False
     for message in messages:

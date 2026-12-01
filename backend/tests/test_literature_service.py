@@ -134,20 +134,27 @@ def test_progressive_search_preserves_results_when_one_source_fails(literature_e
     assert finished["exact_queries"]["datacite"]["requests"] == []
 
 
-def test_citation_discovery_deduplicates_neighbors_and_preserves_query_audit(literature_env, monkeypatch):
+@pytest.mark.parametrize(("allowed_sources", "provider"), [(None, "semantic-scholar"), ({"openalex"}, "openalex")])
+def test_citation_discovery_deduplicates_neighbors_and_preserves_query_audit(
+    literature_env, monkeypatch, allowed_sources, provider,
+):
     seed = canonical_work("crossref", "seed", title="Seed", identifiers={"doi": "10.1000/seed", "isbn13": [], "provider": {}})
     neighbor = canonical_work("semantic-scholar", "one", title="Neighbor", identifiers={"doi": "10.1000/neighbor", "isbn13": [], "provider": {}})
 
-    async def fake_neighbors(*_args, **_kwargs):
+    async def fake_neighbors(_seeds, _direction, _limit, key):
+        assert key == {"semantic-scholar": "semantic_scholar_api_key", "openalex": "openalex_api_key"}[provider]
         return [neighbor, neighbor]
 
-    monkeypatch.setattr(literature_search, "_credential_value", lambda key: "configured" if key == "semantic_scholar_api_key" else "")
+    monkeypatch.setattr(literature_search, "_credential_value", lambda key: key)
     monkeypatch.setattr(academic_connectors, "semantic_scholar_neighbors", fake_neighbors)
-    result = asyncio.run(literature_service.discover_citation_neighbors(literature_env, [seed], direction="both", limit_per_seed=5))
-    assert result["provider"] == "semantic-scholar"
+    monkeypatch.setattr(academic_connectors, "openalex_neighbors", fake_neighbors)
+    result = asyncio.run(literature_service.discover_citation_neighbors(
+        literature_env, [seed], direction="both", limit_per_seed=5, allowed_sources=allowed_sources,
+    ))
+    assert result["provider"] == provider
     assert len(result["works"]) == 1
     assert result["counts"] == {"raw_occurrences": 4, "unique_works": 1, "duplicates_removed": 3, "possible_duplicate_pairs": 0}
-    assert result["exact_queries"]["semantic-scholar"]["provider_syntax"] == ["backward", "forward"]
+    assert result["exact_queries"][provider]["provider_syntax"] == ["backward", "forward"]
 
 
 def test_repository_history_snapshot_keeps_used_name(literature_env, monkeypatch):

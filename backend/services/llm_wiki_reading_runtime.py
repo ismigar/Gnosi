@@ -103,6 +103,34 @@ def _structured_error(error: Exception, issues: dict[str, None], source_review: 
     raise error
 
 
+def _retain_reading_findings(envelope: Any, text: str, error: Exception) -> None:
+    """Keep substantive findings out of the generic format-retry path."""
+    if not isinstance(envelope, dict) or envelope.get("reading_engine") != "semantic":
+        return
+    phase = envelope.get("phase")
+    if phase not in {"verify", "source-repair"}:
+        return
+
+    import jsonschema
+    from backend.domains.llm_wiki.audit_findings import ReportedAuditIssues, UnresolvedPriorFindings, issue_texts
+    from backend.domains.llm_wiki.semantic_review_findings import ReportedJointIssues
+    from backend.services.agent_execution import _validate_output
+
+    if isinstance(error, (ReportedAuditIssues, ReportedJointIssues, UnresolvedPriorFindings)):
+        raise error
+    try:
+        answer = json.loads(_validate_output(text, {"type": "object"}))
+    except (ValueError, jsonschema.ValidationError):
+        return
+    issues = issue_texts(answer.get("unresolved_issues"))
+    if phase == "verify":
+        issues += issue_texts(answer.get("warnings"))
+        if issues:
+            raise ReportedJointIssues(issues, str(error)) from error
+    elif issues:
+        raise ReportedAuditIssues(issues, str(error)) from error
+
+
 @dataclass
 class ReadingRuntime:
     agent_id: str
@@ -114,6 +142,7 @@ class ReadingRuntime:
     cost_optimization: bool = True
     reuse_results: bool = True
     skill_id: str = SKILL_ID
+    provider_base_url: str | None = None
 
     @property
     def audit_batch_size(self) -> int:
@@ -122,9 +151,13 @@ class ReadingRuntime:
 
     @property
     def performance_options(self) -> dict[str, object]:
-        from backend.services.reading_performance import eligible
+        from backend.services.reading_performance import MODEL, eligible
+        # Keep existing operation/cache keys for Sol and for other models
+        # that previously used the implicit transport default.
+        override = self.provider == "openai" and self.model == MODEL
+        override |= not self.cost_optimization and eligible(self.provider, self.model, self.provider_base_url)
         return {"reading_pinned": True, "reading_result_cache": self.reuse_results,
-                **({"reading_performance": self.cost_optimization} if eligible(self.provider, self.model) else {})}
+                **({"reading_performance": self.cost_optimization} if override else {})}
 
     def count_tokens(self, text: str, *, output_schema: dict[str, object] | None = None) -> int:
         from backend.services.agent_context_budget import count_tokens
@@ -353,6 +386,7 @@ class ReadingRuntime:
 
     def _repair_structured(self, prompt: str, envelope: Any, selection: QuoteSelection | None,
                            validate: Callable[[dict[str, object]], None], text: str, error: Exception) -> OutputRepair | None:
+        _retain_reading_findings(envelope, text, error)
         from backend.domains.llm_wiki.reading_dimension_repairs import build_dimension_repair
         from backend.domains.llm_wiki.reading_repairs import build_reading_repair
         from backend.services.agent_output_repair import OutputRepair
@@ -452,4 +486,8 @@ def runtime_for_snapshot(vault_root: str | Path, snapshot: AgentExecutionSnapsho
     budget = window - max(2_048, window // 4) - count_tokens(system, model if snapshot.behavior_resources else "").tokens - 512
     if budget < 4_000:
         raise RuntimeError("Choose a model with a larger context window for source reading")
-    return ReadingRuntime(snapshot.agent_id, provider, model, instructions, budget, snapshot, skill_id=selected_skill)
+    from backend.config.app_config import load_params
+    configured_providers = load_params(strict_env=False).ai.get("providers") or {}
+    base_url = (configured_providers.get(provider) or {}).get("base_url")
+    return ReadingRuntime(snapshot.agent_id, provider, model, instructions, budget, snapshot,
+                          skill_id=selected_skill, provider_base_url=base_url)

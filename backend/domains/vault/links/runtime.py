@@ -2,7 +2,9 @@
 
 import importlib as _legacy_importlib
 from _thread import LockType
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -14,6 +16,7 @@ from backend.domains.vault.links.document_inventory import DocumentCache, Linkab
 from backend.domains.vault.links.api.dependencies import LinkApiDependencies
 from backend.domains.vault.links.state import IdTitleCacheEntry
 from backend.domains.vault.pages.foundation_values import PageMetadata, metadata_value
+from backend.domains.vault.pages.index_entries import PageCacheEntry
 
 if TYPE_CHECKING:
     from backend.api import vault_routes as _legacy
@@ -538,22 +541,47 @@ get_global_index, get_alias_index = _legacy.link_overview_api.register_routes(
 get_link_preview = _legacy.link_preview_api.register_route(_legacy.router, _LINK_API_DEPENDENCIES)
 
 
+_page_index_batch: ContextVar[dict[str, dict[str, PageCacheEntry]] | None] = ContextVar(
+    "page_index_batch", default=None
+)
+
+
+def _register_page_entries(vault_key: str, entries: dict[str, PageCacheEntry]) -> None:
+    with _legacy._page_index_lock:
+        _legacy._page_index_entries.setdefault(vault_key, {}).update(entries)
+        _legacy._bump_page_index_version(vault_key)
+
+
+@contextmanager
+def batch_page_index_updates() -> Iterator[None]:
+    """Publish a book's registered pages together, including completed writes after failure."""
+    if _page_index_batch.get() is not None:
+        yield
+        return
+    pending: dict[str, dict[str, PageCacheEntry]] = {}
+    token = _page_index_batch.set(pending)
+    try:
+        yield
+    finally:
+        _page_index_batch.reset(token)
+        for vault_key, entries in pending.items():
+            _register_page_entries(vault_key, entries)
+
+
 def register_page_in_index(file_path: Path) -> None:
-    """Inserts/updates in the in-memory page-index a page that was just written
-    to disk, so it appears IMMEDIATELY in /pages (without waiting for the rebuild) and
-    is deletable by id. Used by the importer, the web clipper, and the
-    public API, which write .md files directly (not via the /pages flow)."""
+    """Register a written page immediately, or when its explicit batch closes."""
     try:
         v = _legacy.get_active_vault_path()
         if not v:
             return
-        entry = _legacy._build_page_cache_entry(
-            _legacy.Path(file_path), _legacy.Path(file_path).stat()
-        )
+        path = Path(file_path)
+        entry = _legacy._build_page_cache_entry(path, path.stat())
         if not entry:
             return
-        with _legacy._page_index_lock:
-            _legacy._page_index_entries.setdefault(str(v), {})[str(file_path)] = entry
-        _legacy._bump_page_index_version(str(v))
+        pending = _page_index_batch.get()
+        if pending is None:
+            _register_page_entries(str(v), {str(file_path): entry})
+        else:
+            pending.setdefault(str(v), {})[str(file_path)] = entry
     except Exception as e:
         _legacy.log.warning(f"register_page_in_index failed for {file_path}: {e}")

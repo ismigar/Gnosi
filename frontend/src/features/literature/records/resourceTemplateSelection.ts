@@ -2,6 +2,7 @@ import {
   ALL_ITEM_TYPES,
   LABEL_TO_ZOTERO_TYPE,
 } from '../../../shared/citations/zoteroSchema';
+import { referenceFieldValue } from '../../../shared/citations/referenceFieldNames';
 
 const LEGACY_ITEM_TYPE_TO_ZOTERO: Readonly<Record<string, string>> =
   Object.freeze({
@@ -19,12 +20,7 @@ const LEGACY_ITEM_TYPE_TO_ZOTERO: Readonly<Record<string, string>> =
     'Entrevista/testimoni': 'interview',
   });
 
-interface ResourceMetadata {
-  'Item Type'?: unknown;
-  is_default_template?: unknown;
-  itemType?: unknown;
-  item_type?: unknown;
-}
+type ResourceMetadata = Readonly<Record<string, unknown>>;
 
 interface ResourceTemplate {
   metadata?: ResourceMetadata | null;
@@ -58,20 +54,13 @@ export function resolveResourceDocumentType(value?: unknown): string | null {
 export function selectResourceTemplate<Template extends ResourceTemplate>(
   templates: readonly (Template | null | undefined)[] = [],
   suggestedMetadata: ResourceMetadata | null | undefined = {},
+  readItemType: (metadata: ResourceMetadata) => unknown = metadata => referenceFieldValue(metadata, 'Item Type'),
 ): Template | null {
-  const documentType = resolveResourceDocumentType(
-    suggestedMetadata?.['Item Type'] ||
-      suggestedMetadata?.item_type ||
-      suggestedMetadata?.itemType,
-  );
+  const documentType = resolveResourceDocumentType(readItemType(suggestedMetadata ?? {}));
   if (documentType) {
     const typedTemplate = templates.find(
       (template) =>
-        resolveResourceDocumentType(
-          template?.metadata?.['Item Type'] ||
-            template?.metadata?.item_type ||
-            template?.metadata?.itemType,
-        ) === documentType,
+        resolveResourceDocumentType(readItemType(template?.metadata ?? {})) === documentType,
     );
     if (typedTemplate) return typedTemplate;
   }

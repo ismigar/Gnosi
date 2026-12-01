@@ -5,6 +5,71 @@ require_once __DIR__.'/smtp.php';
 require_once __DIR__.'/server_mail.php';
 require_once __DIR__.'/captured.php';
 
+final class SiteTurnstileRejected extends RuntimeException {}
+final class SiteTurnstileUnavailable extends RuntimeException {}
+final class SiteContactRateLimited extends RuntimeException {}
+
+function site_turnstile_settings(array $config): ?array {
+    if (array_key_exists('contact_turnstile', $config)) {
+        $settings = $config['contact_turnstile'];
+    } else {
+        // Site settings sync replaces config.json. Keep the operator's keys in private persistent storage.
+        if (!is_string($config['db_path'] ?? null)) return null;
+        $directory = realpath(dirname($config['db_path']));
+        if ($directory === false) return null;
+        $path = $directory.'/contact-turnstile.json';
+        clearstatcache(true, $path);
+        if (!file_exists($path) && !is_link($path)) return null;
+        $real = realpath($path);
+        if ($real !== $path || !is_file($path) || site_service_public_path($real, site_service_document_root())) {
+            throw new SiteTurnstileUnavailable('Private contact Turnstile configuration required');
+        }
+        $contents = file_get_contents($path, false, null, 0, 4097);
+        if ($contents === false || strlen($contents) > 4096) throw new SiteTurnstileUnavailable('Invalid contact Turnstile configuration');
+        $settings = json_decode($contents, true, 8);
+    }
+    if (!is_array($settings)) throw new SiteTurnstileUnavailable('Invalid contact Turnstile configuration');
+    foreach (['site_key', 'secret_key'] as $key) {
+        if (!is_string($settings[$key] ?? null) || !preg_match('/\A[a-zA-Z0-9_-]{1,256}\z/', $settings[$key])) {
+            throw new SiteTurnstileUnavailable('Invalid contact Turnstile configuration');
+        }
+    }
+    return $settings;
+}
+
+function site_turnstile_verify(array $config, array $settings, mixed $token, callable $reserveAttempt): string {
+    if (!is_string($token) || trim($token) === '' || strlen($token) > 2048) {
+        throw new SiteTurnstileRejected();
+    }
+    if (!$reserveAttempt()) throw new SiteContactRateLimited();
+    if (!function_exists('curl_init')) throw new SiteTurnstileUnavailable();
+    $curl = curl_init('https://challenges.cloudflare.com/turnstile/v0/siteverify');
+    curl_setopt_array($curl, [
+        CURLOPT_POST => true,
+        CURLOPT_POSTFIELDS => http_build_query(['secret' => $settings['secret_key'], 'response' => $token]),
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 3,
+        CURLOPT_TIMEOUT => 6,
+    ]);
+    $response = curl_exec($curl);
+    if (!is_string($response) || curl_getinfo($curl, CURLINFO_RESPONSE_CODE) !== 200) {
+        throw new SiteTurnstileUnavailable();
+    }
+    $result = json_decode($response, true);
+    if (!is_array($result) || !is_bool($result['success'] ?? null)) throw new SiteTurnstileUnavailable();
+    if (!$result['success']) {
+        if (array_intersect(['internal-error', 'missing-input-secret', 'invalid-input-secret'], (array)($result['error-codes'] ?? []))) {
+            throw new SiteTurnstileUnavailable();
+        }
+        throw new SiteTurnstileRejected();
+    }
+    $hostname = strtolower((string)parse_url($config['public_base_url'], PHP_URL_HOST));
+    if (strtolower((string)($result['hostname'] ?? '')) !== $hostname || ($result['action'] ?? null) !== 'contact') {
+        throw new SiteTurnstileRejected();
+    }
+    return hash('sha256', 'contact-turnstile:'.$token);
+}
+
 final class SiteValidation extends InvalidArgumentException {
     public function __construct(public array $fields) { parent::__construct('validation'); }
 }
@@ -129,7 +194,9 @@ final class SiteService {
 
     public function contact(array $request, string $ip): array {
         $language = $this->lang($request['language'] ?? 'ca'); $generic = ['received' => true, 'message' => $this->labels($language)['received']];
-        if ($this->honeypotFilled($request) || !$this->storage->rate('contact', $ip)) return $generic;
+        if ($this->honeypotFilled($request)) return $generic;
+        $turnstile = site_turnstile_settings($this->config);
+        if ($turnstile === null && !$this->storage->rate('contact', $ip)) return $generic;
         $formId = $this->key($request['form_id'] ?? null);
         $row = $this->q('SELECT * FROM forms WHERE id=?', [$formId])->fetch();
         if (!$row) throw new InvalidArgumentException('form_unavailable');
@@ -161,13 +228,32 @@ final class SiteService {
         }
         if (($form['require_privacy'] ?? false) && !in_array($request['privacy'] ?? '', ['1', true, 1, 'on'], true)) $errors['privacy'] = 'required';
         if ($errors) throw new SiteValidation($errors);
+        $verification = null;
+        if ($turnstile !== null) {
+            $verification = site_turnstile_verify(
+                $this->config, $turnstile, $request['cf-turnstile-response'] ?? null,
+                fn() => $this->storage->rate('contact-verification', $ip, 20)
+            );
+        }
         $dedup = hash('sha256', $formId.':'.$requestId); $fingerprint = hash('sha256', $this->json([$formId, $row['revision'], $language, $fields, $email]));
-        $result = $this->tx(function () use ($row, $form, $formId, $private, $language, $fields, $email, $dedup, $fingerprint) {
+        $result = $this->tx(function () use ($row, $form, $formId, $private, $language, $fields, $email, $dedup, $fingerprint, $verification, $ip) {
             $prior = $this->q('SELECT id,fields,email,language,form_revision FROM messages WHERE dedup_key=?', [$dedup])->fetch();
             if ($prior) {
                 $priorFingerprint = hash('sha256', $this->json([$formId, $prior['form_revision'], $prior['language'], json_decode($prior['fields'], true), $prior['email']]));
                 if (!hash_equals($priorFingerprint, $fingerprint)) throw new InvalidArgumentException('request_conflict');
                 return ['id' => $prior['id']];
+            }
+            if ($verification !== null) {
+                // Siteverify can accept closely concurrent validations of the same token.
+                if ($this->q('SELECT 1 FROM rates WHERE key=?', [$verification])->fetchColumn()) {
+                    throw new SiteTurnstileRejected();
+                }
+                $now = time();
+                $key = hash('sha256', 'contact:'.$ip);
+                if ((int)$this->q('SELECT COUNT(*) FROM rates WHERE key=? AND occurred_at>=?', [$key, $now - 3600])->fetchColumn() >= 5) {
+                    throw new SiteContactRateLimited();
+                }
+                foreach ([$verification, $key] as $entry) $this->q('INSERT INTO rates VALUES (?,?)', [$entry, $now]);
             }
             $id = $this->id();
             $this->q("INSERT INTO messages VALUES (?,?,?,?,?,?,?,'new',?)", [$id, $formId, $row['revision'], $language, $this->json($fields), $email, time(), $dedup]);

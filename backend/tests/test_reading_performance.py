@@ -139,8 +139,8 @@ def test_sdk_preserves_schema_and_sends_flex_breakpoints_and_prices_returned_usa
     assert row["cost_source"] == ("reported" if reported_zero else "estimated")
     assert row["cached_tokens"] == 1024 and pricing["cache_write_tokens"] == 512
     budget = reading_budget.status(identifier)
-    assert budget["spent_usd"] == 0  # A measured tariff estimate is not an invoice.
-    assert budget["reserved_usd"] == .0033  # Confirmed Flex, all input as writes, +10%.
+    assert budget["spent_usd"] == float(expected)
+    assert budget["reserved_usd"] == 0
     assert pricing["billing_confirmed"] is False
     client.close()
     asyncio.run(async_client.aclose())
@@ -154,7 +154,7 @@ def test_incomplete_or_unknown_accounting_does_not_release_holds(change):
     if change == "missing_writes": del usage["input_tokens_details"]["cache_write_tokens"]
     if change == "unknown_tier": args["tier"] = "auto"
     if change == "invalid_counts": usage["input_tokens_details"]["cached_tokens"] = 1001
-    if change == "other_model": args["model"] = "gpt-6-luna"
+    if change == "other_model": args["model"] = "gpt-6.2-sol"
     if change == "new_tariff": args["rates"]["cost_in"] = 3
     if change == "long_ttl": args["options"]["ttl"] = "12h"
     if change == "boolean_input": args["tokens"]["input_tokens"] = True
@@ -182,11 +182,9 @@ def test_long_context_surcharge_and_nonzero_hold_are_preserved():
     assert Decimal(result["reservation_bound_usd"]) == Decimal(".83325")
 
 
-@pytest.mark.parametrize("url,extra", [("https://proxy.invalid/v1", None),
-    ("https://api.openai.com/v1", {"service_tier": "default"}),
-    ("https://api.openai.com/v1", {"max_output_tokens": 128000})])
-def test_flex_cannot_price_a_proxy_or_body_override(url, extra):
-    model = ChatOpenAI(model=MODEL, api_key="fake", base_url=url, extra_body=extra)
+@pytest.mark.parametrize("extra", [{"service_tier": "default"}, {"max_output_tokens": 128000}])
+def test_flex_cannot_price_a_body_override(extra):
+    model = ChatOpenAI(model=MODEL, api_key="fake", extra_body=extra)
     with pytest.raises(ValueError):
         prepare(model, [SystemMessage(content="Instructions"), HumanMessage(content=json.dumps(source()))])
 
@@ -222,3 +220,115 @@ def test_standard_terminal_usage_without_cache_writes_keeps_the_premium():
                       {"input_tokens_details": {"cached_tokens": 500}}, rates, "default", {})
     assert not result["cache_breakdown_complete"] and result["cache_write_tokens"] is None
     assert Decimal(result["reservation_bound_usd"]) == Decimal(".00286") and not result["billing_confirmed"]
+
+
+@pytest.mark.parametrize(("provider", "identifier", "base_url", "flex"), [
+    ("openai", "gpt-6.1-sol", "https://api.openai.com/v1", True),
+    ("openai", "gpt-6.1-terra", "https://api.openai.com/v1", True),
+    ("openai", "gpt-6-luna", "https://api.openai.com/v1", True),
+    ("openai", "gpt-6-astra", "https://api.openai.com/v1", True),
+    ("openai", "gpt-5.6-luna", "https://api.openai.com/v1", False),
+    ("openai", "gpt-6.2-sol", "https://api.openai.com/v1", False),
+    ("openai", "gpt-6.1-sol", "https://proxy.invalid/v1", False),
+    ("openrouter", "openai/gpt-6.1-sol", "https://openrouter.ai/api/v1", False),
+])
+def test_wire_only_sends_flex_on_published_native_routes(provider, identifier, base_url, flex, monkeypatch):
+    from backend.services.agent_behavior import operation_input
+    from backend.services.agent_execution_models import AgentOperation
+    from backend.services.reading_performance import eligible
+
+    def metadata():
+        return dict(agent_id="test", agent_name="", operation="knowledge.process-source.phase",
+                    origin="", run_id="", workspace_id="", user_id="", profile="")
+    monkeypatch.setattr(ledger, "context_metadata", metadata)
+    requests = []
+    payload = source()
+    request = AgentOperation(skill_id="knowledge", operation=payload["operation"], input=payload["input"],
+                             output_schema=payload["output_schema"])
+
+    def respond(req):
+        requests.append(req)
+        return httpx.Response(200, json={"id": "chatcmpl-standard", "object": "chat.completion",
+            "created": 1, "model": identifier, "choices": [{"index": 0, "finish_reason": "stop",
+            "message": {"role": "assistant", "content": "grounded"}}]})
+
+    assert eligible(provider, identifier, base_url) is flex
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        model = instrument(ChatOpenAI(model=identifier, api_key="fake", base_url=base_url,
+            timeout=900, use_responses_api=False, http_client=client), provider, identifier)
+        model, messages = prepare(model, [SystemMessage(content="Instructions"),
+            HumanMessage(content=operation_input(request))], enabled=eligible(provider, identifier, base_url))
+        assert model.invoke(messages).content == "grounded"
+    body = json.loads(requests[0].content)
+    native_standard = provider == "openai" and base_url == "https://api.openai.com/v1" and not flex
+    expected_tier = "flex" if flex else "default" if native_standard else None
+    assert body.get("service_tier") == expected_tier
+    assert ("prompt_cache_options" in body) == (flex and identifier == MODEL)
+    msg = body["messages"][1]["content"]
+    wire = json.loads(text(msg) if isinstance(msg, list) else msg)
+    inner = json.loads(wire["input"])
+    assert inner == json.loads(payload["input"]) and wire["output_schema"] == payload["output_schema"]
+    assert list(inner).index("instruction") < list(inner).index("chunks")
+    assert requests[0].extensions["timeout"]["read"] == (60 if native_standard else 900)
+    assert requests[0].extensions["timeout"]["connect"] == (45 if native_standard else 900)
+
+
+@pytest.mark.parametrize(("failure", "settled"), [(429, True), (500, False),
+    (httpx.ConnectError, True), (httpx.ReadTimeout, False)])
+def test_direct_budget_only_releases_proven_uncharged_failures(failure, settled, monkeypatch):
+    from openai import APIError
+
+    def respond(request):
+        if isinstance(failure, int):
+            return httpx.Response(failure, json={"error": {"message": "Provider unavailable"}})
+        raise failure("Transport unavailable", request=request)
+
+    metadata = ledger.context_metadata()
+    monkeypatch.setattr(ledger, "context_metadata", lambda: {**metadata, "operation": "knowledge.process-source.phase"})
+    identifier = reading_budget.configure(.50)
+    with reading_budget.session(identifier), httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        model = instrument(ChatOpenAI(model=MODEL, api_key="fake", max_tokens=4096,
+            http_client=client), "openai", MODEL)
+        with reading_budget.attempted_requests() as calls, pytest.raises(APIError) as caught:
+            model.invoke("source")
+    assert getattr(caught.value, "gnosi_reading_socket_timeout", False) is (failure is httpx.ReadTimeout)
+    assert reading_budget.settled_without_charge(calls) is settled
+    assert (reading_budget.status(identifier)["reserved_usd"] == 0) is settled
+
+
+@pytest.mark.parametrize(("provider", "identifier", "base_url", "expected"), [
+    ("openai", "gpt-6.2-sol", "https://api.openai.com/v1", .003),
+    ("openrouter", "openai/gpt-6.2-sol", "https://openrouter.ai/api/v1", .0123),
+])
+def test_budget_settlement_uses_the_provider_that_served_the_model(provider, identifier, base_url, expected, monkeypatch):
+    from backend.agent import model_catalog
+
+    metadata = ledger.context_metadata()
+    monkeypatch.setattr(ledger, "context_metadata", lambda: {**metadata, "operation": "knowledge.process-source.phase"})
+    monkeypatch.setattr(model_catalog, "catalog_model_cost", lambda p, *_:
+                        {"cost_in": 2, "cost_out": 10} if p == "openai" else {"cost_in": 4, "cost_out": 12})
+    bodies = []
+
+    def respond(request):
+        bodies.append(json.loads(request.content))
+        response = {"id": "chatcmpl-native", "object": "chat.completion", "created": 1, "model": identifier,
+                    "choices": [{"index": 0, "finish_reason": "stop",
+                                 "message": {"role": "assistant", "content": "Source verified"}}],
+                    "usage": {"prompt_tokens": 1000, "completion_tokens": 100, "total_tokens": 1100,
+                              "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0}}}
+        if provider == "openrouter":
+            response.update(id="gen-provider-billing", is_byok=False)
+            response["usage"]["cost"] = .0123
+        else:
+            response["service_tier"] = "default"
+        return httpx.Response(200, json=response)
+
+    budget_id = reading_budget.configure(.50)
+    with reading_budget.session(budget_id), httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        model = instrument(ChatOpenAI(model=identifier, api_key="fake", base_url=base_url,
+            max_tokens=4096, use_responses_api=False, http_client=client), provider, identifier)
+        assert model.invoke("Source").content == "Source verified"
+    assert bodies[0].get("service_tier") == ("default" if provider == "openai" else None)
+    balance = reading_budget.status(budget_id)
+    assert balance["spent_usd"] == expected
+    assert balance["reserved_usd"] == 0

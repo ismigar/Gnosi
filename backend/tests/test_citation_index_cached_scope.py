@@ -1,5 +1,6 @@
 """Citation indexing must not hydrate pages from known unrelated tables."""
 from pathlib import Path
+from dataclasses import replace
 
 import pytest
 
@@ -43,6 +44,48 @@ def test_known_reference_without_cached_key_still_reads_legacy_frontmatter(tmp_p
     path.write_text('---\ntable_id: reference-table\nCitation Key: recovered2026\n---\nBody')
     result = index([{'id': 'resource', 'path': str(path), 'metadata': {'table_id': 'REFERENCE-TABLE'}}])
     assert result['recovered2026']['id'] == 'resource'
+
+
+def test_registered_citation_key_variants_resolve_from_cache_and_frontmatter(tmp_path):
+    path = tmp_path / 'reference.md'
+    path.write_text('---\ntable_id: reference-table\nClau de citació: on-disk\n---\nBody', encoding='utf-8')
+    result = index([
+        {'id': 'cached', 'metadata': {'table_id': REFERENCE, 'citation key': 'cached-key'}},
+        {'id': 'cold', 'path': str(path), 'metadata': {'table_id': REFERENCE}},
+    ])
+    assert result['cached-key']['id'] == 'cached'
+    assert result['on-disk']['id'] == 'cold'
+
+
+def test_renamed_citation_column_is_used_for_indexing(tmp_path):
+    path = tmp_path / 'reference.md'
+    path.write_text(
+        "---\ntable_id: reference-table\nCatalog ID: on-disk\nAutora:\n- nom: Ada\n  cognom1: O’Connor\n"
+        "Año de publicación: 2025\nPublisher: O'Reilly Media\n---\nBody", encoding='utf-8',
+    )
+    entries = [
+        {'id': 'cached', 'metadata': {
+            'table_id': REFERENCE, 'Catalog ID': 'cached-key', 'Citation Key': 'old',
+            'Autora': [{'nom': 'Ada', 'cognom1': 'O’Connor'}], 'Año de publicación': 2025, 'Publisher': "O'Reilly Media",
+        }},
+        {'id': 'cold', 'path': str(path), 'metadata': {'table_id': REFERENCE}},
+    ]
+    deps = replace(dependencies(entries), citation_key_column=lambda _id: 'Catalog ID')
+    result = search.ensure_citation_index('fixture', CitationIndexState(), deps)
+    assert set(result) == {'cached-key', 'on-disk'}
+    for entry in result.values():
+        assert entry['author'] == 'Ada O’Connor' and entry['year'] == '2025'
+        assert "o'reilly media" in entry['search']
+
+
+def test_cached_index_is_rebuilt_when_a_different_column_supplies_citation_keys():
+    entries = [{'id': 'ref', 'metadata': {'table_id': REFERENCE, 'Citation Key': 'old-key', 'Catalog ID': 'new-key'}}]
+    column = 'Citation Key'
+    deps = replace(dependencies(entries), citation_key_column=lambda _id: column)
+    state = CitationIndexState()
+    assert set(search.ensure_citation_index('fixture', state, deps)) == {'old-key'}
+    column = 'Catalog ID'
+    assert set(search.ensure_citation_index('fixture', state, deps)) == {'new-key'}
 
 
 @pytest.mark.parametrize('metadata', [{}, {'table_id': ''}, {'database_table_id': '   '}])

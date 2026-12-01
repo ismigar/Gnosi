@@ -205,6 +205,7 @@ tests:
   - backend/tests/test_agent_skill_runtime.py
   - backend/tests/test_generated_tool_validator.py
   - backend/tests/test_ai_model_registry_api.py
+  - backend/domains/configuration/ai/content_routes.py
   - backend/tests/test_ai_content_routes.py
   - backend/tests/test_pipeline_ai_client.py
   - backend/tests/test_provider_delete.py
@@ -342,8 +343,14 @@ into the agent runtime.
 AI settings keep provider credentials, connection tombstones, model registry,
 budget and usage routes in a strictly typed compatibility facade. Editor
 generation and correction live in the configuration AI domain, while validated
-YAML mapping loads and explicit legacy response metadata preserve the existing
-HTTP and OpenAPI contracts exactly.
+YAML mapping loads and explicit legacy response metadata preserve their typed
+response shapes.
+
+`POST /api/ai/generate` and `POST /api/ai/correct` return HTTP `402 Payment
+Required` when the selected provider returns 402 for credits or billing. The
+response body is `{"detail": "Check the AI provider's credits and billing settings."}`.
+Clients can identify the billing failure by status code. The **Edit with AI**
+dialog localizes the message and keeps the prompt open so the user can retry.
 
 ## Tool governance
 
@@ -1413,13 +1420,13 @@ Each interpretation returns ordered passage results with ideas, exact quotations
 
 Larger source windows contribute to a hierarchical argument map, including the ending. Local neighbours and lexical retrieval across all original passages supply context during interpretation. Prior notes, themes, questions and contradictions are stored as structured checkpoint data, and pertinent entries are selected for later reading. Every note and all observations contribute to the joint map. Review examines every proposed note with original evidence and both maps, returning sparse corrections; unchanged notes are retained locally. Exact citations establish provenance, not semantic correctness. Lexical retrieval and generated maps may miss nuance and are not a substitute for human judgment.
 
-`semantic-state` checkpoints retain maps, validated plans, observations and completed reviews. Reuse requires matching execution policy, original chunks, configured fields, title and language. When only the knowledge index changes, paid source-grounded drafts and maps remain reusable, but every note must be reviewed again with current connection candidates; previous reviews cannot certify those drafts. Legacy action checkpoints remain preserved but cannot be silently imported after the skill change; preflight exposes their incompatibility and requires explicit reprocessing. No update starts a book job, changes its model or increases its spending limit. Preflight includes overview, interpretation, joint synthesis and review; note volume and repair needs are estimates, while the existing durable budget gates every actual call.
+`semantic-state` checkpoints retain maps, validated plans, observations and completed reviews. Reuse requires matching execution policy, original chunks, configured fields, title and language. When only the knowledge index changes, maps, drafts and completed source-fidelity reviews remain reusable. Before writing, Gnosi resolves navigation links against the current index and preserves their visible labels when a destination is absent or ambiguous. Legacy action checkpoints remain preserved but cannot be silently imported after the skill change; preflight exposes their incompatibility and requires explicit reprocessing. No update starts a book job, changes its model or increases its spending limit. Preflight includes overview, interpretation, joint synthesis and review; note volume and repair needs are estimates, while the existing durable budget gates every actual call.
 
 Source cost preflight tokenizes known passages, instructions and schemas with the locally available model tokenizer. For an OpenAI route with an unrecognized model ID, it may use the installed o200k reference encoding and identifies that approximation. Without an available tokenizer it explicitly reports the conservative UTF-8 fallback. The estimate never downloads vocabulary assets. It honors `TIKTOKEN_CACHE_DIR` and `DATA_GYM_CACHE_DIR`. With neither set, it checks `cache/tokenizers` under the per-device Gnosi data directory before the default temporary cache. To prepare the persistent cache separately, point `TIKTOKEN_CACHE_DIR` at that directory while running `uv run python -c 'import tiktoken; tiktoken.get_encoding("o200k_base")'`. Response length, repeated navigation and repairs still require assumptions. Pricing does not change execution context limits, fragment grouping, evidence identities or the durable spending cap.
 
 Semantic preflight prepares only the active reading engine. On a cold Vault, resource lookup can use the per-device page index as a hint: it verifies containment and the current source ID, preserves the shared index and falls back to normal discovery for absent, stale or corrupt hints. Review notes with identical primary evidence share schema definitions, and a common document label is transmitted once. Complete original spans, primary-source constraints, classifications and citation provenance remain intact. Model selection, saved reading identity and the spending limit remain explicit.
 
-Direct OpenAI `gpt-6.1-sol` source-reading phases use Flex and explicit 30-minute prompt caching. Stable instructions and shared JSON fields precede changing evidence. Native Responses format updates place the exact strict schema after the initial reusable instruction prefix, leaving the top-level format stable. An identical schema repeated in the reading envelope is removed only from its model-facing copy; the native schema and complete local validation remain unchanged. Original text, delivery size, selected reasoning effort and the durable book limit are preserved. Other operations, providers and models keep their existing transport settings. There is no automatic fallback to Standard or another model. Preflight assumes no cache hits and exposes Flex's price/waiting tradeoff; cancellation, timeout and retry limits still apply.
+Reading sends stable instructions and shared JSON before changing evidence. OpenAI direct reading uses Flex for GPT-6 Astra, GPT-6.1 Sol, GPT-6.1 Terra and GPT-6 Luna when enabled. Other routes use their ordinary transport with the selected model and effort. OpenRouter routes take their prices and funding information from OpenRouter, including when the upstream model ID starts with `openai/`. GPT-6.1 Sol on Flex also uses explicit 30-minute caching. Native Responses format updates retain the exact strict schema behind the reusable instruction prefix.
 
 Semantic review can reference a draft's exact quotations from the existing complete-original catalog instead of repeating their literal text. Quote order and all other draft values are preserved; ambiguous or partial matches stay literal. The compact form is used only when its instruction overhead is smaller than the duplicated text. This representation works across semantic-reading providers and never removes an original passage or weakens the final evidence and prose checks.
 
@@ -1427,9 +1434,11 @@ Validated reading phases can also be reused across jobs through the existing pri
 
 Semantic final review groups of at most four notes reserve up to 4,096 output tokens, groups of five to ten reserve 8,192, and interpretation and larger groups retain 16,384. This changes generation headroom, not the content instructions, schema, original evidence or acceptance checks. Even syntactically valid JSON with provider truncation metadata is rejected as an incomplete batch before checkpoint acceptance. A reservation that cannot fit may halve only the unsaved note-review group, preserving all drafts, complete navigation maps and successful sibling groups. If one note still cannot fit, processing pauses without another transmission. Fragment delivery remains unchanged and each retry must acquire the same atomic budget reservation. Only an explicit pre-transmission budget error permits a reservation-driven split. An ambiguous pending-cost error stops the wave and resumes matching checkpoints instead of creating new review requests.
 
-Preflight assumes no cache hits and includes cache-write overhead. Reservations use the explicitly bound native tier and allow cache writes, maximum output and long-context surcharges before transmission. Flex refuses proxy endpoints and body overrides that could alter the priced request. Returned OpenAI usage records cache reads, writes and the served tier in a metadata-only `usage_pricing` table. Known Sol usage is priced with that tier and the published tariff; it remains an estimate, not a reported invoice. A complete, valid terminal usage record may replace its maximum-output reservation with a served-tier bound that treats all input as cache writes and retains a 10% margin. Wallet charges remain separate from nominal credit consumption: a reported zero does not release that bound. Missing counters, unknown tariffs, changed models, failed calls and unsupported cache lifetimes retain the original hold. Existing history is never reset and provider-reported reconciliation remains authoritative.
+Preflight assumes no cache hits, includes cache-write overhead and projects individual audits for 28% of remaining grouped passages. An atomic reservation covers each call before transmission. Complete terminal token usage from direct OpenAI settles the budget at the verified served tariff. An incomplete cache breakdown can keep a conservative hold. An explicit direct OpenAI HTTP 429 without usage or a proven connection failure before transmission releases the hold. A wallet charge remains separate from token consumption.
 
-A reading request with a non-zero cost reservation and an uncertain outcome is not automatically repeated. Only a proven connection-establishment failure or a failure before reservation can retry. The original hold and successful checkpoints remain intact, including across nested retry scopes and copied worker contexts.
+Standard direct OpenAI reading limits connection setup to 45 seconds and socket inactivity to 60 seconds, within the existing operation deadline. An inactive socket can trigger one retry for a tool-free reading operation. The first attempt retains its reservation and the retry acquires its own. Flex uses the existing longer transport limits. Other ambiguous outcomes keep their reservations.
+
+Independent reading work uses bounded concurrency with checkpointed results. A specialist repair that passes validation proceeds to joint review. Grouped audits can apply locally validated corrections, and unresolved substantive findings remain pending. During writing, progress advances with saved notes and the vault publishes cache invalidation once for the batch.
 
 Offline regression cases cover complete long-source delivery, joint review, attribution corrections, exact quotation binding, configured property types, partial repair, output-driven batch reduction, checkpoint reuse and interruption. They validate orchestration and invariants, not a live model's understanding of a whole book.
 
@@ -1759,3 +1768,9 @@ Chat, Reader podcasts and generated audio share the saved speech configuration w
 ## Reading body coverage
 
 Source-reading review also checks conceptual coverage in note bodies: argument steps, conditions and the provisional status of premises must remain explained. A literal quotation or a coverage marker alone does not establish that coverage. Review policy 9 invalidates earlier review batches while retaining paid interpretations, maps and the complete originals; a fresh model review is required for the stronger semantic criterion. Mechanical citation and prose checks remain mandatory, and do not themselves certify semantic quality.
+
+## Skill preferred-role routing and request classification
+
+In `adaptive` model-routing mode, `backend/services/agent_model_strategy.py` resolves `preferred_role_from_runtime` from the active skills in the profile's `resolved_runtime` using the precedence order `expert`, `director`, `documentalist`, `administrative`, `allrounder`, `worker`. `backend/agent/model_router.py` (`classify_request`, `route_model`) combines that `preferred_role` hint with hardened request classification (`_TOKEN_RE` tokenization, fenced code detection, multi-step question/line detection, and tightened simple-query criteria) while keeping hard routing constraints (`backend/services/agent_routing_policy.py`) authoritative. `backend/services/agent_operation_catalog.py` declares the role metadata for these operations.
+
+Conversations and catalog operations use the model configured on the selected profile or its optional model tier. The skill hint applies when a caller explicitly invokes the adaptive strategy.

@@ -1586,7 +1586,17 @@
         "remaining": "Budget mensuel restant : {{amount}}",
         "budget_partial": "Les dépenses mensuelles et le budget restant sont partiels : certains appels ont un coût inconnu.",
         "budget_estimated": "Les dépenses mensuelles comprennent des coûts estimés."
-      }
+      },
+      "model_tier_label": "Niveau de modèle (facultatif)",
+      "model_tier_desc": "Par défaut, ce profil utilise son modèle fixe. Choisir un niveau suit la table globale des niveaux.",
+      "model_tier_pinned": "Modèle fixe du profil (sans niveau)",
+      "model_tier_minimal": "Minimal (rapide et économique)",
+      "model_tier_standard": "Standard (équilibré)",
+      "model_tier_advanced": "Avancé (capacité maximale)",
+      "model_tier_fallback_label": "Basculer automatiquement vers le modèle suivant du niveau en cas d’erreur temporaire ou de quota",
+      "out_of_scope_label": "Hors périmètre (ce qu’il ne fait pas)",
+      "out_of_scope_desc": "Définissez les limites et les demandes que ce bot doit refuser ou rediriger.",
+      "out_of_scope_placeholder": "Ex. : Ne pas envoyer d’e-mails sans relecture, ne pas modifier les factures, ne pas donner d’avis juridique…"
     },
     "footer": {
       "close": "Fermer",
@@ -4274,6 +4284,7 @@
     "ai_preset_translate": "Traduire",
     "ai_empty": "L'IA n'a retourné aucun contenu.",
     "ai_error": "Impossible de générer",
+    "ai_payment_required": "Vérifiez les crédits et la facturation du fournisseur d’IA.",
     "ai_title": "Générer avec l'IA",
     "ai_language_placeholder": "Langue cible (p. ex. anglais)",
     "ai_prompt_placeholder": "Que voulez-vous que l'IA écrive ?",
@@ -4343,6 +4354,8 @@
     "ai_edit_stale": "La page a changé. Fermez cet aperçu et demandez une nouvelle modification."
   },
   "metadata_lookup": {
+    "choose_edition": "Choisissez l’édition du PDF",
+    "use_pdf_details": "Utiliser les données du PDF",
     "creating_resource": "Préparation de la ressource…",
     "saving_file": "Enregistrement du PDF…",
     "creating_cover": "Création de la couverture…",
@@ -5163,6 +5176,7 @@
     "title": "Surlignages du PDF"
   },
   "references_io": {
+    "import_zotero_hint": "Exportez la bibliothèque au format Zotero RDF, puis sélectionnez le fichier ici.",
     "export": "Exporter",
     "export_failed": "Erreur lors de l'export",
     "export_title": "Exporter les références",
@@ -5821,6 +5835,7 @@
     "label_prefix": "Espace de travail : {{name}}"
   },
   "zotero_extras": {
+    "collection_paths": "Collections Zotero",
     "add_field": "Ajouter un champ",
     "duplicate_key": "Ce champ existe déjà",
     "new_key_placeholder": "nouveau champ",
@@ -6241,6 +6256,11 @@
         "count_many": "{{count}} résultats"
       },
       "notebooks": {
+    "recommendations_title": "Articles associés",
+    "recommendations_scope": "Recherchez les références et les articles citants à partir des identifiants de cinq ressources du carnet au maximum.",
+    "recommendations_find": "Rechercher des articles associés",
+    "recommendations_empty": "Aucun nouvel article trouvé.",
+    "recommendations_error": "La recherche d’articles associés a échoué.",
         "title": "Carnets récents",
         "empty": "Vous n’avez pas encore de carnet dans cet espace de travail.",
         "count_one": "{{count}} source",
@@ -7187,10 +7207,16 @@
     "reprocess": "Retraiter",
     "checkpoint_incompatible_details": "Les {{count}} fragments enregistrés ne peuvent être réutilisés avec la source ou les réglages actuels. Ils restent enregistrés. Choisissez Retraiter pour examiner une nouvelle estimation avant de recommencer.",
     "budget_limit": "Limite de dépenses ({{currency}})",
+    "budget_extend_label": "Budget supplémentaire ({{currency}})",
+    "budget_extend_action": "Autoriser l’extension",
+    "budget_extend_busy": "Autorisation…",
+    "budget_extend_failed": "Impossible d’augmenter la limite de dépenses pour ce livre.",
     "batch_size": "Fragments par lot",
     "estimate_loading": "Calcul sans appels IA…",
     "estimate_failed": "Impossible de calculer l’estimation. Fermez puis rouvrez pour réessayer.",
     "estimate_progress": "{{saved}} fragments enregistrés ; {{remaining}} restants ; environ {{calls}} appels.",
+    "publish_saved_hint": "Tous les fragments et la révision conjointe sont terminés. Vous pouvez publier les notes révisées maintenant sans appels d’IA supplémentaires.",
+    "publish_saved_action": "Publier maintenant (sans IA)",
     "estimate_cost": "Estimation prudente de tout le travail restant : {{cost}}.",
     "estimate_unpriced": "Le modèle choisi ne dispose pas de tarif vérifié. Le traitement est bloqué jusqu’à la configuration du prix.",
     "estimate_tokens": "Entrée estimée : {{input}} ; sortie prévue : {{output}} jetons. Le contexte répété est inclus.",
@@ -7781,6 +7807,72 @@
     }
   },
   "literature": {
+    "study": {
+      "randomized-controlled-trial": "Essai contrôlé randomisé",
+      "clinical-trial": "Essai clinique",
+      "observational-study": "Étude observationnelle",
+      "case-report": "Rapport de cas",
+      "systematic-review": "Revue systématique",
+      "meta-analysis": "Méta-analyse",
+      "study-protocol": "Protocole d’étude",
+      "humans": "Humains",
+      "animals": "Animaux"
+    },
+    "citation_map": {
+      "external": "Créer la carte avec Connected Papers",
+      "external_scope": "Connected Papers affiche les articles similaires et les travaux antérieurs et dérivés de son index.",
+      "weight": "Similarité",
+      "build": "Créer la carte (1–5 articles)",
+      "title": "Carte bibliographique",
+      "prior": "Travaux antérieurs",
+      "derivative": "Travaux dérivés",
+      "scope": "La carte se limite aux points de départ choisis et aux citations disponibles. Alternez entre les flèches de citation directe et la similarité par références ou articles citants en commun.",
+      "count": "Citations avec les articles de la carte",
+      "empty": "Aucun travail trouvé.",
+      "references": "Références communes",
+      "citers": "Articles citants en commun",
+      "show_citations": "Afficher les citations directes",
+      "show_similarity": "Afficher la similarité"
+    },
+    "evidence": {
+      "manage_columns": "Gérer les colonnes",
+      "column_name": "Nom de la colonne",
+      "remove_column": "Retirer la colonne",
+      "add_column": "Ajouter une colonne",
+      "column_error": "Impossible d’enregistrer les colonnes.",
+      "use_open_text": "Récupérer le texte ouvert",
+      "open_text": "Texte ouvert de l’article",
+      "open_text_error": "Impossible de récupérer le texte ouvert.",
+      "open_text_truncated": "Seuls les premiers passages sont affichés.",
+      "open_text_license": "Licence",
+      "export_csv": "Preuves CSV",
+      "extract": "Proposer des valeurs à partir des résumés sélectionnés",
+      "extract_error": "Impossible d’extraire des valeurs des études sélectionnées.",
+      "title": "Tableau des preuves",
+      "study": "Étude",
+      "design": "Plan d’étude",
+      "population": "Population",
+      "intervention": "Intervention",
+      "comparison": "Comparateur",
+      "sample": "Échantillon",
+      "outcome": "Résultat",
+      "value": "Valeur",
+      "use_notebook": "Utiliser un extrait du carnet",
+      "notebook": "Carnet",
+      "choose_notebook": "Choisissez un carnet partagé",
+      "query": "Termes de recherche",
+      "find": "Rechercher des extraits",
+      "no_passages": "Aucun extrait de cette étude trouvé.",
+      "use_abstract": "Utiliser le résumé",
+      "abstract": "Résumé",
+      "excerpt": "Citation exacte",
+      "original": "Ouvrir le passage original",
+      "add": "Ajouter",
+      "edit": "Modifier",
+      "clear": "Effacer la cellule",
+      "save_error": "Enregistrement impossible. Vérifiez que la citation correspond à la source.",
+      "source_error": "Impossible de charger la source."
+    },
     "eyebrow": "Ressources académiques",
     "title": "Recherche bibliographique",
     "subtitle": "Recherchez, comparez et analysez la littérature scientifique sans perdre sa provenance.",
@@ -7794,6 +7886,17 @@
       "help": "Activez-le dans Configuration > Plugins pour utiliser la recherche bibliographique."
     },
     "search": {
+      "biomedical_sources": "Sélectionner les sources biomédicales",
+      "study_design": "Plan de l’étude",
+      "study_population": "Population étudiée",
+      "study_country": "Pays de l’étude",
+      "journal": "Revue",
+      "publisher": "Éditeur",
+      "min_sample_size": "Taille minimale de l’échantillon",
+      "max_study_duration_days": "Durée maximale en jours",
+      "journal_quartile": "Quartile de la revue",
+      "exclude_retracted": "Exclure les rétractations connues",
+      "exclude_preprints": "Exclure les prépublications",
       "placeholder": "Question, titre, auteur ou requête booléenne…",
       "query": "Requête bibliographique",
       "submit": "Rechercher",
@@ -7810,6 +7913,7 @@
       "source_queries": "Requêtes propres à chaque source",
       "source_queries_help": "Facultatif : adaptez la syntaxe de chaque source manuellement ou avec l'IA. Un champ vide utilise la requête principale.",
       "result_count": "{{count}} résultats",
+      "min_citations": "Nombre minimal de citations",
       "date_from": "Depuis l'année",
       "date_to": "Jusqu'à l'année",
       "language": "Langue",
@@ -7855,6 +7959,7 @@
       "no_results_help": "Essayez une requête plus large ou activez davantage de sources."
     },
     "result": {
+      "retracted": "Rétracté",
       "authors": "Auteurs",
       "year": "Année",
       "publication": "Publication",
@@ -7893,6 +7998,7 @@
       "error": "Impossible d'importer les ressources."
     },
     "ai": {
+      "rerank_agent": "Reclasser avec le modèle d’IA configuré",
       "enter_question": "Écrivez une question ou une requête avant de demander l'aide de l'IA.",
       "assist": "Aide IA",
       "generating": "Préparation…",
@@ -7932,6 +8038,12 @@
       "error": "Les métadonnées n’ont pas pu être récupérées."
     },
     "review": {
+      "deep_run": "Lancer une revue approfondie avec l’IA",
+      "deep_running": "Recherche et analyse des études…",
+      "deep_title": "Revue approfondie",
+      "deep_scope": "Études analysées : {{count}}. Textes ouverts disponibles pour l’analyse : {{fullTexts}}. Ouvrez les citations pour vérifier les affirmations.",
+      "deep_partial": "Certaines sources ont échoué ou renvoyé des résultats partiels.",
+      "deep_error": "Impossible de terminer la revue approfondie.",
       "title": "Revues de littérature",
       "question": "Question de recherche",
       "protocol": "Protocole",
@@ -7998,6 +8110,27 @@
       "snowball_error": "Le réseau de citations n’a pas pu être étendu.",
       "add_snowball_selected": "Ajouter {{count}} candidats",
       "snowball_human_add": "Aucune œuvre n’est ajoutée sans sélection humaine.",
+      "positions": "Classer les études sélectionnées",
+      "snowball_suggestions": "Proposer des recherches de citations",
+      "ai_positions": "Position des études",
+      "ai_snowball": "Recherches de citations proposées",
+      "analysis_summary": "Résumé généré",
+      "analysis_claims": "Affirmations avec citations exactes",
+      "no_verified_claims": "Aucune affirmation avec une citation vérifiable.",
+      "analysis_themes": "Thèmes",
+      "analysis_contradictions": "Contradictions",
+      "analysis_gaps": "Lacunes",
+      "analysis_next_searches": "Prochaines recherches",
+      "positions_scope": "Résultats des études sélectionnées selon les résumés. Vérifiez chaque extrait et sa classification.",
+      "position_yes": "Oui",
+      "position_no": "Non",
+      "position_possible": "Possible",
+      "position_mixed": "Mixte",
+      "position_unclear": "Indéterminé",
+      "analysis_backward_queries": "Vers les travaux cités",
+      "analysis_forward_queries": "Vers les travaux citants",
+      "analysis_identifiers": "Identifiants",
+      "analysis_cautions": "Observations",
       "ai_synthesize": "Synthèse assistée",
       "ai_screen": "Suggestions de sélection",
       "ai_snowball": "Proposition de citations",
@@ -8545,7 +8678,8 @@
     "update": "Nouvelle version de l’original",
     "use_update": "Appliquer la nouvelle version",
     "executor": "Bot exécutant",
-    "assign_operation": "Utiliser ce bot pour cette opération"
+    "assign_operation": "Utiliser ce bot pour cette opération",
+    "out_of_scope": "Hors périmètre"
   },
   "agent_team": {
     "routes_help": "Facultatif : choisissez les bots pouvant recevoir chaque type de tâche lorsqu’une aide est demandée à l’équipe. Sans affectation, le principal planifie sa répartition. Le bot adapté au coût estimé le plus faible est choisi ; un coût inconnu n’est pas considéré comme nul.",
@@ -9940,6 +10074,39 @@
       "passed": "Réussi",
       "regressed": "Régression détectée",
       "failed": "Échoué"
+    }
+  },
+  "watchdog": {
+    "title": "Superviseur d’exécutions",
+    "subtitle": "Détecte les exécutions bloquées ou erreurs temporaires et propose des actions de reprise sûres.",
+    "empty": "Aucune alerte ouverte du superviseur.",
+    "sweep_now": "Vérifier maintenant",
+    "dismiss": "Ignorer",
+    "kind": {
+      "stale_run": "Exécution bloquée",
+      "transient_failure": "Erreur temporaire",
+      "persistent_failure": "Erreur persistante"
+    },
+    "action": {
+      "resume": "Action suggérée : reprendre",
+      "switch_model": "Action suggérée : changer de modèle",
+      "inspect": "Action suggérée : examiner la trace"
+    }
+  },
+  "workflow_chains": {
+    "title": "Chaînes d’agents",
+    "subtitle": "Flux asynchrones en plusieurs étapes avec transfert persistant des résultats.",
+    "empty": "Aucune chaîne d’agents pour le moment.",
+    "run": "Exécuter",
+    "resume": "Reprendre",
+    "cancel": "Annuler",
+    "status": {
+      "pending": "En attente",
+      "running": "En cours",
+      "awaiting_confirmation": "En attente de confirmation",
+      "completed": "Terminée",
+      "failed": "Échouée",
+      "cancelled": "Annulée"
     }
   }
 }

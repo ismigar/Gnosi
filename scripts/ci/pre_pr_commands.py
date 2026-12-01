@@ -18,7 +18,7 @@ def _python(name: str, *arguments: str) -> Step:
     return Step(name, ("uv", "run", *arguments))
 
 
-def build_steps(root: Path, base_sha: str, *, quick: bool) -> list[Step]:
+def build_steps(root: Path, base_sha: str, *, quick: bool, threaded_frontend: bool = False) -> list[Step]:
     """Keep local commands explicit; never execute shell text from a workflow."""
     ci_tests = sorted(
         path.relative_to(root).as_posix() for path in (root / "backend/tests").glob("test_ci_*.py")
@@ -83,6 +83,9 @@ def build_steps(root: Path, base_sha: str, *, quick: bool) -> list[Step]:
         )
         return steps
     resources = ("desktop/scripts/backend_resources.py", "desktop/tests/test_backend_resources.py")
+    frontend = ("pnpm", "test:frontend")
+    if threaded_frontend:
+        frontend += ("--pool=threads", "--no-file-parallelism")
     steps.extend(
         [
             Step("OpenAPI and frontend API contracts", ("pnpm", "check:api-client")),
@@ -121,7 +124,7 @@ def build_steps(root: Path, base_sha: str, *, quick: bool) -> list[Step]:
                 "extensions",
             ),
             _python("Complete Python suite", "pytest"),
-            Step("Complete frontend suite", ("pnpm", "test:frontend")),
+            Step("Complete frontend suite", frontend),
             Step("Production frontend build", ("pnpm", "build:frontend")),
             Step("Complete desktop suite", ("pnpm", "test:desktop")),
             _python("Complete browser acceptance suite", "python", "scripts/ci/browser_acceptance.py"),

@@ -17,6 +17,7 @@ from backend.domains.vault.links.document_inventory import (
 from backend.domains.vault.pages.foundation_values import PageMetadata
 from backend.domains.vault.pages.index_entries import PageCacheEntry as PageCacheEntry
 from backend.domains.vault.schemas.pages import PagePatchRequest
+from backend.services.reference_field_names import citation_key_property_name, citation_key_value
 from backend.utils.metadata_io import read_vault_text
 
 Metadata = PageMetadata
@@ -219,7 +220,9 @@ def _invalidate_patch_caches(
     with dependencies.body_cache_lock():
         dependencies.body_cache().pop(str(file_path), None)
     dependencies.invalidate_page_responses()
-    if str(original_metadata.get("Citation Key") or "") != str(metadata.get("Citation Key") or ""):
+    table_id = dependencies.get_table_id(metadata)
+    key_column = citation_key_property_name(dependencies.table_by_id(table_id)) if table_id else None
+    if citation_key_value(original_metadata, key_column) != citation_key_value(metadata, key_column):
         dependencies.invalidate_citation_index()
 
 
