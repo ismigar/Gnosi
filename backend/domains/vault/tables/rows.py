@@ -404,12 +404,16 @@ def virtual_page_loader(
 def prepare_create_table_metadata(
     metadata: RegistryData,
     dependencies: TableMetadataDependencies,
+    *,
+    normalize_authorship: Callable[[RegistryData, RegistryData], RegistryData] | None = None,
 ) -> tuple[RegistryData, RegistryData | None]:
     """Normalize a new row and apply schema-defined default options."""
     table_id = dependencies.table_id(metadata)
     table = dependencies.table_by_id(table_id) if table_id else None
     if not table:
         return metadata, None
+    if normalize_authorship is not None:
+        metadata = normalize_authorship(metadata, table)
     metadata, _ = dependencies.storage_names(metadata, table)
     dependencies.stamp_system_dates(metadata, table, is_create=True)
     raw_properties = table.get("properties") or []

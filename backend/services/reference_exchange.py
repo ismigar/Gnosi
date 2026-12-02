@@ -175,16 +175,22 @@ def ris_roles(item_type: str) -> dict[str, str]:
     return roles
 
 
-def import_ris_details(out: dict[str, Any], tags: dict[str, list[str]]) -> dict[str, Any]:
-    for tag, column in RIS_FIELDS.items():
-        if tags.get(tag):
-            out[column] = tags[tag][0]
+def _import_ris_creators(out: dict[str, Any], tags: dict[str, list[str]]) -> None:
     for tag, column in ris_roles(str(out.get("Item Type") or "")).items():
         if tags.get(tag):
             people = [person for value in tags[tag] for person in parse_names(value)]
             out.setdefault(column, []).extend(people)
             if column != "Autoría" and tag in {"AU", "A1"}:
                 out.pop("Authors", None)
+    if out.get("Authors") and out.get("Autoría"):
+        out["Authors"] = "; ".join(text_names(out["Autoría"]))
+
+
+def import_ris_details(out: dict[str, Any], tags: dict[str, list[str]]) -> dict[str, Any]:
+    for tag, column in RIS_FIELDS.items():
+        if tags.get(tag):
+            out[column] = tags[tag][0]
+    _import_ris_creators(out, tags)
     raw = next((tags[t][0] for t in ("PY", "Y1", "DA") if tags.get(t)), "")
     parts = import_date(raw)
     if parts:

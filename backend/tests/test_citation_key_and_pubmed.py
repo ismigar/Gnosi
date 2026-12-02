@@ -489,10 +489,10 @@ def test_zotero_item_book_container():
 # --- Create-from-source: Authors (text) → Autoría (structured) --------------
 
 from backend.api.vault_routes import (  # noqa: E402
-    _authors_string_to_autoria,
     _fill_autoria_from_authors,
     _reference_autoria_prop,
 )
+from backend.services.reference_names import parse_reference_authors  # noqa: E402
 
 _AUTORIA_TABLE = {
     "id": "tbl-ref",
@@ -505,19 +505,19 @@ _AUTORIA_TABLE = {
 
 
 def test_authors_string_to_autoria_single_surname():
-    assert _authors_string_to_autoria("Turing, Alan M.") == [
+    assert parse_reference_authors("Turing, Alan M.") == [
         {"nom": "Alan M.", "cognom1": "Turing", "cognom2": ""}
     ]
 
 
 def test_authors_string_to_autoria_two_surnames():
-    assert _authors_string_to_autoria("García Fernández, Ismael") == [
+    assert parse_reference_authors("García Fernández, Ismael") == [
         {"nom": "Ismael", "cognom1": "García", "cognom2": "Fernández"}
     ]
 
 
 def test_authors_string_to_autoria_multiple():
-    out = _authors_string_to_autoria("Turing, Alan; Turkle, Sherry")
+    out = parse_reference_authors("Turing, Alan; Turkle, Sherry")
     assert out == [
         {"nom": "Alan", "cognom1": "Turing", "cognom2": ""},
         {"nom": "Sherry", "cognom1": "Turkle", "cognom2": ""},
@@ -525,14 +525,14 @@ def test_authors_string_to_autoria_multiple():
 
 
 def test_authors_string_to_autoria_institution_no_comma():
-    assert _authors_string_to_autoria("WHO") == [
+    assert parse_reference_authors("WHO") == [
         {"nom": "", "cognom1": "WHO", "cognom2": ""}
     ]
 
 
 def test_authors_string_to_autoria_empty():
-    assert _authors_string_to_autoria("") == []
-    assert _authors_string_to_autoria(None) == []
+    assert parse_reference_authors("") == []
+    assert parse_reference_authors(None) == []
 
 
 def test_reference_autoria_prop_detection():
@@ -597,3 +597,58 @@ def test_fill_autoria_preserves_existing_value(monkeypatch):
     # Does not overwrite a value the caller already provided.
     assert out["Autoría"] == existing
     assert out["Authors"] == "Turing, Alan M."
+
+
+def test_fill_canonical_autoria_consumes_import_aliases(monkeypatch):
+    monkeypatch.setattr("backend.api.vault_routes.get_reference_table_id", lambda: "tbl-ref")
+    table = {"properties": [
+        {"name": "Authors", "type": "text"},
+        {"name": "Custom author", "type": "autoria", "config": {"citation_role": "author"}},
+        {"name": "Autoría", "type": "autoria"},
+        {"name": "Autoria", "type": "autoria"},
+    ]}
+    author = {"nom": "Encarnación", "cognom1": "López", "cognom2": ""}
+    for source in (
+        {"Authors": "López, Encarnación"},
+        {"Autoría": "López,Encarnación"},
+        {"Autoría": " ", "Authors": "López, Encarnación"},
+        {"Autoría": [author], "Authors": "López, Encarnación"},
+    ):
+        metadata = _fill_autoria_from_authors({"table_id": "tbl-ref", **source}, table)
+        assert metadata["Autoria"] == [author]
+        assert "Autoría" not in metadata
+        assert "Authors" not in metadata
+        assert _fill_autoria_from_authors(metadata, table) == metadata
+
+    assert "Custom author" not in metadata
+    resolved_alias = _fill_autoria_from_authors({"table_id": "tbl-ref", "Autoria": "López, Encarnación"}, table)
+    assert resolved_alias["Autoria"] == [author]
+    conflicting = _fill_autoria_from_authors(
+        {"table_id": "tbl-ref", "Autoría": [author], "Authors": "Different, Name"}, table,
+    )
+    assert conflicting["Authors"] == "Different, Name"
+
+    from backend.services.references_io import parse_bibtex, parse_ris
+
+    bibtex = '@book{who, title={Guide}, author={{World Health Organization; Official Committee}}, year={2020}}'
+    ris = 'TY  - BOOK\nTI  - Guide\nAU  - Smith,John\nER  -\n'
+    for imported, expected_author in (
+        (parse_bibtex(bibtex)[0], {"nom": "World Health Organization; Official Committee", "cognom1": "", "cognom2": ""}),
+        (parse_ris(ris)[0], {"nom": "John", "cognom1": "Smith", "cognom2": ""}),
+    ):
+        saved = _fill_autoria_from_authors({"table_id": "tbl-ref", **imported}, table)
+        assert saved["Autoria"] == [expected_author]
+        assert "Authors" not in saved
+
+    from dataclasses import replace
+
+    from backend.api import vault_routes
+    from backend.domains.vault.api.core_routes import _prepare_create_table_metadata
+
+    alias_table = {"properties": [{"name": "Autoria", "type": "autoria", "aliases": ["Authors", "Autoría"]}]}
+    monkeypatch.setattr(vault_routes, "table_metadata_dependencies", replace(
+        vault_routes.table_metadata_dependencies, table_by_id=lambda _table_id: alias_table,
+    ))
+    stored, _ = _prepare_create_table_metadata({"table_id": "tbl-ref", **parse_bibtex(bibtex)[0]})
+    assert stored["Autoria"] == [{"nom": "World Health Organization; Official Committee", "cognom1": "", "cognom2": ""}]
+    assert not ({"Authors", "Autoría"} & stored.keys())
