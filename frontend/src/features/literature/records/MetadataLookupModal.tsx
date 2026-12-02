@@ -19,6 +19,7 @@ export interface MetadataLookupModalProps {
     readonly currentMetadata?: MetadataRecord;
     readonly isOpen: boolean;
     readonly mode?: MetadataLookupMode;
+    readonly projectSuggestion?: (suggestion: MetadataRecord) => MetadataRecord;
     readonly onApply?: (patch: Record<string, unknown>) => void;
     readonly onClose?: () => void;
     readonly onCreate?: (metadata: MetadataRecord, sourceFile?: File) => void;
@@ -33,6 +34,7 @@ export function MetadataLookupModal({
     currentMetadata = EMPTY_METADATA,
     isOpen,
     mode = 'enrich',
+    projectSuggestion,
     onApply,
     onClose,
     onCreate,
@@ -43,6 +45,7 @@ export function MetadataLookupModal({
         currentMetadata,
         isOpen,
         mode,
+        projectSuggestion,
         onApply,
         onClose,
         onCreate,

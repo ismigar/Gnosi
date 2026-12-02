@@ -9,6 +9,7 @@ import { uploadVaultCover } from '../../../shared/api/vault-icons';
 import { createPdfCover } from '../../../shared/resources/pdfCover';
 import { toast } from '../../../shared/notifications/toast';
 import { buildSchemaFromTableProperties } from '../../../shared/records/model/schemaUtils';
+import { sourceTableFields } from './sourceResourceMetadata';
 import { useSources } from './useSources';
 
 vi.mock('../../../shared/api/vaults');
@@ -216,6 +217,17 @@ describe('source resource creation', () => {
             Autoria: [{ nom: 'Ada', cognom1: 'Example', cognom2: '' }],
             table_id: 'references', database_table_id: 'references',
             is_template: false, is_default_template: false,
+        });
+    });
+
+    it('projects lookup authors to Autoria while retaining unrelated enrichment fields', () => {
+        const author = { nom: 'Encarnación', cognom1: 'López', cognom2: '' };
+        const isbn = '9788408301073';
+        const schema = { Autoria: 'autoria', Authors: 'text', ISBN: 'text' };
+        const suggestion = { ISBN: isbn, Authors: 'López, Encarnación', 'Autoría': [author], Abstract: 'Description' };
+
+        expect(sourceTableFields(schema, suggestion, true)).toEqual({
+            Autoria: [author], ISBN: isbn, Abstract: 'Description',
         });
     });
 

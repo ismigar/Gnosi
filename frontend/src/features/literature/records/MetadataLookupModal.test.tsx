@@ -137,6 +137,27 @@ describe('MetadataLookupModal', () => {
         });
     });
 
+    it('shows and applies the projected fields from an ISBN lookup', async () => {
+        const author = { nom: 'Encarnación', cognom1: 'López', cognom2: '' };
+        const isbn = '9788408301073';
+        lookupMetadata.mockResolvedValue({
+            source: 'bne', identifier: isbn, error: null,
+            suggested: { ISBN: isbn, Authors: 'López, Encarnación', 'Autoría': [author], Abstract: 'Description' },
+        });
+        const onApply = vi.fn();
+        const container = await render(<MetadataLookupModal isOpen
+            currentMetadata={{ ISBN: isbn }} onApply={onApply}
+            projectSuggestion={suggested => ({ ISBN: suggested.ISBN, Autoria: [author], Abstract: suggested.Abstract })}
+        />);
+        await act(async () => {
+            buttonByText(container, 'Search').click();
+            await Promise.resolve();
+        });
+        expect(document.body.textContent).not.toContain('Authors');
+        act(() => { buttonByText(container, 'Apply selection').click(); });
+        expect(onApply).toHaveBeenCalledWith({ Autoria: [author], Abstract: 'Description' });
+    });
+
     it.each(['enrich', 'create'] as const)('translates ISBN lookup errors in %s mode', async (mode) => {
         lookupMetadata.mockResolvedValue({
             source: null,
