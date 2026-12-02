@@ -90,7 +90,7 @@
     "first_name": "Nom",
     "surname1": "Cognom 1",
     "surname2": "Cognom 2",
-    "add_author": "Afegir autor"
+    "add_author": "Afegir"
   },
   "common": {
     "knowledge": "Coneixement",
@@ -579,17 +579,14 @@
     "duplicate": "Duplicar",
     "set_default": "Predeterminada",
     "delete": "Eliminar",
-    "no_resource_error": "Aquest registre no té URI de Zotero ni adjunt local.",
+    "no_resource_error": "Aquest registre no té cap arxiu adjunt local.",
     "open_resource_error": "No s'ha pogut obrir el recurs.",
     "subitem_created": "Subitem creat",
     "subitem_create_error": "Error al crear el subitem.",
     "record_created": "Registre creat",
     "record_create_error": "Error al crear el registre.",
     "prompt_new_name_type": "Nou nom per {{type}}?",
-    "zotero_empty_error": "Aquest camp de Zotero està buit o no té un format vàlid.",
-    "zotero_open_error": "No s'ha pogut obrir el recurs de Zotero.",
     "manual_value": "Valor manual (no calculat)",
-    "open_zotero": "Obrir Zotero",
     "open_resource_tooltip": "Obrir recurs (Zotero/PDF)",
     "open_parallel": "Obrir en paral·lel",
     "collapse_subitems": "Contraure subitems",

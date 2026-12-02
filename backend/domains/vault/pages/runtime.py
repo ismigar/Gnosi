@@ -244,7 +244,6 @@ class DailyNoteRequest(BaseModel):
 
 class OpenResourceRequest(BaseModel):
     __module__ = "backend.api.vault_routes"
-    zotero_uri: str | None = None
     file_path: str | None = None
     attachments: object | None = None
 

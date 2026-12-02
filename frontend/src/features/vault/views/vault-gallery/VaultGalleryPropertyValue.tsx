@@ -6,7 +6,6 @@ import { Calendar, CheckSquare, Link as LinkIcon } from 'lucide-react';
 
 import type { LocaleFormatSettings } from '../../../../shared/i18n/useLocaleSettings';
 import { getImageSrc, toAssetPreviewUrl } from '../../../../shared/resources/fileResource';
-import { transportFetch } from '../../../../shared/api/transports';
 import { asBool } from '../../../../shared/filtering/vaultFilters';
 import { AutoriaDisplay } from '../../properties/AutoriaField';
 import { FileFieldValue } from '../../properties/FileFieldValue';
@@ -176,25 +175,6 @@ export function VaultGalleryPropertyValue({
         return preview ? <ImageHoverPreview src={preview} alt={field}>{link}</ImageHoverPreview> : link;
     }
     if (type === 'files') return <FileFieldValue field={field} value={value} variant="gallery" />;
-    if (type === 'zotero') return <button
-        className="inline-flex items-center gap-1 rounded border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-500"
-        onClick={(event) => {
-            event.stopPropagation();
-            const resource = displayText(value).trim();
-            void transportFetch('/api/vault/open-resource', {
-                body: JSON.stringify({
-                    file_path: resource.startsWith('zotero://') ? null : resource,
-                    zotero_uri: resource.startsWith('zotero://') ? resource : null,
-                }),
-                headers: { 'Content-Type': 'application/json' },
-                method: 'POST',
-            });
-        }}
-        title={displayText(value)}
-        type="button"
-    >
-        <LinkIcon size={12} /> Zotero
-    </button>;
     const source = getImageSrc(value);
     const previewUrl = toAssetPreviewUrl(source, type === 'image');
     if ((type === 'image' || typeof value === 'object') && previewUrl) {

@@ -208,7 +208,7 @@ describe('typed page properties', { timeout: 20_000 }, () => {
     expect(value('Date time').querySelector('input[type="datetime-local"]')).not.toBeNull();
     expect(value('Period').querySelector('input')).not.toBeNull();
     expect(value('URL').querySelector('a')?.href).toBe('https://example.org/');
-    expect(value('Zotero').textContent).toContain('table.open_zotero');
+    expect(value('Zotero').querySelector('a, button')).toBeNull();
     expect(value('Files').textContent).toContain('test.pdf');
     expect(value('Picture').querySelector('img')?.src).toBe('https://example.org/cover.png');
     expect(value('Formula').textContent).toBe('2');
@@ -270,10 +270,10 @@ describe('typed page properties', { timeout: 20_000 }, () => {
     expect(patches()).toHaveLength(before);
   });
 
-  it('opens a Zotero resource with the same parsed target as a table', async () => {
+  it('keeps a legacy Zotero value from opening an application', async () => {
     await mountProperties({ isEditLocked: true });
     await act(async () => { value('Zotero').querySelector('button')?.click(); await Promise.resolve(); });
-    expect(requests.find(request => request.path === '/api/vault/open-resource')?.body).toEqual({ zotero_uri: 'zotero://select/library/items/ABCD1234', file_path: null, attachments: null });
+    expect(requests.some(request => request.path === '/api/vault/open-resource')).toBe(false);
     expect(patches()).toEqual([]);
   });
 });

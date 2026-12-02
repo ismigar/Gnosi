@@ -25,10 +25,10 @@ class LocalPathOpenResponse(BaseModel):
 
 
 class ResourceOpenResponse(BaseModel):
-    """Zotero URI or attachment path opened by the host."""
+    """Local attachment path opened by the host."""
 
     status: Literal["ok"]
-    opened_with: Literal["zotero_uri", "file_path"]
+    opened_with: Literal["file_path"]
     target: str
 
 

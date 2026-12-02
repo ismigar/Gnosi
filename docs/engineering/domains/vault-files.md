@@ -725,6 +725,11 @@ are configured independently.
 
 ## Attachments and file-valued properties
 
+The resource-opening action in tables and galleries uses local attachments.
+The `POST /api/vault/open-resource` endpoint accepts a file path or a list of
+attachments and returns HTTP 404 when it cannot resolve a local attachment.
+An older request that also sends a Zotero URI can still open its local attachment.
+
 Writes choose an allowed target under the active vault, normalize names, avoid
 collisions, and return portable metadata. File links are re-rooted at read time
 for the current host. Upload and delete operations validate containment; a

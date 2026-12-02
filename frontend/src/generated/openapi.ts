@@ -9195,7 +9195,7 @@ export interface paths {
         put?: never;
         /**
          * Open Resource
-         * @description Open a Zotero URI or local attachment path with the OS default handler.
+         * @description Open a local attachment path with the OS default handler.
          *
          *     Auth gate: same as /open-local-path. This endpoint ends up invoking
          *     `subprocess.Popen(["open", target])` (macOS) or equivalents — it's a
@@ -23637,8 +23637,6 @@ export interface components {
             attachments?: unknown | null;
             /** File Path */
             file_path?: string | null;
-            /** Zotero Uri */
-            zotero_uri?: string | null;
         };
         /** OperationBindingRequest */
         OperationBindingRequest: {
@@ -25861,14 +25859,14 @@ export interface components {
         };
         /**
          * ResourceOpenResponse
-         * @description Zotero URI or attachment path opened by the host.
+         * @description Local attachment path opened by the host.
          */
         ResourceOpenResponse: {
             /**
              * Opened With
-             * @enum {string}
+             * @constant
              */
-            opened_with: "zotero_uri" | "file_path";
+            opened_with: "file_path";
             /**
              * Status
              * @constant

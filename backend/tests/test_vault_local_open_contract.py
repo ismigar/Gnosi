@@ -61,3 +61,19 @@ def test_external_open_resolves_the_original_library_source(
     assert result == {"status": "ok", "target": str(document), "kind": "file"}
     assert opened == [str(document)]
     materialize.assert_awaited_once_with(document, "open-local-path")
+
+
+def test_resource_open_uses_attachments_and_ignores_legacy_external_link(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    document = tmp_path / "document.pdf"
+    document.touch()
+    opened: list[str] = []
+    monkeypatch.setattr(runtime, "_safe_open_target", opened.append)
+    payload = runtime.OpenResourceRequest.model_validate({
+        "zotero_uri": "zotero://select/items/EXAMPLE",
+        "attachments": [str(document)],
+    })
+
+    assert asyncio.run(runtime.open_resource(payload))["opened_with"] == "file_path"
+    assert opened == [str(document)]

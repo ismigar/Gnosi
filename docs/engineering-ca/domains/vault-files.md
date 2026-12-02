@@ -766,6 +766,11 @@ i el proveïdor de Vault es configuren de manera independent.
 
 ## Adjunts i propietats amb fitxers com a valor
 
+L’acció d’obrir recursos a les taules i galeries fa servir els adjunts locals.
+El punt d’accés `POST /api/vault/open-resource` accepta una ruta de fitxer o una
+llista d’adjunts i retorna HTTP 404 si no pot resoldre cap adjunt local. Una
+petició antiga que també inclogui un URI de Zotero encara pot obrir l’adjunt local.
+
 Les escriptures trien una destinació permesa dins del vault actiu, normalitzen
 els noms, eviten col·lisions i retornen metadades portables. L'arrel dels
 enllaços a fitxers es reajusta en llegir-los per adaptar-la a l'amfitrió actual.
