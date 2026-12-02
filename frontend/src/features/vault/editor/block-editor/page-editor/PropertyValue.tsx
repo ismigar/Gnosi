@@ -1,7 +1,6 @@
 import { ImageHoverPreview } from '../../../../../shared/ui/previews/ImageHoverPreview';
 import { toAssetPreviewUrl } from '../../../../../shared/resources/fileResource';
 import { isPagePropertyReadOnly, propertyDisplayText } from './propertyModel';
-import { ZoteroPropertyValue } from './ZoteroPropertyValue';
 import { inputValue, legacyText, arrayValues } from './valueBoundaries';
 import { AutoriaDisplay } from '../../../properties/AutoriaField';
 import { AutoriaEditor } from '../../../properties/AutoriaField';
@@ -133,8 +132,6 @@ export function PropertyValue({ context, prop }: { context: PageEditorController
         <FileFieldValue value={value} field={prop.name} variant="detail" />
       )}
     </div>
-  ) : prop.type === 'zotero' ? (
-    <ZoteroPropertyValue value={value} fieldName={prop.name} editable={isEditor} onChange={val => { handleMetaChange(prop.name, val); }} />
   ) : prop.type === 'url' ? (
     <div className="flex items-center gap-1 w-full">
       <input aria-label={prop.name} disabled={!isEditor} type="url" value={inputValue(value)} onChange={e => { handleMetaChange(prop.name, e.target.value); }} placeholder={t('common.empty')} className="flex-1 min-w-0 bg-transparent border-none rounded-lg px-2 py-1 text-sm text-[var(--text-primary)] outline-none hover:bg-[var(--bg-secondary)] focus:bg-[var(--bg-secondary)] transition-all placeholder:[var(--text-tertiary)]/20 font-medium h-7 disabled:cursor-not-allowed" />

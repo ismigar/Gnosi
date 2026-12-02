@@ -253,7 +253,7 @@ describe('VaultTable controller contracts', () => {
     const note = { id: 'resource', metadata: { 'Zotero uri': 'zotero://select/items/FIXTURE', Adjunts: ['fixture.pdf'] } };
     expect(table.model().hasOpenableResource(note)).toBe(true);
     await act(async () => { await table.model().handleOpenExternalResource(note); });
-    expect(transportFetch).toHaveBeenCalledWith('/api/vault/open-resource', expect.objectContaining({ method: 'POST', body: '{"zotero_uri":"zotero://select/items/FIXTURE","file_path":null,"attachments":["fixture.pdf"]}' }));
+    expect(transportFetch).toHaveBeenCalledWith('/api/vault/open-resource', expect.objectContaining({ method: 'POST', body: '{"file_path":null,"attachments":["fixture.pdf"]}' }));
     expect(table.model().openingResourceId).toBeNull();
   });
   it('routes confirmation actions to the modal and preserves plugin execution payloads', async () => {

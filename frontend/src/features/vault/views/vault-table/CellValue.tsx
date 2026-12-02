@@ -27,7 +27,6 @@ export function CellValue({ model, value, type, noteId, field, originalMetaKey }
     handleRelationUnlink,
     localeSettings,
     getImagePreviewUrlFromValue,
-    handleOpenZoteroValue,
     setFileDeletePrompt,
   } = model;
   const isManual = model.noteById.get(noteId)?.metadata?.[`${originalMetaKey}_manual`];
@@ -142,20 +141,6 @@ export function CellValue({ model, value, type, noteId, field, originalMetaKey }
         <a href={tableText(value)} target="_blank" rel="noreferrer" onClick={(e) => { e.stopPropagation(); }} className="text-indigo-500 hover:underline flex items-center gap-1 truncate max-w-[150px]">
           <LinkIcon size={12} /> URL
         </a>
-      );
-    case 'zotero':
-      return (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            void handleOpenZoteroValue(value);
-          }}
-          className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-600 hover:bg-emerald-500/20"
-          title={displayString(value)}
-        >
-          <LinkIcon size={12} /> {t('table.open_zotero')}
-        </button>
       );
     case 'files':
       return (

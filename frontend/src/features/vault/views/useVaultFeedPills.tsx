@@ -8,7 +8,6 @@ import { useTranslation } from 'react-i18next';
 
 import type { LocaleFormatSettings } from '../../../shared/i18n/useLocaleSettings';
 import { getImageSrc, toAssetPreviewUrl } from '../../../shared/resources/fileResource';
-import { openVaultResource } from '../../../shared/api/vaults';
 import { asBool } from '../../../shared/filtering/vaultFilters';
 import { FileFieldValue } from '../properties/FileFieldValue';
 import {
@@ -174,16 +173,6 @@ export function useVaultFeedPills({
       return preview ? <ImageHoverPreview src={preview} alt={field}>{link}</ImageHoverPreview> : link;
     }
     if (type === 'files') return <FileFieldValue value={value} field={field} variant="feed" />;
-    if (type === 'zotero') {
-      const target = feedValueString(value).trim();
-      return <button type="button" onClick={(event) => {
-        event.stopPropagation();
-        void openVaultResource({
-          file_path: target.startsWith('zotero://') ? null : target,
-          zotero_uri: target.startsWith('zotero://') ? target : null,
-        });
-      }} className="inline-flex items-center gap-1 rounded border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-500 hover:bg-emerald-500/20" title={target}><LinkIcon size={14} /> {t('table.open_zotero', 'Open Zotero')}</button>;
-    }
     if (type === 'image' || (typeof value === 'object' && !Array.isArray(value))) {
       const source = getImageSrc(value);
       const preview = toAssetPreviewUrl(source, type === 'image');
