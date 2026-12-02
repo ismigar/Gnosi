@@ -256,39 +256,40 @@ def _fill_autoria_from_authors(
         prop.get("name") for prop in properties
         if isinstance(prop, dict) and isinstance(prop.get("name"), str)
     } if isinstance(properties, list) else set()
+    prop = _reference_autoria_prop(table)
     if isinstance(properties, list):
         bind_roles(metadata, properties)
         for candidate in properties:
             if not isinstance(candidate, dict) or candidate.get("type") != "autoria":
                 continue
             role = property_role(candidate)
+            if role == "author" and candidate is not prop:
+                continue
             source = next((key for key, value in REFERENCE_CREATOR_ROLES.items() if value == role), None)
             target = candidate.get("name")
             if source and source not in registered_names and isinstance(target, str) and source != target and metadata.get(target) in (None, "", []) and metadata.get(source):
                 metadata[target] = metadata.pop(source)
-    prop = _reference_autoria_prop(table)
     if not prop or not isinstance(prop.get("name"), str):
         return metadata
     name = str(prop["name"])
-    if metadata.get(name) not in (None, "", []):
-        # Imported structured authors take precedence over their compatibility alias.
+    if metadata.get(name) in (None, "", []):
+        accept_legacy = name == "Autoria"
+        legacy_autoria = metadata.get("Autoría") if accept_legacy or "Autoría" not in registered_names else None
+        legacy_authors = metadata.get("Authors") if accept_legacy or "Authors" not in registered_names else None
+        parsed = structured_names(legacy_autoria) or structured_names(legacy_authors)
+        if not parsed and isinstance(legacy_authors, str):
+            parsed = _authors_string_to_autoria(legacy_authors)
+        if parsed:
+            metadata[name] = parsed
+    if structured_names(metadata.get(name)):
+        # Remove equivalent aliases while preserving distinct declared values.
+        authors_alias = metadata.get("Authors")
         if (
             (name == "Autoria" or "Authors" not in registered_names)
-            and structured_names(metadata.get(name))
-            and "; ".join(text_names(metadata.get(name))) == metadata.get("Authors")
+            and text_names(metadata[name]) == text_names(authors_alias)
         ):
             metadata.pop("Authors", None)
-        if name == "Autoria" and metadata.get("Autoría") == metadata.get(name):
-            metadata.pop("Autoría", None)
-        return metadata
-    legacy_autoria = metadata.get("Autoría") if name == "Autoria" or "Autoría" not in registered_names else None
-    legacy_authors = metadata.get("Authors") if name == "Autoria" or "Authors" not in registered_names else None
-    parsed = structured_names(legacy_autoria) or _authors_string_to_autoria(str(legacy_authors or ""))
-    if parsed:
-        metadata[name] = parsed
-        if name == "Autoria" or "Authors" not in registered_names:
-            metadata.pop("Authors", None)
-        if name == "Autoria" or (name != "Autoría" and "Autoría" not in registered_names):
+        if name == "Autoria" and metadata.get("Autoría") == metadata[name]:
             metadata.pop("Autoría", None)
     return metadata
 

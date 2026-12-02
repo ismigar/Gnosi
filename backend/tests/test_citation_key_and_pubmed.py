@@ -624,6 +624,7 @@ def test_fill_canonical_autoria_consumes_import_aliases(monkeypatch):
     monkeypatch.setattr("backend.api.vault_routes.get_reference_table_id", lambda: "tbl-ref")
     table = {"properties": [
         {"name": "Authors", "type": "text"},
+        {"name": "Custom author", "type": "autoria", "config": {"citation_role": "author"}},
         {"name": "Autoría", "type": "autoria"},
         {"name": "Autoria", "type": "autoria"},
     ]}
@@ -634,3 +635,16 @@ def test_fill_canonical_autoria_consumes_import_aliases(monkeypatch):
         assert "Autoría" not in metadata
         assert "Authors" not in metadata
         assert _fill_autoria_from_authors(metadata, table) == metadata
+
+    assert "Custom author" not in metadata
+    conflicting = _fill_autoria_from_authors(
+        {"table_id": "tbl-ref", "Autoría": [author], "Authors": "Different, Name"}, table,
+    )
+    assert conflicting["Authors"] == "Different, Name"
+
+    from backend.services.references_io import parse_bibtex
+
+    imported = parse_bibtex('@book{who, title={Guide}, author={{World Health Organization}}, year={2020}}')[0]
+    saved = _fill_autoria_from_authors({"table_id": "tbl-ref", **imported}, table)
+    assert saved["Autoria"] == [{"nom": "World Health Organization", "cognom1": "", "cognom2": ""}]
+    assert "Authors" not in saved
