@@ -637,6 +637,8 @@ def test_fill_canonical_autoria_consumes_import_aliases(monkeypatch):
         assert _fill_autoria_from_authors(metadata, table) == metadata
 
     assert "Custom author" not in metadata
+    resolved_alias = _fill_autoria_from_authors({"table_id": "tbl-ref", "Autoria": "López, Encarnación"}, table)
+    assert resolved_alias["Autoria"] == [author]
     conflicting = _fill_autoria_from_authors(
         {"table_id": "tbl-ref", "Autoría": [author], "Authors": "Different, Name"}, table,
     )

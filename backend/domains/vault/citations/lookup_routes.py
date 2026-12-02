@@ -272,8 +272,11 @@ def _fill_autoria_from_authors(
     if not prop or not isinstance(prop.get("name"), str):
         return metadata
     name = str(prop["name"])
+    accept_legacy = name == "Autoria"
+    supplied_value = metadata.get(name)
+    if accept_legacy and isinstance(supplied_value, str) and supplied_value.strip():
+        metadata[name] = _authors_string_to_autoria(supplied_value)
     if metadata.get(name) in (None, "", []):
-        accept_legacy = name == "Autoria"
         legacy_autoria = metadata.get("Autoría") if accept_legacy or "Autoría" not in registered_names else None
         legacy_authors = metadata.get("Authors") if accept_legacy or "Authors" not in registered_names else None
         parsed = structured_names(legacy_autoria) or structured_names(legacy_authors)
