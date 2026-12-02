@@ -284,9 +284,10 @@ def _fill_autoria_from_authors(
     if structured_names(metadata.get(name)):
         # Remove equivalent aliases while preserving distinct declared values.
         authors_alias = metadata.get("Authors")
+        canonical_names = text_names(metadata[name])
         if (
             (name == "Autoria" or "Authors" not in registered_names)
-            and text_names(metadata[name]) == text_names(authors_alias)
+            and (authors_alias == "; ".join(canonical_names) or text_names(authors_alias) == canonical_names)
         ):
             metadata.pop("Authors", None)
         if name == "Autoria" and metadata.get("Autoría") == metadata[name]:

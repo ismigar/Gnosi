@@ -642,9 +642,14 @@ def test_fill_canonical_autoria_consumes_import_aliases(monkeypatch):
     )
     assert conflicting["Authors"] == "Different, Name"
 
-    from backend.services.references_io import parse_bibtex
+    from backend.services.references_io import parse_bibtex, parse_ris
 
-    imported = parse_bibtex('@book{who, title={Guide}, author={{World Health Organization}}, year={2020}}')[0]
-    saved = _fill_autoria_from_authors({"table_id": "tbl-ref", **imported}, table)
-    assert saved["Autoria"] == [{"nom": "World Health Organization", "cognom1": "", "cognom2": ""}]
-    assert "Authors" not in saved
+    bibtex = '@book{who, title={Guide}, author={{World Health Organization; Official Committee}}, year={2020}}'
+    ris = 'TY  - BOOK\nTI  - Guide\nAU  - Smith,John\nER  -\n'
+    for imported, expected_author in (
+        (parse_bibtex(bibtex)[0], {"nom": "World Health Organization; Official Committee", "cognom1": "", "cognom2": ""}),
+        (parse_ris(ris)[0], {"nom": "John", "cognom1": "Smith", "cognom2": ""}),
+    ):
+        saved = _fill_autoria_from_authors({"table_id": "tbl-ref", **imported}, table)
+        assert saved["Autoria"] == [expected_author]
+        assert "Authors" not in saved

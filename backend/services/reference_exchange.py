@@ -185,6 +185,8 @@ def import_ris_details(out: dict[str, Any], tags: dict[str, list[str]]) -> dict[
             out.setdefault(column, []).extend(people)
             if column != "Autoría" and tag in {"AU", "A1"}:
                 out.pop("Authors", None)
+    if out.get("Authors") and out.get("Autoría"):
+        out["Authors"] = "; ".join(text_names(out["Autoría"]))
     raw = next((tags[t][0] for t in ("PY", "Y1", "DA") if tags.get(t)), "")
     parts = import_date(raw)
     if parts:
