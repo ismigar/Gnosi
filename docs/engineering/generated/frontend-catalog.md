@@ -52,9 +52,9 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | Group | Files | Lines | Literal API references |
 | --- | ---: | ---: | ---: |
 | `app` | 22 | 2476 | 0 |
-| `features` | 1349 | 141954 | 57 |
+| `features` | 1349 | 141988 | 57 |
 | `generated` | 3 | 60343 | 624 |
-| `shared` | 366 | 38272 | 534 |
+| `shared` | 366 | 38274 | 534 |
 
 ## app
 
@@ -366,7 +366,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | [`frontend/src/features/literature/isbnLookupError.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/isbnLookupError.ts) | 12 | `localizeIsbnLookupError` | — |
 | [`frontend/src/features/literature/records/CitePicker.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/CitePicker.tsx) | 242 | `CitePicker` | — |
 | [`frontend/src/features/literature/records/CslStylePicker.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/CslStylePicker.tsx) | 199 | `CslStylePicker` | — |
-| [`frontend/src/features/literature/records/MetadataLookupModal.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/MetadataLookupModal.tsx) | 134 | `MetadataLookupModal` | — |
+| [`frontend/src/features/literature/records/MetadataLookupModal.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/MetadataLookupModal.tsx) | 137 | `MetadataLookupModal` | — |
 | [`frontend/src/features/literature/records/PdfAnnotationsToCite.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/PdfAnnotationsToCite.tsx) | 191 | `PdfAnnotationsToCite` | — |
 | [`frontend/src/features/literature/records/ProcessResourceModal.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/ProcessResourceModal.tsx) | 67 | `ProcessResourceModal` | — |
 | [`frontend/src/features/literature/records/ReferenceImportExport.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/ReferenceImportExport.tsx) | 141 | `ReferenceImportExport` | — |
@@ -375,8 +375,8 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | [`frontend/src/features/literature/records/metadata-lookup/MetadataLookupForm.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/metadata-lookup/MetadataLookupForm.tsx) | 203 | `MetadataLookupForm` | — |
 | [`frontend/src/features/literature/records/metadata-lookup/MetadataLookupResults.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/metadata-lookup/MetadataLookupResults.tsx) | 173 | `MetadataLookupResults` | — |
 | [`frontend/src/features/literature/records/metadata-lookup/PdfEditionChoices.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/metadata-lookup/PdfEditionChoices.tsx) | 57 | `PdfEditionChoices` | — |
-| [`frontend/src/features/literature/records/metadata-lookup/metadataLookupModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/metadata-lookup/metadataLookupModel.ts) | 165 | `SOURCE_LABELS`, `groupMetadataEntries`, `initialFieldSelection`, `metadataDisplayText`, `metadataScalarText`, `metadataValueIsEmpty`, `normalizeLookupResult`, `resolveZoteroType`, `selectedMetadataPatch`, `zoteroTypeLabel` | — |
-| [`frontend/src/features/literature/records/metadata-lookup/useMetadataLookup.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/metadata-lookup/useMetadataLookup.ts) | 311 | `useMetadataLookup` | — |
+| [`frontend/src/features/literature/records/metadata-lookup/metadataLookupModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/metadata-lookup/metadataLookupModel.ts) | 166 | `SOURCE_LABELS`, `groupMetadataEntries`, `initialFieldSelection`, `metadataDisplayText`, `metadataScalarText`, `metadataValueIsEmpty`, `normalizeLookupResult`, `resolveZoteroType`, `selectedMetadataPatch`, `zoteroTypeLabel` | — |
+| [`frontend/src/features/literature/records/metadata-lookup/useMetadataLookup.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/metadata-lookup/useMetadataLookup.ts) | 314 | `useMetadataLookup` | — |
 | [`frontend/src/features/literature/records/process-resource/ProcessResourceModalView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/process-resource/ProcessResourceModalView.tsx) | 317 | `ProcessResourceModalView` | — |
 | [`frontend/src/features/literature/records/process-resource/ProcessResourcePreflight.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/process-resource/ProcessResourcePreflight.tsx) | 132 | `ProcessResourcePreflight` | — |
 | [`frontend/src/features/literature/records/process-resource/ResourceProcessingMonitor.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/process-resource/ResourceProcessingMonitor.tsx) | 76 | `ResourceProcessingMonitor` | — |
@@ -831,7 +831,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | [`frontend/src/features/vault/dashboard/editor-readers.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/editor-readers.ts) | 52 | `editorMetadata`, `editorNote`, `editorTable` | — |
 | [`frontend/src/features/vault/dashboard/joins.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/joins.ts) | 68 | `applyDashboardJoins` | — |
 | [`frontend/src/features/vault/dashboard/readers.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/readers.ts) | 79 | `errorStatus`, `isAbortLikeError`, `isRecord`, `readDatabase`, `readDocumentKind`, `readPage`, `readPages`, `readRegistry`, `readTable`, `readView`, `readViewDraft`, `readWikiConfig`, `record`, `retryAfter`, `stringValue`, `text`, `wasAborted` | — |
-| [`frontend/src/features/vault/dashboard/sourceResourceMetadata.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/sourceResourceMetadata.ts) | 86 | `canonicalColumn`, `sourceTableFields`, `tableFields` | — |
+| [`frontend/src/features/vault/dashboard/sourceResourceMetadata.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/sourceResourceMetadata.ts) | 108 | `canonicalColumn`, `sourceTableFields`, `tableFields` | — |
 | [`frontend/src/features/vault/dashboard/storage.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/storage.ts) | 4 | `EDIT_LOCKS` | — |
 | [`frontend/src/features/vault/dashboard/tab-model.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/tab-model.ts) | 35 | `MAX_PANES`, `buildTableTabId`, `getTableIdFromTab`, `reorderTabs`, `shiftDay` | — |
 | [`frontend/src/features/vault/dashboard/table-callbacks.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/table-callbacks.ts) | 26 | `tableBodyCallbacks` | — |
@@ -985,7 +985,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | [`frontend/src/features/vault/editor/block-editor/page-editor/PageFieldsManager.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/page-editor/PageFieldsManager.tsx) | 55 | `PageFieldsManager` | — |
 | [`frontend/src/features/vault/editor/block-editor/page-editor/PageHero.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/page-editor/PageHero.tsx) | 89 | `PageHero` | — |
 | [`frontend/src/features/vault/editor/block-editor/page-editor/PageLinksPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/page-editor/PageLinksPanel.tsx) | 223 | `PageLinksPanel` | — |
-| [`frontend/src/features/vault/editor/block-editor/page-editor/PageModals.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/page-editor/PageModals.tsx) | 97 | `PageModals` | — |
+| [`frontend/src/features/vault/editor/block-editor/page-editor/PageModals.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/page-editor/PageModals.tsx) | 102 | `PageModals` | — |
 | [`frontend/src/features/vault/editor/block-editor/page-editor/PagePropertiesPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/page-editor/PagePropertiesPanel.tsx) | 168 | `PagePropertiesPanel` | — |
 | [`frontend/src/features/vault/editor/block-editor/page-editor/PageSpellLanguage.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/page-editor/PageSpellLanguage.tsx) | 28 | `PageSpellLanguage` | — |
 | [`frontend/src/features/vault/editor/block-editor/page-editor/PageTitle.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/page-editor/PageTitle.tsx) | 125 | `PageTitle` | — |
@@ -1591,7 +1591,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | [`frontend/src/shared/citations/bibliographicMetadata.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/citations/bibliographicMetadata.ts) | 123 | `bibliographicDetails`, `bibliographicValues`, `creatorRoles`, `cslDate`, `isMetadata` | — |
 | [`frontend/src/shared/citations/citeproc.d.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/citations/citeproc.d.ts) | 36 | `CSL`, `Engine` | — |
 | [`frontend/src/shared/citations/cslEngine.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/citations/cslEngine.ts) | 191 | `AVAILABLE_LOCALES`, `AVAILABLE_STYLES`, `fetchAvailableStyles`, `getEngine`, `invalidateAvailableStylesCache`, `renderBibliography`, `renderInlineCitation` | — |
-| [`frontend/src/shared/citations/cslItemMapper.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/citations/cslItemMapper.ts) | 189 | `recursosPageToCsl`, `resolveCslType` | — |
+| [`frontend/src/shared/citations/cslItemMapper.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/citations/cslItemMapper.ts) | 191 | `recursosPageToCsl`, `resolveCslType` | — |
 | [`frontend/src/shared/citations/recursosZoteroMapping.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/citations/recursosZoteroMapping.ts) | 48 | `RECURSOS_TO_ZOTERO_FIELDS`, `ZOTERO_FIELD_TO_RECURSOS`, `isFieldRelevantForType` | — |
 | [`frontend/src/shared/citations/referenceFieldNames.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/citations/referenceFieldNames.ts) | 61 | `normalizeReferenceFieldName`, `referenceFieldName`, `referenceFieldValue`, `withReferenceFieldNames` | — |
 | [`frontend/src/shared/citations/zoteroLocale.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/citations/zoteroLocale.ts) | 18 | `uiLangToZoteroLocale` | — |

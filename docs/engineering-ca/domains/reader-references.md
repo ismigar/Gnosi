@@ -172,6 +172,15 @@ bibliogràfiques inequívoces. Els camps sense una columna de destinació s’om
 
 ## Metadades bibliogràfiques completes
 
+Les taules de referències noves fan servir el camp estructurat `Autoria`.
+Les importacions des d’una font i l’enriquiment per identificador assignen
+l’autoria del proveïdor al camp d’autoria de destinació. En l’enriquiment manual
+es poden seleccionar les altres propostes disponibles, inclosos els camps que
+queden fora de l’esquema de la taula. La importació de referències normalitza
+l’autoria estructurada abans de resoldre els àlies dels camps, de manera que els
+noms d’entitats es conserven sencers en importar i citar. Les referències antigues
+encara poden llegir l’autoria dels camps anteriors.
+
 Els camps `Autoría`, `Editors`, `Traductors` i la resta de rols CSL de Recursos fan servir l’editor de tipus `autoria`. La configuració `citation_role` i les metadades internes `_citation_roles` mantenen els rols diferenciats quan es reanomenen els camps. La compleció de l’esquema és additiva i idempotent.
 
 L’esquema Zotero fixat genera `reference_catalog.py` i `referenceCatalog.ts` amb `pipeline/skills/zotero_schema/scripts/build_reference_catalog.py`. Els dos conversors CSL comparteixen el catàleg de camps i dates, conserven any, mes i dia i aprofiten les dades antigues de `Zotero Extras`. La importació acadèmica conserva les metadades bibliogràfiques complementàries durant la deduplicació i la importació.

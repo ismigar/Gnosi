@@ -171,6 +171,15 @@ bibliográficas inequívocas. Se omiten los campos sin columna de destino.
 
 ## Metadatos bibliográficos completos
 
+Las tablas de referencias nuevas utilizan el campo estructurado `Autoria`.
+Las importaciones desde una fuente y el enriquecimiento por identificador asignan
+la autoría del proveedor al campo de autoría de destino. El enriquecimiento
+manual permite seleccionar las demás propuestas, incluidos los campos ajenos
+al esquema de la tabla. La importación de referencias normaliza la autoría
+estructurada antes de resolver los alias de los campos, de modo que los nombres
+de entidades se conservan completos al importar y citar. Las referencias
+anteriores todavía pueden leer la autoría de los campos heredados.
+
 Los campos `Autoría`, `Editors`, `Traductors` y los demás roles CSL de Recursos usan el editor de tipo `autoria`. La configuración `citation_role` y los metadatos internos `_citation_roles` mantienen los roles diferenciados al renombrar campos. La ampliación del esquema es aditiva e idempotente.
 
 El esquema Zotero fijado genera `reference_catalog.py` y `referenceCatalog.ts` mediante `pipeline/skills/zotero_schema/scripts/build_reference_catalog.py`. Ambos conversores CSL comparten el catálogo de campos y fechas, conservan año, mes y día y aprovechan los valores antiguos de `Zotero Extras`. La importación académica conserva los metadatos complementarios durante la deduplicación y la importación.
