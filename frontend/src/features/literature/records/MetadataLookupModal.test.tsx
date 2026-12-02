@@ -1,4 +1,3 @@
-import { sourceTableFields } from '../../vault/dashboard/sourceResourceMetadata';
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -138,7 +137,7 @@ describe('MetadataLookupModal', () => {
         });
     });
 
-    it('applies ISBN authors to the structured table field and omits the provider alias', async () => {
+    it('shows and applies the projected fields from an ISBN lookup', async () => {
         const author = { nom: 'Encarnación', cognom1: 'López', cognom2: '' };
         const isbn = '9788408301073';
         lookupMetadata.mockResolvedValue({
@@ -148,7 +147,7 @@ describe('MetadataLookupModal', () => {
         const onApply = vi.fn();
         const container = await render(<MetadataLookupModal isOpen
             currentMetadata={{ ISBN: isbn }} onApply={onApply}
-            projectSuggestion={suggested => sourceTableFields({ Autoria: 'autoria', Authors: 'text', ISBN: 'text' }, suggested, true)}
+            projectSuggestion={suggested => ({ ISBN: suggested.ISBN, Autoria: [author], Abstract: suggested.Abstract })}
         />);
         await act(async () => { buttonByText(container, 'Search').click(); });
         expect(document.body.textContent).not.toContain('Authors');
