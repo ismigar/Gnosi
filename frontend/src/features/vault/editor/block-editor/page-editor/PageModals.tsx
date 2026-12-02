@@ -4,6 +4,8 @@ import type { ViewEditingBlock } from './types';
 import { CoverPicker } from '../../CoverPicker';
 import { IconPicker } from '../../IconPicker';
 import { InsertContentModal } from '../../../content/InsertContentModal';
+import { buildSchemaFromTableProperties } from '../../../../../shared/records/model/schemaUtils';
+import { sourceTableFields } from '../../../dashboard/sourceResourceMetadata';
 import { MetadataLookupModal } from '../../../../literature/records/MetadataLookupModal';
 import PageHistory from '../../PageHistory';
 import { PageViewModal } from '../../../view-config/PageViewModal';
@@ -13,7 +15,7 @@ import { servedUrlToVaultPath } from '../../../../../shared/resources/fileResour
 import type { PageEditorController } from './usePageEditorController';
 import { NoteComposerModal } from './NoteComposerModal';
 export function PageModals({ context }: { context: PageEditorController }) {
-  const { noteFilename, isHistoryOpen, setIsHistoryOpen, isPageViewModalOpen, setIsPageViewModalOpen, pageViewEditingBlock, setPageViewPreselectedTable, setPageViewEditingBlock, applyViewSectionRef, setViewSectionNonce, onRefreshNotes, allTables, pageViewPreselectedTable, isIconPickerOpen, setIsIconPickerOpen, handleMetaChange, propertyMetadata: metadata, iconTriggerRef, isCoverPickerOpen, setIsCoverPickerOpen, coverTriggerRef, isMetadataLookupOpen, setIsMetadataLookupOpen, imagePickerProp, rawTableId, setImagePickerProp } = context;
+  const { noteFilename, isHistoryOpen, setIsHistoryOpen, isPageViewModalOpen, setIsPageViewModalOpen, pageViewEditingBlock, setPageViewPreselectedTable, setPageViewEditingBlock, applyViewSectionRef, setViewSectionNonce, onRefreshNotes, allTables, pageViewPreselectedTable, isIconPickerOpen, setIsIconPickerOpen, handleMetaChange, propertyMetadata: metadata, iconTriggerRef, isCoverPickerOpen, setIsCoverPickerOpen, coverTriggerRef, isMetadataLookupOpen, setIsMetadataLookupOpen, imagePickerProp, rawTableId, currentTable, setImagePickerProp } = context;
   const savedBlock = useRef<ViewEditingBlock | null>(null);
   useEffect(() => { savedBlock.current = null; }, [isPageViewModalOpen, noteFilename]);
   const applySavedView = async (section: SavedView) => {
@@ -60,6 +62,10 @@ export function PageModals({ context }: { context: PageEditorController }) {
       isOpen={isMetadataLookupOpen}
       onClose={() => { setIsMetadataLookupOpen(false); }}
       currentMetadata={metadata}
+      projectSuggestion={currentTable?.properties ? (suggestion) => {
+        const fields = sourceTableFields(buildSchemaFromTableProperties(currentTable.properties), suggestion);
+        return suggestion.cover === undefined ? fields : { ...fields, cover: suggestion.cover };
+      } : undefined}
       onApply={(patch) => {
         // Applies field by field via handleMetaChange — triggers the
         // save debounce and updates the UI at the same time.

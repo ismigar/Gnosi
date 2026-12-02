@@ -59,8 +59,21 @@ export function sourceTableFields(schema: VaultSchema, suggested: Metadata): Met
     const extras = suggested['Zotero Extras'];
     const values = { ...(isMetadata(extras) ? extras : {}), ...bibliographicValues(suggested) };
     const fields = tableFields(schema, values);
-    const names = getSchemaFieldNames(schema);
-    const columns = new Map(names.map(name => [name, canonicalColumn(schema, name)]));
+    const columns = new Map(getSchemaFieldNames(schema).map(name => [name, canonicalColumn(schema, name)]));
+    if (getFieldType(schema, 'Autoria') === 'autoria' && columns.get('Autoria') === 'Autoría') {
+        for (const [name, canonical] of columns) {
+            if (name !== 'Autoria' && canonical === 'Autoría') {
+                columns.delete(name);
+                delete fields[name];
+            }
+        }
+        // Prefer the provider's structured author when both representations exist.
+        const structured = referenceFieldValue(values, 'Autoría');
+        if (Array.isArray(structured) && structured.length && !Array.isArray(fields.Autoria)) {
+            fields.Autoria = structured;
+        }
+    }
+    const names = [...columns.keys()];
     const unlabelledCreators = names.filter(name => getFieldType(schema, name) === 'autoria' && !columns.get(name));
     if (![...columns.values()].includes('Autoría') && unlabelledCreators.length === 1 && unlabelledCreators[0]) {
         columns.set(unlabelledCreators[0], 'Autoría');

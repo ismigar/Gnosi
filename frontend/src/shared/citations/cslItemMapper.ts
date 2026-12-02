@@ -127,10 +127,12 @@ function isStructuredAuthor(value: unknown): value is StructuredAuthor {
     );
 }
 
+const authorPriorities = new Map([['Autoria', 0], ['Autoría', 1], ['Authors', 2]]);
+
 function findStructuredAuthors(metadata: MetadataRecord): StructuredAuthor[] | null {
     const roles = creatorRoles(metadata);
     const entries = Object.entries(metadata).sort(([a], [b]) =>
-        Number(!['Autoría', 'Autoria', 'Authors'].includes(a)) - Number(!['Autoría', 'Autoria', 'Authors'].includes(b)));
+        (authorPriorities.get(a) ?? 3) - (authorPriorities.get(b) ?? 3));
     for (const [name, value] of entries) {
         if ((roles[name] ?? 'author') !== 'author') continue;
         if (!Array.isArray(value)) continue;
@@ -173,7 +175,7 @@ export function recursosPageToCsl(page: VaultResourcePage | null, resolvedCitati
     const structured = findStructuredAuthors(metadata);
     const authors = structured
         ? structuredAuthorsToCsl(structured)
-        : parseAuthors(metadata.Authors || metadata['Autoría']);
+        : parseAuthors(metadata.Autoria || metadata['Autoría'] || metadata.Authors);
     if (authors.length > 0) item.author = authors;
 
     Object.assign(item, bibliographicDetails(metadata));

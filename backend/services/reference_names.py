@@ -27,7 +27,7 @@ def structured_names(value: object) -> list[dict[str, Any]]:
 
 def author_names(metadata: Mapping[str, Any]) -> list[dict[str, Any]]:
     roles = role_fields(metadata)
-    for name in ("Autoría", "Autoria", "Autors", "Authors", "Author", *roles):
+    for name in ("Autoria", "Autoría", "Autors", "Authors", "Author", *roles):
         if roles.get(name, "author") != "author":
             continue
         people = structured_names(metadata.get(name))

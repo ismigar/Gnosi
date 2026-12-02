@@ -71,7 +71,7 @@ def cite_author_from_metadata(metadata: dict[str, object]) -> str | None:
         )
         if joined:
             return joined
-    for key in ("Authors", "Autoría", "Autor", "Autors", "Author"):
+    for key in ("Autoria", "Autoría", "Authors", "Autor", "Autors", "Author"):
         value = metadata.get(key)
         if not value:
             continue

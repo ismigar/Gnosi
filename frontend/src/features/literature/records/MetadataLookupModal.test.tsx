@@ -1,3 +1,4 @@
+import { sourceTableFields } from '../../vault/dashboard/sourceResourceMetadata';
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -135,6 +136,24 @@ describe('MetadataLookupModal', () => {
             'Item Type': 'journalArticle',
             Title: 'Evidence',
         });
+    });
+
+    it('applies ISBN authors to the structured table field and omits the provider alias', async () => {
+        const author = { nom: 'Encarnación', cognom1: 'López', cognom2: '' };
+        const isbn = '9788408301073';
+        lookupMetadata.mockResolvedValue({
+            source: 'bne', identifier: isbn, error: null,
+            suggested: { ISBN: isbn, Authors: 'López, Encarnación', 'Autoría': [author] },
+        });
+        const onApply = vi.fn();
+        const container = await render(<MetadataLookupModal isOpen
+            currentMetadata={{ ISBN: isbn }} onApply={onApply}
+            projectSuggestion={suggested => sourceTableFields({ Autoria: 'autoria', Authors: 'text', ISBN: 'text' }, suggested)}
+        />);
+        await act(async () => { buttonByText(container, 'Search').click(); });
+        expect(document.body.textContent).not.toContain('Authors');
+        act(() => { buttonByText(container, 'Apply selection').click(); });
+        expect(onApply).toHaveBeenCalledWith({ Autoria: [author] });
     });
 
     it.each(['enrich', 'create'] as const)('translates ISBN lookup errors in %s mode', async (mode) => {

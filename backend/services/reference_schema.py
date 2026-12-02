@@ -21,14 +21,16 @@ def property_role(prop: Mapping[Any, Any]) -> str | None:
 
 def author_property(properties: Sequence[Any]) -> Mapping[object, object] | None:
     candidates = [p for p in properties if isinstance(p, Mapping) and p.get("type") == "autoria"]
-    return next((p for p in candidates if property_role(p) == "author"), None) or next(
+    return next((p for p in candidates if p.get("name") == "Autoria" and property_role(p) == "author"), None) or next(
+        (p for p in candidates if property_role(p) == "author"), None,
+    ) or next(
         (p for p in candidates if property_role(p) is None), None,
     )
 
 
 def reference_property(name: str, kind: str, new_id: Callable[[], str]) -> ReferenceProperty:
     prop: ReferenceProperty = {"id": new_id(), "name": name, "type": kind}
-    role = REFERENCE_CREATOR_ROLES.get(name)
+    role = property_role(prop)
     if role:
         prop["config"] = {"citation_role": role}
     return prop
@@ -44,7 +46,7 @@ def complete_properties(properties: Sequence[ReferenceProperty], schema: list[tu
     for name, kind in schema:
         if name == "Citation Key" and has_citation_key:
             continue
-        if (name == "Autoría" and author) or REFERENCE_CREATOR_ROLES.get(name) in existing_roles - {None}:
+        if (name in ("Autoria", "Autoría") and author) or REFERENCE_CREATOR_ROLES.get(name) in existing_roles - {None}:
             continue
         normalized = name.casefold().replace(" ", "")
         if normalized not in existing:
