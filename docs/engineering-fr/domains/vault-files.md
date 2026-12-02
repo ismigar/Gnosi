@@ -784,6 +784,12 @@ sont configurés indépendamment.
 
 ## Pièces jointes et propriétés contenant des fichiers
 
+Dans les tableaux et les galeries, l’action d’ouverture des ressources utilise
+les pièces jointes locales. Le point d’accès `POST /api/vault/open-resource`
+accepte un chemin de fichier ou une liste de pièces jointes et renvoie le code
+HTTP 404 si aucune pièce jointe locale ne peut être résolue. Une ancienne
+requête contenant aussi un URI Zotero peut ouvrir sa pièce jointe locale.
+
 Les écritures choisissent une destination autorisée dans le Vault actif,
 normalisent les noms, évitent les collisions et renvoient des métadonnées
 portables. Les liens de fichiers sont rattachés à la racine de l'hôte courant
