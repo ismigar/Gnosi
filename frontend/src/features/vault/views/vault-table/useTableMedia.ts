@@ -1,9 +1,6 @@
 import { useCallback } from 'react';
-import { parseVaultResourceValue } from '../../../../shared/resources/parseVaultResourceValue';
 import { canonicalStorageFolder, getImageSrc, isImageFieldName, parseImageField, toAssetPreviewUrl, withActiveVault } from '../../../../shared/resources/fileResource';
-import { toast } from '../../../../shared/notifications/toast';
-import { transportFetch } from '../../../../shared/api/transports';
-import { displayString, getTableFieldConfig, isRecord } from './fieldConfig';
+import { displayString, getTableFieldConfig } from './fieldConfig';
 import { getMetaKey } from './metadata';
 import { sourceSectionOptions, sourceSectionTitle } from '../../properties/sourceSectionRelations';
 import type { TableInputs } from './tableInputs';
@@ -96,29 +93,6 @@ export function useTableMedia({
     const recognized = selectImagePreview(rawValue);
     return recognized || (declaredImage ? selectImagePreview(rawValue, true) : '');
   }, [selectImagePreview]);
-  const handleOpenZoteroValue = useCallback(async (rawValue: unknown) => {
-    const payload = parseVaultResourceValue(rawValue);
-    if (!payload || (!payload.zotero_uri && !payload.file_path)) {
-      toast.error(t('table.zotero_empty_error'));
-      return;
-    }
-
-    try {
-      const response = await transportFetch('/api/vault/open-resource', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-
-      if (!response.ok) {
-        const data: unknown = await response.json().catch(() => ({}));
-        throw new Error(displayString((isRecord(data) ? data.detail : undefined) || t('table.zotero_open_error')));
-      }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : t('table.zotero_open_error');
-      toast.error(message);
-    }
-  }, [t]);
   const getRelationContext = (field: string, note?: TableNote) => {
     const config = getTableFieldConfig(schema, field);
     const relatedTableId = config.relation_database_id;
@@ -144,5 +118,5 @@ export function useTableMedia({
       rowMetadata: note.metadata || {},
     });
   }, [activeView?.table_id, resolveNoteTableId, schema, setMediaPickerCell]);
-  return { isImageField, urlToVaultPath, getImagePreviewUrlFromValue, handleOpenZoteroValue, getRelationContext, openMediaPicker };
+  return { isImageField, urlToVaultPath, getImagePreviewUrlFromValue, getRelationContext, openMediaPicker };
 }

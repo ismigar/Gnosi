@@ -81,7 +81,6 @@ export function SortableField(props: SortableFieldProps) {
                             { value: 'date', label: t('schema.type_date') },
                             { value: 'checkbox', label: t('schema.type_checkbox') },
                             { value: 'url', label: t('schema.type_url') },
-                            { value: 'zotero', label: t('schema.type_zotero', 'Zotero') },
                             { value: 'files', label: t('schema.type_files') },
                             { value: 'image', label: t('schema.type_image', "Image") },
                             { value: 'relation', label: t('schema.type_relation') },
