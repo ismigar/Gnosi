@@ -274,31 +274,33 @@ def _fill_autoria_from_authors(
     name = str(prop["name"])
     accept_legacy = name == "Autoria"
     supplied_value = metadata.get(name)
-    if accept_legacy and isinstance(supplied_value, str) and supplied_value.strip():
+    if isinstance(supplied_value, str):
         metadata[name] = _authors_string_to_autoria(supplied_value)
     if metadata.get(name) in (None, "", []):
         legacy_autoria = metadata.get("Autoría") if accept_legacy or "Autoría" not in registered_names else None
         legacy_authors = metadata.get("Authors") if accept_legacy or "Authors" not in registered_names else None
         parsed = structured_names(legacy_autoria) or structured_names(legacy_authors)
-        legacy_text = legacy_autoria if isinstance(legacy_autoria, str) else legacy_authors
-        if not parsed and isinstance(legacy_text, str):
-            parsed = _authors_string_to_autoria(legacy_text)
+        for legacy_value in (legacy_autoria, legacy_authors):
+            if not parsed and isinstance(legacy_value, str):
+                parsed = _authors_string_to_autoria(legacy_value)
         if parsed:
             metadata[name] = parsed
     if structured_names(metadata.get(name)):
         # Remove equivalent aliases while preserving distinct declared values.
-        authors_alias = metadata.get("Authors")
         canonical_names = text_names(metadata[name])
-        if (
-            (name == "Autoria" or "Authors" not in registered_names)
-            and (authors_alias == "; ".join(canonical_names) or text_names(authors_alias) == canonical_names)
-        ):
-            metadata.pop("Authors", None)
-        legacy_autoria = metadata.get("Autoría")
-        if accept_legacy and (
-            legacy_autoria == metadata[name] or legacy_autoria == "; ".join(canonical_names)
-        ):
-            metadata.pop("Autoría", None)
+        for alias in ("Authors", "Autoría"):
+            if alias == name or (not accept_legacy and (alias == "Autoría" or alias in registered_names)):
+                continue
+            legacy_value = metadata.get(alias)
+            legacy_names = text_names(
+                _authors_string_to_autoria(legacy_value) if isinstance(legacy_value, str) else legacy_value,
+            )
+            if (
+                legacy_value == "; ".join(canonical_names)
+                or legacy_names == canonical_names
+                or (isinstance(legacy_value, str) and not legacy_value.strip())
+            ):
+                metadata.pop(alias, None)
     return metadata
 
 
