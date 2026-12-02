@@ -29604,17 +29604,6 @@
               }
             ],
             "title": "File Path"
-          },
-          "zotero_uri": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Zotero Uri"
           }
         },
         "title": "OpenResourceRequest",
@@ -34699,13 +34688,10 @@
         "type": "object"
       },
       "ResourceOpenResponse": {
-        "description": "Zotero URI or attachment path opened by the host.",
+        "description": "Local attachment path opened by the host.",
         "properties": {
           "opened_with": {
-            "enum": [
-              "zotero_uri",
-              "file_path"
-            ],
+            "const": "file_path",
             "title": "Opened With",
             "type": "string"
           },
@@ -110745,7 +110731,7 @@
     },
     "/api/vault/open-resource": {
       "post": {
-        "description": "Open a Zotero URI or local attachment path with the OS default handler.\n\nAuth gate: same as /open-local-path. This endpoint ends up invoking\n`subprocess.Popen([\"open\", target])` (macOS) or equivalents \u2014 it's a\ncommand-execution surface that should not be available to\n`viewer` roles in organization mode.",
+        "description": "Open a local attachment path with the OS default handler.\n\nAuth gate: same as /open-local-path. This endpoint ends up invoking\n`subprocess.Popen([\"open\", target])` (macOS) or equivalents \u2014 it's a\ncommand-execution surface that should not be available to\n`viewer` roles in organization mode.",
         "operationId": "open_resource_api_vault_open_resource_post",
         "parameters": [
           {

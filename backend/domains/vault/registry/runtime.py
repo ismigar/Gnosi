@@ -419,7 +419,7 @@ async def update_registry(data: VaultRegistryUpdateRequest = Body(...)) -> Regis
     response_model=ResourceOpenResponse,
 )
 async def open_resource(payload: OpenResourceRequest) -> dict[str, str]:
-    """Open a Zotero URI or local attachment path with the OS default handler.
+    """Open a local attachment path with the OS default handler.
 
     Auth gate: same as /open-local-path. This endpoint ends up invoking
     `subprocess.Popen(["open", target])` (macOS) or equivalents — it's a
@@ -427,15 +427,6 @@ async def open_resource(payload: OpenResourceRequest) -> dict[str, str]:
     `viewer` roles in organization mode.
 
     """
-    zotero_uri = (payload.zotero_uri or "").strip()
-    if zotero_uri:
-        if not zotero_uri.startswith("zotero://"):
-            raise HTTPException(status_code=400, detail="Invalid Zotero URI")
-        try:
-            _safe_open_target(zotero_uri)
-            return {"status": "ok", "opened_with": "zotero_uri", "target": zotero_uri}
-        except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Could not open Zotero URI: {e}")
     existing_path = _pick_existing_path(payload.file_path, payload.attachments)
     if not existing_path:
         raise HTTPException(status_code=404, detail="No valid local attachment found")
