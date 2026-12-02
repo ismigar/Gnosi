@@ -655,3 +655,16 @@ def test_fill_canonical_autoria_consumes_import_aliases(monkeypatch):
         saved = _fill_autoria_from_authors({"table_id": "tbl-ref", **imported}, table)
         assert saved["Autoria"] == [expected_author]
         assert "Authors" not in saved
+
+    from dataclasses import replace
+
+    from backend.api import vault_routes
+    from backend.domains.vault.api.core_routes import _prepare_create_table_metadata
+
+    alias_table = {"properties": [{"name": "Autoria", "type": "autoria", "aliases": ["Authors", "Autoría"]}]}
+    monkeypatch.setattr(vault_routes, "table_metadata_dependencies", replace(
+        vault_routes.table_metadata_dependencies, table_by_id=lambda _table_id: alias_table,
+    ))
+    stored, _ = _prepare_create_table_metadata({"table_id": "tbl-ref", **parse_bibtex(bibtex)[0]})
+    assert stored["Autoria"] == [{"nom": "World Health Organization; Official Committee", "cognom1": "", "cognom2": ""}]
+    assert not ({"Authors", "Autoría"} & stored.keys())
