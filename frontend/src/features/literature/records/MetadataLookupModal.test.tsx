@@ -143,17 +143,17 @@ describe('MetadataLookupModal', () => {
         const isbn = '9788408301073';
         lookupMetadata.mockResolvedValue({
             source: 'bne', identifier: isbn, error: null,
-            suggested: { ISBN: isbn, Authors: 'López, Encarnación', 'Autoría': [author] },
+            suggested: { ISBN: isbn, Authors: 'López, Encarnación', 'Autoría': [author], Abstract: 'Description' },
         });
         const onApply = vi.fn();
         const container = await render(<MetadataLookupModal isOpen
             currentMetadata={{ ISBN: isbn }} onApply={onApply}
-            projectSuggestion={suggested => sourceTableFields({ Autoria: 'autoria', Authors: 'text', ISBN: 'text' }, suggested)}
+            projectSuggestion={suggested => sourceTableFields({ Autoria: 'autoria', Authors: 'text', ISBN: 'text' }, suggested, true)}
         />);
         await act(async () => { buttonByText(container, 'Search').click(); });
         expect(document.body.textContent).not.toContain('Authors');
         act(() => { buttonByText(container, 'Apply selection').click(); });
-        expect(onApply).toHaveBeenCalledWith({ Autoria: [author] });
+        expect(onApply).toHaveBeenCalledWith({ Autoria: [author], Abstract: 'Description' });
     });
 
     it.each(['enrich', 'create'] as const)('translates ISBN lookup errors in %s mode', async (mode) => {

@@ -62,10 +62,9 @@ export function PageModals({ context }: { context: PageEditorController }) {
       isOpen={isMetadataLookupOpen}
       onClose={() => { setIsMetadataLookupOpen(false); }}
       currentMetadata={metadata}
-      projectSuggestion={currentTable?.properties ? (suggestion) => {
-        const fields = sourceTableFields(buildSchemaFromTableProperties(currentTable.properties), suggestion);
-        return suggestion.cover === undefined ? fields : { ...fields, cover: suggestion.cover };
-      } : undefined}
+      projectSuggestion={currentTable?.properties ? (suggestion) =>
+        sourceTableFields(buildSchemaFromTableProperties(currentTable.properties), suggestion, true)
+      : undefined}
       onApply={(patch) => {
         // Applies field by field via handleMetaChange — triggers the
         // save debounce and updates the UI at the same time.

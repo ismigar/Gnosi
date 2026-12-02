@@ -629,7 +629,11 @@ def test_fill_canonical_autoria_consumes_import_aliases(monkeypatch):
         {"name": "Autoria", "type": "autoria"},
     ]}
     author = {"nom": "Encarnación", "cognom1": "López", "cognom2": ""}
-    for source in ({"Authors": "López, Encarnación"}, {"Autoría": [author], "Authors": "López, Encarnación"}):
+    for source in (
+        {"Authors": "López, Encarnación"},
+        {"Autoría": "López, Encarnación"},
+        {"Autoría": [author], "Authors": "López, Encarnación"},
+    ):
         metadata = _fill_autoria_from_authors({"table_id": "tbl-ref", **source}, table)
         assert metadata["Autoria"] == [author]
         assert "Autoría" not in metadata

@@ -55,7 +55,11 @@ export function canonicalColumn(schema: VaultSchema, name: string): string | und
     return explicitRole ?? referenceFieldName(name) ?? registeredAliases(schema, name).map(referenceFieldName).find(Boolean);
 }
 
-export function sourceTableFields(schema: VaultSchema, suggested: Metadata): Metadata {
+export function sourceTableFields(
+    schema: VaultSchema,
+    suggested: Metadata,
+    keepUnmapped = false,
+): Metadata {
     const extras = suggested['Zotero Extras'];
     const values = { ...(isMetadata(extras) ? extras : {}), ...bibliographicValues(suggested) };
     const fields = tableFields(schema, values);
@@ -95,5 +99,10 @@ export function sourceTableFields(schema: VaultSchema, suggested: Metadata): Met
             fields[name] = dedupeAuthors([value]).map(authorSortLabel).join('; ');
         }
     }
-    return fields;
+    if (!keepUnmapped) return fields;
+
+    const projectedNames = new Set(Object.keys(fields).map(name => columns.get(name) ?? name));
+    const remaining = Object.fromEntries(Object.entries(suggested).filter(([name]) =>
+        !projectedNames.has(referenceFieldName(name) ?? name) && !Object.hasOwn(fields, name)));
+    return { ...remaining, ...fields };
 }

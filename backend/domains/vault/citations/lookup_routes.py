@@ -280,8 +280,9 @@ def _fill_autoria_from_authors(
         legacy_autoria = metadata.get("Autoría") if accept_legacy or "Autoría" not in registered_names else None
         legacy_authors = metadata.get("Authors") if accept_legacy or "Authors" not in registered_names else None
         parsed = structured_names(legacy_autoria) or structured_names(legacy_authors)
-        if not parsed and isinstance(legacy_authors, str):
-            parsed = _authors_string_to_autoria(legacy_authors)
+        legacy_text = legacy_autoria if isinstance(legacy_autoria, str) else legacy_authors
+        if not parsed and isinstance(legacy_text, str):
+            parsed = _authors_string_to_autoria(legacy_text)
         if parsed:
             metadata[name] = parsed
     if structured_names(metadata.get(name)):
@@ -293,7 +294,10 @@ def _fill_autoria_from_authors(
             and (authors_alias == "; ".join(canonical_names) or text_names(authors_alias) == canonical_names)
         ):
             metadata.pop("Authors", None)
-        if name == "Autoria" and metadata.get("Autoría") == metadata[name]:
+        legacy_autoria = metadata.get("Autoría")
+        if accept_legacy and (
+            legacy_autoria == metadata[name] or legacy_autoria == "; ".join(canonical_names)
+        ):
             metadata.pop("Autoría", None)
     return metadata
 
