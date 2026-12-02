@@ -62,15 +62,15 @@ export function sourceTableFields(
 ): Metadata {
     const extras = suggested['Zotero Extras'];
     const values = { ...(isMetadata(extras) ? extras : {}), ...bibliographicValues(suggested) };
-    const fields = tableFields(schema, values);
+    let fields = tableFields(schema, values);
     const columns = new Map(getSchemaFieldNames(schema).map(name => [name, canonicalColumn(schema, name)]));
     if (getFieldType(schema, 'Autoria') === 'autoria' && columns.get('Autoria') === 'Autoría') {
         for (const [name, canonical] of columns) {
             if (name !== 'Autoria' && canonical === 'Autoría') {
                 columns.delete(name);
-                delete fields[name];
             }
         }
+        fields = Object.fromEntries(Object.entries(fields).filter(([name]) => columns.has(name)));
         // Prefer the provider's structured author when both representations exist.
         const structured = referenceFieldValue(values, 'Autoría');
         if (Array.isArray(structured) && structured.length && !Array.isArray(fields.Autoria)) {

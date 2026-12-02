@@ -149,7 +149,10 @@ describe('MetadataLookupModal', () => {
             currentMetadata={{ ISBN: isbn }} onApply={onApply}
             projectSuggestion={suggested => ({ ISBN: suggested.ISBN, Autoria: [author], Abstract: suggested.Abstract })}
         />);
-        await act(async () => { buttonByText(container, 'Search').click(); });
+        await act(async () => {
+            buttonByText(container, 'Search').click();
+            await Promise.resolve();
+        });
         expect(document.body.textContent).not.toContain('Authors');
         act(() => { buttonByText(container, 'Apply selection').click(); });
         expect(onApply).toHaveBeenCalledWith({ Autoria: [author], Abstract: 'Description' });
