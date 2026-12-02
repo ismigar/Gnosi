@@ -68,6 +68,29 @@ def test_patch_invalidates_citation_index_after_a_renamed_key_changes(tmp_path: 
     assert events == ["citations"]
 
 
+@pytest.mark.parametrize(
+    ("updates", "expected"),
+    [
+        ({"Autoria": [{"nom": "Ada", "cognom1": "Lovelace"}]}, ["citations"]),
+        ({"Autoria": []}, []),
+        ({"Abstract": "New description"}, []),
+    ],
+)
+def test_patch_refreshes_citation_author_without_changing_key(
+    tmp_path: Path, updates: PageMetadata, expected: list[str]
+) -> None:
+    path = tmp_path / "page.md"
+    path.write_text("body", encoding="utf-8")
+    events: list[str] = []
+    helper = replace(
+        _patch_helpers(tmp_path),
+        invalidate_citation_index=lambda: events.append("citations"),
+    )
+    original: PageMetadata = {"Citation Key": "stable2025", "Autoria": []}
+    patch_helpers.update_patch_caches("page", path, {**original, **updates}, "body", original, helper)
+    assert events == expected
+
+
 @pytest.mark.parametrize("cache_id", [None, "", "renamed"])
 def test_patch_cache_id_fallback_preserves_resolver_argument(
     tmp_path: Path,
