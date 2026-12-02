@@ -165,6 +165,13 @@ equivalences. Fields without a destination are omitted.
 
 ## Complete bibliographic metadata
 
+New reference tables use the structured `Autoria` field. Source imports and
+identifier enrichment resolve the provider's author to the destination author
+field. Manual enrichment keeps other available suggestions selectable, including
+fields outside the table schema. Reference imports normalize structured authors
+before resolving field aliases, so a corporate name stays intact through import
+and citation. Existing references can still be read from legacy author fields.
+
 Resources creator columns (`Autoría`, `Editors`, `Traductors`, and the other CSL roles) all use the existing `autoria` field editor. The `citation_role` property configuration and internal `_citation_roles` metadata keep roles distinct across renamed fields. Schema completion is additive and idempotent.
 
 The pinned Zotero schema generates `reference_catalog.py` and `referenceCatalog.ts` through `pipeline/skills/zotero_schema/scripts/build_reference_catalog.py`. Both CSL mappers consume the same scalar/date catalog; dates retain year, month and day precision, and old `Zotero Extras` values remain usable. Academic-work ingestion retains supplemental bibliographic metadata through deduplication and import.

@@ -143,7 +143,11 @@ def _stamp_author(metadata: _Metadata, user_id: str | None, is_create: bool) -> 
 def _prepare_create_table_metadata(
     metadata: _Metadata,
 ) -> tuple[_Metadata, _Metadata | None]:
-    return _table_rows.prepare_create_table_metadata(metadata, _vault.table_metadata_dependencies)
+    return _table_rows.prepare_create_table_metadata(
+        metadata,
+        _vault.table_metadata_dependencies,
+        normalize_authorship=lambda values, table: _vault._fill_autoria_from_authors(values, table),
+    )
 
 
 def _index_created_page(page_id: str, file_path: Path) -> None:

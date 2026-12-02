@@ -173,6 +173,15 @@ bibliographiques sans ambiguïté. Les champs sans colonne de destination sont o
 
 ## Métadonnées bibliographiques complètes
 
+Les nouvelles tables de références utilisent le champ structuré `Autoria`.
+L’import depuis une source et l’enrichissement par identifiant associent
+les auteurs du fournisseur au champ d’auteur de destination. L’enrichissement
+manuel permet de sélectionner les autres suggestions disponibles, y compris les
+champs extérieurs au schéma de la table. L’import de références normalise les
+auteurs structurés avant de résoudre les alias des champs. Les noms
+d’organisations restent ainsi entiers lors de l’import et de la citation.
+Les références anciennes peuvent toujours lire les auteurs des champs hérités.
+
 Les champs `Autoría`, `Editors`, `Traductors` et les autres rôles CSL des Ressources utilisent l’éditeur de type `autoria`. La configuration `citation_role` et les métadonnées internes `_citation_roles` maintiennent les rôles distincts lorsque les champs sont renommés. L’extension du schéma est additive et idempotente.
 
 Le schéma Zotero figé génère `reference_catalog.py` et `referenceCatalog.ts` avec `pipeline/skills/zotero_schema/scripts/build_reference_catalog.py`. Les deux convertisseurs CSL partagent le catalogue des champs et des dates, conservent l’année, le mois et le jour et utilisent les anciennes valeurs de `Zotero Extras`. L’import académique conserve les métadonnées complémentaires pendant la déduplication et l’import.

@@ -26,7 +26,7 @@ from typing import Any
 # Pure sibling module (data tables only) — keeps this module free of backend
 # and network dependencies.
 from backend.services.csl_type_resolver import resolve_zotero_item_type
-from backend.services.reference_names import author_names
+from backend.services.reference_names import author_names, parse_names, text_names
 from backend.services.reference_metadata import bibliographic_values
 from backend.services.reference_exchange import (
     encode_metadata,
@@ -329,8 +329,7 @@ def _bibtex_entry_to_recursos(etype: str, key: str, f: dict[str, str]) -> dict[s
     if f.get("title"):
         out["Title"] = f["title"]
     if f.get("author"):
-        authors = [a.strip() for a in re.split(r"\s+and\s+", f["author"]) if a.strip()]
-        s = _authors_to_recursos_string(authors)
+        s = "; ".join(text_names(parse_names(f["author"], bibtex=True)))
         if s:
             out["Authors"] = s
     if f.get("year"):

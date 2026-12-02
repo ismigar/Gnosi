@@ -73,7 +73,8 @@ def find_structured_authors(
     metadata: dict[MetadataKey, object],
 ) -> list[dict[object, object]]:
     roles = role_fields({str(k): v for k, v in metadata.items()})
-    ordered = sorted(metadata.items(), key=lambda pair: 0 if str(pair[0]) in ("Autoría", "Autoria", "Authors") else 1)
+    priority = {"Autoria": 0, "Autoría": 1, "Authors": 2}
+    ordered = sorted(metadata.items(), key=lambda pair: priority.get(str(pair[0]), 3))
     for name, value in ordered:
         if roles.get(str(name), "author") != "author":
             continue
@@ -127,7 +128,7 @@ def recursos_metadata_to_csl(
     }
     authors = structured_authors_to_csl(find_structured_authors(metadata))
     if not authors:
-        authors = parse_authors_to_csl(str(metadata.get("Authors") or metadata.get("Autoría") or ""))
+        authors = parse_authors_to_csl(str(metadata.get("Autoria") or metadata.get("Autoría") or metadata.get("Authors") or ""))
     if authors:
         item["author"] = authors
     item.update(csl_details(metadata))

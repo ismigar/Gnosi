@@ -16,7 +16,7 @@ from backend.services.reference_schema import reference_property
 REFERENCE_SCHEMA: list[tuple[str, str]] = [
     ("Citation Key", "text"),
     ("Title", "text"),
-    ("Autoría", "autoria"),
+    ("Autoria", "autoria"),
     ("Any", "text"),
     ("Item Type", "select"),
     ("Llibre/Revista", "text"),
@@ -38,7 +38,7 @@ REFERENCE_SCHEMA: list[tuple[str, str]] = [
     ("Literature Sources", "text"),
     ("Literature Work Key", "text"),
 ]
-REFERENCE_SCHEMA.extend((name, kind) for name, kind in reference_schema() if name not in {p[0] for p in REFERENCE_SCHEMA})
+REFERENCE_SCHEMA.extend((name, kind) for name, kind in reference_schema() if name != "Autoría" and name not in {p[0] for p in REFERENCE_SCHEMA})
 
 
 class ReferenceTableResponse(BaseModel):
