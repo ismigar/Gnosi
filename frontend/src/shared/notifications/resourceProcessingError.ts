@@ -3,6 +3,11 @@ import type { TFunction } from 'i18next';
 const PROVIDER_TIMEOUT = 'The AI provider did not respond in time. Retry to resume saved progress.';
 
 export function resourceProcessingError(error: string | null | undefined, t: TFunction): string {
+    if (/\bcredit_balance_exhausted\b/i.test(error ?? '')) {
+        return t('llm_wiki.error_openai_credits_exhausted', {
+            defaultValue: 'OpenAI API credits have run out. Add credits to your OpenAI API account and try again.',
+        });
+    }
     const pending = /^reading_passages_pending: (\d+)$/u.exec(error?.trim() ?? '');
     if (pending) {
         return t('llm_wiki.reading_pending_resume', { count: Number(pending[1]) });

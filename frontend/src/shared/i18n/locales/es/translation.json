@@ -7245,6 +7245,7 @@
     "phase_retrying": "Esperando al proveedor de IA; se reintentará automáticamente…",
     "job_unavailable": "No se puede recuperar el estado del procesamiento. Vuelve a intentarlo para reanudar el progreso guardado.",
     "fragments_progress": "{{count}} de {{total}} fragmentos completados",
+    "error_openai_credits_exhausted": "Se han agotado los créditos de la API de OpenAI. Añade créditos a tu cuenta de la API de OpenAI y vuelve a intentarlo.",
     "error_rate_limit": "El proveedor de IA está limitando las peticiones. Espera unos minutos o revisa los límites de la cuenta y vuelve a intentarlo.",
     "reading_pending_count_one": "Un pasaje pendiente de revisión",
     "reading_pending_count_many": "{{count}} de pasajes pendientes de revisión",
