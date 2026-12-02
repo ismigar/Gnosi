@@ -6,16 +6,13 @@ import { sourceSectionOptions, sourceSectionTitle } from '../../properties/sourc
 import type { TableInputs } from './tableInputs';
 import type { TableNote } from './types';
 import type { useTableData } from './useTableData';
-import type { useTableIdentity } from './useTableIdentity';
 import type { useTableState } from './useTableState';
 
-type Inputs = Pick<ReturnType<typeof useTableIdentity>, 't'>
-  & Pick<TableInputs, 'schema' | 'allNotes' | 'idToTitle' | 'activeView'>
+type Inputs = Pick<TableInputs, 'schema' | 'allNotes' | 'idToTitle' | 'activeView'>
   & Pick<ReturnType<typeof useTableData>, 'resolveNoteTableId'>
   & Pick<ReturnType<typeof useTableState>, 'setMediaPickerCell'>;
 
 export function useTableMedia({
-  t,
   schema,
   allNotes,
   idToTitle,
