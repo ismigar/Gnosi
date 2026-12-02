@@ -7,6 +7,7 @@ from typing import Any
 from backend.domains.vault.citations.export_contracts import ReferenceProperty
 from backend.services.reference_catalog import REFERENCE_CREATOR_ROLES
 from backend.services.reference_field_names import has_citation_key_alias, is_citation_key_name, reference_field_name
+from backend.services.reference_names import parse_reference_authors, structured_names, text_names
 
 
 def property_role(prop: Mapping[Any, Any]) -> str | None:
@@ -86,3 +87,40 @@ def bind_configured_roles(metadata: dict[Any, Any], properties: object) -> None:
         for prop in properties
     ):
         bind_roles(metadata, properties)
+
+
+
+def normalize_author_values(
+    metadata: dict[str, object], name: str, registered_names: set[str],
+) -> dict[str, object]:
+    """Backfill structured authors and consume equivalent legacy fields."""
+    accept_legacy = name == "Autoria"
+    supplied_value = metadata.get(name)
+    if isinstance(supplied_value, str):
+        metadata[name] = parse_reference_authors(supplied_value)
+    if metadata.get(name) in (None, "", []):
+        legacy_autoria = metadata.get("Autoría") if accept_legacy or "Autoría" not in registered_names else None
+        legacy_authors = metadata.get("Authors") if accept_legacy or "Authors" not in registered_names else None
+        parsed = structured_names(legacy_autoria) or structured_names(legacy_authors)
+        for legacy_value in (legacy_autoria, legacy_authors):
+            if not parsed and isinstance(legacy_value, str):
+                parsed = parse_reference_authors(legacy_value)
+        if parsed:
+            metadata[name] = parsed
+    if structured_names(metadata.get(name)):
+        # Remove equivalent aliases while preserving distinct declared values.
+        canonical_names = text_names(metadata[name])
+        for alias in ("Authors", "Autoría"):
+            if alias == name or (not accept_legacy and (alias == "Autoría" or alias in registered_names)):
+                continue
+            legacy_value = metadata.get(alias)
+            legacy_names = text_names(
+                parse_reference_authors(legacy_value) if isinstance(legacy_value, str) else legacy_value,
+            )
+            if (
+                legacy_value == "; ".join(canonical_names)
+                or legacy_names == canonical_names
+                or (isinstance(legacy_value, str) and not legacy_value.strip())
+            ):
+                metadata.pop(alias, None)
+    return metadata

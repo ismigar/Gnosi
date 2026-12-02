@@ -510,10 +510,10 @@ def test_zotero_item_book_container():
 # --- Create-from-source: Authors (text) → Autoría (structured) --------------
 
 from backend.api.vault_routes import (  # noqa: E402
-    _authors_string_to_autoria,
     _fill_autoria_from_authors,
     _reference_autoria_prop,
 )
+from backend.services.reference_names import parse_reference_authors  # noqa: E402
 
 _AUTORIA_TABLE = {
     "id": "tbl-ref",
@@ -526,19 +526,19 @@ _AUTORIA_TABLE = {
 
 
 def test_authors_string_to_autoria_single_surname():
-    assert _authors_string_to_autoria("Turing, Alan M.") == [
+    assert parse_reference_authors("Turing, Alan M.") == [
         {"nom": "Alan M.", "cognom1": "Turing", "cognom2": ""}
     ]
 
 
 def test_authors_string_to_autoria_two_surnames():
-    assert _authors_string_to_autoria("García Fernández, Ismael") == [
+    assert parse_reference_authors("García Fernández, Ismael") == [
         {"nom": "Ismael", "cognom1": "García", "cognom2": "Fernández"}
     ]
 
 
 def test_authors_string_to_autoria_multiple():
-    out = _authors_string_to_autoria("Turing, Alan; Turkle, Sherry")
+    out = parse_reference_authors("Turing, Alan; Turkle, Sherry")
     assert out == [
         {"nom": "Alan", "cognom1": "Turing", "cognom2": ""},
         {"nom": "Sherry", "cognom1": "Turkle", "cognom2": ""},
@@ -546,14 +546,14 @@ def test_authors_string_to_autoria_multiple():
 
 
 def test_authors_string_to_autoria_institution_no_comma():
-    assert _authors_string_to_autoria("WHO") == [
+    assert parse_reference_authors("WHO") == [
         {"nom": "", "cognom1": "WHO", "cognom2": ""}
     ]
 
 
 def test_authors_string_to_autoria_empty():
-    assert _authors_string_to_autoria("") == []
-    assert _authors_string_to_autoria(None) == []
+    assert parse_reference_authors("") == []
+    assert parse_reference_authors(None) == []
 
 
 def test_reference_autoria_prop_detection():

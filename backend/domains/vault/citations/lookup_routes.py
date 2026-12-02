@@ -207,34 +207,6 @@ def _reference_autoria_prop(
     return author_property(list(properties)) if isinstance(properties, Iterable) else None
 
 
-def _authors_string_to_autoria(authors: str) -> list[dict[str, str]]:
-    """`"Cognom, Nom; …"` (canonical Recursos author string) → structured
-    `autoria` list `[{"nom","cognom1","cognom2"}]`.
-
-    Splits authors on ';'. For each author the text before the first comma is
-    the family name(s) (first token → `cognom1`, the rest → `cognom2`) and the
-    text after the comma is the given name(s) → `nom`. An author without a comma
-    is treated as a single family/institution name (`cognom1`)."""
-    out: list[dict[str, str]] = []
-    for part in str(authors or "").split(";"):
-        part = part.strip()
-        if not part:
-            continue
-        if "," in part:
-            family, given = part.split(",", 1)
-        else:
-            family, given = (part, "")
-        fam_tokens = family.strip().split()
-        author = {
-            "nom": given.strip(),
-            "cognom1": fam_tokens[0] if fam_tokens else "",
-            "cognom2": " ".join(fam_tokens[1:]) if len(fam_tokens) > 1 else "",
-        }
-        if author["nom"] or author["cognom1"] or author["cognom2"]:
-            out.append(author)
-    return out
-
-
 def _fill_autoria_from_authors(
     metadata: dict[str, object], table: dict[str, object] | None
 ) -> dict[str, object]:
@@ -247,9 +219,8 @@ def _fill_autoria_from_authors(
     ref_id = _vault.get_reference_table_id()
     if not ref_id or _vault.get_table_id(metadata) != ref_id:
         return metadata
-    from backend.services.reference_schema import bind_roles, property_role
+    from backend.services.reference_schema import bind_roles, normalize_author_values, property_role
     from backend.services.reference_catalog import REFERENCE_CREATOR_ROLES
-    from backend.services.reference_names import structured_names, text_names
 
     properties = (table or {}).get("properties", [])
     registered_names = {
@@ -271,37 +242,7 @@ def _fill_autoria_from_authors(
                 metadata[target] = metadata.pop(source)
     if not prop or not isinstance(prop.get("name"), str):
         return metadata
-    name = str(prop["name"])
-    accept_legacy = name == "Autoria"
-    supplied_value = metadata.get(name)
-    if isinstance(supplied_value, str):
-        metadata[name] = _authors_string_to_autoria(supplied_value)
-    if metadata.get(name) in (None, "", []):
-        legacy_autoria = metadata.get("Autoría") if accept_legacy or "Autoría" not in registered_names else None
-        legacy_authors = metadata.get("Authors") if accept_legacy or "Authors" not in registered_names else None
-        parsed = structured_names(legacy_autoria) or structured_names(legacy_authors)
-        for legacy_value in (legacy_autoria, legacy_authors):
-            if not parsed and isinstance(legacy_value, str):
-                parsed = _authors_string_to_autoria(legacy_value)
-        if parsed:
-            metadata[name] = parsed
-    if structured_names(metadata.get(name)):
-        # Remove equivalent aliases while preserving distinct declared values.
-        canonical_names = text_names(metadata[name])
-        for alias in ("Authors", "Autoría"):
-            if alias == name or (not accept_legacy and (alias == "Autoría" or alias in registered_names)):
-                continue
-            legacy_value = metadata.get(alias)
-            legacy_names = text_names(
-                _authors_string_to_autoria(legacy_value) if isinstance(legacy_value, str) else legacy_value,
-            )
-            if (
-                legacy_value == "; ".join(canonical_names)
-                or legacy_names == canonical_names
-                or (isinstance(legacy_value, str) and not legacy_value.strip())
-            ):
-                metadata.pop(alias, None)
-    return metadata
+    return normalize_author_values(metadata, str(prop["name"]), registered_names)
 
 
 def _normalize_pmid(raw: str) -> str | None:
