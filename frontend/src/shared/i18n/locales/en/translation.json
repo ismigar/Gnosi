@@ -6682,6 +6682,7 @@
     "phase_retrying": "Waiting for the AI provider; retrying automatically…",
     "job_unavailable": "The processing status is unavailable. Retry to resume saved progress.",
     "fragments_progress": "{{count}} of {{total}} fragments completed",
+    "error_openai_credits_exhausted": "OpenAI API credits have run out. Add credits to your OpenAI API account and try again.",
     "error_rate_limit": "The AI provider is limiting requests. Wait a few minutes or check your account limits, then retry.",
     "reading_pending_count_one": "One passage awaiting review",
     "reading_pending_count_other": "{{count}} passages awaiting review",

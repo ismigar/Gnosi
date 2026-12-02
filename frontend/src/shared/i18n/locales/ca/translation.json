@@ -7245,6 +7245,7 @@
     "phase_retrying": "Esperant el proveïdor d’IA; es reintentarà automàticament…",
     "job_unavailable": "No es pot recuperar l’estat del processament. Torna-ho a provar per reprendre el progrés desat.",
     "fragments_progress": "{{count}} de {{total}} fragments completats",
+    "error_openai_credits_exhausted": "S’han esgotat els crèdits de l’API d’OpenAI. Afegeix crèdits al compte de l’API d’OpenAI i torna-ho a provar.",
     "error_rate_limit": "El proveïdor d’IA està limitant les peticions. Espera uns minuts o revisa els límits del compte i torna-ho a provar.",
     "reading_pending_count_one": "Un passatge pendent de revisió",
     "reading_pending_count_many": "{{count}} de passatges pendents de revisió",
