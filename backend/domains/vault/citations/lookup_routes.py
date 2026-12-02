@@ -224,8 +224,8 @@ def _fill_autoria_from_authors(
 
     properties = (table or {}).get("properties", [])
     registered_names = {
-        prop.get("name") for prop in properties
-        if isinstance(prop, dict) and isinstance(prop.get("name"), str)
+        name for prop in properties
+        if isinstance(prop, dict) and isinstance(name := prop.get("name"), str)
     } if isinstance(properties, list) else set()
     prop = _reference_autoria_prop(table)
     if isinstance(properties, list):
