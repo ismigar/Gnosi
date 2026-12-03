@@ -139,6 +139,37 @@ describe('GlobalTooltip', () => {
         expect(trigger.hasAttribute('aria-describedby')).toBe(false);
     });
 
+    it('follows the pointer while a different control keeps keyboard focus', async () => {
+        const fixture = await mountTooltipLayer(`
+            <button title="Page options">Page actions</button>
+            <a href="/graph" title="Graph">Open graph</a>
+        `);
+        const pageOptions = requiredButton(fixture);
+        const graph = requiredElement(fixture, 'a');
+        const hint = () => document.getElementById('gnosi-global-tooltip');
+
+        act(() => { pageOptions.focus(); });
+        expect(hint()?.textContent).toBe('Page options');
+
+        act(() => { graph.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); });
+        expect(hint()?.textContent).toBe('Graph');
+        expect(document.activeElement).toBe(pageOptions);
+
+        act(() => { graph.dispatchEvent(new MouseEvent('mouseout', { bubbles: true })); });
+        expect(hint()).toBeNull();
+    });
+
+    it('keeps the tooltip when focus moves to the currently hovered control', async () => {
+        const fixture = await mountTooltipLayer('<button title="Keyboard action">Action</button>');
+        const trigger = requiredButton(fixture);
+
+        act(() => { trigger.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); });
+        expect(trigger.getAttribute('aria-describedby')).toBe('gnosi-global-tooltip');
+        act(() => { trigger.focus(); });
+
+        expect(document.getElementById('gnosi-global-tooltip')?.textContent).toBe('Keyboard action');
+    });
+
     it('closes before a click opens a contextual menu even when propagation is stopped', async () => {
         const fixture = await mountTooltipLayer(`
             <div title="Click to switch · double-click to rename">
@@ -201,9 +232,9 @@ describe('GlobalTooltip', () => {
 
     it('suppresses the native title without duplicating an existing rich tooltip', async () => {
         const fixture = await mountTooltipLayer(`
-            <button class="app-sidebar__item" title="Mail">
-                Mail
-                <span class="app-sidebar__tooltip">Mail <kbd>Ctrl 4</kbd></span>
+            <button title="Open record">
+                Open record
+                <span class="row-action-tooltip">Open record</span>
             </button>
         `);
         const trigger = requiredButton(fixture);
