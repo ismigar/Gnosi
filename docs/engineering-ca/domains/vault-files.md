@@ -766,6 +766,8 @@ i el proveïdor de Vault es configuren de manera independent.
 
 ## Adjunts i propietats amb fitxers com a valor
 
+Quan una cerca per ISBN o DOI completa l’autoria d’un recurs que ja té clau de citació, la cerca de citacions següent llegeix l’autoria actualitzada de les metadades desades.
+
 L’acció d’obrir recursos a les taules i galeries fa servir els adjunts locals.
 El punt d’accés `POST /api/vault/open-resource` accepta una ruta de fitxer o una
 llista d’adjunts i retorna HTTP 404 si no pot resoldre cap adjunt local. Una

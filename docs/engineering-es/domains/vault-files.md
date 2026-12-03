@@ -766,6 +766,8 @@ configuran de forma independiente.
 
 ## Adjuntos y propiedades de tipo archivo
 
+Cuando una búsqueda por ISBN o DOI completa la autoría de un recurso con clave de cita, la siguiente búsqueda de citas lee la autoría actualizada de los metadatos guardados.
+
 La acción de abrir recursos en las tablas y galerías usa los adjuntos locales.
 El punto de acceso `POST /api/vault/open-resource` acepta una ruta de archivo o
 una lista de adjuntos y devuelve HTTP 404 si no puede resolver ningún adjunto

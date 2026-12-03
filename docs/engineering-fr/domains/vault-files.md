@@ -784,6 +784,8 @@ sont configurés indépendamment.
 
 ## Pièces jointes et propriétés contenant des fichiers
 
+Lorsqu’une recherche par ISBN ou DOI complète les auteurs d’une ressource qui possède déjà une clé de citation, la recherche de citations suivante lit les auteurs mis à jour dans les métadonnées enregistrées.
+
 Dans les tableaux et les galeries, l’action d’ouverture des ressources utilise
 les pièces jointes locales. Le point d’accès `POST /api/vault/open-resource`
 accepte un chemin de fichier ou une liste de pièces jointes et renvoie le code

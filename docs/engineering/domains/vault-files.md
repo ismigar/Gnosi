@@ -725,6 +725,8 @@ are configured independently.
 
 ## Attachments and file-valued properties
 
+When an ISBN or DOI lookup fills the authors of a resource with an existing citation key, the next citation search reads the updated authors from the saved metadata.
+
 The resource-opening action in tables and galleries uses local attachments.
 The `POST /api/vault/open-resource` endpoint accepts a file path or a list of
 attachments and returns HTTP 404 when it cannot resolve a local attachment.
