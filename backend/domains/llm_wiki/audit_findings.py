@@ -443,24 +443,22 @@ def _draft_finding_scope(named: set[int], covered: set[int], draft_positions: Se
 
 
 def covers_draft_finding(finding: str, covered: set[int], positions: Sequence[int | None], unsupported: set[int],
-                         identified_originals: set[int] | None = None) -> bool:
+                         identified_originals: dict[int, set[int]]) -> bool:
     named = {int(number) for number in _NAMED_NOTE.findall(finding)}
     if not named:
         return True
-    if 0 in covered:
-        if len(unsupported) == 1:
-            omitted = named & unsupported
-        else:
-            omitted = named & unsupported & (identified_originals or set())
-        if not omitted:
+    resolved: set[int] = set()
+    for number in covered:
+        if not 0 <= number <= len(positions):
             return False
-        named, covered = named - omitted, covered - {0}
-        if not named or not covered:
-            return not named and not covered
-    valid, reconstructed = _draft_finding_scope(named, covered, positions, unsupported)
-    if reconstructed and len(unsupported) > 1:
-        return valid and named == identified_originals
-    return valid
+        mapped = positions[number - 1] if number else None
+        originals = {mapped} if mapped is not None else identified_originals.get(number, set())
+        if not originals and len(unsupported) == 1:
+            originals = unsupported
+        if not originals or (number and len(originals) != 1) or resolved & originals:
+            return False
+        resolved.update(originals)
+    return resolved == named
 
 
 def validate_resolution_proofs(answer: dict[str, object], findings: dict[str, object],

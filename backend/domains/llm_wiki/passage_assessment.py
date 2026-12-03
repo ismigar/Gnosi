@@ -9,7 +9,7 @@ from backend.domains.llm_wiki.assessment_evidence import (
 from backend.domains.llm_wiki.audit_findings import ReportedAuditIssues, covers_draft_finding, issue_texts
 from backend.domains.llm_wiki.chunking import record, records
 from backend.domains.llm_wiki.contextual_reading import fingerprint
-from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue, ReadingInputTooLarge, _has_answer_tokens
+from backend.domains.llm_wiki.reading_batch_recovery import IncompleteReadingBatch, PassageReviewIssue, ReadingInputTooLarge, _has_answer_tokens
 from backend.domains.llm_wiki.semantic_context import source_view
 from backend.domains.llm_wiki.semantic_contracts import TEXT, TEXTS, fields, obj, semantic_note, validate_schema
 from backend.domains.llm_wiki.semantic_quote_contracts import segment_source_key
@@ -113,7 +113,7 @@ def check_decisions(answer: dict[str, object], schema: dict[str, Any], targets: 
     except ValueError as exc:
         raise PassageReviewIssue(str(exc)) from exc
     covered: list[set[int]] = [set() for _ in findings]
-    identified: list[set[int]] = [set() for _ in findings]
+    identified: list[dict[int, set[int]]] = [{} for _ in findings]
     for row in records(answer["decisions"]):
         number, cite = int(str(row["note"])), int(str(row["citation"]))
         chosen = targets[number - 1] if number and targets else coverage
@@ -129,7 +129,7 @@ def check_decisions(answer: dict[str, object], schema: dict[str, Any], targets: 
         original = decision_original(row, number, positions, unsupported, draft_notes)
         for index in indices:
             if original:
-                identified[index - 1].add(original)
+                identified[index - 1].setdefault(number if targets else 0, set()).add(original)
             covered[index - 1].add(number if targets else 0)
     for finding, numbers, originals in zip(findings, covered, identified, strict=True):
         if not check_anchor(finding, numbers, targets, coverage, (anchors or {}).get(finding, {})):
@@ -142,14 +142,20 @@ def checked_prefix(complete: list[dict[str, Any]], choices: dict[str, Any], sche
                    targets: list[dict[str, Any]], coverage: dict[str, Any], findings: list[str], positions: list[int | None],
                    unsupported: set[int], draft_notes: list[dict[str, object]], anchors: dict[str, Any] | None) -> dict[str, list[str]]:
     credited = {}
-    try:
-        for original in complete:
-            validate_schema(original, choices)
-    except ValueError:
-        return {}
+    valid, blocked = [], set()
+    for row in complete:
+        try:
+            validate_schema(row, choices)
+        except ValueError:
+            ids = row.get("findings")
+            if not isinstance(ids, list) or not ids or any(type(i) is not int or not 1 <= i <= len(findings) for i in ids):
+                return {}  # An unassigned invalid decision could affect any finding.
+            blocked.update(ids)
+        else:
+            valid.append(row)
     for n, finding in enumerate(findings, 1):
-        affected = [row for row in complete if n in row["findings"]]
-        if not affected:
+        affected = [row for row in valid if n in row["findings"]]
+        if n in blocked or not affected:
             continue
         selected = [{**row, "findings": [1]} for row in affected]
         try:
@@ -161,6 +167,29 @@ def checked_prefix(complete: list[dict[str, Any]], choices: dict[str, Any], sche
     if len(credited) == len(findings):
         credited.pop(findings[-1])  # Finish at least the missing tail against the whole proposal.
     return credited
+
+
+class PartialAssessment(IncompleteReadingBatch):
+    def __init__(self, rows: list[dict[str, Any]]) -> None:
+        super().__init__()
+        self.rows = rows
+
+
+def validate_complete_or_partial(answer: dict[str, object], choices: dict[str, Any], schema: dict[str, Any],
+                                 targets: list[dict[str, Any]], coverage: dict[str, Any], findings: list[str],
+                                 positions: list[int | None], unsupported: set[int], draft_notes: list[dict[str, object]],
+                                 anchors: dict[str, Any] | None) -> None:
+    try:
+        check_decisions(answer, schema, targets, coverage, findings, positions, unsupported, draft_notes, anchors)
+    except AssessmentObjections:
+        raise
+    except PassageReviewIssue:
+        rows = records(answer.get("decisions"))
+        if (len(findings) > 1 and set(answer) == {"unresolved_issues", "decisions"}
+                and answer["unresolved_issues"] == [] and rows == answer["decisions"]
+                and checked_prefix(rows, choices, schema, targets, coverage, findings, positions, unsupported, draft_notes, anchors)):
+            raise PartialAssessment(rows)
+        raise
 
 
 def assess_proposal(reader: ContextualReader, reviewer: ReviewRuntime, passage: dict[str, object],
@@ -222,8 +251,13 @@ def assess_proposal(reader: ContextualReader, reviewer: ReviewRuntime, passage: 
             " number and copy an exact original_excerpt of its affected wording. Verify that the selected proposal"
             " actually repairs that original. For a general finding use original_note zero and an empty excerpt.")
 
+    def credited_rows(rows: list[dict[str, Any]]) -> dict[str, list[str]]:
+        return checked_prefix(rows, choices, schema, targets, coverage, findings,
+                              draft_positions, unsupported, draft_notes, anchors)
+
     def validate(answer: dict[str, object]) -> None:
-        check_decisions(answer, schema, targets, coverage, findings, draft_positions, unsupported, draft_notes, anchors)
+        validate_complete_or_partial(answer, choices, schema, targets, coverage, findings,
+                                     draft_positions, unsupported, draft_notes, anchors)
 
     key = "passage-assessment-" + fingerprint([reviewer.identity, payload, sorted(unsupported), reader.dimensions, notes])[:24]
     split = key + "-split"
@@ -237,8 +271,11 @@ def assess_proposal(reader: ContextualReader, reviewer: ReviewRuntime, passage: 
         except Exception as error:
             if not (isinstance(error, ReadingInputTooLarge) or _has_answer_tokens(error)):
                 raise
-            partial, complete = partial_assessment(incomplete_text(error))
-            require_corrections(partial, targets, draft_positions, coverage)
+            if isinstance(error, PartialAssessment):
+                complete = error.rows
+            else:
+                partial, complete = partial_assessment(incomplete_text(error))
+                require_corrections(partial, targets, draft_positions, coverage)
             if len(findings) < 2:
                 raise
             if reader.job_id:
@@ -247,8 +284,7 @@ def assess_proposal(reader: ContextualReader, reviewer: ReviewRuntime, passage: 
             return list(dict.fromkeys(str(row["reason"]).strip() for row in records(answer["decisions"])
                                       if row["status"] == "source_limitation"))
     # Reuse completed decisions after a split, including when a later part paused on budget.
-    credited = checked_prefix(complete, choices, schema, targets, coverage, findings,
-                             draft_positions, unsupported, draft_notes, anchors)
+    credited = credited_rows(complete)
     remaining = [finding for finding in findings if finding not in credited]
     middle = max(1, len(remaining) // 2)
     limits = [text for value in credited.values() for text in issue_texts(value)]

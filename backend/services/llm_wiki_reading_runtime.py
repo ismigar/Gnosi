@@ -408,7 +408,7 @@ class ReadingRuntime:
                 options["observe_model_output"] = observe
             elif source_review and envelope["phase"] == "source-assessment":
                 from backend.domains.llm_wiki.assessment_evidence import observe_assessment
-                options["observe_model_output"] = lambda text, amendment: observe_assessment(text, envelope)
+                options["observe_model_output"] = lambda text, amendment: observe_assessment(text, envelope, validate)
             result = run_sync(operation, snapshot=self.snapshot, output_validator=checked, output_repair=repair, reading_crop=self.correction_crop, **options)
         except (ValueError, jsonschema.ValidationError) as error:
             _structured_error(error, audit_findings, source_review, selection)

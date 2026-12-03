@@ -1,7 +1,9 @@
 """Preserve source-bound findings and complete decisions, including interrupted provider responses."""
 from __future__ import annotations
 
+import json
 import re
+from collections.abc import Callable
 from typing import Any
 
 from backend.domains.llm_wiki.audit_findings import ReportedAuditIssues, issue_texts
@@ -16,10 +18,17 @@ class AssessmentObjections(ReportedAuditIssues):
         self.anchors = findings
 
 
+def names_coverage(issue: str) -> bool:
+    return bool(re.search(r"\b(?:coverage\s*:|coverage reason|coverage rationale|reason for omission|motiu de cobertura|"
+                          r"razón de cobertura|raison de couverture|cobertura\s*:|couverture\s*:)", issue, re.I))
+
+
 def require_corrections(answer: dict[str, Any], targets: list[dict[str, Any]], positions: list[int | None],
                         coverage: dict[str, Any]) -> None:
     prefix = "The separate assessment requires a correction: "
-    issues: dict[str, dict[str, Any]] = {prefix + item: {} for item in issue_texts(answer.get("unresolved_issues"))}
+    issues: dict[str, dict[str, Any]] = {}
+    for item in issue_texts(answer.get("unresolved_issues")):
+        issues[prefix + item] = {"coverage": True, "target": coverage} if names_coverage(item) else {}
     for row in records(answer.get("decisions")):
         if row.get("status") != "unresolved":
             continue
@@ -43,9 +52,7 @@ def require_corrections(answer: dict[str, Any], targets: list[dict[str, Any]], p
 
 def check_anchor(finding: str, numbers: set[int], targets: list[dict[str, Any]], coverage: dict[str, Any],
                  anchor: dict[str, Any]) -> bool:
-    coverage_issue = re.search(r"\b(?:coverage reason|coverage rationale|reason for omission|motiu de cobertura|"
-                               r"razón de cobertura|raison de couverture)\b", finding, re.I)
-    if anchor.get("coverage") or coverage_issue:
+    if anchor.get("coverage") or names_coverage(finding):
         if 0 not in numbers:
             return False
     if not anchor:
@@ -110,11 +117,26 @@ def _closed_rows(raw: str) -> list[dict[str, Any]]:
     return rows
 
 
-def observe_assessment(text: str, envelope: dict[str, Any]) -> None:
+def observe_assessment(text: str, envelope: dict[str, Any], validate: Callable[[dict[str, object]], None] | None = None) -> None:
     # Observe before schema validation on every attempt, including the final one.
+    from backend.domains.llm_wiki.reading_batch_recovery import IncompleteReadingBatch, PassageReviewIssue
+
     answer, _ = partial_assessment(text)
     require_corrections(answer, envelope["proposed_notes"], envelope["original_note_positions"],
                         {"body": envelope["coverage"], "citations": envelope["coverage_citations"]})
+
+    if validate:
+        try:
+            full = json.loads(_json_text(text).removesuffix("```").strip())
+        except ValueError:
+            return
+        if isinstance(full, dict):
+            try:
+                validate(full)
+            except (AssessmentObjections, IncompleteReadingBatch):
+                raise
+            except PassageReviewIssue:
+                pass  # The governed format-repair path can still repair a single invalid decision.
 
 
 def incomplete_text(error: Exception) -> str:

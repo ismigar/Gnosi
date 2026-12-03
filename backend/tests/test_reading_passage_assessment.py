@@ -43,7 +43,7 @@ def reviewer(phases, *, budget_stop=False, defect=""):
         elif phase == "source-assessment":
             if budget_stop:
                 raise ReadingBudgetError("reading_budget_exhausted")
-            assert FINDING in request["findings"] and SOURCE_LIMIT in request["findings"]
+            assert all(finding in {FINDING, SOURCE_LIMIT} for finding in request["findings"]) or defect == "unresolved"
             note, = request["proposed_notes"]
             decision = {"findings": list(range(1, len(request["findings"]) + 1)), "note": 1,
                         "citation": 1, "reading_excerpt": note["body"], "reason": SOURCE_LIMIT,
@@ -51,6 +51,8 @@ def reviewer(phases, *, budget_stop=False, defect=""):
             answer = {"decisions": [decision], "unresolved_issues": []}
             if defect == "missing":
                 decision["findings"] = [1]
+                if len(request["findings"]) == 1:
+                    answer["decisions"] = []
             if defect == "uncited":
                 decision["citation"] = 100
             if defect == "invented":
@@ -298,3 +300,47 @@ def test_cutoff_keeps_only_a_complete_decision_after_global_issues_are_closed():
     assert complete == [decision]
     _, incomplete = partial_assessment('{"decisions":[' + encoded(decision) + tail)
     assert incomplete == []
+
+
+def test_complete_invalid_sibling_and_cutoff_preserve_the_other_paid_finding():
+    from backend.domains.llm_wiki.passage_assessment import assess_proposal
+    from backend.domains.llm_wiki.pdf_page_context import PageContext
+    from backend.domains.llm_wiki.reading_batch_recovery import IncompleteReadingBatch
+    findings = ["note_1: Attribute A.", "note_2: Qualify B.", "note_3: Attribute C."]
+    def decision(n, citation=1, finding=None):
+        return {"findings": [finding or n], "note": n, "citation": citation, "status": "addressed",
+                "reason": "The original attributes this.", "reading_excerpt": "The author"}
+    for truncated in (True, False):
+        reader, _, _ = book("text", "partial")
+        source = reader.origins[0]["segments"][0]
+        notes = [{"title": v, "body_md": "The author reports " + v, "citations": [{"segment_id": source["id"], "quote": source["text"]}]} for v in "ABC"]
+        calls = []
+        def review(prompt, validate, timeout):
+            request = json.loads(prompt)
+            group = request["findings"]
+            calls.append(group)
+            if group == findings:
+                rows = [decision(1), decision(2, 0)]
+                if truncated:
+                    raise IncompleteReadingBatch('{"unresolved_issues":[],"decisions":[' + ",".join(map(encoded, rows)) + ',{"note":3')
+            else:
+                rows = [decision(findings.index(f) + 1, finding=i) for i, f in enumerate(group, 1)]
+            answer = {"unresolved_issues": [], "decisions": rows}
+            validate(answer)
+            return encoded(answer), "reviewer"
+        attach_reviewer(reader, review)
+        assert assess_proposal(reader, reader.dependencies.reviewer, {"reason": "The author reports three findings."},
+                               notes, source, [source], source["text"], findings, [1, 2, 3], set(), PageContext([], []), ()) == []
+        assert calls == [findings, findings[1:2], findings[2:]]
+
+
+def test_assessor_can_bind_two_named_originals_to_a_reconstruction_and_a_grounded_omission():
+    from backend.domains.llm_wiki.audit_findings import covers_draft_finding
+    from backend.domains.llm_wiki.assessment_evidence import AssessmentObjections, require_corrections
+    coverage = {"body": "The measurement establishes B.", "citations": ["B"]}
+    assert covers_draft_finding("Revise note_2 and note_3.", {0, 2}, [1, None], {2, 3}, {0: {3}, 2: {2}})
+    assert not covers_draft_finding("Revise note_2 and note_3.", {0, 2}, [1, None], {2, 3}, {0: {2}, 2: {2}})
+    with pytest.raises(AssessmentObjections) as rejected_assessment:
+        require_corrections({"unresolved_issues": ["coverage: B is only a hypothesis."]}, [], [], coverage)
+    anchor, = rejected_assessment.value.anchors.values()
+    assert anchor["target"] == coverage and anchor["coverage"]
