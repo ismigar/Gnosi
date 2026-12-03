@@ -448,16 +448,23 @@ def covers_draft_finding(finding: str, covered: set[int], positions: Sequence[in
     if not named:
         return True
     resolved: set[int] = set()
-    for number in covered:
-        if not 0 <= number <= len(positions):
+    for number in covered - {0}:
+        if not 1 <= number <= len(positions):
             return False
-        mapped = positions[number - 1] if number else None
+        mapped = positions[number - 1]
         originals = {mapped} if mapped is not None else identified_originals.get(number, set())
         if not originals and len(unsupported) == 1:
             originals = unsupported
-        if not originals or (number and len(originals) != 1) or resolved & originals:
+        if len(originals) != 1 or resolved & originals:
             return False
         resolved.update(originals)
+    if 0 in covered:
+        omitted = identified_originals.get(0, set())
+        if not omitted and len(unsupported) == 1:
+            omitted = (named - resolved) & unsupported
+        if omitted - unsupported or resolved & omitted:
+            return False
+        resolved.update(omitted)
     return resolved == named
 
 

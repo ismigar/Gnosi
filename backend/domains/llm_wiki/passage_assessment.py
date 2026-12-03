@@ -1,10 +1,11 @@
 """Verify an immutable proposed reading against its cited originals and outstanding findings."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, cast
 
 from backend.domains.llm_wiki.assessment_evidence import (
-    AssessmentObjections, check_anchor, incomplete_text, partial_assessment, require_corrections,
+    AssessmentObjections, check_anchor, closed_assessment, incomplete_text, partial_assessment, require_corrections,
 )
 from backend.domains.llm_wiki.audit_findings import ReportedAuditIssues, covers_draft_finding, issue_texts
 from backend.domains.llm_wiki.chunking import record, records
@@ -59,6 +60,12 @@ def assessment_targets(notes: list[dict[str, object]], dimensions: list[dict[str
     ]
 
 
+def unchanged_target(anchor: dict[str, Any], targets: list[dict[str, Any]], reason: object) -> bool:
+    if anchor.get("whole"):
+        return anchor["notes"] == targets and anchor["coverage_reason"] == reason
+    return anchor["target"]["body"] == reason if anchor["coverage"] else anchor["target"] in targets
+
+
 def assess_revision(reader: ContextualReader, reviewer: ReviewRuntime, passage: dict[str, object],
                     notes: list[dict[str, object]], primary: dict[str, object], evidence: list[dict[str, object]],
                     evidence_quote: str, findings: list[str], draft_positions: list[int | None], unsupported: set[int],
@@ -67,8 +74,7 @@ def assess_revision(reader: ContextualReader, reviewer: ReviewRuntime, passage: 
     previous = rejected or {}
     targets = assessment_targets(notes, reader.dimensions)
     original_anchors = previous.get("anchors", {})
-    unchanged = any(anchor["target"] in targets if not anchor["coverage"] else anchor["target"]["body"] == passage["reason"]
-                    for anchor in original_anchors.values() if anchor)
+    unchanged = any(unchanged_target(anchor, targets, passage["reason"]) for anchor in original_anchors.values() if anchor)
     if previous.get("passage") == passage or unchanged:
         raise RejectedProposal(passage, previous["findings"], previous)
     try:
@@ -132,9 +138,10 @@ def check_decisions(answer: dict[str, object], schema: dict[str, Any], targets: 
                 identified[index - 1].setdefault(number if targets else 0, set()).add(original)
             covered[index - 1].add(number if targets else 0)
     for finding, numbers, originals in zip(findings, covered, identified, strict=True):
-        if not check_anchor(finding, numbers, targets, coverage, (anchors or {}).get(finding, {})):
+        anchor = (anchors or {}).get(finding, {})
+        if not check_anchor(finding, numbers, targets, coverage, anchor):
             raise PassageReviewIssue("Assess the correction on the previously affected note or coverage: " + finding)
-        if not numbers or not covers_draft_finding(finding, numbers, positions, unsupported, originals):
+        if not numbers or (not anchor.get("whole") and not covers_draft_finding(finding, numbers, positions, unsupported, originals)):
             raise PassageReviewIssue("Account for every finding on each affected note: " + finding)
 
 
@@ -169,6 +176,11 @@ def checked_prefix(complete: list[dict[str, Any]], choices: dict[str, Any], sche
     return credited
 
 
+def source_limitations(answer: dict[str, object]) -> list[str]:
+    return list(dict.fromkeys(str(row["reason"]).strip() for row in records(answer["decisions"])
+                              if row["status"] == "source_limitation"))
+
+
 class PartialAssessment(IncompleteReadingBatch):
     def __init__(self, rows: list[dict[str, Any]]) -> None:
         super().__init__()
@@ -190,6 +202,49 @@ def validate_complete_or_partial(answer: dict[str, object], choices: dict[str, A
                 and checked_prefix(rows, choices, schema, targets, coverage, findings, positions, unsupported, draft_notes, anchors)):
             raise PartialAssessment(rows)
         raise
+
+
+def assessment_request(reader: ContextualReader, reviewer: ReviewRuntime, key: str, payload: dict[str, object],
+                       schema: dict[str, Any], validate: Callable[[dict[str, object]], None], targets: list[dict[str, Any]],
+                       coverage: dict[str, Any], count: int, positions: list[int | None], checkpoint_jobs: tuple[str, ...],
+                       ) -> tuple[dict[str, object] | None, list[dict[str, Any]]]:
+    split = key + "-split"
+    owners = tuple(dict.fromkeys((*reader.checkpoint_jobs, *checkpoint_jobs)))
+    saved = next((state for owner in owners if (state := record(reader.dependencies.load_checkpoint(owner, split))).get("split")), {})
+    if saved:
+        if stored_answer := record(saved.get("complete_answer")):
+            validate(stored_answer)
+            return stored_answer, []
+        return None, records(saved.get("closed_decisions"))
+    try:
+        answer = reader.ask(key, "source-assessment", payload, validate, schema, executor=reviewer,
+                            checkpoint_jobs=checkpoint_jobs)
+        return answer, []
+    except Exception as error:
+        if not (isinstance(error, ReadingInputTooLarge) or _has_answer_tokens(error)):
+            raise
+        if isinstance(error, PartialAssessment):
+            complete = error.rows
+        else:
+            raw = incomplete_text(error)
+            partial, complete = partial_assessment(raw)
+            require_corrections(partial, targets, positions, coverage)
+            if recovered := closed_assessment(raw):
+                try:
+                    validate(recovered)
+                except AssessmentObjections:
+                    raise
+                except (PartialAssessment, PassageReviewIssue):
+                    pass  # Reuse independently valid rows and request the rest.
+                else:
+                    if reader.job_id:
+                        reader.dependencies.save_checkpoint(reader.job_id, split, {"split": True, "complete_answer": recovered})
+                    return recovered, []
+        if count < 2:
+            raise
+        if reader.job_id:
+            reader.dependencies.save_checkpoint(reader.job_id, split, {"split": True, "closed_decisions": complete})
+        return None, complete
 
 
 def assess_proposal(reader: ContextualReader, reviewer: ReviewRuntime, passage: dict[str, object],
@@ -243,7 +298,9 @@ def assess_proposal(reader: ContextualReader, reviewer: ReviewRuntime, passage: 
         payload["prior_assessment_targets"] = {issue: anchors[issue] for issue in findings if issue in anchors}
     payload["instruction"] = str(payload["instruction"]) + (
         " For objections about the coverage reason or an omitted unsupported draft, address the coverage itself"
-        " using note zero. For a prior assessment target, inspect the corrected version of that same wording.")
+        " using note zero. A combined finding can require both a coverage decision and a note decision."
+        " For a prior assessment target inspect its corrected wording. A whole-proposal objection was unassigned:"
+        " explicitly assess it on the coverage and all current notes, grouping findings with the same disposition.")
     if len(unsupported) > 1:
         payload["original_draft_notes"] = draft_notes
         payload["instruction"] = str(payload["instruction"]) + (
@@ -260,29 +317,10 @@ def assess_proposal(reader: ContextualReader, reviewer: ReviewRuntime, passage: 
                                      draft_positions, unsupported, draft_notes, anchors)
 
     key = "passage-assessment-" + fingerprint([reviewer.identity, payload, sorted(unsupported), reader.dimensions, notes])[:24]
-    split = key + "-split"
-    owners = tuple(dict.fromkeys((*reader.checkpoint_jobs, *checkpoint_jobs)))
-    saved = next((state for owner in owners if (state := record(reader.dependencies.load_checkpoint(owner, split))).get("split")), {})
-    complete = records(saved.get("closed_decisions"))
-    if not saved:
-        try:
-            answer = reader.ask(key, "source-assessment", payload, validate, schema, executor=reviewer,
-                                checkpoint_jobs=checkpoint_jobs)
-        except Exception as error:
-            if not (isinstance(error, ReadingInputTooLarge) or _has_answer_tokens(error)):
-                raise
-            if isinstance(error, PartialAssessment):
-                complete = error.rows
-            else:
-                partial, complete = partial_assessment(incomplete_text(error))
-                require_corrections(partial, targets, draft_positions, coverage)
-            if len(findings) < 2:
-                raise
-            if reader.job_id:
-                reader.dependencies.save_checkpoint(reader.job_id, split, {"split": True, "closed_decisions": complete})
-        else:
-            return list(dict.fromkeys(str(row["reason"]).strip() for row in records(answer["decisions"])
-                                      if row["status"] == "source_limitation"))
+    answer, complete = assessment_request(reader, reviewer, key, payload, schema, validate, targets, coverage,
+                                          len(findings), draft_positions, checkpoint_jobs)
+    if answer is not None:
+        return source_limitations(answer)
     # Reuse completed decisions after a split, including when a later part paused on budget.
     credited = credited_rows(complete)
     remaining = [finding for finding in findings if finding not in credited]

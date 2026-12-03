@@ -19,8 +19,7 @@ class AssessmentObjections(ReportedAuditIssues):
 
 
 def names_coverage(issue: str) -> bool:
-    return bool(re.search(r"\b(?:coverage\s*:|coverage reason|coverage rationale|reason for omission|motiu de cobertura|"
-                          r"razón de cobertura|raison de couverture|cobertura\s*:|couverture\s*:)", issue, re.I))
+    return bool(re.search(r"\b(?:coverage|cobertura|couverture)\b|\breason for omission\b", issue, re.I))
 
 
 def require_corrections(answer: dict[str, Any], targets: list[dict[str, Any]], positions: list[int | None],
@@ -28,7 +27,8 @@ def require_corrections(answer: dict[str, Any], targets: list[dict[str, Any]], p
     prefix = "The separate assessment requires a correction: "
     issues: dict[str, dict[str, Any]] = {}
     for item in issue_texts(answer.get("unresolved_issues")):
-        issues[prefix + item] = {"coverage": True, "target": coverage} if names_coverage(item) else {}
+        issues[prefix + item] = ({"coverage": True, "target": coverage} if names_coverage(item) else
+                                 {"whole": True, "notes": targets, "coverage_reason": coverage["body"]})
     for row in records(answer.get("decisions")):
         if row.get("status") != "unresolved":
             continue
@@ -52,6 +52,8 @@ def require_corrections(answer: dict[str, Any], targets: list[dict[str, Any]], p
 
 def check_anchor(finding: str, numbers: set[int], targets: list[dict[str, Any]], coverage: dict[str, Any],
                  anchor: dict[str, Any]) -> bool:
+    if anchor.get("whole"):
+        return numbers == set(range(len(targets) + 1))
     if anchor.get("coverage") or names_coverage(finding):
         if 0 not in numbers:
             return False
@@ -76,6 +78,18 @@ def _json_text(text: str) -> str:
     return text.lstrip()
 
 
+def closed_assessment(text: str) -> dict[str, Any] | None:
+    raw = _json_text(text).removesuffix("```").strip()
+    if not raw:
+        return None
+    # Both field values may already be closed when delivery loses only the final brace.
+    try:
+        answer = _plain(_DECODER.decode(raw + "}" if raw.endswith("]") else raw))
+    except (ValueError, RecursionError):
+        return None
+    return answer if isinstance(answer, dict) and set(answer) == {"decisions", "unresolved_issues"} else None
+
+
 def partial_assessment(text: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Only complete, unambiguous rows can earn credit. Every explicit objection is retained."""
     raw = _json_text(text)
@@ -90,7 +104,9 @@ def partial_assessment(text: str) -> tuple[dict[str, Any], list[dict[str, Any]]]
                 if isinstance(row, _Fields) and "unresolved" in row.values_for("status"):
                     for reason in row.values_for("reason"):
                         rows.append({**dict(row), "status": "unresolved", "reason": reason})
-    return {"unresolved_issues": issues, "decisions": rows}, _closed_rows(raw)
+    closed = closed_assessment(raw)
+    complete = records(closed["decisions"]) if closed and closed["unresolved_issues"] == [] else _closed_rows(raw)
+    return {"unresolved_issues": issues, "decisions": rows}, complete
 
 
 def _closed_rows(raw: str) -> list[dict[str, Any]]:
@@ -110,6 +126,9 @@ def _closed_rows(raw: str) -> list[dict[str, Any]]:
         except (ValueError, RecursionError):
             break
         tail = remaining[end:].lstrip()
+        if tail.startswith("]"):
+            rows.append(value)
+            break
         if not tail.startswith(","):
             break
         rows.append(value)
@@ -128,7 +147,10 @@ def observe_assessment(text: str, envelope: dict[str, Any], validate: Callable[[
     if validate:
         try:
             full = json.loads(_json_text(text).removesuffix("```").strip())
-        except ValueError:
+        except json.JSONDecodeError as error:
+            raw = _json_text(text).rstrip()
+            if raw.startswith("{") and (error.msg.startswith("Unterminated string") or error.pos >= len(raw) - 1):
+                raise IncompleteReadingBatch(text) from error
             return
         if isinstance(full, dict):
             try:

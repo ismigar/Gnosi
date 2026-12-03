@@ -344,3 +344,45 @@ def test_assessor_can_bind_two_named_originals_to_a_reconstruction_and_a_grounde
         require_corrections({"unresolved_issues": ["coverage: B is only a hypothesis."]}, [], [], coverage)
     anchor, = rejected_assessment.value.anchors.values()
     assert anchor["target"] == coverage and anchor["coverage"]
+
+
+@pytest.mark.parametrize("language_finding", [
+    "The coverage claims that B is established.", "La cobertura presenta B com un fet.",
+    "La couverture présente B comme un fait.", "La cobertura presenta B como un hecho.",
+])
+def test_unstructured_coverage_keeps_its_original_scope_on_resume(language_finding):
+    from backend.domains.llm_wiki.assessment_evidence import AssessmentObjections, check_anchor, require_corrections
+    from backend.domains.llm_wiki.audit_findings import covers_draft_finding
+    from backend.domains.llm_wiki.passage_assessment import unchanged_target
+    coverage = {"body": "B was established.", "citations": ["B"]}
+    corrected = {"body": "B was proposed as a hypothesis.", "citations": ["B"]}
+    targets = [{"title": "A", "body": "A was observed.", "citations": ["A"]}]
+    with pytest.raises(AssessmentObjections) as rejected_assessment:
+        require_corrections({"unresolved_issues": [language_finding]}, targets, [1], coverage)
+    finding, anchor = next(iter(rejected_assessment.value.anchors.items()))
+    assert unchanged_target(anchor, targets, coverage["body"])
+    assert not check_anchor(finding, {1}, targets, corrected, anchor)
+    assert check_anchor(finding, {0, 1}, targets, corrected, anchor)
+    assert covers_draft_finding("Correct the coverage and note_1.", {0, 1}, [1], set(), {1: {1}})
+
+
+def test_cutoff_after_the_last_closed_array_can_resume_the_exact_receipt_without_billing():
+    from backend.domains.llm_wiki.passage_assessment import assess_proposal
+    from backend.domains.llm_wiki.pdf_page_context import PageContext
+    from backend.domains.llm_wiki.reading_batch_recovery import IncompleteReadingBatch
+    reader, _, _ = book("text", "split")
+    source = reader.origins[0]["segments"][0]
+    note = {"title": "A", "body_md": "A was observed.", "citations": [{"segment_id": source["id"], "quote": source["text"]}]}
+    calls = []
+    limit = "The original attributes this observation."
+    def review(prompt, validate, timeout):
+        calls.append(json.loads(prompt)["findings"])
+        row = {"findings": [1], "note": 1, "citation": 1, "status": "source_limitation", "reason": limit,
+               "reading_excerpt": "A was observed."}
+        raise IncompleteReadingBatch(encoded({"unresolved_issues": [], "decisions": [row]})[:-1])
+    attach_reviewer(reader, review)
+    for _ in range(2):
+        result = assess_proposal(reader, reader.dependencies.reviewer, {"reason": "A was observed."}, [note],
+                                 source, [source], source["text"], ["note_1: Check attribution."], [1], set(), PageContext([], []), ())
+        assert result == [limit]
+    assert len(calls) == 1
