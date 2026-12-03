@@ -140,10 +140,11 @@ def select_finding(row: dict[str, Any], finding: str, anchors: dict[str, Any], n
 def bind_reconstructions(reader: ContextualReader, reviewer: ReviewRuntime, rejected: dict[str, Any],
                          proposal: dict[str, object], targets: list[dict[str, Any]], positions: list[int | None],
                          coverage: object, checkpoint_jobs: tuple[str, ...]) -> dict[str, Any]:
-    anchors = rejected.get("anchors", {})
+    anchors = rejected.get("anchors")
+    resolved_anchors: dict[str, Any] = dict(anchors) if isinstance(anchors, dict) else {}
     prior = prior_reconstructions(rejected)
     if not prior:
-        return anchors
+        return resolved_anchors
     values = proposal.get("proposal_dispositions")
     if values is None and None not in positions:
         values = {key: {"replacements": [], "reason": "No reconstructed note remains in the proposal."} for key in prior}
@@ -168,4 +169,4 @@ def bind_reconstructions(reader: ContextualReader, reviewer: ReviewRuntime, reje
         if anchor.get("coverage") is False and anchor.get("original_note") is None:
             return {**anchor, "disposition": dispositions[slot(anchor)]}
         return anchor
-    return {finding: bind(anchor) for finding, anchor in anchors.items()}
+    return {finding: bind(anchor) for finding, anchor in resolved_anchors.items()}

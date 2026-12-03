@@ -92,7 +92,8 @@ def _recorded_answer(value: dict[str, Any]) -> dict[str, Any] | None:
         if message.tool_calls:
             return None
         if message.text:
-            return json.loads(_validate_output(str(message.text), {"type": "object"}))
+            loaded = json.loads(_validate_output(str(message.text), {"type": "object"}))
+            return loaded if isinstance(loaded, dict) else None
     except (ValueError, TypeError, jsonschema.ValidationError):
         return None
     parsed = message.additional_kwargs.get("parsed")

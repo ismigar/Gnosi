@@ -94,8 +94,10 @@ def unchanged_target(anchor: dict[str, Any], targets: list[dict[str, Any]], cove
     if parts := anchor.get("parts"):
         return any(unchanged_target(part, targets, coverage) for part in parts)
     if anchor.get("whole"):
-        return (anchor["notes"] == targets and anchor["coverage_reason"] == coverage["body"]
-                and anchor.get("coverage_citations", coverage["citations"][:1]) == coverage["citations"])
+        return bool(
+            anchor["notes"] == targets and anchor["coverage_reason"] == coverage["body"]
+            and anchor.get("coverage_citations", coverage["citations"][:1]) == coverage["citations"]
+        )
     return anchor["target"] == coverage if anchor["coverage"] else anchor["target"] in targets
 
 
