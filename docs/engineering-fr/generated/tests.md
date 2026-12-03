@@ -10,8 +10,8 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 
 | Exécuteur | Fichiers | Indices de tests |
 | --- | ---: | ---: |
-| Playwright | 40 | 130 |
-| Vitest | 792 | 3670 |
+| Playwright | 41 | 132 |
+| Vitest | 792 | 3672 |
 | pytest | 864 | 6784 |
 
 ## Fichiers
@@ -41,6 +41,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | Playwright | [`tests/e2e/tests/disposable/modal-layers.spec.ts`](https://github.com/ismigar/Gnosi/blob/main/tests/e2e/tests/disposable/modal-layers.spec.ts) | 7 | call-pattern estimate |
 | Playwright | [`tests/e2e/tests/disposable/offline-companion.spec.ts`](https://github.com/ismigar/Gnosi/blob/main/tests/e2e/tests/disposable/offline-companion.spec.ts) | 1 | call-pattern estimate |
 | Playwright | [`tests/e2e/tests/disposable/publishing.spec.ts`](https://github.com/ismigar/Gnosi/blob/main/tests/e2e/tests/disposable/publishing.spec.ts) | 2 | call-pattern estimate |
+| Playwright | [`tests/e2e/tests/disposable/sidebar-tooltips.spec.ts`](https://github.com/ismigar/Gnosi/blob/main/tests/e2e/tests/disposable/sidebar-tooltips.spec.ts) | 2 | call-pattern estimate |
 | Playwright | [`tests/e2e/tests/disposable/web-acceptance.spec.ts`](https://github.com/ismigar/Gnosi/blob/main/tests/e2e/tests/disposable/web-acceptance.spec.ts) | 4 | call-pattern estimate |
 | Playwright | [`tests/e2e/tests/e2e/ai-chat.spec.ts`](https://github.com/ismigar/Gnosi/blob/main/tests/e2e/tests/e2e/ai-chat.spec.ts) | 8 | call-pattern estimate |
 | Playwright | [`tests/e2e/tests/e2e/automation-scout.spec.ts`](https://github.com/ismigar/Gnosi/blob/main/tests/e2e/tests/e2e/automation-scout.spec.ts) | 1 | call-pattern estimate |
@@ -828,7 +829,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | Vitest | [`frontend/src/shared/ui/sections/CollapsibleSection.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/ui/sections/CollapsibleSection.test.tsx) | 1 | call-pattern estimate |
 | Vitest | [`frontend/src/shared/ui/settings/PrincipalAgentReference.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/ui/settings/PrincipalAgentReference.test.tsx) | 0 | call-pattern estimate |
 | Vitest | [`frontend/src/shared/ui/settings/SettingsSectionTabs.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/ui/settings/SettingsSectionTabs.test.tsx) | 1 | call-pattern estimate |
-| Vitest | [`frontend/src/shared/ui/tooltip/GlobalTooltip.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/ui/tooltip/GlobalTooltip.test.tsx) | 9 | call-pattern estimate |
+| Vitest | [`frontend/src/shared/ui/tooltip/GlobalTooltip.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/ui/tooltip/GlobalTooltip.test.tsx) | 11 | call-pattern estimate |
 | Vitest | [`frontend/tests/api-request.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/tests/api-request.test.ts) | 4 | call-pattern estimate |
 | Vitest | [`frontend/tests/bundle-size.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/tests/bundle-size.test.ts) | 6 | call-pattern estimate |
 | Vitest | [`frontend/tests/contracts/api-domain-imports.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/tests/contracts/api-domain-imports.test.ts) | 2 | call-pattern estimate |

@@ -44,6 +44,8 @@ tests:
   - frontend/src/app/routeAnnouncement.test.ts
   - frontend/src/app/composition.contract.test.ts
   - frontend/src/app/shellPages.test.tsx
+  - frontend/src/shared/ui/tooltip/GlobalTooltip.test.tsx
+  - tests/e2e/tests/disposable/sidebar-tooltips.spec.ts
   - backend/tests/test_app_lifespan.py
   - backend/tests/test_app_config_resolution.py
   - backend/tests/test_app_config_language.py
@@ -152,6 +154,8 @@ pàgines pesants es carreguen sota demanda. L'estructura global gestiona la
 navegació i les interaccions disponibles arreu; les pàgines de ruta gestionen
 el contingut de cada domini. Per disseny, `/s/:token` es renderitza fora de
 l'estructura autenticada.
+
+La barra de navegació i l’accés ràpid mostren les etiquetes amb el component compartit de tooltips. El component les situa al costat del contenidor desplaçable i mostra les dreceres existents quan la barra les proporciona. Quan Tab desplaça la barra, el tooltip del control amb focus continua visible. En moure el cursor, el tooltip passa al control que hi ha a sota. Esc tanca el tooltip quan un menú es tanca i retorna el focus al botó.
 
 ## Invariants
 

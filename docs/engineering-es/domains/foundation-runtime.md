@@ -44,6 +44,8 @@ tests:
   - frontend/src/app/routeAnnouncement.test.ts
   - frontend/src/app/composition.contract.test.ts
   - frontend/src/app/shellPages.test.tsx
+  - frontend/src/shared/ui/tooltip/GlobalTooltip.test.tsx
+  - tests/e2e/tests/disposable/sidebar-tooltips.spec.ts
   - backend/tests/test_app_lifespan.py
   - backend/tests/test_app_config_resolution.py
   - backend/tests/test_app_config_language.py
@@ -136,6 +138,8 @@ locales y Docker se mapean sin incorporar ningún proveedor al modelo de datos.
 ## Shell del frontend
 
 `app/App.tsx` espera a que termine el arranque de autenticación antes de seleccionar la página pública compartida, el inicio de sesión o el shell de la aplicación. Las páginas pesadas se cargan de forma diferida. El shell global gestiona la navegación y las interacciones disponibles en toda la aplicación; las páginas de las rutas gestionan el contenido del dominio. Por diseño, `/s/:token` se renderiza fuera del shell autenticado.
+
+La barra de navegación y el acceso rápido muestran las etiquetas con el componente compartido de tooltips. El componente las sitúa junto al contenedor desplazable y muestra los atajos existentes cuando la barra los proporciona. Cuando Tab desplaza la barra, el tooltip del control con foco sigue visible. Al mover el puntero, el tooltip pasa al control que queda debajo. Esc cierra el tooltip cuando un menú se cierra y devuelve el foco al botón.
 
 ## Invariantes
 
