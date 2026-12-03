@@ -39,7 +39,7 @@ def test_reader_binds_an_omission_or_replacement_despite_a_new_fact_with_the_sam
         if request["phase"] == "interpret":
             answer["passages"][0].update(reason="Study results", notes=[enrollment, invalid])
         return answer
-    final_attempt = 3 if correct_scope else 4
+    final_attempt = 3 if correct_scope else 5
     for attempt in range(1, final_attempt + 1):
         reader, _, _ = setup(count=1, generate=ordinary, checkpoints=checkpoints, resume=previous)
         reader.job_id = str(attempt)
@@ -99,10 +99,12 @@ def test_reader_binds_an_omission_or_replacement_despite_a_new_fact_with_the_sam
             with pytest.raises(PendingPassagesRemaining):
                 reader.run()
             assert "source-synthesis" not in phases
+            if attempt >= 4:
+                assert "source-repair" not in phases
         else:
             output, _ = reader.run()
             assert output["reviewed"] and "source-synthesis" in phases
-            if attempt == 4:
+            if attempt >= 4:
                 assert "source-repair" not in phases
             assert [item["reason"] for item in output["coverage"]] == [COVERAGE]
             assert schedule["body_md"] in [item["body_md"] for item in output["notes"]]

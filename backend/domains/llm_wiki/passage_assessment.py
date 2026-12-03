@@ -98,8 +98,7 @@ def assess_revision(reader: ContextualReader, reviewer: ReviewRuntime, passage: 
     except ReportedAuditIssues as error:
         objections = error.anchors if isinstance(error, AssessmentObjections) else {}
         rejected_again = RejectedProposal(passage, list(dict.fromkeys([*findings, *error.issues])), previous, objections)
-        if (proposal and objections and all(anchor.get("judgment_only") for anchor in objections.values())
-                and not objections.keys() <= original_anchors.keys()):
+        if proposal and objections and all(anchor.get("judgment_only") for anchor in objections.values()):
             rejected_again.revision["assessment_retry"] = proposal
         raise rejected_again from error
 
