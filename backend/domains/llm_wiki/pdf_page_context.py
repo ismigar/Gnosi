@@ -5,6 +5,8 @@ from collections import Counter, defaultdict
 from collections.abc import Iterator, Sequence, Set
 from dataclasses import dataclass
 from hashlib import file_digest
+from itertools import pairwise
+from math import hypot
 from pathlib import Path
 import unicodedata
 from typing import cast
@@ -14,6 +16,7 @@ from backend.domains.llm_wiki.semantic_context import source_view
 from backend.domains.llm_wiki.semantic_quote_contracts import segment_source_key, source_key
 
 PageEdge = tuple[dict[str, object], dict[str, object]]
+PrintedLine = tuple[str, float, float]
 
 
 def _page(source: dict[str, object]) -> int:
@@ -38,6 +41,27 @@ def _margin_text(source: dict[str, object]) -> str:
     return "".join(unicodedata.normalize("NFKC", text).casefold().split())
 
 
+def _printed_edge(lines: list[PrintedLine], bottom: float, top: float, *, header: bool) -> str:
+    # A running margin needs a visible gap to the body. Text set on the normal
+    # page inset can repeat and still belong to the document's argument.
+    ordered = lines if header else list(reversed(lines))
+    band = (top - bottom) / 8
+    low, high = (top - band, top) if header else (bottom, bottom + band)
+    margin: list[str] = []
+    for (text, height, size), (_, neighbour, neighbour_size) in pairwise(ordered):
+        if not low <= height <= high:
+            break
+        opposite = neighbour <= bottom + band if header else neighbour >= top - band
+        distance = top - height if header else height - bottom
+        if opposite and distance > band / 2:
+            break
+        margin.append(text)
+        gap = height - neighbour if header else neighbour - height
+        if gap >= 2.5 * max(size, neighbour_size):
+            return " ".join(margin if header else reversed(margin))
+    return ""
+
+
 def printed_pdf_margins(path: Path, digest: str, pages: Set[int]) -> dict[int, tuple[str, str]]:
     """Read physically marginal lines only from the same PDF bytes as the extraction."""
     from pypdf import PdfReader
@@ -55,19 +79,18 @@ def printed_pdf_margins(path: Path, digest: str, pages: Set[int]) -> dict[int, t
                 if page.rotation:
                     continue
                 top, bottom = float(page.cropbox.top), float(page.cropbox.bottom)
-                band = (top - bottom) / 8
-                lines: list[tuple[str, float]] = []
+                lines: list[PrintedLine] = []
 
-                def collect(text: str, user: Sequence[float], position: Sequence[float], _font: object, _size: float) -> None:
+                def collect(text: str, user: Sequence[float], position: Sequence[float], _font: object, size: float) -> None:
                     height = user[1] * position[4] + user[3] * position[5] + user[5]
-                    lines.extend((" ".join(line.split()), height) for line in text.splitlines() if line.strip())
+                    scale = hypot(user[0] * position[2] + user[2] * position[3],
+                                  user[1] * position[2] + user[3] * position[3])
+                    lines.extend((" ".join(line.split()), height, max(abs(size) * scale, 1.0))
+                                 for line in text.splitlines() if line.strip())
 
                 page.extract_text(visitor_text=collect)
-                if lines:
-                    header, header_y = lines[0]
-                    footer, footer_y = lines[-1]
-                    margins[number] = (header if top - band <= header_y <= top else "",
-                                       footer if bottom <= footer_y <= bottom + band else "")
+                margins[number] = (_printed_edge(lines, bottom, top, header=True),
+                                   _printed_edge(lines, bottom, top, header=False))
             stream.seek(0)
             return margins if file_digest(stream, "sha256").hexdigest() == digest else {}
     except (OSError, ValueError, IndexError, KeyError, TypeError, PdfReadError):
@@ -91,6 +114,42 @@ def _origin_printed_margins(origin: dict[str, object], pages: Set[int]) -> dict[
     return printed_pdf_margins(Path(path), digest, pages) if isinstance(path, str) and isinstance(digest, str) else {}
 
 
+def _edge_lengths(texts: list[str], page: str, margin: str, *, header: bool) -> dict[int, int]:
+    match = page.startswith(margin + " ") if header else page.endswith(" " + margin)
+    if not margin or not match:
+        return {}
+    lengths: dict[int, int] = {}
+    remaining = len(margin) + 1
+    positions = range(len(texts))
+    for index in positions if header else reversed(positions):
+        if remaining <= 0:
+            break
+        length = len(texts[index])
+        lengths[index] = min(remaining, length)
+        remaining -= length + 1
+    return lengths
+
+
+def _trim_printed_page(sources: list[dict[str, object]], header: str, footer: str,
+                       omissions: set[str], slices: dict[str, dict[str, object]]) -> None:
+    texts = [str(source["text"]) for source in sources]
+    page = " ".join(texts)
+    starts = _edge_lengths(texts, page, header, header=True)
+    ends = _edge_lengths(texts, page, footer, header=False)
+    for index in starts.keys() | ends.keys():
+        source, text = sources[index], texts[index]
+        start, end = starts.get(index, 0), len(text) - ends.get(index, 0)
+        key = segment_source_key(source)
+        if start >= end:
+            omissions.add(key)
+            continue
+        locator = record(source.get("locator"))
+        offset = locator.get("char_start", 0)
+        if type(offset) is int:
+            slices[key] = {**source, "text": text[start:end], "locator": {
+                **locator, "char_start": offset + start, "char_end": offset + end}}
+
+
 def pdf_margin_layout(chunks: list[dict[str, object]], origins: list[dict[str, object]],
                       ) -> tuple[set[str], dict[str, dict[str, object]]]:
     """Keep printed body text and exact offsets separately from recurring layout."""
@@ -100,7 +159,7 @@ def pdf_margin_layout(chunks: list[dict[str, object]], origins: list[dict[str, o
         if page := _page(source):
             by_origin[origin][page].append(source)
     omissions: set[str] = set()
-    slices = {}
+    slices: dict[str, dict[str, object]] = {}
     for origin, pages in by_origin.items():
         owner = owners.get(origin, {})
         printed = _origin_printed_margins(owner, pages.keys()) if len(pages) > 1 else {}
@@ -111,25 +170,9 @@ def pdf_margin_layout(chunks: list[dict[str, object]], origins: list[dict[str, o
         headers = Counter(line for line, _ in printed.values() if line)
         footers = Counter(line for _, line in printed.values() if line)
         for page, (header, footer) in printed.items():
-            if page not in pages:
-                continue
-            first, last = pages[page][0], pages[page][-1]
-            for source in (first,) if first == last else (first, last):
-                text = str(source["text"])
-                has_header = source == first and headers[header] > 1
-                has_footer = source == last and footers[footer] > 1
-                if (has_header and text == header) or (has_footer and text == footer):
-                    omissions.add(segment_source_key(source))
-                    continue
-                start = len(header) + 1 if has_header and text.startswith(header + " ") else 0
-                end = len(text) - len(footer) - 1 if has_footer and text.endswith(" " + footer) else len(text)
-                if 0 <= start < end <= len(text) and (start or end < len(text)):
-                    locator = record(source.get("locator"))
-                    offset = locator.get("char_start", 0)
-                    if type(offset) is int:
-                        slices[segment_source_key(source)] = {
-                            **source, "text": text[start:end], "locator": {
-                                **locator, "char_start": offset + start, "char_end": offset + end}}
+            if page in pages:
+                _trim_printed_page(pages[page], header if headers[header] > 1 else "",
+                                   footer if footers[footer] > 1 else "", omissions, slices)
     return omissions, slices
 
 

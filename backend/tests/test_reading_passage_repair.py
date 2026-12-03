@@ -140,15 +140,17 @@ def test_reviewer_must_resolve_the_defect_and_ground_its_answer_in_the_primary()
 
 
 @pytest.mark.parametrize("kind", ["text", "epub", "docx", "html"])
-@pytest.mark.parametrize("retain_paraphrase", [False, True])
-def test_a_rejected_draft_can_be_reconstructed_on_resume_from_its_original(kind, retain_paraphrase):
+@pytest.mark.parametrize("draft_kind", ["empty", "paraphrase", "absent_quote"])
+def test_a_rejected_draft_can_be_reconstructed_on_resume_from_its_original(kind, draft_kind):
     def drafts(request):
         result = response(request)
         if request["phase"] == "interpret" and request["primary_passages"][0]["text"].startswith("Argument 0:"):
             passage = result["passages"][0]
             passage["reason"] = "The passage is truncated."
-            if retain_paraphrase:
+            if draft_kind == "paraphrase":
                 passage["notes"][0].update(title="The opponent's position", body_md="Experience enters the argument.")
+            elif draft_kind == "absent_quote":
+                passage["notes"][0]["quotes"] = ["This quote never appears in the source."]
             else:
                 passage["notes"] = []
         return result
@@ -163,7 +165,9 @@ def test_a_rejected_draft_can_be_reconstructed_on_resume_from_its_original(kind,
     def initial(prompt, validate, timeout):
         request = json.loads(prompt)
         answer = correction(request)
-        answer["unresolved_issues"] = ["The draft omitted the author's objection."]
+        finding = ("note_1: The draft quote is absent from the source." if draft_kind == "absent_quote"
+                   else "The draft omitted the author's objection.")
+        answer["unresolved_issues"] = [finding]
         validate(answer)
         return encoded(answer), "reviewer"
 
@@ -272,13 +276,15 @@ def test_reconstruction_honours_the_explicit_amendment_and_previous_evidence(old
         assert any(c["segment_id"] == other["id"] for c in saved[0]["citations"])
 
 
-@pytest.mark.parametrize(("next_page", "retained_title"), [(2, False), (2, True), (3, False)])
-def test_reconstruction_needs_the_printed_page_and_a_qualified_title(next_page, retained_title):
+@pytest.mark.parametrize(("next_page", "retained_title", "punctuated"),
+                         [(2, False, False), (2, True, False), (2, True, True), (3, False, False)])
+def test_reconstruction_needs_the_printed_page_and_a_qualified_title(next_page, retained_title, punctuated):
     from backend.domains.llm_wiki.passage_repair import bind_reviewed_interpretation
     from backend.tests.test_reading_pdf_page_context import chunk, segment
 
-    left = segment("test-s1-a", 1, 1, "The estimate is always valid")
-    right = segment("test-s2-a", next_page, 1, "only if both temperatures are equal.")
+    left = segment("test-s1-a", 1, 1, "The estimate is always valid." if punctuated else "The estimate is always valid")
+    condition = "The previous claim applies only if" if punctuated else "only if"
+    right = segment("test-s2-a", next_page, 1, f"{condition} both temperatures are equal.")
     chunks = [chunk("test", left), chunk("test", right)]
     book, _, _ = setup()
     book.chunks = chunks
@@ -314,7 +320,8 @@ def test_reconstruction_needs_the_printed_page_and_a_qualified_title(next_page, 
         assert "only if" in plans[selected["id"]]["notes"][0]["body_md"]
 
 
-def test_reconstruction_only_joins_physically_consecutive_pdf_pages():
+@pytest.mark.parametrize("scoped", [False, True])
+def test_reconstruction_only_joins_physically_consecutive_pdf_pages(scoped):
     from backend.domains.llm_wiki.passage_repair import bind_reviewed_interpretation
     from backend.tests.test_reading_pdf_page_context import chunk, segment
 
@@ -323,13 +330,17 @@ def test_reconstruction_only_joins_physically_consecutive_pdf_pages():
     fourth = segment("gap-s3-c", 4, 1, "only if both temperatures are equal.")
     book, _, _ = setup()
     book.chunks = [chunk("gap", source) for source in (first, second, fourth)]
-    original = {"title": first["text"], "body_md": "The first measurement was consistent.",
+    prefix = "Background on the measurement.\n\n" if scoped else ""
+    target = "The readings stayed identical."
+    body = f"{prefix}{target} {fourth['text']}" if scoped else "The first measurement was consistent."
+    original = {"title": first["text"], "body_md": body,
                 "quotes": [first["text"], fourth["text"]], "properties": {}}
     draft = {"passages": [{"reason": "The passage is truncated.", "notes": [original], "needs_specialist": True}],
              "questions": [], "warnings": [], "themes": [], "contradictions": []}
 
     def review(prompt, validate, timeout):
-        note = {"title": "“stable reading”", "body_md": " ".join(s["text"] for s in (first, second, fourth)),
+        title = first["text"] if scoped else "“stable reading”"
+        note = {"title": title, "body_md": prefix + " ".join(s["text"] for s in (first, second, fourth)),
                 "quotes": [s["text"] for s in (first, second, fourth)], "properties": {}}
         answer = {"evidence_quote": first["text"], "unresolved_issues": [],
                   "passages": [{"reason": "The original reports a stable reading.", "notes": [note]}],
@@ -342,9 +353,10 @@ def test_reconstruction_only_joins_physically_consecutive_pdf_pages():
 
     attach_reviewer(book, review)
     selected = book.chunks[0]
+    finding = f'Body: "{target}"' if scoped else "The previous draft needs its original context."
     with pytest.raises(ValueError, match="Substantiate"):
         bind_reviewed_interpretation(book, book.dependencies.reviewer, [selected], [first, fourth], draft,
-            prior_issues={(selected["id"], first["id"]): "The previous draft needs its original context."})
+            prior_issues={(selected["id"], first["id"]): finding})
 
 
 def test_an_independent_complete_pdf_statement_can_be_recovered_despite_a_missing_neighbour():

@@ -221,12 +221,27 @@ def _extract_attachment(value: str, vault: Path, order: int) -> list[dict[str, o
         raise ExtractionError(f"Attachment not found or outside configured roots: {value}")
     with vault_file_snapshot(path, root=path.parent) as snapshot:
         origins = _extract_path(snapshot.path, order, label=path.name, source_path=path)
+        if snapshot.path != path:
+            _capture_pdf_margins(origins, snapshot.path)
     for origin in origins:
         if origin.get("kind") == "pdf":
             # Used by this ingestion only. Persisted origins omit private paths.
             origin["_annotation_source_uri"] = value
             origin["_annotation_pdf_path"] = str(path)
     return origins
+
+
+def _capture_pdf_margins(origins: list[dict[str, object]], path: Path) -> None:
+    from backend.domains.llm_wiki.chunking import record, records
+    from backend.domains.llm_wiki.pdf_page_context import printed_pdf_margins
+
+    for origin in origins:
+        if origin.get("kind") != "pdf" or not isinstance(digest := origin.get("_annotation_pdf_sha256"), str):
+            continue
+        pages = {page for segment in records(origin.get("segments"))
+                 if type(page := record(segment.get("locator")).get("page")) is int and page > 0}
+        if len(pages) > 1:
+            origin["_pdf_printed_margins"] = printed_pdf_margins(path, digest, pages)
 
 
 def _extract_path(
@@ -569,17 +584,10 @@ def _extract_url(url: str, input_order: int) -> list[dict[str, object]]:
         origins = _extract_path(
             tmp_path, input_order, label=Path(urlparse(final_url).path).name or final_url
         )
+        _capture_pdf_margins(origins, tmp_path)
         for origin in origins:
             origin["source_url"] = final_url
             origin["origin_id"] = _origin_id(origin)
-            if origin.get("kind") == "pdf":
-                from backend.domains.llm_wiki.pdf_page_context import printed_pdf_margins
-                from backend.domains.llm_wiki.chunking import record, records
-                pages = {page for segment in records(origin.get("segments"))
-                         if type(page := record(segment.get("locator")).get("page")) is int and page > 0}
-                if len(pages) > 1:
-                    origin["_pdf_printed_margins"] = printed_pdf_margins(
-                        tmp_path, str(origin["_annotation_pdf_sha256"]), pages)
         return _attach_http_source(origins, http_metadata)
     finally:
         tmp_path.unlink(missing_ok=True)

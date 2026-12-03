@@ -36,6 +36,8 @@ DRAFT_RECONSTRUCTION_INSTRUCTION = (
     " from the reconstructed body in quotation marks. Preserve the full context and earlier supported quotations."
     " A finding about a specific title or body assertion calls for a scoped change. Number notes in"
     " resolution_proofs with the unchanged retained notes first, followed by the proposed notes."
+    " If the finding names an original note that could not be retained, give the final position of"
+    " its new source-bound reconstruction."
 )
 
 
@@ -89,8 +91,10 @@ def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: d
                    prior_findings: tuple[str, ...] | None = None) -> dict[str, object]:
     retained = []
     supported_notes = []
+    draft_notes = records(draft.get("notes"))
+    retained_positions: list[int] = []
     contract = note_schema(reader.dimensions)
-    for note in records(draft.get("notes")):
+    for position, note in enumerate(draft_notes, 1):
         try:
             validate_schema(note, contract)
             supported = audited_draft_notes(reader, reviewer, primary, {"reason": "Interpreted", "notes": [note]}, evidence)
@@ -99,6 +103,7 @@ def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: d
         citation_issues = getattr(reader.dependencies, "citation_issues", None)
         if not citation_issues or not any(citation_issues(supported, reader.origins)):
             retained.append(note)
+            retained_positions.append(position)
             supported_notes.extend(supported)
     passage_schema = interpretation_schema(1, reader.dimensions)["properties"]["passages"]
     schema = obj({"passages": passage_schema, "evidence_quote": TEXT, "unresolved_issues": TEXTS,
@@ -169,7 +174,10 @@ def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: d
                                        [proof_primary] * len(notes), [supported_notes[i] if i is not None else None
                                                                       for i in original_positions],
                                        list(proof_sources.values()),
-                                       draft_positions=original_positions, page_pairs=context.bindings)
+                                       draft_positions=[retained_positions[i] if i is not None else None
+                                                        for i in original_positions],
+                                       unsupported_draft_notes=set(range(1, len(draft_notes) + 1)) - set(retained_positions),
+                                       page_pairs=context.bindings)
         citation_issues = getattr(reader.dependencies, "citation_issues", None)
         if citation_issues and any(citation_issues(notes, reader.origins)):
             raise ValueError("The corrected notes must cite valid locations in their originals")

@@ -65,8 +65,12 @@ def test_repeated_pdf_margins_do_not_hide_the_text_on_either_side_of_a_page_brea
     assert page_context(edges, [other], [other]).additions == [separate]
 
 
-@pytest.mark.parametrize("transport", ["attachment", "url"])
-def test_exact_printed_pdf_margins_are_excluded_from_merged_body_slices(tmp_path, monkeypatch, transport):
+@pytest.mark.parametrize("transport", ["attachment", "leased_attachment", "url"])
+@pytest.mark.parametrize("multiline", [False, True])
+def test_exact_printed_pdf_margins_are_excluded_from_merged_body_slices(tmp_path, monkeypatch, transport, multiline):
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+
     from pypdf import PdfWriter
     from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
     from requests import Response
@@ -87,7 +91,9 @@ def test_exact_printed_pdf_margins_are_excluded_from_merged_body_slices(tmp_path
         page = writer.add_blank_page(width=600, height=800)
         page[NameObject("/Resources")] = DictionaryObject({NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})})
         stream = DecodedStreamObject()
-        stream.set_data((f"BT /F1 12 Tf 45 770 Td (Field observations) Tj 0 -60 Td ({first}) Tj "
+        header = ("(Field observations.) Tj 0 -16 Td (Research notes) Tj 0 -44 Td" if multiline
+                  else "(Field observations) Tj 0 -60 Td")
+        stream.set_data((f"BT /F1 12 Tf 45 770 Td {header} ({first}) Tj "
                          f"0 -22 Td ({last}) Tj 0 -650 Td (Field notebook) Tj ET").encode("ascii"))
         page[NameObject("/Contents")] = writer._add_object(stream)
     writer.write(path)
@@ -102,6 +108,17 @@ def test_exact_printed_pdf_margins_are_excluded_from_merged_body_slices(tmp_path
         origin, = extractors._extract_url(url, 0)
         assert "_annotation_pdf_path" not in origin
     else:
+        if transport == "leased_attachment":
+            leased = path.rename(tmp_path / "leased.pdf")
+            path.touch()
+
+            @contextmanager
+            def snapshot(source, **options):
+                assert source == path
+                yield SimpleNamespace(path=leased)
+                leased.unlink()
+
+            monkeypatch.setattr(extractors, "vault_file_snapshot", snapshot)
         origin, = extractors._extract_attachment(path.name, tmp_path, 0)
     book, _, _ = setup()
     book.origins = [origin]
@@ -114,7 +131,8 @@ def test_exact_printed_pdf_margins_are_excluded_from_merged_body_slices(tmp_path
     assert left["text"] == f"{finish} Field notebook"
     assert [s["text"] for s in context.additions] == [finish, start]
     assert [s["locator"]["page"] for s in context.additions] == [1, 2]
-    assert [s["locator"]["char_start"] for s in context.additions] == [0, len("Field observations ")]
+    raw_right = next(s["text"] for s in origin["segments"] if start in s["text"])
+    assert [s["locator"]["char_start"] for s in context.additions] == [0, raw_right.index(start)]
 
     def review(prompt, validate, timeout):
         selection = quote_selection(json.loads(prompt))
@@ -161,8 +179,8 @@ def test_pdf_page_geometry_distinguishes_body_from_repeated_layout(tmp_path, mon
         page = writer.add_blank_page(width=600, height=800)
         page[NameObject("/Resources")] = DictionaryObject({NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})})
         stream = DecodedStreamObject()
-        footer = " 0 -600 Td (Field notebook) Tj" if with_margin else ""
-        stream.set_data((f"BT /F1 12 Tf 45 650 Td ({repeat}) Tj 0 -25 Td ({after}) Tj{footer} ET").encode("ascii"))
+        footer = " 0 -678 Td (Field notebook) Tj" if with_margin else ""
+        stream.set_data((f"BT /F1 12 Tf 45 728 Td ({repeat}) Tj 0 -25 Td ({after}) Tj{footer} ET").encode("ascii"))
         page[NameObject("/Contents")] = writer._add_object(stream)
     writer.write(path)
     monkeypatch.setenv("GNOSI_DATA_DIR", str(tmp_path))
