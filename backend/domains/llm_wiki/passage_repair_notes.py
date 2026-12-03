@@ -10,6 +10,27 @@ from backend.domains.llm_wiki.reading_quality import validate_boundary_coverage
 from backend.domains.llm_wiki.semantic_contracts import TEXT, bind_quotations, obj
 
 
+COVERAGE_QUOTES = {"type": "array", "items": {**obj({"quote": TEXT, "source_key": TEXT}), "required": ["quote"]}}
+
+
+def coverage_citations(answer: dict[str, object], primary: dict[str, object],
+                       originals: list[dict[str, object]]) -> list[dict[str, object]]:
+    citations = [{"segment_id": primary["id"], "quote": answer["evidence_quote"]}]
+    for item in records(answer.get("coverage_quotes")):
+        quote = str(item["quote"])
+        if not quote.strip():
+            raise ValueError("Coverage evidence must contain a literal excerpt")
+        selected: dict[str, object] = {"quotes": [item["quote"]]}
+        if "source_key" in item:
+            selected["quote_source_keys"] = [item["source_key"]]
+        elif len({s["id"] for s in [primary, *originals] if quote in str(s["text"])}) != 1:
+            raise ValueError("Coverage evidence must identify one supplied original")
+        bound, _ = bind_quotations(selected, primary, originals)
+        if bound[0] not in citations:
+            citations.extend(bound)
+    return [citations[0], *sorted(citations[1:], key=lambda c: (str(c["segment_id"]), str(c["quote"])))]
+
+
 def amendment_schema(count: int) -> dict[str, Any]:
     return {"type": "array", "maxItems": count, "items": obj({
         "retained_note": {"type": "integer", "minimum": 1, "maximum": count},

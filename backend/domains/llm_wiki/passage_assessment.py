@@ -10,6 +10,7 @@ from backend.domains.llm_wiki.assessment_evidence import (
 from backend.domains.llm_wiki.audit_findings import ReportedAuditIssues, covers_draft_finding, issue_texts
 from backend.domains.llm_wiki.chunking import record, records
 from backend.domains.llm_wiki.contextual_reading import fingerprint
+from backend.domains.llm_wiki.passage_repair_notes import COVERAGE_QUOTES
 from backend.domains.llm_wiki.proposal_dispositions import INSTRUCTION, assess_dispositions, bind_reconstructions, disposition_schema, prior_reconstructions, select_finding
 from backend.domains.llm_wiki.reading_batch_recovery import IncompleteReadingBatch, PassageReviewIssue, ReadingInputTooLarge, _has_answer_tokens
 from backend.domains.llm_wiki.semantic_context import source_view
@@ -27,6 +28,7 @@ def offer_assessment(request: dict[str, object], schema: dict[str, Any]) -> dict
     schema = {**schema, "properties": {**schema["properties"], "resolution_proofs": {"type": "null"},
                                        "independent_assessment": {"type": "boolean", "enum": [True]}},
               "required": [*schema["required"], "independent_assessment"]}
+    schema["properties"]["coverage_quotes"] = COVERAGE_QUOTES
     prior = prior_reconstructions(record(request.get("previously_rejected_proposal")))
     if prior:
         schema["properties"]["proposal_dispositions"] = disposition_schema(prior)
@@ -35,7 +37,10 @@ def offer_assessment(request: dict[str, object], schema: dict[str, Any]) -> dict
     return {**request, "output_schema": schema, "instruction": (
         "Propose a faithful interpretation in the requested language for a separate source assessment."
         " Correct the actual reading, including its coverage reason. Preserve supported ideas, citations,"
-        " qualifications and attributions. Use exact primary evidence even for an omission. The application"
+        " qualifications and attributions. Keep the coverage reason concise. Cite exact primary evidence even"
+        " for an omission. In coverage_quotes supply the additional exact excerpts supporting each claim in the"
+        " coverage reason, including a continuation, attribution or qualification from a neighbouring original."
+        " Citing those words only in the prose does not attach their evidence. The application"
         " keeps the listed retained_notes. Supply only new or changed notes; map each replacement to its"
         " retained_note with its one-based replacement_note, reason and exact primary quote in amendments."
         " Use an empty amendments list to keep all retained notes. Do not repeat unchanged notes."
@@ -66,14 +71,15 @@ def assessment_targets(notes: list[dict[str, object]], dimensions: list[dict[str
     ]
 
 
-def unchanged_target(anchor: dict[str, Any], targets: list[dict[str, Any]], reason: object) -> bool:
+def unchanged_target(anchor: dict[str, Any], targets: list[dict[str, Any]], coverage: dict[str, Any]) -> bool:
     if anchor.get("judgment_only"):
         return False  # The assessor must resolve its contradiction on the fixed text.
     if parts := anchor.get("parts"):
-        return any(unchanged_target(part, targets, reason) for part in parts)
+        return any(unchanged_target(part, targets, coverage) for part in parts)
     if anchor.get("whole"):
-        return anchor["notes"] == targets and anchor["coverage_reason"] == reason
-    return anchor["target"]["body"] == reason if anchor["coverage"] else anchor["target"] in targets
+        return (anchor["notes"] == targets and anchor["coverage_reason"] == coverage["body"]
+                and anchor.get("coverage_citations", coverage["citations"][:1]) == coverage["citations"])
+    return anchor["target"] == coverage if anchor["coverage"] else anchor["target"] in targets
 
 
 def assess_revision(reader: ContextualReader, reviewer: ReviewRuntime, passage: dict[str, object],
@@ -84,7 +90,8 @@ def assess_revision(reader: ContextualReader, reviewer: ReviewRuntime, passage: 
     previous = rejected or {}
     targets = assessment_targets(notes, reader.dimensions)
     original_anchors = previous.get("anchors", {})
-    unchanged = any(unchanged_target(anchor, targets, passage["reason"]) for anchor in original_anchors.values() if anchor)
+    coverage = coverage_target(passage, primary, evidence_quote)
+    unchanged = any(unchanged_target(anchor, targets, coverage) for anchor in original_anchors.values() if anchor)
     retrying_judgment = proposal is not None and previous.get("assessment_retry") == proposal
     if (previous.get("passage") == passage and not retrying_judgment) or unchanged:
         raise RejectedProposal(passage, previous["findings"], previous)
@@ -281,6 +288,11 @@ def assessment_request(reader: ContextualReader, reviewer: ReviewRuntime, key: s
         return None, complete
 
 
+def coverage_target(passage: dict[str, object], primary: dict[str, object], evidence_quote: str) -> dict[str, Any]:
+    citations = records(passage.get("_coverage_citations")) or [{"segment_id": primary["id"], "quote": evidence_quote}]
+    return {"body": passage["reason"], "citations": citations}
+
+
 def assess_proposal(reader: ContextualReader, reviewer: ReviewRuntime, passage: dict[str, object],
                     notes: list[dict[str, object]], primary: dict[str, object], evidence: list[dict[str, object]],
                     evidence_quote: str, findings: list[str], draft_positions: list[int | None],
@@ -291,7 +303,7 @@ def assess_proposal(reader: ContextualReader, reviewer: ReviewRuntime, passage: 
     draft_notes = draft_notes or []
     # The assessor chooses already bound citations. It never has to transcribe OCR text.
     targets = assessment_targets(notes, reader.dimensions)
-    coverage = {"body": passage["reason"], "citations": [{"segment_id": primary["id"], "quote": evidence_quote}]}
+    coverage = coverage_target(passage, primary, evidence_quote)
     choices = obj({"findings": {"type": "array",
                                 "items": {"type": "integer", "minimum": 1, "maximum": len(findings)}},
                    "note": {"type": "integer", "minimum": 0, "maximum": max(1, len(targets))},

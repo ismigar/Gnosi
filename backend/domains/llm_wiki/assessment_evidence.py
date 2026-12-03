@@ -45,7 +45,7 @@ def unassigned_anchor(issue: str, targets: list[dict[str, Any]], positions: list
         return parts[0]
     if parts:
         return {"parts": parts}
-    return {"whole": True, "notes": targets, "coverage_reason": coverage["body"]}
+    return {"whole": True, "notes": targets, "coverage_reason": coverage["body"], "coverage_citations": coverage["citations"]}
 
 
 def require_corrections(answer: dict[str, Any], targets: list[dict[str, Any]], positions: list[int | None],
@@ -58,7 +58,7 @@ def require_corrections(answer: dict[str, Any], targets: list[dict[str, Any]], p
         if row.get("status") != "unresolved":
             continue
         number = row.get("note")
-        anchor = {"whole": True, "notes": targets, "coverage_reason": coverage["body"]}
+        anchor = {"whole": True, "notes": targets, "coverage_reason": coverage["body"], "coverage_citations": coverage["citations"]}
         scope = ""
         if type(number) is int and 0 <= number <= max(1, len(targets)):
             anchor = target_anchor(number, targets, positions, coverage)

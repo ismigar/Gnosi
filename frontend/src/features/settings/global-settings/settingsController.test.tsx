@@ -1,22 +1,16 @@
 import { agent, budget, configuration, createSettingsApiFixture, model, type SettingsApiFixture } from './__fixtures__/settingsController';
-import { AgentsPanel } from './AgentsPanel';
-import { TestApiProvider } from '../../../../tests/TestApiProvider';
-import { MemoryRouter, useLocation } from 'react-router-dom';
-import React, { act, useLayoutEffect } from 'react';
+import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useGlobalSettingsController, type SettingsController } from './useGlobalSettingsController';
 import type { GlobalSettingsModalProps } from './types';
 import { resetApiTestStorage } from '../../../../tests/api-request';
 import { hydrateDraft, settingsAgents, settingsIntegrations } from './settingsDocuments';
-import { GlobalSettingsView } from './GlobalSettingsView';
-import { ModelBudget } from './ModelBudget';
 import { readStorage, themeKey, snippetsKey } from './settingsStorage';
 import { queryClient } from '../../../shared/api/query-client';
-import { settingsPanelLoaders } from './settingsPanelLoaders';
 import { BUILTIN_PLUGINS } from '../../../shared/plugins/registry';
 import { dispatchWindowEvent } from '../../../shared/platform/browser-events';
 import { subscribeAppEvent } from '../../../shared/platform/app-events';
+import { Harness, preloadSettingsPanels, resetSettingsHarness, settingsDialog, snapshot } from './__fixtures__/settingsControllerHarness';
 
 const translations = vi.hoisted(() => ({ t: (key: string) => key, i18n: { language: 'en', changeLanguage: vi.fn() } }));
 const automationActions = vi.hoisted(() => ({ save: vi.fn(), remove: vi.fn(), run: vi.fn(), enablePlugin: vi.fn() }));
@@ -50,41 +44,14 @@ vi.mock('../../literature/settings/ResourcesPluginConfig', () => ({
 let api: SettingsApiFixture;
 let root: Root;
 let container: HTMLDivElement;
-let current: SettingsController | undefined;
-function snapshot(): SettingsController {
-  if (!current) throw new Error('Controller not mounted');
-  return current;
-}
-function LocationProbe() { const location = useLocation(); return <output data-testid="location">{location.pathname + location.search}</output>; }
-function Harness(props: GlobalSettingsModalProps & { showView?: boolean; showAgents?: boolean; showBudget?: boolean }) {
-  const controller = useGlobalSettingsController(props);
-  useLayoutEffect(() => { current = controller; });
-  if (props.showAgents) return <AgentsPanel context={controller} />;
-  if (props.showBudget) return <ModelBudget context={controller} />;
-  return props.showView ? <TestApiProvider client={queryClient}>
-    <MemoryRouter><GlobalSettingsView context={controller} /><LocationProbe /></MemoryRouter>
-  </TestApiProvider> : null;
-}
 async function mount(props: Partial<GlobalSettingsModalProps> = {}) {
   await act(async () => { root.render(<Harness isOpen onClose={vi.fn()} {...props} />); await Promise.resolve(); });
 }
 async function advance(milliseconds = 800) {
   await act(async () => { await vi.advanceTimersByTimeAsync(milliseconds); });
 }
-function settingsDialog(): HTMLElement {
-  const dialog = document.body.querySelector<HTMLElement>('[role="dialog"][aria-labelledby="settings-modal-title"]');
-  if (!dialog) throw new Error('Missing settings dialog');
-  return dialog;
-}
 function writes() { return api.requests.filter(request => request.method !== 'GET'); }
-beforeAll(async () => {
-  // Preload the editors before fake timers so a slow transform cannot strand an act scope.
-  const panels = ['accounts', 'reader', 'graph', 'ai', 'plugins'] as const;
-  await Promise.all([
-    ...panels.map(panel => settingsPanelLoaders[panel]()),
-    import('../../literature/settings/ResourcesPluginConfig'),
-  ]);
-}, 30_000);
+beforeAll(preloadSettingsPanels, 30_000);
 beforeEach(() => {
   queryClient.clear();
   vi.useFakeTimers();
@@ -100,7 +67,7 @@ afterEach(() => {
   act(() => { root.unmount(); });
   queryClient.clear();
   container.remove();
-  current = undefined;
+  resetSettingsHarness();
   vi.clearAllTimers();
   vi.useRealTimers();
   resetApiTestStorage();

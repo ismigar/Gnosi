@@ -275,6 +275,9 @@ class SemanticReader:
         if reviewer is None:
             raise RuntimeError("A pending reading draft requires its independent reviewer")
         neighbours = adjacent_originals(self.reader.chunks, key=passage_key)
+        wider_context = {(key, issue["source"]) for key, draft in drafts.items() if len(draft.get("review_jobs", [])) >= 2
+                         for issue in draft["issues"].values() if issue.get("prior_findings") and not issue.get("rejected_proposal")}
+        surrounding = adjacent_originals(self.reader.chunks, key=passage_key, radius=6) if wider_context else {}
         reviews = {}
         for key, draft in drafts.items():
             jobs = draft.setdefault("review_jobs", [])
@@ -298,10 +301,11 @@ class SemanticReader:
             source, owner = review.primary[position], review.owners[position]
             prior: dict[str, Any] = next((issue for issue in draft["issues"].values()
                           if issue["chunk_id"] == owner and issue["source"] == passage_key(source)), {})
+            extra = surrounding.get(passage_key(source)) if (key, passage_key(source)) in wider_context else None
             passage, sources = resolve_rejection(worker, reviewer, review, position, neighbours, draft["evidence"],
                                                  tuple(draft["review_jobs"]), prior.get("reason", ""),
                                                  tuple(issue_texts(prior["prior_findings"])) if "prior_findings" in prior else None,
-                                                 prior.get("rejected_proposal"))
+                                                 prior.get("rejected_proposal"), surrounding=extra)
             return passage, sources, worker.models
 
         def pending_cost(error: Exception) -> bool:

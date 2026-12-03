@@ -361,7 +361,7 @@ def test_unstructured_coverage_keeps_its_original_scope_on_resume(language_findi
     with pytest.raises(AssessmentObjections) as rejected_assessment:
         require_corrections({"unresolved_issues": [language_finding]}, targets, [1], coverage)
     finding, anchor = next(iter(rejected_assessment.value.anchors.items()))
-    assert unchanged_target(anchor, targets, coverage["body"])
+    assert unchanged_target(anchor, targets, coverage)
     assert not check_anchor(finding, {1}, targets, corrected, anchor, [1])
     assert check_anchor(finding, {0, 1}, targets, corrected, anchor, [1])
     assert covers_draft_finding("Correct the coverage and note_1.", {0, 1}, [1], set(), {1: {1}})
@@ -404,16 +404,16 @@ def test_explicit_decision_targets_override_subject_vocabulary_and_compound_obje
             require_corrections(answer, targets, [1, 2], coverage)
         finding, anchor = next(iter(rejected_assessment.value.anchors.items()))
         assert original_targets(anchor) == {2}
-        assert not unchanged_target(anchor, [first, corrected], coverage["body"])
+        assert not unchanged_target(anchor, [first, corrected], coverage)
         assert check_anchor(finding, {2}, [first, corrected], coverage, anchor, [1, 2])
     with pytest.raises(AssessmentObjections) as compound:
         require_corrections({"unresolved_issues": ["The coverage reason and note_2 both say all were insured."]},
                             targets, [1, 2], coverage)
     finding, anchor = next(iter(compound.value.anchors.items()))
     changed_coverage = {**coverage, "body": "The study reports insurance for employees only."}
-    assert unchanged_target(anchor, targets, changed_coverage["body"])
-    assert unchanged_target(anchor, [first, corrected], coverage["body"])
-    assert not unchanged_target(anchor, [first, corrected], changed_coverage["body"])
+    assert unchanged_target(anchor, targets, changed_coverage)
+    assert unchanged_target(anchor, [first, corrected], coverage)
+    assert not unchanged_target(anchor, [first, corrected], changed_coverage)
     assert check_anchor(finding, {0, 2}, [first, corrected], changed_coverage, anchor, [1, 2])
 
 
