@@ -202,6 +202,100 @@ def test_a_rejected_draft_can_be_reconstructed_on_resume_from_its_original(kind,
     assert all(final["plans"][key] == value for key, value in initial_plans.items())
 
 
+@pytest.mark.parametrize("old_draft", ["partial_quote", "second_note"])
+def test_reconstruction_honours_the_explicit_amendment_and_previous_evidence(old_draft):
+    from backend.domains.llm_wiki.passage_repair import bind_reviewed_interpretation
+    from backend.tests.test_reading_pdf_page_context import chunk, segment
+
+    primary = segment("test-s1-a", 1, 1, "The estimate holds for the first group.")
+    adjacent = segment("test-s2-a", 1, 2, "The estimate assumes equivalent calibration.")
+    gap = segment("test-s3-a", 1, 3, "The samples came from one district.")
+    qualification = "The cooling unit remained switched off."
+    other = segment("test-s4-a", 1, 4, f"Temperatures are in degrees Celsius. {qualification}")
+    chunks = [chunk("test", s, kind="text") for s in (primary, adjacent, gap, other)]
+
+    def note(title, body, quotes):
+        return {"title": title, "body_md": body, "quotes": quotes, "properties": {}}
+
+    first = note("An estimate for the first group", "The experiment compares one group.", [primary["text"]])
+    second = note("Calibration", "The equipment was identically calibrated.", [primary["text"], adjacent["text"]])
+    if old_draft == "partial_quote":
+        first["body_md"] += f" {qualification}"
+        first["quotes"].append(qualification)
+    retained = [first, second] if old_draft == "second_note" else [first]
+    original = {"reason": "The passage is truncated.", "notes": retained, "needs_specialist": True}
+    draft = {"passages": [original], "questions": [], "warnings": [], "themes": [], "contradictions": []}
+    book, _, _ = setup()
+    book.chunks = chunks
+
+    def review(prompt, validate, timeout):
+        original_text, qualifier = primary["text"], adjacent["text"]
+        proposed = note("“the first group”", f"{original_text} {qualifier}", [original_text, qualifier])
+        answer = {"evidence_quote": original_text, "unresolved_issues": [],
+                  "passages": [{"reason": "The estimate assumes equivalent calibration.", "notes": [proposed]}],
+                  "amendments": [{"retained_note": 1, "replacement_note": 1, "reason": "Include the condition.",
+                                  "evidence_quote": original_text}],
+                  "resolution_proofs": {"issue_1": {"note": len(retained), "reason": "Include the condition.",
+                                                    "evidence_quote": original_text}}}
+        if old_draft == "partial_quote":
+            with pytest.raises(ValueError, match="Substantiate"):
+                validate(answer)
+            proposed["body_md"] += "\n\n" + other["text"]
+            proposed["quotes"].append(other["text"])
+        validate(answer)
+        return encoded(answer), "reviewer"
+
+    attach_reviewer(book, review)
+    selected = chunks[0]
+    plans, _ = bind_reviewed_interpretation(
+        book, book.dependencies.reviewer, [selected], [primary, other], draft,
+        prior_issues={(selected["id"], primary["id"]): "The draft omitted the calibration condition."},
+    )
+    saved = plans[selected["id"]]["notes"]
+    if old_draft == "second_note":
+        assert len(saved) == 2 and saved[0]["body_md"] == second["body_md"]
+    else:
+        assert qualification in saved[0]["body_md"]
+        assert any(c["segment_id"] == other["id"] for c in saved[0]["citations"])
+
+
+@pytest.mark.parametrize("next_page", [2, 3])
+def test_reconstruction_needs_the_printed_page_and_a_qualified_title(next_page):
+    from backend.domains.llm_wiki.passage_repair import bind_reviewed_interpretation
+    from backend.tests.test_reading_pdf_page_context import chunk, segment
+
+    left = segment("test-s1-a", 1, 1, "The estimate is always valid")
+    right = segment("test-s2-a", next_page, 1, "only if both temperatures are equal.")
+    chunks = [chunk("test", left), chunk("test", right)]
+    book, _, _ = setup()
+    book.chunks = chunks
+    draft = {"passages": [{"reason": "The passage is truncated.", "notes": [], "needs_specialist": True}],
+             "questions": [], "warnings": [], "themes": [], "contradictions": []}
+
+    def review(prompt, validate, timeout):
+        note = {"title": left["text"], "body_md": f'{left["text"]} {right["text"]}',
+                "quotes": [left["text"], right["text"]], "properties": {}}
+        answer = {"evidence_quote": left["text"], "unresolved_issues": [],
+                  "passages": [{"reason": "The estimate is conditional on equal temperatures.", "notes": [note]}],
+                  "resolution_proofs": {"issue_1": {"note": 1, "reason": "Keep the condition.",
+                                                    "evidence_quote": left["text"]}}}
+        with pytest.raises(ValueError, match="Substantiate"):
+            validate(answer)
+        note["title"] = "“both temperatures are equal”"
+        validate(answer)
+        return encoded(answer), "reviewer"
+
+    attach_reviewer(book, review)
+    selected = chunks[0]
+    arguments = dict(prior_issues={(selected["id"], left["id"]): "The draft omitted the condition."})
+    if next_page == 3:
+        with pytest.raises(ValueError, match="Substantiate"):
+            bind_reviewed_interpretation(book, book.dependencies.reviewer, [selected], [left], draft, **arguments)
+    else:
+        plans, _ = bind_reviewed_interpretation(book, book.dependencies.reviewer, [selected], [left], draft, **arguments)
+        assert "only if" in plans[selected["id"]]["notes"][0]["body_md"]
+
+
 def test_oversized_correction_is_rejected_before_caching_and_retried_alone():
     from backend.domains.llm_wiki.semantic_reading import SemanticReader
     from backend.services.llm_wiki_reading_runtime import token_bound

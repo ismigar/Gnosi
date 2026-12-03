@@ -104,7 +104,17 @@ class ContextualReader:
     @cached_property
     def pdf_edges(self) -> dict[str, list[PageEdge]]:
         from backend.domains.llm_wiki.pdf_page_context import page_edges
-        return page_edges(self.chunks, margins=self.pdf_running_margins)
+        return page_edges(self.chunks, margins=self.pdf_running_margins, body_slices=self.pdf_body_slices)
+
+    @cached_property
+    def legacy_pdf_edges(self) -> dict[str, list[PageEdge]]:
+        from backend.domains.llm_wiki.pdf_page_context import page_edges
+        return page_edges(self.chunks, margins=set())
+
+    @cached_property
+    def pdf_body_slices(self) -> dict[str, dict[str, object]]:
+        from backend.domains.llm_wiki.pdf_page_context import pdf_body_slices
+        return pdf_body_slices(self.chunks, self.origins)
 
     @cached_property
     def pdf_running_margins(self) -> set[str]:
@@ -114,7 +124,21 @@ class ContextualReader:
     @cached_property
     def ambiguous_pdf_segments(self) -> set[str]:
         from backend.domains.llm_wiki.pdf_page_context import ambiguous_pdf_segments
-        return ambiguous_pdf_segments(self.chunks)
+        return ambiguous_pdf_segments(self.chunks, self.pdf_body_slices)
+
+    def _pdf_checkpoint_keys(self, key: str, context: PageContext | None) -> tuple[str, str]:
+        if context is None or not self.ambiguous_pdf_segments:
+            return key, key
+        from backend.domains.llm_wiki.pdf_page_context import page_context
+
+        def scoped(binding: tuple[tuple[str, str], ...]) -> str | None:
+            if any(source in self.ambiguous_pdf_segments for pair in binding for source in pair):
+                return key + "-" + fingerprint(binding)[:20]
+            return None
+
+        earlier = page_context(self.legacy_pdf_edges, list(context.original_evidence), list(context.anchors))
+        prior_key = scoped(earlier.bindings)
+        return scoped(context.bindings) or prior_key or key, prior_key or key
 
     def phase(self, phase: str, progress: int | None = None) -> None:
         if self.job_id and self.report_progress:
@@ -132,12 +156,12 @@ class ContextualReader:
                    for job in self.checkpoint_jobs)
 
     def _restore_checkpoint(
-        self, slots: tuple[str, str, str], identity: str, request: dict[str, object],
+        self, slots: tuple[str, ...], identity: str, request: dict[str, object],
         validate: Callable[[dict[str, object]], None], checkpoint_scope: CheckpointScope | None,
         restore_legacy: Callable[[dict[str, object]], dict[str, object]] | None,
         checkpoint_jobs: tuple[str, ...] = (),
     ) -> dict[str, object] | None:
-        key, _, legacy_key = slots
+        key, legacy_key = slots[0], slots[-1]
         # A sibling may settle a reservation while this batch is retrying in
         # the SAME job. Reuse its evidence-request rounds as well as prior jobs.
         for slot in dict.fromkeys(slots):
@@ -179,12 +203,15 @@ class ContextualReader:
         from backend.domains.llm_wiki.pdf_review_excerpts import quote_bindings
         # Accepted answers were already checked against the originals. Enrich
         # fresh reviews after lookup so a new context option never rebills them.
-        if page_context and page_context.pairs:
+        if page_context and (page_context.pairs or page_context.additions):
             request = page_context.prompt(request, audit=phase == "source-audit")
             if quote_evidence:
                 quote_evidence = [*quote_evidence, *page_context.additions]
                 bindings = quote_bindings(quote_evidence)
                 request["pdf_quote_sources"] = bindings
+        if phase == "source-repair" and request.get("prior_findings"):
+            from backend.domains.llm_wiki.passage_repair import DRAFT_RECONSTRUCTION_INSTRUCTION
+            request = {**request, "instruction": str(request["instruction"]) + DRAFT_RECONSTRUCTION_INSTRUCTION}
         if phase == "verify" and "instruction" in request:
             request["instruction"] = str(request["instruction"]) + (
                 " Prefix a finding limited to a specific note with its one-based label, such as note_2:. "
@@ -198,7 +225,14 @@ class ContextualReader:
                 "verified_pdf_excerpts": ranges, "bindings": bindings if ranges else []}}
             return enriched if self.dependencies.count_tokens(encoded(enriched)) <= self.budget else request
         if offer_excerpts and quote_evidence and finder:
-            excerpts = finder(quote_evidence, self.origins, pdf_citations or [])
+            retained = list(pdf_citations or [])
+            if phase == "source-repair" and page_context and page_context.original_evidence:
+                from backend.domains.llm_wiki.semantic_quote_contracts import segment_source_key
+                primary = page_context.original_evidence[0]
+                body = self.pdf_body_slices.get(segment_source_key(primary))
+                if body is not None and body in page_context.additions:
+                    retained.append((str(primary["id"]), str(body["text"])))
+            excerpts = finder(quote_evidence, self.origins, retained)
             if excerpts:
                 request = {**request, "verified_pdf_excerpts": excerpts, "pdf_quote_sources": bindings}
         return request
@@ -240,11 +274,8 @@ class ContextualReader:
             # choices and a source-specific checkpoint even when both quotes are whole.
             request["pdf_quote_sources"] = bindings
         legacy_key = key
-        if page_context and any(s in self.ambiguous_pdf_segments for pair in page_context.bindings for s in pair):
-            # Parallel operations may have identical visible inputs but different
-            # page continuations. Give those paid answers distinct durable slots.
-            key += "-" + fingerprint(page_context.bindings)[:20]
-        context_key = key
+        context_key, legacy_context_key = self._pdf_checkpoint_keys(key, page_context)
+        key = context_key
         if checkpoint_scope:
             key = legacy_key + "-" + checkpoint_scope.identity[:20]
         prompt = encoded(request)
@@ -255,7 +286,7 @@ class ContextualReader:
                 prompt,
             ]
         )
-        recovered = self._restore_checkpoint((key, context_key, legacy_key), identity, request,
+        recovered = self._restore_checkpoint((key, context_key, legacy_context_key, legacy_key), identity, request,
                                              validate, checkpoint_scope, restore_legacy, checkpoint_jobs)
         if recovered is not None:
             return recovered

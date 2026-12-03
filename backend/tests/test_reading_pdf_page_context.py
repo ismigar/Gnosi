@@ -44,10 +44,11 @@ def test_edges_are_physical_local_and_keep_slices_with_the_same_segment_id():
     assert restore([start, tail, head], references([tail, start])) == [tail, start]
 
 
-def test_repeated_pdf_margins_do_not_hide_the_text_on_either_side_of_a_page_break():
+@pytest.mark.parametrize("pages", [(2, 3), (2, 3, 4, 6)])
+def test_repeated_pdf_margins_do_not_hide_the_text_on_either_side_of_a_page_break(pages):
     chunks = []
     bodies = {}
-    for page in (2, 3, 4, 6):
+    for page in pages:
         header = segment(f"header-{page}", page, 1, "Field   observations" if page == 4 else "Field observations")
         body = segment(f"body-{page}", page, 2, f"The evidence continues on page {page}.")
         footer = segment(f"footer-{page}", page, 3, "Field notebook")
@@ -57,9 +58,86 @@ def test_repeated_pdf_margins_do_not_hide_the_text_on_either_side_of_a_page_brea
     other = segment("other-before", 2, 1, "This is a different attachment.")
     edges = page_edges([*chunks, chunk("other", other, separate)])
     assert page_context(edges, [bodies[2]], [bodies[2]]).additions == [bodies[3]]
-    assert page_context(edges, [bodies[3]], [bodies[3]]).additions == [bodies[2], bodies[4]]
-    assert not page_context(edges, [bodies[6]], [bodies[6]]).pairs
+    expected = [bodies[2], bodies[4]] if 4 in pages else [bodies[2]]
+    assert page_context(edges, [bodies[3]], [bodies[3]]).additions == expected
+    if 6 in pages:
+        assert not page_context(edges, [bodies[6]], [bodies[6]]).pairs
     assert page_context(edges, [other], [other]).additions == [separate]
+
+
+def test_exact_printed_pdf_margins_are_excluded_from_merged_body_slices(tmp_path):
+    import logging
+    from hashlib import file_digest
+
+    from pypdf import PdfWriter
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+
+    from backend.domains.llm_wiki.chunking import reading_chunks
+    from backend.domains.llm_wiki.documents import extract_pdf
+    from backend.domains.llm_wiki.origins import finalize_origin
+    from backend.domains.llm_wiki.pdf_page_context import pdf_body_slices
+    from backend.domains.llm_wiki.pdf_review_excerpts import verified_excerpts
+
+    path = tmp_path / "layout.pdf"
+    writer = PdfWriter()
+    font = writer._add_object(DictionaryObject({
+        NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
+        NameObject("/BaseFont"): NameObject("/Helvetica"),
+    }))
+    finish = "The proposed result holds only"
+    start = "if the two measurements are independent."
+    for first, last in [("Introduction to the experiment.", finish), (start, "A separate analysis follows.")]:
+        page = writer.add_blank_page(width=600, height=800)
+        page[NameObject("/Resources")] = DictionaryObject({NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})})
+        stream = DecodedStreamObject()
+        stream.set_data((f"BT /F1 12 Tf 45 770 Td (Field observations) Tj 0 -60 Td ({first}) Tj "
+                         f"0 -22 Td ({last}) Tj 0 -650 Td (Field notebook) Tj ET").encode("ascii"))
+        page[NameObject("/Contents")] = writer._add_object(stream)
+    writer.write(path)
+    with path.open("rb") as stream:
+        digest = file_digest(stream, "sha256").hexdigest()
+    segments = extract_pdf(path, run_tesseract=lambda _: pytest.fail("No OCR needed"),
+                           temporary_root=lambda: tmp_path, logger=logging.getLogger(__name__))
+    origin = finalize_origin({"kind": "pdf", "label": "Layout", "input_order": 0, "segments": segments})
+    origin.update(_annotation_pdf_path=str(path), _annotation_pdf_sha256=digest)
+    book, _, _ = setup()
+    book.origins = [origin]
+    book.chunks = reading_chunks([origin], budget=1400, count=len)
+    assert not pdf_body_slices(book.chunks, [{**origin, "_annotation_pdf_sha256": "stale"}])
+
+    left = next({**s, "origin_label": "Layout"} for s in origin["segments"] if finish in s["text"])
+    context = page_context(book.pdf_edges, [left], [left])
+    assert left["text"] == f"{finish} Field notebook"
+    assert [s["text"] for s in context.additions] == [finish, start]
+    assert [s["locator"]["page"] for s in context.additions] == [1, 2]
+    assert [s["locator"]["char_start"] for s in context.additions] == [0, len("Field observations ")]
+
+    def review(prompt, validate, timeout):
+        selection = quote_selection(json.loads(prompt))
+        introduction = "Introduction to the experiment."
+        intro_id = next(i for i, quote in selection.quotes.items() if quote == introduction)
+        primary_id = next(i for i in selection.primary_ids[0] if selection.quotes[i] == finish)
+        next_id = next(i for i, quote in selection.quotes.items() if quote == start)
+        body = {"title": "“proposed result”", "body_md": f"{introduction}\n\n{finish} {start}", "properties": {},
+                "primary_quote_ids": [primary_id], "context_quote_ids": [intro_id, next_id]}
+        result = {"evidence_quote": finish, "unresolved_issues": [],
+                  "resolution_proofs": {"issue_1": {"note": 1, "evidence_quote": finish, "reason": "The next page supplies the condition."}},
+                  "passages": {"passage_1": {"reason": "The original limits the result to independent measurements.", "notes": [body]}}}
+        answer = selection.restore(encoded(result))
+        validate(json.loads(answer))
+        return answer, "reviewer"
+
+    attach_reviewer(book, review)
+    book.dependencies.pdf_quote_excerpts = lambda evidence, _, retained: verified_excerpts(
+        evidence, lambda choices: [True] * len(choices), retained)
+    owner = next(c for c in book.chunks if any(s["id"] == left["id"] for s in c["segments"]))
+    selected = {**owner, "segments": [left]}
+    draft = {"passages": [{"reason": "The passage is truncated.", "notes": [], "needs_specialist": True}],
+             "questions": [], "warnings": [], "themes": [], "contradictions": []}
+    plans, _ = bind_reviewed_interpretation(book, book.dependencies.reviewer, [selected], [left], draft,
+        prior_issues={(selected["id"], left["id"]): "The continuation was not available."})
+    note, = plans[selected["id"]]["notes"]
+    assert [citation["quote"] for citation in note["citations"]] == [finish, "Introduction to the experiment.", start]
 
 
 def test_resolving_a_pdf_continuation_keeps_both_originals_without_the_running_header():
@@ -100,6 +178,31 @@ def test_resolving_a_pdf_continuation_keeps_both_originals_without_the_running_h
     )
     note, = plans[selected["id"]]["notes"]
     assert [citation["segment_id"] for citation in note["citations"]] == [left["id"], right["id"]]
+
+
+def test_a_recovered_pdf_body_pair_can_find_the_original_scoped_checkpoint():
+    chunks = [chunk(origin,
+                    segment(f"{origin}-{page}-header", page, 1, "Field observations"),
+                    segment(f"{origin}-{page}-body", page, 2, f"Source {origin}, page {page}."))
+              for origin in ("first", "second") for page in (1, 2)]
+    primary = chunks[0]["segments"][1]
+    payload = {"original": source_view(primary), "support": []}
+    old, _, checkpoints = setup()
+    old.chunks = chunks
+    old.pdf_edges = page_edges(chunks, margins=set())
+    decision = {"assessment": "The original supports this observation."}
+    attach_reviewer(old, lambda *args: (encoded(decision), "reviewer"))
+    old.ask("scoped-paid-result", "source-audit", payload, lambda _: None, {"type": "object"},
+            executor=old.dependencies.reviewer, page_context=page_context(old.pdf_edges, [primary], [primary]))
+    assert any(slot.startswith("scoped-paid-result-") for _, slot in checkpoints)
+
+    new, _, _ = setup(checkpoints=checkpoints, resume="new")
+    new.job_id, new.chunks = "resumed", chunks
+    attach_reviewer(new, lambda *args: pytest.fail("The PDF-bound checkpoint was billed again"))
+    context = page_context(new.pdf_edges, [primary], [primary])
+    assert [source["id"] for source in context.additions] == ["first-2-body"]
+    assert new.ask("scoped-paid-result", "source-audit", payload, lambda _: None, {"type": "object"},
+                   executor=new.dependencies.reviewer, page_context=context) == decision
 
 
 @pytest.mark.parametrize("side", [0, 1])

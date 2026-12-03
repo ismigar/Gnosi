@@ -27,8 +27,12 @@ def check_reading_stop() -> None:
 
 def reading_worker(reader: ContextualReader, *, owners: tuple[str, ...] | None = None,
                    on_findings: Callable[[list[str]], None] | None = None) -> ContextualReader:
-    return replace(reader, models=[], warnings=[], report_progress=False,
-                   checkpoint_owners=reader.checkpoint_owners if owners is None else owners, on_audit_findings=on_findings)
+    worker = replace(reader, models=[], warnings=[], report_progress=False,
+                     checkpoint_owners=reader.checkpoint_owners if owners is None else owners, on_audit_findings=on_findings)
+    for name in ("pdf_edges", "pdf_running_margins", "pdf_body_slices", "legacy_pdf_edges", "ambiguous_pdf_segments"):
+        if name in reader.__dict__:
+            worker.__dict__[name] = reader.__dict__[name]
+    return worker
 
 
 @dataclass

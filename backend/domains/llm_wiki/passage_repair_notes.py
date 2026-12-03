@@ -16,11 +16,12 @@ def amendment_schema(count: int) -> dict[str, Any]:
 
 
 def amended_passage(answer: dict[str, object], retained: list[dict[str, object]],
-                    primary: dict[str, object]) -> dict[str, object]:
+                    primary: dict[str, object]) -> tuple[dict[str, object], list[int | None]]:
+    """Return amended notes and the original retained-note position for each of them."""
     passage = records(answer["passages"])[0]
     proposed = records(passage["notes"])
     amended: set[int] = set()
-    replacements: set[int] = set()
+    replacements: dict[int, int] = {}
     excluded: list[dict[str, object]] = []
     for change in records(answer.get("amendments")):
         original, replacement = int(str(change["retained_note"])), int(str(change["replacement_note"]))
@@ -32,11 +33,19 @@ def amended_passage(answer: dict[str, object], retained: list[dict[str, object]]
         validate_boundary_coverage(reason)
         amended.add(original)
         if replacement:
-            replacements.add(replacement)
+            replacements[replacement] = original - 1
         else:
             excluded.append(retained[original - 1])
     kept = [note for i, note in enumerate(retained, 1) if i not in amended]
-    accepted = [*kept, *(note for note in proposed if note not in kept)]
+    original_positions: list[int | None] = [i for i in range(len(retained)) if i + 1 not in amended]
+    accepted = list(kept)
+    for i, note in enumerate(proposed, 1):
+        if note in kept:
+            if i in replacements:
+                raise ValueError("A replacement must be distinct from the notes it keeps")
+            continue
+        accepted.append(note)
+        original_positions.append(replacements.get(i, retained.index(note) if note in retained else None))
     if any(note not in accepted for note in excluded):
         raise ValueError("Keep a grounded original note unless an identical copy remains. Correct its text or leave the exclusion unresolved.")
-    return {**passage, "notes": accepted}
+    return {**passage, "notes": accepted}, original_positions

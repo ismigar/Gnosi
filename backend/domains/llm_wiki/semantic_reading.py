@@ -307,6 +307,9 @@ class SemanticReader:
             return isinstance(error, ReadingBudgetError) and str(error) == "reading_budget_pending_cost"
 
         remaining = [(key, position) for key, review in reviews.items() for position in review.rejected]
+        if remaining:
+            # Repair threads share the original PDF layout for this resource.
+            _ = self.reader.pdf_edges
         outcomes: RepairOutcomes = {}
         while remaining:
             wave = {result.item: result for result in reading_queue(

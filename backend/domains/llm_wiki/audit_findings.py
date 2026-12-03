@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from typing import Any
 
-from backend.domains.llm_wiki.chunking import record
+from backend.domains.llm_wiki.chunking import record, records
 from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue
 from backend.domains.llm_wiki.semantic_contracts import TEXT, obj, validate_schema
 
@@ -207,7 +208,8 @@ def _body_context(original: str, attested: dict[str, set[object]], sources: list
             continue
         key = segment_source_key(source) if page_pairs else ""
         across_break = {end for pair in page_pairs if key in pair for end in pair if end != key}
-        adjacent = _adjoining_source_texts(sources, document, position, attested, across_break)
+        adjacent = _adjoining_source_texts(sources, document, position, attested, across_break,
+                                           record(source.get("locator")).get("page"))
         if adjacent is None:
             return None
         contexts.add(adjacent)
@@ -215,7 +217,8 @@ def _body_context(original: str, attested: dict[str, set[object]], sources: list
 
 
 def _adjoining_source_texts(sources: list[dict[str, object]], document: str, anchor: tuple[int, int] | None,
-                             attested: dict[str, set[object]], across_break: set[str]) -> tuple[str, ...] | None:
+                             attested: dict[str, set[object]], across_break: set[str],
+                             anchor_page: object) -> tuple[str, ...] | None:
     from backend.domains.llm_wiki.semantic_quote_contracts import segment_source_key
 
     adjacent: dict[tuple[int, int], str] = {}
@@ -227,6 +230,10 @@ def _adjoining_source_texts(sources: list[dict[str, object]], document: str, anc
         if (anchor is not None and position is not None and abs(position[0] - anchor[0]) > 1
                 and (not across_break or segment_source_key(source) not in across_break)):
             continue
+        page = record(source.get("locator")).get("page")
+        # Consecutive extraction positions can straddle a missing physical page.
+        if type(page) is int and type(anchor_page) is int and abs(page - anchor_page) > 1:
+            return None
         text = str(source["text"]).strip()
         if source["id"] not in attested.get(text, set()):
             return None
@@ -296,21 +303,6 @@ def _whole_literal_resolution(old: dict[str, object], note: dict[str, object], o
                                             or (original in current and body != old_body))
 
 
-def _prior_note(prior: list[dict[str, object]], selected: dict[str, object], position: int, primary_id: object,
-                *, aligned: bool) -> dict[str, object] | None:
-    if aligned:
-        if position > len(prior):
-            return None
-        note = prior[position - 1]
-        return note if note.get("source_segment_id") == primary_id else None
-    matching = [item for item in prior if item.get("source_segment_id") == primary_id]
-    if len(matching) == 1:
-        return matching[0]
-    unchanged_fields = [item for item in matching if item.get("title") == selected.get("title")
-                        or item.get("body_md") == selected.get("body_md")]
-    return unchanged_fields[0] if len(unchanged_fields) == 1 else None
-
-
 def _material_resolution(note: dict[str, object], old: dict[str, object], finding: str, quote: str,
                           sources: list[dict[str, object]], page_pairs: tuple[tuple[str, str], ...]) -> bool:
     attested = _bound_segments(note, sources)
@@ -354,7 +346,7 @@ def _supported_reconstruction(note: dict[str, object], primary: dict[str, object
         return False
     title = str(note["title"]).strip()
     excerpt = re.fullmatch(r'(?:"([^"\n]+)"|“([^”\n]+)”|«([^»\n]+)»)', title)
-    if not _standalone_title(title, attested):
+    if not _standalone_title(title, attested) or _title_needs_context(title, primary["id"], attested, sources):
         if excerpt is None:
             return False
         text = next(value.strip() for value in excerpt.groups() if value is not None)
@@ -362,34 +354,39 @@ def _supported_reconstruction(note: dict[str, object], primary: dict[str, object
             return False
     if old is None:
         return True
-    prior_bound = {text for text in _bound_segments(old, sources) if text in str(old["body_md"])}
-    return prior_bound <= set(current)
+    old_body = str(old["body_md"])
+    return all(
+        any(citation["segment_id"] in identifiers and str(citation["quote"]) in text
+            and (str(citation["quote"]) not in old_body or text in current)
+            for text, identifiers in attested.items())
+        for citation in records(old.get("citations"))
+    )
 
 
 def _valid_disposition(decision: dict[str, object], allowed: set[int], issue: str,
                        notes: list[dict[str, object]], primaries: list[dict[str, object]],
-                       prior_notes: list[dict[str, object]], sources: list[dict[str, object]],
-                       *, aligned_prior: bool, page_pairs: tuple[tuple[str, str], ...]) -> bool:
+                       prior_notes: Sequence[dict[str, object] | None], sources: list[dict[str, object]],
+                       *, draft_repair: bool, page_pairs: tuple[tuple[str, str], ...]) -> bool:
     position = decision.get("note")
     if type(position) is not int or not 0 < position <= len(notes) or (allowed and position not in allowed):
         return False
     selected, primary = notes[position - 1], primaries[position - 1]
-    old = _prior_note(prior_notes, selected, position, primary["id"], aligned=aligned_prior)
+    old = prior_notes[position - 1] if position <= len(prior_notes) else None
     quote, reason = str(decision.get("evidence_quote", "")).strip(), str(decision.get("reason", "")).strip()
     if selected.get("source_segment_id") != primary["id"] or "_review_omission" in selected or not quote or not reason:
         return False
+    if old is not None and old.get("source_segment_id") != primary["id"]:
+        return False
     if old is not None and _material_resolution(selected, old, issue, quote, sources, page_pairs):
         return True
-    return not aligned_prior and (old is not None or not prior_notes) and _supported_reconstruction(
+    return draft_repair and (old is not None or not any(prior_notes)) and _supported_reconstruction(
         selected, primary, old, issue, quote, sources, page_pairs)
 
 
 def validate_resolution_proofs(answer: dict[str, object], findings: dict[str, object],
                                notes: list[dict[str, object]], primaries: list[dict[str, object]],
-                               prior_notes: list[dict[str, object]], sources: list[dict[str, object]], *,
-                               aligned_prior: bool = True, page_pairs: tuple[tuple[str, str], ...] = ()) -> None:
-    from backend.domains.llm_wiki.chunking import records
-
+                               prior_notes: Sequence[dict[str, object] | None], sources: list[dict[str, object]], *,
+                               draft_repair: bool = False, page_pairs: tuple[tuple[str, str], ...] = ()) -> None:
     proof = record(answer.get("resolution_proofs"))
     for key, binding in findings.items():
         finding = record(binding)
@@ -401,7 +398,7 @@ def validate_resolution_proofs(answer: dict[str, object], findings: dict[str, ob
         covered = {item["note"] for item in decisions if type(item.get("note")) is int}
         if (not expected or (len(decisions) == len(expected) and covered == expected)) and all(
             _valid_disposition(item, set(positions), issue, notes, primaries, prior_notes, sources,
-                               aligned_prior=aligned_prior, page_pairs=page_pairs) for item in decisions
+                               draft_repair=draft_repair, page_pairs=page_pairs) for item in decisions
         ):
             continue
         raise UnresolvedPriorFindings(
