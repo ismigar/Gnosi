@@ -1,21 +1,16 @@
-import { agent, budget, configuration, createSettingsApiFixture, model, type SettingsApiFixture } from './__fixtures__/settingsController';
-import { AgentsPanel } from './AgentsPanel';
-import { TestApiProvider } from '../../../../tests/TestApiProvider';
-import { MemoryRouter, useLocation } from 'react-router-dom';
-import React, { act, useLayoutEffect } from 'react';
+import { agent, budget, captureSettingsController, configuration, createSettingsApiFixture, model, preloadSettingsPanels, settingsDialog, snapshot, type SettingsApiFixture } from './__fixtures__/settingsController';
+import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useGlobalSettingsController, type SettingsController } from './useGlobalSettingsController';
 import type { GlobalSettingsModalProps } from './types';
 import { resetApiTestStorage } from '../../../../tests/api-request';
 import { hydrateDraft, settingsAgents, settingsIntegrations } from './settingsDocuments';
-import { GlobalSettingsView } from './GlobalSettingsView';
-import { ModelBudget } from './ModelBudget';
 import { readStorage, themeKey, snippetsKey } from './settingsStorage';
 import { queryClient } from '../../../shared/api/query-client';
-import { settingsPanelLoaders } from './settingsPanelLoaders';
 import { BUILTIN_PLUGINS } from '../../../shared/plugins/registry';
 import { dispatchWindowEvent } from '../../../shared/platform/browser-events';
+import { subscribeAppEvent } from '../../../shared/platform/app-events';
+import { Harness } from './__fixtures__/settingsControllerHarness';
 
 const translations = vi.hoisted(() => ({ t: (key: string) => key, i18n: { language: 'en', changeLanguage: vi.fn() } }));
 const automationActions = vi.hoisted(() => ({ save: vi.fn(), remove: vi.fn(), run: vi.fn(), enablePlugin: vi.fn() }));
@@ -49,41 +44,14 @@ vi.mock('../../literature/settings/ResourcesPluginConfig', () => ({
 let api: SettingsApiFixture;
 let root: Root;
 let container: HTMLDivElement;
-let current: SettingsController | undefined;
-function snapshot(): SettingsController {
-  if (!current) throw new Error('Controller not mounted');
-  return current;
-}
-function LocationProbe() { const location = useLocation(); return <output data-testid="location">{location.pathname + location.search}</output>; }
-function Harness(props: GlobalSettingsModalProps & { showView?: boolean; showAgents?: boolean; showBudget?: boolean }) {
-  const controller = useGlobalSettingsController(props);
-  useLayoutEffect(() => { current = controller; });
-  if (props.showAgents) return <AgentsPanel context={controller} />;
-  if (props.showBudget) return <ModelBudget context={controller} />;
-  return props.showView ? <TestApiProvider client={queryClient}>
-    <MemoryRouter><GlobalSettingsView context={controller} /><LocationProbe /></MemoryRouter>
-  </TestApiProvider> : null;
-}
 async function mount(props: Partial<GlobalSettingsModalProps> = {}) {
   await act(async () => { root.render(<Harness isOpen onClose={vi.fn()} {...props} />); await Promise.resolve(); });
 }
 async function advance(milliseconds = 800) {
   await act(async () => { await vi.advanceTimersByTimeAsync(milliseconds); });
 }
-function settingsDialog(): HTMLElement {
-  const dialog = document.body.querySelector<HTMLElement>('[role="dialog"][aria-labelledby="settings-modal-title"]');
-  if (!dialog) throw new Error('Missing settings dialog');
-  return dialog;
-}
 function writes() { return api.requests.filter(request => request.method !== 'GET'); }
-beforeAll(async () => {
-  // Preload the editors before fake timers so a slow transform cannot strand an act scope.
-  const panels = ['accounts', 'reader', 'graph', 'ai', 'plugins'] as const;
-  await Promise.all([
-    ...panels.map(panel => settingsPanelLoaders[panel]()),
-    import('../../literature/settings/ResourcesPluginConfig'),
-  ]);
-}, 30_000);
+beforeAll(preloadSettingsPanels, 30_000);
 beforeEach(() => {
   queryClient.clear();
   vi.useFakeTimers();
@@ -99,7 +67,7 @@ afterEach(() => {
   act(() => { root.unmount(); });
   queryClient.clear();
   container.remove();
-  current = undefined;
+  captureSettingsController(undefined);
   vi.clearAllTimers();
   vi.useRealTimers();
   resetApiTestStorage();
@@ -155,6 +123,28 @@ describe('settings controller persistence contracts', () => {
     expect(snapshot().addAccountEmail).toBe('user+calendar@example.test');
     expect(snapshot().addAccountType).toBe('calendar');
     expect(snapshot().draft).toEqual(draftBefore);
+  });
+
+  it('opens the requested profile editor after the settings hydrate', async () => {
+    const researchProfile = { ...agent, id: 'research-assistant', name: 'Research assistant' };
+    const close = vi.fn();
+    api.configResponse = () => Promise.resolve(Response.json({
+      ...configuration, ai: { ...configuration.ai, agents: [agent, researchProfile] },
+    }));
+    await act(async () => {
+      root.render(<Harness isOpen onClose={close} initialTab="ai" initialAgentId={researchProfile.id} showView />);
+      await Promise.resolve();
+    });
+    await advance();
+
+    expect(snapshot().aiSection).toBe('agents');
+    expect(snapshot().editingAgent?.id).toBe(researchProfile.id);
+    expect(settingsDialog().querySelector('[aria-expanded="true"][aria-label="settings.ai.assistant.configure_profile"]')).not.toBeNull();
+    expect(settingsDialog().querySelector('[data-settings-item-id="agent:fixture-agent"]')).toBeNull();
+    const back = [...settingsDialog().querySelectorAll('button')].find(button => button.textContent === 'common.back');
+    await act(async () => { back?.click(); await Promise.resolve(); });
+    expect(close).toHaveBeenCalledOnce();
+    expect(writes()).toHaveLength(0);
   });
 
   it('shows one list with a principal choice on each profile', async () => {
@@ -369,7 +359,14 @@ describe('settings controller persistence contracts', () => {
     await mount({ onClose: close });
     await advance();
     act(() => { snapshot().setDraft(previous => ({ ...previous, settings: { ...previous.settings, workspace_name: 'Before close' } })); });
-    await act(async () => { await snapshot().handleClose(); });
+    const configChanged = vi.fn();
+    const unsubscribe = subscribeAppEvent('gnosi:config-changed', configChanged);
+    try {
+      await act(async () => { await snapshot().handleClose(); });
+      expect(configChanged).toHaveBeenCalledOnce();
+    } finally {
+      unsubscribe();
+    }
     await advance(1600);
     expect(close).toHaveBeenCalledOnce();
     expect(writes()).toHaveLength(3);

@@ -14,6 +14,7 @@ type Input = SettingsState & ReturnType<typeof useSettingsLoaders> & ReturnType<
 
 export function useSettingsLifecycle(state: Input) {
   const loadedSections = useRef(new Set<string>());
+  const { initialAgentId } = state;
   const hydratedOpen = useRef(false);
   const { loaded: pluginsLoaded, isEnabled } = usePlugins();
   const { activeTab, checkGoogleAuth, configLoadedRef, hydrationGenerationRef, identityLoadedRef, initialPluginId, initialTab, integrationsLoadedRef, isOpen, lastSavedDataRef, loadAiRegistry, loadConfig, loadIdentity, loadIntegrations, loadNewsletterAccount, loadNewsletterSources, loadSocialSettings, loadTablesAndDatabases, setAccountEditorTarget, setActiveTab, setAddAccountType, setAiSection, setAgentEditorTarget, setEditingAccountId, setEditingAgent, setEditingSnippetId, setEditingTableColor, setIsAddingTable, setIsAdvancedOpen, setReaderSection, setSnippetEditorTarget, setTableColorEditorTarget } = state;
@@ -25,13 +26,14 @@ export function useSettingsLifecycle(state: Input) {
     const pluginTab = requestedPluginTab();
     const requestedTab = pluginTab ?? (initialTab === 'newsletters' ? 'reader' : (initialTab ?? 'general'));
     setActiveTab(['automations', 'voice'].includes(requestedTab) ? 'ai' : requestedTab);
+    if (requestedTab === 'ai' && initialAgentId) setAiSection('agents');
     if (requestedTab === 'automations') setAiSection('automations');
     if (requestedTab === 'voice') setAiSection('voice');
     if (initialTab === 'newsletters') setReaderSection('subscriptions');
     if (['api', 'plugins'].includes(requestedTab) || pluginForSettingsTab(requestedTab) || initialPluginId) {
       setIsAdvancedOpen(true);
     }
-  }, [initialPluginId, initialTab, isOpen, pluginsLoaded, setActiveTab, setAiSection, setIsAdvancedOpen, setReaderSection]);
+  }, [initialAgentId, initialPluginId, initialTab, isOpen, pluginsLoaded, setActiveTab, setAiSection, setIsAdvancedOpen, setReaderSection]);
 
   useEffect(() => {
     setEditingAgent(null);

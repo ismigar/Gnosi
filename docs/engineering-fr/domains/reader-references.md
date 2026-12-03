@@ -108,6 +108,8 @@ conservent leur ordre de cascade dans la fonctionnalité. Les adaptateurs de
 requêtes partagés, l'intégration Zotero, la configuration des fournisseurs et
 le rendu des citations ne sont pas dupliqués dans ces domaines.
 
+L’en-tête de la recherche bibliographique place le bouton du profil à côté de Recherche et Révisions. Le bouton ouvre l’éditeur de l’assistant affecté à la recherche bibliographique dans la fenêtre de configuration. À la fermeture de cette fenêtre, le focus revient au bouton et la recherche est conservée. Le bouton se met à jour lorsque la configuration est enregistrée.
+
 Les routes, le stockage, l'analyse et les sources du Reader résident désormais
 dans `backend/domains/reader/`; les dépôts, la recherche, la synchronisation et
 le stockage bibliographique dans `backend/domains/literature/`. Les anciens

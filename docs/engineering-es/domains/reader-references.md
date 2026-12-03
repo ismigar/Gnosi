@@ -108,6 +108,8 @@ Los estilos de Literatura conservan su orden de cascada dentro de la feature.
 Los adaptadores compartidos de peticiones, la integración Zotero, la configuración
 de proveedores y el renderizado de citas no se duplican en estos dominios.
 
+La cabecera de la búsqueda bibliográfica sitúa el botón del perfil junto a Buscar y Revisiones. El botón abre el editor del asistente asignado a la operación de búsqueda bibliográfica en el cuadro de configuración. Al cerrar el cuadro, el foco regresa al botón y se conserva la búsqueda. El botón se actualiza al guardar la configuración.
+
 Las rutas, el almacenamiento, el análisis y las fuentes del Reader viven ahora
 en `backend/domains/reader/`; los repositorios, la búsqueda, la sincronización y
 el almacenamiento bibliográfico, en `backend/domains/literature/`. Los módulos

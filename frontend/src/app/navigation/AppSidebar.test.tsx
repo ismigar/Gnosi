@@ -59,7 +59,11 @@ vi.mock('../../features/vault-management/VaultMenu', () => ({
 }));
 
 vi.mock('../../features/settings/GlobalSettingsModal', () => ({
-    GlobalSettingsModal: () => <div data-testid="settings-modal" />,
+    GlobalSettingsModal: ({ initialTab, initialAgentId, onClose }: {
+        initialTab: string; initialAgentId: string | null; onClose: () => void;
+    }) => <div data-testid="settings-modal" data-tab={initialTab} data-agent={initialAgentId}>
+        <button type="button" onClick={onClose}>Close fixture</button>
+    </div>,
 }));
 
 interface MountedRoot {
@@ -160,6 +164,29 @@ describe('AppSidebar documentation access', () => {
         });
 
         expect(container.querySelector('[data-testid="settings-modal"]')).not.toBeNull();
+    });
+
+    it('forwards a profile settings request without navigating away', async () => {
+        function Location() { return <output>{useLocation().pathname}</output>; }
+        const container = document.createElement('div');
+        document.body.append(container);
+        const root = createRoot(container);
+        mountedRoots.push({ root, container });
+        await act(async () => {
+            root.render(<MemoryRouter initialEntries={['/@principal/literature']}><AppSidebar /><Location /></MemoryRouter>);
+            await Promise.resolve();
+        });
+        await act(async () => {
+            emitAppEvent('open-settings', { tab: 'ai', agentId: 'research-assistant' });
+            await Promise.resolve();
+        });
+
+        expect(container.querySelector('[data-testid="settings-modal"][data-tab="ai"][data-agent="research-assistant"]')).not.toBeNull();
+        expect(container.querySelector('output')?.textContent).toBe('/@principal/literature');
+
+        act(() => { container.querySelector<HTMLButtonElement>('[data-testid="settings-modal"] button')?.click(); });
+        await act(async () => { emitAppEvent('gnosi:open-settings'); await Promise.resolve(); });
+        expect(container.querySelector('[data-testid="settings-modal"][data-tab="general"]:not([data-agent])')).not.toBeNull();
     });
 
     it('keeps optional navigation hidden until its plugin is enabled', async () => {
