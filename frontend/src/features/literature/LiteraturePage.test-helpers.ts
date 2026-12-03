@@ -1,3 +1,4 @@
+import { act } from 'react';
 import type {
     LiteratureImportResult,
     LiteratureReview,
@@ -164,4 +165,21 @@ export class FakeEventStream {
             listener.handleEvent(event);
         }
     }
+}
+
+export async function typeInto(
+    input: HTMLInputElement | HTMLTextAreaElement,
+    value: string,
+): Promise<void> {
+    const prototype = input instanceof HTMLTextAreaElement
+        ? HTMLTextAreaElement.prototype
+        : HTMLInputElement.prototype;
+    const descriptor = Object.getOwnPropertyDescriptor(prototype, 'value');
+    if (!descriptor?.set) throw new Error('Native control value setter is missing.');
+    const setValue = descriptor.set.bind(input);
+    await act(async () => {
+        setValue(value);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        await Promise.resolve();
+    });
 }

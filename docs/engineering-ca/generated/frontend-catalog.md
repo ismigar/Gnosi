@@ -52,7 +52,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | Grup | Fitxers | Línies | Referències literals a l’API |
 | --- | ---: | ---: | ---: |
 | `app` | 22 | 2483 | 0 |
-| `features` | 1348 | 141898 | 56 |
+| `features` | 1349 | 141961 | 56 |
 | `generated` | 3 | 60341 | 624 |
 | `shared` | 365 | 38280 | 534 |
 
@@ -360,7 +360,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/home-canvas/knowledge/graphModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/home-canvas/knowledge/graphModel.ts) | 33 | `graphNeighbors`, `latestDatedNote` | — |
 | [`frontend/src/features/home-canvas/knowledge/knowledgeQueries.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/home-canvas/knowledge/knowledgeQueries.ts) | 50 | `readDashboard`, `useKnowledgeCatalog`, `useKnowledgeQuery` | — |
 | [`frontend/src/features/home-canvas/model.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/home-canvas/model.ts) | 45 | `DEFAULT_BLOCKS`, `HOME_BLOCKS`, `canAddBlock`, `displayedBlocks`, `makeBlock`, `moveBlock` | — |
-| [`frontend/src/features/literature/LiteraturePage.test-helpers.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/LiteraturePage.test-helpers.ts) | 167 | `FakeEventStream`, `buttonContaining`, `configurationFixture`, `createdReview`, `emptyImport`, `labelContaining`, `requiredForm`, `requiredInput`, `requiredItem`, `requiredTextarea`, `search`, `source`, `work` | — |
+| [`frontend/src/features/literature/LiteraturePage.test-helpers.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/LiteraturePage.test-helpers.ts) | 185 | `FakeEventStream`, `buttonContaining`, `configurationFixture`, `createdReview`, `emptyImport`, `labelContaining`, `requiredForm`, `requiredInput`, `requiredItem`, `requiredTextarea`, `search`, `source`, `typeInto`, `work` | — |
 | [`frontend/src/features/literature/LiteraturePage.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/LiteraturePage.tsx) | 90 | `LiteraturePage`, `function` | — |
 | [`frontend/src/features/literature/index.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/index.ts) | 6 | `LiteraturePage` | — |
 | [`frontend/src/features/literature/isbnLookupError.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/isbnLookupError.ts) | 12 | `localizeIsbnLookupError` | — |
@@ -697,6 +697,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/settings/global-settings/TranslationPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/global-settings/TranslationPanel.tsx) | 15 | `TranslationPanel` | — |
 | [`frontend/src/features/settings/global-settings/WorkspacePanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/global-settings/WorkspacePanel.tsx) | 27 | `WorkspacePanel` | — |
 | [`frontend/src/features/settings/global-settings/__fixtures__/settingsController.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/global-settings/__fixtures__/settingsController.ts) | 63 | `agent`, `budget`, `configuration`, `createSettingsApiFixture`, `model` | `/api/ai/catalog`, `/api/ai/model-comparison`, `/api/ai/model-reliability`, `/api/ai/models`, `/api/ai/usage`, `/api/auth/google/status`, `/api/config/editor`, `/api/credentials/deepl_api_key`, `/api/env`, `/api/graph`, `/api/identity`, `/api/integrations`, `/api/reader/newsletter-account`, `/api/reader/sources`, `/api/social/networks`, `/api/social/streams`, `/api/vault/databases`, `/api/vault/tables` |
+| [`frontend/src/features/settings/global-settings/__fixtures__/settingsControllerHarness.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/global-settings/__fixtures__/settingsControllerHarness.tsx) | 45 | `Harness`, `preloadSettingsPanels`, `resetSettingsHarness`, `settingsDialog`, `snapshot` | — |
 | [`frontend/src/features/settings/global-settings/accountProviders.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/global-settings/accountProviders.ts) | 24 | `accountProviderForEmail`, `isCompleteAccountEmail` | — |
 | [`frontend/src/features/settings/global-settings/agentModelStrategy.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/global-settings/agentModelStrategy.ts) | 50 | `MAX_ALTERNATIVES`, `compatibleAlternatives`, `isLocalModelProvider`, `modelRouteKey`, `readModelStrategy`, `reconcileModelStrategy` | — |
 | [`frontend/src/features/settings/global-settings/agentProviderRoute.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/global-settings/agentProviderRoute.ts) | 4 | `validProviderRoute` | — |
