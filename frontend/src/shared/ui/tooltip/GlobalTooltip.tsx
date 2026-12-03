@@ -9,17 +9,21 @@ interface ActiveTooltip {
 
 interface TooltipPosition {
     readonly left: number;
-    readonly placement: 'bottom' | 'top';
+    readonly placement: 'bottom' | 'top' | 'left' | 'right';
     readonly top: number;
 }
 
+type TooltipInput = 'pointer' | 'focus';
+
 const TOOLTIP_ID = 'gnosi-global-tooltip';
 const TOOLTIP_ATTRIBUTE = 'data-gnosi-tooltip';
+const SHORTCUT_ATTRIBUTE = 'data-gnosi-tooltip-shortcut';
 const TITLE_SOURCE_ATTRIBUTE = 'data-gnosi-tooltip-source';
 const ARIA_LABEL_SOURCE_ATTRIBUTE = 'data-gnosi-tooltip-aria-label-source';
 const ARIA_LABEL_VALUE_ATTRIBUTE = 'data-gnosi-tooltip-aria-label-value';
 const TOOLTIP_SELECTOR = `[${TOOLTIP_ATTRIBUTE}]`;
-const RICH_TOOLTIP_SELECTOR = '.app-sidebar__tooltip, .row-action-tooltip, [role="tooltip"]';
+const INLINE_END_SELECTOR = '[data-gnosi-tooltip-placement="inline-end"]';
+const RICH_TOOLTIP_SELECTOR = '.row-action-tooltip, [role="tooltip"]';
 const RICH_TOOLTIP_OWNER_SELECTOR = '.graph-legend-control, .vault-page-compact-header__preview-anchor';
 const VIEWPORT_PADDING = 8;
 const TRIGGER_GAP = 8;
@@ -50,6 +54,7 @@ function hasRichTooltip(trigger: Element): boolean {
     ].filter(Boolean);
 
     return controlledIds.some((id) => {
+        if (id === TOOLTIP_ID) return false;
         const controlled = document.getElementById(id);
         return controlled?.getAttribute('role') === 'tooltip';
     });
@@ -104,17 +109,30 @@ function preserveTitleAsAccessibleName(element: Element, title: string): void {
  */
 export function GlobalTooltip() {
     const tooltipRef = useRef<HTMLDivElement | null>(null);
-    const hoveredTriggerRef = useRef<Element | null>(null);
-    const focusedTriggerRef = useRef<Element | null>(null);
-    const activeTriggerRef = useRef<Element | null>(null);
     const [activeTooltip, setActiveTooltip] = useState<ActiveTooltip | null>(null);
     const [position, setPosition] = useState<TooltipPosition | null>(null);
 
     useEffect(() => {
-        activeTriggerRef.current = activeTooltip?.trigger || null;
-    }, [activeTooltip]);
+        let activeTrigger: Element | null = null;
+        let activeInput: TooltipInput = 'pointer';
+        let escapeKeyDown: KeyboardEvent | null = null;
+        let pointerX: number | null = null;
+        let pointerY: number | null = null;
 
-    useEffect(() => {
+        const syncActiveTooltip = (): void => {
+            const content = activeTrigger?.getAttribute(TOOLTIP_ATTRIBUTE);
+            setActiveTooltip(activeTrigger && content && !hasRichTooltip(activeTrigger)
+                ? { trigger: activeTrigger, content }
+                : null);
+        };
+
+        const activateTrigger = (trigger: Element | null, input: TooltipInput): void => {
+            if (trigger === activeTrigger && input === activeInput) return;
+            activeTrigger = trigger;
+            activeInput = input;
+            syncActiveTooltip();
+        };
+
         const adoptTitle = (element: Node) => {
             if (!(element instanceof Element) || !element.hasAttribute('title')) return;
 
@@ -129,11 +147,7 @@ export function GlobalTooltip() {
             }
             element.removeAttribute('title');
 
-            if (activeTriggerRef.current === element) {
-                setActiveTooltip(title.trim() && !hasRichTooltip(element)
-                    ? { trigger: element, content: title }
-                    : null);
-            }
+            if (activeTrigger === element) syncActiveTooltip();
         };
 
         const adoptTitlesWithin = (root: Node) => {
@@ -160,69 +174,81 @@ export function GlobalTooltip() {
             attributeFilter: ['title'],
         });
 
-        const syncActiveTooltip = (): void => {
-            const trigger = focusedTriggerRef.current || hoveredTriggerRef.current;
-            const content = trigger?.getAttribute(TOOLTIP_ATTRIBUTE);
-            if (!trigger || !content || hasRichTooltip(trigger)) {
-                setActiveTooltip(null);
-                return;
-            }
-            setActiveTooltip({ trigger, content });
+        const handleMouseOver = (event: MouseEvent): void => {
+            // Scrolling can generate browser mouseovers while the pointer stays still.
+            if (activeInput === 'focus' && event.isTrusted) return;
+            activateTrigger(findTooltipTrigger(event.target), 'pointer');
         };
 
-        const handleMouseOver = (event: MouseEvent): void => {
-            const trigger = findTooltipTrigger(event.target);
-            if (!trigger || trigger === hoveredTriggerRef.current) return;
-            hoveredTriggerRef.current = trigger;
-            syncActiveTooltip();
+        const handleMouseMove = (event: MouseEvent): void => {
+            if (event.clientX === pointerX && event.clientY === pointerY) return;
+            pointerX = event.clientX;
+            pointerY = event.clientY;
+            if (activeInput === 'focus') activateTrigger(findTooltipTrigger(event.target), 'pointer');
         };
 
         const handleMouseOut = (event: MouseEvent): void => {
-            const trigger = hoveredTriggerRef.current;
-            if (!trigger || (event.relatedTarget instanceof Node && trigger.contains(event.relatedTarget))) return;
-            hoveredTriggerRef.current = null;
-            syncActiveTooltip();
+            if (activeInput !== 'pointer' || !activeTrigger
+                || (event.relatedTarget instanceof Node && activeTrigger.contains(event.relatedTarget))) return;
+            activateTrigger(null, 'pointer');
         };
 
         const handleFocusIn = (event: FocusEvent): void => {
-            focusedTriggerRef.current = findTooltipTrigger(event.target);
-            syncActiveTooltip();
+            // Menus can restore focus while the same Escape event is still being dispatched.
+            if (escapeKeyDown && escapeKeyDown.eventPhase !== Event.NONE) return;
+            escapeKeyDown = null;
+            activateTrigger(findTooltipTrigger(event.target), 'focus');
         };
 
         const handleFocusOut = (event: FocusEvent): void => {
-            const trigger = focusedTriggerRef.current;
-            if (!trigger || (event.relatedTarget instanceof Node && trigger.contains(event.relatedTarget))) return;
-            focusedTriggerRef.current = null;
-            syncActiveTooltip();
+            if (activeInput !== 'focus' || !activeTrigger
+                || (event.relatedTarget instanceof Node && activeTrigger.contains(event.relatedTarget))) return;
+            activateTrigger(null, 'focus');
         };
 
         const dismissTooltip = (): void => {
-            hoveredTriggerRef.current = null;
-            focusedTriggerRef.current = null;
-            setActiveTooltip(null);
+            activateTrigger(null, 'pointer');
         };
 
         const handleKeyDown = (event: KeyboardEvent): void => {
-            if (event.key === 'Escape') dismissTooltip();
+            if (event.key !== 'Escape') return;
+            escapeKeyDown = event;
+            dismissTooltip();
+        };
+
+        const handleScroll = (event: Event): void => {
+            const scroller = event.target;
+            if (activeInput === 'focus' && activeTrigger && scroller instanceof Element
+                && scroller.contains(activeTrigger) && activeTrigger.closest(INLINE_END_SELECTOR)?.contains(scroller)) {
+                // Tabbing to an offscreen sidebar item scrolls the rail after focusin.
+                const triggerBounds = activeTrigger.getBoundingClientRect();
+                const scrollBounds = scroller.getBoundingClientRect();
+                if (triggerBounds.bottom > scrollBounds.top && triggerBounds.top < scrollBounds.bottom) {
+                    syncActiveTooltip();
+                    return;
+                }
+            }
+            dismissTooltip();
         };
 
         const unsubscribeEvents = [
             subscribeDocumentEvent('mouseover', handleMouseOver),
+            subscribeDocumentEvent('mousemove', handleMouseMove, true),
             subscribeDocumentEvent('mouseout', handleMouseOut),
             subscribeDocumentEvent('focusin', handleFocusIn),
             subscribeDocumentEvent('focusout', handleFocusOut),
-            subscribeDocumentEvent('keydown', handleKeyDown),
+            subscribeWindowEvent('keydown', handleKeyDown, true),
             subscribeDocumentEvent('pointerdown', dismissTooltip, true),
             subscribeDocumentEvent('click', dismissTooltip, true),
             subscribeDocumentEvent('contextmenu', dismissTooltip, true),
-            subscribeWindowEvent('scroll', dismissTooltip, true),
+            subscribeWindowEvent('scroll', handleScroll, true),
             subscribeWindowEvent('resize', dismissTooltip),
         ];
 
         return () => {
             observer.disconnect();
             unsubscribeEvents.forEach((unsubscribe) => { unsubscribe(); });
-            removeTooltipDescription(activeTriggerRef.current);
+            removeTooltipDescription(activeTrigger);
 
             document.querySelectorAll(`[${TITLE_SOURCE_ATTRIBUTE}="title"]`).forEach((element) => {
                 if (!element.hasAttribute('title')) {
@@ -267,20 +293,38 @@ export function GlobalTooltip() {
         const availableBelow = window.innerHeight - triggerRect.bottom;
         const placeAbove = availableBelow < tooltipRect.height + TRIGGER_GAP + VIEWPORT_PADDING
             && triggerRect.top > availableBelow;
-        const top = placeAbove
+        let top = placeAbove
             ? triggerRect.top - tooltipRect.height - TRIGGER_GAP
             : triggerRect.bottom + TRIGGER_GAP;
-        const centeredLeft = triggerRect.left + (triggerRect.width - tooltipRect.width) / 2;
+        let left = triggerRect.left + (triggerRect.width - tooltipRect.width) / 2;
+        let placement: TooltipPosition['placement'] = placeAbove ? 'top' : 'bottom';
         const maxLeft = Math.max(VIEWPORT_PADDING, window.innerWidth - tooltipRect.width - VIEWPORT_PADDING);
 
+        const boundary = trigger.closest(INLINE_END_SELECTOR);
+        if (boundary) {
+            const bounds = boundary.getBoundingClientRect();
+            const rightOfBoundary = bounds.right + TRIGGER_GAP;
+            const leftOfBoundary = bounds.left - tooltipRect.width - TRIGGER_GAP;
+            const fitsRight = rightOfBoundary <= maxLeft;
+            const fitsLeft = leftOfBoundary >= VIEWPORT_PADDING;
+            if (fitsRight || fitsLeft) {
+                const rtl = getComputedStyle(trigger).direction === 'rtl';
+                const placeRight = fitsRight && (!rtl || !fitsLeft);
+                left = placeRight ? rightOfBoundary : leftOfBoundary;
+                top = triggerRect.top + (triggerRect.height - tooltipRect.height) / 2;
+                placement = placeRight ? 'right' : 'left';
+            }
+        }
+
         setPosition({
-            left: Math.min(Math.max(centeredLeft, VIEWPORT_PADDING), maxLeft),
+            left: Math.min(Math.max(left, VIEWPORT_PADDING), maxLeft),
             top: Math.max(VIEWPORT_PADDING, Math.min(top, window.innerHeight - tooltipRect.height - VIEWPORT_PADDING)),
-            placement: placeAbove ? 'top' : 'bottom',
+            placement,
         });
     }, [activeTooltip]);
 
     if (!activeTooltip || typeof document === 'undefined') return null;
+    const shortcut = activeTooltip.trigger.getAttribute(SHORTCUT_ATTRIBUTE);
 
     return createPortal(
         <div
@@ -292,6 +336,7 @@ export function GlobalTooltip() {
             style={position ? { left: position.left, top: position.top } : undefined}
         >
             {activeTooltip.content}
+            {shortcut && <> <kbd>{shortcut}</kbd></>}
         </div>,
         document.body,
     );

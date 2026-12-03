@@ -74,7 +74,6 @@ export function HelpMenu({ onSelect }: { readonly onSelect: () => void }) {
             aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined}
             onClick={() => { initialFocus.current = 'first'; setOpen((value) => !value); }}>
             <CircleHelp size={16} strokeWidth={1.5} />
-            <span className="app-sidebar__tooltip">{t('help.menu', 'Help')}</span>
         </button>
         {open && <div ref={menu} id={id} role="menu" aria-label={t('help.menu', 'Help')} className="app-help__menu">
             {items.map(({ label, url }) => <a key={label} role="menuitem" href={url}
