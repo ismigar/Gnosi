@@ -1,0 +1,157 @@
+"""Regression tests for running-margin continuations, front-matter skipping, and visual PDF pages."""
+from __future__ import annotations
+
+from hashlib import file_digest, sha256
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+from backend.domains.llm_wiki.front_matter import build_omitted_chunk_plan, classify_non_substantive_chunks
+from backend.domains.llm_wiki.pdf_page_context import page_edges, pdf_margin_layout
+from backend.domains.llm_wiki.pdf_visual_pages import (
+    VISUAL_PAGE_INSTRUCTION,
+    detect_visual_pdf_pages,
+    issue_requests_visual_check,
+    render_visual_pages,
+)
+from backend.domains.llm_wiki.reading_quality import adjacent_originals
+from backend.domains.llm_wiki.semantic_quote_contracts import segment_source_key
+from backend.services.reading_correction_facsimile import bind_image
+
+
+def _pdf_chunk(chunk_id: str, page: int, paragraphs: list[str], *, origin_id: str = "orig-1") -> dict[str, object]:
+    return {
+        "id": chunk_id,
+        "origin_id": origin_id,
+        "origin_label": "book.pdf",
+        "kind": "pdf",
+        "segments": [
+            {
+                "id": f"seg-p{page}-{idx}",
+                "order": page * 100 + idx,
+                "text": text,
+                "locator": {"page": page, "paragraph": idx},
+            }
+            for idx, text in enumerate(paragraphs, start=1)
+        ],
+    }
+
+
+def test_pdf_margin_layout_falls_back_to_literal_recurring_edge_when_pypdf_differs() -> None:
+    extracted_header = "BOOK TITLE: METHOD IN FOUR TO RECOVER CONTROL (SELF-HELP..."
+    chunks = [
+        _pdf_chunk("c1", 124, [extracted_header, "Body paragraph ending mid-question?"]),
+        _pdf_chunk("c2", 125, [extracted_header, "continuation on next page."]),
+        _pdf_chunk("c3", 126, [extracted_header, "Another body paragraph."]),
+    ]
+    # pypdf saw an extra word ("STEPS") in the physical header band compared to the segment extractor.
+    pypdf_header = "BOOK TITLE: METHOD IN FOUR STEPS TO RECOVER CONTROL (SELF-HELP..."
+    origins: list[dict[str, object]] = [
+        {
+            "origin_id": "orig-1",
+            "kind": "pdf",
+            "_pdf_printed_margins": {
+                124: (pypdf_header, ""),
+                125: (pypdf_header, ""),
+                126: (pypdf_header, ""),
+            },
+        }
+    ]
+    margins, slices = pdf_margin_layout(chunks, origins)
+    assert slices == {}
+    p125_header = {**chunks[1]["segments"][0], "origin_label": "book.pdf"}  # type: ignore[index]
+    assert segment_source_key(p125_header) in margins
+
+    edges = page_edges(chunks, margins=margins, body_slices=slices)
+    assert "seg-p124-2" in edges
+    assert any(after["id"] == "seg-p125-2" for _, after in edges["seg-p124-2"])
+
+    neighbours = adjacent_originals(chunks, radius=1, skip=margins)
+    neighbour_ids = [s["id"] for s in neighbours["seg-p124-2"]]
+    assert "seg-p125-2" in neighbour_ids
+    assert "seg-p125-1" not in neighbour_ids
+
+
+def test_front_matter_skips_cover_toc_copyright_dedication_but_keeps_substantive_intro() -> None:
+    chunks = [
+        _pdf_chunk("c1", 1, ["Author Name", "BOOK TITLE", "Subtitle of the work"]),
+        _pdf_chunk("c2", 2, ["Índice", "Portada", "Dedicatoria", "Introducción", "Capítulo 1"]),
+        _pdf_chunk("c3", 3, ["© 2026 Editorial Example. ISBN 978-84-0000-000-0. Todos los derechos reservados."]),
+        _pdf_chunk("c4", 4, ["Dedico este libro a mi familia y a quienes buscan serenidad."]),
+        _pdf_chunk(
+            "c5",
+            5,
+            [
+                "INTRODUCCIÓN",
+                "La ansiedad no es un defecto de carácter, sino un sistema de alarma biológico que se activa ante amenazas percibidas. En este libro analizaremos cómo funciona ese mecanismo y qué prácticas concretas permiten regularlo.",
+            ],
+        ),
+        _pdf_chunk("c6", 6, ["Capítulo 1. Comprender el miedo desde la neurobiología y la conducta cotidiana."]),
+        _pdf_chunk("c7", 7, ["El sistema nervioso autónomo responde automáticamente antes de que intervenga el razonamiento."]),
+        _pdf_chunk("c8", 8, ["Agradecimientos", "Gracias a mis pacientes, colegas y editores por su apoyo constante."]),
+    ]
+    skipped = classify_non_substantive_chunks(chunks)
+    assert set(skipped) == {"c1", "c2", "c3", "c4", "c8"}
+    assert "c5" not in skipped
+    assert "c6" not in skipped
+    assert "c7" not in skipped
+
+    plan = build_omitted_chunk_plan(chunks[0], skipped["c1"])
+    assert plan["notes"] == []
+    assert len(plan["coverage"]) == 3  # type: ignore[arg-type]
+
+
+def test_visual_pdf_page_detection_and_rendering_for_tables_and_images(tmp_path: Path) -> None:
+    from PIL import Image, ImageDraw
+    import pypdfium2 as pdfium  # type: ignore[import-untyped]
+    from pypdf import PdfWriter
+
+    # Build a synthetic 2-page PDF: page 1 plain text, page 2 with an embedded content image.
+    img_path = tmp_path / "chart.png"
+    chart = Image.new("RGB", (320, 200), (240, 245, 255))
+    draw = ImageDraw.Draw(chart)
+    draw.rectangle([(20, 40), (100, 180)], fill=(59, 130, 246))
+    draw.rectangle([(130, 20), (210, 180)], fill=(16, 185, 129))
+    chart.save(img_path, format="PNG")
+
+    page1_pdf = tmp_path / "p1.pdf"
+    page2_pdf = tmp_path / "p2.pdf"
+    Image.new("RGB", (600, 800), (255, 255, 255)).save(page1_pdf, format="PDF")
+    chart.save(page2_pdf, format="PDF")
+
+    combined = tmp_path / "sample.pdf"
+    writer = PdfWriter()
+    writer.add_blank_page(width=612, height=792)
+    writer.append(str(page2_pdf))
+    with combined.open("wb") as handle:
+        writer.write(handle)
+
+    with combined.open("rb") as handle:
+        digest = file_digest(handle, "sha256").hexdigest()
+
+    detected = detect_visual_pdf_pages(combined, digest)
+    assert 1 not in detected
+    assert 2 in detected and "image" in detected[2]
+
+    rendered = render_visual_pages(combined, digest, [2], reasons=detected)
+    assert rendered is not None
+    png, manifest = rendered
+    assert manifest["pages"] == [2]
+    assert manifest["png_sha256"] == sha256(png).hexdigest()
+    assert len(png) > 100
+    assert "visual_pages" in VISUAL_PAGE_INSTRUCTION
+
+    # Verify bind_image accepts visual_pages for interpret and source-repair phases.
+    op: Any = SimpleNamespace(data={})
+    bind_image(op, {"phase": "source-repair", "visual_pages": manifest}, png)
+    assert op.data["reading_crop_sha256"] == manifest["png_sha256"]
+
+    # Verify pypdfium2 can open the PDF cleanly (smoke check).
+    with pdfium.PdfDocument(str(combined)) as doc:
+        assert len(doc) == 2
+
+
+def test_issue_requests_visual_check_matches_layout_and_figure_terms() -> None:
+    assert issue_requests_visual_check("Para confirmarlo hace falta la página 50 maquetada en dos columnas.")
+    assert issue_requests_visual_check("El gráfico y la tabla comparativa no quedan claros en el texto.")
+    assert not issue_requests_visual_check("The author defers this explanation to week four.")

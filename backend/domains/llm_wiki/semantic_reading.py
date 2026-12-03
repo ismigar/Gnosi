@@ -12,7 +12,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from backend.domains.llm_wiki.audit_findings import ReportedAuditIssues, issue_texts
-from backend.domains.llm_wiki.chunking import encoded, records
+from backend.domains.llm_wiki.chunking import encoded, record, records
 from backend.domains.llm_wiki.contextual_reading import ContextualReader, fingerprint
 from backend.domains.llm_wiki.reading_batch_recovery import PendingPassagesRemaining, batch_limit, reduce_batch, resume_incomplete_review
 from backend.domains.llm_wiki.reading_concurrency import (
@@ -217,6 +217,8 @@ class SemanticReader:
     @staticmethod
     def ask_interpretation(reader: ContextualReader, key: str, prepared: dict[str, Any],
                            selected: list[dict[str, object]]) -> dict[str, object]:
+        from backend.services.reading_correction_facsimile import with_visual_pages
+
         schema, evidence, paired = prepared["schema"], prepared["evidence"], prepared["paired"]
         draft_schema = deepcopy(schema)
         draft_schema["properties"]["passages"]["items"] = {}
@@ -227,8 +229,32 @@ class SemanticReader:
                 validate_schema(answer, draft_schema)
             else:
                 bind_interpretation(answer, selected, evidence, reader.dimensions)
-        return reader.ask(key, "interpret", {"reading_engine": "semantic", **prepared["payload"],
-                          "output_schema": schema}, validate, schema, quote_evidence=evidence)
+        request_payload: dict[str, object] = {"reading_engine": "semantic", **prepared["payload"], "output_schema": schema}
+        executor: Any = None
+        reader_runtime = getattr(getattr(reader.dependencies, "generate_structured", None), "__self__", None)
+        if reader_runtime is not None and hasattr(reader_runtime, "correction_crop") and hasattr(reader_runtime, "generate_structured"):
+            pdf_origins = {
+                str(c.get("origin_id") or "")
+                for c in selected
+                if str(c.get("kind", "")).lower() == "pdf" and c.get("origin_id")
+            }
+            if len(pdf_origins) == 1:
+                origin_id = next(iter(pdf_origins))
+                visual_map = reader.pdf_visual_pages.get(origin_id, {})
+                if visual_map:
+                    batch_pages = list(dict.fromkeys(
+                        page for c in selected for s in records(c.get("segments"))
+                        if isinstance(page := record(s.get("locator")).get("page"), int) and page in visual_map
+                    ))
+                    if batch_pages:
+                        bound_runtime, bound_payload = with_visual_pages(
+                            reader_runtime, reader, origin_id, batch_pages, dict(request_payload),
+                            phase="interpret", reasons=visual_map,
+                        )
+                        if bound_runtime is not reader_runtime:
+                            executor = bound_runtime
+                            request_payload = bound_payload
+        return reader.ask(key, "interpret", request_payload, validate, schema, executor=executor, quote_evidence=evidence)
 
     def accept_interpretation(self, key: str, prepared: dict[str, Any], selected: list[dict[str, object]],
                               answer: dict[str, object]) -> dict[str, Any]:
@@ -274,11 +300,14 @@ class SemanticReader:
         reviewer = getattr(self.deps, "reviewer", None)
         if reviewer is None:
             raise RuntimeError("A pending reading draft requires its independent reviewer")
-        neighbours = adjacent_originals(self.reader.chunks, key=passage_key)
+        neighbours = adjacent_originals(self.reader.chunks, key=passage_key, skip=self.reader.pdf_running_margins)
         wider_context = {(key, issue["source"]) for key, draft in drafts.items() for issue in draft["issues"].values()
                          if (issue.get("rejected_proposal") or {}).get("repair_context") or (
                              len(draft.get("review_jobs", [])) >= 2 and issue.get("prior_findings"))}
-        surrounding = adjacent_originals(self.reader.chunks, key=passage_key, radius=6) if wider_context else {}
+        surrounding = (
+            adjacent_originals(self.reader.chunks, key=passage_key, radius=6, skip=self.reader.pdf_running_margins)
+            if wider_context else {}
+        )
         reviews = {}
         for key, draft in drafts.items():
             jobs = draft.setdefault("review_jobs", [])
@@ -409,6 +438,16 @@ class SemanticReader:
         staged_ids = {identifier for draft in existing.values() for identifier in draft["chunks"]}
 
         self.review_drafts({key: draft for key, draft in existing.items() if key not in previously_pending}, chunks)
+        from backend.domains.llm_wiki.front_matter import build_omitted_chunk_plan, classify_non_substantive_chunks
+        omitted = classify_non_substantive_chunks(self.reader.chunks, running_margins=self.reader.pdf_running_margins)
+        settled_front_matter = False
+        for chunk_id, reason in omitted.items():
+            if chunk_id not in self.state["plans"] and chunk_id not in staged_ids and chunk_id in chunks:
+                self.state["plans"][chunk_id] = build_omitted_chunk_plan(chunks[chunk_id], reason)
+                settled_front_matter = True
+        if settled_front_matter:
+            self.order_extraction()
+            self.save()
         requests = self.state.setdefault("extraction_requests", {})
         while True:
             if not requests:

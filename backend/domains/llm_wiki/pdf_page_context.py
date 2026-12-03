@@ -173,11 +173,24 @@ def pdf_margin_layout(chunks: list[dict[str, object]], origins: list[dict[str, o
             continue
         headers = Counter(_margin_pattern(block) for block, _ in printed.values() if block)
         footers = Counter(_margin_pattern(block) for _, block in printed.values() if block)
+        literal_candidates = _literal_margin_candidates(pages)
         for page, (header, footer) in printed.items():
             if page in pages:
                 start = " ".join(header.splitlines()) if headers[_margin_pattern(header)] > 1 else ""
                 end = " ".join(footer.splitlines()) if footers[_margin_pattern(footer)] > 1 else ""
+                before_omissions, before_slices = len(omissions), len(slices)
                 _trim_printed_page(pages[page], start, end, omissions, slices)
+                # When pypdf proves a physical recurring margin on this page but the
+                # extracted edge text differs slightly (e.g. a dropped word), fall back
+                # to the recurring literal edge candidate so page breaks stay linked.
+                if start and len(omissions) == before_omissions and len(slices) == before_slices:
+                    first_key = segment_source_key(pages[page][0])
+                    if first_key in literal_candidates:
+                        omissions.add(first_key)
+                if end and len(omissions) == before_omissions and len(slices) == before_slices:
+                    last_key = segment_source_key(pages[page][-1])
+                    if last_key in literal_candidates:
+                        omissions.add(last_key)
     return omissions, slices
 
 

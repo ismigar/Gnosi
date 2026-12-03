@@ -129,6 +129,31 @@ class ContextualReader:
         from backend.domains.llm_wiki.pdf_page_context import ambiguous_pdf_segments
         return ambiguous_pdf_segments(self.chunks, self.pdf_body_slices)
 
+    @cached_property
+    def pdf_visual_pages(self) -> dict[str, dict[int, tuple[str, ...]]]:
+        from pathlib import Path
+        from backend.domains.llm_wiki.pdf_visual_pages import detect_visual_pdf_pages
+
+        result: dict[str, dict[int, tuple[str, ...]]] = {}
+        for origin in self.origins:
+            if str(origin.get("kind", "")).lower() != "pdf":
+                continue
+            origin_id = str(origin.get("origin_id") or "")
+            path, digest = origin.get("_annotation_pdf_path"), origin.get("_annotation_pdf_sha256")
+            if origin_id and isinstance(path, str) and isinstance(digest, str):
+                detected = detect_visual_pdf_pages(Path(path), digest)
+                if detected:
+                    result[origin_id] = detected
+        return result
+
+    def pdf_origin_file(self, origin_id: str) -> tuple[str, str] | None:
+        for origin in self.origins:
+            if str(origin.get("origin_id") or "") == origin_id:
+                path, digest = origin.get("_annotation_pdf_path"), origin.get("_annotation_pdf_sha256")
+                if isinstance(path, str) and isinstance(digest, str):
+                    return path, digest
+        return None
+
     def _pdf_checkpoint_keys(self, key: str, context: PageContext | None) -> tuple[str, str]:
         if context is None or not self.ambiguous_pdf_segments:
             return key, key
