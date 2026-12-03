@@ -5,7 +5,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, cast
 
 from backend.domains.llm_wiki.assessment_evidence import (
-    AssessmentObjections, check_anchor, closed_assessment, incomplete_text, partial_assessment, require_corrections,
+    AssessmentObjections, check_anchor, closed_assessment, incomplete_text, original_scope, partial_assessment, require_corrections,
 )
 from backend.domains.llm_wiki.audit_findings import ReportedAuditIssues, covers_draft_finding, issue_texts
 from backend.domains.llm_wiki.chunking import record, records
@@ -61,6 +61,8 @@ def assessment_targets(notes: list[dict[str, object]], dimensions: list[dict[str
 
 
 def unchanged_target(anchor: dict[str, Any], targets: list[dict[str, Any]], reason: object) -> bool:
+    if parts := anchor.get("parts"):
+        return any(unchanged_target(part, targets, reason) for part in parts)
     if anchor.get("whole"):
         return anchor["notes"] == targets and anchor["coverage_reason"] == reason
     return anchor["target"]["body"] == reason if anchor["coverage"] else anchor["target"] in targets
@@ -130,7 +132,7 @@ def check_decisions(answer: dict[str, object], schema: dict[str, Any], targets: 
         if cite > len(chosen["citations"]):
             raise PassageReviewIssue("Select a bound citation belonging to the assessed note")
         indices = cast(list[int], row["findings"])
-        if len(set(indices)) != len(indices):
+        if not indices or len(set(indices)) != len(indices):
             raise PassageReviewIssue("Select each finding once in a decision")
         original = decision_original(row, number, positions, unsupported, draft_notes)
         for index in indices:
@@ -141,7 +143,7 @@ def check_decisions(answer: dict[str, object], schema: dict[str, Any], targets: 
         anchor = (anchors or {}).get(finding, {})
         if not check_anchor(finding, numbers, targets, coverage, anchor):
             raise PassageReviewIssue("Assess the correction on the previously affected note or coverage: " + finding)
-        if not numbers or (not anchor.get("whole") and not covers_draft_finding(finding, numbers, positions, unsupported, originals)):
+        if not numbers or (not anchor.get("whole") and not covers_draft_finding(original_scope(finding, anchor), numbers, positions, unsupported, originals)):
             raise PassageReviewIssue("Account for every finding on each affected note: " + finding)
 
 
@@ -258,7 +260,7 @@ def assess_proposal(reader: ContextualReader, reviewer: ReviewRuntime, passage: 
     # The assessor chooses already bound citations. It never has to transcribe OCR text.
     targets = assessment_targets(notes, reader.dimensions)
     coverage = {"body": passage["reason"], "citations": [{"segment_id": primary["id"], "quote": evidence_quote}]}
-    choices = obj({"findings": {"type": "array", "minItems": 1,
+    choices = obj({"findings": {"type": "array",
                                 "items": {"type": "integer", "minimum": 1, "maximum": len(findings)}},
                    "note": {"type": "integer", "minimum": 0, "maximum": max(1, len(targets))},
                    "citation": {"type": "integer", "minimum": 1},
@@ -268,7 +270,7 @@ def assess_proposal(reader: ContextualReader, reviewer: ReviewRuntime, passage: 
         choices["properties"].update(original_note={"type": "integer", "minimum": 0, "maximum": len(draft_notes)},
                                      original_excerpt={"type": "string"})
         choices["required"].extend(["original_note", "original_excerpt"])
-    schema = obj({"decisions": {"type": "array", "minItems": 1, "items": choices}, "unresolved_issues": TEXTS})
+    schema = obj({"decisions": {"type": "array", "minItems": 1, "items": choices}, "unresolved_issues": {**TEXTS, "maxItems": 0}})
     payload: dict[str, object] = {
         "reading_engine": "semantic", "originals": [{"id": s["id"], **source_view(s)} for s in sources],
         "primary": primary["id"], "page_pairs": [(numbers[left], numbers[right]) for left, right in context.bindings],
@@ -291,7 +293,9 @@ def assess_proposal(reader: ContextualReader, reviewer: ReviewRuntime, passage: 
             " classification rationale, property value or coverage reason. Select every applicable"
             " one-based finding number. Several findings may share one decision only when it accounts for each."
             " Address every explicitly named original note; original_note_positions shows their numbers in this"
-            " reading, null for a new note. Report every additional defect in unresolved_issues. You cannot edit"
+            " reading, null for a new note. Report every additional defect as an unresolved decision with the exact"
+            " affected note or coverage number and an empty findings list. If it affects several targets,"
+            " report one decision on each. Leave unresolved_issues empty. You cannot edit"
             " or approve a hypothetical future version.")}
 
     if anchors:

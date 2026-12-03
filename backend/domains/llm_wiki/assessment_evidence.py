@@ -19,30 +19,52 @@ class AssessmentObjections(ReportedAuditIssues):
 
 
 def names_coverage(issue: str) -> bool:
-    return bool(re.search(r"\b(?:coverage|cobertura|couverture)\b|\breason for omission\b", issue, re.I))
+    # Free text can also be about insurance coverage or media coverage. Reserve
+    # these forms for an explicit label, a reference to the field, or its subject.
+    return bool(re.search(
+        r"(?:^|[.!?]\s+)(?:(?:the|la|le|el)\s+)?(?:coverage|cobertura|couverture)\b"
+        r"|\b(?:coverage (?:reason|rationale)|reason for omission|motiu de cobertura|"
+        r"razón de cobertura|raison de couverture)\b", issue, re.I))
+
+
+def target_anchor(number: int, targets: list[dict[str, Any]], positions: list[int | None],
+                  coverage: dict[str, Any]) -> dict[str, Any]:
+    if not number or not targets:
+        return {"coverage": True, "target": coverage}
+    return {"coverage": False, "target": targets[number - 1], "original_note": positions[number - 1]}
+
+
+def unassigned_anchor(issue: str, targets: list[dict[str, Any]], positions: list[int | None],
+                      coverage: dict[str, Any]) -> dict[str, Any]:
+    named = {int(n) for n in re.findall(r"\b(?:note|nota)[ _]+([1-9]\d*)\b", issue, re.I)}
+    parts = [target_anchor(n, targets, positions, coverage) for n in sorted(named) if n <= len(targets)]
+    if names_coverage(issue):
+        parts.append(target_anchor(0, targets, positions, coverage))
+    if len(parts) == 1:
+        return parts[0]
+    if parts:
+        return {"parts": parts}
+    return {"whole": True, "notes": targets, "coverage_reason": coverage["body"]}
 
 
 def require_corrections(answer: dict[str, Any], targets: list[dict[str, Any]], positions: list[int | None],
                         coverage: dict[str, Any]) -> None:
     prefix = "The separate assessment requires a correction: "
-    issues: dict[str, dict[str, Any]] = {}
-    for item in issue_texts(answer.get("unresolved_issues")):
-        issues[prefix + item] = ({"coverage": True, "target": coverage} if names_coverage(item) else
-                                 {"whole": True, "notes": targets, "coverage_reason": coverage["body"]})
+    issues = {prefix + item: unassigned_anchor(item, targets, positions, coverage)
+              for item in issue_texts(answer.get("unresolved_issues"))}
     for row in records(answer.get("decisions")):
         if row.get("status") != "unresolved":
             continue
         number = row.get("note")
-        anchor: dict[str, Any] = {}
+        anchor = {"whole": True, "notes": targets, "coverage_reason": coverage["body"]}
         scope = ""
         if type(number) is int and 0 <= number <= max(1, len(targets)):
-            target = targets[number - 1] if number and targets else coverage
-            note = positions[number - 1] if number and positions else None
-            cite = row.get("citation")
+            anchor = target_anchor(number, targets, positions, coverage)
+            target = anchor["target"]
+            note, cite = anchor.get("original_note"), row.get("citation")
             citations = target["citations"]
-            citation = citations[cite - 1] if type(cite) is int and 0 < cite <= len(citations) else None
-            anchor = {"target": target, "coverage": not (number and targets), "original_note": note,
-                      "citation": citation, "excerpt": row.get("reading_excerpt")}
+            anchor["citation"] = citations[cite - 1] if type(cite) is int and 0 < cite <= len(citations) else None
+            anchor["excerpt"] = row.get("reading_excerpt")
             scope = "coverage: " if anchor["coverage"] else f"note_{note}: " if note else f"proposal {fingerprint(target)[:12]}: "
         for reason in issue_texts(row.get("reason")):
             issues[scope + prefix + reason] = anchor
@@ -52,16 +74,16 @@ def require_corrections(answer: dict[str, Any], targets: list[dict[str, Any]], p
 
 def check_anchor(finding: str, numbers: set[int], targets: list[dict[str, Any]], coverage: dict[str, Any],
                  anchor: dict[str, Any]) -> bool:
+    if not anchor:
+        return not names_coverage(finding) or 0 in numbers
+    if parts := anchor.get("parts"):
+        return all(check_anchor(finding, numbers, targets, coverage, part) for part in parts)
     if anchor.get("whole"):
         return numbers == set(range(len(targets) + 1))
-    if anchor.get("coverage") or names_coverage(finding):
-        if 0 not in numbers:
-            return False
-    if not anchor:
-        return True
+    # A numerical target from a model decision owns the scope, regardless of subject matter.
     previous = anchor["target"]
     if anchor["coverage"]:
-        return previous != coverage
+        return 0 in numbers and previous != coverage
     if previous in targets:
         return False
     if anchor.get("original_note"):
@@ -69,6 +91,13 @@ def check_anchor(finding: str, numbers: set[int], targets: list[dict[str, Any]],
     matching = {i for i, current in enumerate(targets, 1)
                 if previous.get("title") == current.get("title") or anchor.get("citation") in current["citations"]}
     return bool(matching & numbers) if matching else 0 in numbers
+
+
+def original_scope(finding: str, anchor: dict[str, Any]) -> str:
+    if not anchor:
+        return finding
+    return " ".join(f"note_{part['original_note']}" for part in anchor.get("parts", [anchor])
+                    if part.get("original_note"))
 
 
 def _json_text(text: str) -> str:

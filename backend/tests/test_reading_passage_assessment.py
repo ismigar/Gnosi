@@ -386,3 +386,31 @@ def test_cutoff_after_the_last_closed_array_can_resume_the_exact_receipt_without
                                  source, [source], source["text"], ["note_1: Check attribution."], [1], set(), PageContext([], []), ())
         assert result == [limit]
     assert len(calls) == 1
+
+
+def test_explicit_decision_targets_override_subject_vocabulary_and_compound_objections_keep_both_targets():
+    from backend.domains.llm_wiki.assessment_evidence import AssessmentObjections, check_anchor, original_scope, require_corrections
+    from backend.domains.llm_wiki.passage_assessment import unchanged_target
+    coverage = {"body": "The study reports participation.", "citations": ["participation"]}
+    first = {"title": "Enrollment", "body": "100 enrolled.", "citations": ["100"]}
+    incorrect = {"title": "Insurance", "body": "All were insured.", "citations": ["employees"]}
+    corrected = {**incorrect, "body": "Only employees were insured."}
+    targets = [first, incorrect]
+    issue = "note_2 misstates insurance coverage as universal."
+    for answer in ({"unresolved_issues": [issue]}, {"decisions": [{"status": "unresolved", "note": 2,
+                    "citation": 1, "findings": [], "reason": issue, "reading_excerpt": "All were insured."}]}):
+        with pytest.raises(AssessmentObjections) as rejected_assessment:
+            require_corrections(answer, targets, [1, 2], coverage)
+        finding, anchor = next(iter(rejected_assessment.value.anchors.items()))
+        assert original_scope(finding, anchor) == "note_2"
+        assert not unchanged_target(anchor, [first, corrected], coverage["body"])
+        assert check_anchor(finding, {2}, [first, corrected], coverage, anchor)
+    with pytest.raises(AssessmentObjections) as compound:
+        require_corrections({"unresolved_issues": ["The coverage reason and note_2 both say all were insured."]},
+                            targets, [1, 2], coverage)
+    finding, anchor = next(iter(compound.value.anchors.items()))
+    changed_coverage = {**coverage, "body": "The study reports insurance for employees only."}
+    assert unchanged_target(anchor, targets, changed_coverage["body"])
+    assert unchanged_target(anchor, [first, corrected], coverage["body"])
+    assert not unchanged_target(anchor, [first, corrected], changed_coverage["body"])
+    assert check_anchor(finding, {0, 2}, [first, corrected], changed_coverage, anchor)
