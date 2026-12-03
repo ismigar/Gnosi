@@ -109,6 +109,8 @@ funcionalitat. Els adaptadors compartits de peticions, la integració Zotero,
 la configuració de proveïdors i la renderització de citacions no es dupliquen
 en aquests dominis.
 
+La capçalera de la cerca bibliogràfica situa el botó del perfil al costat de Cerca i Revisions. El botó obre l’editor de l’assistent assignat a l’operació de cerca bibliogràfica al diàleg de configuració. En tancar el diàleg, el focus torna al botó i la cerca es conserva. El botó s’actualitza quan es desa la configuració.
+
 Les rutes, l'emmagatzematge, l'anàlisi i les fonts del Reader viuen ara a
 `backend/domains/reader/`; els repositoris, la cerca, la sincronització i
 l'emmagatzematge bibliogràfic, a `backend/domains/literature/`. Els mòduls antics

@@ -11,6 +11,7 @@ import type { fetchVaultGraph } from '../../../shared/api/graph';
 export interface GlobalSettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
+  initialAgentId?: string | null;
   initialTab?: string;
   initialPluginId?: string | null;
   sidebarNavigation?: AppSidebarSettingsProps | null;

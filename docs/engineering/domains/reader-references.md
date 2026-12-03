@@ -107,6 +107,8 @@ search independently loaded. Literature styles retain their existing cascade
 order under the feature. Shared request adapters, Zotero integration, provider
 configuration and citation rendering are not duplicated into these domains.
 
+The bibliographic search header places the profile action beside Search and Reviews. It opens the editor for the assistant assigned to the literature operation in the settings dialog. Closing the dialog returns focus to the action and preserves the current search. The action refreshes when the configuration is saved.
+
 Reader routing, storage, analysis, and source access now live in
 `backend/domains/reader/`; literature repositories, search, synchronization and
 storage live in `backend/domains/literature/`. Existing API and service modules

@@ -41,6 +41,7 @@ export type OpenSettingsEventDetail =
   | null
   | string
   | {
+      readonly agentId?: string;
       readonly pluginId?: string;
       readonly tab: string;
     };

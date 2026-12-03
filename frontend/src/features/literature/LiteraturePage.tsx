@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { AppHeader } from '../../shared/ui/layout/AppHeader';
+import { PrincipalAgentReference } from '../../shared/ui/settings/PrincipalAgentReference';
 import { useKeyboardScroll } from '../../shared/hooks/useKeyboardScroll';
 import { usePlugins } from '../../shared/plugins/usePlugins';
 import { ReviewWorkspace } from './workspace/ReviewWorkspace';
@@ -65,6 +66,7 @@ export default function LiteraturePage() {
             <BookOpenCheck size={15} /> {t('literature.tabs.reviews')}
           </button>
         </nav>
+        <PrincipalAgentReference operation="literature" compact />
       </AppHeader>
       <div className="literature-page__scroll" ref={scrollContainerRef}>
         <div className="literature-page__content">

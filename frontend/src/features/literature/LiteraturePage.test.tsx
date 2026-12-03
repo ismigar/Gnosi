@@ -17,6 +17,8 @@ import {
     runLiteratureAi,
 } from '../../shared/api/literature';
 import { fetchLiteratureConfiguration } from '../../shared/api/literature-resources';
+import { fetchConfiguration } from '../../shared/api/configuration';
+import { emitConfigChanged } from '../../shared/platform/configEvents';
 import {
     subscribeAppEvent,
     type OpenSettingsEventDetail,
@@ -37,6 +39,7 @@ import {
     requiredTextarea,
     search,
     source,
+    typeInto,
     work,
 } from './LiteraturePage.test-helpers';
 
@@ -73,6 +76,15 @@ vi.mock('../../shared/api/literature', () => ({
 vi.mock('../../shared/api/literature-resources', () => ({
     fetchLiteratureConfiguration: vi.fn(),
     updateLiteratureConfiguration: vi.fn(),
+}));
+vi.mock('../../shared/api/configuration', () => ({
+    fetchConfiguration: vi.fn(() => Promise.resolve({ ai: {
+        agents: [
+            { id: 'default-resources', name: 'Bibliographic research', managed_by: 'builtin:resources' },
+            { id: 'custom-literature', name: 'Research assistant' },
+        ],
+        operation_bindings: { literature: { agent_id: 'custom-literature' } },
+    } })),
 }));
 vi.mock('../../shared/api/literature-specialized', () => ({
     downloadLiteratureReview: vi.fn(),
@@ -168,23 +180,6 @@ async function renderPage(): Promise<void> {
     });
 }
 
-async function typeInto(
-    input: HTMLInputElement | HTMLTextAreaElement,
-    value: string,
-): Promise<void> {
-    const prototype = input instanceof HTMLTextAreaElement
-        ? HTMLTextAreaElement.prototype
-        : HTMLInputElement.prototype;
-    const descriptor = Object.getOwnPropertyDescriptor(prototype, 'value');
-    if (!descriptor?.set) throw new Error('Native control value setter is missing.');
-    const setValue = descriptor.set.bind(input);
-    await act(async () => {
-        setValue(value);
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-        await Promise.resolve();
-    });
-}
-
 async function click(element: HTMLElement): Promise<void> {
     await act(async () => {
         element.click();
@@ -213,6 +208,41 @@ describe('LiteraturePage', () => {
         await submit(form);
         expect(captureLiteratureWork).toHaveBeenCalledWith('9788408301073', 'auto');
         expect(page.textContent).toContain('metadata_lookup.isbn_lookup_unavailable');
+    });
+
+    it('opens the assigned profile from the header and keeps the query', async () => {
+        await renderPage();
+        const page = requiredContainer();
+        const query = requiredInput(page, 'input[aria-label="literature.search.query"]');
+        await typeInto(query, 'open science');
+        const configure = page.querySelector<HTMLButtonElement>('header button[aria-label="settings.ai.assistant.configure_profile"]');
+        if (!configure) throw new Error('Missing header profile button.');
+        expect(configure.closest('nav')).toBeNull();
+        expect(query.closest('form')?.querySelector('[aria-label="settings.ai.assistant.configure_profile"]')).toBeNull();
+        const listener = vi.fn<(detail: OpenSettingsEventDetail) => void>();
+        const unsubscribe = subscribeAppEvent('open-settings', listener);
+        try {
+            await click(configure);
+            expect(listener).toHaveBeenCalledWith(
+                { tab: 'ai', agentId: 'custom-literature' },
+                expect.any(Event),
+            );
+            expect(query.value).toBe('open science');
+
+            vi.mocked(fetchConfiguration).mockResolvedValueOnce({ ai: {
+                agents: [{ id: 'new-literature', name: 'Updated research assistant' }],
+                operation_bindings: { literature: { agent_id: 'new-literature' } },
+            } });
+            await act(async () => { emitConfigChanged(); await Promise.resolve(); });
+            await click(configure);
+            expect(listener).toHaveBeenLastCalledWith(
+                { tab: 'ai', agentId: 'new-literature' },
+                expect.any(Event),
+            );
+            expect(query.value).toBe('open science');
+        } finally {
+            unsubscribe();
+        }
     });
 
     it('shows deduplicated source provenance and a non-persistent preview', async () => {
@@ -456,5 +486,3 @@ describe('LiteraturePage', () => {
         unsubscribe();
     });
 });
-
-vi.mock('../../shared/api/configuration', () => ({ fetchConfiguration: () => Promise.resolve({ ai: { active_agent_id: 'research-agent', agents: [{ id: 'research-agent', name: 'Research' }] } }) }));
