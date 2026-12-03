@@ -12,7 +12,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | --- | ---: | ---: |
 | Playwright | 41 | 132 |
 | Vitest | 792 | 3678 |
-| pytest | 879 | 6871 |
+| pytest | 880 | 6875 |
 
 ## Files
 
@@ -1404,6 +1404,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | pytest | [`backend/tests/test_reader_podcast_episodes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reader_podcast_episodes.py) | 10 | Python AST |
 | pytest | [`backend/tests/test_reader_source_registry.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reader_source_registry.py) | 16 | Python AST |
 | pytest | [`backend/tests/test_reader_source_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reader_source_routes.py) | 6 | Python AST |
+| pytest | [`backend/tests/test_reading_affordable_repairs.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reading_affordable_repairs.py) | 4 | Python AST |
 | pytest | [`backend/tests/test_reading_audit_amendments.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reading_audit_amendments.py) | 12 | Python AST |
 | pytest | [`backend/tests/test_reading_audit_evidence.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reading_audit_evidence.py) | 6 | Python AST |
 | pytest | [`backend/tests/test_reading_batch_recovery.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reading_batch_recovery.py) | 5 | Python AST |

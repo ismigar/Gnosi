@@ -10,7 +10,8 @@ import { queryClient } from '../../../shared/api/query-client';
 import { BUILTIN_PLUGINS } from '../../../shared/plugins/registry';
 import { dispatchWindowEvent } from '../../../shared/platform/browser-events';
 import { subscribeAppEvent } from '../../../shared/platform/app-events';
-import { Harness, preloadSettingsPanels, resetSettingsHarness, settingsDialog, snapshot } from './__fixtures__/settingsControllerHarness';
+import { Harness } from './__fixtures__/settingsControllerHarness';
+import { preloadSettingsPanels, resetSettingsHarness, settingsDialog, snapshot } from './__fixtures__/settingsControllerHarnessState';
 
 const translations = vi.hoisted(() => ({ t: (key: string) => key, i18n: { language: 'en', changeLanguage: vi.fn() } }));
 const automationActions = vi.hoisted(() => ({ save: vi.fn(), remove: vi.fn(), run: vi.fn(), enablePlugin: vi.fn() }));

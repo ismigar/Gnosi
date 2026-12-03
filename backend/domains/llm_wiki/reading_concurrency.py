@@ -114,3 +114,45 @@ def reading_queue(
 
 def is_sibling_stop(error: Exception) -> bool:
     return isinstance(error, AgentTurnCancelled) and str(error) == "reading_parallel_stopped"
+
+
+def repair_passages(
+    items: list[Item], work: Callable[[Item, Callable[[list[str]], None]], Value], *, workers: int,
+) -> dict[Item, ReadingOutcome[Item, Value]]:
+    from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue
+    from backend.services.reading_budget import ReadingBudgetError, ReadingReservationDeclined
+
+    def pending(error: Exception) -> bool:
+        return isinstance(error, ReadingBudgetError) and str(error) == "reading_budget_pending_cost"
+
+    def fatal(error: Exception) -> bool:
+        return not (isinstance(error, (PassageReviewIssue, ReadingReservationDeclined)) or pending(error))
+
+    outcomes = {r.item: r for r in reading_queue(
+        items, work, workers=workers, pause_on_error=lambda e: not isinstance(e, PassageReviewIssue),
+        stop_on_error=lambda _, e: fatal(e),
+    )}
+    errors = [e for result in outcomes.values() if (e := result.error) is not None]
+    if any(fatal(e) for e in errors):
+        return outcomes
+    decline = next((e for e in errors if isinstance(e, ReadingReservationDeclined)), None)
+    settled = len(outcomes) > len(errors)
+    if decline is None and not (settled and any(pending(e) for e in errors)):
+        return outcomes
+
+    # All in-flight workers have drained. A declined reservation is specific
+    # to its prompt. Visit remaining independent passages once, serially, so
+    # a large request cannot starve cheaper ones or contend for their balance.
+    available = decline.available_after_drain() if decline is not None else None
+    def can_visit(item: Item) -> bool:
+        if item not in outcomes:
+            return available is None or available > 0
+        error = outcomes[item].error
+        if isinstance(error, ReadingReservationDeclined):
+            return available is not None and error.required <= available
+        return error is not None and settled and pending(error)
+
+    unblocked = [item for item in items if can_visit(item)]
+    for result in reading_queue(unblocked, work, workers=1, pause_on_error=fatal, stop_on_error=lambda _, e: fatal(e)):
+        outcomes[result.item] = result
+    return outcomes

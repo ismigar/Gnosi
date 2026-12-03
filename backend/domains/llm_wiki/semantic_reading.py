@@ -16,7 +16,7 @@ from backend.domains.llm_wiki.chunking import encoded, records
 from backend.domains.llm_wiki.contextual_reading import ContextualReader, fingerprint
 from backend.domains.llm_wiki.reading_batch_recovery import PendingPassagesRemaining, batch_limit, reduce_batch, resume_incomplete_review
 from backend.domains.llm_wiki.reading_concurrency import (
-    ReadingOutcome, is_sibling_stop, reading_queue, reading_worker,
+    ReadingOutcome, is_sibling_stop, reading_queue, reading_worker, repair_passages,
 )
 from backend.domains.llm_wiki.reading_identity import reading_identity, identity_parts, map_identity, resume_semantic_state
 from backend.domains.llm_wiki.semantic_map_windows import map_windows
@@ -267,7 +267,7 @@ class SemanticReader:
         from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue
         from backend.domains.llm_wiki.reading_quality import adjacent_originals
         from backend.domains.llm_wiki.review_selection import passage_key
-        from backend.services.reading_budget import ReadingBudgetError
+        from backend.services.reading_budget import ReadingReservationDeclined
 
         if not drafts:
             return
@@ -309,43 +309,27 @@ class SemanticReader:
                                                  prior.get("rejected_proposal"), surrounding=extra)
             return passage, sources, worker.models
 
-        def pending_cost(error: Exception) -> bool:
-            return isinstance(error, ReadingBudgetError) and str(error) == "reading_budget_pending_cost"
-
         remaining = [(key, position) for key, review in reviews.items() for position in review.rejected]
         if remaining:
             # Repair threads share the original PDF layout for this resource.
             _ = self.reader.pdf_edges
-        outcomes: RepairOutcomes = {}
-        while remaining:
-            wave = {result.item: result for result in reading_queue(
-                remaining, repair, workers=REPAIR_WORKERS,
-                pause_on_error=lambda error: not isinstance(error, PassageReviewIssue),
-                stop_on_error=lambda _item, error: not (pending_cost(error) or isinstance(error, PassageReviewIssue)),
-            )}
-            settled = any(result.error is None for result in wave.values())
-            outcomes.update((item, result) for item, result in wave.items()
-                            if not (settled and result.error and pending_cost(result.error)))
-            if not (settled and any(result.error and pending_cost(result.error) for result in wave.values())):
-                break
-            remaining = [item for item in remaining if item not in outcomes]
+        outcomes = repair_passages(remaining, repair, workers=REPAIR_WORKERS)
 
-        failure = None
         for key, review in reviews.items():
-            error = self.merge_draft_repair(key, drafts[key], review, outcomes, reviewer.identity)
-            failure = failure or error
+            self.merge_draft_repair(key, drafts[key], review, outcomes, reviewer.identity)
         self.order_extraction()
         self.save()
-        if failure is not None:
-            raise failure
+        failures = [error for result in outcomes.values() if (error := result.error) is not None
+                    and not isinstance(error, PassageReviewIssue) and not is_sibling_stop(error)]
+        if failures:
+            raise next((e for e in failures if not isinstance(e, ReadingReservationDeclined)), failures[0])
 
     def merge_draft_repair(self, key: str, draft: dict[str, Any], review: DraftReview,
-                           outcomes: RepairOutcomes, reviewer_identity: str) -> Exception | None:
+                           outcomes: RepairOutcomes, reviewer_identity: str) -> None:
         from backend.domains.llm_wiki.passage_assessment import RejectedProposal
         from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue
         from backend.domains.llm_wiki.review_selection import passage_key
 
-        failure = None
         issues: dict[str, Any] = {}
         incomplete = False
         for position in review.rejected:
@@ -366,8 +350,6 @@ class SemanticReader:
                     issues[str(position)]["rejected_proposal"] = error.revision
                 review.withheld.add(owner)
             elif error is not None:
-                if not is_sibling_stop(error):
-                    failure = failure or error
                 incomplete = True
             else:
                 passage, sources, models = result.future.result()
@@ -382,7 +364,6 @@ class SemanticReader:
             plans, answer = review.bind(self.reader.dimensions)
             self.accept_draft(key, review.chunks, draft, plans, answer, issues)
         self.save()
-        return failure
 
     def accept_draft(self, key: str, selected: list[dict[str, object]], draft: dict[str, Any], plans: dict[str, Any],
                      answer: dict[str, object], issues: dict[str, Any]) -> None:

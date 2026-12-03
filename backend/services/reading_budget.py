@@ -23,6 +23,19 @@ class ReadingBudgetError(RuntimeError):
     """Pause before sending a request whose cost cannot be reserved safely."""
 
 
+class ReadingReservationDeclined(ReadingBudgetError):
+    """This particular request was never sent. Other requests may still fit."""
+
+    def __init__(self, reason: str, budget_id: str, required: Decimal) -> None:
+        super().__init__(reason)
+        self.budget_id = budget_id
+        self.required = required
+
+    def available_after_drain(self) -> Decimal:
+        with ledger.connect() as db:
+            return _balance(db, self.budget_id).remaining
+
+
 def schema(db: Any) -> None:
     db.execute("CREATE TABLE IF NOT EXISTS reading_budgets (id TEXT PRIMARY KEY, limit_usd TEXT NOT NULL)")
     db.execute("""CREATE TABLE IF NOT EXISTS reading_reservations (
@@ -249,7 +262,7 @@ def reserve(call_id: str, messages: Any, parameters: dict[str, Any], rates: dict
         balance = _balance(db, identifier)
         if amount > balance.remaining:
             reason = "reading_budget_pending_cost" if balance.held else "reading_budget_exhausted"
-            raise ReadingBudgetError(reason)
+            raise ReadingReservationDeclined(reason, identifier, amount)
         db.execute("INSERT INTO reading_reservations VALUES (?,?,?,NULL)", (call_id, identifier, str(amount)))
         _record_attempt(call_id, amount)
 
