@@ -182,6 +182,47 @@ def test_only_the_bad_citation_triggers_early_review_in_a_well_formed_reader_bat
     assert repairs == ["in this portable PDF fixture"] and quotes == [good, *repairs]
 
 
+def test_early_repair_can_select_a_recovered_long_pdf_excerpt(tmp_path):
+    from backend.domains.llm_wiki.chunking import encoded, reading_chunks
+    from backend.domains.llm_wiki.origins import finalize_origin
+    from backend.domains.llm_wiki.passage_repair import bind_reviewed_interpretation
+    from backend.tests.test_reading_passage_repair import attach_reviewer
+    from backend.tests.test_semantic_reading import setup
+
+    excerpt = "Persistent citation highlights span multiple lines in this portable PDF fixture"
+    original = f"OCRERROR {excerpt}"
+    origin = finalize_origin({**_origin(_demo_pdf(tmp_path)), "label": "Fixture", "input_order": 0,
+        "segments": [{"text": original, "locator": {"page": 1, "paragraph": 1}}]})
+    book, _, _ = setup()
+    book.origins = [origin]
+    book.chunks = reading_chunks([origin], budget=2000, count=len)
+    primary, = origin["segments"]
+    locations = reading_citation_issues([
+        {"citations": [{"segment_id": primary["id"], "quote": quote}]} for quote in (excerpt, original)
+    ], [origin])
+    assert not locations[0] and locations[1]
+    draft = {"passages": [{"reason": "Describes the fixture.", "needs_specialist": False, "notes": [
+        {"title": "Portable fixture", "body_md": excerpt, "properties": {}, "quotes": [original, excerpt]}]}],
+        "questions": [], "warnings": [], "themes": [], "contradictions": []}
+
+    def review(prompt, validate, timeout):
+        selection = quote_selection(json.loads(prompt))
+        quoted, = [qid for qid in selection.primary_ids[0] if selection.quotes[qid] == excerpt]
+        answer = {"evidence_quote": excerpt, "unresolved_issues": [], "passages": {"passage_1": {
+            "reason": "The original describes a portable fixture.", "notes": [{"title": "Portable fixture",
+                "body_md": excerpt, "properties": {}, "primary_quote_ids": [quoted], "context_quote_ids": []}]}}}
+        canonical = selection.restore(encoded(answer))
+        validate(json.loads(canonical))
+        return canonical, "reviewer-model"
+
+    attach_reviewer(book, review)
+    book.dependencies.citation_issues = reading_citation_issues
+    book.dependencies.pdf_quote_excerpts = reading_pdf_quote_excerpts
+    plans, _ = bind_reviewed_interpretation(book, book.dependencies.reviewer, book.chunks, [primary], draft)
+    plan, = plans.values()
+    assert [citation["quote"] for note in plan["notes"] for citation in note["citations"]] == [excerpt]
+
+
 @pytest.mark.parametrize("saved_short_quote", [None, "in this portable PDF fixture", "portable PDF fixture"])
 def test_resume_preserves_paid_extraction_and_reviews_pdf_citations_with_the_correct_agent(tmp_path, saved_short_quote):
     from backend.domains.llm_wiki.chunking import reading_chunks
