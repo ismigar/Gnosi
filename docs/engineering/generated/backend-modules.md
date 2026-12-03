@@ -16,7 +16,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | `application root` | 2 | 68 |
 | `config` | 14 | 1454 |
 | `data` | 2 | 221 |
-| `domains` | 683 | 135007 |
+| `domains` | 683 | 135008 |
 | `mcp` | 3 | 429 |
 | `migrations` | 41 | 2464 |
 | `models` | 14 | 1325 |
@@ -28,7 +28,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | `sync` | 1 | 1 |
 | `utils` | 8 | 1318 |
 
-Total: **1210 modules** and **232476 source lines**.
+Total: **1210 modules** and **232477 source lines**.
 
 ## agent
 
@@ -428,7 +428,7 @@ Total: **1210 modules** and **232476 source lines**.
 | [`backend/domains/llm_wiki/options.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/options.py) | 24 | 0 | 1 | 0 | 1 | Existing categorical values shared by Knowledge settings and processing. |
 | [`backend/domains/llm_wiki/origins.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/origins.py) | 161 | 0 | 5 | 0 | 4 | Stable origin identity, deduplication, and LLM chunking. |
 | [`backend/domains/llm_wiki/passage_assessment.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/passage_assessment.py) | 398 | 2 | 13 | 0 | 1 | Verify an immutable proposed reading against its cited originals and outstanding findings. |
-| [`backend/domains/llm_wiki/passage_repair.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/passage_repair.py) | 411 | 1 | 12 | 0 | 1 | Review a rejected passage before accepting its extraction batch. |
+| [`backend/domains/llm_wiki/passage_repair.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/passage_repair.py) | 412 | 1 | 12 | 0 | 1 | Review a rejected passage before accepting its extraction batch. |
 | [`backend/domains/llm_wiki/passage_repair_notes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/passage_repair_notes.py) | 113 | 0 | 6 | 0 | 2 | Carry a passage's supported notes across an independent correction. |
 | [`backend/domains/llm_wiki/pdf_correction_facsimile.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/pdf_correction_facsimile.py) | 262 | 0 | 12 | 0 | 1 | Render the original PDF regions each grouped correction is entitled to inspect. |
 | [`backend/domains/llm_wiki/pdf_extraction_cache.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/pdf_extraction_cache.py) | 69 | 0 | 6 | 0 | 1 | Reuse complete PDF extraction by exact file bytes, including its OCR result. |

@@ -277,7 +277,7 @@ class SemanticReader:
         neighbours = adjacent_originals(self.reader.chunks, key=passage_key)
         wider_context = {(key, issue["source"]) for key, draft in drafts.items() for issue in draft["issues"].values()
                          if (issue.get("rejected_proposal") or {}).get("repair_context") or (
-                             len(draft.get("review_jobs", [])) >= 2 and issue.get("prior_findings") and not issue.get("rejected_proposal"))}
+                             len(draft.get("review_jobs", [])) >= 2 and issue.get("prior_findings"))}
         surrounding = adjacent_originals(self.reader.chunks, key=passage_key, radius=6) if wider_context else {}
         reviews = {}
         for key, draft in drafts.items():

@@ -145,7 +145,8 @@ def test_paid_single_quote_proposal_survives_the_coverage_upgrade(tmp_path, monk
     assert json.loads(paid) == json.loads(recovered) == json.loads(resumed) and len(calls) == 1
 
 
-def test_rejected_wider_proposal_keeps_its_originals_for_the_next_correction(monkeypatch):
+@pytest.mark.parametrize("initial", [None, {"attempt": 1, "findings": ["The introduction identifies the speaker."]}])
+def test_rejected_wider_proposal_keeps_its_originals_for_the_next_correction(monkeypatch, initial):
     from types import SimpleNamespace
     from backend.domains.llm_wiki import passage_repair
     from backend.domains.llm_wiki.contextual_reading import ReadingCheckpointUnavailable
@@ -162,16 +163,17 @@ def test_rejected_wider_proposal_keeps_its_originals_for_the_next_correction(mon
     def repair(_reader, _reviewer, source, draft, sources, diagnostic, context, jobs, issue, findings,
                previous=None, *, checkpoint_only=False):
         if checkpoint_only:
+            assert previous == initial
             raise ReadingCheckpointUnavailable("small context")
         received.append([s["id"] for s in sources])
-        if previous is None:
-            raise RejectedProposal({"reason": "A promise"}, ["The list gives options."], {})
+        if not (previous or {}).get("repair_context"):
+            raise RejectedProposal({"reason": "A promise"}, ["The list gives options."], previous or {})
         return {"reason": "Helen lists options."}
 
     monkeypatch.setattr(passage_repair, "repair_passage", repair)
     args = (reader, evaluator, review, 0, {"p": []}, [], (), "Check attribution", ("Check the list introduction.",))
     with pytest.raises(RejectedProposal) as failed:
-        passage_repair.resolve_rejection(*args, surrounding=[intro])
+        passage_repair.resolve_rejection(*args, rejected_proposal=initial, surrounding=[intro])
     assert failed.value.revision["repair_context"] == [segment_source_key(intro)]
     result, _ = passage_repair.resolve_rejection(*args, rejected_proposal=failed.value.revision, surrounding=[intro])
     assert result["reason"] == "Helen lists options." and received == [["p", "n"], ["p", "n"]]

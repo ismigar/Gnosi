@@ -349,13 +349,14 @@ def resolve_rejection(reader: ContextualReader, reviewer: ReviewRuntime, review:
         if not all(key in available for key in extra_keys):
             raise PassageReviewIssue("The additional originals used by the previous proposal are unavailable")
         sources.extend(available[key] for key in extra_keys)
-    elif surrounding and prior_findings and not rejected_proposal:
-        # A specialist unable to form a proposal from the immediate neighbours may need
-        # a list introduction, speaker or qualification several short paragraphs away.
+    elif surrounding and prior_findings:
+        # A failed draft or its assessor can need a list introduction, speaker
+        # or qualification several short paragraphs away. Reuse paid work first.
         try:
             initial = page_context(reader.pdf_edges, sources, cited, body_slices=reader.pdf_body_slices)
             passage = repair_passage(reader, reviewer, source, draft, sources, review.rejected[position],
-                                     initial, checkpoint_jobs, prior_issue, prior_findings, checkpoint_only=True)
+                                     initial, checkpoint_jobs, prior_issue, prior_findings, rejected_proposal,
+                                     checkpoint_only=True)
             return passage, [*sources, *initial.additions]
         except ReadingCheckpointUnavailable:
             pass
