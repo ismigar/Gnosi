@@ -110,7 +110,7 @@ def _retain_reading_findings(envelope: Any, text: str, error: Exception) -> None
     if not isinstance(envelope, dict) or envelope.get("reading_engine") != "semantic":
         return
     phase = envelope.get("phase")
-    if phase not in {"verify", "source-repair"}:
+    if phase not in {"verify", "source-repair", "source-assessment"}:
         return
 
     import jsonschema
@@ -188,7 +188,7 @@ class ReadingRuntime:
         """Size the available audit wire or conservatively bound other reading phases."""
         from backend.domains.llm_wiki.semantic_quote_selection import quote_selection
         envelope = json.loads(prompt)
-        if envelope.get("phase") in {"source-audit", "source-audit-batch"}:
+        if envelope.get("phase") in {"source-assessment", "source-audit", "source-audit-batch"}:
             return self._structured_input(prompt, envelope)[3]
         canonical = self.count_tokens(prompt)
         selection = quote_selection(envelope)
@@ -272,7 +272,7 @@ class ReadingRuntime:
         for numbered in (True, False):
             selection = quote_selection(envelope, number_audit_evidence=numbered) if isinstance(envelope, dict) else None
             operation_input = compact_structured_input(selection.input) if selection else prompt
-            if isinstance(envelope, dict) and envelope.get("phase") == "source-audit-batch":
+            if isinstance(envelope, dict) and envelope.get("phase") in {"source-assessment", "source-audit-batch"}:
                 operation_input = compact_structured_input(prompt)
             schema = selection.schema if selection else canonical
             size = self.count_tokens(operation_input, output_schema=schema)
@@ -339,6 +339,8 @@ class ReadingRuntime:
             calls = 1
         elif data.get("phase") == "verify" and data.get("reading_engine") == "semantic":
             options["reading_review_notes"] = len(data.get("notes", []))
+        elif data.get("phase") == "source-assessment":
+            options["reading_review_notes"] = max(len(data["findings"]), len(data["proposed_notes"]))
         return self._structured_operation(prompt, schema, timeout, calls, options)
 
     def with_correction_facsimile(self, worker: ContextualReader, entries: list[Correction],
@@ -371,7 +373,7 @@ class ReadingRuntime:
                          and "needs_specialist" in envelope["output_schema"]["properties"]["passages"]["items"]["properties"])
         draft_schema = _draft_schema(envelope, selection, paired_reader)
         source_review = (isinstance(envelope, dict) and envelope.get("reading_engine") == "semantic"
-                         and envelope.get("phase") in {"source-repair", "source-audit", "source-audit-batch", "verify"})
+                         and envelope.get("phase") in {"source-repair", "source-assessment", "source-audit", "source-audit-batch", "verify"})
         individual = source_review and envelope["phase"] == "source-audit"
         audit_findings: dict[str, None] = {}
         def observe(text: str, amendment: bool) -> None:
@@ -404,6 +406,18 @@ class ReadingRuntime:
         except (ValueError, jsonschema.ValidationError) as error:
             _structured_error(error, audit_findings, source_review, selection)
         return selection.restore(result.result, draft_schema=draft_schema) if selection else result.result, result.model
+
+    def generate_repair_proposal(self, prompt: str, validate: Callable[[dict[str, object]], None], timeout: int,
+                                 jobs: tuple[str, ...]) -> tuple[str, str]:
+        from backend.services.reading_repair_proposals import recover_proposal
+        envelope = json.loads(prompt)
+        selection, wire, schema, _ = self._structured_input(prompt, envelope)
+        if selection and self.reuse_results:
+            operation = self._reading_operation(wire, schema, timeout, envelope)
+            candidate = recover_proposal(self, operation, selection, jobs, validate)
+            if candidate is not None:
+                return candidate, self.model
+        return self.generate_structured(prompt, validate, timeout)
 
     def _repair_structured(self, prompt: str, envelope: Any, selection: QuoteSelection | None,
                            validate: Callable[[dict[str, object]], None], text: str, error: Exception) -> OutputRepair | None:

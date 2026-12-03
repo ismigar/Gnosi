@@ -362,7 +362,7 @@ def _joins_missing_pdf_pages(body: str, sources: list[dict[str, object]]) -> boo
     return False
 
 
-def _valid_draft_repair(note: dict[str, object], sources: list[dict[str, object]],
+def valid_draft_repair(note: dict[str, object], sources: list[dict[str, object]],
                          page_pairs: tuple[tuple[str, str], ...]) -> bool:
     from backend.domains.llm_wiki.semantic_quote_contracts import segment_source_key
 
@@ -424,7 +424,7 @@ def _valid_disposition(decision: dict[str, object], allowed: set[int], issue: st
         return False
     if old is not None and old.get("source_segment_id") != primary["id"]:
         return False
-    if draft_repair and not _valid_draft_repair(selected, sources, page_pairs):
+    if draft_repair and not valid_draft_repair(selected, sources, page_pairs):
         return False
     if old is not None and _material_resolution(selected, old, issue, quote, sources, page_pairs):
         return True
@@ -440,6 +440,13 @@ def _draft_finding_scope(named: set[int], covered: set[int], draft_positions: Se
     resolved = {draft for number in covered if (draft := draft_positions[number - 1]) is not None}
     remaining = named - resolved
     return resolved <= named and remaining <= unsupported and len(remaining) == len(reconstructed), reconstructed
+
+
+def covers_draft_finding(finding: str, covered: set[int], positions: Sequence[int | None], unsupported: set[int]) -> bool:
+    named = {int(number) for number in _NAMED_NOTE.findall(finding)}
+    if len(named) < 2 and not _NOTE_PREFIX.match(finding):
+        return True
+    return _draft_finding_scope(named, covered, positions, unsupported)[0]
 
 
 def validate_resolution_proofs(answer: dict[str, object], findings: dict[str, object],

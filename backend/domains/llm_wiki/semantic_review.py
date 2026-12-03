@@ -86,6 +86,9 @@ def review_plans(engine: SemanticReader, global_map: str, notes_map: str, *,
             if reasons and row["segment_id"] not in retained:
                 row["reason"] = "Excluded during review: " + "; ".join(dict.fromkeys(reasons))
             validate_boundary_coverage(row.get('reason', ''))
+            limitations = row.get("source_limitations")
+            if isinstance(limitations, list):
+                reader.warnings.extend(text for text in limitations if isinstance(text, str) and text not in reader.warnings)
         plan["coverage"] = coverage
         from backend.domains.llm_wiki.reading_contracts import validate_notes
         from backend.domains.llm_wiki.reading_action_contracts import validate_note_dimensions

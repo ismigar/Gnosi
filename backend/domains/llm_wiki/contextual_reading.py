@@ -7,7 +7,7 @@ import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from functools import cached_property
+from functools import cached_property, partial
 from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from backend.domains.llm_wiki.ingestion import IngestionDependencies, ReviewRuntime
     from backend.domains.llm_wiki.pdf_page_context import PageContext, PageEdge
 
-from backend.domains.llm_wiki.chunking import encoded, split_segment, records
+from backend.domains.llm_wiki.chunking import encoded, record, split_segment, records
 from backend.domains.llm_wiki.reading_contracts import validate_notes
 from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue, ReadingInputTooLarge
 from backend.domains.llm_wiki.reading_action_contracts import validate_note_dimensions
@@ -38,7 +38,7 @@ def _reading_answer(raw: str) -> dict[str, object]:
 def _invalid_answer(phase: str, reason: Exception) -> Exception:
     if isinstance(reason, PassageReviewIssue):
         return reason
-    if phase in {"source-repair", "source-audit", "source-audit-batch"}:
+    if phase in {"source-repair", "source-assessment", "source-audit", "source-audit-batch"}:
         return PassageReviewIssue(str(reason))
     return RuntimeError(f"The reading skill returned an invalid {phase} result: {reason}")
 
@@ -206,6 +206,9 @@ class ContextualReader:
         from backend.domains.llm_wiki.pdf_review_excerpts import quote_bindings
         # Accepted answers were already checked against the originals. Enrich
         # fresh reviews after lookup so a new context option never rebills them.
+        if phase == "source-repair" and request.get("prior_findings"):
+            from backend.domains.llm_wiki.passage_assessment import offer_assessment
+            request = offer_assessment(request, record(request["output_schema"]))
         if page_context and (page_context.pairs or page_context.additions):
             request = page_context.prompt(request, audit=phase == "source-audit")
             if quote_evidence:
@@ -217,9 +220,6 @@ class ContextualReader:
                     body = self.pdf_body_slices.get(segment_source_key(quote_evidence[0]))
                     if body is not None and body in page_context.additions:
                         request["pdf_primary_body_position"] = quote_evidence.index(body) + 1
-        if phase == "source-repair" and request.get("prior_findings"):
-            from backend.domains.llm_wiki.passage_repair import DRAFT_RECONSTRUCTION_INSTRUCTION
-            request = {**request, "instruction": str(request["instruction"]) + DRAFT_RECONSTRUCTION_INSTRUCTION}
         if phase == "verify" and "instruction" in request:
             request["instruction"] = str(request["instruction"]) + (
                 " Prefix a finding limited to a specific note with its one-based label, such as note_2:. "
@@ -298,12 +298,15 @@ class ContextualReader:
                                        offer_excerpts, pdf_citations)
         display_phase = (
             "reviewing"
-            if phase in {"review", "verify", "source-audit", "source-audit-batch", "source-repair", "source-synthesis"} or key.startswith(("note-map", "all-notes"))
+            if phase in {"review", "verify", "source-audit", "source-audit-batch", "source-repair", "source-assessment", "source-synthesis"} or key.startswith(("note-map", "all-notes"))
             else "overview"
             if phase in {"overview", "synthesis"}
             else "planning"
         )
         structured_generate = recover_paid or (executor.generate_structured if executor else getattr(self.dependencies, "generate_structured", None))
+        if not checkpoint_only and phase == "source-repair" and request.get("prior_findings"):
+            if recover_proposal := getattr(executor, "generate_repair_proposal", None):
+                structured_generate = partial(recover_proposal, jobs=tuple(dict.fromkeys((*self.checkpoint_jobs, *checkpoint_jobs))))
         count = executor.count_tokens if executor else self.dependencies.count_tokens
         capacity = executor.input_budget if executor else self.budget
         count_review = getattr(executor, "count_structured_tokens", count)
@@ -316,7 +319,7 @@ class ContextualReader:
                        count_review: Callable[[str], int], capacity: int, page_context: PageContext | None,
                        checkpoint_only: bool) -> str:
         prompt = encoded(request)
-        size = count_review(prompt) if phase in {"source-audit", "source-audit-batch"} else count(prompt)
+        size = count_review(prompt) if phase in {"source-assessment", "source-audit", "source-audit-batch"} else count(prompt)
         if size > capacity and phase == "source-repair" and (page_context and page_context.additions or request.get("prior_findings")):
             # Keep both originals and retained notes when the draft would crowd them out.
             request["rejected_draft"] = {"omitted": "Reconstruct the passage from the supplied originals and return concise notes."}

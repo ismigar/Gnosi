@@ -107,6 +107,9 @@ class QuoteSelection:
         if self.phase == "source-audit":
             self._restore_audit(answer)
         elif self.phase == "interpret":
+            for anchored in (answer, *answer.get("amendments", [])):
+                if "evidence_quote_id" in anchored:
+                    anchored["evidence_quote"] = self.quotes[anchored.pop("evidence_quote_id")]
             passages = answer["passages"]
             for name, passage in passages.items():
                 if rejected and name in rejected:
@@ -293,6 +296,17 @@ def quote_selection(request: dict[str, Any], *, number_audit_evidence: bool = Tr
                 entry["note"] = note
             payload["instruction"] = str(payload.get("instruction", "")) + reference_instruction
     schema = selection_contract(payload["output_schema"], str(phase), primary_ids, len(quotes))
+    if "independent_assessment" in schema["properties"] and primary_ids[0]:
+        contracts = [schema]
+        if amendments := schema["properties"].get("amendments"):
+            contracts.append(amendments["items"])
+        for contract in contracts:
+            contract["properties"].pop("evidence_quote")
+            contract["properties"]["evidence_quote_id"] = {"type": "integer", "enum": primary_ids[0]}
+            contract["required"] = ["evidence_quote_id" if key == "evidence_quote" else key for key in contract["required"]]
+        payload["instruction"] = str(payload["instruction"]) + (
+            " For the assessment anchor and each amendment select evidence_quote_id from the primary choices."
+            " Gnosi preserves the exact original wording.")
     payload["output_schema"] = schema
     documents = {source.get("document", "") for source in catalog}
     if len(documents) == 1 and next(iter(documents)):
