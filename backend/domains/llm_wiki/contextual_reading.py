@@ -320,12 +320,26 @@ class ContextualReader:
                        count_review: Callable[[str], int], capacity: int, page_context: PageContext | None,
                        checkpoint_only: bool) -> str:
         prompt = encoded(request)
-        size = count_review(prompt) if phase in {"source-assessment", "source-disposition", "source-audit", "source-audit-batch"} else count(prompt)
+        measure = count_review if phase in {"source-repair", "source-assessment", "source-disposition", "source-audit", "source-audit-batch"} else count
+        size = measure(prompt)
         if size > capacity and phase == "source-repair" and (page_context and page_context.additions or request.get("prior_findings")):
-            # Keep both originals and retained notes when the draft would crowd them out.
-            request["rejected_draft"] = {"omitted": "Reconstruct the passage from the supplied originals and return concise notes."}
-            prompt = encoded(request)
-            size = count(prompt)
+            from backend.domains.llm_wiki.passage_repair_notes import compact_proposal_history
+            shortened = {**request, "rejected_draft": {"omitted": "Reconstruct the passage from the supplied originals and return concise notes."}}
+            # Try the historical wire first to find its paid answer even after an interrupted phase write.
+            for candidate in (shortened, compact_proposal_history(request), compact_proposal_history(shortened)):
+                alternate = encoded(candidate)
+                alternate_size = measure(alternate)
+                if alternate_size < size:
+                    prompt, size = alternate, alternate_size
+                if size <= capacity:
+                    break
+            if size > capacity and checkpoint_only:
+                return encoded(shortened)
+        if size > capacity and phase == "source-assessment":
+            from backend.domains.llm_wiki.passage_assessment import ASSESSMENT_DECISIONS, COMPACT_DECISIONS
+            instruction = str(request.get("instruction", "")).replace(ASSESSMENT_DECISIONS, COMPACT_DECISIONS, 1)
+            prompt = encoded({**request, "instruction": instruction})
+            size = measure(prompt)
         if size > capacity and not checkpoint_only:
             raise ReadingInputTooLarge("The reading phase exceeds the selected model's input budget")
         return prompt

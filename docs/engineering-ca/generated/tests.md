@@ -12,7 +12,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | --- | ---: | ---: |
 | Playwright | 41 | 132 |
 | Vitest | 792 | 3678 |
-| pytest | 879 | 6869 |
+| pytest | 879 | 6871 |
 
 ## Fitxers
 
@@ -1411,7 +1411,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | pytest | [`backend/tests/test_reading_budget.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reading_budget.py) | 19 | Python AST |
 | pytest | [`backend/tests/test_reading_cache_v2.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reading_cache_v2.py) | 6 | Python AST |
 | pytest | [`backend/tests/test_reading_correction_facsimile.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reading_correction_facsimile.py) | 5 | Python AST |
-| pytest | [`backend/tests/test_reading_coverage_citations.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reading_coverage_citations.py) | 6 | Python AST |
+| pytest | [`backend/tests/test_reading_coverage_citations.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reading_coverage_citations.py) | 8 | Python AST |
 | pytest | [`backend/tests/test_reading_estimate.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reading_estimate.py) | 12 | Python AST |
 | pytest | [`backend/tests/test_reading_memory_repairs.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reading_memory_repairs.py) | 4 | Python AST |
 | pytest | [`backend/tests/test_reading_passage_assessment.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reading_passage_assessment.py) | 15 | Python AST |

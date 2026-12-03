@@ -30,6 +30,23 @@ def single_quote_proposal(request: dict[str, Any]) -> dict[str, Any] | None:
             instruction.replace(COVERAGE_INSTRUCTION, "Use exact primary evidence even for an omission.", 1)}
 
 
+def compact_proposal_history(request: dict[str, Any]) -> dict[str, Any]:
+    """Reference exact findings already present in the request, retaining all original text and targets."""
+    previous = request.get("previously_rejected_proposal")
+    if not previous or not request.get("prior_findings"):
+        return request
+    names = {row["finding"]: key for key, row in request["prior_findings"].items()
+             if isinstance(row, dict) and isinstance(row.get("finding"), str)}
+    # Avoid conflating a literal finding named like a reference with a different finding.
+    literals = set(previous.get("findings", ())) | set(previous.get("anchors", {}))
+    if not literals or not literals <= names.keys():
+        return request
+    history = {**previous, "findings": [names[f] for f in previous.get("findings", ())],
+               "anchors": {names[f]: target for f, target in previous.get("anchors", {}).items()}}
+    return {**request, "previously_rejected_proposal": history,
+            "finding_references": "Previous findings and anchors use the keys of prior_findings."}
+
+
 def coverage_citations(answer: dict[str, object], primary: dict[str, object],
                        originals: list[dict[str, object]]) -> list[dict[str, object]]:
     citations = [{"segment_id": primary["id"], "quote": answer["evidence_quote"]}]

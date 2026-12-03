@@ -16,7 +16,7 @@ from backend.domains.llm_wiki.passage_repair_notes import (
     COVERAGE_QUOTES, amended_passage, amendment_schema, coverage_citations, recover_draft_evidence, validate_preserved_evidence,
 )
 from backend.domains.llm_wiki.proposal_dispositions import assessment_retry, validate_proposed_dispositions
-from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue
+from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue, ReadingInputTooLarge
 from backend.domains.llm_wiki.reading_quality import adjacent_originals
 from backend.domains.llm_wiki.review_draft_batches import check_note_capacity
 from backend.domains.llm_wiki.review_selection import passage_key
@@ -174,6 +174,10 @@ def initial_repair_request(reader: ContextualReader, reviewer: ReviewRuntime, pr
     return payload, schema
 
 
+class _ProposalInputTooLarge(ReadingInputTooLarge):
+    """The proposal itself did not fit. No independent assessment has begun."""
+
+
 def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: dict[str, object],
                    draft: dict[str, object], evidence: list[dict[str, object]], diagnostic: str,
                    context: PageContext, checkpoint_jobs: tuple[str, ...] = (), prior_issue: str = "",
@@ -230,11 +234,14 @@ def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: d
         except ValueError as error:
             raise PassageReviewIssue(str(error)) from error
 
-    answer = assessment_retry(rejected_proposal, validate) or reader.ask(
-        key, "source-repair", payload, validate, schema, executor=reviewer, quote_evidence=evidence, offer_excerpts=True,
-        pdf_citations=partial_citations([*supported_notes, *recovered], originals), page_context=context,
-        checkpoint_jobs=checkpoint_jobs, prior_review_issue=prior_issue, checkpoint_only=checkpoint_only,
-        recover_governed=checkpoint_only)
+    try:
+        answer = assessment_retry(rejected_proposal, validate) or reader.ask(
+            key, "source-repair", payload, validate, schema, executor=reviewer, quote_evidence=evidence, offer_excerpts=True,
+            pdf_citations=partial_citations([*supported_notes, *recovered], originals), page_context=context,
+            checkpoint_jobs=checkpoint_jobs, prior_review_issue=prior_issue, checkpoint_only=checkpoint_only,
+            recover_governed=checkpoint_only)
+    except ReadingInputTooLarge as error:
+        raise _ProposalInputTooLarge(str(error)) from error
     if answer.get("independent_assessment") is True:
         from backend.domains.llm_wiki.passage_assessment import assess_revision
         passage, notes, mapped = checked_notes(answer)
@@ -372,15 +379,23 @@ def resolve_rejection(reader: ContextualReader, reviewer: ReviewRuntime, review:
                     used.add(key)
                     extra_keys.append(key)
                     room -= cost
-    context = page_context(reader.pdf_edges, sources, cited, body_slices=reader.pdf_body_slices)
-    try:
-        passage = repair_passage(reader, reviewer, source, draft, sources, review.rejected[position],
-                                 context, checkpoint_jobs, prior_issue, prior_findings, rejected_proposal)
-    except RejectedProposal as rejection:
-        if extra_keys:
-            rejection.revision["repair_context"] = extra_keys
-        raise
-    return passage, [*sources, *context.additions]
+    while True:
+        context = page_context(reader.pdf_edges, sources, cited, body_slices=reader.pdf_body_slices)
+        try:
+            passage = repair_passage(reader, reviewer, source, draft, sources, review.rejected[position],
+                                     context, checkpoint_jobs, prior_issue, prior_findings, rejected_proposal)
+        except _ProposalInputTooLarge:
+            # Only discard new optional originals. Evidence from a paid proposal stays pinned.
+            if not extra_keys or (rejected_proposal or {}).get("repair_context"):
+                raise
+            extra_keys.pop()
+            sources.pop()
+        except RejectedProposal as rejection:
+            if extra_keys:
+                rejection.revision["repair_context"] = extra_keys
+            raise
+        else:
+            return passage, [*sources, *context.additions]
 
 
 def bind_reviewed_interpretation(

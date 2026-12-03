@@ -23,6 +23,26 @@ if TYPE_CHECKING:
     from backend.domains.llm_wiki.pdf_page_context import PageContext
 
 
+ASSESSMENT_DECISIONS = (
+    " For each decision select the affected one-based note, or zero for the coverage reason or an omission."
+    " Pick its one-based citation and copy a short exact excerpt of the affected title, body,"
+    " classification rationale, property value or coverage reason. Select every applicable"
+    " one-based finding number. Several findings may share one decision only when it accounts for each."
+    " Address every explicitly named original note; original_note_positions shows their numbers in this"
+    " reading, null for a new note. Report every additional defect as an unresolved decision with the exact"
+    " affected note or coverage number and an empty findings list. If it affects several targets,"
+    " report one decision on each. Leave unresolved_issues empty. You cannot edit"
+    " or approve a hypothetical future version."
+)
+
+COMPACT_DECISIONS = (
+    " For each decision select the one-based affected note (0 for coverage or an omission), its one-based citation,"
+    " exact affected wording (title, body, classification reason, property or coverage), and every applicable"
+    " one-based finding. Combine findings only when all are answered. Cover each named original per"
+    " original_note_positions (null for new). Report every additional defect as unresolved with findings []"
+    " on each affected target. Leave unresolved_issues empty. Judge only the supplied version.")
+
+
 def offer_assessment(request: dict[str, object], schema: dict[str, Any]) -> dict[str, object]:
     # Only the fresh wire contract changes. Old, strictly proved answers keep their identities.
     schema = {**schema, "properties": {**schema["properties"], "resolution_proofs": {"type": "null"},
@@ -336,15 +356,7 @@ def assess_proposal(reader: ContextualReader, reviewer: ReviewRuntime, passage: 
             " that into an established fact, drops a qualification, or omits a recoverable idea, mark unresolved"
             " and specify the required correction. Do the same if the evidence is insufficient to judge fidelity."
             " For an omission check that the primary supports no substantive note under the reading instructions."
-            " For each decision select the affected one-based note, or zero for the coverage reason or an omission."
-            " Pick its one-based citation and copy a short exact excerpt of the affected title, body,"
-            " classification rationale, property value or coverage reason. Select every applicable"
-            " one-based finding number. Several findings may share one decision only when it accounts for each."
-            " Address every explicitly named original note; original_note_positions shows their numbers in this"
-            " reading, null for a new note. Report every additional defect as an unresolved decision with the exact"
-            " affected note or coverage number and an empty findings list. If it affects several targets,"
-            " report one decision on each. Leave unresolved_issues empty. You cannot edit"
-            " or approve a hypothetical future version.")}
+            + ASSESSMENT_DECISIONS)}
 
     if anchors:
         payload["prior_assessment_targets"] = {issue: anchors[issue] for issue in findings if issue in anchors}

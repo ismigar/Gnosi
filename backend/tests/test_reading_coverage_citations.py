@@ -179,3 +179,53 @@ def test_rejected_wider_proposal_keeps_its_originals_for_the_next_correction(mon
     assert result["reason"] == "Helen lists options." and received == [["p", "n"], ["p", "n"]]
     with pytest.raises(passage_repair.PassageReviewIssue, match="unavailable"):
         passage_repair.resolve_rejection(*args, rejected_proposal=failed.value.revision, surrounding=[])
+
+
+def test_tight_window_uses_the_same_paid_recovery_wire_and_preserves_every_finding():
+    from backend.domains.llm_wiki.contextual_reading import ContextualReader
+
+    finding = "Verify the attribution of the observation to the speaker in the separate list introduction. " * 4
+    target = {"coverage": True, "target": {"body": "The notebook lists one possibility."}}
+    previous = {"findings": [finding], "anchors": {finding: target}, "passage": {"reason": "A possibility."}}
+    request = {"prior_findings": {"issue_1": {"finding": finding, "notes": []}}, "previously_rejected_proposal": previous,
+               "rejected_draft": {}, "primary_passages": ["The introduction"], "neighbours": ["The observation"]}
+    cap = len(encoded(request)) - 100
+    def sized(only_cache):
+        return ContextualReader._sized_request(request, "source-repair", len, len, cap, None, only_cache)
+    outgoing = sized(False)
+    assert outgoing == sized(True) and len(outgoing) <= cap
+    compact = json.loads(outgoing)
+    assert compact["previously_rejected_proposal"]["anchors"] == {"issue_1": target}
+    assert compact["previously_rejected_proposal"]["findings"] == ["issue_1"]
+    assert compact["prior_findings"]["issue_1"]["finding"] == finding
+    assert previous["findings"] == [finding] and compact["neighbours"] == request["neighbours"]
+
+
+def test_oversized_new_context_trims_optional_tail_before_generation(monkeypatch):
+    from types import SimpleNamespace
+    from backend.domains.llm_wiki import passage_repair
+    from backend.domains.llm_wiki.contextual_reading import ReadingCheckpointUnavailable
+    from backend.domains.llm_wiki.reading_batch_recovery import ReadingInputTooLarge
+    from backend.domains.llm_wiki.semantic_quote_contracts import segment_source_key
+
+    primary, introduction, footer = [{"id": str(n), "text": t} for n, t in enumerate(("List", "Speaker", "Footer"))]
+    reader = SimpleNamespace(pdf_edges={}, pdf_body_slices={})
+    review = SimpleNamespace(primary=[primary], passages=[{"notes": []}], rejected={0: "Check the speaker."})
+    evaluator = SimpleNamespace(count_tokens=len, input_budget=12000)
+    offered = []
+    def repair(_reader, _reviewer, source, draft, sources, *args, checkpoint_only=False):
+        if checkpoint_only:
+            raise ReadingCheckpointUnavailable("small context")
+        offered.append([row["text"] for row in sources])
+        if footer in sources:
+            raise passage_repair._ProposalInputTooLarge("too large before proposal")
+        return {"reason": "The speaker introduces the list."}
+
+    monkeypatch.setattr(passage_repair, "repair_passage", repair)
+    args = (reader, evaluator, review, 0, {"0": []}, [], (), "", ("Check the introduction.",))
+    result, _ = passage_repair.resolve_rejection(*args, surrounding=[introduction, footer])
+    assert result["reason"] and offered == [["List", "Speaker", "Footer"], ["List", "Speaker"]]
+    previous = {"repair_context": [segment_source_key(introduction), segment_source_key(footer)]}
+    with pytest.raises(ReadingInputTooLarge):
+        passage_repair.resolve_rejection(*args, rejected_proposal=previous, surrounding=[introduction, footer])
+    assert offered[-1] == ["List", "Speaker", "Footer"]
