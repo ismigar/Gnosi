@@ -31,7 +31,12 @@ def target_anchor(number: int, targets: list[dict[str, Any]], positions: list[in
                   coverage: dict[str, Any]) -> dict[str, Any]:
     if not number or not targets:
         return {"coverage": True, "target": coverage}
-    return {"coverage": False, "target": targets[number - 1], "original_note": positions[number - 1]}
+    anchor = {"coverage": False, "target": targets[number - 1], "original_note": positions[number - 1]}
+    if positions[number - 1] is None:
+        # A reconstructed note has no stable draft number. Only exact, unaffected
+        # siblings can safely be excluded if this proposal is rewritten or split.
+        anchor["other_note_fingerprints"] = [fingerprint(note) for i, note in enumerate(targets, 1) if i != number]
+    return anchor
 
 
 def unassigned_anchor(issue: str, targets: list[dict[str, Any]], positions: list[int | None],
@@ -72,6 +77,15 @@ def require_corrections(answer: dict[str, Any], targets: list[dict[str, Any]], p
         raise AssessmentObjections(issues)
 
 
+def reconstructed_targets(anchor: dict[str, Any], targets: list[dict[str, Any]]) -> set[int]:
+    if parts := anchor.get("parts"):
+        return {n for part in parts for n in reconstructed_targets(part, targets)}
+    if anchor.get("coverage") is not False or anchor.get("original_note") is not None:
+        return set()
+    siblings = set(anchor.get("other_note_fingerprints", []))
+    return {i for i, note in enumerate(targets, 1) if fingerprint(note) not in siblings} or {0}
+
+
 def check_anchor(finding: str, numbers: set[int], targets: list[dict[str, Any]], coverage: dict[str, Any],
                  anchor: dict[str, Any]) -> bool:
     if not anchor:
@@ -88,16 +102,11 @@ def check_anchor(finding: str, numbers: set[int], targets: list[dict[str, Any]],
         return False
     if anchor.get("original_note"):
         return True  # The named retained/reconstructed note is checked separately.
-    matching = {i for i, current in enumerate(targets, 1)
-                if previous.get("title") == current.get("title") or anchor.get("citation") in current["citations"]}
-    return bool(matching & numbers) if matching else 0 in numbers
+    return reconstructed_targets(anchor, targets) <= numbers
 
 
-def original_scope(finding: str, anchor: dict[str, Any]) -> str:
-    if not anchor:
-        return finding
-    return " ".join(f"note_{part['original_note']}" for part in anchor.get("parts", [anchor])
-                    if part.get("original_note"))
+def original_targets(anchor: dict[str, Any]) -> set[int]:
+    return {part["original_note"] for part in anchor.get("parts", [anchor]) if part.get("original_note")}
 
 
 def _json_text(text: str) -> str:

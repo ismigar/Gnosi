@@ -317,6 +317,7 @@ def test_complete_invalid_sibling_and_cutoff_preserve_the_other_paid_finding():
         calls = []
         def review(prompt, validate, timeout):
             request = json.loads(prompt)
+            assert list(request["output_schema"]["properties"]) == ["unresolved_issues", "decisions"]
             group = request["findings"]
             calls.append(group)
             if group == findings:
@@ -389,7 +390,7 @@ def test_cutoff_after_the_last_closed_array_can_resume_the_exact_receipt_without
 
 
 def test_explicit_decision_targets_override_subject_vocabulary_and_compound_objections_keep_both_targets():
-    from backend.domains.llm_wiki.assessment_evidence import AssessmentObjections, check_anchor, original_scope, require_corrections
+    from backend.domains.llm_wiki.assessment_evidence import AssessmentObjections, check_anchor, original_targets, require_corrections
     from backend.domains.llm_wiki.passage_assessment import unchanged_target
     coverage = {"body": "The study reports participation.", "citations": ["participation"]}
     first = {"title": "Enrollment", "body": "100 enrolled.", "citations": ["100"]}
@@ -402,7 +403,7 @@ def test_explicit_decision_targets_override_subject_vocabulary_and_compound_obje
         with pytest.raises(AssessmentObjections) as rejected_assessment:
             require_corrections(answer, targets, [1, 2], coverage)
         finding, anchor = next(iter(rejected_assessment.value.anchors.items()))
-        assert original_scope(finding, anchor) == "note_2"
+        assert original_targets(anchor) == {2}
         assert not unchanged_target(anchor, [first, corrected], coverage["body"])
         assert check_anchor(finding, {2}, [first, corrected], coverage, anchor)
     with pytest.raises(AssessmentObjections) as compound:
@@ -414,3 +415,33 @@ def test_explicit_decision_targets_override_subject_vocabulary_and_compound_obje
     assert unchanged_target(anchor, [first, corrected], coverage["body"])
     assert not unchanged_target(anchor, [first, corrected], changed_coverage["body"])
     assert check_anchor(finding, {0, 2}, [first, corrected], changed_coverage, anchor)
+
+
+def test_reconstructed_note_can_change_title_and_citation_without_transferring_its_objection_to_a_sibling():
+    from backend.domains.llm_wiki.assessment_evidence import AssessmentObjections, check_anchor, require_corrections
+    coverage = {"body": "The source describes a survey and its policy.", "citations": ["survey and policy"]}
+    first = {"title": "Enrollment", "body": "100 enrolled.", "citations": ["survey and policy"]}
+    incorrect = {"title": "Insurance", "body": "All were insured.", "citations": first["citations"]}
+    corrected = {"title": "Eligibility", "body": "Only employees were insured.", "citations": ["employees"]}
+    with pytest.raises(AssessmentObjections) as rejected_assessment:
+        require_corrections({"decisions": [{"note": 2, "citation": 1, "status": "unresolved", "reason": "Qualify who was insured."}]},
+                            [first, incorrect], [1, None], coverage)
+    finding, anchor = next(iter(rejected_assessment.value.anchors.items()))
+    assert not check_anchor(finding, {1}, [first, {**incorrect, "title": "Policy"}], coverage, anchor)
+    assert check_anchor(finding, {2}, [first, corrected], coverage, anchor)
+    assert check_anchor(finding, {1}, [corrected, first], coverage, anchor)
+    assert check_anchor(finding, {0}, [first], coverage, anchor)
+    extra = {**corrected, "title": "Dependent coverage"}
+    assert not check_anchor(finding, {2}, [first, corrected, extra], coverage, anchor)
+    assert check_anchor(finding, {2, 3}, [first, corrected, extra], coverage, anchor)
+
+    # Older providers can name both a retained and a reconstructed note in one objection.
+    from backend.domains.llm_wiki.passage_assessment import check_decisions
+    with pytest.raises(AssessmentObjections) as compound:
+        require_corrections({"unresolved_issues": ["Correct note_1 and note_2."]}, [first, incorrect], [1, None], coverage)
+    findings = compound.value.issues
+    revisions = [{**first, "body": "100 adults enrolled."}, corrected]
+    rows = [{"note": i, "findings": [1], "citation": 1, "reading_excerpt": note["body"],
+             "status": "addressed", "reason": "The original specifies this group."} for i, note in enumerate(revisions, 1)]
+    check_decisions({"unresolved_issues": [], "decisions": rows}, {}, revisions, coverage, findings,
+                    [1, None], {2}, [], compound.value.anchors)

@@ -5,7 +5,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, cast
 
 from backend.domains.llm_wiki.assessment_evidence import (
-    AssessmentObjections, check_anchor, closed_assessment, incomplete_text, original_scope, partial_assessment, require_corrections,
+    AssessmentObjections, check_anchor, closed_assessment, incomplete_text, original_targets, partial_assessment, reconstructed_targets, require_corrections,
 )
 from backend.domains.llm_wiki.audit_findings import ReportedAuditIssues, covers_draft_finding, issue_texts
 from backend.domains.llm_wiki.chunking import record, records
@@ -143,7 +143,14 @@ def check_decisions(answer: dict[str, object], schema: dict[str, Any], targets: 
         anchor = (anchors or {}).get(finding, {})
         if not check_anchor(finding, numbers, targets, coverage, anchor):
             raise PassageReviewIssue("Assess the correction on the previously affected note or coverage: " + finding)
-        if not numbers or (not anchor.get("whole") and not covers_draft_finding(original_scope(finding, anchor), numbers, positions, unsupported, originals)):
+        if anchor:
+            # A compound objection may also require reconstructed notes or coverage.
+            # Their decisions are independent of the identities of retained drafts.
+            resolved = {draft for drafts in originals.values() for draft in drafts}
+            valid_scope = original_targets(anchor) <= resolved
+        else:
+            valid_scope = covers_draft_finding(finding, numbers, positions, unsupported, originals)
+        if not numbers or not valid_scope:
             raise PassageReviewIssue("Account for every finding on each affected note: " + finding)
 
 
@@ -270,7 +277,8 @@ def assess_proposal(reader: ContextualReader, reviewer: ReviewRuntime, passage: 
         choices["properties"].update(original_note={"type": "integer", "minimum": 0, "maximum": len(draft_notes)},
                                      original_excerpt={"type": "string"})
         choices["required"].extend(["original_note", "original_excerpt"])
-    schema = obj({"decisions": {"type": "array", "minItems": 1, "items": choices}, "unresolved_issues": {**TEXTS, "maxItems": 0}})
+    # Close the empty global field first so interrupted decisions can be reused safely.
+    schema = obj({"unresolved_issues": {**TEXTS, "maxItems": 0}, "decisions": {"type": "array", "minItems": 1, "items": choices}})
     payload: dict[str, object] = {
         "reading_engine": "semantic", "originals": [{"id": s["id"], **source_view(s)} for s in sources],
         "primary": primary["id"], "page_pairs": [(numbers[left], numbers[right]) for left, right in context.bindings],
@@ -300,6 +308,13 @@ def assess_proposal(reader: ContextualReader, reviewer: ReviewRuntime, passage: 
 
     if anchors:
         payload["prior_assessment_targets"] = {issue: anchors[issue] for issue in findings if issue in anchors}
+        replacements = {issue: sorted(required) for issue in findings
+                        if (required := reconstructed_targets(anchors.get(issue, {}), targets))}
+        if replacements:
+            payload["required_reconstruction_targets"] = replacements
+            payload["instruction"] = str(payload["instruction"]) + (
+                " For each finding in required_reconstruction_targets, compare the rejected wording with every"
+                " listed current note. When no replacement remains, assess its omission on coverage zero.")
     payload["instruction"] = str(payload["instruction"]) + (
         " For objections about the coverage reason or an omitted unsupported draft, address the coverage itself"
         " using note zero. A combined finding can require both a coverage decision and a note decision."
