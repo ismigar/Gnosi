@@ -276,6 +276,60 @@ def test_reconstruction_honours_the_explicit_amendment_and_previous_evidence(old
         assert any(c["segment_id"] == other["id"] for c in saved[0]["citations"])
 
 
+@pytest.mark.parametrize("retained_sibling", [False, True])
+def test_resuming_preserves_grounded_draft_evidence(retained_sibling):
+    from backend.domains.llm_wiki.passage_repair import bind_reviewed_interpretation
+    from backend.tests.test_reading_pdf_page_context import chunk, segment
+
+    primary = segment("alpha-s1-a", 1, 1, "The estimate depends on calibration.")
+    neighbour = segment("alpha-s2-b", 1, 2, "The original applies to matching instruments.")
+    bridge = segment("alpha-s3-c", 1, 3, "All samples were read the same day.")
+    cooling = segment("alpha-s4-d", 1, 4, "The cooling unit remained switched off.")
+    book, _, _ = setup()
+    book.chunks = [chunk("alpha", item, kind="text") for item in (primary, neighbour, bridge, cooling)]
+
+    def note(title, body, quotes):
+        return {"title": title, "body_md": body, "quotes": quotes, "properties": {}}
+
+    equipment = note("Cooling", cooling["text"], [primary["text"], cooling["text"]])
+    if retained_sibling:
+        original = [note("Estimate", "Calibration affects the reading.", [primary["text"]]), equipment]
+    else:
+        original = [equipment]
+        equipment["quotes"].append("This quotation does not occur in the originals.")
+    draft = {"passages": [{"reason": "The passage is truncated.", "notes": original, "needs_specialist": True}],
+             "questions": [], "warnings": [], "themes": [], "contradictions": []}
+
+    def review(prompt, validate, timeout):
+        text, condition = primary["text"], neighbour["text"]
+        amended = note("“matching instruments”", f"{text} {condition}", [text, condition])
+        answer = {"evidence_quote": text, "unresolved_issues": [],
+                  "passages": [{"reason": "The measurements assume matching equipment.", "notes": [amended]}],
+                  "resolution_proofs": {"issue_1": {"note": 1, "reason": "State the condition.", "evidence_quote": text}}}
+        if retained_sibling:
+            answer["amendments"] = [{"retained_note": i, "replacement_note": i, "reason": "Review the equipment.",
+                                     "evidence_quote": text} for i in (1, 2)]
+            answer["passages"][0]["notes"].append({**amended, "title": "Calibration"})
+            with pytest.raises(ValueError, match="previous source evidence"):
+                validate(answer)
+            answer["amendments"].pop()
+            answer["passages"][0]["notes"].pop()
+            answer["resolution_proofs"]["issue_1"]["note"] = 2
+        else:
+            with pytest.raises(ValueError, match="previous source evidence"):
+                validate(answer)
+            amended["body_md"] += "\n\n" + cooling["text"]
+            amended["quotes"].append(cooling["text"])
+        validate(answer)
+        return encoded(answer), "reviewer"
+
+    attach_reviewer(book, review)
+    selected = book.chunks[0]
+    plans, _ = bind_reviewed_interpretation(book, book.dependencies.reviewer, [selected], [primary, cooling], draft,
+        prior_issues={(selected["id"], primary["id"]): "note_1: The draft omitted the calibration condition."})
+    assert any(c["segment_id"] == cooling["id"] for n in plans[selected["id"]]["notes"] for c in n["citations"])
+
+
 @pytest.mark.parametrize(("next_page", "retained_title", "punctuated"),
                          [(2, False, False), (2, True, False), (2, True, True), (3, False, False)])
 def test_reconstruction_needs_the_printed_page_and_a_qualified_title(next_page, retained_title, punctuated):

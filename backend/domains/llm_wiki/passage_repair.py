@@ -12,7 +12,7 @@ from backend.domains.llm_wiki.contextual_reading import ContextualReader, finger
 from backend.domains.llm_wiki.pdf_page_context import PageContext, page_context
 from backend.domains.llm_wiki.pdf_review_excerpts import partial_citations
 from backend.domains.llm_wiki.independent_review import fits_review
-from backend.domains.llm_wiki.passage_repair_notes import amended_passage, amendment_schema
+from backend.domains.llm_wiki.passage_repair_notes import amended_passage, amendment_schema, validate_preserved_evidence
 from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue
 from backend.domains.llm_wiki.reading_quality import adjacent_originals
 from backend.domains.llm_wiki.review_draft_batches import check_note_capacity
@@ -139,6 +139,7 @@ def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: d
     key = "passage-repair-" + fingerprint([reviewer.identity, draft, payload])[:24]
     base_schema = schema
     findings = tuple(issue_texts(prior_issue)) if prior_findings is None else prior_findings
+    unsupported_positions = set(range(1, len(draft_notes) + 1)) - set(retained_positions)
     if findings:
         schema = {**schema, "properties": dict(schema["properties"]), "required": list(schema["required"])}
         payload["output_schema"] = schema
@@ -159,6 +160,9 @@ def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: d
         originals = [*evidence, *context.additions]
         notes = audited_draft_notes(reader, reviewer, primary, passage, originals)
         if findings:
+            previous = [supported_notes[i] if i is not None else None for i in original_positions]
+            validate_preserved_evidence(notes, previous, [draft_notes[i - 1] for i in sorted(unsupported_positions)],
+                                        primary, originals)
             # Running margins remain cit-able originals, but they are neither a
             # continuation of a claim nor evidence that a note lost its qualifier.
             margins = reader.pdf_running_margins
@@ -171,12 +175,11 @@ def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: d
                              and segment_source_key(s) not in supplied_slices}
             proof_primary = supplied_slices.get(primary_key, primary)
             validate_resolution_proofs(answer, record(payload.get("prior_findings")), notes,
-                                       [proof_primary] * len(notes), [supported_notes[i] if i is not None else None
-                                                                      for i in original_positions],
+                                       [proof_primary] * len(notes), previous,
                                        list(proof_sources.values()),
                                        draft_positions=[retained_positions[i] if i is not None else None
                                                         for i in original_positions],
-                                       unsupported_draft_notes=set(range(1, len(draft_notes) + 1)) - set(retained_positions),
+                                       unsupported_draft_notes=unsupported_positions,
                                        page_pairs=context.bindings)
         citation_issues = getattr(reader.dependencies, "citation_issues", None)
         if citation_issues and any(citation_issues(notes, reader.origins)):

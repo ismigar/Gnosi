@@ -328,14 +328,15 @@ def _material_resolution(note: dict[str, object], old: dict[str, object], findin
     return _whole_literal_resolution(old, note, quote, attested, scope, sources)
 
 
-def _retains_bound_citations(note: dict[str, object], old: dict[str, object],
-                             sources: list[dict[str, object]]) -> bool:
-    current = records(note.get("citations"))
-    full_sources = _bound_segments(note, sources)
-    old_body, new_body = str(old["body_md"]), str(note["body_md"])
+def preserves_source_evidence(notes: list[dict[str, object]], old: dict[str, object],
+                              sources: list[dict[str, object]]) -> bool:
+    current = [citation for note in notes for citation in records(note.get("citations"))]
+    full_sources = _bound_segments({"citations": current}, sources)
+    old_body = str(old.get("body_md", ""))
+    new_bodies = [str(note["body_md"]) for note in notes]
     for citation in records(old.get("citations")):
         segment, quote = citation["segment_id"], str(citation["quote"])
-        if quote in old_body and quote not in new_body:
+        if quote in old_body and not any(quote in body for body in new_bodies):
             return False
         if not (any(c["segment_id"] == segment and quote in str(c["quote"]) for c in current)
                 or any(segment in identifiers and quote in literal for literal, identifiers in full_sources.items())):
@@ -361,12 +362,10 @@ def _joins_missing_pdf_pages(body: str, sources: list[dict[str, object]]) -> boo
     return False
 
 
-def _valid_draft_repair(note: dict[str, object], old: dict[str, object] | None,
-                         sources: list[dict[str, object]], page_pairs: tuple[tuple[str, str], ...]) -> bool:
+def _valid_draft_repair(note: dict[str, object], sources: list[dict[str, object]],
+                         page_pairs: tuple[tuple[str, str], ...]) -> bool:
     from backend.domains.llm_wiki.semantic_quote_contracts import segment_source_key
 
-    if old is not None and not _retains_bound_citations(note, old, sources):
-        return False
     body = str(note["body_md"]).strip()
     attested = _bound_segments(note, sources)
     parts = _verbatim_body(body, attested)
@@ -425,7 +424,7 @@ def _valid_disposition(decision: dict[str, object], allowed: set[int], issue: st
         return False
     if old is not None and old.get("source_segment_id") != primary["id"]:
         return False
-    if draft_repair and not _valid_draft_repair(selected, old, sources, page_pairs):
+    if draft_repair and not _valid_draft_repair(selected, sources, page_pairs):
         return False
     if old is not None and _material_resolution(selected, old, issue, quote, sources, page_pairs):
         return True

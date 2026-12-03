@@ -66,8 +66,8 @@ def test_repeated_pdf_margins_do_not_hide_the_text_on_either_side_of_a_page_brea
 
 
 @pytest.mark.parametrize("transport", ["attachment", "leased_attachment", "url"])
-@pytest.mark.parametrize("multiline", [False, True])
-def test_exact_printed_pdf_margins_are_excluded_from_merged_body_slices(tmp_path, monkeypatch, transport, multiline):
+@pytest.mark.parametrize("layout", ["single_line", "multiline", "numbered"])
+def test_exact_printed_pdf_margins_are_excluded_from_merged_body_slices(tmp_path, monkeypatch, transport, layout):
     from contextlib import contextmanager
     from types import SimpleNamespace
 
@@ -87,12 +87,15 @@ def test_exact_printed_pdf_margins_are_excluded_from_merged_body_slices(tmp_path
     }))
     finish = "The proposed result holds only"
     start = "if the two measurements are independent."
-    for first, last in [("Introduction to the experiment.", finish), (start, "A separate analysis follows.")]:
+    paragraphs = [("Introduction to the experiment.", finish), (start, "A separate analysis follows.")]
+    for number, (first, last) in enumerate(paragraphs, 11):
         page = writer.add_blank_page(width=600, height=800)
         page[NameObject("/Resources")] = DictionaryObject({NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})})
         stream = DecodedStreamObject()
-        header = ("(Field observations.) Tj 0 -16 Td (Research notes) Tj 0 -44 Td" if multiline
-                  else "(Field observations) Tj 0 -60 Td")
+        header = "(Field observations) Tj 0 -60 Td"
+        if layout != "single_line":
+            line = str(number) if layout == "numbered" else "Research notes"
+            header = f"(Field observations.) Tj 0 -16 Td ({line}) Tj 0 -44 Td"
         stream.set_data((f"BT /F1 12 Tf 45 770 Td {header} ({first}) Tj "
                          f"0 -22 Td ({last}) Tj 0 -650 Td (Field notebook) Tj ET").encode("ascii"))
         page[NameObject("/Contents")] = writer._add_object(stream)

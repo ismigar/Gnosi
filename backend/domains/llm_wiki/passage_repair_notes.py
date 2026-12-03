@@ -3,9 +3,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from backend.domains.llm_wiki.audit_findings import preserves_source_evidence
 from backend.domains.llm_wiki.chunking import records
 from backend.domains.llm_wiki.reading_quality import validate_boundary_coverage
-from backend.domains.llm_wiki.semantic_contracts import TEXT, obj
+from backend.domains.llm_wiki.semantic_contracts import TEXT, bind_quotations, obj
 
 
 def amendment_schema(count: int) -> dict[str, Any]:
@@ -49,3 +50,15 @@ def amended_passage(answer: dict[str, object], retained: list[dict[str, object]]
     if any(note not in accepted for note in excluded):
         raise ValueError("Keep a grounded original note unless an identical copy remains. Correct its text or leave the exclusion unresolved.")
     return {**passage, "notes": accepted}, original_positions
+
+
+def validate_preserved_evidence(notes: list[dict[str, object]], previous: list[dict[str, object] | None],
+                                unsupported: list[dict[str, object]], primary: dict[str, object],
+                                sources: list[dict[str, object]]) -> None:
+    comparisons = [([note], old) for note, old in zip(notes, previous, strict=True) if old is not None]
+    for rejected in unsupported:
+        citations, _ = bind_quotations(rejected, primary, sources, allow_unbound=True)
+        if citations:
+            comparisons.append((notes, {"citations": citations, "body_md": rejected.get("body_md", "")}))
+    if any(not preserves_source_evidence(current, old, sources) for current, old in comparisons):
+        raise ValueError("Substantiate the correction while preserving its previous source evidence")

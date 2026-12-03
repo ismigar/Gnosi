@@ -58,7 +58,7 @@ def _printed_edge(lines: list[PrintedLine], bottom: float, top: float, *, header
         margin.append(text)
         gap = height - neighbour if header else neighbour - height
         if gap >= 2.5 * max(size, neighbour_size):
-            return " ".join(margin if header else reversed(margin))
+            return "\n".join(margin if header else reversed(margin))
     return ""
 
 
@@ -150,6 +150,10 @@ def _trim_printed_page(sources: list[dict[str, object]], header: str, footer: st
                 **locator, "char_start": offset + start, "char_end": offset + end}}
 
 
+def _margin_pattern(block: str) -> tuple[str | None, ...]:
+    return tuple(None if line.isdecimal() else line for line in block.splitlines())
+
+
 def pdf_margin_layout(chunks: list[dict[str, object]], origins: list[dict[str, object]],
                       ) -> tuple[set[str], dict[str, dict[str, object]]]:
     """Keep printed body text and exact offsets separately from recurring layout."""
@@ -167,12 +171,13 @@ def pdf_margin_layout(chunks: list[dict[str, object]], origins: list[dict[str, o
             if not any(owner.get(field) for field in ("_pdf_printed_margins", "_annotation_pdf_sha256")):
                 omissions.update(_literal_margin_candidates(pages))
             continue
-        headers = Counter(line for line, _ in printed.values() if line)
-        footers = Counter(line for _, line in printed.values() if line)
+        headers = Counter(_margin_pattern(block) for block, _ in printed.values() if block)
+        footers = Counter(_margin_pattern(block) for _, block in printed.values() if block)
         for page, (header, footer) in printed.items():
             if page in pages:
-                _trim_printed_page(pages[page], header if headers[header] > 1 else "",
-                                   footer if footers[footer] > 1 else "", omissions, slices)
+                start = " ".join(header.splitlines()) if headers[_margin_pattern(header)] > 1 else ""
+                end = " ".join(footer.splitlines()) if footers[_margin_pattern(footer)] > 1 else ""
+                _trim_printed_page(pages[page], start, end, omissions, slices)
     return omissions, slices
 
 
