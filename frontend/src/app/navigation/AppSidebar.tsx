@@ -279,6 +279,7 @@ export function AppSidebar() {
                 aria-label={t('sidebar.main_navigation', 'Main navigation')}
                 aria-hidden={isCompact && !mobileOpen ? 'true' : undefined}
                 inert={isCompact && !mobileOpen}
+                data-gnosi-tooltip-placement="inline-end"
                 className={`app-sidebar ${mobileOpen ? 'app-sidebar--open' : ''}`}
             >
                 <div className="app-sidebar__header">

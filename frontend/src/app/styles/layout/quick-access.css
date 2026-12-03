@@ -33,7 +33,6 @@
 }
 
 .app-quick-access::-webkit-scrollbar { display: none; }
-.app-quick-access .app-sidebar__tooltip { inset-inline-start: 48px; }
 
 .app-sidebar-mobile-toggle {
   display: none;
