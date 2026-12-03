@@ -42,6 +42,7 @@ export function createSettingsApiFixture(): SettingsApiFixture {
         '/api/ai/models': { configured_models: [model], models: [model], budget: fixture.savedBudget, currency: usage.currency },
         '/api/ai/model-comparison': { models: [] },
         '/api/ai/usage': { ...usage, budget: fixture.savedBudget },
+        '/api/ai/model-reliability': { models: [], window_days: 30 },
         '/api/vault/tables': [],
         '/api/vault/databases': fixture.databaseRows,
         '/api/graph': { nodes: [], edges: [] },
