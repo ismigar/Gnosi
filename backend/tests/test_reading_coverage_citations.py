@@ -108,3 +108,72 @@ def test_repeated_repair_can_read_list_introductions_beyond_immediate_neighbours
     assert [s["id"] for s in nearest["a3"]] == ["a2", "a4"]
     assert [s["id"] for s in wider["a3"]] == ["a2", "a4", "a1", "a0"]
     assert wider["b"] == []
+
+
+def test_paid_single_quote_proposal_survives_the_coverage_upgrade(tmp_path, monkeypatch):
+    import hashlib
+    from backend.domains.llm_wiki.passage_assessment import offer_assessment
+    from backend.domains.llm_wiki.passage_repair_notes import single_quote_proposal
+    from backend.domains.llm_wiki.semantic_contracts import TEXT, TEXTS, interpretation_schema, obj
+    from backend.services.agent_execution_scope import execution_scope
+    from backend.services.llm_wiki_reading_runtime import ReadingRuntime
+    from backend.tests.test_agent_execution import install_workflow, runtime
+
+    scope, snapshot = runtime.__wrapped__(monkeypatch, tmp_path)
+    reviewer = ReadingRuntime(snapshot.agent_id, "test", "fake", "", 48000, snapshot, skill_id=snapshot.skill_ids[0])
+    monkeypatch.setattr(reviewer, "count_tokens", lambda text, **kwargs: len(text))
+    primary = {"document": "Essay", "location": {"paragraph": 1}, "text": "The figure is only referenced."}
+    schema = obj({"passages": interpretation_schema(1, [])["properties"]["passages"], "evidence_quote": TEXT,
+                  "unresolved_issues": TEXTS, "resolution_proofs": {"type": "null"}})
+    request = offer_assessment({"phase": "source-repair", "reading_engine": "semantic", "primary_passages": [primary],
+                                "neighbours": [], "prior_findings": {"issue_1": {"finding": "Check the figure.", "notes": []}}}, schema)
+    old = single_quote_proposal(request)
+    assert old is not None and "coverage_quotes" not in old["output_schema"]["properties"]
+    # This digest identifies the instruction that the single-quote backend actually sent.
+    assert hashlib.sha256(old["instruction"].encode()).hexdigest() == "eb8c0e6cfa8b84be3742168f6a7c4e47b4888c9a9a8c5f90fb71be479abf0b7e"
+    answer = {"passages": {"passage_1": {"reason": "A reference to a figure.", "notes": []}}, "resolution_proofs": None,
+              "independent_assessment": True, "evidence_quote_id": 1, "unresolved_issues": []}
+    calls = install_workflow(monkeypatch, [encoded(answer)])
+
+    def validate(parsed):
+        assert parsed["evidence_quote"] == primary["text"] and parsed["independent_assessment"]
+
+    with execution_scope(scope):
+        paid, _ = reviewer.generate_structured(encoded(old), validate, 60)
+        recovered, _ = reviewer.recover_repair_proposal(encoded(request), validate, 60, ())
+        resumed, _ = reviewer.generate_repair_proposal(encoded(request), validate, 60, ())
+    assert json.loads(paid) == json.loads(recovered) == json.loads(resumed) and len(calls) == 1
+
+
+def test_rejected_wider_proposal_keeps_its_originals_for_the_next_correction(monkeypatch):
+    from types import SimpleNamespace
+    from backend.domains.llm_wiki import passage_repair
+    from backend.domains.llm_wiki.contextual_reading import ReadingCheckpointUnavailable
+    from backend.domains.llm_wiki.passage_assessment import RejectedProposal
+    from backend.domains.llm_wiki.semantic_quote_contracts import segment_source_key
+
+    primary = {"id": "p", "text": "Collect the observations.", "locator": {"paragraph": 4}}
+    intro = {"id": "n", "text": "Helen lists possibilities.", "locator": {"paragraph": 1}}
+    review = SimpleNamespace(primary=[primary], passages=[{"notes": []}], rejected={0: "Check the speaker."})
+    reader = SimpleNamespace(pdf_edges={}, pdf_body_slices={})
+    evaluator = SimpleNamespace(count_tokens=len, input_budget=12000)
+    received = []
+
+    def repair(_reader, _reviewer, source, draft, sources, diagnostic, context, jobs, issue, findings,
+               previous=None, *, checkpoint_only=False):
+        if checkpoint_only:
+            raise ReadingCheckpointUnavailable("small context")
+        received.append([s["id"] for s in sources])
+        if previous is None:
+            raise RejectedProposal({"reason": "A promise"}, ["The list gives options."], {})
+        return {"reason": "Helen lists options."}
+
+    monkeypatch.setattr(passage_repair, "repair_passage", repair)
+    args = (reader, evaluator, review, 0, {"p": []}, [], (), "Check attribution", ("Check the list introduction.",))
+    with pytest.raises(RejectedProposal) as failed:
+        passage_repair.resolve_rejection(*args, surrounding=[intro])
+    assert failed.value.revision["repair_context"] == [segment_source_key(intro)]
+    result, _ = passage_repair.resolve_rejection(*args, rejected_proposal=failed.value.revision, surrounding=[intro])
+    assert result["reason"] == "Helen lists options." and received == [["p", "n"], ["p", "n"]]
+    with pytest.raises(passage_repair.PassageReviewIssue, match="unavailable"):
+        passage_repair.resolve_rejection(*args, rejected_proposal=failed.value.revision, surrounding=[])

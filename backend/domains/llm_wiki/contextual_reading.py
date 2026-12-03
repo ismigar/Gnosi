@@ -304,8 +304,9 @@ class ContextualReader:
             else "planning"
         )
         structured_generate = recover_paid or (executor.generate_structured if executor else getattr(self.dependencies, "generate_structured", None))
-        if not checkpoint_only and phase == "source-repair" and request.get("prior_findings"):
-            if recover_proposal := getattr(executor, "generate_repair_proposal", None):
+        if phase == "source-repair" and request.get("prior_findings"):
+            method = "recover_repair_proposal" if checkpoint_only else "generate_repair_proposal"
+            if recover_proposal := getattr(executor, method, None):
                 structured_generate = partial(recover_proposal, jobs=tuple(dict.fromkeys((*self.checkpoint_jobs, *checkpoint_jobs))))
         count = executor.count_tokens if executor else self.dependencies.count_tokens
         capacity = executor.input_budget if executor else self.budget

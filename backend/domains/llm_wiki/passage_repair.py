@@ -339,14 +339,21 @@ def resolve_rejection(reader: ContextualReader, reviewer: ReviewRuntime, review:
                       checkpoint_jobs: tuple[str, ...], prior_issue: str, prior_findings: tuple[str, ...] | None = None,
                       rejected_proposal: dict[str, Any] | None = None, *, surrounding: list[dict[str, object]] | None = None,
                       ) -> tuple[dict[str, object], list[dict[str, object]]]:
+    from backend.domains.llm_wiki.passage_assessment import RejectedProposal
     source, draft = review.primary[position], review.passages[position]
     sources = repair_sources(source, draft, neighbours[passage_key(source)], evidence)
     cited = repair_sources(source, draft, [], sources)
-    initial = page_context(reader.pdf_edges, sources, cited, body_slices=reader.pdf_body_slices)
-    if surrounding and prior_findings and not rejected_proposal:
+    extra_keys = list((rejected_proposal or {}).get("repair_context", []))
+    if extra_keys:
+        available = {segment_source_key(s): s for s in surrounding or []}
+        if not all(key in available for key in extra_keys):
+            raise PassageReviewIssue("The additional originals used by the previous proposal are unavailable")
+        sources.extend(available[key] for key in extra_keys)
+    elif surrounding and prior_findings and not rejected_proposal:
         # A specialist unable to form a proposal from the immediate neighbours may need
         # a list introduction, speaker or qualification several short paragraphs away.
         try:
+            initial = page_context(reader.pdf_edges, sources, cited, body_slices=reader.pdf_body_slices)
             passage = repair_passage(reader, reviewer, source, draft, sources, review.rejected[position],
                                      initial, checkpoint_jobs, prior_issue, prior_findings, checkpoint_only=True)
             return passage, [*sources, *initial.additions]
@@ -362,11 +369,17 @@ def resolve_rejection(reader: ContextualReader, reviewer: ReviewRuntime, review:
                 if cost <= room:
                     sources.append(original)
                     used.add(key)
+                    extra_keys.append(key)
                     room -= cost
-        initial = page_context(reader.pdf_edges, sources, cited, body_slices=reader.pdf_body_slices)
-    passage = repair_passage(reader, reviewer, source, draft, sources, review.rejected[position],
-                             initial, checkpoint_jobs, prior_issue, prior_findings, rejected_proposal)
-    return passage, [*sources, *initial.additions]
+    context = page_context(reader.pdf_edges, sources, cited, body_slices=reader.pdf_body_slices)
+    try:
+        passage = repair_passage(reader, reviewer, source, draft, sources, review.rejected[position],
+                                 context, checkpoint_jobs, prior_issue, prior_findings, rejected_proposal)
+    except RejectedProposal as rejection:
+        if extra_keys:
+            rejection.revision["repair_context"] = extra_keys
+        raise
+    return passage, [*sources, *context.additions]
 
 
 def bind_reviewed_interpretation(

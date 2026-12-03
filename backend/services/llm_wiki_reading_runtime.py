@@ -314,16 +314,22 @@ class ReadingRuntime:
                       *, literal_only: bool = False) -> tuple[str, str]:
         """Look up validated audit operations, including a coverage pass whose phase write was interrupted."""
         from backend.domains.llm_wiki.contextual_reading import ReadingCheckpointUnavailable
+        from backend.domains.llm_wiki.passage_repair_notes import single_quote_proposal
         from backend.domains.llm_wiki.semantic_quote_selection import quote_selection
         from backend.services.agent_execution import recover_reading_operation
         envelope = json.loads(prompt)
         if envelope.get('phase') == 'source-audit-batch' and envelope.get('source_binding'):
             from backend.services.reading_correction_facsimile import recover_batch
             return recover_batch(self, prompt, envelope, validate, timeout)
-        for numbered in ((False,) if literal_only else (False, True)):
-            selection = quote_selection(envelope, number_audit_evidence=numbered)
+        variants = [(envelope, False)]
+        if not literal_only and envelope.get("phase") == "source-audit":
+            variants.append((envelope, True))
+        if previous := single_quote_proposal(envelope):
+            variants.append((previous, True))
+        for request, numbered in variants:
+            selection = quote_selection(request, number_audit_evidence=numbered)
             wire = compact_structured_input(selection.input) if selection else prompt
-            schema = selection.schema if selection else envelope["output_schema"]
+            schema = selection.schema if selection else request["output_schema"]
             operation = self._structured_operation(wire, schema, timeout, 2, {})
             def restored(text: str) -> str:
                 item = json.loads(selection.restore(text) if selection else text)
@@ -414,9 +420,14 @@ class ReadingRuntime:
             _structured_error(error, audit_findings, source_review, selection)
         return selection.restore(result.result, draft_schema=draft_schema) if selection else result.result, result.model
 
-    def generate_repair_proposal(self, prompt: str, validate: Callable[[dict[str, object]], None], timeout: int,
-                                 jobs: tuple[str, ...]) -> tuple[str, str]:
+    def recover_repair_proposal(self, prompt: str, validate: Callable[[dict[str, object]], None], timeout: int,
+                                jobs: tuple[str, ...]) -> tuple[str, str]:
+        from backend.domains.llm_wiki.contextual_reading import ReadingCheckpointUnavailable
         from backend.services.reading_repair_proposals import recover_proposal
+        try:
+            return self.recover_audit(prompt, validate, timeout)
+        except ReadingCheckpointUnavailable:
+            pass
         envelope = json.loads(prompt)
         selection, wire, schema, _ = self._structured_input(prompt, envelope)
         if selection and self.reuse_results:
@@ -424,7 +435,15 @@ class ReadingRuntime:
             candidate = recover_proposal(self, operation, selection, jobs, validate)
             if candidate is not None:
                 return candidate, self.model
-        return self.generate_structured(prompt, validate, timeout)
+        raise ReadingCheckpointUnavailable("No saved proposal for the supplied originals and findings")
+
+    def generate_repair_proposal(self, prompt: str, validate: Callable[[dict[str, object]], None], timeout: int,
+                                 jobs: tuple[str, ...]) -> tuple[str, str]:
+        from backend.domains.llm_wiki.contextual_reading import ReadingCheckpointUnavailable
+        try:
+            return self.recover_repair_proposal(prompt, validate, timeout, jobs)
+        except ReadingCheckpointUnavailable:
+            return self.generate_structured(prompt, validate, timeout)
 
     def _repair_structured(self, prompt: str, envelope: Any, selection: QuoteSelection | None,
                            validate: Callable[[dict[str, object]], None], text: str, error: Exception) -> OutputRepair | None:

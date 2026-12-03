@@ -10,7 +10,7 @@ from backend.domains.llm_wiki.assessment_evidence import (
 from backend.domains.llm_wiki.audit_findings import ReportedAuditIssues, covers_draft_finding, issue_texts
 from backend.domains.llm_wiki.chunking import record, records
 from backend.domains.llm_wiki.contextual_reading import fingerprint
-from backend.domains.llm_wiki.passage_repair_notes import COVERAGE_QUOTES
+from backend.domains.llm_wiki.passage_repair_notes import COVERAGE_INSTRUCTION, COVERAGE_QUOTES
 from backend.domains.llm_wiki.proposal_dispositions import INSTRUCTION, assess_dispositions, bind_reconstructions, disposition_schema, prior_reconstructions, select_finding
 from backend.domains.llm_wiki.reading_batch_recovery import IncompleteReadingBatch, PassageReviewIssue, ReadingInputTooLarge, _has_answer_tokens
 from backend.domains.llm_wiki.semantic_context import source_view
@@ -37,10 +37,7 @@ def offer_assessment(request: dict[str, object], schema: dict[str, Any]) -> dict
     return {**request, "output_schema": schema, "instruction": (
         "Propose a faithful interpretation in the requested language for a separate source assessment."
         " Correct the actual reading, including its coverage reason. Preserve supported ideas, citations,"
-        " qualifications and attributions. Keep the coverage reason concise. Cite exact primary evidence even"
-        " for an omission. In coverage_quotes supply the additional exact excerpts supporting each claim in the"
-        " coverage reason, including a continuation, attribution or qualification from a neighbouring original."
-        " Citing those words only in the prose does not attach their evidence. The application"
+        f" qualifications and attributions. {COVERAGE_INSTRUCTION} The application"
         " keeps the listed retained_notes. Supply only new or changed notes; map each replacement to its"
         " retained_note with its one-based replacement_note, reason and exact primary quote in amendments."
         " Use an empty amendments list to keep all retained notes. Do not repeat unchanged notes."

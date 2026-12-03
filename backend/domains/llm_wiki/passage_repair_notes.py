@@ -11,6 +11,23 @@ from backend.domains.llm_wiki.semantic_contracts import TEXT, bind_quotations, o
 
 
 COVERAGE_QUOTES = {"type": "array", "items": {**obj({"quote": TEXT, "source_key": TEXT}), "required": ["quote"]}}
+COVERAGE_INSTRUCTION = (
+    "Keep the coverage reason concise. Cite exact primary evidence even"
+    " for an omission. In coverage_quotes supply the additional exact excerpts supporting each claim in the"
+    " coverage reason, including a continuation, attribution or qualification from a neighbouring original."
+    " Citing those words only in the prose does not attach their evidence.")
+
+
+def single_quote_proposal(request: dict[str, Any]) -> dict[str, Any] | None:
+    """Reconstruct the previous paid request for a cache lookup with the same originals and findings."""
+    schema = request.get("output_schema", {})
+    instruction = request.get("instruction", "")
+    if (request.get("reading_engine") != "semantic" or request.get("phase") != "source-repair"
+            or "coverage_quotes" not in schema.get("properties", {}) or COVERAGE_INSTRUCTION not in instruction):
+        return None
+    properties = {k: v for k, v in schema["properties"].items() if k != "coverage_quotes"}
+    return {**request, "output_schema": {**schema, "properties": properties}, "instruction":
+            instruction.replace(COVERAGE_INSTRUCTION, "Use exact primary evidence even for an omission.", 1)}
 
 
 def coverage_citations(answer: dict[str, object], primary: dict[str, object],
