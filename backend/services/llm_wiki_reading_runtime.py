@@ -423,18 +423,19 @@ class ReadingRuntime:
     def recover_repair_proposal(self, prompt: str, validate: Callable[[dict[str, object]], None], timeout: int,
                                 jobs: tuple[str, ...]) -> tuple[str, str]:
         from backend.domains.llm_wiki.contextual_reading import ReadingCheckpointUnavailable
-        from backend.services.reading_repair_proposals import recover_proposal
-        try:
-            return self.recover_audit(prompt, validate, timeout)
-        except ReadingCheckpointUnavailable:
-            pass
-        envelope = json.loads(prompt)
-        selection, wire, schema, _ = self._structured_input(prompt, envelope)
-        if selection and self.reuse_results:
-            operation = self._reading_operation(wire, schema, timeout, envelope)
-            candidate = recover_proposal(self, operation, selection, jobs, validate)
-            if candidate is not None:
-                return candidate, self.model
+        from backend.services.reading_repair_proposals import recover_proposal, replay_inputs
+        for variant in replay_inputs(self, prompt):
+            try:
+                return self.recover_audit(variant, validate, timeout)
+            except ReadingCheckpointUnavailable:
+                pass
+            envelope = json.loads(variant)
+            selection, wire, schema, _ = self._structured_input(variant, envelope)
+            if selection and self.reuse_results:
+                operation = self._reading_operation(wire, schema, timeout, envelope)
+                candidate = recover_proposal(self, operation, selection, jobs, validate)
+                if candidate is not None:
+                    return candidate, self.model
         raise ReadingCheckpointUnavailable("No saved proposal for the supplied originals and findings")
 
     def generate_repair_proposal(self, prompt: str, validate: Callable[[dict[str, object]], None], timeout: int,

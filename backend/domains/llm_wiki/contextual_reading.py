@@ -304,16 +304,20 @@ class ContextualReader:
             else "planning"
         )
         structured_generate = recover_paid or (executor.generate_structured if executor else getattr(self.dependencies, "generate_structured", None))
+        lookup_proposal = None
         if phase == "source-repair" and request.get("prior_findings"):
-            method = "recover_repair_proposal" if checkpoint_only else "generate_repair_proposal"
-            if recover_proposal := getattr(executor, method, None):
-                structured_generate = partial(recover_proposal, jobs=tuple(dict.fromkeys((*self.checkpoint_jobs, *checkpoint_jobs))))
+            owners = tuple(dict.fromkeys((*self.checkpoint_jobs, *checkpoint_jobs)))
+            if recover_proposal := getattr(executor, "recover_repair_proposal", None):
+                material = {**request, "prior_review_issue": prior_review_issue[:1000]} if prior_review_issue else request
+                lookup_proposal = partial(recover_proposal, encoded(material), jobs=owners)
+            elif not checkpoint_only and (generate_proposal := getattr(executor, "generate_repair_proposal", None)):
+                structured_generate = partial(generate_proposal, jobs=owners)
         count = executor.count_tokens if executor else self.dependencies.count_tokens
         capacity = executor.input_budget if executor else self.budget
         count_review = getattr(executor, "count_structured_tokens", count)
         request = _with_prior_review_issue(request, prior_review_issue, count_review, capacity)
         return self._generate_answer(key, phase, request, validate, structured_generate, count, count_review, capacity,
-                                     display_phase, identity, page_context, checkpoint_only)
+                                     display_phase, identity, page_context, checkpoint_only, lookup_proposal)
 
     @staticmethod
     def _sized_request(request: dict[str, object], phase: str, count: Callable[[str], int],
@@ -323,8 +327,8 @@ class ContextualReader:
         measure = count_review if phase in {"source-repair", "source-assessment", "source-disposition", "source-audit", "source-audit-batch"} else count
         size = measure(prompt)
         if size > capacity and phase == "source-repair" and (page_context and page_context.additions or request.get("prior_findings")):
-            from backend.domains.llm_wiki.passage_repair_notes import compact_proposal_history
-            shortened = {**request, "rejected_draft": {"omitted": "Reconstruct the passage from the supplied originals and return concise notes."}}
+            from backend.domains.llm_wiki.passage_repair_notes import compact_proposal_history, shortened_repair_draft
+            shortened = shortened_repair_draft(request)
             # Try the historical wire first to find its paid answer even after an interrupted phase write.
             for candidate in (shortened, compact_proposal_history(request), compact_proposal_history(shortened)):
                 alternate = encoded(candidate)
@@ -349,6 +353,7 @@ class ContextualReader:
         structured_generate: Callable[[str, Callable[[dict[str, object]], None], int], tuple[str, str]] | None,
         count: Callable[[str], int], count_review: Callable[[str], int], capacity: int, display_phase: str,
         identity: str, page_context: PageContext | None, checkpoint_only: bool,
+        lookup_proposal: Callable[[Callable[[dict[str, object]], None], int], tuple[str, str]] | None = None,
     ) -> dict[str, object]:
         def attempt_request() -> None:
             from backend.domains.llm_wiki.reading_concurrency import check_reading_stop
@@ -358,12 +363,23 @@ class ContextualReader:
 
         attempts = 1 if structured_generate else 2
         for attempt in range(attempts):
-            prompt = self._sized_request(request, phase, count, count_review, capacity, page_context, checkpoint_only)
+            prompt = encoded(request) if lookup_proposal else self._sized_request(request, phase, count, count_review, capacity, page_context, checkpoint_only)
+
+            def execute(timeout: int) -> tuple[str, str]:
+                outgoing = prompt
+                if lookup_proposal:
+                    try:
+                        return lookup_proposal(validate, timeout)
+                    except ReadingCheckpointUnavailable:
+                        if checkpoint_only:
+                            raise
+                    outgoing = self._sized_request(request, phase, count, count_review, capacity, page_context, False)
+                if structured_generate:
+                    return structured_generate(outgoing, validate, timeout)
+                return self.dependencies.generate_text(outgoing, user_message=self.title, timeout=timeout)
 
             raw, model = call_with_retry(
-                lambda timeout: structured_generate(prompt, validate, timeout) if structured_generate else self.dependencies.generate_text(
-                    prompt, user_message=self.title, timeout=timeout
-                ),
+                execute,
                 on_wait=lambda: self.phase("retrying"),
                 on_attempt=attempt_request,
                 input_bytes=len(prompt.encode("utf-8")),

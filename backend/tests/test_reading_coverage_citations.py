@@ -113,7 +113,7 @@ def test_repeated_repair_can_read_list_introductions_beyond_immediate_neighbours
 def test_paid_single_quote_proposal_survives_the_coverage_upgrade(tmp_path, monkeypatch):
     import hashlib
     from backend.domains.llm_wiki.passage_assessment import offer_assessment
-    from backend.domains.llm_wiki.passage_repair_notes import single_quote_proposal
+    from backend.domains.llm_wiki.passage_repair_notes import compact_proposal_history, single_quote_proposal
     from backend.domains.llm_wiki.semantic_contracts import TEXT, TEXTS, interpretation_schema, obj
     from backend.services.agent_execution_scope import execution_scope
     from backend.services.llm_wiki_reading_runtime import ReadingRuntime
@@ -126,7 +126,8 @@ def test_paid_single_quote_proposal_survives_the_coverage_upgrade(tmp_path, monk
     schema = obj({"passages": interpretation_schema(1, [])["properties"]["passages"], "evidence_quote": TEXT,
                   "unresolved_issues": TEXTS, "resolution_proofs": {"type": "null"}})
     request = offer_assessment({"phase": "source-repair", "reading_engine": "semantic", "primary_passages": [primary],
-                                "neighbours": [], "prior_findings": {"issue_1": {"finding": "Check the figure.", "notes": []}}}, schema)
+                                "neighbours": [], "prior_findings": {"issue_1": {"finding": "Check the figure.", "notes": []}},
+                                "previously_rejected_proposal": {"findings": ["Check the figure."], "anchors": {}}}, schema)
     old = single_quote_proposal(request)
     assert old is not None and "coverage_quotes" not in old["output_schema"]["properties"]
     # This digest identifies the instruction that the single-quote backend actually sent.
@@ -142,7 +143,8 @@ def test_paid_single_quote_proposal_survives_the_coverage_upgrade(tmp_path, monk
         paid, _ = reviewer.generate_structured(encoded(old), validate, 60)
         recovered, _ = reviewer.recover_repair_proposal(encoded(request), validate, 60, ())
         resumed, _ = reviewer.generate_repair_proposal(encoded(request), validate, 60, ())
-    assert json.loads(paid) == json.loads(recovered) == json.loads(resumed) and len(calls) == 1
+        compact, _ = reviewer.recover_repair_proposal(encoded(compact_proposal_history(request)), validate, 60, ())
+    assert json.loads(paid) == json.loads(recovered) == json.loads(resumed) == json.loads(compact) and len(calls) == 1
 
 
 @pytest.mark.parametrize("initial", [None, {"attempt": 1, "findings": ["The introduction identifies the speaker."]}])

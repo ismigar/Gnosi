@@ -16,6 +16,11 @@ COVERAGE_INSTRUCTION = (
     " for an omission. In coverage_quotes supply the additional exact excerpts supporting each claim in the"
     " coverage reason, including a continuation, attribution or qualification from a neighbouring original."
     " Citing those words only in the prose does not attach their evidence.")
+FINDING_REFERENCES = "Previous findings and anchors use the keys of prior_findings."
+
+
+def shortened_repair_draft(request: dict[str, Any]) -> dict[str, Any]:
+    return {**request, "rejected_draft": {"omitted": "Reconstruct the passage from the supplied originals and return concise notes."}}
 
 
 def single_quote_proposal(request: dict[str, Any]) -> dict[str, Any] | None:
@@ -30,6 +35,15 @@ def single_quote_proposal(request: dict[str, Any]) -> dict[str, Any] | None:
             instruction.replace(COVERAGE_INSTRUCTION, "Use exact primary evidence even for an omission.", 1)}
 
 
+def _map_previous_findings(previous: dict[str, Any], names: dict[str, str]) -> dict[str, Any]:
+    history = previous.copy()
+    if "findings" in history:
+        history["findings"] = [names[f] for f in previous["findings"]]
+    if "anchors" in history:
+        history["anchors"] = {names[f]: target for f, target in previous["anchors"].items()}
+    return history
+
+
 def compact_proposal_history(request: dict[str, Any]) -> dict[str, Any]:
     """Reference exact findings already present in the request, retaining all original text and targets."""
     previous = request.get("previously_rejected_proposal")
@@ -41,10 +55,20 @@ def compact_proposal_history(request: dict[str, Any]) -> dict[str, Any]:
     literals = set(previous.get("findings", ())) | set(previous.get("anchors", {}))
     if not literals or not literals <= names.keys():
         return request
-    history = {**previous, "findings": [names[f] for f in previous.get("findings", ())],
-               "anchors": {names[f]: target for f, target in previous.get("anchors", {}).items()}}
-    return {**request, "previously_rejected_proposal": history,
-            "finding_references": "Previous findings and anchors use the keys of prior_findings."}
+    return {**request, "previously_rejected_proposal": _map_previous_findings(previous, names),
+            "finding_references": FINDING_REFERENCES}
+
+
+def original_proposal_history(request: dict[str, Any]) -> dict[str, Any]:
+    """Restore the literal historical request for governed replay without purchasing a new proposal."""
+    if request.get("finding_references") != FINDING_REFERENCES:
+        return request
+    previous = request["previously_rejected_proposal"]
+    names = {key: row["finding"] for key, row in request["prior_findings"].items()}
+    if not (set(previous.get("findings", ())) | set(previous.get("anchors", {}))) <= names.keys():
+        return request
+    return {**{k: v for k, v in request.items() if k != "finding_references"},
+            "previously_rejected_proposal": _map_previous_findings(previous, names)}
 
 
 def coverage_citations(answer: dict[str, object], primary: dict[str, object],

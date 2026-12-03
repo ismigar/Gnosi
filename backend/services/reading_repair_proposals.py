@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
@@ -15,6 +15,44 @@ from backend.services.agent_execution_models import AgentOperation
 if TYPE_CHECKING:
     from backend.domains.llm_wiki.semantic_quote_selection import QuoteSelection
     from backend.services.llm_wiki_reading_runtime import ReadingRuntime
+
+
+def replay_inputs(runtime: ReadingRuntime, prompt: str) -> Iterator[str]:
+    """Offer the original and the bounded wire forms that this source request could have produced."""
+    from backend.domains.llm_wiki.contextual_reading import ContextualReader
+    from backend.domains.llm_wiki.passage_repair_notes import original_proposal_history, shortened_repair_draft, single_quote_proposal
+    from backend.domains.llm_wiki.reading_batch_recovery import ReadingInputTooLarge
+
+    yield prompt
+    supplied = json.loads(prompt)
+    original = original_proposal_history(supplied)
+    seen = {encoded(supplied)}
+    for candidate in (original, single_quote_proposal(original)):
+        if candidate is None:
+            continue
+        literal = encoded(candidate)
+        if literal not in seen:
+            seen.add(literal)
+            yield literal
+        if "prior_review_issue" in candidate and runtime.count_structured_tokens(literal) > runtime.input_budget:
+            candidate = {k: v for k, v in candidate.items() if k != "prior_review_issue"}
+            literal = encoded(candidate)
+            if literal not in seen:
+                seen.add(literal)
+                yield literal
+        if runtime.count_tokens(literal) > runtime.input_budget:
+            former = encoded(shortened_repair_draft(candidate))
+            if former not in seen:
+                seen.add(former)
+                yield former
+        try:
+            current = ContextualReader._sized_request(candidate, "source-repair", runtime.count_tokens, runtime.count_structured_tokens,
+                                                      runtime.input_budget, None, False)
+        except ReadingInputTooLarge:
+            continue
+        if current not in seen:
+            seen.add(current)
+            yield current
 
 
 def _material(wire: dict[str, Any]) -> dict[str, Any]:
