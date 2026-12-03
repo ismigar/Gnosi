@@ -90,7 +90,7 @@
     "first_name": "Nom",
     "surname1": "Cognom 1",
     "surname2": "Cognom 2",
-    "add_author": "Afegir autor"
+    "add_author": "Afegir"
   },
   "common": {
     "knowledge": "Coneixement",
@@ -579,17 +579,14 @@
     "duplicate": "Duplicar",
     "set_default": "Predeterminada",
     "delete": "Eliminar",
-    "no_resource_error": "Aquest registre no té URI de Zotero ni adjunt local.",
+    "no_resource_error": "Aquest registre no té cap arxiu adjunt local.",
     "open_resource_error": "No s'ha pogut obrir el recurs.",
     "subitem_created": "Subitem creat",
     "subitem_create_error": "Error al crear el subitem.",
     "record_created": "Registre creat",
     "record_create_error": "Error al crear el registre.",
     "prompt_new_name_type": "Nou nom per {{type}}?",
-    "zotero_empty_error": "Aquest camp de Zotero està buit o no té un format vàlid.",
-    "zotero_open_error": "No s'ha pogut obrir el recurs de Zotero.",
     "manual_value": "Valor manual (no calculat)",
-    "open_zotero": "Obrir Zotero",
     "open_resource_tooltip": "Obrir recurs (Zotero/PDF)",
     "open_parallel": "Obrir en paral·lel",
     "collapse_subitems": "Contraure subitems",
@@ -4799,6 +4796,8 @@
   "metadata_lookup": {
     "choose_edition": "Tria l’edició del PDF",
     "use_pdf_details": "Fes servir les dades del PDF",
+    "isbn_no_match": "Cap dels catàlegs consultats té una fitxa per a aquest ISBN.",
+    "isbn_lookup_unavailable": "No s’ha trobat cap fitxa i algun dels catàlegs no ha respost correctament. Torna-ho a provar més tard.",
     "creating_resource": "Preparant el recurs…",
     "saving_file": "Desant el PDF…",
     "creating_cover": "Creant la portada…",
@@ -7246,6 +7245,7 @@
     "phase_retrying": "Esperant el proveïdor d’IA; es reintentarà automàticament…",
     "job_unavailable": "No es pot recuperar l’estat del processament. Torna-ho a provar per reprendre el progrés desat.",
     "fragments_progress": "{{count}} de {{total}} fragments completats",
+    "error_openai_credits_exhausted": "S’han esgotat els crèdits de l’API d’OpenAI. Afegeix crèdits al compte de l’API d’OpenAI i torna-ho a provar.",
     "error_rate_limit": "El proveïdor d’IA està limitant les peticions. Espera uns minuts o revisa els límits del compte i torna-ho a provar.",
     "reading_pending_count_one": "Un passatge pendent de revisió",
     "reading_pending_count_many": "{{count}} de passatges pendents de revisió",
@@ -10063,22 +10063,6 @@
     "binding": "Vinculació",
     "newBinding": "Afegeix una altra secció…"
   },
-  "workflow_chains": {
-    "title": "Cadenes d’agents",
-    "subtitle": "Fluxos asíncrons en diversos passos amb traspàs persistent de resultats.",
-    "empty": "Encara no hi ha cap cadena d’agents.",
-    "run": "Executa",
-    "resume": "Reprèn",
-    "cancel": "Cancel·la",
-    "status": {
-      "pending": "Pendent",
-      "running": "En curs",
-      "awaiting_confirmation": "Esperant confirmació",
-      "completed": "Completada",
-      "failed": "Fallada",
-      "cancelled": "Cancel·lada"
-    }
-  },
   "skill_audits": {
     "title": "Auditories de regressió d’habilitats",
     "subtitle": "Executa periòdicament casos de prova sense eines per detectar regressions en habilitats.",
@@ -10107,6 +10091,22 @@
       "resume": "Acció suggerida: reprendre",
       "switch_model": "Acció suggerida: canviar de model",
       "inspect": "Acció suggerida: revisar traça"
+    }
+  },
+  "workflow_chains": {
+    "title": "Cadenes d’agents",
+    "subtitle": "Fluxos asíncrons en diversos passos amb traspàs persistent de resultats.",
+    "empty": "Encara no hi ha cap cadena d’agents.",
+    "run": "Executa",
+    "resume": "Reprèn",
+    "cancel": "Cancel·la",
+    "status": {
+      "pending": "Pendent",
+      "running": "En curs",
+      "awaiting_confirmation": "Esperant confirmació",
+      "completed": "Completada",
+      "failed": "Fallada",
+      "cancelled": "Cancel·lada"
     }
   }
 }

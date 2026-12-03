@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { advance, baseSchema, button, change, click, input, key, setupModal } from './test-harness';
 import * as schemaApi from '../../../../shared/api/vault-schema';
+import { GnosiApiError } from '../../../../shared/api/errors';
+import { toast } from '../../../../shared/notifications/toast';
 import type { SchemaConfigModalProps } from './types';
 
 // Full dialog interactions need headroom on the shared CI machine; autosave uses fake timers.
@@ -44,6 +46,16 @@ describe('SchemaConfigModal public behavior', { timeout: 15_000 }, () => {
             Renamed: 'status', Renamed_config: { id: 'fld_00000002', role: 'status', catalog_ref: 'status' },
         });
         expect(document.body.classList.contains('gnosi-modal-open')).toBe(false);
+    });
+
+    it('shows a bounded server reason when schema autosave fails', async () => {
+        const detail = `  ${'schema conflict '.repeat(30)}  `;
+        const save = vi.fn<NonNullable<SchemaConfigModalProps['onSave']>>()
+            .mockRejectedValue(new GnosiApiError(new Response(null, { status: 409 }), { detail }));
+        await modal.render({ onSave: save });
+        await advance();
+        expect(toast.error).toHaveBeenCalledWith(`${detail.trim().slice(0, 239)}…`);
+        modal.clearCapturedConsoleErrors();
     });
 
     it('discards pending saves when invalid and resumes only after completing a new property', async () => {

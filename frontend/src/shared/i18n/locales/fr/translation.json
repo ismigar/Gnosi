@@ -3138,17 +3138,14 @@
     "duplicate": "Dupliquer",
     "set_default": "Par défaut",
     "delete": "Supprimer",
-    "no_resource_error": "Cet enregistrement n'a ni URI Zotero ni pièce jointe locale.",
+    "no_resource_error": "Cet enregistrement n’a aucune pièce jointe locale.",
     "open_resource_error": "Impossible d'ouvrir la ressource.",
     "subitem_created": "Sous-élément créé",
     "subitem_create_error": "Erreur lors de la création du sous-élément.",
     "record_created": "Enregistrement créé",
     "record_create_error": "Erreur lors de la création de l'enregistrement.",
     "prompt_new_name_type": "Nouveau nom pour {{type}} ?",
-    "zotero_empty_error": "Ce champ Zotero est vide ou n'a pas un format valide.",
-    "zotero_open_error": "Impossible d'ouvrir la ressource Zotero.",
     "manual_value": "Valeur manuelle (non calculée)",
-    "open_zotero": "Ouvrir Zotero",
     "open_resource_tooltip": "Ouvrir la ressource (Zotero/PDF)",
     "open_parallel": "Ouvrir en parallèle",
     "collapse_subitems": "Réduire les sous-éléments",
@@ -4356,6 +4353,8 @@
   "metadata_lookup": {
     "choose_edition": "Choisissez l’édition du PDF",
     "use_pdf_details": "Utiliser les données du PDF",
+    "isbn_no_match": "Aucun des catalogues consultés ne contient de notice pour cet ISBN.",
+    "isbn_lookup_unavailable": "Aucune notice n’a été trouvée et au moins un catalogue n’a pas répondu correctement. Réessayez plus tard.",
     "creating_resource": "Préparation de la ressource…",
     "saving_file": "Enregistrement du PDF…",
     "creating_cover": "Création de la couverture…",
@@ -7246,6 +7245,7 @@
     "phase_retrying": "En attente du fournisseur d’IA ; nouvelle tentative automatique…",
     "job_unavailable": "L’état du traitement est indisponible. Réessayez pour reprendre la progression enregistrée.",
     "fragments_progress": "{{count}} fragments terminés sur {{total}}",
+    "error_openai_credits_exhausted": "Les crédits de l’API OpenAI sont épuisés. Ajoutez des crédits à votre compte API OpenAI et réessayez.",
     "error_rate_limit": "Le fournisseur d’IA limite les requêtes. Attendez quelques minutes ou vérifiez les limites du compte, puis réessayez.",
     "reading_pending_count_one": "Un passage en attente de vérification",
     "reading_pending_count_many": "{{count}} de passages en attente de vérification",
@@ -10063,22 +10063,6 @@
     "binding": "Liaison",
     "newBinding": "Ajouter une autre section…"
   },
-  "workflow_chains": {
-    "title": "Chaînes d’agents",
-    "subtitle": "Flux asynchrones en plusieurs étapes avec transfert persistant des résultats.",
-    "empty": "Aucune chaîne d’agents pour le moment.",
-    "run": "Exécuter",
-    "resume": "Reprendre",
-    "cancel": "Annuler",
-    "status": {
-      "pending": "En attente",
-      "running": "En cours",
-      "awaiting_confirmation": "En attente de confirmation",
-      "completed": "Terminée",
-      "failed": "Échouée",
-      "cancelled": "Annulée"
-    }
-  },
   "skill_audits": {
     "title": "Audits de régression des compétences",
     "subtitle": "Exécutez périodiquement des cas de test sans outils pour détecter les régressions.",
@@ -10107,6 +10091,22 @@
       "resume": "Action suggérée : reprendre",
       "switch_model": "Action suggérée : changer de modèle",
       "inspect": "Action suggérée : examiner la trace"
+    }
+  },
+  "workflow_chains": {
+    "title": "Chaînes d’agents",
+    "subtitle": "Flux asynchrones en plusieurs étapes avec transfert persistant des résultats.",
+    "empty": "Aucune chaîne d’agents pour le moment.",
+    "run": "Exécuter",
+    "resume": "Reprendre",
+    "cancel": "Annuler",
+    "status": {
+      "pending": "En attente",
+      "running": "En cours",
+      "awaiting_confirmation": "En attente de confirmation",
+      "completed": "Terminée",
+      "failed": "Échouée",
+      "cancelled": "Annulée"
     }
   }
 }

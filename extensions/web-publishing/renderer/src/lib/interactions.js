@@ -1,8 +1,69 @@
 import {listingState,listingUrl} from './listing.js';
+let turnstileScript;
+const turnstileSettings = new Map();
+
+function loadTurnstile() {
+  if (window.turnstile?.render) return Promise.resolve(window.turnstile);
+  turnstileScript ??= new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    const fail = () => {
+      clearTimeout(timeout);
+      script.remove();
+      reject(new Error('Turnstile unavailable'));
+    };
+    const timeout = setTimeout(fail, 8000);
+    script.onload = () => {
+      clearTimeout(timeout);
+      if (window.turnstile?.render) resolve(window.turnstile);
+      else fail();
+    };
+    script.onerror = fail;
+    document.head.append(script);
+  }).catch(error => {
+    turnstileScript = undefined;
+    throw error;
+  });
+  return turnstileScript;
+}
+
+function contactWidget(form) {
+  if (!turnstileSettings.has(form.action)) {
+    const configuration = new URL(form.action);
+    configuration.searchParams.set('verification', '1');
+    const pending = fetch(configuration, {
+      headers: {Accept: 'application/json'},
+      signal: AbortSignal.timeout(8000),
+    }).then(async response => {
+      if (response.status === 405) return null;
+      if (!response.ok) throw new Error('Contact verification configuration unavailable');
+      return (await response.json()).site_key;
+    }).catch(error => {
+      turnstileSettings.delete(form.action);
+      throw error;
+    });
+    turnstileSettings.set(form.action, pending);
+  }
+  return turnstileSettings.get(form.action).then(async siteKey => {
+    if (!siteKey) return null;
+    const api = await loadTurnstile();
+    return {api, id: api.render(form.querySelector('[data-contact-verification]'), {sitekey: siteKey, action: 'contact'})};
+  });
+}
+
 export function initForms() {
   for (const form of document.querySelectorAll('form[data-contact]')) {
     const key=form.elements.namedItem('_request_id');
     key.value=crypto.randomUUID();
+    let widget;
+    const prepareWidget = () => {
+      widget ??= contactWidget(form).catch(() => {
+        widget = undefined;
+        return null;
+      });
+      return widget;
+    };
+    void prepareWidget();
     form.addEventListener('submit',async event=>{
       event.preventDefault();
       if (!form.reportValidity() || form.dataset.busy) return;
@@ -10,13 +71,32 @@ export function initForms() {
       const status=form.querySelector('[data-contact-status]');
       form.dataset.busy='1';button.disabled=true;status.textContent='';
       for(const field of form.querySelectorAll('[aria-invalid]')) field.removeAttribute('aria-invalid');
+      let verification;
+      let submitted = false;
       try {
+        verification=await prepareWidget();
+        if (verification && !verification.api.getResponse(verification.id)) {
+          status.textContent=form.dataset.verificationRequired;
+          status.classList.add('form-error');
+          return;
+        }
+        submitted = true;
         const response=await fetch(form.action,{method:'POST',body:new FormData(form),headers:{Accept:'application/json'},signal:AbortSignal.timeout(20000)});
         const result=await response.json();
         if (!response.ok || !result.received) {
           for(const id of Object.keys(result.fields || {})) {
             const field=form.elements.namedItem(`values[${id}]`);
             if(field instanceof HTMLElement) field.setAttribute('aria-invalid','true');
+          }
+          if (result.error === 'contact_verification') {
+            if (!verification) {
+              turnstileSettings.delete(form.action);
+              widget = undefined;
+              void prepareWidget();
+            }
+            status.textContent=result.message;
+            status.classList.add('form-error');
+            return;
           }
           throw new Error(result.fields ? 'invalid' : 'failed');
         }
@@ -30,7 +110,10 @@ export function initForms() {
       } catch(error) {
         status.textContent=error.message==='invalid'?form.dataset.invalid:form.dataset.failure;
         status.classList.add('form-error');
-      } finally {delete form.dataset.busy;button.disabled=false;status.focus();}
+      } finally {
+        delete form.dataset.busy;button.disabled=false;status.focus();
+        if (submitted) verification?.api.reset(verification.id);
+      }
     });
   }
 }

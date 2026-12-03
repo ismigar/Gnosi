@@ -259,6 +259,21 @@ describe('ProcessResourceModal', () => {
         expect(vi.getTimerCount()).toBe(0);
     });
 
+    it('explains exhausted OpenAI API credits in the dialog and notification', async () => {
+        vi.mocked(fetchResourceProcessingStatus).mockResolvedValueOnce({
+            ...runningJob, running: false, phase: 'error', chunks_done: 0,
+            error: "OpenAIRateLimitError: Error code: 429 - {'error': {'type': 'insufficient_quota', 'code': 'credit_balance_exhausted'}}",
+        });
+        await render(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
+        act(() => { buttonWithText('Process').click(); });
+        await flushProcessing();
+
+        const message = 'OpenAI API credits have run out. Add credits to your OpenAI API account and try again.';
+        expect(document.body.textContent).toContain(message);
+        expect(document.body.textContent).not.toContain('The AI provider is limiting requests');
+        expect(toast.error).toHaveBeenCalledWith(message);
+    });
+
     it('blocks paid starts while the read-only estimate is pending', async () => {
         vi.mocked(estimateResourceProcessing).mockReturnValueOnce(new Promise(() => {}));
         await render(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);

@@ -2,9 +2,19 @@ import { useEffect, useEffectEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from '../../../../shared/notifications/toast';
 import { saveVaultFolderSchema } from '../../../../shared/api/vault-schema';
+import { apiErrorDetail } from '../../../../shared/api/errors';
 import { buildPayload } from './schema-payload';
 import type { SchemaState } from './useSchemaState';
 import type { ResolvedProps } from './props';
+
+const MAX_SCHEMA_SAVE_ERROR_LENGTH = 240;
+
+function schemaSaveErrorMessage(error: unknown, fallback: string): string {
+    const message = apiErrorDetail(error, fallback).trim().replace(/\s+/gu, ' ');
+    if (message.length <= MAX_SCHEMA_SAVE_ERROR_LENGTH) return message || fallback;
+    return `${message.slice(0, MAX_SCHEMA_SAVE_ERROR_LENGTH - 1)}…`;
+}
+
 export function useSchemaAutosave(state: SchemaState, props: ResolvedProps, validationError: string | null) {
     const { t } = useTranslation();
     const { isOpen, onSave, onSchemaUpdated, folder } = props;
@@ -45,7 +55,7 @@ export function useSchemaAutosave(state: SchemaState, props: ResolvedProps, vali
                 } catch (err) {
                     saveErrorRef.current = err;
                     console.error(err);
-                    toast.error(t('schema.error_saving'));
+                    toast.error(schemaSaveErrorMessage(err, t('schema.error_saving')));
                 }
             });
             activeSaveRef.current = scheduledSave;

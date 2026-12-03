@@ -579,17 +579,14 @@
     "duplicate": "Duplicar",
     "set_default": "Predeterminada",
     "delete": "Eliminar",
-    "no_resource_error": "Este registro no tiene URI de Zotero ni adjunto local.",
+    "no_resource_error": "Este registro no tiene ningún archivo adjunto local.",
     "open_resource_error": "No se pudo abrir el recurso.",
     "subitem_created": "Subitem creado",
     "subitem_create_error": "Error al crear el subitem.",
     "record_created": "Registro creado",
     "record_create_error": "Error al crear el registro.",
     "prompt_new_name_type": "¿Nuevo nombre para {{type}}?",
-    "zotero_empty_error": "Este campo de Zotero está vacío o no tiene un formato válido.",
-    "zotero_open_error": "No se pudo abrir el recurso de Zotero.",
     "manual_value": "Valor manual (no calculado)",
-    "open_zotero": "Abrir Zotero",
     "open_resource_tooltip": "Abrir recurso (Zotero/PDF)",
     "open_parallel": "Abrir en paralelo",
     "collapse_subitems": "Contraer subitems",
@@ -4745,6 +4742,8 @@
   "metadata_lookup": {
     "choose_edition": "Elige la edición del PDF",
     "use_pdf_details": "Usar los datos del PDF",
+    "isbn_no_match": "Ninguno de los catálogos consultados tiene una ficha para este ISBN.",
+    "isbn_lookup_unavailable": "No se ha encontrado ninguna ficha y algún catálogo no ha respondido correctamente. Vuelve a intentarlo más tarde.",
     "creating_resource": "Preparando el recurso…",
     "saving_file": "Guardando el PDF…",
     "creating_cover": "Creando la portada…",
@@ -7246,6 +7245,7 @@
     "phase_retrying": "Esperando al proveedor de IA; se reintentará automáticamente…",
     "job_unavailable": "No se puede recuperar el estado del procesamiento. Vuelve a intentarlo para reanudar el progreso guardado.",
     "fragments_progress": "{{count}} de {{total}} fragmentos completados",
+    "error_openai_credits_exhausted": "Se han agotado los créditos de la API de OpenAI. Añade créditos a tu cuenta de la API de OpenAI y vuelve a intentarlo.",
     "error_rate_limit": "El proveedor de IA está limitando las peticiones. Espera unos minutos o revisa los límites de la cuenta y vuelve a intentarlo.",
     "reading_pending_count_one": "Un pasaje pendiente de revisión",
     "reading_pending_count_many": "{{count}} de pasajes pendientes de revisión",
@@ -10063,22 +10063,6 @@
     "binding": "Vinculación",
     "newBinding": "Añadir otra sección…"
   },
-  "workflow_chains": {
-    "title": "Cadenas de agentes",
-    "subtitle": "Flujos asíncronos de varios pasos con traspaso persistente de resultados.",
-    "empty": "Todavía no hay ninguna cadena de agentes.",
-    "run": "Ejecutar",
-    "resume": "Reanudar",
-    "cancel": "Cancelar",
-    "status": {
-      "pending": "Pendiente",
-      "running": "En curso",
-      "awaiting_confirmation": "Esperando confirmación",
-      "completed": "Completada",
-      "failed": "Fallida",
-      "cancelled": "Cancelada"
-    }
-  },
   "skill_audits": {
     "title": "Auditorías de regresión de habilidades",
     "subtitle": "Ejecuta periódicamente casos de prueba sin herramientas para detectar regresiones en habilidades.",
@@ -10107,6 +10091,22 @@
       "resume": "Acción sugerida: reanudar",
       "switch_model": "Acción sugerida: cambiar de modelo",
       "inspect": "Acción sugerida: revisar traza"
+    }
+  },
+  "workflow_chains": {
+    "title": "Cadenas de agentes",
+    "subtitle": "Flujos asíncronos de varios pasos con traspaso persistente de resultados.",
+    "empty": "Todavía no hay ninguna cadena de agentes.",
+    "run": "Ejecutar",
+    "resume": "Reanudar",
+    "cancel": "Cancelar",
+    "status": {
+      "pending": "Pendiente",
+      "running": "En curso",
+      "awaiting_confirmation": "Esperando confirmación",
+      "completed": "Completada",
+      "failed": "Fallida",
+      "cancelled": "Cancelada"
     }
   }
 }

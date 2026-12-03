@@ -80,7 +80,10 @@ describe('consecutive table schema saves', () => {
 
     it('persists view configuration when the visible fields actually change', async () => {
         await saveCallback()(schema(['Done']), { ...viewConfig, visibleProperties: ['Title'] });
-        expect(context.handleUpdateView).toHaveBeenCalledWith(expect.objectContaining({ id: 'view', visibleProperties: ['Title'] }));
+        expect(context.handleUpdateView).toHaveBeenCalledWith(
+            expect.objectContaining({ id: 'view', visibleProperties: ['Title'] }),
+            { throwOnError: true },
+        );
     });
 
     it('preserves historical settings and unrelated table metadata on a regular schema save', async () => {

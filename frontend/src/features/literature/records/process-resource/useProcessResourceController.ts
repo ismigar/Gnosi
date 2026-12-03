@@ -97,7 +97,12 @@ export function useProcessResourceController({ force = false, isOpen, noteId, on
         fresh: reprocess,
         error: task?.error ?? '',
         job: task?.job ?? null,
-        estimate, estimateError, budgetLimit, setBudgetLimit, batchSize, setBatchSize, canStart,
+        estimate, estimateError, budgetLimit, setBudgetLimit, batchSize, setBatchSize, canStart, canPublishSaved,
+        publishSaved: () => {
+            if (!canPublishSaved) return Promise.resolve();
+            setFreshTarget(null);
+            return startResourceProcessingTask({ noteId, sourceTableId, title, publishSaved: true }, false, t);
+        },
         extendingBudget, extendBudgetError,
         extendBudget: async (additionalUsd: number): Promise<void> => {
             if (!Number.isFinite(additionalUsd) || additionalUsd <= 0 || extensionBusy.current) return;
@@ -128,12 +133,6 @@ export function useProcessResourceController({ force = false, isOpen, noteId, on
                 extensionBusy.current = false;
                 setExtendingBudget(false);
             }
-        },
-        canPublishSaved,
-        publishSaved: () => {
-            if (!canPublishSaved) return Promise.resolve();
-            setFreshTarget(null);
-            return startResourceProcessingTask({ noteId, sourceTableId, title, publishSaved: true }, false, t);
         },
         start: () => {
             if (!canStart) return Promise.resolve();

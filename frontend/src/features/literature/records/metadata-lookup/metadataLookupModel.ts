@@ -4,6 +4,7 @@ import type {
     PdfRecognitionResponse,
     UrlTranslationResponse,
 } from '../../../../shared/api/resource-lookup';
+import { referenceFieldName } from '../../../../shared/citations/referenceFieldNames';
 import { isFieldRelevantForType } from '../../../../shared/citations/recursosZoteroMapping';
 import {
     LABEL_TO_ZOTERO_TYPE,
@@ -42,6 +43,8 @@ export interface GroupedMetadataEntries {
 export const SOURCE_LABELS: Readonly<Record<string, string>> = {
     arxiv: 'arXiv (preprint)',
     crossref: 'CrossRef (DOI)',
+    bne: 'Biblioteca Nacional de España (ISBN)',
+    googlebooks: 'Google Books (ISBN)',
     openlibrary: 'Open Library',
     pdf: 'PDF',
     pubmed: 'PubMed (PMID)',
@@ -92,7 +95,7 @@ export function groupMetadataEntries(
     for (const entry of fieldEntries) {
         const [key] = entry;
         if (key === 'Item Type') continue;
-        if (key === 'cover' || (zoteroType && isFieldRelevantForType(key, zoteroType))) {
+        if (key === 'cover' || (zoteroType && isFieldRelevantForType(referenceFieldName(key) ?? key, zoteroType))) {
             relevantEntries.push(entry);
         } else {
             otherEntries.push(entry);

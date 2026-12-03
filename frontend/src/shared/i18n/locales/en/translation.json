@@ -627,17 +627,14 @@
     "duplicate": "Duplicate",
     "set_default": "Default",
     "delete": "Delete",
-    "no_resource_error": "This record does not have a Zotero URI or local attachment.",
+    "no_resource_error": "This record has no local attachment.",
     "open_resource_error": "Could not open the resource.",
     "subitem_created": "Subitem created",
     "subitem_create_error": "Error creating the subitem.",
     "record_created": "Record created",
     "record_create_error": "Error creating the record.",
     "prompt_new_name_type": "New name for the {{type}}?",
-    "zotero_empty_error": "This Zotero field is empty or has an invalid format.",
-    "zotero_open_error": "Could not open the Zotero resource.",
     "manual_value": "Manual value (not computed)",
-    "open_zotero": "Open Zotero",
     "open_resource_tooltip": "Open resource (Zotero/PDF)",
     "open_parallel": "Open in parallel",
     "collapse_subitems": "Collapse subitems",
@@ -4768,6 +4765,8 @@
   "metadata_lookup": {
     "choose_edition": "Choose the edition of your PDF",
     "use_pdf_details": "Use the PDF details",
+    "isbn_no_match": "None of the catalogs searched has a record for this ISBN.",
+    "isbn_lookup_unavailable": "No record was found and at least one catalog did not respond successfully. Try again later.",
     "creating_resource": "Preparing the resource…",
     "saving_file": "Saving the PDF…",
     "creating_cover": "Creating the cover…",
@@ -6683,6 +6682,7 @@
     "phase_retrying": "Waiting for the AI provider; retrying automatically…",
     "job_unavailable": "The processing status is unavailable. Retry to resume saved progress.",
     "fragments_progress": "{{count}} of {{total}} fragments completed",
+    "error_openai_credits_exhausted": "OpenAI API credits have run out. Add credits to your OpenAI API account and try again.",
     "error_rate_limit": "The AI provider is limiting requests. Wait a few minutes or check your account limits, then retry.",
     "reading_pending_count_one": "One passage awaiting review",
     "reading_pending_count_other": "{{count}} passages awaiting review",
@@ -10002,22 +10002,6 @@
     "binding": "Binding",
     "newBinding": "Add another section…"
   },
-  "workflow_chains": {
-    "title": "Agent chains",
-    "subtitle": "Asynchronous multi-step workflows with persistent output handoffs.",
-    "empty": "No agent chains yet.",
-    "run": "Run",
-    "resume": "Resume",
-    "cancel": "Cancel",
-    "status": {
-      "pending": "Pending",
-      "running": "Running",
-      "awaiting_confirmation": "Awaiting confirmation",
-      "completed": "Completed",
-      "failed": "Failed",
-      "cancelled": "Cancelled"
-    }
-  },
   "skill_audits": {
     "title": "Skill regression audits",
     "subtitle": "Periodically run tool-free test cases to detect regressions in skills.",
@@ -10046,6 +10030,22 @@
       "resume": "Suggested action: resume",
       "switch_model": "Suggested action: switch model",
       "inspect": "Suggested action: inspect trace"
+    }
+  },
+  "workflow_chains": {
+    "title": "Agent chains",
+    "subtitle": "Asynchronous multi-step workflows with persistent output handoffs.",
+    "empty": "No agent chains yet.",
+    "run": "Run",
+    "resume": "Resume",
+    "cancel": "Cancel",
+    "status": {
+      "pending": "Pending",
+      "running": "Running",
+      "awaiting_confirmation": "Awaiting confirmation",
+      "completed": "Completed",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
     }
   }
 }

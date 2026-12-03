@@ -86,9 +86,9 @@ describe('vault host-open API', () => {
       target: '/Users/test/document.pdf',
     };
     const resourceResult = {
-      opened_with: 'zotero_uri',
+      opened_with: 'file_path',
       status: 'ok',
-      target: 'zotero://select/items/1_ABC',
+      target: '/Users/test/document.pdf',
     };
     const fetchMock = vi
       .fn<typeof fetch>()
@@ -100,7 +100,7 @@ describe('vault host-open API', () => {
       openVaultLocalPath({ url: 'file:///Users/test/document.pdf' }),
     ).resolves.toEqual(localResult);
     await expect(
-      openVaultResource({ zotero_uri: 'zotero://select/items/1_ABC' }),
+      openVaultResource({ file_path: '/Users/test/document.pdf' }),
     ).resolves.toEqual(resourceResult);
 
     const localRequest = requestAt(fetchMock.mock.calls, 0);
@@ -114,7 +114,7 @@ describe('vault host-open API', () => {
     expect(resourceRequest.method).toBe('POST');
     expect(new URL(resourceRequest.url).pathname).toBe('/api/vault/open-resource');
     await expect(resourceRequest.json()).resolves.toEqual({
-      zotero_uri: 'zotero://select/items/1_ABC',
+      file_path: '/Users/test/document.pdf',
     });
   });
 });

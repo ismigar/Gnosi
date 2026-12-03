@@ -14,20 +14,17 @@ type Inputs = Pick<ReturnType<typeof useTableIdentity>, 't'>
 export function useTableResources({ t, setOpeningResourceId }: Inputs) {
   const hasOpenableResource = useCallback((note: TableNote) => {
     const metadata = note.metadata || {};
-    const zoteroUri = displayString(getMetadataValueByNormalizedKey(metadata, ['Zotero uri', 'zotero_uri', 'zotero uri'])).trim();
     const filePath = displayString(getMetadataValueByNormalizedKey(metadata, ["Ruta de l'arxiu", 'ruta_arxiu', 'file_path', 'path'])).trim();
-    const attachments = getMetadataValueByNormalizedKey(metadata, ['Adjunts', 'attachments', 'adjuntos']);
-    return hasResourceReference(zoteroUri)
-      || hasResourceReference(filePath)
+    const attachments = getMetadataValueByNormalizedKey(metadata, ['Arxiu/s', 'Adjunts', 'attachments', 'adjuntos']);
+    return hasResourceReference(filePath)
       || hasResourceReference(attachments);
   }, []);
   const handleOpenExternalResource = useCallback(async (note: TableNote) => {
     const metadata = note.metadata || {};
-    const zoteroUri = displayString(getMetadataValueByNormalizedKey(metadata, ['Zotero uri', 'zotero_uri', 'zotero uri'])).trim();
     const filePath = displayString(getMetadataValueByNormalizedKey(metadata, ["Ruta de l'arxiu", 'ruta_arxiu', 'file_path', 'path'])).trim();
-    const attachments = getMetadataValueByNormalizedKey(metadata, ['Adjunts', 'attachments', 'adjuntos']);
+    const attachments = getMetadataValueByNormalizedKey(metadata, ['Arxiu/s', 'Adjunts', 'attachments', 'adjuntos']);
 
-    if (!zoteroUri && !filePath && !attachments) {
+    if (!filePath && !attachments) {
       toast.error(t('table.no_resource_error'));
       return;
     }
@@ -38,7 +35,6 @@ export function useTableResources({ t, setOpeningResourceId }: Inputs) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          zotero_uri: zoteroUri || null,
           file_path: filePath || null,
           attachments,
         }),

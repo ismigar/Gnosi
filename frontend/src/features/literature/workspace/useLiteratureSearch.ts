@@ -20,6 +20,7 @@ import {
 import { openEventStream, supportsEventStreams } from '../../../shared/api/specialized-transports';
 import { emitAppEvent } from '../../../shared/platform/app-events';
 import { defineStorageKey, stringStorageCodec, writeStorage } from '../../../shared/platform/browser-storage';
+import { localizeIsbnLookupError } from '../isbnLookupError';
 import {
   EMPTY_FILTERS,
   filtersFromSearch,
@@ -353,7 +354,7 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
     try {
       setManualWork(asWork(await captureLiteratureWork(manualValue.trim(), manualKind)));
     } catch (requestError) {
-      setError(apiErrorDetail(requestError, t('literature.manual.error')));
+      setError(localizeIsbnLookupError(apiErrorDetail(requestError, t('literature.manual.error')), t));
     } finally {
       setBusy('');
     }

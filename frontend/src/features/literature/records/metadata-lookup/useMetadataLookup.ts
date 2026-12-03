@@ -18,6 +18,7 @@ import {
     type MetadataLookupInput,
     type PdfEditionCandidate,
 } from '../../../../shared/api/resource-lookup';
+import { localizeIsbnLookupError } from '../../isbnLookupError';
 import { validateIdentifier } from '../identifierValidators';
 import {
     groupMetadataEntries,
@@ -48,6 +49,7 @@ interface UseMetadataLookupOptions {
     readonly currentMetadata: MetadataRecord;
     readonly isOpen: boolean;
     readonly mode: MetadataLookupMode;
+    readonly projectSuggestion?: (suggestion: MetadataRecord) => MetadataRecord;
     readonly onApply?: (patch: Record<string, unknown>) => void;
     readonly onClose?: () => void;
     readonly onCreate?: (metadata: MetadataRecord, sourceFile?: File) => void;
@@ -76,6 +78,7 @@ export function useMetadataLookup({
     currentMetadata,
     isOpen,
     mode,
+    projectSuggestion,
     onApply,
     onClose,
     onCreate,
@@ -124,7 +127,10 @@ export function useMetadataLookup({
     }, []);
 
     const populate = useCallback((raw: RawLookupResult): void => {
-        const normalized = normalizeLookupResult(raw);
+        const lookup = normalizeLookupResult(raw);
+        const error = lookup.error === null ? null : localizeIsbnLookupError(lookup.error, t);
+        const suggested = projectSuggestion?.(lookup.suggested) ?? lookup.suggested;
+        const normalized = { ...lookup, error, suggested };
         if (normalized.candidates?.length) {
             setResult(normalized);
             return;
@@ -149,7 +155,7 @@ export function useMetadataLookup({
             currentMetadataRef.current,
         ));
         if (normalized.error) toast.error(normalized.error);
-    }, [mode, onClose, onCreate, t]);
+    }, [mode, onClose, onCreate, projectSuggestion, t]);
 
     const execute = useCallback(async (
         operation: string,

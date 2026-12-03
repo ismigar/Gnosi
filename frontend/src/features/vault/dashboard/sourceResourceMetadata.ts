@@ -55,12 +55,29 @@ export function canonicalColumn(schema: VaultSchema, name: string): string | und
     return explicitRole ?? referenceFieldName(name) ?? registeredAliases(schema, name).map(referenceFieldName).find(Boolean);
 }
 
-export function sourceTableFields(schema: VaultSchema, suggested: Metadata): Metadata {
+export function sourceTableFields(
+    schema: VaultSchema,
+    suggested: Metadata,
+    keepUnmapped = false,
+): Metadata {
     const extras = suggested['Zotero Extras'];
     const values = { ...(isMetadata(extras) ? extras : {}), ...bibliographicValues(suggested) };
-    const fields = tableFields(schema, values);
-    const names = getSchemaFieldNames(schema);
-    const columns = new Map(names.map(name => [name, canonicalColumn(schema, name)]));
+    let fields = tableFields(schema, values);
+    const columns = new Map(getSchemaFieldNames(schema).map(name => [name, canonicalColumn(schema, name)]));
+    if (getFieldType(schema, 'Autoria') === 'autoria' && columns.get('Autoria') === 'Autoría') {
+        for (const [name, canonical] of columns) {
+            if (name !== 'Autoria' && canonical === 'Autoría') {
+                columns.delete(name);
+            }
+        }
+        fields = Object.fromEntries(Object.entries(fields).filter(([name]) => columns.has(name)));
+        // Prefer the provider's structured author when both representations exist.
+        const structured = referenceFieldValue(values, 'Autoría');
+        if (Array.isArray(structured) && structured.length && !Array.isArray(fields.Autoria)) {
+            fields.Autoria = structured;
+        }
+    }
+    const names = [...columns.keys()];
     const unlabelledCreators = names.filter(name => getFieldType(schema, name) === 'autoria' && !columns.get(name));
     if (![...columns.values()].includes('Autoría') && unlabelledCreators.length === 1 && unlabelledCreators[0]) {
         columns.set(unlabelledCreators[0], 'Autoría');
@@ -82,5 +99,10 @@ export function sourceTableFields(schema: VaultSchema, suggested: Metadata): Met
             fields[name] = dedupeAuthors([value]).map(authorSortLabel).join('; ');
         }
     }
-    return fields;
+    if (!keepUnmapped) return fields;
+
+    const projectedNames = new Set(Object.keys(fields).map(name => columns.get(name) ?? name));
+    const remaining = Object.fromEntries(Object.entries(suggested).filter(([name]) =>
+        !projectedNames.has(referenceFieldName(name) ?? name) && !Object.hasOwn(fields, name)));
+    return { ...remaining, ...fields };
 }
