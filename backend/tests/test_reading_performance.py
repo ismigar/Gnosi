@@ -7,6 +7,7 @@ import json
 from types import SimpleNamespace
 
 import httpx
+import httpx2
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 import pytest
@@ -269,8 +270,39 @@ def test_wire_only_sends_flex_on_published_native_routes(provider, identifier, b
     inner = json.loads(wire["input"])
     assert inner == json.loads(payload["input"]) and wire["output_schema"] == payload["output_schema"]
     assert list(inner).index("instruction") < list(inner).index("chunks")
-    assert requests[0].extensions["timeout"]["read"] == (60 if native_standard else 900)
+    assert requests[0].extensions["timeout"]["read"] == 900
     assert requests[0].extensions["timeout"]["connect"] == (45 if native_standard else 900)
+
+
+@pytest.mark.parametrize("operation_timeout", [30, 240, 900])
+def test_native_standard_structured_reading_uses_operation_timeout(operation_timeout, monkeypatch):
+    metadata = ledger.context_metadata()
+    monkeypatch.setattr(ledger, "context_metadata", lambda: {**metadata, "operation": "knowledge.process-source.phase"})
+    requests = []
+    model_id = "gpt-5.6-luna"
+    schema = {"type": "object", "properties": {"answer": {"type": "string"}},
+              "required": ["answer"], "additionalProperties": False}
+
+    def respond(request):
+        requests.append(request)
+        return httpx2.Response(200, json={
+            "id": "chatcmpl-reading", "object": "chat.completion", "created": 1, "model": model_id,
+            "choices": [{"index": 0, "finish_reason": "stop",
+                         "message": {"role": "assistant", "content": '{"answer":"grounded"}'}}],
+        })
+
+    async def read_passage():
+        async with httpx2.AsyncClient(transport=httpx2.MockTransport(respond)) as http_client:
+            model = instrument(ChatOpenAI(model=model_id, api_key="fake", timeout=operation_timeout,
+                                          use_responses_api=False, http_async_client=http_client), "openai", model_id)
+            return await constrain_output(model, "openai", schema).ainvoke("Interpret the supplied passage.")
+
+    assert json.loads(asyncio.run(read_passage()).content) == {"answer": "grounded"}
+    request, = requests
+    assert request.extensions["timeout"] == {
+        "connect": min(operation_timeout, 45), "read": operation_timeout,
+        "write": operation_timeout, "pool": operation_timeout,
+    }
 
 
 @pytest.mark.parametrize(("failure", "settled"), [(429, True), (500, False),
