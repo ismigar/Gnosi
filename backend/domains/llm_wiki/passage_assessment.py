@@ -141,7 +141,7 @@ def check_decisions(answer: dict[str, object], schema: dict[str, Any], targets: 
             covered[index - 1].add(number if targets else 0)
     for finding, numbers, originals in zip(findings, covered, identified, strict=True):
         anchor = (anchors or {}).get(finding, {})
-        if not check_anchor(finding, numbers, targets, coverage, anchor):
+        if not check_anchor(finding, numbers, targets, coverage, anchor, positions):
             raise PassageReviewIssue("Assess the correction on the previously affected note or coverage: " + finding)
         if anchor:
             # A compound objection may also require reconstructed notes or coverage.
@@ -309,12 +309,13 @@ def assess_proposal(reader: ContextualReader, reviewer: ReviewRuntime, passage: 
     if anchors:
         payload["prior_assessment_targets"] = {issue: anchors[issue] for issue in findings if issue in anchors}
         replacements = {issue: sorted(required) for issue in findings
-                        if (required := reconstructed_targets(anchors.get(issue, {}), targets))}
+                        if (required := reconstructed_targets(anchors.get(issue, {}), targets, draft_positions))}
         if replacements:
             payload["required_reconstruction_targets"] = replacements
             payload["instruction"] = str(payload["instruction"]) + (
                 " For each finding in required_reconstruction_targets, compare the rejected wording with every"
-                " listed current note. When no replacement remains, assess its omission on coverage zero.")
+                " listed current note. Zero requests an explicit check on coverage explaining an omission"
+                " or confirming which supported ideas survived when several earlier notes changed.")
     payload["instruction"] = str(payload["instruction"]) + (
         " For objections about the coverage reason or an omitted unsupported draft, address the coverage itself"
         " using note zero. A combined finding can require both a coverage decision and a note decision."

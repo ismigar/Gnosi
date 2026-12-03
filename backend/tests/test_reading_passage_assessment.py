@@ -362,8 +362,8 @@ def test_unstructured_coverage_keeps_its_original_scope_on_resume(language_findi
         require_corrections({"unresolved_issues": [language_finding]}, targets, [1], coverage)
     finding, anchor = next(iter(rejected_assessment.value.anchors.items()))
     assert unchanged_target(anchor, targets, coverage["body"])
-    assert not check_anchor(finding, {1}, targets, corrected, anchor)
-    assert check_anchor(finding, {0, 1}, targets, corrected, anchor)
+    assert not check_anchor(finding, {1}, targets, corrected, anchor, [1])
+    assert check_anchor(finding, {0, 1}, targets, corrected, anchor, [1])
     assert covers_draft_finding("Correct the coverage and note_1.", {0, 1}, [1], set(), {1: {1}})
 
 
@@ -405,7 +405,7 @@ def test_explicit_decision_targets_override_subject_vocabulary_and_compound_obje
         finding, anchor = next(iter(rejected_assessment.value.anchors.items()))
         assert original_targets(anchor) == {2}
         assert not unchanged_target(anchor, [first, corrected], coverage["body"])
-        assert check_anchor(finding, {2}, [first, corrected], coverage, anchor)
+        assert check_anchor(finding, {2}, [first, corrected], coverage, anchor, [1, 2])
     with pytest.raises(AssessmentObjections) as compound:
         require_corrections({"unresolved_issues": ["The coverage reason and note_2 both say all were insured."]},
                             targets, [1, 2], coverage)
@@ -414,7 +414,7 @@ def test_explicit_decision_targets_override_subject_vocabulary_and_compound_obje
     assert unchanged_target(anchor, targets, changed_coverage["body"])
     assert unchanged_target(anchor, [first, corrected], coverage["body"])
     assert not unchanged_target(anchor, [first, corrected], changed_coverage["body"])
-    assert check_anchor(finding, {0, 2}, [first, corrected], changed_coverage, anchor)
+    assert check_anchor(finding, {0, 2}, [first, corrected], changed_coverage, anchor, [1, 2])
 
 
 def test_reconstructed_note_can_change_title_and_citation_without_transferring_its_objection_to_a_sibling():
@@ -427,13 +427,16 @@ def test_reconstructed_note_can_change_title_and_citation_without_transferring_i
         require_corrections({"decisions": [{"note": 2, "citation": 1, "status": "unresolved", "reason": "Qualify who was insured."}]},
                             [first, incorrect], [1, None], coverage)
     finding, anchor = next(iter(rejected_assessment.value.anchors.items()))
-    assert not check_anchor(finding, {1}, [first, {**incorrect, "title": "Policy"}], coverage, anchor)
-    assert check_anchor(finding, {2}, [first, corrected], coverage, anchor)
-    assert check_anchor(finding, {1}, [corrected, first], coverage, anchor)
-    assert check_anchor(finding, {0}, [first], coverage, anchor)
+    assert not check_anchor(finding, {1}, [first, {**incorrect, "title": "Policy"}], coverage, anchor, [1, None])
+    assert check_anchor(finding, {2}, [first, corrected], coverage, anchor, [1, None])
+    assert check_anchor(finding, {1}, [corrected, first], coverage, anchor, [None, 1])
+    amended = {**first, "body": "100 adults enrolled."}
+    assert check_anchor(finding, {0}, [amended], coverage, anchor, [1])
+    assert not check_anchor(finding, {1}, [amended], coverage, anchor, [1])
+    assert check_anchor(finding, {2}, [amended, corrected], coverage, anchor, [1, None])
     extra = {**corrected, "title": "Dependent coverage"}
-    assert not check_anchor(finding, {2}, [first, corrected, extra], coverage, anchor)
-    assert check_anchor(finding, {2, 3}, [first, corrected, extra], coverage, anchor)
+    assert not check_anchor(finding, {2}, [first, corrected, extra], coverage, anchor, [1, None, None])
+    assert check_anchor(finding, {2, 3}, [first, corrected, extra], coverage, anchor, [1, None, None])
 
     # Older providers can name both a retained and a reconstructed note in one objection.
     from backend.domains.llm_wiki.passage_assessment import check_decisions

@@ -35,7 +35,9 @@ def target_anchor(number: int, targets: list[dict[str, Any]], positions: list[in
     if positions[number - 1] is None:
         # A reconstructed note has no stable draft number. Only exact, unaffected
         # siblings can safely be excluded if this proposal is rewritten or split.
-        anchor["other_note_fingerprints"] = [fingerprint(note) for i, note in enumerate(targets, 1) if i != number]
+        anchor["other_note_fingerprints"] = [fingerprint(note) for i, (note, original) in
+                                             enumerate(zip(targets, positions, strict=True), 1)
+                                             if i != number and original is None]
     return anchor
 
 
@@ -77,21 +79,27 @@ def require_corrections(answer: dict[str, Any], targets: list[dict[str, Any]], p
         raise AssessmentObjections(issues)
 
 
-def reconstructed_targets(anchor: dict[str, Any], targets: list[dict[str, Any]]) -> set[int]:
+def reconstructed_targets(anchor: dict[str, Any], targets: list[dict[str, Any]], positions: list[int | None]) -> set[int]:
     if parts := anchor.get("parts"):
-        return {n for part in parts for n in reconstructed_targets(part, targets)}
+        return {n for part in parts for n in reconstructed_targets(part, targets, positions)}
     if anchor.get("coverage") is not False or anchor.get("original_note") is not None:
         return set()
+    # A note still bound to a retained original has its own identity, even after
+    # an amendment. It cannot stand in for a reconstructed note or its omission.
     siblings = set(anchor.get("other_note_fingerprints", []))
-    return {i for i, note in enumerate(targets, 1) if fingerprint(note) not in siblings} or {0}
+    current = {i: fingerprint(note) for i, (note, original) in enumerate(zip(targets, positions, strict=True), 1) if original is None}
+    replacements = {i for i, identity in current.items() if identity not in siblings}
+    if not replacements or siblings.difference(current.values()):
+        replacements.add(0)  # Multiple rewritten reconstructions can also hide an omission.
+    return replacements
 
 
 def check_anchor(finding: str, numbers: set[int], targets: list[dict[str, Any]], coverage: dict[str, Any],
-                 anchor: dict[str, Any]) -> bool:
+                 anchor: dict[str, Any], positions: list[int | None]) -> bool:
     if not anchor:
         return not names_coverage(finding) or 0 in numbers
     if parts := anchor.get("parts"):
-        return all(check_anchor(finding, numbers, targets, coverage, part) for part in parts)
+        return all(check_anchor(finding, numbers, targets, coverage, part, positions) for part in parts)
     if anchor.get("whole"):
         return numbers == set(range(len(targets) + 1))
     # A numerical target from a model decision owns the scope, regardless of subject matter.
@@ -102,7 +110,7 @@ def check_anchor(finding: str, numbers: set[int], targets: list[dict[str, Any]],
         return False
     if anchor.get("original_note"):
         return True  # The named retained/reconstructed note is checked separately.
-    return reconstructed_targets(anchor, targets) <= numbers
+    return reconstructed_targets(anchor, targets, positions) <= numbers
 
 
 def original_targets(anchor: dict[str, Any]) -> set[int]:
