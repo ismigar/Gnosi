@@ -138,15 +138,24 @@ def test_exact_printed_pdf_margins_are_excluded_from_merged_body_slices(tmp_path
     assert [s["locator"]["char_start"] for s in context.additions] == [0, raw_right.index(start)]
 
     def review(prompt, validate, timeout):
-        selection = quote_selection(json.loads(prompt))
+        request = json.loads(prompt)
+        if request["phase"] == "source-assessment":
+            note, = request["proposed_notes"]
+            assert [c["quote"] for c in note["citations"]] == [finish, "Introduction to the experiment.", start]
+            decision = {"findings": [1], "note": 1, "citation": 3, "reading_excerpt": start,
+                        "status": "addressed", "reason": "The original on the next page supplies the condition."}
+            result = {"decisions": [decision], "unresolved_issues": []}
+            validate(result)
+            return encoded(result), "reviewer"
+        selection = quote_selection(request)
         introduction = "Introduction to the experiment."
         intro_id = next(i for i, quote in selection.quotes.items() if quote == introduction)
         primary_id = next(i for i in selection.primary_ids[0] if selection.quotes[i] == finish)
         next_id = next(i for i, quote in selection.quotes.items() if quote == start)
         body = {"title": "“proposed result”", "body_md": f"{introduction}\n\n{finish} {start}", "properties": {},
                 "primary_quote_ids": [primary_id], "context_quote_ids": [intro_id, next_id]}
-        result = {"evidence_quote": finish, "unresolved_issues": [],
-                  "resolution_proofs": {"issue_1": {"note": 1, "evidence_quote": finish, "reason": "The next page supplies the condition."}},
+        result = {"evidence_quote_id": primary_id, "unresolved_issues": [],
+                  "independent_assessment": True, "resolution_proofs": None,
                   "passages": {"passage_1": {"reason": "The original limits the result to independent measurements.", "notes": [body]}}}
         answer = selection.restore(encoded(result))
         validate(json.loads(answer))

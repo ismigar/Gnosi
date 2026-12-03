@@ -163,3 +163,92 @@ def test_paid_rejected_output_can_only_seed_an_assessment_with_matching_evidence
     def reject(_):
         raise ValueError("The cited location is no longer valid")
     assert restore_proposal(old, wire, selection, answer, reject) is None
+
+
+def test_repeated_objection_requests_a_new_proposal_and_keeps_interrupted_work():
+    checkpoints, previous, phases = None, "", []
+    for job in ("one", "two", "three", "four"):
+        reader, _, checkpoints = book("text", job, checkpoints, previous)
+        phases.clear()
+        attach_reviewer(reader, reviewer(phases, defect="unresolved"))
+        with pytest.raises(PendingPassagesRemaining):
+            reader.run()
+        assert "source-repair" in phases
+        if job in {"three", "four"}:
+            assert "source-assessment" not in phases  # unchanged rejected wording
+            draft, = checkpoints[job, "semantic-state"]["review_drafts"].values()
+            issue, = draft["issues"].values()
+            assert issue["rejected_proposal"]["attempt"] == {"three": 2, "four": 3}[job]
+            assert any("drops the source's condition" in finding for finding in issue["prior_findings"])
+        previous = job
+
+
+def test_dispositions_identify_the_affected_note_coverage_omission_and_classification():
+    from backend.domains.llm_wiki.passage_assessment import check_decisions
+    from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue
+
+    first = {"title": "Attribution", "body": "The author reports A.", "citations": ["A"]}
+    second = {"title": "Finding", "body": "The author questions B.", "dimensions": {"kind": "hypothesis"},
+              "classification_reason": "B is a hypothesis.", "citations": ["B"]}
+    coverage = {"body": "The text asks about B.", "citations": ["B"]}
+    decision = {"findings": [1], "note": 1, "citation": 1, "reading_excerpt": first["body"],
+                "reason": "The attribution follows the passage.", "status": "addressed"}
+    def check(finding, row, notes, positions, unsupported, drafts=None):
+        check_decisions({"decisions": [row], "unresolved_issues": []}, {}, notes, coverage,
+                        [finding], positions, unsupported, drafts or [])
+    with pytest.raises(PassageReviewIssue, match="affected note"):
+        check("Resolve the error in note_2.", decision, [first, second], [1, 2], set())
+    check("Resolve the error in note_2.", {**decision, "note": 2, "reading_excerpt": "hypothesis"},
+          [first, second], [1, 2], set())
+    check("The coverage misses B.", {**decision, "note": 0, "reading_excerpt": coverage["body"]},
+          [first, second], [1, 2], set())
+    check("note_1: the source only poses a question.", {**decision, "note": 0, "reading_excerpt": coverage["body"]},
+          [], [], {1})
+    link = {**decision, "original_note": 1, "original_excerpt": first["title"]}
+    with pytest.raises(PassageReviewIssue, match="affected note"):
+        check("Resolve the error in note_2.", link, [first, second], [None, None], {1, 2}, [first, second])
+    with pytest.raises(PassageReviewIssue, match="affected wording"):
+        check("Resolve the error in note_2.", {**link, "original_note": 2}, [first, second], [None, None],
+              {1, 2}, [first, second])
+    check("Resolve the error in note_2.", {**link, "note": 2, "reading_excerpt": second["body"],
+                                         "original_note": 2, "original_excerpt": second["title"]},
+          [first, second], [None, None], {1, 2}, [first, second])
+
+
+def test_truncated_assessment_splits_and_resumes_only_the_unpaid_decision():
+    from backend.domains.llm_wiki.passage_assessment import assess_proposal
+    from backend.domains.llm_wiki.pdf_page_context import PageContext
+    from backend.domains.llm_wiki.reading_batch_recovery import IncompleteReadingBatch
+    findings = ["Who reports A?", "Is B qualified?"]
+    checkpoints = None
+    for job, previous in [("one", ""), ("two", "one")]:
+        reader, _, checkpoints = book("text", job, checkpoints, previous)
+        sources = reader.origins[0]["segments"]
+        source = sources[0]
+        note = {"title": "Observation", "body_md": "The author reports an observation.",
+                "citations": [{"segment_id": source["id"], "quote": source["text"]}]}
+        calls = []
+        def review(prompt, validate, timeout):
+            request = json.loads(prompt)
+            group = request["findings"]
+            calls.append(group)
+            if len(group) > 1:
+                raise IncompleteReadingBatch()
+            if job == "one" and group == findings[1:]:
+                raise ReadingBudgetError("reading_budget_exhausted")
+            answer = {"decisions": [{"findings": [1], "note": 1, "citation": 1, "reading_excerpt": note["body_md"],
+                                     "reason": "The note attributes the text.", "status": "addressed"}],
+                      "unresolved_issues": []}
+            validate(answer)
+            return encoded(answer), "reviewer"
+        attach_reviewer(reader, review)
+        def assess():
+            return assess_proposal(reader, reader.dependencies.reviewer, {"reason": "An observation."}, [note],
+                                   source, [source], source["text"], findings, [1], set(), PageContext([], []), ())
+        if job == "one":
+            with pytest.raises(ReadingBudgetError):
+                assess()
+            assert calls == [findings, findings[:1], findings[1:]]
+        else:
+            assert assess() == []
+            assert calls == [findings[1:]]

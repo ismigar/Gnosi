@@ -125,6 +125,9 @@ def _retain_reading_findings(envelope: Any, text: str, error: Exception) -> None
     except (ValueError, jsonschema.ValidationError):
         return
     issues = issue_texts(answer.get("unresolved_issues"))
+    if phase == "source-assessment":
+        from backend.domains.llm_wiki.passage_assessment import assessment_objections
+        issues = assessment_objections(answer)
     if phase == "verify":
         issues += issue_texts(answer.get("warnings"))
         if issues:
@@ -436,13 +439,14 @@ class ReadingRuntime:
             if amendment is None:
                 return None
             return OutputRepair(compact_structured_input(amendment.input), amendment.output_schema, amendment.restore)
-        if selection and isinstance(error, json.JSONDecodeError):
+        assessment = isinstance(envelope, dict) and envelope.get("phase") == "source-assessment"
+        if (selection or assessment) and isinstance(error, json.JSONDecodeError):
             # Some providers report stop even when a long structured answer
             # ends inside a value, including short review prefixes. Retrying
             # the complete batch repeats all
             # originals; let the reader split it inside the same book cap.
             incomplete = error.msg.startswith("Unterminated string") or error.pos >= len(text.rstrip()) - 1
-            review_started = selection.phase == "verify" and text.lstrip().startswith("{")
+            review_started = (assessment or (selection and selection.phase == "verify")) and text.lstrip().startswith("{")
             if incomplete and (len(text.encode()) >= 4096 or review_started):
                 from backend.domains.llm_wiki.reading_batch_recovery import IncompleteReadingBatch
                 raise IncompleteReadingBatch() from error

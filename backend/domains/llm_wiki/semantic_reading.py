@@ -300,7 +300,8 @@ class SemanticReader:
                           if issue["chunk_id"] == owner and issue["source"] == passage_key(source)), {})
             passage, sources = resolve_rejection(worker, reviewer, review, position, neighbours, draft["evidence"],
                                                  tuple(draft["review_jobs"]), prior.get("reason", ""),
-                                                 tuple(issue_texts(prior["prior_findings"])) if "prior_findings" in prior else None)
+                                                 tuple(issue_texts(prior["prior_findings"])) if "prior_findings" in prior else None,
+                                                 prior.get("rejected_proposal"))
             return passage, sources, worker.models
 
         def pending_cost(error: Exception) -> bool:
@@ -335,6 +336,7 @@ class SemanticReader:
 
     def merge_draft_repair(self, key: str, draft: dict[str, Any], review: DraftReview,
                            outcomes: RepairOutcomes, reviewer_identity: str) -> Exception | None:
+        from backend.domains.llm_wiki.passage_assessment import RejectedProposal
         from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue
         from backend.domains.llm_wiki.review_selection import passage_key
 
@@ -353,8 +355,10 @@ class SemanticReader:
                 findings = issue_texts(prior.get("prior_findings", prior.get("reason")))
                 if isinstance(error, ReportedAuditIssues):
                     findings = list(dict.fromkeys([*findings, *error.issues]))
-                issues[str(position)] = {"chunk_id": owner, "source": passage_key(source), "locator": source.get("locator"),
+                issues[str(position)] = {**prior, "chunk_id": owner, "source": passage_key(source), "locator": source.get("locator"),
                                         "reason": str(error), "prior_findings": findings}
+                if isinstance(error, RejectedProposal):
+                    issues[str(position)]["rejected_proposal"] = error.revision
                 review.withheld.add(owner)
             elif error is not None:
                 if not is_sibling_stop(error):

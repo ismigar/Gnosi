@@ -235,6 +235,20 @@ def _initial_evidence(payload: dict[str, Any]) -> tuple[Any, Any]:
     return excerpts, bindings
 
 
+def number_proposal_evidence(payload: dict[str, Any], schema: dict[str, Any], primary_ids: list[list[int]]) -> None:
+    if "independent_assessment" in schema["properties"] and primary_ids[0]:
+        contracts = [schema]
+        if amendments := schema["properties"].get("amendments"):
+            contracts.append(amendments["items"])
+        for contract in contracts:
+            contract["properties"].pop("evidence_quote")
+            contract["properties"]["evidence_quote_id"] = {"type": "integer", "enum": primary_ids[0]}
+            contract["required"] = ["evidence_quote_id" if key == "evidence_quote" else key for key in contract["required"]]
+        payload["instruction"] = str(payload["instruction"]) + (
+            " For the assessment anchor and each amendment select evidence_quote_id from the primary choices."
+            " Gnosi preserves the exact original wording.")
+
+
 def quote_selection(request: dict[str, Any], *, number_audit_evidence: bool = True) -> QuoteSelection | None:
     """Keep reader checkpoints literal; only the model-facing transport changes."""
     # A reviewer replacing one rejected interpretation uses the same immutable
@@ -296,17 +310,7 @@ def quote_selection(request: dict[str, Any], *, number_audit_evidence: bool = Tr
                 entry["note"] = note
             payload["instruction"] = str(payload.get("instruction", "")) + reference_instruction
     schema = selection_contract(payload["output_schema"], str(phase), primary_ids, len(quotes))
-    if "independent_assessment" in schema["properties"] and primary_ids[0]:
-        contracts = [schema]
-        if amendments := schema["properties"].get("amendments"):
-            contracts.append(amendments["items"])
-        for contract in contracts:
-            contract["properties"].pop("evidence_quote")
-            contract["properties"]["evidence_quote_id"] = {"type": "integer", "enum": primary_ids[0]}
-            contract["required"] = ["evidence_quote_id" if key == "evidence_quote" else key for key in contract["required"]]
-        payload["instruction"] = str(payload["instruction"]) + (
-            " For the assessment anchor and each amendment select evidence_quote_id from the primary choices."
-            " Gnosi preserves the exact original wording.")
+    number_proposal_evidence(payload, schema, primary_ids)
     payload["output_schema"] = schema
     documents = {source.get("document", "") for source in catalog}
     if len(documents) == 1 and next(iter(documents)):

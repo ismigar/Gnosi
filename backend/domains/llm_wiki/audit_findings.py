@@ -442,11 +442,17 @@ def _draft_finding_scope(named: set[int], covered: set[int], draft_positions: Se
     return resolved <= named and remaining <= unsupported and len(remaining) == len(reconstructed), reconstructed
 
 
-def covers_draft_finding(finding: str, covered: set[int], positions: Sequence[int | None], unsupported: set[int]) -> bool:
+def covers_draft_finding(finding: str, covered: set[int], positions: Sequence[int | None], unsupported: set[int],
+                         identified_originals: set[int] | None = None) -> bool:
     named = {int(number) for number in _NAMED_NOTE.findall(finding)}
-    if len(named) < 2 and not _NOTE_PREFIX.match(finding):
+    if not named:
         return True
-    return _draft_finding_scope(named, covered, positions, unsupported)[0]
+    if not positions:
+        return covered == {0} and named <= unsupported and (len(unsupported) < 2 or named == identified_originals)
+    valid, reconstructed = _draft_finding_scope(named, covered, positions, unsupported)
+    if reconstructed and len(unsupported) > 1:
+        return valid and named == identified_originals
+    return valid
 
 
 def validate_resolution_proofs(answer: dict[str, object], findings: dict[str, object],

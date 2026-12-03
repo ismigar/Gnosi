@@ -45,6 +45,22 @@ def restore_proposal(old: AgentOperation, current: dict[str, Any], selection: Qu
     return literal
 
 
+def _recorded_answer(value: dict[str, Any]) -> dict[str, Any] | None:
+    from langchain_core.messages import AIMessage
+    from backend.services.agent_execution import _validate_output
+
+    try:
+        message = AIMessage.model_validate(value)
+        if message.tool_calls:
+            return None
+        if message.text:
+            return json.loads(_validate_output(str(message.text), {"type": "object"}))
+    except (ValueError, TypeError, jsonschema.ValidationError):
+        return None
+    parsed = message.additional_kwargs.get("parsed")
+    return parsed if isinstance(parsed, dict) else None
+
+
 def recover_proposal(runtime: ReadingRuntime, operation: AgentOperation, selection: QuoteSelection,
                      jobs: tuple[str, ...], validate: Callable[[dict[str, object]], None]) -> str | None:
     from backend.services import agent_execution_store as store, agent_execution_trace as trace
@@ -81,8 +97,8 @@ def recover_proposal(runtime: ReadingRuntime, operation: AgentOperation, selecti
         if len(replies) != 1 or replies[0].get("redactions"):
             continue
         value = replies[0].get("value") or {}
-        parsed = value.get("additional_kwargs", {}).get("parsed")
-        if not isinstance(parsed, dict):
+        parsed = _recorded_answer(value)
+        if parsed is None:
             continue
         candidate = restore_proposal(old, current, selection, parsed, validate)
         if candidate is not None:
