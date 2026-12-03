@@ -192,7 +192,7 @@ class ReadingRuntime:
         """Size the available audit wire or conservatively bound other reading phases."""
         from backend.domains.llm_wiki.semantic_quote_selection import quote_selection
         envelope = json.loads(prompt)
-        if envelope.get("phase") in {"source-assessment", "source-audit", "source-audit-batch"}:
+        if envelope.get("phase") in {"source-assessment", "source-disposition", "source-audit", "source-audit-batch"}:
             return self._structured_input(prompt, envelope)[3]
         canonical = self.count_tokens(prompt)
         selection = quote_selection(envelope)
@@ -377,7 +377,7 @@ class ReadingRuntime:
                          and "needs_specialist" in envelope["output_schema"]["properties"]["passages"]["items"]["properties"])
         draft_schema = _draft_schema(envelope, selection, paired_reader)
         source_review = (isinstance(envelope, dict) and envelope.get("reading_engine") == "semantic"
-                         and envelope.get("phase") in {"source-repair", "source-assessment", "source-audit", "source-audit-batch", "verify"})
+                         and envelope.get("phase") in {"source-repair", "source-disposition", "source-assessment", "source-audit", "source-audit-batch", "verify"})
         individual = source_review and envelope["phase"] == "source-audit"
         audit_findings: dict[str, None] = {}
         def observe(text: str, amendment: bool) -> None:

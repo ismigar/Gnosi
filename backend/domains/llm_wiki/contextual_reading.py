@@ -38,7 +38,7 @@ def _reading_answer(raw: str) -> dict[str, object]:
 def _invalid_answer(phase: str, reason: Exception) -> Exception:
     if isinstance(reason, PassageReviewIssue):
         return reason
-    if phase in {"source-repair", "source-assessment", "source-audit", "source-audit-batch"}:
+    if phase in {"source-repair", "source-disposition", "source-assessment", "source-audit", "source-audit-batch"}:
         return PassageReviewIssue(str(reason))
     return RuntimeError(f"The reading skill returned an invalid {phase} result: {reason}")
 
@@ -298,7 +298,7 @@ class ContextualReader:
                                        offer_excerpts, pdf_citations)
         display_phase = (
             "reviewing"
-            if phase in {"review", "verify", "source-audit", "source-audit-batch", "source-repair", "source-assessment", "source-synthesis"} or key.startswith(("note-map", "all-notes"))
+            if phase in {"review", "verify", "source-audit", "source-audit-batch", "source-repair", "source-disposition", "source-assessment", "source-synthesis"} or key.startswith(("note-map", "all-notes"))
             else "overview"
             if phase in {"overview", "synthesis"}
             else "planning"
@@ -319,7 +319,7 @@ class ContextualReader:
                        count_review: Callable[[str], int], capacity: int, page_context: PageContext | None,
                        checkpoint_only: bool) -> str:
         prompt = encoded(request)
-        size = count_review(prompt) if phase in {"source-assessment", "source-audit", "source-audit-batch"} else count(prompt)
+        size = count_review(prompt) if phase in {"source-assessment", "source-disposition", "source-audit", "source-audit-batch"} else count(prompt)
         if size > capacity and phase == "source-repair" and (page_context and page_context.additions or request.get("prior_findings")):
             # Keep both originals and retained notes when the draft would crowd them out.
             request["rejected_draft"] = {"omitted": "Reconstruct the passage from the supplied originals and return concise notes."}

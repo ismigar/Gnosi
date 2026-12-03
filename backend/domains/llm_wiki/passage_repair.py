@@ -15,6 +15,7 @@ from backend.domains.llm_wiki.independent_review import fits_review
 from backend.domains.llm_wiki.passage_repair_notes import (
     amended_passage, amendment_schema, recover_draft_evidence, validate_preserved_evidence,
 )
+from backend.domains.llm_wiki.proposal_dispositions import validate_proposed_dispositions
 from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue
 from backend.domains.llm_wiki.reading_quality import adjacent_originals
 from backend.domains.llm_wiki.review_draft_batches import check_note_capacity
@@ -127,7 +128,7 @@ def check_proposal_contract(answer: dict[str, object], primary: dict[str, object
     quote = str(answer.get("evidence_quote", ""))
     if not quote.strip() or quote not in str(primary["text"]):
         raise ValueError("The correction must cite an exact quotation from the primary passage")
-    canonical = {k: v for k, v in answer.items() if k not in {"resolution_proofs", "independent_assessment"}}
+    canonical = {k: v for k, v in answer.items() if k not in {"resolution_proofs", "independent_assessment", "proposal_dispositions"}}
     validate_schema(canonical, base_schema)
     return assessment, quote
 
@@ -202,6 +203,7 @@ def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: d
         validate_preserved_evidence(notes, previous, recovered, originals)
         mapped = [retained_positions[i] if i is not None else None for i in original_positions]
         if assessment:
+            validate_proposed_dispositions(answer, rejected_proposal, notes, mapped)
             if any(not valid_draft_repair(note, originals, context.bindings) for note in notes):
                 raise ValueError("The proposed reading must respect the physical continuity of the original")
         elif findings:
@@ -231,7 +233,7 @@ def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: d
         passage, notes, mapped = checked_notes(answer)
         pending = list(dict.fromkeys([*findings, *issue_texts(answer.get("unresolved_issues"))]))
         limitations = assess_revision(reader, reviewer, passage, notes, primary, originals, str(answer["evidence_quote"]),
-                                      pending, mapped, unsupported_positions, context, checkpoint_jobs, rejected_proposal, draft_notes)
+                                      pending, mapped, unsupported_positions, context, checkpoint_jobs, rejected_proposal, draft_notes, answer)
         if limitations:
             passage = {**passage, "_source_limitations": limitations}
     else:

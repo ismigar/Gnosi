@@ -417,34 +417,58 @@ def test_explicit_decision_targets_override_subject_vocabulary_and_compound_obje
     assert check_anchor(finding, {0, 2}, [first, corrected], changed_coverage, anchor, [1, 2])
 
 
-def test_reconstructed_note_can_change_title_and_citation_without_transferring_its_objection_to_a_sibling():
+@pytest.mark.parametrize("replacements,required", [([], {0}), ([1], {2}), ([1, 2], {2, 3})])
+def test_omissions_replacements_and_splits_follow_the_declared_claim(replacements, required):
     from backend.domains.llm_wiki.assessment_evidence import AssessmentObjections, check_anchor, require_corrections
-    coverage = {"body": "The source describes a survey and its policy.", "citations": ["survey and policy"]}
-    first = {"title": "Enrollment", "body": "100 enrolled.", "citations": ["survey and policy"]}
-    incorrect = {"title": "Insurance", "body": "All were insured.", "citations": first["citations"]}
-    corrected = {"title": "Eligibility", "body": "Only employees were insured.", "citations": ["employees"]}
-    with pytest.raises(AssessmentObjections) as rejected_assessment:
-        require_corrections({"decisions": [{"note": 2, "citation": 1, "status": "unresolved", "reason": "Qualify who was insured."}]},
-                            [first, incorrect], [1, None], coverage)
-    finding, anchor = next(iter(rejected_assessment.value.anchors.items()))
-    assert not check_anchor(finding, {1}, [first, {**incorrect, "title": "Policy"}], coverage, anchor, [1, None])
-    assert check_anchor(finding, {2}, [first, corrected], coverage, anchor, [1, None])
-    assert check_anchor(finding, {1}, [corrected, first], coverage, anchor, [None, 1])
-    amended = {**first, "body": "100 adults enrolled."}
-    assert check_anchor(finding, {0}, [amended], coverage, anchor, [1])
-    assert not check_anchor(finding, {1}, [amended], coverage, anchor, [1])
-    assert check_anchor(finding, {2}, [amended, corrected], coverage, anchor, [1, None])
-    extra = {**corrected, "title": "Dependent coverage"}
-    assert not check_anchor(finding, {2}, [first, corrected, extra], coverage, anchor, [1, None, None])
-    assert check_anchor(finding, {2, 3}, [first, corrected, extra], coverage, anchor, [1, None, None])
-
-    # Older providers can name both a retained and a reconstructed note in one objection.
     from backend.domains.llm_wiki.passage_assessment import check_decisions
-    with pytest.raises(AssessmentObjections) as compound:
-        require_corrections({"unresolved_issues": ["Correct note_1 and note_2."]}, [first, incorrect], [1, None], coverage)
-    findings = compound.value.issues
-    revisions = [{**first, "body": "100 adults enrolled."}, corrected]
-    rows = [{"note": i, "findings": [1], "citation": 1, "reading_excerpt": note["body"],
-             "status": "addressed", "reason": "The original specifies this group."} for i, note in enumerate(revisions, 1)]
-    check_decisions({"unresolved_issues": [], "decisions": rows}, {}, revisions, coverage, findings,
-                    [1, None], {2}, [], compound.value.anchors)
+    from backend.domains.llm_wiki.proposal_dispositions import bind_reconstructions, prior_reconstructions
+    from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue
+
+    coverage = {"body": "The survey gives no completion count.", "citations": ["survey and policy"]}
+    first = {"title": "Enrollment", "body": "100 enrolled.", "citations": ["survey and policy"]}
+    incorrect = {"title": "Outcome", "body": "Everyone completed.", "citations": first["citations"]}
+    with pytest.raises(AssessmentObjections) as objection:
+        require_corrections({"decisions": [{"note": 2, "citation": 1, "status": "unresolved", "reason": "Check completion."}]},
+                            [first, incorrect], [1, None], coverage)
+    previous = {"anchors": objection.value.anchors}
+    finding, = previous["anchors"]
+    identifier, = prior_reconstructions(previous)
+    amended = {**first, "body": "100 adults enrolled."}
+    corrected = {"title": "Study results", "body": "No completion figures were reported.", "citations": ["results"]}
+    extra = {"title": "Schedule", "body": "The study took place on Tuesdays.", "citations": first["citations"]}
+    notes = [amended, corrected, extra] if replacements else [amended, extra]
+    positions = [1] + [None] * (len(notes) - 1)
+    proposal = {"proposal_dispositions": {identifier: {"replacements": replacements, "reason": "The source gives no count."}}}
+    anchors = bind_reconstructions(None, None, previous, proposal, notes, positions, coverage["body"], ())
+    anchor = anchors[finding]
+    assert check_anchor(finding, required, notes, coverage, anchor, positions)
+    assert not check_anchor(finding, {1}, notes, coverage, anchor, positions)
+    def row(n):
+        return {"note": n, "findings": [1], "citation": 1, "reading_excerpt": (notes[n-1] if n else coverage)["body"],
+                "status": "addressed", "reason": "The source reports no completion count.", "prior_checks": [{"prior": identifier,
+                    "previous_excerpt": incorrect["body"], "disposition": "replacement" if n else "omission"}]}
+    rows = [row(n) for n in required]
+    check_decisions({"unresolved_issues": [], "decisions": rows}, {}, notes, coverage, [finding], positions, {2}, [], anchors)
+    for wrong in ([row(1)], [{**rows[0], "prior_checks": []}]):
+        with pytest.raises(PassageReviewIssue):
+            check_decisions({"unresolved_issues": [], "decisions": wrong}, {}, notes, coverage, [finding], positions, {2}, [], anchors)
+
+
+def test_missing_legacy_declaration_requests_only_the_relationship_and_preserves_its_saved_proposal():
+    from types import SimpleNamespace
+    from backend.domains.llm_wiki.proposal_dispositions import bind_reconstructions, prior_reconstructions
+    previous_note = {"title": "Outcome", "body": "Everyone completed.", "citations": ["survey"]}
+    previous = {"anchors": {"Check completion.": {"coverage": False, "original_note": None, "target": previous_note}}}
+    identifier, = prior_reconstructions(previous)
+    new_note = {"title": "Schedule", "body": "Sessions were weekly.", "citations": ["survey"]}
+    calls = []
+    def ask(key, phase, payload, validate, schema, **options):
+        calls.append((phase, tuple(payload["output_schema"]["properties"])))
+        assert payload["new_notes"] == [new_note]
+        answer = {"proposal_dispositions": {identifier: {"replacements": [], "reason": "The original omits the outcome."}}}
+        validate(answer)
+        return answer
+    anchors = bind_reconstructions(SimpleNamespace(ask=ask), SimpleNamespace(identity="reviewer"), previous, {},
+                                   [new_note], [None], "No results are given.", ("old-job",))
+    assert anchors["Check completion."]["disposition"]["targets"] == [0]
+    assert calls == [("source-disposition", ("proposal_dispositions",))]
