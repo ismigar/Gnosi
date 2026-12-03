@@ -9,6 +9,7 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
 
+from backend.domains.vault.citations.search import cite_author_from_metadata
 from backend.domains.vault.links.document_cache import BodyCache as BodyCache
 from backend.domains.vault.links.document_inventory import (
     DocumentCache,
@@ -17,7 +18,11 @@ from backend.domains.vault.links.document_inventory import (
 from backend.domains.vault.pages.foundation_values import PageMetadata
 from backend.domains.vault.pages.index_entries import PageCacheEntry as PageCacheEntry
 from backend.domains.vault.schemas.pages import PagePatchRequest
-from backend.services.reference_field_names import citation_key_property_name, citation_key_value
+from backend.services.reference_field_names import (
+    citation_key_property_name,
+    citation_key_value,
+    with_reference_field_names,
+)
 from backend.utils.metadata_io import read_vault_text
 
 Metadata = PageMetadata
@@ -211,6 +216,11 @@ def _refresh_patch_page_index(
         )
 
 
+def _citation_author(metadata: Metadata) -> str | None:
+    named_fields = {key: value for key, value in metadata.items() if isinstance(key, str)}
+    return cite_author_from_metadata(with_reference_field_names(named_fields))
+
+
 def _invalidate_patch_caches(
     file_path: Path,
     metadata: Metadata,
@@ -222,7 +232,11 @@ def _invalidate_patch_caches(
     dependencies.invalidate_page_responses()
     table_id = dependencies.get_table_id(metadata)
     key_column = citation_key_property_name(dependencies.table_by_id(table_id)) if table_id else None
-    if citation_key_value(original_metadata, key_column) != citation_key_value(metadata, key_column):
+    citation_key = citation_key_value(metadata, key_column)
+    if citation_key != citation_key_value(original_metadata, key_column) or (
+        str(citation_key or "").strip()
+        and _citation_author(metadata) != _citation_author(original_metadata)
+    ):
         dependencies.invalidate_citation_index()
 
 
