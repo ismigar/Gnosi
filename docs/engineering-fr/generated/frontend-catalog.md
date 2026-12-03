@@ -54,7 +54,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | `app` | 22 | 2476 | 0 |
 | `features` | 1348 | 141881 | 55 |
 | `generated` | 3 | 60341 | 624 |
-| `shared` | 365 | 38251 | 534 |
+| `shared` | 365 | 38256 | 534 |
 
 ## app
 
@@ -1686,7 +1686,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/shared/i18n/locales/registry.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/i18n/locales/registry.ts) | 263 | `FALLBACK_LOCALE`, `applyDocumentLocale`, `applyLocaleMetadata`, `availableLocales`, `buildLocaleRegistry`, `canonicalizeLocale`, `getIntlLocale`, `getLocaleMeta`, `loadLocaleResource`, `resolveLocale` | — |
 | [`frontend/src/shared/i18n/useLocaleSettings.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/i18n/useLocaleSettings.ts) | 76 | `useLocaleSettings` | — |
 | [`frontend/src/shared/notifications/notifyError.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/notifications/notifyError.ts) | 204 | `_persistNotification`, `logError`, `notifyError`, `notifyInfo`, `notifySuccess` | — |
-| [`frontend/src/shared/notifications/resourceProcessingError.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/notifications/resourceProcessingError.ts) | 33 | `resourceProcessingError` | — |
+| [`frontend/src/shared/notifications/resourceProcessingError.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/notifications/resourceProcessingError.ts) | 38 | `resourceProcessingError` | — |
 | [`frontend/src/shared/notifications/toast.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/notifications/toast.ts) | 185 | `toast` | — |
 | [`frontend/src/shared/offline/controller.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/offline/controller.ts) | 285 | `OfflineController` | — |
 | [`frontend/src/shared/offline/crypto.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/offline/crypto.ts) | 67 | `decryptCollection`, `deriveKey`, `encryptCollection`, `newSalt` | — |
