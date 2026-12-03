@@ -93,6 +93,7 @@ def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: d
     supported_notes = []
     draft_notes = records(draft.get("notes"))
     retained_positions: list[int] = []
+    citation_issues = getattr(reader.dependencies, "citation_issues", None)
     contract = note_schema(reader.dimensions)
     for position, note in enumerate(draft_notes, 1):
         try:
@@ -100,7 +101,6 @@ def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: d
             supported = audited_draft_notes(reader, reviewer, primary, {"reason": "Interpreted", "notes": [note]}, evidence)
         except ValueError:
             continue
-        citation_issues = getattr(reader.dependencies, "citation_issues", None)
         if not citation_issues or not any(citation_issues(supported, reader.origins)):
             retained.append(note)
             retained_positions.append(position)
@@ -159,10 +159,11 @@ def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: d
         passage, original_positions = amended_passage(answer, retained, primary)
         originals = [*evidence, *context.additions]
         notes = audited_draft_notes(reader, reviewer, primary, passage, originals)
+        previous = [supported_notes[i] if i is not None else None for i in original_positions]
+        check_locations = (lambda candidates: citation_issues(candidates, reader.origins)) if citation_issues else None
+        validate_preserved_evidence(notes, previous, [draft_notes[i - 1] for i in sorted(unsupported_positions)],
+                                    primary, originals, check_locations=check_locations)
         if findings:
-            previous = [supported_notes[i] if i is not None else None for i in original_positions]
-            validate_preserved_evidence(notes, previous, [draft_notes[i - 1] for i in sorted(unsupported_positions)],
-                                        primary, originals)
             # Running margins remain cit-able originals, but they are neither a
             # continuation of a claim nor evidence that a note lost its qualifier.
             margins = reader.pdf_running_margins
@@ -181,7 +182,6 @@ def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: d
                                                         for i in original_positions],
                                        unsupported_draft_notes=unsupported_positions,
                                        page_pairs=context.bindings)
-        citation_issues = getattr(reader.dependencies, "citation_issues", None)
         if citation_issues and any(citation_issues(notes, reader.origins)):
             raise ValueError("The corrected notes must cite valid locations in their originals")
 

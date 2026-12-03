@@ -276,8 +276,9 @@ def test_reconstruction_honours_the_explicit_amendment_and_previous_evidence(old
         assert any(c["segment_id"] == other["id"] for c in saved[0]["citations"])
 
 
-@pytest.mark.parametrize("retained_sibling", [False, True])
-def test_resuming_preserves_grounded_draft_evidence(retained_sibling):
+@pytest.mark.parametrize("original_kind", ["retained_sibling", "absent_quote", "unlocatable_quote"])
+@pytest.mark.parametrize("prior_finding", [False, True])
+def test_repair_preserves_grounded_draft_evidence(original_kind, prior_finding):
     from backend.domains.llm_wiki.passage_repair import bind_reviewed_interpretation
     from backend.tests.test_reading_pdf_page_context import chunk, segment
 
@@ -291,12 +292,14 @@ def test_resuming_preserves_grounded_draft_evidence(retained_sibling):
     def note(title, body, quotes):
         return {"title": title, "body_md": body, "quotes": quotes, "properties": {}}
 
+    retained_sibling = original_kind == "retained_sibling"
     equipment = note("Cooling", cooling["text"], [primary["text"], cooling["text"]])
     if retained_sibling:
         original = [note("Estimate", "Calibration affects the reading.", [primary["text"]]), equipment]
     else:
         original = [equipment]
-        equipment["quotes"].append("This quotation does not occur in the originals.")
+        invalid = bridge["text"] if original_kind == "unlocatable_quote" else "This quotation does not occur in the originals."
+        equipment["quotes"].append(invalid)
     draft = {"passages": [{"reason": "The passage is truncated.", "notes": original, "needs_specialist": True}],
              "questions": [], "warnings": [], "themes": [], "contradictions": []}
 
@@ -304,8 +307,9 @@ def test_resuming_preserves_grounded_draft_evidence(retained_sibling):
         text, condition = primary["text"], neighbour["text"]
         amended = note("“matching instruments”", f"{text} {condition}", [text, condition])
         answer = {"evidence_quote": text, "unresolved_issues": [],
-                  "passages": [{"reason": "The measurements assume matching equipment.", "notes": [amended]}],
-                  "resolution_proofs": {"issue_1": {"note": 1, "reason": "State the condition.", "evidence_quote": text}}}
+                  "passages": [{"reason": "The measurements assume matching equipment.", "notes": [amended]}]}
+        if prior_finding:
+            answer["resolution_proofs"] = {"issue_1": {"note": 1, "reason": "State the condition.", "evidence_quote": text}}
         if retained_sibling:
             answer["amendments"] = [{"retained_note": i, "replacement_note": i, "reason": "Review the equipment.",
                                      "evidence_quote": text} for i in (1, 2)]
@@ -314,7 +318,8 @@ def test_resuming_preserves_grounded_draft_evidence(retained_sibling):
                 validate(answer)
             answer["amendments"].pop()
             answer["passages"][0]["notes"].pop()
-            answer["resolution_proofs"]["issue_1"]["note"] = 2
+            if prior_finding:
+                answer["resolution_proofs"]["issue_1"]["note"] = 2
         else:
             with pytest.raises(ValueError, match="previous source evidence"):
                 validate(answer)
@@ -324,9 +329,16 @@ def test_resuming_preserves_grounded_draft_evidence(retained_sibling):
         return encoded(answer), "reviewer"
 
     attach_reviewer(book, review)
+    if original_kind == "unlocatable_quote":
+        def citation_issues(notes, origins):
+            return [["This quote cannot be located on the page."] if any(c["quote"] == bridge["text"] for c in n["citations"])
+                    else [] for n in notes]
+
+        book.dependencies.citation_issues = citation_issues
     selected = book.chunks[0]
-    plans, _ = bind_reviewed_interpretation(book, book.dependencies.reviewer, [selected], [primary, cooling], draft,
-        prior_issues={(selected["id"], primary["id"]): "note_1: The draft omitted the calibration condition."})
+    findings = {(selected["id"], primary["id"]): "note_1: The draft omitted the calibration condition."} if prior_finding else {}
+    plans, _ = bind_reviewed_interpretation(book, book.dependencies.reviewer, [selected], [primary, bridge, cooling], draft,
+        prior_issues=findings)
     assert any(c["segment_id"] == cooling["id"] for n in plans[selected["id"]]["notes"] for c in n["citations"])
 
 

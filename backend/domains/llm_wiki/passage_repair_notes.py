@@ -1,6 +1,7 @@
 """Carry a passage's supported notes across an independent correction."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from backend.domains.llm_wiki.audit_findings import preserves_source_evidence
@@ -54,11 +55,17 @@ def amended_passage(answer: dict[str, object], retained: list[dict[str, object]]
 
 def validate_preserved_evidence(notes: list[dict[str, object]], previous: list[dict[str, object] | None],
                                 unsupported: list[dict[str, object]], primary: dict[str, object],
-                                sources: list[dict[str, object]]) -> None:
+                                sources: list[dict[str, object]], *,
+                                check_locations: Callable[[list[dict[str, object]]], list[list[str]]] | None = None,
+                                ) -> None:
     comparisons = [([note], old) for note, old in zip(notes, previous, strict=True) if old is not None]
+    recovered: list[tuple[object, dict[str, object]]] = []
     for rejected in unsupported:
         citations, _ = bind_quotations(rejected, primary, sources, allow_unbound=True)
-        if citations:
-            comparisons.append((notes, {"citations": citations, "body_md": rejected.get("body_md", "")}))
+        recovered.extend((rejected.get("body_md", ""), citation) for citation in citations)
+    if recovered and check_locations is not None:
+        results = check_locations([{"citations": [citation]} for _, citation in recovered])
+        recovered = [item for item, issues in zip(recovered, results, strict=True) if not issues]
+    comparisons.extend((notes, {"citations": [citation], "body_md": body}) for body, citation in recovered)
     if any(not preserves_source_evidence(current, old, sources) for current, old in comparisons):
         raise ValueError("Substantiate the correction while preserving its previous source evidence")
