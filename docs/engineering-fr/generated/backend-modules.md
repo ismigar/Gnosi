@@ -16,7 +16,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | `application root` | 2 | 68 |
 | `config` | 14 | 1454 |
 | `data` | 2 | 221 |
-| `domains` | 683 | 135129 |
+| `domains` | 683 | 135132 |
 | `mcp` | 3 | 429 |
 | `migrations` | 41 | 2464 |
 | `models` | 14 | 1325 |
@@ -24,11 +24,11 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | `scheduler` | 9 | 1522 |
 | `scripts` | 2 | 69 |
 | `security` | 6 | 948 |
-| `services` | 306 | 61138 |
+| `services` | 306 | 61139 |
 | `sync` | 1 | 1 |
 | `utils` | 8 | 1318 |
 
-Total: **1210 modules** and **232650 source lines**.
+Total: **1210 modules** and **232654 source lines**.
 
 ## agent
 
@@ -427,7 +427,7 @@ Total: **1210 modules** and **232650 source lines**.
 | [`backend/domains/llm_wiki/note_migration.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/note_migration.py) | 555 | 0 | 13 | 0 | 0 | Preview, classify, apply or roll back the explicit Brain note-field migration. |
 | [`backend/domains/llm_wiki/options.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/options.py) | 24 | 0 | 1 | 0 | 1 | Existing categorical values shared by Knowledge settings and processing. |
 | [`backend/domains/llm_wiki/origins.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/origins.py) | 161 | 0 | 5 | 0 | 4 | Stable origin identity, deduplication, and LLM chunking. |
-| [`backend/domains/llm_wiki/passage_assessment.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/passage_assessment.py) | 410 | 2 | 13 | 0 | 1 | Verify an immutable proposed reading against its cited originals and outstanding findings. |
+| [`backend/domains/llm_wiki/passage_assessment.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/passage_assessment.py) | 412 | 2 | 13 | 0 | 1 | Verify an immutable proposed reading against its cited originals and outstanding findings. |
 | [`backend/domains/llm_wiki/passage_repair.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/passage_repair.py) | 427 | 2 | 12 | 0 | 2 | Review a rejected passage before accepting its extraction batch. |
 | [`backend/domains/llm_wiki/passage_repair_notes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/passage_repair_notes.py) | 154 | 0 | 10 | 0 | 4 | Carry a passage's supported notes across an independent correction. |
 | [`backend/domains/llm_wiki/pdf_correction_facsimile.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/pdf_correction_facsimile.py) | 262 | 0 | 12 | 0 | 1 | Render the original PDF regions each grouped correction is entitled to inspect. |
@@ -438,7 +438,7 @@ Total: **1210 modules** and **232650 source lines**.
 | [`backend/domains/llm_wiki/pdf_review_excerpts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/pdf_review_excerpts.py) | 111 | 0 | 6 | 0 | 3 | Propose source-bound, literal excerpts for a specialist reviewing a PDF. |
 | [`backend/domains/llm_wiki/pdf_visual_crop.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/pdf_visual_crop.py) | 52 | 0 | 1 | 0 | 1 | Render a local PDF excerpt using the unique coordinates of a literal text anchor. |
 | [`backend/domains/llm_wiki/planning.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/planning.py) | 239 | 0 | 8 | 0 | 4 | Typed planning and grounding rules for LLM Wiki ingestion. |
-| [`backend/domains/llm_wiki/proposal_dispositions.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/proposal_dispositions.py) | 171 | 0 | 12 | 0 | 0 | Bind a proposed omission or replacement to the earlier reconstructed claim. |
+| [`backend/domains/llm_wiki/proposal_dispositions.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/proposal_dispositions.py) | 172 | 0 | 12 | 0 | 0 | Bind a proposed omission or replacement to the earlier reconstructed claim. |
 | [`backend/domains/llm_wiki/reading_action_contracts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/reading_action_contracts.py) | 121 | 0 | 4 | 0 | 3 | Typed action payloads; source identity, coverage and citations are checked locally. |
 | [`backend/domains/llm_wiki/reading_batch_recovery.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/reading_batch_recovery.py) | 83 | 4 | 5 | 0 | 6 | Reduce automatic delivery after output exhaustion without altering evidence. |
 | [`backend/domains/llm_wiki/reading_batch_repairs.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/reading_batch_repairs.py) | 69 | 0 | 2 | 0 | 0 | Compose immutable per-plan patches into one bounded batch repair. |
@@ -1260,7 +1260,7 @@ Total: **1210 modules** and **232650 source lines**.
 | [`backend/services/reading_correction_facsimile.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_correction_facsimile.py) | 79 | 0 | 3 | 0 | 1 | Bind a governed correction batch to its original PDF excerpts. |
 | [`backend/services/reading_estimate.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_estimate.py) | 220 | 0 | 5 | 0 | 0 | Read-only source preflight; includes repeated context, output and repair allowance. |
 | [`backend/services/reading_performance.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_performance.py) | 90 | 0 | 6 | 0 | 1 | Native Flex eligibility and explicit cache transport for source reading. |
-| [`backend/services/reading_repair_proposals.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_repair_proposals.py) | 147 | 0 | 6 | 0 | 1 | Use a previously paid, rejected response only as input to a fresh source assessment. |
+| [`backend/services/reading_repair_proposals.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_repair_proposals.py) | 148 | 0 | 6 | 0 | 1 | Use a previously paid, rejected response only as input to a fresh source assessment. |
 | [`backend/services/reading_result_cache.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_result_cache.py) | 61 | 0 | 3 | 1 | 1 | Reuse validated, immutable reading phases within their authenticated scope. |
 | [`backend/services/reading_semantic_estimate.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_semantic_estimate.py) | 118 | 0 | 3 | 0 | 2 | Offline phase estimates for the deterministic reader, including joint review. |
 | [`backend/services/reading_targeted_repair.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_targeted_repair.py) | 107 | 1 | 2 | 0 | 1 | Prepare a single evidence-bound follow-up to a saved reviewer decision. |
