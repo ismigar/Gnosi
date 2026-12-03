@@ -16,6 +16,7 @@ import { queryClient } from '../../../shared/api/query-client';
 import { settingsPanelLoaders } from './settingsPanelLoaders';
 import { BUILTIN_PLUGINS } from '../../../shared/plugins/registry';
 import { dispatchWindowEvent } from '../../../shared/platform/browser-events';
+import { subscribeAppEvent } from '../../../shared/platform/app-events';
 
 const translations = vi.hoisted(() => ({ t: (key: string) => key, i18n: { language: 'en', changeLanguage: vi.fn() } }));
 const automationActions = vi.hoisted(() => ({ save: vi.fn(), remove: vi.fn(), run: vi.fn(), enablePlugin: vi.fn() }));
@@ -155,6 +156,28 @@ describe('settings controller persistence contracts', () => {
     expect(snapshot().addAccountEmail).toBe('user+calendar@example.test');
     expect(snapshot().addAccountType).toBe('calendar');
     expect(snapshot().draft).toEqual(draftBefore);
+  });
+
+  it('opens the requested profile editor after the settings hydrate', async () => {
+    const researchProfile = { ...agent, id: 'research-assistant', name: 'Research assistant' };
+    const close = vi.fn();
+    api.configResponse = () => Promise.resolve(Response.json({
+      ...configuration, ai: { ...configuration.ai, agents: [agent, researchProfile] },
+    }));
+    await act(async () => {
+      root.render(<Harness isOpen onClose={close} initialTab="ai" initialAgentId={researchProfile.id} showView />);
+      await Promise.resolve();
+    });
+    await advance();
+
+    expect(snapshot().aiSection).toBe('agents');
+    expect(snapshot().editingAgent?.id).toBe(researchProfile.id);
+    expect(settingsDialog().querySelector('[aria-expanded="true"][aria-label="settings.ai.assistant.configure_profile"]')).not.toBeNull();
+    expect(settingsDialog().querySelector('[data-settings-item-id="agent:fixture-agent"]')).toBeNull();
+    const back = [...settingsDialog().querySelectorAll('button')].find(button => button.textContent === 'common.back');
+    await act(async () => { back?.click(); await Promise.resolve(); });
+    expect(close).toHaveBeenCalledOnce();
+    expect(writes()).toHaveLength(0);
   });
 
   it('shows one list with a principal choice on each profile', async () => {
@@ -369,7 +392,14 @@ describe('settings controller persistence contracts', () => {
     await mount({ onClose: close });
     await advance();
     act(() => { snapshot().setDraft(previous => ({ ...previous, settings: { ...previous.settings, workspace_name: 'Before close' } })); });
-    await act(async () => { await snapshot().handleClose(); });
+    const configChanged = vi.fn();
+    const unsubscribe = subscribeAppEvent('gnosi:config-changed', configChanged);
+    try {
+      await act(async () => { await snapshot().handleClose(); });
+      expect(configChanged).toHaveBeenCalledOnce();
+    } finally {
+      unsubscribe();
+    }
     await advance(1600);
     expect(close).toHaveBeenCalledOnce();
     expect(writes()).toHaveLength(3);

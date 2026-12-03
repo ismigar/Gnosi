@@ -1,4 +1,3 @@
-import { PrincipalAgentReference } from '../../../shared/ui/settings/PrincipalAgentReference';
 import {
   ChevronDown,
   ChevronRight,
@@ -50,7 +49,6 @@ function SearchPanel({ controller, language, queryInputRef, t }: SearchPanelProp
             ref={queryInputRef}
             value={state.query}
           />
-          <PrincipalAgentReference operation="literature" />
           <button
             aria-busy={state.busy === 'ai'}
             className="literature-ai-button"

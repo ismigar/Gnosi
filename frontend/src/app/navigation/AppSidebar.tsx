@@ -55,6 +55,7 @@ import {
 
 
 interface GlobalSettingsModalProps {
+    readonly initialAgentId: string | null;
     readonly initialPluginId: string | null;
     readonly initialTab: string;
     readonly isOpen: boolean;
@@ -90,6 +91,7 @@ export function AppSidebar() {
     const [settingsOpen, setSettingsOpen] = useState(initialSettingsRequest.open);
     const [settingsTab, setSettingsTab] = useState(initialSettingsRequest.tab);
     const [settingsPluginId, setSettingsPluginId] = useState<string | null>(null);
+    const [settingsAgentId, setSettingsAgentId] = useState<string | null>(null);
     const [gnosiMode, setGnosiMode] = useState('personal');
     const isPersonal = gnosiMode === 'personal';
     const [quickAccessOpen, setQuickAccessOpen] = useState(false);
@@ -211,8 +213,11 @@ export function AppSidebar() {
         }
 
         const handleOpenSettings = (detail: OpenSettingsEventDetail): void => {
-            if (detail) setSettingsTab(typeof detail === 'string' ? detail : detail.tab || 'general');
-            setSettingsPluginId(typeof detail === 'object' && detail ? detail.pluginId || null : null);
+            const target = typeof detail === 'object' ? detail : null;
+            const agentId = target?.agentId ?? null;
+            if (detail && !agentId) setSettingsTab(typeof detail === 'string' ? detail : detail.tab || 'general');
+            setSettingsPluginId(target?.pluginId ?? null);
+            setSettingsAgentId(agentId);
             setSettingsOpen(true);
         };
         return subscribeAppEvent('open-settings', handleOpenSettings);
@@ -332,8 +337,10 @@ export function AppSidebar() {
                         onClose={() => {
                             setSettingsOpen(false);
                             setSettingsPluginId(null);
+                            setSettingsAgentId(null);
                         }}
-                        initialTab={settingsTab}
+                        initialAgentId={settingsAgentId}
+                        initialTab={settingsAgentId ? 'ai' : settingsTab}
                         initialPluginId={settingsPluginId}
                         sidebarNavigation={{
                             items: visibleNavItems,

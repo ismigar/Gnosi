@@ -44,9 +44,15 @@ const WorkspacePanel = lazy(settingsPanelLoaders.workspace);
 
 export function GlobalSettingsView({ context }: { context: SettingsController }) {
   const navigateToProfile = usePluginAISettingsNavigation(context);
-  const [profileOrigin, setProfileOrigin] = useState<{ tab: string; scroll: number; id: string } | null>(null);
+  const [profileOrigin, setProfileOrigin] = useState<{ tab: string | null; scroll: number; id: string } | null>(null);
   const restoreScroll = useRef<number | null>(null);
+  const { initialAgentId } = context;
   const { activeTab, aiRegistry, confirmConfig, draft, googleCalAuthError, handleClose, initialPluginId, isModelComparisonOpen, isOpen, isUsageHistoryOpen, mailSection, panelRef, pickerField, pickerOpen, setActiveTab, setAddAccountType, setAiSection, setConfirmConfig, setDraft, setIsModelComparisonOpen, setIsUsageHistoryOpen, setMailSection, setPickerOpen, sidebarNavigation, t, tn } = context;
+  useEffect(() => {
+    if (!isOpen || !initialAgentId) return;
+    const timer = setTimeout(() => { setProfileOrigin({ tab: null, scroll: 0, id: initialAgentId }); }, 0);
+    return () => { clearTimeout(timer); };
+  }, [initialAgentId, isOpen]);
   useEffect(() => {
     if (isOpen && activeTab === 'ai') return;
     const timer = setTimeout(() => { setProfileOrigin(null); }, 0);
@@ -63,11 +69,15 @@ export function GlobalSettingsView({ context }: { context: SettingsController })
   };
   const backToOrigin = () => {
     if (!profileOrigin) return;
+    if (profileOrigin.tab === null) {
+      void handleClose();
+      return;
+    }
     restoreScroll.current = profileOrigin.scroll;
     setActiveTab(profileOrigin.tab);
     setProfileOrigin(null);
   };
-  const pluginTab = activeTab === 'ai' && profileOrigin ? profileOrigin.tab : activeTab;
+  const pluginTab = activeTab === 'ai' ? profileOrigin?.tab ?? activeTab : activeTab;
   return (
     <ModalPortal><ProfileSettingsNavigation.Provider value={openPluginAISettings}>
       <div className={`settings-overlay ${isOpen ? 'active' : ''}`} />

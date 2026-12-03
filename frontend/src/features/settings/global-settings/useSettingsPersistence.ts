@@ -93,7 +93,7 @@ export function useSettingsPersistence(state: Input) {
                   active_agent_id: draft.ai.active_agent_id,
                   providers: draft.ai.providers
                 }
-              }),
+              }).then(() => { emitConfigChanged(); }),
               bulkUpdateIntegrations(updatedIntegrations),
               saveIdentity(draft.identity)
             );
