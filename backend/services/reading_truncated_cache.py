@@ -80,7 +80,11 @@ def check_completion(request: AgentOperation, text: str, metadata: dict[str, Any
             if binding and snapshot is not None:
                 _active(request, snapshot, run_id)
                 raise IncompleteReadingBatch(text, binding) from error
-            raise IncompleteReadingBatch() from error
+            try:
+                phase = json.loads(request.input).get("phase")
+            except (ValueError, AttributeError):
+                phase = None
+            raise IncompleteReadingBatch(text if phase == "source-assessment" else "") from error
 
 
 def check_previous(request: AgentOperation, snapshot: AgentExecutionSnapshot, key: str,

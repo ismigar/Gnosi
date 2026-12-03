@@ -124,10 +124,11 @@ def _retain_reading_findings(envelope: Any, text: str, error: Exception) -> None
         answer = json.loads(_validate_output(text, {"type": "object"}))
     except (ValueError, jsonschema.ValidationError):
         return
-    issues = issue_texts(answer.get("unresolved_issues"))
     if phase == "source-assessment":
-        from backend.domains.llm_wiki.passage_assessment import assessment_objections
-        issues = assessment_objections(answer)
+        from backend.domains.llm_wiki.assessment_evidence import observe_assessment
+        observe_assessment(text, envelope)
+        return
+    issues = issue_texts(answer.get("unresolved_issues"))
     if phase == "verify":
         issues += issue_texts(answer.get("warnings"))
         if issues:
@@ -405,6 +406,9 @@ class ReadingRuntime:
                 options["draft_schema"] = draft_schema
             if individual:
                 options["observe_model_output"] = observe
+            elif source_review and envelope["phase"] == "source-assessment":
+                from backend.domains.llm_wiki.assessment_evidence import observe_assessment
+                options["observe_model_output"] = lambda text, amendment: observe_assessment(text, envelope)
             result = run_sync(operation, snapshot=self.snapshot, output_validator=checked, output_repair=repair, reading_crop=self.correction_crop, **options)
         except (ValueError, jsonschema.ValidationError) as error:
             _structured_error(error, audit_findings, source_review, selection)
@@ -449,7 +453,7 @@ class ReadingRuntime:
             review_started = (assessment or (selection and selection.phase == "verify")) and text.lstrip().startswith("{")
             if incomplete and (len(text.encode()) >= 4096 or review_started):
                 from backend.domains.llm_wiki.reading_batch_recovery import IncompleteReadingBatch
-                raise IncompleteReadingBatch() from error
+                raise IncompleteReadingBatch(text if assessment else "") from error
         # A schema rejection can hide bad citations in the same draft.
         # Collect both before spending another call on a full rewrite.
         if isinstance(envelope, dict) and envelope.get("reading_engine") == "semantic":

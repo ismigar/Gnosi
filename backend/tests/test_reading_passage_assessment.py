@@ -252,3 +252,49 @@ def test_truncated_assessment_splits_and_resumes_only_the_unpaid_decision():
         else:
             assert assess() == []
             assert calls == [findings[1:]]
+
+
+def test_scoped_objection_survives_bad_or_incomplete_transport_and_cannot_move_to_another_note():
+    from backend.domains.llm_wiki.assessment_evidence import AssessmentObjections, observe_assessment
+    from backend.domains.llm_wiki.passage_assessment import check_decisions
+    from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue
+
+    first = {"title": "A", "body": "The author reports A.", "citations": [{"segment_id": "p", "quote": "A."}]}
+    second = {"title": "B", "body": "The author establishes B.", "citations": [{"segment_id": "p", "quote": "B."}]}
+    coverage = {"body": "A and B are reported.", "citations": first["citations"]}
+    request = {"proposed_notes": [first, second], "original_note_positions": [1, 2],
+               "coverage": coverage["body"], "coverage_citations": coverage["citations"]}
+    problem = {"findings": [1], "note": 2, "citation": 1, "status": "unresolved", "reason": "B was a conjecture.",
+               "reading_excerpt": second["body"]}
+    for raw in (encoded({"decisions": [{**problem, "citation": 0}]}),
+                '{"decisions":[' + encoded(problem) + ',{"findings":'):
+        with pytest.raises(AssessmentObjections) as rejected_assessment:
+            observe_assessment(raw, request)
+        error = rejected_assessment.value
+        finding, = error.issues
+        assert finding.startswith("note_2:") and error.anchors[finding]["target"] == second
+        accepted = {**problem, "note": 1, "status": "addressed", "reading_excerpt": first["body"]}
+        with pytest.raises(PassageReviewIssue):
+            check_decisions({"decisions": [accepted], "unresolved_issues": []}, {}, [first, second], coverage,
+                            [finding], [1, 2], set(), [], error.anchors)
+
+    coverage_objection = "The coverage reason turns the conjecture into a fact."
+    accepted = {**problem, "note": 1, "status": "addressed", "reading_excerpt": first["body"]}
+    with pytest.raises(PassageReviewIssue):
+        check_decisions({"decisions": [accepted], "unresolved_issues": []}, {}, [first, second], coverage,
+                        [coverage_objection], [1, 2], set(), [])
+    omission = {**accepted, "note": 0, "reading_excerpt": coverage["body"]}
+    check_decisions({"decisions": [omission], "unresolved_issues": []}, {}, [first], coverage,
+                    ["note_2: B has no support."], [1], {2}, [])
+
+
+def test_cutoff_keeps_only_a_complete_decision_after_global_issues_are_closed():
+    from backend.domains.llm_wiki.assessment_evidence import partial_assessment
+
+    decision = {"findings": [1], "note": 1, "citation": 1, "status": "addressed",
+                "reason": "The original attributes it.", "reading_excerpt": "The author"}
+    tail = ',{"findings":[2],"note":2,"reading_excerpt":"The'
+    _, complete = partial_assessment('{"unresolved_issues":[],"decisions":[' + encoded(decision) + tail)
+    assert complete == [decision]
+    _, incomplete = partial_assessment('{"decisions":[' + encoded(decision) + tail)
+    assert incomplete == []

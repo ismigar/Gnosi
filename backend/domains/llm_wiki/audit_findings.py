@@ -447,8 +447,16 @@ def covers_draft_finding(finding: str, covered: set[int], positions: Sequence[in
     named = {int(number) for number in _NAMED_NOTE.findall(finding)}
     if not named:
         return True
-    if not positions:
-        return covered == {0} and named <= unsupported and (len(unsupported) < 2 or named == identified_originals)
+    if 0 in covered:
+        if len(unsupported) == 1:
+            omitted = named & unsupported
+        else:
+            omitted = named & unsupported & (identified_originals or set())
+        if not omitted:
+            return False
+        named, covered = named - omitted, covered - {0}
+        if not named or not covered:
+            return not named and not covered
     valid, reconstructed = _draft_finding_scope(named, covered, positions, unsupported)
     if reconstructed and len(unsupported) > 1:
         return valid and named == identified_originals
