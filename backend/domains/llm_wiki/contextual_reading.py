@@ -104,7 +104,12 @@ class ContextualReader:
     @cached_property
     def pdf_edges(self) -> dict[str, list[PageEdge]]:
         from backend.domains.llm_wiki.pdf_page_context import page_edges
-        return page_edges(self.chunks)
+        return page_edges(self.chunks, margins=self.pdf_running_margins)
+
+    @cached_property
+    def pdf_running_margins(self) -> set[str]:
+        from backend.domains.llm_wiki.pdf_page_context import running_pdf_margins
+        return running_pdf_margins(self.chunks)
 
     @cached_property
     def ambiguous_pdf_segments(self) -> set[str]:

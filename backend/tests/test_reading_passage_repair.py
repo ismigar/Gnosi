@@ -139,6 +139,69 @@ def test_reviewer_must_resolve_the_defect_and_ground_its_answer_in_the_primary()
     assert "verbatim" in issue["reason"]
 
 
+@pytest.mark.parametrize("kind", ["text", "epub", "docx", "html"])
+@pytest.mark.parametrize("retain_paraphrase", [False, True])
+def test_a_rejected_draft_can_be_reconstructed_on_resume_from_its_original(kind, retain_paraphrase):
+    def drafts(request):
+        result = response(request)
+        if request["phase"] == "interpret" and request["primary_passages"][0]["text"].startswith("Argument 0:"):
+            passage = result["passages"][0]
+            passage["reason"] = "The passage is truncated."
+            if retain_paraphrase:
+                passage["notes"][0].update(title="The opponent's position", body_md="Experience enters the argument.")
+            else:
+                passage["notes"] = []
+        return result
+
+    def reader_for(previous="", checkpoints=None):
+        book, calls, checkpoints = setup(count=3, generate=drafts, resume=previous, checkpoints=checkpoints)
+        book.chunks = [{**chunk, "kind": kind} for chunk in book.chunks]
+        book.origins[0]["kind"] = kind
+        return book, calls, checkpoints
+
+    book, _, checkpoints = reader_for()
+    def initial(prompt, validate, timeout):
+        request = json.loads(prompt)
+        answer = correction(request)
+        answer["unresolved_issues"] = ["The draft omitted the author's objection."]
+        validate(answer)
+        return encoded(answer), "reviewer"
+
+    attach_reviewer(book, initial)
+    with pytest.raises(PendingPassagesRemaining):
+        book.run()
+    initial_plans = checkpoints["new", "semantic-state"]["plans"]
+
+    resumed, calls, _ = reader_for("new", checkpoints)
+    resumed.job_id = "resumed"
+    def review(prompt, validate, timeout):
+        request = json.loads(prompt)
+        if request["phase"] == "source-repair":
+            answer = correction(request)
+            note, = answer["passages"][0]["notes"]
+            note["title"] = "“The opponent claims innate knowledge”"
+            original = note["body_md"]
+            note["body_md"] += " This extra claim does not occur in the source."
+            with pytest.raises(ValueError, match="Substantiate"):
+                validate(answer)
+            note["body_md"] = original
+        elif request["phase"] == "source-audit":
+            answer = {"assessment": "The original supports the argument.", "changes": [],
+                      "evidence_quote": request["original"]["text"], "unresolved_issues": []}
+        else:
+            answer = {"summary": "The claims have been checked."}
+        validate(answer)
+        return encoded(answer), "reviewer"
+
+    attach_reviewer(resumed, review)
+    result, _ = resumed.run()
+    assert result["reviewed"] and len(result["coverage"]) == 3
+    assert not any(request["phase"] == "interpret" for request in calls)
+    final = checkpoints["resumed", "semantic-state"]
+    assert final["completed"] and not final["review_drafts"]
+    assert all(final["plans"][key] == value for key, value in initial_plans.items())
+
+
 def test_oversized_correction_is_rejected_before_caching_and_retried_alone():
     from backend.domains.llm_wiki.semantic_reading import SemanticReader
     from backend.services.llm_wiki_reading_runtime import token_bound

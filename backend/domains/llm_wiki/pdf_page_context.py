@@ -1,8 +1,10 @@
 """Keep the two original passages at a physical PDF page break separately attributable."""
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
+from collections.abc import Iterator, Set
 from dataclasses import dataclass
+import unicodedata
 
 from backend.domains.llm_wiki.chunking import record, records
 from backend.domains.llm_wiki.semantic_context import source_view
@@ -16,24 +18,55 @@ def _page(source: dict[str, object]) -> int:
     return page if type(page) is int and page > 0 else 0
 
 
-def page_edges(chunks: list[dict[str, object]]) -> dict[str, list[PageEdge]]:
-    edges: dict[str, list[PageEdge]] = defaultdict(list)
-    previous: dict[str, dict[str, object]] = {}
+def _pdf_segments(chunks: list[dict[str, object]]) -> Iterator[tuple[str, dict[str, object]]]:
     for chunk in chunks:
         origin = str(chunk.get("origin_id") or "")
         if not origin or str(chunk.get("kind", "")).lower() != "pdf":
             continue
         for raw in records(chunk.get("segments")):
-            current = {**raw, "origin_label": chunk.get("origin_label", "")}
-            last = previous.get(origin)
-            previous[origin] = current
-            if last is None:
-                continue
-            left = _page(last)
-            if left and _page(current) == left + 1:
-                edge = (last, current)
-                edges[str(last["id"])].append(edge)
-                edges[str(current["id"])].append(edge)
+            yield origin, {**raw, "origin_label": chunk.get("origin_label", "")}
+
+
+def _margin_text(source: dict[str, object]) -> str:
+    locator = record(source.get("locator"))
+    text = str(source["text"])
+    if "char_start" in locator or len(text) > 240:
+        return ""
+    return "".join(unicodedata.normalize("NFKC", text).casefold().split())
+
+
+def running_pdf_margins(chunks: list[dict[str, object]]) -> set[str]:
+    """Identify recurring PDF margins for context selection. Keep the originals and locators."""
+    by_origin: dict[str, dict[int, list[dict[str, object]]]] = defaultdict(lambda: defaultdict(list))
+    for origin, source in _pdf_segments(chunks):
+        if page := _page(source):
+            by_origin[origin][page].append(source)
+    margins = set()
+    for pages in by_origin.values():
+        candidates = [(_margin_text(page[index]), index, page[index])
+                      for page in pages.values() if len(page) > 1 for index in (0, -1)]
+        counts = Counter((text, index) for text, index, _ in candidates)
+        interior = {_margin_text(source) for page in pages.values() for source in page[1:-1]}
+        # A long repeated line is stronger layout evidence than a short heading.
+        margins.update(segment_source_key(source) for text, index, source in candidates
+                       if text and counts[text, index] >= (2 if len(text) >= 60 else 3) and text not in interior)
+    return margins
+
+
+def page_edges(chunks: list[dict[str, object]], *, margins: Set[str] | None = None) -> dict[str, list[PageEdge]]:
+    margins = running_pdf_margins(chunks) if margins is None else margins
+    edges: dict[str, list[PageEdge]] = defaultdict(list)
+    previous: dict[str, dict[str, object]] = {}
+    for origin, current in _pdf_segments(chunks):
+        if margins and segment_source_key(current) in margins:
+            continue
+        last = previous.get(origin)
+        previous[origin] = current
+        left = _page(last) if last is not None else 0
+        if last is not None and left and _page(current) == left + 1:
+            edge = (last, current)
+            edges[str(last["id"])].append(edge)
+            edges[str(current["id"])].append(edge)
     return dict(edges)
 
 
@@ -103,8 +136,9 @@ class PageContext:
                 **({"pdf_quote_sources": self.audit_sources} if audit else {}),
                 "pdf_page_pairs": self.pairs,
                 "instruction": str(payload.get("instruction", "")) + (
-                    " Each pdf_page_pairs entry lists the last supplied passage of one physical page and the"
-                    " first of the next in the same PDF, in reading order. Read both before deciding whether"
+                    " Each pdf_page_pairs entry links the last body passage of one physical page and the"
+                    " first body passage of the next in the same PDF, in reading order. Repeated running margins"
+                    " can appear in the supplied originals between them. Read both body passages before deciding whether"
                     " wording, attribution or a qualification continues. A page edge alone does not prove the"
                     " sentences belong together. Cite each supporting original separately, preserving its exact"
                     " wording and locator. Explain the substantive claims retained in the assessment or reason."

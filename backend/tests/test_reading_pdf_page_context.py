@@ -44,6 +44,64 @@ def test_edges_are_physical_local_and_keep_slices_with_the_same_segment_id():
     assert restore([start, tail, head], references([tail, start])) == [tail, start]
 
 
+def test_repeated_pdf_margins_do_not_hide_the_text_on_either_side_of_a_page_break():
+    chunks = []
+    bodies = {}
+    for page in (2, 3, 4, 6):
+        header = segment(f"header-{page}", page, 1, "Field   observations" if page == 4 else "Field observations")
+        body = segment(f"body-{page}", page, 2, f"The evidence continues on page {page}.")
+        footer = segment(f"footer-{page}", page, 3, "Field notebook")
+        chunks.append(chunk("book", header, body, footer))
+        bodies[page] = body
+    separate = segment("other", 3, 1, "Field observations")
+    other = segment("other-before", 2, 1, "This is a different attachment.")
+    edges = page_edges([*chunks, chunk("other", other, separate)])
+    assert page_context(edges, [bodies[2]], [bodies[2]]).additions == [bodies[3]]
+    assert page_context(edges, [bodies[3]], [bodies[3]]).additions == [bodies[2], bodies[4]]
+    assert not page_context(edges, [bodies[6]], [bodies[6]]).pairs
+    assert page_context(edges, [other], [other]).additions == [separate]
+
+
+def test_resolving_a_pdf_continuation_keeps_both_originals_without_the_running_header():
+    from backend.domains.llm_wiki.review_selection import passage_key
+
+    left = segment("book-s1-a", 1, 2, "The proposed result holds only")
+    right = segment("book-s3-b", 2, 2, "if the two measurements are independent.")
+    later = segment("book-s5-c", 3, 2, "A new experiment follows.")
+    header = [segment(f"book-s{i * 2}-d", i + 1, 1, "Analysis of the observations") for i in range(3)]
+    book, _, _ = setup()
+    book.chunks = [chunk("book", margin, body) for margin, body in zip(header, (left, right, later), strict=True)]
+    selected = {**book.chunks[0], "segments": [left]}
+    draft = {"reason": "The passage is truncated.", "notes": [], "needs_specialist": True}
+    batch = {"passages": [draft], "questions": [], "warnings": [], "themes": [], "contradictions": []}
+
+    def review(prompt, validate, timeout):
+        request = json.loads(prompt)
+        assert request["retrieved_originals"] == [source_view(right)]
+        continuation, = request["pdf_page_pairs"]
+        originals = [*request["primary_passages"], *request["neighbours"], *request["retrieved_originals"]]
+        assert [originals[i - 1]["location"]["page"] for i in continuation] == [1, 2]
+        note = {"title": "“measurements are independent”", "body_md": f'{left["text"]} {right["text"]}',
+                "properties": {}, "quotes": [left["text"], right["text"]]}
+        answer = {"evidence_quote": left["text"], "unresolved_issues": [],
+                  "passages": [{"reason": "The original limits the result to independent measurements.", "notes": [note]}],
+                  "resolution_proofs": {"issue_1": {"note": 1, "reason": "The next page supplies the condition.",
+                                                    "evidence_quote": left["text"]}}}
+        incomplete = {**note, "title": left["text"], "body_md": left["text"], "quotes": [left["text"]]}
+        with pytest.raises(ValueError, match="Substantiate"):
+            validate({**answer, "passages": [{**answer["passages"][0], "notes": [incomplete]}]})
+        validate(answer)
+        return encoded(answer), "reviewer"
+
+    attach_reviewer(book, review)
+    plans, _ = bind_reviewed_interpretation(
+        book, book.dependencies.reviewer, [selected], [left], batch,
+        prior_issues={(selected["id"], passage_key(left)): "The reviewer did not receive the condition."},
+    )
+    note, = plans[selected["id"]]["notes"]
+    assert [citation["segment_id"] for citation in note["citations"]] == [left["id"], right["id"]]
+
+
 @pytest.mark.parametrize("side", [0, 1])
 def test_bound_preview_restores_both_originals_in_reading_order(side):
     left = segment("a", 6, 4, "La condició per aplicar aquesta hipòtesi")

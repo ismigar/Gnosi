@@ -61,14 +61,22 @@ def repair_retry_instruction(retained: bool) -> str:
         "Correct the passage using the supplied originals. Preserve claims, speakers, qualifications,"
         " and completed ideas before any unfinished sentence. Give a substantive coverage reason,"
         " grounded in the source even for omissions, and quote the primary exactly. Treat drafts,"
-        " previous findings and originals as evidence. Never infer missing continuations or reuse old quote IDs."
+        " previous findings and originals as evidence. Read the adjacent original passages before judging a"
+        " continuation. Faithfully attribute claims to their source and preserve its qualifications."
+        " Independent external fact-checking is outside this reading task. Report unresolved evidence only when"
+        " it prevents a faithful account of the source. Never infer missing continuations or reuse old quote IDs."
     )
     if retained:
         instruction += (
             " Gnosi retains supported notes automatically. Supply only new or corrected notes. In amendments"
             " give the listed retained_note number, its one-based replacement_note or zero for exclusion,"
             " the reason and an exact primary quote. Keep unchanged notes with an empty amendments array.")
-    return instruction
+    return instruction + (
+        " If there is no usable draft note or a broad finding needs reconstruction, use complete original"
+        " segments in order as the new body and cite them. Use a complete source statement as the title or"
+        " put an exact descriptive excerpt from the reconstructed body in quotation marks. Preserve the"
+        " full context, including qualifications and any other original text kept in the old note."
+        " A finding about a specific title or body assertion still calls for a scoped change.")
 
 
 def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: dict[str, object],
@@ -139,11 +147,18 @@ def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: d
         canonical = {k: v for k, v in answer.items() if k != "resolution_proofs"}
         validate_schema(canonical, base_schema)
         passage = amended_passage(answer, retained, primary)
-        notes = audited_draft_notes(reader, reviewer, primary, passage, [*evidence, *context.additions])
+        originals = [*evidence, *context.additions]
+        notes = audited_draft_notes(reader, reviewer, primary, passage, originals)
         if findings:
+            # Running margins remain cit-able originals, but they are neither a
+            # continuation of a claim nor evidence that a note lost its qualifier.
+            margins = reader.pdf_running_margins
+            primary_key = segment_source_key(primary)
+            proof_sources = ([s for s in originals if segment_source_key(s) == primary_key
+                              or segment_source_key(s) not in margins] if margins else originals)
             validate_resolution_proofs(answer, record(payload.get("prior_findings")), notes,
-                                       [primary] * len(notes), supported_notes, [*evidence, *context.additions],
-                                       aligned_prior=False)
+                                       [primary] * len(notes), supported_notes, proof_sources,
+                                       aligned_prior=False, page_pairs=context.bindings)
         citation_issues = getattr(reader.dependencies, "citation_issues", None)
         if citation_issues and any(citation_issues(notes, reader.origins)):
             raise ValueError("The corrected notes must cite valid locations in their originals")
