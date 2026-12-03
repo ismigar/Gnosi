@@ -10,7 +10,7 @@ from backend.domains.llm_wiki.assessment_evidence import (
 from backend.domains.llm_wiki.audit_findings import ReportedAuditIssues, covers_draft_finding, issue_texts
 from backend.domains.llm_wiki.chunking import record, records
 from backend.domains.llm_wiki.contextual_reading import fingerprint
-from backend.domains.llm_wiki.proposal_dispositions import INSTRUCTION, assess_dispositions, bind_reconstructions, disposition_schema, prior_reconstructions
+from backend.domains.llm_wiki.proposal_dispositions import INSTRUCTION, assess_dispositions, bind_reconstructions, disposition_schema, prior_reconstructions, select_finding
 from backend.domains.llm_wiki.reading_batch_recovery import IncompleteReadingBatch, PassageReviewIssue, ReadingInputTooLarge, _has_answer_tokens
 from backend.domains.llm_wiki.semantic_context import source_view
 from backend.domains.llm_wiki.semantic_contracts import TEXT, TEXTS, fields, obj, semantic_note, validate_schema
@@ -67,6 +67,8 @@ def assessment_targets(notes: list[dict[str, object]], dimensions: list[dict[str
 
 
 def unchanged_target(anchor: dict[str, Any], targets: list[dict[str, Any]], reason: object) -> bool:
+    if anchor.get("judgment_only"):
+        return False  # The assessor must resolve its contradiction on the fixed text.
     if parts := anchor.get("parts"):
         return any(unchanged_target(part, targets, reason) for part in parts)
     if anchor.get("whole"):
@@ -83,7 +85,8 @@ def assess_revision(reader: ContextualReader, reviewer: ReviewRuntime, passage: 
     targets = assessment_targets(notes, reader.dimensions)
     original_anchors = previous.get("anchors", {})
     unchanged = any(unchanged_target(anchor, targets, passage["reason"]) for anchor in original_anchors.values() if anchor)
-    if previous.get("passage") == passage or unchanged:
+    retrying_judgment = proposal is not None and previous.get("assessment_retry") == proposal
+    if (previous.get("passage") == passage and not retrying_judgment) or unchanged:
         raise RejectedProposal(passage, previous["findings"], previous)
     bound = bind_reconstructions(reader, reviewer, previous, proposal or {}, targets, draft_positions,
                                  passage["reason"], checkpoint_jobs)
@@ -93,8 +96,12 @@ def assess_revision(reader: ContextualReader, reviewer: ReviewRuntime, passage: 
         return assess_proposal(reader, reviewer, passage, notes, primary, evidence, evidence_quote, findings,
                                draft_positions, unsupported, context, checkpoint_jobs, draft_notes, bound)
     except ReportedAuditIssues as error:
-        raise RejectedProposal(passage, list(dict.fromkeys([*findings, *error.issues])), previous,
-                               error.anchors if isinstance(error, AssessmentObjections) else None) from error
+        objections = error.anchors if isinstance(error, AssessmentObjections) else {}
+        rejected_again = RejectedProposal(passage, list(dict.fromkeys([*findings, *error.issues])), previous, objections)
+        if (proposal and objections and all(anchor.get("judgment_only") for anchor in objections.values())
+                and not objections.keys() <= original_anchors.keys()):
+            rejected_again.revision["assessment_retry"] = proposal
+        raise rejected_again from error
 
 
 def _property_text(value: object) -> list[str]:
@@ -125,7 +132,7 @@ def check_decisions(answer: dict[str, object], schema: dict[str, Any], targets: 
                     coverage: dict[str, Any], findings: list[str], positions: list[int | None],
                     unsupported: set[int], draft_notes: list[dict[str, object]],
                     anchors: dict[str, Any] | None = None) -> None:
-    require_corrections(answer, targets, positions, coverage)
+    require_corrections(answer, targets, positions, coverage, anchors)
     try:
         validate_schema(answer, schema)
     except ValueError as exc:
@@ -158,7 +165,13 @@ def check_decisions(answer: dict[str, object], schema: dict[str, Any], targets: 
             # A compound objection may also require reconstructed notes or coverage.
             # Their decisions are independent of the identities of retained drafts.
             resolved = {draft for drafts in originals.values() for draft in drafts}
-            valid_scope = original_targets(anchor) <= resolved
+            named = original_targets(anchor)
+            valid_scope = named <= resolved
+            if linked := reconstructed_targets(anchor):
+                linked.update(n for n, ids in originals.items() if ids & named)
+                if any(part.get("coverage") for part in anchor.get("parts", [anchor])):
+                    linked.add(0)
+                valid_scope = valid_scope and numbers == linked
         else:
             valid_scope = covers_draft_finding(finding, numbers, positions, unsupported, originals)
         if not numbers or not valid_scope:
@@ -173,6 +186,7 @@ def checked_prefix(complete: list[dict[str, Any]], choices: dict[str, Any], sche
     for row in complete:
         try:
             validate_schema(row, choices)
+            assess_dispositions([findings[i - 1] for i in row["findings"]], anchors or {}, row["note"] if targets else 0, row)
         except ValueError:
             ids = row.get("findings")
             if not isinstance(ids, list) or not ids or any(type(i) is not int or not 1 <= i <= len(findings) for i in ids):
@@ -184,7 +198,7 @@ def checked_prefix(complete: list[dict[str, Any]], choices: dict[str, Any], sche
         affected = [row for row in valid if n in row["findings"]]
         if n in blocked or not affected:
             continue
-        selected = [{**row, "findings": [1]} for row in affected]
+        selected = [select_finding(row, finding, anchors or {}, row["note"] if targets else 0) for row in affected]
         try:
             check_decisions({"unresolved_issues": [], "decisions": selected}, schema, targets, coverage,
                             [finding], positions, unsupported, draft_notes, anchors)
@@ -248,7 +262,8 @@ def assessment_request(reader: ContextualReader, reviewer: ReviewRuntime, key: s
         else:
             raw = incomplete_text(error)
             partial, complete = partial_assessment(raw)
-            require_corrections(partial, targets, positions, coverage)
+            partial.setdefault("decisions", []).extend(complete)
+            require_corrections(partial, targets, positions, coverage, record(payload.get("prior_assessment_targets")))
             if recovered := closed_assessment(raw):
                 try:
                     validate(recovered)

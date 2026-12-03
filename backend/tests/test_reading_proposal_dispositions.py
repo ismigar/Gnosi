@@ -39,7 +39,8 @@ def test_reader_binds_an_omission_or_replacement_despite_a_new_fact_with_the_sam
         if request["phase"] == "interpret":
             answer["passages"][0].update(reason="Study results", notes=[enrollment, invalid])
         return answer
-    for attempt in range(1, 4):
+    final_attempt = 3 if correct_scope else 4
+    for attempt in range(1, final_attempt + 1):
         reader, _, _ = setup(count=1, generate=ordinary, checkpoints=checkpoints, resume=previous)
         reader.job_id = str(attempt)
         reader.origins, reader.chunks = [origin], reading_chunks([origin], budget=1500, count=token_bound)
@@ -69,10 +70,14 @@ def test_reader_binds_an_omission_or_replacement_despite_a_new_fact_with_the_sam
                 else:
                     prior, = request["prior_reconstructions"]
                     for i, finding in enumerate(request["findings"], 1):
+                        if finding.startswith("Conflicting assessment"):
+                            for n, text in enumerate([request["coverage"], *(note["body"] for note in request["proposed_notes"])]):
+                                rows.append(decision(n, text, i, "This wording respects the primary's missing count.", prior_checks=[]))
+                            continue
                         if FINDING not in finding:
                             rows.append(decision(1, enrollment["body_md"], i, "Enrollment is supported.", prior_checks=[]))
                             continue
-                        n = (0 if use_omission else 3) if correct_scope else 2
+                        n = (0 if use_omission else 3) if attempt == final_attempt else 2
                         wording = request["proposed_notes"][n-1]["body"] if n else request["coverage"]
                         rows.append(decision(n, wording, i, "The source reports no outcome count." if correct_scope else "It reports Tuesday sessions.",
                                              prior_checks=[{"prior": prior, "previous_excerpt": wrong["body_md"],
@@ -90,13 +95,15 @@ def test_reader_binds_an_omission_or_replacement_despite_a_new_fact_with_the_sam
             validate(answer)
             return json.dumps(answer), "offline"
         attach_reviewer(reader, generate)
-        if attempt < 3 or not correct_scope:
+        if attempt < final_attempt:
             with pytest.raises(PendingPassagesRemaining):
                 reader.run()
             assert "source-synthesis" not in phases
         else:
             output, _ = reader.run()
             assert output["reviewed"] and "source-synthesis" in phases
+            if attempt == 4:
+                assert "source-repair" not in phases
             assert [item["reason"] for item in output["coverage"]] == [COVERAGE]
             assert schedule["body_md"] in [item["body_md"] for item in output["notes"]]
         previous = reader.job_id

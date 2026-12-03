@@ -1,8 +1,10 @@
 """Bind a proposed omission or replacement to the earlier reconstructed claim."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
+from backend.domains.llm_wiki.chunking import record, records
 from backend.domains.llm_wiki.contextual_reading import fingerprint
 from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue
 from backend.domains.llm_wiki.semantic_contracts import TEXT, obj, validate_schema
@@ -18,6 +20,17 @@ INSTRUCTION = (
     " retained-note amendments. List all its replacements, including a split. Use an empty list if you omitted"
     " the claim. An unrelated new idea is never a replacement, even when the citations coincide. Explain why."
 )
+
+
+def assessment_retry(rejected: dict[str, Any] | None, validate: Callable[[dict[str, object]], None]) -> dict[str, object] | None:
+    proposal = record((rejected or {}).get("assessment_retry"))
+    if proposal:
+        try:
+            validate(proposal)
+        except PassageReviewIssue:
+            return None
+        return proposal
+    return None
 
 
 def slot(anchor: dict[str, Any]) -> str:
@@ -72,19 +85,56 @@ def validate_proposed_dispositions(proposal: dict[str, object], rejected: dict[s
         check_surviving_claims(prior, bound, [note["body_md"] for note in notes])
 
 
-def assess_dispositions(findings: list[str], anchors: dict[str, Any], number: int, row: dict[str, Any]) -> None:
-    checks = {item["prior"]: item for item in row.get("prior_checks", [])}
+def assessed_priors(findings: list[str], anchors: dict[str, Any], number: int) -> dict[str, Any]:
+    expected = {}
     for finding in findings:
         anchor = anchors.get(finding, {})
         for part in anchor.get("parts", [anchor]):
-            if number not in part.get("disposition", {}).get("targets", []):
+            if number in part.get("disposition", {}).get("targets", []):
+                expected[slot(part)] = part["target"]
+    return expected
+
+
+def conflicting_judgments(answer: dict[str, Any], anchors: dict[str, Any], targets: list[dict[str, Any]],
+                          coverage: dict[str, Any]) -> dict[str, Any]:
+    declared = {slot(part): part for anchor in anchors.values() for part in anchor.get("parts", [anchor]) if part.get("disposition")}
+    issues = {}
+    for row in records(answer.get("decisions")):
+        number = row.get("note")
+        for check in records(row.get("prior_checks")):
+            part = declared.get(str(check.get("prior")))
+            kind = check.get("disposition")
+            if not part or type(number) is not int or kind not in ("omission", "replacement"):
                 continue
-            check = checks.get(slot(part), {})
-            target = part["target"]
-            excerpt = check.get("previous_excerpt", "").strip()
-            if (not excerpt or not any(excerpt in target[field] for field in ("title", "body"))
-                    or check.get("disposition") != ("replacement" if number else "omission")):
-                raise PassageReviewIssue("Independently identify the earlier claim and verify its declared disposition")
+            expected = part["disposition"]["targets"]
+            if number in expected and kind == ("replacement" if number else "omission"):
+                continue
+            finding = (f"Conflicting assessment of {check['prior']} on proposed target {number}: the reviewer reported"
+                       f" {kind} for the earlier claim {part['target']['body']!r}. Check coverage and every note"
+                       f" against the original. Reported wording: {row.get('reading_excerpt', '')!r}.")
+            issues[finding] = {"whole": True, "judgment_only": True, "notes": targets, "coverage_reason": coverage["body"]}
+    return issues
+
+
+def assess_dispositions(findings: list[str], anchors: dict[str, Any], number: int, row: dict[str, Any]) -> None:
+    expected = assessed_priors(findings, anchors, number)
+    checks = row.get("prior_checks", [])
+    if len(checks) != len(expected) or {item["prior"] for item in checks} != expected.keys():
+        raise PassageReviewIssue("Assess each applicable prior claim exactly once on its declared target")
+    for check in checks:
+        target = expected[check["prior"]]
+        excerpt = check["previous_excerpt"].strip()
+        if (not excerpt or not any(excerpt in target[field] for field in ("title", "body"))
+                or check["disposition"] != ("replacement" if number else "omission")):
+            raise PassageReviewIssue("Independently identify the earlier claim and verify its declared disposition")
+
+
+def select_finding(row: dict[str, Any], finding: str, anchors: dict[str, Any], number: int) -> dict[str, Any]:
+    selected = {**row, "findings": [1]}
+    if "prior_checks" in row:
+        expected = assessed_priors([finding], anchors, number)
+        selected["prior_checks"] = [item for item in row["prior_checks"] if item["prior"] in expected]
+    return selected
 
 
 def bind_reconstructions(reader: ContextualReader, reviewer: ReviewRuntime, rejected: dict[str, Any],

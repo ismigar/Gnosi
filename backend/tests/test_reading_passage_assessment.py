@@ -452,6 +452,18 @@ def test_omissions_replacements_and_splits_follow_the_declared_claim(replacement
     for wrong in ([row(1)], [{**rows[0], "prior_checks": []}]):
         with pytest.raises(PassageReviewIssue):
             check_decisions({"unresolved_issues": [], "decisions": wrong}, {}, notes, coverage, [finding], positions, {2}, [], anchors)
+    contradictory = {**rows[0]["prior_checks"][0], "disposition": "omission" if replacements else "replacement"}
+    for wrong in ([{**rows[0], "prior_checks": [contradictory, *rows[0]["prior_checks"]]}, *rows[1:]],
+                  [*rows, row(1)], [*rows, {**row(1), "prior_checks": []}]):
+        with pytest.raises(PassageReviewIssue):
+            check_decisions({"unresolved_issues": [], "decisions": wrong}, {}, notes, coverage, [finding], positions, {2}, [], anchors)
+    from backend.domains.llm_wiki.assessment_evidence import observe_assessment
+    envelope = {"proposed_notes": notes, "original_note_positions": positions, "coverage": coverage["body"],
+                "coverage_citations": coverage["citations"], "prior_assessment_targets": anchors}
+    cutoff = '{"decisions":[{"note":' + str(rows[0]["note"]) + ',"prior_checks":[' + encoded(contradictory) + '],"reason":"'
+    with pytest.raises(AssessmentObjections) as dispute:
+        observe_assessment(cutoff, envelope)
+    assert all(anchor["judgment_only"] for anchor in dispute.value.anchors.values())
 
 
 def test_missing_legacy_declaration_requests_only_the_relationship_and_preserves_its_saved_proposal():

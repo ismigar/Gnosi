@@ -15,7 +15,7 @@ from backend.domains.llm_wiki.independent_review import fits_review
 from backend.domains.llm_wiki.passage_repair_notes import (
     amended_passage, amendment_schema, recover_draft_evidence, validate_preserved_evidence,
 )
-from backend.domains.llm_wiki.proposal_dispositions import validate_proposed_dispositions
+from backend.domains.llm_wiki.proposal_dispositions import assessment_retry, validate_proposed_dispositions
 from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue
 from backend.domains.llm_wiki.reading_quality import adjacent_originals
 from backend.domains.llm_wiki.review_draft_batches import check_note_capacity
@@ -225,9 +225,10 @@ def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: d
         except ValueError as error:
             raise PassageReviewIssue(str(error)) from error
 
-    answer = reader.ask(key, "source-repair", payload, validate, schema, executor=reviewer, quote_evidence=evidence, offer_excerpts=True,
-                        pdf_citations=partial_citations([*supported_notes, *recovered], originals), page_context=context,
-                        checkpoint_jobs=checkpoint_jobs, prior_review_issue=prior_issue)
+    answer = assessment_retry(rejected_proposal, validate) or reader.ask(
+        key, "source-repair", payload, validate, schema, executor=reviewer, quote_evidence=evidence, offer_excerpts=True,
+        pdf_citations=partial_citations([*supported_notes, *recovered], originals), page_context=context,
+        checkpoint_jobs=checkpoint_jobs, prior_review_issue=prior_issue)
     if answer.get("independent_assessment") is True:
         from backend.domains.llm_wiki.passage_assessment import assess_revision
         passage, notes, mapped = checked_notes(answer)

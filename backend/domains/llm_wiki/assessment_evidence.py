@@ -9,6 +9,7 @@ from typing import Any
 from backend.domains.llm_wiki.audit_findings import ReportedAuditIssues, issue_texts
 from backend.domains.llm_wiki.chunking import records
 from backend.domains.llm_wiki.contextual_reading import fingerprint
+from backend.domains.llm_wiki.proposal_dispositions import conflicting_judgments
 from backend.domains.llm_wiki.truncated_corrections import _DECODER, _Fields, _plain, _prefix
 
 
@@ -48,10 +49,11 @@ def unassigned_anchor(issue: str, targets: list[dict[str, Any]], positions: list
 
 
 def require_corrections(answer: dict[str, Any], targets: list[dict[str, Any]], positions: list[int | None],
-                        coverage: dict[str, Any]) -> None:
+                        coverage: dict[str, Any], prior_anchors: dict[str, Any] | None = None) -> None:
     prefix = "The separate assessment requires a correction: "
     issues = {prefix + item: unassigned_anchor(item, targets, positions, coverage)
               for item in issue_texts(answer.get("unresolved_issues"))}
+    issues.update(conflicting_judgments(answer, prior_anchors or {}, targets, coverage))
     for row in records(answer.get("decisions")):
         if row.get("status") != "unresolved":
             continue
@@ -132,9 +134,16 @@ def partial_assessment(text: str) -> tuple[dict[str, Any], list[dict[str, Any]]]
     for group in parsed.values_for("decisions"):
         if isinstance(group, list):
             for row in group:
-                if isinstance(row, _Fields) and "unresolved" in row.values_for("status"):
+                if not isinstance(row, _Fields):
+                    continue
+                if "unresolved" in row.values_for("status"):
                     for reason in row.values_for("reason"):
                         rows.append({**dict(row), "status": "unresolved", "reason": reason})
+                for judgments in row.values_for("prior_checks"):
+                    if isinstance(judgments, list):
+                        checks = [{"prior": prior, "disposition": kind} for item in judgments if isinstance(item, _Fields)
+                                  for prior in item.values_for("prior") for kind in item.values_for("disposition")]
+                        rows.extend({**dict(row), "note": number, "prior_checks": checks} for number in row.values_for("note"))
     closed = closed_assessment(raw)
     complete = records(closed["decisions"]) if closed and closed["unresolved_issues"] == [] else _closed_rows(raw)
     return {"unresolved_issues": issues, "decisions": rows}, complete
@@ -171,9 +180,11 @@ def observe_assessment(text: str, envelope: dict[str, Any], validate: Callable[[
     # Observe before schema validation on every attempt, including the final one.
     from backend.domains.llm_wiki.reading_batch_recovery import IncompleteReadingBatch, PassageReviewIssue
 
-    answer, _ = partial_assessment(text)
+    answer, closed_rows = partial_assessment(text)
+    if closed_rows:
+        answer["decisions"].extend(closed_rows)
     require_corrections(answer, envelope["proposed_notes"], envelope["original_note_positions"],
-                        {"body": envelope["coverage"], "citations": envelope["coverage_citations"]})
+                        {"body": envelope["coverage"], "citations": envelope["coverage_citations"]}, envelope.get("prior_assessment_targets"))
 
     if validate:
         try:
