@@ -202,7 +202,7 @@ def test_a_rejected_draft_can_be_reconstructed_on_resume_from_its_original(kind,
     assert all(final["plans"][key] == value for key, value in initial_plans.items())
 
 
-@pytest.mark.parametrize("old_draft", ["partial_quote", "second_note"])
+@pytest.mark.parametrize("old_draft", ["partial_quote", "literal_title", "second_note", "first_note_finding"])
 def test_reconstruction_honours_the_explicit_amendment_and_previous_evidence(old_draft):
     from backend.domains.llm_wiki.passage_repair import bind_reviewed_interpretation
     from backend.tests.test_reading_pdf_page_context import chunk, segment
@@ -219,10 +219,14 @@ def test_reconstruction_honours_the_explicit_amendment_and_previous_evidence(old
 
     first = note("An estimate for the first group", "The experiment compares one group.", [primary["text"]])
     second = note("Calibration", "The equipment was identically calibrated.", [primary["text"], adjacent["text"]])
-    if old_draft == "partial_quote":
+    partial_quote = old_draft in {"partial_quote", "literal_title"}
+    multiple_notes = old_draft in {"second_note", "first_note_finding"}
+    if partial_quote:
         first["body_md"] += f" {qualification}"
         first["quotes"].append(qualification)
-    retained = [first, second] if old_draft == "second_note" else [first]
+        if old_draft == "literal_title":
+            first["title"] = primary["text"]
+    retained = [first, second] if multiple_notes else [first]
     original = {"reason": "The passage is truncated.", "notes": retained, "needs_specialist": True}
     draft = {"passages": [original], "questions": [], "warnings": [], "themes": [], "contradictions": []}
     book, _, _ = setup()
@@ -230,37 +234,46 @@ def test_reconstruction_honours_the_explicit_amendment_and_previous_evidence(old
 
     def review(prompt, validate, timeout):
         original_text, qualifier = primary["text"], adjacent["text"]
-        proposed = note("“the first group”", f"{original_text} {qualifier}", [original_text, qualifier])
+        title = first["title"] if old_draft == "literal_title" else "“the first group”"
+        proposed = note(title, f"{original_text} {qualifier}", [original_text, qualifier])
         answer = {"evidence_quote": original_text, "unresolved_issues": [],
                   "passages": [{"reason": "The estimate assumes equivalent calibration.", "notes": [proposed]}],
                   "amendments": [{"retained_note": 1, "replacement_note": 1, "reason": "Include the condition.",
                                   "evidence_quote": original_text}],
                   "resolution_proofs": {"issue_1": {"note": len(retained), "reason": "Include the condition.",
                                                     "evidence_quote": original_text}}}
-        if old_draft == "partial_quote":
+        if partial_quote:
             with pytest.raises(ValueError, match="Substantiate"):
                 validate(answer)
             proposed["body_md"] += "\n\n" + other["text"]
             proposed["quotes"].append(other["text"])
+        if old_draft == "first_note_finding":
+            answer["amendments"][0]["retained_note"] = 2
+            with pytest.raises(ValueError, match="Substantiate"):
+                validate(answer)
+            answer["amendments"][0]["retained_note"] = 1
         validate(answer)
         return encoded(answer), "reviewer"
 
     attach_reviewer(book, review)
     selected = chunks[0]
+    finding = "The draft omitted the calibration condition."
+    if old_draft == "first_note_finding":
+        finding = f"note_1: {finding}"
     plans, _ = bind_reviewed_interpretation(
         book, book.dependencies.reviewer, [selected], [primary, other], draft,
-        prior_issues={(selected["id"], primary["id"]): "The draft omitted the calibration condition."},
+        prior_issues={(selected["id"], primary["id"]): finding},
     )
     saved = plans[selected["id"]]["notes"]
-    if old_draft == "second_note":
+    if multiple_notes:
         assert len(saved) == 2 and saved[0]["body_md"] == second["body_md"]
     else:
         assert qualification in saved[0]["body_md"]
         assert any(c["segment_id"] == other["id"] for c in saved[0]["citations"])
 
 
-@pytest.mark.parametrize("next_page", [2, 3])
-def test_reconstruction_needs_the_printed_page_and_a_qualified_title(next_page):
+@pytest.mark.parametrize(("next_page", "retained_title"), [(2, False), (2, True), (3, False)])
+def test_reconstruction_needs_the_printed_page_and_a_qualified_title(next_page, retained_title):
     from backend.domains.llm_wiki.passage_repair import bind_reviewed_interpretation
     from backend.tests.test_reading_pdf_page_context import chunk, segment
 
@@ -269,7 +282,9 @@ def test_reconstruction_needs_the_printed_page_and_a_qualified_title(next_page):
     chunks = [chunk("test", left), chunk("test", right)]
     book, _, _ = setup()
     book.chunks = chunks
-    draft = {"passages": [{"reason": "The passage is truncated.", "notes": [], "needs_specialist": True}],
+    old = [{"title": left["text"], "body_md": "There is a general estimate.", "quotes": [left["text"]],
+            "properties": {}}] if retained_title else []
+    draft = {"passages": [{"reason": "The passage is truncated.", "notes": old, "needs_specialist": True}],
              "questions": [], "warnings": [], "themes": [], "contradictions": []}
 
     def review(prompt, validate, timeout):
@@ -279,6 +294,9 @@ def test_reconstruction_needs_the_printed_page_and_a_qualified_title(next_page):
                   "passages": [{"reason": "The estimate is conditional on equal temperatures.", "notes": [note]}],
                   "resolution_proofs": {"issue_1": {"note": 1, "reason": "Keep the condition.",
                                                     "evidence_quote": left["text"]}}}
+        if retained_title:
+            answer["amendments"] = [{"retained_note": 1, "replacement_note": 1,
+                                    "reason": "Keep the condition.", "evidence_quote": left["text"]}]
         with pytest.raises(ValueError, match="Substantiate"):
             validate(answer)
         note["title"] = "“both temperatures are equal”"
@@ -294,6 +312,67 @@ def test_reconstruction_needs_the_printed_page_and_a_qualified_title(next_page):
     else:
         plans, _ = bind_reviewed_interpretation(book, book.dependencies.reviewer, [selected], [left], draft, **arguments)
         assert "only if" in plans[selected["id"]]["notes"][0]["body_md"]
+
+
+def test_reconstruction_only_joins_physically_consecutive_pdf_pages():
+    from backend.domains.llm_wiki.passage_repair import bind_reviewed_interpretation
+    from backend.tests.test_reading_pdf_page_context import chunk, segment
+
+    first = segment("gap-s1-a", 1, 1, "The first group showed a stable reading.")
+    second = segment("gap-s2-b", 2, 1, "The next measurement is valid")
+    fourth = segment("gap-s3-c", 4, 1, "only if both temperatures are equal.")
+    book, _, _ = setup()
+    book.chunks = [chunk("gap", source) for source in (first, second, fourth)]
+    original = {"title": first["text"], "body_md": "The first measurement was consistent.",
+                "quotes": [first["text"], fourth["text"]], "properties": {}}
+    draft = {"passages": [{"reason": "The passage is truncated.", "notes": [original], "needs_specialist": True}],
+             "questions": [], "warnings": [], "themes": [], "contradictions": []}
+
+    def review(prompt, validate, timeout):
+        note = {"title": "“stable reading”", "body_md": " ".join(s["text"] for s in (first, second, fourth)),
+                "quotes": [s["text"] for s in (first, second, fourth)], "properties": {}}
+        answer = {"evidence_quote": first["text"], "unresolved_issues": [],
+                  "passages": [{"reason": "The original reports a stable reading.", "notes": [note]}],
+                  "amendments": [{"retained_note": 1, "replacement_note": 1,
+                                  "reason": "Retain the original observation.", "evidence_quote": first["text"]}],
+                  "resolution_proofs": {"issue_1": {"note": 1, "reason": "Keep the observation grounded.",
+                                                    "evidence_quote": first["text"]}}}
+        validate(answer)
+        return encoded(answer), "reviewer"
+
+    attach_reviewer(book, review)
+    selected = book.chunks[0]
+    with pytest.raises(ValueError, match="Substantiate"):
+        bind_reviewed_interpretation(book, book.dependencies.reviewer, [selected], [first, fourth], draft,
+            prior_issues={(selected["id"], first["id"]): "The previous draft needs its original context."})
+
+
+def test_an_independent_complete_pdf_statement_can_be_recovered_despite_a_missing_neighbour():
+    from backend.domains.llm_wiki.passage_repair import bind_reviewed_interpretation
+    from backend.tests.test_reading_pdf_page_context import chunk, segment
+
+    first = segment("gap-s1-a", 1, 1, "The first group showed a stable reading.")
+    third = segment("gap-s2-b", 3, 1, "The second apparatus was repaired the next day.")
+    book, _, _ = setup()
+    book.chunks = [chunk("gap", first), chunk("gap", third)]
+    draft = {"passages": [{"reason": "The passage is truncated.", "notes": [], "needs_specialist": True}],
+             "questions": [], "warnings": [], "themes": [], "contradictions": []}
+
+    def review(prompt, validate, timeout):
+        text = first["text"]
+        answer = {"evidence_quote": text, "unresolved_issues": [],
+                  "passages": [{"reason": "The first group produced stable measurements.", "notes": [
+                      {"title": text, "body_md": text, "quotes": [text], "properties": {}}]}],
+                  "resolution_proofs": {"issue_1": {"note": 1, "reason": "Observe the complete first statement.",
+                                                    "evidence_quote": text}}}
+        validate(answer)
+        return encoded(answer), "reviewer"
+
+    attach_reviewer(book, review)
+    selected = book.chunks[0]
+    plans, _ = bind_reviewed_interpretation(book, book.dependencies.reviewer, [selected], [first], draft,
+        prior_issues={(selected["id"], first["id"]): "The draft did not account for the original finding."})
+    assert plans[selected["id"]]["notes"][0]["body_md"] == first["text"]
 
 
 def test_oversized_correction_is_rejected_before_caching_and_retried_alone():

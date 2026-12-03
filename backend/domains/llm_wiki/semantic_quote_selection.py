@@ -276,6 +276,10 @@ def quote_selection(request: dict[str, Any], *, number_audit_evidence: bool = Tr
             entry["support"] = [{"source": next(identities)} for _ in entry["support"]]
     payload["retrieved_originals"] = [{"source": next(identities)} for _ in payload.get("retrieved_originals", [])]
     primary_ids = [quote_ids[source - 1] for source in primary_sources]
+    body_position = payload.pop("pdf_primary_body_position", None)
+    if request.get("phase") == "source-repair" and type(body_position) is int and 0 < body_position <= len(source_ids):
+        body_source = source_ids[body_position - 1]
+        primary_ids[0] = list(dict.fromkeys([*primary_ids[0], *quote_ids[body_source - 1]]))
     if phase == "verify":
         original_notes = [entry["note"] for entry in payload["notes"]]
         compact_notes = [reference_draft_quotes(note, quotes) for note in original_notes]

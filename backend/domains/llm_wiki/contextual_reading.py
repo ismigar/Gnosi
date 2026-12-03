@@ -112,14 +112,17 @@ class ContextualReader:
         return page_edges(self.chunks, margins=set())
 
     @cached_property
-    def pdf_body_slices(self) -> dict[str, dict[str, object]]:
-        from backend.domains.llm_wiki.pdf_page_context import pdf_body_slices
-        return pdf_body_slices(self.chunks, self.origins)
+    def pdf_margin_layout(self) -> tuple[set[str], dict[str, dict[str, object]]]:
+        from backend.domains.llm_wiki.pdf_page_context import pdf_margin_layout
+        return pdf_margin_layout(self.chunks, self.origins)
 
-    @cached_property
+    @property
+    def pdf_body_slices(self) -> dict[str, dict[str, object]]:
+        return self.pdf_margin_layout[1]
+
+    @property
     def pdf_running_margins(self) -> set[str]:
-        from backend.domains.llm_wiki.pdf_page_context import running_pdf_margins
-        return running_pdf_margins(self.chunks)
+        return self.pdf_margin_layout[0]
 
     @cached_property
     def ambiguous_pdf_segments(self) -> set[str]:
@@ -209,6 +212,11 @@ class ContextualReader:
                 quote_evidence = [*quote_evidence, *page_context.additions]
                 bindings = quote_bindings(quote_evidence)
                 request["pdf_quote_sources"] = bindings
+                if phase == "source-repair":
+                    from backend.domains.llm_wiki.semantic_quote_contracts import segment_source_key
+                    body = self.pdf_body_slices.get(segment_source_key(quote_evidence[0]))
+                    if body is not None and body in page_context.additions:
+                        request["pdf_primary_body_position"] = quote_evidence.index(body) + 1
         if phase == "source-repair" and request.get("prior_findings"):
             from backend.domains.llm_wiki.passage_repair import DRAFT_RECONSTRUCTION_INSTRUCTION
             request = {**request, "instruction": str(request["instruction"]) + DRAFT_RECONSTRUCTION_INSTRUCTION}
@@ -225,14 +233,7 @@ class ContextualReader:
                 "verified_pdf_excerpts": ranges, "bindings": bindings if ranges else []}}
             return enriched if self.dependencies.count_tokens(encoded(enriched)) <= self.budget else request
         if offer_excerpts and quote_evidence and finder:
-            retained = list(pdf_citations or [])
-            if phase == "source-repair" and page_context and page_context.original_evidence:
-                from backend.domains.llm_wiki.semantic_quote_contracts import segment_source_key
-                primary = page_context.original_evidence[0]
-                body = self.pdf_body_slices.get(segment_source_key(primary))
-                if body is not None and body in page_context.additions:
-                    retained.append((str(primary["id"]), str(body["text"])))
-            excerpts = finder(quote_evidence, self.origins, retained)
+            excerpts = finder(quote_evidence, self.origins, pdf_citations or [])
             if excerpts:
                 request = {**request, "verified_pdf_excerpts": excerpts, "pdf_quote_sources": bindings}
         return request

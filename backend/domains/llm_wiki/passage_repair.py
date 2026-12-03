@@ -169,7 +169,7 @@ def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: d
                                        [proof_primary] * len(notes), [supported_notes[i] if i is not None else None
                                                                       for i in original_positions],
                                        list(proof_sources.values()),
-                                       draft_repair=True, page_pairs=context.bindings)
+                                       draft_positions=original_positions, page_pairs=context.bindings)
         citation_issues = getattr(reader.dependencies, "citation_issues", None)
         if citation_issues and any(citation_issues(notes, reader.origins)):
             raise ValueError("The corrected notes must cite valid locations in their originals")

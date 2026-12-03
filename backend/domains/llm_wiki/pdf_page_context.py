@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from hashlib import file_digest
 from pathlib import Path
 import unicodedata
+from typing import cast
 
 from backend.domains.llm_wiki.chunking import record, records
 from backend.domains.llm_wiki.semantic_context import source_view
@@ -37,35 +38,14 @@ def _margin_text(source: dict[str, object]) -> str:
     return "".join(unicodedata.normalize("NFKC", text).casefold().split())
 
 
-def running_pdf_margins(chunks: list[dict[str, object]]) -> set[str]:
-    """Identify recurring PDF margins for context selection. Keep the originals and locators."""
-    by_origin: dict[str, dict[int, list[dict[str, object]]]] = defaultdict(lambda: defaultdict(list))
-    for origin, source in _pdf_segments(chunks):
-        if page := _page(source):
-            by_origin[origin][page].append(source)
-    margins = set()
-    for pages in by_origin.values():
-        candidates = [(_margin_text(page[index]), index, page[index])
-                      for page in pages.values() if len(page) > 1 for index in (0, -1)]
-        counts = Counter((text, index) for text, index, _ in candidates)
-        interior = {_margin_text(source) for page in pages.values() for source in page[1:-1]}
-        margins.update(segment_source_key(source) for text, index, source in candidates
-                       if text and counts[text, index] >= 2 and text not in interior)
-    return margins
-
-
-def _printed_margins(origin: dict[str, object], pages: Set[int]) -> dict[int, tuple[str, str]]:
+def printed_pdf_margins(path: Path, digest: str, pages: Set[int]) -> dict[int, tuple[str, str]]:
     """Read physically marginal lines only from the same PDF bytes as the extraction."""
     from pypdf import PdfReader
     from pypdf.errors import PdfReadError
 
-    path = origin.get("_annotation_pdf_path")
-    digest = origin.get("_annotation_pdf_sha256")
-    if not isinstance(path, str) or not path or not digest:
-        return {}
     margins = {}
     try:
-        with Path(path).open("rb") as stream:
+        with path.open("rb") as stream:
             if file_digest(stream, "sha256").hexdigest() != digest:
                 return {}
             stream.seek(0)
@@ -94,26 +74,55 @@ def _printed_margins(origin: dict[str, object], pages: Set[int]) -> dict[int, tu
         return {}
 
 
-def pdf_body_slices(chunks: list[dict[str, object]], origins: list[dict[str, object]]) -> dict[str, dict[str, object]]:
-    """Offer exact body substrings when extraction joined repeated margins to the text."""
-    owners = {str(origin.get("origin_id")): origin for origin in origins if origin.get("_annotation_pdf_path")}
-    if not owners:
-        return {}
+def _literal_margin_candidates(pages: dict[int, list[dict[str, object]]]) -> set[str]:
+    candidates = [(_margin_text(page[index]), index, page[index])
+                  for page in pages.values() if len(page) > 1 for index in (0, -1)]
+    counts = Counter((text, index) for text, index, _ in candidates)
+    interior = {_margin_text(source) for page in pages.values() for source in page[1:-1]}
+    return {segment_source_key(source) for text, index, source in candidates
+            if text and counts[text, index] >= 2 and text not in interior}
+
+
+def _origin_printed_margins(origin: dict[str, object], pages: Set[int]) -> dict[int, tuple[str, str]]:
+    recorded = origin.get("_pdf_printed_margins")
+    if isinstance(recorded, dict):
+        return cast(dict[int, tuple[str, str]], recorded)
+    path, digest = origin.get("_annotation_pdf_path"), origin.get("_annotation_pdf_sha256")
+    return printed_pdf_margins(Path(path), digest, pages) if isinstance(path, str) and isinstance(digest, str) else {}
+
+
+def pdf_margin_layout(chunks: list[dict[str, object]], origins: list[dict[str, object]],
+                      ) -> tuple[set[str], dict[str, dict[str, object]]]:
+    """Keep printed body text and exact offsets separately from recurring layout."""
+    owners = {str(origin.get("origin_id")): origin for origin in origins}
     by_origin: dict[str, dict[int, list[dict[str, object]]]] = defaultdict(lambda: defaultdict(list))
     for origin, source in _pdf_segments(chunks):
-        if origin in owners and (page := _page(source)):
+        if page := _page(source):
             by_origin[origin][page].append(source)
+    omissions: set[str] = set()
     slices = {}
     for origin, pages in by_origin.items():
-        printed = _printed_margins(owners[origin], pages.keys()) if len(pages) > 1 else {}
+        owner = owners.get(origin, {})
+        printed = _origin_printed_margins(owner, pages.keys()) if len(pages) > 1 else {}
+        if not printed:
+            if not any(owner.get(field) for field in ("_pdf_printed_margins", "_annotation_pdf_sha256")):
+                omissions.update(_literal_margin_candidates(pages))
+            continue
         headers = Counter(line for line, _ in printed.values() if line)
         footers = Counter(line for _, line in printed.values() if line)
         for page, (header, footer) in printed.items():
+            if page not in pages:
+                continue
             first, last = pages[page][0], pages[page][-1]
             for source in (first,) if first == last else (first, last):
                 text = str(source["text"])
-                start = len(header) + 1 if source == first and headers[header] > 1 and text.startswith(header + " ") else 0
-                end = len(text) - len(footer) - 1 if source == last and footers[footer] > 1 and text.endswith(" " + footer) else len(text)
+                has_header = source == first and headers[header] > 1
+                has_footer = source == last and footers[footer] > 1
+                if (has_header and text == header) or (has_footer and text == footer):
+                    omissions.add(segment_source_key(source))
+                    continue
+                start = len(header) + 1 if has_header and text.startswith(header + " ") else 0
+                end = len(text) - len(footer) - 1 if has_footer and text.endswith(" " + footer) else len(text)
                 if 0 <= start < end <= len(text) and (start or end < len(text)):
                     locator = record(source.get("locator"))
                     offset = locator.get("char_start", 0)
@@ -121,7 +130,11 @@ def pdf_body_slices(chunks: list[dict[str, object]], origins: list[dict[str, obj
                         slices[segment_source_key(source)] = {
                             **source, "text": text[start:end], "locator": {
                                 **locator, "char_start": offset + start, "char_end": offset + end}}
-    return slices
+    return omissions, slices
+
+
+def running_pdf_margins(chunks: list[dict[str, object]]) -> set[str]:
+    return pdf_margin_layout(chunks, [])[0]
 
 
 def page_edges(chunks: list[dict[str, object]], *, margins: Set[str] | None = None,

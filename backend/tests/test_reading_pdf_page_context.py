@@ -65,18 +65,15 @@ def test_repeated_pdf_margins_do_not_hide_the_text_on_either_side_of_a_page_brea
     assert page_context(edges, [other], [other]).additions == [separate]
 
 
-def test_exact_printed_pdf_margins_are_excluded_from_merged_body_slices(tmp_path):
-    import logging
-    from hashlib import file_digest
-
+@pytest.mark.parametrize("transport", ["attachment", "url"])
+def test_exact_printed_pdf_margins_are_excluded_from_merged_body_slices(tmp_path, monkeypatch, transport):
     from pypdf import PdfWriter
     from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+    from requests import Response
 
     from backend.domains.llm_wiki.chunking import reading_chunks
-    from backend.domains.llm_wiki.documents import extract_pdf
-    from backend.domains.llm_wiki.origins import finalize_origin
-    from backend.domains.llm_wiki.pdf_page_context import pdf_body_slices
-    from backend.domains.llm_wiki.pdf_review_excerpts import verified_excerpts
+    from backend.domains.llm_wiki.pdf_page_context import pdf_margin_layout
+    from backend.services import llm_wiki_extractors as extractors
 
     path = tmp_path / "layout.pdf"
     writer = PdfWriter()
@@ -94,19 +91,26 @@ def test_exact_printed_pdf_margins_are_excluded_from_merged_body_slices(tmp_path
                          f"0 -22 Td ({last}) Tj 0 -650 Td (Field notebook) Tj ET").encode("ascii"))
         page[NameObject("/Contents")] = writer._add_object(stream)
     writer.write(path)
-    with path.open("rb") as stream:
-        digest = file_digest(stream, "sha256").hexdigest()
-    segments = extract_pdf(path, run_tesseract=lambda _: pytest.fail("No OCR needed"),
-                           temporary_root=lambda: tmp_path, logger=logging.getLogger(__name__))
-    origin = finalize_origin({"kind": "pdf", "label": "Layout", "input_order": 0, "segments": segments})
-    origin.update(_annotation_pdf_path=str(path), _annotation_pdf_sha256=digest)
+    monkeypatch.setenv("GNOSI_DATA_DIR", str(tmp_path))
+    if transport == "url":
+        response = Response()
+        response.status_code = 200
+        response.headers["Content-Type"] = "application/pdf"
+        response._content = path.read_bytes()
+        url = "https://example.test/layout.pdf"
+        monkeypatch.setattr(extractors, "_download_public_url", lambda path: (response, url))
+        origin, = extractors._extract_url(url, 0)
+        assert "_annotation_pdf_path" not in origin
+    else:
+        origin, = extractors._extract_attachment(path.name, tmp_path, 0)
     book, _, _ = setup()
     book.origins = [origin]
     book.chunks = reading_chunks([origin], budget=1400, count=len)
-    assert not pdf_body_slices(book.chunks, [{**origin, "_annotation_pdf_sha256": "stale"}])
+    if transport == "attachment":
+        assert pdf_margin_layout(book.chunks, [{**origin, "_annotation_pdf_sha256": "stale"}]) == (set(), {})
 
-    left = next({**s, "origin_label": "Layout"} for s in origin["segments"] if finish in s["text"])
-    context = page_context(book.pdf_edges, [left], [left])
+    left = next({**s, "origin_label": origin["label"]} for s in origin["segments"] if finish in s["text"])
+    context = page_context(book.pdf_edges, [left], [left], body_slices=book.pdf_body_slices)
     assert left["text"] == f"{finish} Field notebook"
     assert [s["text"] for s in context.additions] == [finish, start]
     assert [s["locator"]["page"] for s in context.additions] == [1, 2]
@@ -128,8 +132,6 @@ def test_exact_printed_pdf_margins_are_excluded_from_merged_body_slices(tmp_path
         return answer, "reviewer"
 
     attach_reviewer(book, review)
-    book.dependencies.pdf_quote_excerpts = lambda evidence, _, retained: verified_excerpts(
-        evidence, lambda choices: [True] * len(choices), retained)
     owner = next(c for c in book.chunks if any(s["id"] == left["id"] for s in c["segments"]))
     selected = {**owner, "segments": [left]}
     draft = {"passages": [{"reason": "The passage is truncated.", "notes": [], "needs_specialist": True}],
@@ -138,6 +140,44 @@ def test_exact_printed_pdf_margins_are_excluded_from_merged_body_slices(tmp_path
         prior_issues={(selected["id"], left["id"]): "The continuation was not available."})
     note, = plans[selected["id"]]["notes"]
     assert [citation["quote"] for citation in note["citations"]] == [finish, "Introduction to the experiment.", start]
+
+
+@pytest.mark.parametrize("with_margin", [False, True])
+def test_pdf_page_geometry_distinguishes_body_from_repeated_layout(tmp_path, monkeypatch, with_margin):
+    from pypdf import PdfWriter
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+
+    from backend.domains.llm_wiki.chunking import reading_chunks
+    from backend.services import llm_wiki_extractors as extractors
+
+    path = tmp_path / "layout.pdf"
+    writer = PdfWriter()
+    font = writer._add_object(DictionaryObject({
+        NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
+        NameObject("/BaseFont"): NameObject("/Helvetica"),
+    }))
+    repeat = "The sample only applies to trained personnel."
+    for after in ("The existing protocol controls the result.", "The record distinguishes the backup procedure"):
+        page = writer.add_blank_page(width=600, height=800)
+        page[NameObject("/Resources")] = DictionaryObject({NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})})
+        stream = DecodedStreamObject()
+        footer = " 0 -600 Td (Field notebook) Tj" if with_margin else ""
+        stream.set_data((f"BT /F1 12 Tf 45 650 Td ({repeat}) Tj 0 -25 Td ({after}) Tj{footer} ET").encode("ascii"))
+        page[NameObject("/Contents")] = writer._add_object(stream)
+    writer.write(path)
+    monkeypatch.setenv("GNOSI_DATA_DIR", str(tmp_path))
+    origin, = extractors._extract_attachment(path.name, tmp_path, 0)
+    book, _, _ = setup()
+    book.origins = [origin]
+    book.chunks = reading_chunks([origin], budget=1400, count=len)
+    body = next({**s, "origin_label": origin["label"]} for s in origin["segments"] if "controls the result" in s["text"])
+    edge, = book.pdf_edges[body["id"]]
+    assert [source["text"] for source in edge] == ["The existing protocol controls the result.", repeat]
+    if with_margin:
+        assert len(book.pdf_running_margins) == 1
+        assert [source["text"] for source in book.pdf_body_slices.values()] == ["The record distinguishes the backup procedure"]
+    else:
+        assert not book.pdf_running_margins and not book.pdf_body_slices
 
 
 def test_resolving_a_pdf_continuation_keeps_both_originals_without_the_running_header():

@@ -572,6 +572,14 @@ def _extract_url(url: str, input_order: int) -> list[dict[str, object]]:
         for origin in origins:
             origin["source_url"] = final_url
             origin["origin_id"] = _origin_id(origin)
+            if origin.get("kind") == "pdf":
+                from backend.domains.llm_wiki.pdf_page_context import printed_pdf_margins
+                from backend.domains.llm_wiki.chunking import record, records
+                pages = {page for segment in records(origin.get("segments"))
+                         if type(page := record(segment.get("locator")).get("page")) is int and page > 0}
+                if len(pages) > 1:
+                    origin["_pdf_printed_margins"] = printed_pdf_margins(
+                        tmp_path, str(origin["_annotation_pdf_sha256"]), pages)
         return _attach_http_source(origins, http_metadata)
     finally:
         tmp_path.unlink(missing_ok=True)
