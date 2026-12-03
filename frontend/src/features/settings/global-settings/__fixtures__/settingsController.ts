@@ -1,3 +1,6 @@
+import { settingsPanelLoaders } from '../settingsPanelLoaders';
+import type { SettingsController } from '../useGlobalSettingsController';
+
 export const model = { provider: 'fixture', model_id: 'fixture-model', enabled: true, supports_tools: true, context_window: 32000, custom_capability: ['read'] };
 export const budget = { monthly_cost_cap: 2, enforce_block: false, preserved_policy: 'fixture' };
 const usage = { budget, cap_ccy: 2, cap_usd: 2, currency: { symbol: '€', usd_rate: 1 }, over_cap: false, per_model: [], period: '2026-08', ratio: 0, spent_ccy: 0, spent_usd: 0 };
@@ -60,4 +63,29 @@ export function createSettingsApiFixture(): SettingsApiFixture {
     },
   };
   return fixture;
+}
+
+let current: SettingsController | undefined;
+export function snapshot(): SettingsController {
+  if (!current) throw new Error('Controller not mounted');
+  return current;
+}
+
+export function captureSettingsController(controller: SettingsController | undefined) {
+  current = controller;
+}
+
+export function settingsDialog(): HTMLElement {
+  const dialog = document.body.querySelector<HTMLElement>('[role="dialog"][aria-labelledby="settings-modal-title"]');
+  if (!dialog) throw new Error('Missing settings dialog');
+  return dialog;
+}
+
+export async function preloadSettingsPanels() {
+  // Preload the editors before fake timers so a slow transform cannot strand an act scope.
+  const panels = ['accounts', 'reader', 'graph', 'ai', 'plugins'] as const;
+  await Promise.all([
+    ...panels.map(panel => settingsPanelLoaders[panel]()),
+    import('../../../literature/settings/ResourcesPluginConfig'),
+  ]);
 }

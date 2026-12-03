@@ -108,6 +108,8 @@ Los estilos de Literatura conservan su orden de cascada dentro de la feature.
 Los adaptadores compartidos de peticiones, la integración Zotero, la configuración
 de proveedores y el renderizado de citas no se duplican en estos dominios.
 
+La cabecera de la búsqueda bibliográfica sitúa el botón del perfil junto a Buscar y Revisiones. El botón abre el editor del asistente asignado a la operación de búsqueda bibliográfica en el cuadro de configuración. Al cerrar el cuadro, el foco regresa al botón y se conserva la búsqueda. El botón se actualiza al guardar la configuración.
+
 Las rutas, el almacenamiento, el análisis y las fuentes del Reader viven ahora
 en `backend/domains/reader/`; los repositorios, la búsqueda, la sincronización y
 el almacenamiento bibliográfico, en `backend/domains/literature/`. Los módulos
@@ -137,7 +139,11 @@ tienen prioridad, pero se conserva una portada existente de la plantilla. Sin
 coincidencia se usa la plantilla predeterminada. Los registros nuevos no
 heredan los indicadores de plantilla.
 
-La consulta ISBN conserva la portada de la edición de Open Library. Las consultas
+La búsqueda por ISBN consulta Open Library, la Biblioteca Nacional de España
+(BNE) y Google Books, en ese orden. La BNE no requiere ninguna clave. Para usar
+la cuota de tu proyecto de Google Books, configura la variable opcional del
+servidor `GOOGLE_BOOKS_API_KEY`. Open Library y Google Books pueden proporcionar
+la portada de la edición. Las consultas
 DOI y web usan la imagen declarada por el editor mediante la consulta existente
 de URL públicas. La portada es opcional y no condiciona los metadatos. Si el PDF
 subido no tiene portada propuesta ni de plantilla, el navegador genera un JPEG
@@ -153,7 +159,28 @@ el guardado y la apertura al empezar cada etapa. El mismo aviso confirma el
 éxito cuando se ha abierto el registro, o muestra un error si falla la creación.
 Las importaciones por identificador muestran solo las etapas aplicables.
 
+La importación valida el ISBN-10 y el ISBN-13 del texto de las cinco primeras
+páginas del PDF y usa la búsqueda por ISBN descrita arriba. Si el PDF carece de
+DOI, identificador de arXiv e ISBN, busca ediciones por título y autoría. Si las
+propiedades del PDF carecen de título, se usa el nombre del archivo. Cuando los
+resultados completos confirman una única edición por título y autoría, se aplica
+automáticamente. Si quedan dudas, se puede elegir una edición o conservar los
+datos del PDF.
+
+Los datos de la fuente y la plantilla rellenan columnas existentes. Los nombres
+actuales y los alias registrados tienen prioridad sobre las equivalencias
+bibliográficas inequívocas. Se omiten los campos sin columna de destino.
+
 ## Metadatos bibliográficos completos
+
+Las tablas de referencias nuevas utilizan el campo estructurado `Autoria`.
+Las importaciones desde una fuente y el enriquecimiento por identificador asignan
+la autoría del proveedor al campo de autoría de destino. El enriquecimiento
+manual permite seleccionar las demás propuestas, incluidos los campos ajenos
+al esquema de la tabla. La importación de referencias normaliza la autoría
+estructurada antes de resolver los alias de los campos, de modo que los nombres
+de entidades se conservan completos al importar y citar. Las referencias
+anteriores todavía pueden leer la autoría de los campos heredados.
 
 Los campos `Autoría`, `Editors`, `Traductors` y los demás roles CSL de Recursos usan el editor de tipo `autoria`. La configuración `citation_role` y los metadatos internos `_citation_roles` mantienen los roles diferenciados al renombrar campos. La ampliación del esquema es aditiva e idempotente.
 

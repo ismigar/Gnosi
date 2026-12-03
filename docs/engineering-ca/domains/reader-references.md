@@ -109,6 +109,8 @@ funcionalitat. Els adaptadors compartits de peticions, la integració Zotero,
 la configuració de proveïdors i la renderització de citacions no es dupliquen
 en aquests dominis.
 
+La capçalera de la cerca bibliogràfica situa el botó del perfil al costat de Cerca i Revisions. El botó obre l’editor de l’assistent assignat a l’operació de cerca bibliogràfica al diàleg de configuració. En tancar el diàleg, el focus torna al botó i la cerca es conserva. El botó s’actualitza quan es desa la configuració.
+
 Les rutes, l'emmagatzematge, l'anàlisi i les fonts del Reader viuen ara a
 `backend/domains/reader/`; els repositoris, la cerca, la sincronització i
 l'emmagatzematge bibliogràfic, a `backend/domains/literature/`. Els mòduls antics
@@ -138,7 +140,11 @@ prioritat, però es conserva una portada existent de la plantilla. Sense
 coincidència s'utilitza la plantilla predeterminada. Els registres nous no
 hereten els indicadors de plantilla.
 
-La consulta ISBN conserva la portada de l'edició d'Open Library. Les consultes
+La cerca per ISBN consulta Open Library, la Biblioteca Nacional d’Espanya (BNE)
+i Google Books, en aquest ordre. La BNE no requereix cap clau. Per fer servir
+la quota del teu projecte de Google Books, configura la variable opcional del
+servidor `GOOGLE_BOOKS_API_KEY`. Open Library i Google Books poden proporcionar
+la portada de l’edició. Les consultes
 DOI i web utilitzen la imatge declarada per l'editor mitjançant la consulta
 existent d'URL públiques. La portada és opcional i no condiciona les metadades.
 Si el PDF pujat no té portada proposada ni de plantilla, el navegador genera
@@ -154,7 +160,28 @@ i l’obertura a mesura que comença cada etapa. El mateix avís confirma l’è
 quan el registre s’ha obert, o mostra un error si la creació falla. Les
 importacions per identificador mostren només les etapes aplicables.
 
+La importació valida l’ISBN-10 i l’ISBN-13 del text extret de les cinc primeres
+pàgines del PDF i fa servir la cerca per ISBN descrita més amunt. Si el PDF no aporta
+DOI, identificador arXiv ni ISBN, la cerca d’edicions fa servir el títol i
+l’autoria. Quan les metadades no inclouen cap títol, es fa servir el nom del
+fitxer. Un resultat complet que confirma una única edició pel títol i l’autoria
+s’aplica automàticament. També es pot triar l’edició o conservar les dades del PDF
+quan la cerca deixa dubtes.
+
+Les metadades de la font i els valors de plantilla omplen columnes existents.
+Els noms actuals i els àlies registrats tenen prioritat sobre les equivalències
+bibliogràfiques inequívoces. Els camps sense una columna de destinació s’ometen.
+
 ## Metadades bibliogràfiques completes
+
+Les taules de referències noves fan servir el camp estructurat `Autoria`.
+Les importacions des d’una font i l’enriquiment per identificador assignen
+l’autoria del proveïdor al camp d’autoria de destinació. En l’enriquiment manual
+es poden seleccionar les altres propostes disponibles, inclosos els camps que
+queden fora de l’esquema de la taula. La importació de referències normalitza
+l’autoria estructurada abans de resoldre els àlies dels camps, de manera que els
+noms d’entitats es conserven sencers en importar i citar. Les referències antigues
+encara poden llegir l’autoria dels camps anteriors.
 
 Els camps `Autoría`, `Editors`, `Traductors` i la resta de rols CSL de Recursos fan servir l’editor de tipus `autoria`. La configuració `citation_role` i les metadades internes `_citation_roles` mantenen els rols diferenciats quan es reanomenen els camps. La compleció de l’esquema és additiva i idempotent.
 

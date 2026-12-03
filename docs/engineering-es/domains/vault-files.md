@@ -766,6 +766,14 @@ configuran de forma independiente.
 
 ## Adjuntos y propiedades de tipo archivo
 
+Cuando una búsqueda por ISBN o DOI completa la autoría de un recurso con clave de cita, la siguiente búsqueda de citas lee la autoría actualizada de los metadatos guardados.
+
+La acción de abrir recursos en las tablas y galerías usa los adjuntos locales.
+El punto de acceso `POST /api/vault/open-resource` acepta una ruta de archivo o
+una lista de adjuntos y devuelve HTTP 404 si no puede resolver ningún adjunto
+local. Una petición antigua que también incluya un URI de Zotero puede abrir su
+adjunto local.
+
 Las escrituras eligen un destino permitido dentro del Vault activo, normalizan
 los nombres, evitan colisiones y devuelven metadatos portátiles. La raíz de los
 enlaces a archivos se adapta al host actual en el momento de la lectura. Las

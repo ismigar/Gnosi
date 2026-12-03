@@ -108,6 +108,8 @@ conservent leur ordre de cascade dans la fonctionnalité. Les adaptateurs de
 requêtes partagés, l'intégration Zotero, la configuration des fournisseurs et
 le rendu des citations ne sont pas dupliqués dans ces domaines.
 
+L’en-tête de la recherche bibliographique place le bouton du profil à côté de Recherche et Révisions. Le bouton ouvre l’éditeur de l’assistant affecté à la recherche bibliographique dans la fenêtre de configuration. À la fermeture de cette fenêtre, le focus revient au bouton et la recherche est conservée. Le bouton se met à jour lorsque la configuration est enregistrée.
+
 Les routes, le stockage, l'analyse et les sources du Reader résident désormais
 dans `backend/domains/reader/`; les dépôts, la recherche, la synchronisation et
 le stockage bibliographique dans `backend/domains/literature/`. Les anciens
@@ -137,7 +139,11 @@ priorité, mais une couverture existante du modèle est conservée. Sans
 correspondance, le modèle par défaut est utilisé. Les nouveaux enregistrements
 n'héritent pas des indicateurs de modèle.
 
-La recherche ISBN conserve la couverture de l'édition fournie par Open Library.
+La recherche par ISBN interroge Open Library, la Bibliothèque nationale
+d’Espagne (BNE), puis Google Books. La BNE ne requiert aucune clé. Pour utiliser
+le quota de votre projet Google Books, configurez la variable facultative du
+serveur `GOOGLE_BOOKS_API_KEY`. Open Library et Google Books peuvent fournir
+la couverture de l’édition.
 Les recherches DOI et web utilisent l'image déclarée par l'éditeur via la
 consultation existante des URL publiques. La couverture reste facultative et
 ne conditionne pas les métadonnées. Si le PDF importé n'a aucune couverture
@@ -155,7 +161,28 @@ la création de la couverture, l’enregistrement et l’ouverture au début de 
 erreur si la création échoue. Les imports par identifiant affichent uniquement
 les étapes applicables.
 
+L’import valide les ISBN-10 et ISBN-13 dans le texte des cinq premières pages
+du PDF et utilise la recherche par ISBN décrite ci-dessus. En l’absence de DOI,
+d’identifiant arXiv et d’ISBN, les éditions sont recherchées par titre et auteur.
+Le nom du fichier fournit le titre si celui-ci manque dans les métadonnées.
+Lorsqu’un résultat complet confirme une seule édition par son titre et son
+auteur, elle est appliquée automatiquement. En cas de doute, on peut choisir
+une édition ou conserver les données du PDF.
+
+Les données de la source et du modèle alimentent les colonnes existantes. Les
+noms actuels et les alias enregistrés priment sur les équivalences
+bibliographiques sans ambiguïté. Les champs sans colonne de destination sont omis.
+
 ## Métadonnées bibliographiques complètes
+
+Les nouvelles tables de références utilisent le champ structuré `Autoria`.
+L’import depuis une source et l’enrichissement par identifiant associent
+les auteurs du fournisseur au champ d’auteur de destination. L’enrichissement
+manuel permet de sélectionner les autres suggestions disponibles, y compris les
+champs extérieurs au schéma de la table. L’import de références normalise les
+auteurs structurés avant de résoudre les alias des champs. Les noms
+d’organisations restent ainsi entiers lors de l’import et de la citation.
+Les références anciennes peuvent toujours lire les auteurs des champs hérités.
 
 Les champs `Autoría`, `Editors`, `Traductors` et les autres rôles CSL des Ressources utilisent l’éditeur de type `autoria`. La configuration `citation_role` et les métadonnées internes `_citation_roles` maintiennent les rôles distincts lorsque les champs sont renommés. L’extension du schéma est additive et idempotente.
 

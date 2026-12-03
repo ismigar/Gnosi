@@ -158,3 +158,24 @@ def test_lookup_handler_keeps_mapping_semantics_for_internal_consumers(
     assert isinstance(result, dict)
     assert result.get("source") == "crossref"
     assert result["suggested"] == {"Title": "A typed resource"}
+
+
+def test_lookup_handler_accepts_lowercase_isbn10_check_digit(monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.domains.vault.citations import lookup_routes
+
+    urls = []
+
+    def get(url: str) -> str:
+        urls.append(url)
+        return '{"ISBN:080442957X":{"title":"ISBN-10 example"}}'
+
+    monkeypatch.setattr(lookup_routes._vault, "_http_get", get)
+    monkeypatch.setattr(lookup_routes._vault, "_inject_citation_key", lambda metadata: metadata)
+    result = asyncio.run(lookup_routes.lookup_metadata({"isbn": "0-8044-2957-x"}))
+
+    assert result["source"] == "openlibrary"
+    assert result["identifier"] == "080442957X"
+    assert result["suggested"]["Title"] == "ISBN-10 example"
+    assert urls == [
+        "https://openlibrary.org/api/books?bibkeys=ISBN:080442957X&format=json&jscmd=data",
+    ]

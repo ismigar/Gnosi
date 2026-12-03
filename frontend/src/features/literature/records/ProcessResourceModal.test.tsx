@@ -234,18 +234,21 @@ describe('ProcessResourceModal', () => {
         expect(vi.getTimerCount()).toBe(0);
     });
 
-    it('explains rate limits and resumes a failed force-run without forcing again', async () => {
+    it.each([
+        ['temporary rate limit', 'Rate limit exceeded', '1300', 'The AI provider is limiting requests'],
+        ['exhausted OpenAI credits', 'You have no credits remaining', 'credit_balance_exhausted', 'OpenAI API credits have run out'],
+    ])('explains %s and resumes a failed force-run without forcing again', async (_case, message, code, warning) => {
         vi.mocked(fetchResourceProcessingStatus).mockResolvedValueOnce({
             ...runningJob, running: false, phase: 'partial', chunks_done: 1,
-            error: "Error code: 429 - {'message': 'Rate limit exceeded', 'code': '1300'}",
+            error: `Error code: 429 - {'message': '${message}', 'code': '${code}'}`,
         });
         await render(<ProcessResourceModal force isOpen noteId="note-1" onClose={vi.fn()} />);
         act(() => { buttonWithText('Process').click(); });
         await flushProcessing();
 
-        expect(document.body.textContent).toContain('The AI provider is limiting requests');
+        expect(document.body.textContent).toContain(warning);
         expect(document.body.textContent).toContain('Completed fragments are saved');
-        expect(document.body.textContent).not.toContain("'code': '1300'");
+        expect(document.querySelector('.text-xs.text-red-500')?.firstChild?.textContent).not.toContain(`'code': '${code}'`);
         expect(vi.getTimerCount()).toBe(0);
 
         vi.mocked(fetchResourceProcessingStatus).mockResolvedValueOnce(doneJob);

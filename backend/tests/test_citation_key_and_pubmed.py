@@ -325,10 +325,15 @@ def test_pdf_recognition_looks_up_book_and_retains_isbn(monkeypatch, has_doi, bo
     from fastapi import UploadFile
 
     from backend.api import vault_routes
-    from backend.domains.vault.citations.lookup_routes import recognize_pdf
+    from backend.domains.vault.citations import lookup_routes
 
     isbn = "9780306406157"
     book_url = f"https://openlibrary.org/api/books?bibkeys=ISBN:{isbn}&format=json&jscmd=data"
+    bne_url = (
+        "https://catalogo.bne.es/view/sru/34BNE_INST?version=1.2&operation=searchRetrieve"
+        f"&query=alma.isbn%3D%22{isbn}%22&recordSchema=marcxml&maximumRecords=10"
+    )
+    google_url = f"https://www.googleapis.com/books/v1/volumes?q=isbn%3A{isbn}"
     doi = "10.1234/missing"
     doi_url = f"https://api.crossref.org/works/{doi}"
     calls = []
@@ -340,8 +345,21 @@ def test_pdf_recognition_looks_up_book_and_retains_isbn(monkeypatch, has_doi, bo
                 "title": "Example Book", "authors": [{"name": "Ada Smith"}],
                 "publishers": [{"name": "Example Press"}], "publish_date": "2025",
             }})
+        if url == book_url:
+            return "{}"
+        if url == bne_url:
+            return (
+                '<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/">'
+                '<numberOfRecords>0</numberOfRecords></searchRetrieveResponse>'
+            )
         return None
 
+    def google_get(url):
+        calls.append(url)
+        assert url == google_url
+        return '{"totalItems":0}'
+
+    monkeypatch.setattr(lookup_routes, "_google_books_get", google_get)
     monkeypatch.setattr(vault_routes, "_http_get", http_get)
     monkeypatch.setattr(vault_routes, "_existing_citation_keys", set)
     monkeypatch.setattr(vault_routes, "_normalize_suggested_item_type", lambda metadata: metadata)
@@ -349,10 +367,13 @@ def test_pdf_recognition_looks_up_book_and_retains_isbn(monkeypatch, has_doi, bo
     if has_doi:
         text = f"DOI: {doi} {text}"
     pdf = UploadFile(io.BytesIO(_make_pdf(text=text)), filename="Example_scan.pdf")
-    result = asyncio.run(recognize_pdf(pdf))
+    result = asyncio.run(lookup_routes.recognize_pdf(pdf))
 
     assert result["identifiers"] == {"isbn": isbn, **({"doi": doi} if has_doi else {})}
-    assert calls == ([doi_url, book_url] if has_doi else [book_url])
+    expected_calls = [doi_url, book_url] if has_doi else [book_url]
+    if not book_found:
+        expected_calls.extend((bne_url, google_url))
+    assert calls == expected_calls
     assert result["error"] is None
     suggested = result["suggested"]
     assert suggested["ISBN"] == isbn

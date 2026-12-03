@@ -35,7 +35,7 @@ function tableModel(): TableModel {
 
 function Table({ value, type = 'image' }: { value: unknown; type?: string }) {
     const input: Parameters<typeof useTableMedia>[0] = {
-        t, schema: {}, allNotes: [], idToTitle: {}, activeView: undefined,
+        schema: {}, allNotes: [], idToTitle: {}, activeView: undefined,
         resolveNoteTableId: () => '', setMediaPickerCell: () => {},
     };
     const media = useTableMedia(input);

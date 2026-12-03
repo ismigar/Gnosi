@@ -1,4 +1,4 @@
-import { agent, budget, configuration, createSettingsApiFixture, model, type SettingsApiFixture } from './__fixtures__/settingsController';
+import { agent, budget, captureSettingsController, configuration, createSettingsApiFixture, model, preloadSettingsPanels, settingsDialog, snapshot, type SettingsApiFixture } from './__fixtures__/settingsController';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,7 +11,6 @@ import { BUILTIN_PLUGINS } from '../../../shared/plugins/registry';
 import { dispatchWindowEvent } from '../../../shared/platform/browser-events';
 import { subscribeAppEvent } from '../../../shared/platform/app-events';
 import { Harness } from './__fixtures__/settingsControllerHarness';
-import { preloadSettingsPanels, resetSettingsHarness, settingsDialog, snapshot } from './__fixtures__/settingsControllerHarnessState';
 
 const translations = vi.hoisted(() => ({ t: (key: string) => key, i18n: { language: 'en', changeLanguage: vi.fn() } }));
 const automationActions = vi.hoisted(() => ({ save: vi.fn(), remove: vi.fn(), run: vi.fn(), enablePlugin: vi.fn() }));
@@ -68,7 +67,7 @@ afterEach(() => {
   act(() => { root.unmount(); });
   queryClient.clear();
   container.remove();
-  resetSettingsHarness();
+  captureSettingsController(undefined);
   vi.clearAllTimers();
   vi.useRealTimers();
   resetApiTestStorage();
