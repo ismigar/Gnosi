@@ -415,6 +415,10 @@
     height: var(--control-height-touch);
   }
 
+  .app-sidebar__tooltip {
+    display: none;
+  }
+
   .app-header {
     min-height: 60px;
     padding-inline-start: 64px;

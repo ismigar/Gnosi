@@ -23,8 +23,7 @@
   gap: 6px;
 }
 
-.row-action-tooltip kbd,
-.gnosi-tooltip kbd {
+.row-action-tooltip kbd {
   background: var(--tooltip-kbd-bg);
   border: 1px solid var(--tooltip-border);
   border-radius: 4px;
@@ -61,10 +60,4 @@ button:hover > .row-action-tooltip {
 
 .gnosi-tooltip:not([style]) {
   visibility: hidden;
-}
-
-.gnosi-tooltip kbd {
-  display: inline-block;
-  margin-inline-start: 0.35rem;
-  white-space: nowrap;
 }

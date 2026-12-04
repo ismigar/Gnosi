@@ -87,3 +87,42 @@
   background-color: var(--sidebar-item-hover);
   box-shadow: 0 0 0 2px var(--gnosi-primary);
 }
+
+.app-sidebar__tooltip {
+  position: absolute;
+  inset-inline-start: 66px;
+  top: 50%;
+  transform: translateY(-50%) translateX(-10px);
+  background-color: var(--tooltip-bg);
+  color: var(--tooltip-text);
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.2s ease;
+  box-shadow: var(--tooltip-shadow);
+  border: 1px solid var(--tooltip-border);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.app-sidebar__item:hover .app-sidebar__tooltip {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
+}
+
+.app-sidebar__tooltip-kbd {
+  background: var(--tooltip-kbd-bg);
+  border: 1px solid var(--tooltip-border);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 0.68rem;
+  font-family: inherit;
+  color: var(--tooltip-muted);
+  letter-spacing: 0.02em;
+}
