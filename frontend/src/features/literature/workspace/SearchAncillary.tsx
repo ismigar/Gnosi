@@ -118,7 +118,7 @@ export function SearchAncillary({
             </div>
             <div>
               <button
-                className="btn-gnosi-secondary"
+                className="btn-gnosi btn-gnosi-secondary"
                 onClick={() => { setters.setPreview(manualWork); }}
                 type="button"
               >

@@ -103,8 +103,13 @@
 
 .literature-result__actions {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 7px;
+}
+
+.literature-result__actions button {
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .literature-empty {

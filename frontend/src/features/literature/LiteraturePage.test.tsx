@@ -532,4 +532,14 @@ describe('LiteraturePage', () => {
         expect(page.textContent).toContain('literature.search.refresh_error');
         expect(stream.closed).toBe(true);
     });
+
+    it('renders the result view action with inline btn-gnosi secondary button classes', async () => {
+        await renderPage();
+        const page = requiredContainer();
+        await typeInto(requiredInput(page, 'input[aria-label="literature.search.query"]'), 'open science');
+        await submit(requiredForm(page));
+        const viewButton = buttonContaining(page, 'literature.result.view');
+        expect(viewButton.classList.contains('btn-gnosi')).toBe(true);
+        expect(viewButton.classList.contains('btn-gnosi-secondary')).toBe(true);
+    });
 });

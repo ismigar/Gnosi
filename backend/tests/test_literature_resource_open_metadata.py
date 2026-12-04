@@ -85,3 +85,47 @@ def test_existing_resource_lookup_preserves_metadata_identity(
     existing = literature._existing_resources("table")
     assert existing["doi:10.1000/synthetic"]["metadata"] is metadata
     assert metadata[7] is opaque
+
+
+def test_existing_resources_caches_unchanged_files_and_invalidates_on_change(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from backend.api import vault_routes
+    from backend.services.workspace_service import WorkspaceContext
+
+    source = tmp_path / "cached.md"
+    source.write_text("v1", encoding="utf-8")
+    calls = 0
+
+    def parse(raw: str, path: Path) -> tuple[RegistryData, str]:
+        nonlocal calls
+        calls += 1
+        doi = "10.1000/v1" if raw == "v1" else "10.1000/v2"
+        return {"id": f"res-{calls}", "title": raw, "DOI": doi}, ""
+
+    monkeypatch.setattr(vault_routes, "_resolve_table_folder_from_metadata", lambda _md: tmp_path)
+    monkeypatch.setattr(vault_routes, "parse_frontmatter", parse)
+
+    first = literature._existing_resources("table")
+    second = literature._existing_resources("table")
+    assert calls == 1
+    assert "doi:10.1000/v1" in first and "doi:10.1000/v1" in second
+
+    source.write_text("v2-updated", encoding="utf-8")
+    third = literature._existing_resources("table")
+    assert calls == 2
+    assert "doi:10.1000/v2" in third
+    assert "doi:10.1000/v1" not in third
+
+    source.unlink()
+    fourth = literature._existing_resources("table")
+    assert fourth == {}
+
+    # Empty work lists short-circuit without touching the Resources table.
+    monkeypatch.setattr(
+        vault_routes,
+        "get_reference_table_id",
+        lambda: (_ for _ in ()).throw(AssertionError("should not be called for empty works")),
+    )
+    context = WorkspaceContext("workspace", "tester", "editor", tmp_path, ["read"])
+    assert literature.mark_resource_membership([], context) == []

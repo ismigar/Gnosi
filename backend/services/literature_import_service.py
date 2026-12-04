@@ -29,6 +29,11 @@ from backend.services.workspace_service import WorkspaceContext
 
 
 _IMPORT_LOCK = threading.RLock()
+_RESOURCE_CACHE_LOCK = threading.RLock()
+# Maps (folder_path, id(parse_frontmatter)) -> {file_path: (mtime_ns, size, ctime_ns, key, entry)}
+_RESOURCE_FILE_CACHE: dict[
+    tuple[str, int], dict[str, tuple[int, int, int, str, dict[str, Any] | None]]
+] = {}
 
 
 def _object(value: object) -> dict[str, Any]:
@@ -197,7 +202,25 @@ def _existing_resources(table_id: str) -> dict[str, dict[str, Any]]:
     existing: dict[str, dict[str, Any]] = {}
     if not folder or not folder.exists():
         return existing
+    cache_bucket_key = (str(folder), id(parse_frontmatter))
+    with _RESOURCE_CACHE_LOCK:
+        previous_bucket = dict(_RESOURCE_FILE_CACHE.get(cache_bucket_key) or {})
+
+    next_bucket: dict[str, tuple[int, int, int, str, dict[str, Any] | None]] = {}
     for path in folder.glob("*.md"):
+        path_key = str(path)
+        try:
+            info = path.stat()
+        except OSError:
+            continue
+        stamp = (info.st_mtime_ns, info.st_size, info.st_ctime_ns)
+        cached = previous_bucket.get(path_key)
+        if cached is not None and cached[:3] == stamp:
+            next_bucket[path_key] = cached
+            key, entry = cached[3], cached[4]
+            if key and entry is not None:
+                existing[key] = entry
+            continue
         try:
             metadata, _ = parse_frontmatter(read_vault_text(path, encoding="utf-8"), path)
         except MetadataUnavailable:
@@ -205,8 +228,21 @@ def _existing_resources(table_id: str) -> dict[str, dict[str, Any]]:
         except Exception:  # noqa: BLE001
             continue
         key = str(metadata.get("Literature Work Key") or _resource_key(metadata))
-        if key:
-            existing[key] = {"id": metadata.get("id"), "title": metadata.get("title") or metadata.get("Title"), "metadata": metadata}
+        entry = (
+            {
+                "id": metadata.get("id"),
+                "title": metadata.get("title") or metadata.get("Title"),
+                "metadata": metadata,
+            }
+            if key
+            else None
+        )
+        next_bucket[path_key] = (*stamp, key, entry)
+        if key and entry is not None:
+            existing[key] = entry
+
+    with _RESOURCE_CACHE_LOCK:
+        _RESOURCE_FILE_CACHE[cache_bucket_key] = next_bucket
     return existing
 
 
@@ -276,6 +312,9 @@ async def import_works(
 
 def mark_resource_membership(works: Iterable[dict[str, Any]], context: WorkspaceContext) -> list[dict[str, Any]]:
     """Annotate search results using the same deterministic Resources keys."""
+    items = list(works)
+    if not items:
+        return []
     from backend.api.vault_routes import get_reference_table_id
 
     primary = get_primary_vault_path() or Path(context.vault_path)
@@ -284,7 +323,7 @@ def mark_resource_membership(works: Iterable[dict[str, Any]], context: Workspace
         table_id = str(get_reference_table_id() or "")
         existing = _existing_resources(table_id) if table_id else {}
         result = []
-        for work in works:
+        for work in items:
             copy = dict(work)
             match = existing.get(deterministic_key(copy))
             copy["in_resources"] = bool(match)

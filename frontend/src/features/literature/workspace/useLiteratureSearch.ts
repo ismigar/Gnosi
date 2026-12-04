@@ -93,6 +93,8 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
   const eventCursorRef = useRef(0);
   const resultOffsetRef = useRef(0);
   const refreshFailuresRef = useRef(0);
+  const refreshInFlightRef = useRef<string | null>(null);
+  const refreshQueuedRef = useRef(false);
 
   const loadConfiguration = useCallback(async () => {
     try {
@@ -128,6 +130,7 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
   }, [loadConfiguration, loadSearchHistory]);
 
   const stopProgress = useCallback(() => {
+    refreshQueuedRef.current = false;
     if (pollRef.current) {
       clearInterval(pollRef.current);
       pollRef.current = null;
@@ -169,10 +172,41 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
     }
   }, [loadSearchHistory, stopProgress, t]);
 
+  const scheduleLiveRefresh = useCallback((searchId: string) => {
+    if (refreshInFlightRef.current === searchId) {
+      refreshQueuedRef.current = true;
+      return;
+    }
+    refreshInFlightRef.current = searchId;
+    const consumeQueued = (): boolean => {
+      const queued = refreshQueuedRef.current;
+      refreshQueuedRef.current = false;
+      return queued;
+    };
+    void (async () => {
+      try {
+        do {
+          refreshQueuedRef.current = false;
+          const loaded = await refreshSearch(searchId);
+          const isActive = Boolean(eventSourceRef.current || pollRef.current);
+          const isTerminal = loaded ? TERMINAL_SEARCH_STATES.has(loaded.state) : false;
+          if (!isActive || isTerminal) {
+            refreshQueuedRef.current = false;
+            break;
+          }
+        } while (consumeQueued());
+      } finally {
+        if (refreshInFlightRef.current === searchId) {
+          refreshInFlightRef.current = null;
+        }
+      }
+    })();
+  }, [refreshSearch]);
+
   const startPolling = useCallback((searchId: string) => {
     if (pollRef.current) clearInterval(pollRef.current);
-    pollRef.current = setInterval(() => void refreshSearch(searchId), 1_500);
-  }, [refreshSearch]);
+    pollRef.current = setInterval(() => { scheduleLiveRefresh(searchId); }, 1_500);
+  }, [scheduleLiveRefresh]);
 
   const followSearch = useCallback((searchId: string) => {
     stopProgress();
@@ -187,7 +221,7 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
     SEARCH_EVENTS.forEach((eventName) => { stream.addEventListener(eventName, (event) => {
       const sequence = event instanceof MessageEvent ? Number(event.lastEventId || 0) : 0;
       if (sequence > eventCursorRef.current) eventCursorRef.current = sequence;
-      void refreshSearch(searchId);
+      scheduleLiveRefresh(searchId);
     }); });
     stream.onerror = () => {
       if (eventSourceRef.current === stream) {
@@ -196,7 +230,7 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
         startPolling(searchId);
       }
     };
-  }, [refreshSearch, startPolling, stopProgress]);
+  }, [scheduleLiveRefresh, startPolling, stopProgress]);
 
   const openSearch = useCallback(async (searchId: string, offset = 0) => {
     stopProgress();

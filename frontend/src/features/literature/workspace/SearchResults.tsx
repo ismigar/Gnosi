@@ -233,7 +233,7 @@ export function ResultCard({
         </div>
       </div>
       <div className="literature-result__actions">
-        <button className="btn-gnosi-secondary" onClick={onPreview} type="button">
+        <button className="btn-gnosi btn-gnosi-secondary" onClick={onPreview} type="button">
           <Eye size={14} /> {t('literature.result.view')}
         </button>
         <button
