@@ -75,7 +75,8 @@ def with_visual_pages(runtime: Any, reader: ContextualReader, origin_id: str, pa
     count_fn = getattr(runtime, "count_structured_tokens", None) or getattr(runtime, "count_tokens", None)
     input_budget = getattr(runtime, "input_budget", None)
     if callable(count_fn) and isinstance(input_budget, int):
-        if int(count_fn(wire)) + 4 * ((len(png) + 2) // 3) + 256 > input_budget:
+        image_tokens = 2048 * max(1, len(manifest.get("pages", [])))
+        if int(count_fn(wire)) + image_tokens + 256 > input_budget:
             return runtime, payload
     return replace(runtime, correction_crop=png), updated
 

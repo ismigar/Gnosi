@@ -163,3 +163,20 @@ def test_issue_requests_visual_check_matches_layout_and_figure_terms() -> None:
     assert issue_requests_visual_check("Para confirmarlo hace falta la página 50 maquetada en dos columnas.")
     assert issue_requests_visual_check("El gráfico y la tabla comparativa no quedan claros en el texto.")
     assert not issue_requests_visual_check("The author defers this explanation to week four.")
+
+
+def test_messages_budget_does_not_tokenize_base64_image_payload() -> None:
+    import base64
+    from langchain_core.messages import HumanMessage
+    from backend.services.agent_context_budget import messages_budget
+
+    fake_png = b"\x89PNG\r\n\x1a\n" + b"0" * 400_000
+    msg = HumanMessage(
+        content=[
+            {"type": "text", "text": "Inspect this PDF table."},
+            {"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(fake_png).decode("ascii")}},
+        ]
+    )
+    budget = messages_budget([msg], "gpt-6.2-sol", window=128_000)
+    assert budget["fits"] is True
+    assert budget["input_tokens"] < 5_000
