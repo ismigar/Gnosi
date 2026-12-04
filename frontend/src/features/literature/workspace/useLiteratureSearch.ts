@@ -92,6 +92,7 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
   const eventSourceRef = useRef<EventSource | null>(null);
   const eventCursorRef = useRef(0);
   const resultOffsetRef = useRef(0);
+  const refreshFailuresRef = useRef(0);
 
   const loadConfiguration = useCallback(async () => {
     try {
@@ -142,21 +143,31 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
   const refreshSearch = useCallback(async (
     searchId: string,
     offset = resultOffsetRef.current,
+    options: { reportError?: boolean } = {},
   ): Promise<LiteratureSearchView | null> => {
     try {
       const nextSearch = asSearch(
         await fetchLiteratureSearch(searchId, offset, SEARCH_PAGE_SIZE),
       );
+      refreshFailuresRef.current = 0;
+      setError('');
       setSearchResult(nextSearch);
       if (TERMINAL_SEARCH_STATES.has(nextSearch.state)) {
         stopProgress();
         void loadSearchHistory();
       }
       return nextSearch;
-    } catch {
+    } catch (requestError) {
+      refreshFailuresRef.current += 1;
+      if (options.reportError || refreshFailuresRef.current >= 2) {
+        setError(apiErrorDetail(requestError, t('literature.search.refresh_error')));
+      }
+      if (refreshFailuresRef.current >= 3) {
+        stopProgress();
+      }
       return null;
     }
-  }, [loadSearchHistory, stopProgress]);
+  }, [loadSearchHistory, stopProgress, t]);
 
   const startPolling = useCallback((searchId: string) => {
     if (pollRef.current) clearInterval(pollRef.current);
@@ -189,13 +200,15 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
 
   const openSearch = useCallback(async (searchId: string, offset = 0) => {
     stopProgress();
+    refreshFailuresRef.current = 0;
+    setError('');
     resultOffsetRef.current = offset;
     setResultOffset(offset);
     setSelectedIds(new Set());
     setSelectedWorkMap(new Map());
     setRerankAudit(null);
     eventCursorRef.current = 0;
-    const loaded = await refreshSearch(searchId, offset);
+    const loaded = await refreshSearch(searchId, offset, { reportError: true });
     if (!loaded) return;
     setQuery(loaded.query ?? '');
     setFilters(filtersFromSearch(loaded.filters));
@@ -215,6 +228,7 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
     setAiProposal(null);
     setRerankAudit(null);
     stopProgress();
+    refreshFailuresRef.current = 0;
     resultOffsetRef.current = 0;
     setResultOffset(0);
     eventCursorRef.current = 0;
@@ -228,7 +242,7 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
         source_queries: sourceQueries,
       }));
       setSearchResult(created);
-      const refreshed = await refreshSearch(created.id, 0);
+      const refreshed = await refreshSearch(created.id, 0, { reportError: true });
       if (refreshed && !TERMINAL_SEARCH_STATES.has(refreshed.state)) {
         followSearch(created.id);
       }
@@ -262,7 +276,7 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
     const bounded = Math.max(0, nextOffset);
     resultOffsetRef.current = bounded;
     setResultOffset(bounded);
-    await refreshSearch(searchResult.id, bounded);
+    await refreshSearch(searchResult.id, bounded, { reportError: true });
   };
 
   const rememberAi = (result: LiteratureAiResultView): void => {

@@ -485,4 +485,51 @@ describe('LiteraturePage', () => {
         expect(call[0]).toEqual({ tab: 'plugins', pluginId: 'resources' });
         unsubscribe();
     });
+
+    it('surfaces search refresh errors and stops streaming after repeated failures', async () => {
+        const streams: FakeEventStream[] = [];
+        streamMocks.openEventStream.mockImplementation((url) => {
+            const stream = new FakeEventStream(url);
+            streams.push(stream);
+            return stream as unknown as EventSource;
+        });
+        await renderPage();
+        mockedCreateLiteratureSearch.mockResolvedValue({
+            counts: { unique_works: 0 },
+            id: 'search-broken',
+            query: 'historia',
+            result_count: 0,
+            results: [],
+            source_ids: ['crossref'],
+            source_status: { crossref: { count: 0, state: 'queued' } },
+            state: 'queued',
+        });
+        mockedFetchLiteratureSearch
+            .mockResolvedValueOnce({
+                counts: { unique_works: 0 },
+                id: 'search-broken',
+                query: 'historia',
+                result_count: 0,
+                results: [],
+                source_ids: ['crossref'],
+                source_status: { crossref: { count: 0, state: 'running' } },
+                state: 'running',
+            })
+            .mockRejectedValue(new Error('Validation error'));
+
+        const page = requiredContainer();
+        await typeInto(requiredInput(page, 'input[aria-label="literature.search.query"]'), 'historia');
+        await submit(requiredForm(page));
+        const stream = requiredItem(streams, 0, 'Event stream');
+
+        for (const seq of ['1', '2', '3']) {
+            await act(async () => {
+                stream.emit('source.completed', new MessageEvent('source.completed', { lastEventId: seq }));
+                await Promise.resolve();
+            });
+        }
+
+        expect(page.textContent).toContain('literature.search.refresh_error');
+        expect(stream.closed).toBe(true);
+    });
 });

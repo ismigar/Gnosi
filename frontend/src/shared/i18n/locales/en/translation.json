@@ -7885,6 +7885,7 @@
       "audit_ai_operations": "Audited AI operations",
       "load_error": "Could not load search settings.",
       "start_error": "Could not start the search.",
+      "refresh_error": "Could not load the search results.",
       "state": {
         "queued": "Queued",
         "running": "Searching",
