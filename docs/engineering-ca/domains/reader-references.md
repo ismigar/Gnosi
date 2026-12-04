@@ -289,6 +289,17 @@ només es mantenen intencionadament heterogenis al punt de connexió amb Zotero;
 les claus deterministes d'obra, la injecció de claus de citació, la pertinença
 als quaderns i la reutilització de duplicats mantenen el comportament existent.
 
+Les rutes asíncrones de literatura i l'orquestració de cerques en segon pla
+(`create_search` mitjançant `start_search_async`, `_execute_search`,
+`_execute_source`, `stream_search_events`, `discover_review_citations`,
+`manual_capture` i `run_ai_operation`) deleguen les lectures síncrones de
+metadades del Vault, les consultes de credencials i les escriptures d'estat de
+cerca mitjançant `asyncio.to_thread(...)`, mantenint la planificació de tasques
+al bucle d'esdeveniments ASGI. Això garanteix que els fitxers del Vault al núvol
+(com els muntatges FileProvider de OneDrive) puguin sol·licitar i esperar la
+materialització local en lloc de fallar immediatament amb `MetadataUnavailable`
+sobre el bucle d'esdeveniments.
+
 ## Revisions de literatura
 
 L'estat de revisió sistemàtica es desa en quatre taules del vault gestionades

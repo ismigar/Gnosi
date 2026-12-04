@@ -282,6 +282,17 @@ payloads des créateurs restent volontairement hétérogènes uniquement à la
 frontière Zotero ; les clés déterministes, l'injection des clés de citation,
 l'appartenance aux carnets et la réutilisation des doublons restent inchangées.
 
+Les routes asynchrones de littérature et l'orchestration des recherches en arrière-plan
+(`create_search` via `start_search_async`, `_execute_search`, `_execute_source`,
+`stream_search_events`, `discover_review_citations`, `manual_capture` et
+`run_ai_operation`) délèguent les lectures synchrones de métadonnées du Vault, les
+recherches d'identifiants et les écritures d'état de recherche via
+`asyncio.to_thread(...)`, tout en conservant l'ordonnancement des tâches sur la
+boucle d'événements ASGI. Cela permet aux fichiers du Vault stockés dans le cloud
+(comme les montages FileProvider OneDrive) de demander et d'attendre leur
+matérialisation locale au lieu d'échouer immédiatement avec `MetadataUnavailable`
+sur la boucle d'événements.
+
 ## Revues de littérature
 
 L'état des revues systématiques réside dans quatre tables du vault gérées de

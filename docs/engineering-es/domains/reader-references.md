@@ -266,6 +266,17 @@ punto de integración con Zotero; las claves deterministas de trabajos, la inyec
 de claves de cita, la pertenencia a cuadernos y la reutilización de duplicados
 conservan su comportamiento.
 
+Las rutas asíncronas de literatura y la orquestación de búsquedas en segundo plano
+(`create_search` mediante `start_search_async`, `_execute_search`,
+`_execute_source`, `stream_search_events`, `discover_review_citations`,
+`manual_capture` y `run_ai_operation`) delegan las lecturas síncronas de metadatos
+del Vault, las consultas de credenciales y las escrituras de estado de búsqueda
+mediante `asyncio.to_thread(...)`, manteniendo la planificación de tareas en el
+bucle de eventos ASGI. Esto garantiza que los archivos del Vault en la nube (como
+los montajes FileProvider de OneDrive) puedan solicitar y esperar su
+materialización local en lugar de fallar inmediatamente con `MetadataUnavailable`
+en el bucle de eventos.
+
 ## Revisiones bibliográficas
 
 El estado de las revisiones sistemáticas se almacena en cuatro tablas del vault gestionadas de forma idempotente: `Literature Reviews`, `Literature Activities`, `Literature Candidates` y `Literature Decisions`, esta última solo admite adiciones. Las estrategias de búsqueda, las consultas exactas a proveedores, los errores parciales, las operaciones de IA, las decisiones de cribado y las exportaciones siguen siendo auditables y se sincronizan con el vault principal.
