@@ -16,7 +16,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | `application root` | 2 | 68 |
 | `config` | 14 | 1454 |
 | `data` | 2 | 221 |
-| `domains` | 670 | 132130 |
+| `domains` | 670 | 132205 |
 | `mcp` | 3 | 429 |
 | `migrations` | 41 | 2464 |
 | `models` | 14 | 1325 |
@@ -24,11 +24,11 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | `scheduler` | 9 | 1522 |
 | `scripts` | 2 | 69 |
 | `security` | 6 | 948 |
-| `services` | 301 | 60533 |
+| `services` | 301 | 60535 |
 | `sync` | 1 | 1 |
 | `utils` | 8 | 1318 |
 
-Total: **1192 modules** and **229046 source lines**.
+Total: **1192 modules** and **229123 source lines**.
 
 ## agent
 
@@ -364,7 +364,7 @@ Total: **1192 modules** and **229046 source lines**.
 | [`backend/domains/identity/schemas.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/identity/schemas.py) | 32 | 3 | 0 | 0 | 3 | Public request and response contracts for the local identity profile. |
 | [`backend/domains/integrations/__init__.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/integrations/__init__.py) | 2 | 0 | 0 | 0 | 0 | Provider-neutral integration domain contracts. |
 | [`backend/domains/integrations/contracts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/integrations/contracts.py) | 71 | 9 | 0 | 0 | 3 | Public contracts for masked, provider-neutral integration settings. |
-| [`backend/domains/literature/__init__.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/__init__.py) | 49 | 0 | 0 | 0 | 0 | Canonical academic literature domain. |
+| [`backend/domains/literature/__init__.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/__init__.py) | 51 | 0 | 0 | 0 | 0 | Canonical academic literature domain. |
 | [`backend/domains/literature/citation_map.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/citation_map.py) | 126 | 0 | 3 | 1 | 0 | Summarize a bounded set of observed citation relations. |
 | [`backend/domains/literature/connectors/__init__.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/connectors/__init__.py) | 1 | 0 | 0 | 0 | 0 | Typed academic connector adapters and orchestration. |
 | [`backend/domains/literature/connectors/commercial.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/connectors/commercial.py) | 322 | 0 | 4 | 4 | 0 | Credentialed commercial academic provider adapters. |
@@ -386,7 +386,7 @@ Total: **1192 modules** and **229046 source lines**.
 | [`backend/domains/literature/review_evidence.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/review_evidence.py) | 125 | 0 | 4 | 3 | 0 | Manage immutable source references and custom evidence fields in reviews. |
 | [`backend/domains/literature/review_logic.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/review_logic.py) | 311 | 0 | 10 | 0 | 4 | Pure systematic-review workflow, PRISMA, and export logic. |
 | [`backend/domains/literature/schemas.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/schemas.py) | 744 | 76 | 0 | 0 | 2 | Typed HTTP response contracts for literature workflows. |
-| [`backend/domains/literature/search.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/search.py) | 723 | 0 | 18 | 3 | 4 | Federated and indexed academic search orchestration. |
+| [`backend/domains/literature/search.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/search.py) | 796 | 0 | 25 | 4 | 4 | Federated and indexed academic search orchestration. |
 | [`backend/domains/literature/state.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/state.py) | 33 | 0 | 0 | 0 | 0 | Shared mutable state for federated literature workflows. |
 | [`backend/domains/literature/storage.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/storage.py) | 71 | 0 | 8 | 0 | 0 | Vault-native files and local SQLite storage for literature workflows. |
 | [`backend/domains/literature/study_metadata.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/study_metadata.py) | 119 | 0 | 9 | 0 | 2 | Provider-reported scholarly metadata and matching for literature searches. |
@@ -1145,7 +1145,7 @@ Total: **1192 modules** and **229046 source lines**.
 | [`backend/services/literature_import_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/literature_import_service.py) | 295 | 0 | 8 | 1 | 6 | Atomic AcademicWork import into the designated Resources table. |
 | [`backend/services/literature_models.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/literature_models.py) | 536 | 0 | 23 | 0 | 10 | Canonical academic-work normalization and deterministic deduplication. |
 | [`backend/services/literature_review_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/literature_review_service.py) | 799 | 0 | 24 | 10 | 3 | Vault-native systematic-review records, blind decisions, and exports. |
-| [`backend/services/literature_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/literature_service.py) | 144 | 0 | 0 | 0 | 0 | Compatibility facade for the canonical literature domain. |
+| [`backend/services/literature_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/literature_service.py) | 146 | 0 | 0 | 0 | 0 | Compatibility facade for the canonical literature domain. |
 | [`backend/services/llm_wiki.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki.py) | 791 | 0 | 26 | 0 | 11 | Incremental Zettelkasten ingestion for Gnosi's built-in LLM Wiki. |
 | [`backend/services/llm_wiki_actions.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_actions.py) | 321 | 2 | 7 | 1 | 8 | Application actions shared by LLM Wiki HTTP routes and agent tools. |
 | [`backend/services/llm_wiki_agent.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_agent.py) | 219 | 1 | 8 | 0 | 9 | Lifecycle and protection rules for the built-in LLM Wiki agent profile. |
