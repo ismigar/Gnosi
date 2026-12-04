@@ -275,6 +275,15 @@ boundary before conversion. Creator payloads remain intentionally heterogeneous
 only at the Zotero seam; deterministic work keys, citation-key injection,
 notebook membership and duplicate reuse keep their existing behavior.
 
+Async literature routes and background search orchestration (`create_search` via
+`start_search_async`, `_execute_search`, `_execute_source`, `stream_search_events`,
+`discover_review_citations`, `manual_capture`, and `run_ai_operation`) offload
+synchronous Vault metadata reads, credential lookups, and search-state writes via
+`asyncio.to_thread(...)` while keeping task scheduling on the ASGI event loop. This
+ensures cloud-backed Vault files (such as OneDrive FileProvider mounts) can request
+and await local materialization instead of failing immediately with `MetadataUnavailable`
+on the event loop.
+
 ## Literature reviews
 
 Systematic review state is stored in four idempotently managed Vault tables:

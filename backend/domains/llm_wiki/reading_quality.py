@@ -104,6 +104,7 @@ def validate_reviewed_prose(notes: list[dict[str, object]], evidence: list[dict[
 
 
 def adjacent_originals(chunks: list[dict[str, object]], *, key: Callable[[dict[str, object]], str] | None = None,
+                       radius: int = 1,
                        ) -> dict[str, list[dict[str, object]]]:
     """Full neighbouring passages remain available across PDF page boundaries."""
     origins: dict[str, list[dict[str, object]]] = {}
@@ -115,5 +116,7 @@ def adjacent_originals(chunks: list[dict[str, object]], *, key: Callable[[dict[s
     for segments in origins.values():
         for index, segment in enumerate(segments):
             identifier = key(segment) if key else str(segment["id"])
-            result.setdefault(identifier, []).extend(segments[max(0, index - 1):index] + segments[index + 1:index + 2])
+            result.setdefault(identifier, []).extend(
+                segments[j] for distance in range(1, radius + 1) for j in (index - distance, index + distance)
+                if 0 <= j < len(segments))
     return result

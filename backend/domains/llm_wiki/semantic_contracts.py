@@ -90,15 +90,36 @@ def bind_note_sources(value: dict[str, object], primary: dict[str, object], evid
                       dimensions: list[dict[str, object]], *, verified_segment_ids: list[str] | None = None,
                       ) -> tuple[dict[str, object], list[dict[str, object]]]:
     """Never fix or guess a quote. Prefer its known primary; reject ambiguous support."""
-    citations = []
-    sources = []
+    citations, sources = bind_quotations(value, primary, evidence, verified_segment_ids=verified_segment_ids)
+    properties = record(value.get("properties"))
+    note = {"title": value.get("title"), "body_md": value.get("body_md"),
+            "source_segment_id": primary["id"], "citations": citations,
+            "dimensions": {str(spec["field_id"]): properties.get(f"property_{i + 1}") for i, spec in enumerate(dimensions)}}
+    if "classification_reason" in value:
+        note["classification_reason"] = value["classification_reason"]
+    plan: dict[str, object] = {"notes": [note], "coverage": [{"segment_id": primary["id"], "reason": "interpreted"}]}
+    validate_notes(plan, [primary], evidence)
+    validate_note_dimensions(plan, dimensions)
+    return note, sources
+
+
+def bind_quotations(value: dict[str, object], primary: dict[str, object], evidence: list[dict[str, object]], *,
+                    verified_segment_ids: list[str] | None = None, allow_unbound: bool = False,
+                    ) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
+    """Bind exact quotations, optionally recovering those still valid in a rejected draft."""
+    citations: list[dict[str, object]] = []
+    sources: list[dict[str, object]] = []
     quotes = value.get("quotes", [])
     keys = value.get("quote_source_keys")
     if keys is not None and (not isinstance(keys, list) or not isinstance(quotes, list) or len(keys) != len(quotes)):
+        if allow_unbound:
+            return citations, sources
         raise ValueError("Each selected quote must retain its supplied source")
     if verified_segment_ids is not None and (not isinstance(keys, list) or len(verified_segment_ids) != len(keys)):
         raise ValueError("Verified citations must retain the segment and source fingerprint for every quotation")
     for index, quote in enumerate(quotes if isinstance(quotes, list) else []):
+        if allow_unbound and (not isinstance(quote, str) or not quote.strip()):
+            continue
         if isinstance(keys, list):
             matches = [s for s in [primary, *evidence] if isinstance(quote, str) and quote in str(s["text"])
                        and (source_key(source_view(s)) == keys[index] or segment_source_key(s) == keys[index])]
@@ -110,19 +131,12 @@ def bind_note_sources(value: dict[str, object], primary: dict[str, object], evid
             matches = [s for s in matches if str(s["id"]) == verified_segment_ids[index]]
         identifiers = {str(s["id"]) for s in matches}
         if len(identifiers) != 1:
+            if allow_unbound:
+                continue
             raise ValueError("Quote must occur verbatim in the supplied original and identify one source passage")
         citations.append({"segment_id": next(iter(identifiers)), "quote": quote})
         sources.append(matches[0])
-    properties = record(value.get("properties"))
-    note = {"title": value.get("title"), "body_md": value.get("body_md"),
-            "source_segment_id": primary["id"], "citations": citations,
-            "dimensions": {str(spec["field_id"]): properties.get(f"property_{i + 1}") for i, spec in enumerate(dimensions)}}
-    if "classification_reason" in value:
-        note["classification_reason"] = value["classification_reason"]
-    plan: dict[str, object] = {"notes": [note], "coverage": [{"segment_id": primary["id"], "reason": "interpreted"}]}
-    validate_notes(plan, [primary], evidence)
-    validate_note_dimensions(plan, dimensions)
-    return note, sources
+    return citations, sources
 
 
 def bind_passage(passage: dict[str, object], primary: dict[str, object], evidence: list[dict[str, object]],

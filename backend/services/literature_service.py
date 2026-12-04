@@ -37,6 +37,7 @@ from backend.domains.literature.search import (
     search_events,
     search_oai_index,
     start_search,
+    start_search_async,
 )
 from backend.domains.literature.state import (
     _CONFIG_LOCK,
@@ -139,6 +140,7 @@ __all__ = [
     "search_events",
     "search_oai_index",
     "start_search",
+    "start_search_async",
     "sync_status",
     "test_repository",
 ]

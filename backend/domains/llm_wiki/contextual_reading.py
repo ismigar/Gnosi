@@ -7,7 +7,7 @@ import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from functools import cached_property
+from functools import cached_property, partial
 from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from backend.domains.llm_wiki.ingestion import IngestionDependencies, ReviewRuntime
     from backend.domains.llm_wiki.pdf_page_context import PageContext, PageEdge
 
-from backend.domains.llm_wiki.chunking import encoded, split_segment, records
+from backend.domains.llm_wiki.chunking import encoded, record, split_segment, records
 from backend.domains.llm_wiki.reading_contracts import validate_notes
 from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue, ReadingInputTooLarge
 from backend.domains.llm_wiki.reading_action_contracts import validate_note_dimensions
@@ -38,7 +38,7 @@ def _reading_answer(raw: str) -> dict[str, object]:
 def _invalid_answer(phase: str, reason: Exception) -> Exception:
     if isinstance(reason, PassageReviewIssue):
         return reason
-    if phase in {"source-repair", "source-audit", "source-audit-batch"}:
+    if phase in {"source-repair", "source-disposition", "source-assessment", "source-audit", "source-audit-batch"}:
         return PassageReviewIssue(str(reason))
     return RuntimeError(f"The reading skill returned an invalid {phase} result: {reason}")
 
@@ -104,12 +104,44 @@ class ContextualReader:
     @cached_property
     def pdf_edges(self) -> dict[str, list[PageEdge]]:
         from backend.domains.llm_wiki.pdf_page_context import page_edges
-        return page_edges(self.chunks)
+        return page_edges(self.chunks, margins=self.pdf_running_margins, body_slices=self.pdf_body_slices)
+
+    @cached_property
+    def legacy_pdf_edges(self) -> dict[str, list[PageEdge]]:
+        from backend.domains.llm_wiki.pdf_page_context import page_edges
+        return page_edges(self.chunks, margins=set())
+
+    @cached_property
+    def pdf_margin_layout(self) -> tuple[set[str], dict[str, dict[str, object]]]:
+        from backend.domains.llm_wiki.pdf_page_context import pdf_margin_layout
+        return pdf_margin_layout(self.chunks, self.origins)
+
+    @property
+    def pdf_body_slices(self) -> dict[str, dict[str, object]]:
+        return self.pdf_margin_layout[1]
+
+    @property
+    def pdf_running_margins(self) -> set[str]:
+        return self.pdf_margin_layout[0]
 
     @cached_property
     def ambiguous_pdf_segments(self) -> set[str]:
         from backend.domains.llm_wiki.pdf_page_context import ambiguous_pdf_segments
-        return ambiguous_pdf_segments(self.chunks)
+        return ambiguous_pdf_segments(self.chunks, self.pdf_body_slices)
+
+    def _pdf_checkpoint_keys(self, key: str, context: PageContext | None) -> tuple[str, str]:
+        if context is None or not self.ambiguous_pdf_segments:
+            return key, key
+        from backend.domains.llm_wiki.pdf_page_context import page_context
+
+        def scoped(binding: tuple[tuple[str, str], ...]) -> str | None:
+            if any(source in self.ambiguous_pdf_segments for pair in binding for source in pair):
+                return key + "-" + fingerprint(binding)[:20]
+            return None
+
+        earlier = page_context(self.legacy_pdf_edges, list(context.original_evidence), list(context.anchors))
+        prior_key = scoped(earlier.bindings)
+        return scoped(context.bindings) or prior_key or key, prior_key or key
 
     def phase(self, phase: str, progress: int | None = None) -> None:
         if self.job_id and self.report_progress:
@@ -127,12 +159,12 @@ class ContextualReader:
                    for job in self.checkpoint_jobs)
 
     def _restore_checkpoint(
-        self, slots: tuple[str, str, str], identity: str, request: dict[str, object],
+        self, slots: tuple[str, ...], identity: str, request: dict[str, object],
         validate: Callable[[dict[str, object]], None], checkpoint_scope: CheckpointScope | None,
         restore_legacy: Callable[[dict[str, object]], dict[str, object]] | None,
         checkpoint_jobs: tuple[str, ...] = (),
     ) -> dict[str, object] | None:
-        key, _, legacy_key = slots
+        key, legacy_key = slots[0], slots[-1]
         # A sibling may settle a reservation while this batch is retrying in
         # the SAME job. Reuse its evidence-request rounds as well as prior jobs.
         for slot in dict.fromkeys(slots):
@@ -174,12 +206,20 @@ class ContextualReader:
         from backend.domains.llm_wiki.pdf_review_excerpts import quote_bindings
         # Accepted answers were already checked against the originals. Enrich
         # fresh reviews after lookup so a new context option never rebills them.
-        if page_context and page_context.pairs:
+        if phase == "source-repair" and request.get("prior_findings"):
+            from backend.domains.llm_wiki.passage_assessment import offer_assessment
+            request = offer_assessment(request, record(request["output_schema"]))
+        if page_context and (page_context.pairs or page_context.additions):
             request = page_context.prompt(request, audit=phase == "source-audit")
             if quote_evidence:
                 quote_evidence = [*quote_evidence, *page_context.additions]
                 bindings = quote_bindings(quote_evidence)
                 request["pdf_quote_sources"] = bindings
+                if phase == "source-repair":
+                    from backend.domains.llm_wiki.semantic_quote_contracts import segment_source_key
+                    body = self.pdf_body_slices.get(segment_source_key(quote_evidence[0]))
+                    if body is not None and body in page_context.additions:
+                        request["pdf_primary_body_position"] = quote_evidence.index(body) + 1
         if phase == "verify" and "instruction" in request:
             request["instruction"] = str(request["instruction"]) + (
                 " Prefix a finding limited to a specific note with its one-based label, such as note_2:. "
@@ -235,11 +275,8 @@ class ContextualReader:
             # choices and a source-specific checkpoint even when both quotes are whole.
             request["pdf_quote_sources"] = bindings
         legacy_key = key
-        if page_context and any(s in self.ambiguous_pdf_segments for pair in page_context.bindings for s in pair):
-            # Parallel operations may have identical visible inputs but different
-            # page continuations. Give those paid answers distinct durable slots.
-            key += "-" + fingerprint(page_context.bindings)[:20]
-        context_key = key
+        context_key, legacy_context_key = self._pdf_checkpoint_keys(key, page_context)
+        key = context_key
         if checkpoint_scope:
             key = legacy_key + "-" + checkpoint_scope.identity[:20]
         prompt = encoded(request)
@@ -250,7 +287,7 @@ class ContextualReader:
                 prompt,
             ]
         )
-        recovered = self._restore_checkpoint((key, context_key, legacy_key), identity, request,
+        recovered = self._restore_checkpoint((key, context_key, legacy_context_key, legacy_key), identity, request,
                                              validate, checkpoint_scope, restore_legacy, checkpoint_jobs)
         if recovered is not None:
             return recovered
@@ -261,30 +298,52 @@ class ContextualReader:
                                        offer_excerpts, pdf_citations)
         display_phase = (
             "reviewing"
-            if phase in {"review", "verify", "source-audit", "source-audit-batch", "source-repair", "source-synthesis"} or key.startswith(("note-map", "all-notes"))
+            if phase in {"review", "verify", "source-audit", "source-audit-batch", "source-repair", "source-disposition", "source-assessment", "source-synthesis"} or key.startswith(("note-map", "all-notes"))
             else "overview"
             if phase in {"overview", "synthesis"}
             else "planning"
         )
         structured_generate = recover_paid or (executor.generate_structured if executor else getattr(self.dependencies, "generate_structured", None))
+        lookup_proposal = None
+        if phase == "source-repair" and request.get("prior_findings"):
+            owners = tuple(dict.fromkeys((*self.checkpoint_jobs, *checkpoint_jobs)))
+            if recover_proposal := getattr(executor, "recover_repair_proposal", None):
+                material = {**request, "prior_review_issue": prior_review_issue[:1000]} if prior_review_issue else request
+                lookup_proposal = partial(recover_proposal, encoded(material), jobs=owners)
+            elif not checkpoint_only and (generate_proposal := getattr(executor, "generate_repair_proposal", None)):
+                structured_generate = partial(generate_proposal, jobs=owners)
         count = executor.count_tokens if executor else self.dependencies.count_tokens
         capacity = executor.input_budget if executor else self.budget
         count_review = getattr(executor, "count_structured_tokens", count)
         request = _with_prior_review_issue(request, prior_review_issue, count_review, capacity)
         return self._generate_answer(key, phase, request, validate, structured_generate, count, count_review, capacity,
-                                     display_phase, identity, page_context, checkpoint_only)
+                                     display_phase, identity, page_context, checkpoint_only, lookup_proposal)
 
     @staticmethod
     def _sized_request(request: dict[str, object], phase: str, count: Callable[[str], int],
                        count_review: Callable[[str], int], capacity: int, page_context: PageContext | None,
                        checkpoint_only: bool) -> str:
         prompt = encoded(request)
-        size = count_review(prompt) if phase in {"source-audit", "source-audit-batch"} else count(prompt)
+        measure = count_review if phase in {"source-repair", "source-assessment", "source-disposition", "source-audit", "source-audit-batch"} else count
+        size = measure(prompt)
         if size > capacity and phase == "source-repair" and (page_context and page_context.additions or request.get("prior_findings")):
-            # Keep both originals and retained notes when the draft would crowd them out.
-            request["rejected_draft"] = {"omitted": "Reconstruct the passage from the supplied originals and return concise notes."}
-            prompt = encoded(request)
-            size = count(prompt)
+            from backend.domains.llm_wiki.passage_repair_notes import compact_proposal_history, shortened_repair_draft
+            shortened = shortened_repair_draft(request)
+            # Try the historical wire first to find its paid answer even after an interrupted phase write.
+            for candidate in (shortened, compact_proposal_history(request), compact_proposal_history(shortened)):
+                alternate = encoded(candidate)
+                alternate_size = measure(alternate)
+                if alternate_size < size:
+                    prompt, size = alternate, alternate_size
+                if size <= capacity:
+                    break
+            if size > capacity and checkpoint_only:
+                return encoded(shortened)
+        if size > capacity and phase == "source-assessment":
+            from backend.domains.llm_wiki.passage_assessment import ASSESSMENT_DECISIONS, COMPACT_DECISIONS
+            instruction = str(request.get("instruction", "")).replace(ASSESSMENT_DECISIONS, COMPACT_DECISIONS, 1)
+            prompt = encoded({**request, "instruction": instruction})
+            size = measure(prompt)
         if size > capacity and not checkpoint_only:
             raise ReadingInputTooLarge("The reading phase exceeds the selected model's input budget")
         return prompt
@@ -294,6 +353,7 @@ class ContextualReader:
         structured_generate: Callable[[str, Callable[[dict[str, object]], None], int], tuple[str, str]] | None,
         count: Callable[[str], int], count_review: Callable[[str], int], capacity: int, display_phase: str,
         identity: str, page_context: PageContext | None, checkpoint_only: bool,
+        lookup_proposal: Callable[[Callable[[dict[str, object]], None], int], tuple[str, str]] | None = None,
     ) -> dict[str, object]:
         def attempt_request() -> None:
             from backend.domains.llm_wiki.reading_concurrency import check_reading_stop
@@ -303,12 +363,23 @@ class ContextualReader:
 
         attempts = 1 if structured_generate else 2
         for attempt in range(attempts):
-            prompt = self._sized_request(request, phase, count, count_review, capacity, page_context, checkpoint_only)
+            prompt = encoded(request) if lookup_proposal else self._sized_request(request, phase, count, count_review, capacity, page_context, checkpoint_only)
+
+            def execute(timeout: int) -> tuple[str, str]:
+                outgoing = prompt
+                if lookup_proposal:
+                    try:
+                        return lookup_proposal(validate, timeout)
+                    except ReadingCheckpointUnavailable:
+                        if checkpoint_only:
+                            raise
+                    outgoing = self._sized_request(request, phase, count, count_review, capacity, page_context, False)
+                if structured_generate:
+                    return structured_generate(outgoing, validate, timeout)
+                return self.dependencies.generate_text(outgoing, user_message=self.title, timeout=timeout)
 
             raw, model = call_with_retry(
-                lambda timeout: structured_generate(prompt, validate, timeout) if structured_generate else self.dependencies.generate_text(
-                    prompt, user_message=self.title, timeout=timeout
-                ),
+                execute,
                 on_wait=lambda: self.phase("retrying"),
                 on_attempt=attempt_request,
                 input_bytes=len(prompt.encode("utf-8")),

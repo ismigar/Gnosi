@@ -61,6 +61,61 @@ def test_search_route_keeps_the_asgi_event_loop():
     assert inspect.iscoroutinefunction(literature_routes.create_search)
 
 
+def test_create_search_offloads_vault_reads_off_event_loop(literature_env, monkeypatch):
+    from backend.api import literature_routes
+    from backend.domains.literature import search as literature_search
+    from backend.domains.literature.schemas import SearchRequest
+    from backend.services import academic_connectors
+    from backend.utils import metadata_io
+
+    on_loop_during_io: list[tuple[str, bool]] = []
+    real_catalog = literature_search.catalog
+    real_load_config = literature_search.load_config
+    real_read_search = literature_search._read_search
+    real_write_search = literature_search._write_search
+
+    def spy_catalog(vault_path):
+        on_loop_during_io.append(("catalog", metadata_io._on_event_loop()))
+        return real_catalog(vault_path)
+
+    def spy_load_config(vault_path):
+        on_loop_during_io.append(("load_config", metadata_io._on_event_loop()))
+        return real_load_config(vault_path)
+
+    def spy_read_search(vault_path, search_id):
+        on_loop_during_io.append(("read_search", metadata_io._on_event_loop()))
+        return real_read_search(vault_path, search_id)
+
+    def spy_write_search(vault_path, search):
+        on_loop_during_io.append(("write_search", metadata_io._on_event_loop()))
+        return real_write_search(vault_path, search)
+
+    async def fake_search_source(source_id, query, filters, limit, **kwargs):
+        return [canonical_work(source_id, "work-1", title="Anxiety management")]
+
+    monkeypatch.setattr(literature_search, "catalog", spy_catalog)
+    monkeypatch.setattr(literature_search, "load_config", spy_load_config)
+    monkeypatch.setattr(literature_search, "_read_search", spy_read_search)
+    monkeypatch.setattr(literature_search, "_write_search", spy_write_search)
+    monkeypatch.setattr(academic_connectors, "search_source", fake_search_source)
+
+    async def run():
+        context = WorkspaceContext("workspace", "researcher", "viewer", literature_env, ["read"])
+        payload = SearchRequest(query="anxiety treatment", source_ids=["crossref"])
+        response = await literature_routes.create_search(payload, context)
+        task = literature_search._SEARCH_TASKS.get(response.id)
+        assert task is not None
+        await task
+        return response
+
+    created = asyncio.run(run())
+    finished = literature_service.get_search(literature_env, created.id)
+    assert finished["state"] == "completed"
+    assert finished["result_count"] == 1
+    assert on_loop_during_io
+    assert all(not on_loop for _, on_loop in on_loop_during_io), on_loop_during_io
+
+
 def test_membership_annotation_works_before_resources_table_is_configured(literature_env, monkeypatch):
     from backend.api import vault_routes
 

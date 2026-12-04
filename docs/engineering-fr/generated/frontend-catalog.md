@@ -52,7 +52,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | Groupe | Fichiers | Lignes | Références littérales à l’API |
 | --- | ---: | ---: | ---: |
 | `app` | 22 | 2471 | 0 |
-| `features` | 1349 | 141964 | 56 |
+| `features` | 1349 | 141976 | 56 |
 | `generated` | 3 | 60341 | 624 |
 | `shared` | 365 | 38325 | 534 |
 
@@ -868,7 +868,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/features/vault/dashboard/useTemplates.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useTemplates.ts) | 168 | `useTemplates` | — |
 | [`frontend/src/features/vault/dashboard/useUndoRedo.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useUndoRedo.ts) | 116 | `useUndoRedo` | — |
 | [`frontend/src/features/vault/dashboard/useVaultHome.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useVaultHome.ts) | 43 | `useVaultHome` | — |
-| [`frontend/src/features/vault/dashboard/useViewActions.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useViewActions.ts) | 227 | `useViewActions` | — |
+| [`frontend/src/features/vault/dashboard/useViewActions.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useViewActions.ts) | 229 | `useViewActions` | — |
 | [`frontend/src/features/vault/dashboard/useViewCatalog.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useViewCatalog.ts) | 111 | `useViewCatalog` | — |
 | [`frontend/src/features/vault/dashboard/view-context.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/view-context.ts) | 29 | `VIEW_WRAPPERS`, `prepareDashboardViewContext` | — |
 | [`frontend/src/features/vault/drawings/TldrawEditor.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/drawings/TldrawEditor.tsx) | 106 | `TldrawEditor`, `function` | — |
@@ -1172,7 +1172,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/features/vault/schema/schema-config/useAiAction.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/schema/schema-config/useAiAction.ts) | 83 | `useAiAction` | — |
 | [`frontend/src/features/vault/schema/schema-config/useFeatureToggles.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/schema/schema-config/useFeatureToggles.ts) | 143 | `useFeatureToggles` | — |
 | [`frontend/src/features/vault/schema/schema-config/useOptionTools.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/schema/schema-config/useOptionTools.ts) | 104 | `useOptionTools` | — |
-| [`frontend/src/features/vault/schema/schema-config/useSchemaAutosave.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/schema/schema-config/useSchemaAutosave.ts) | 69 | `useSchemaAutosave` | — |
+| [`frontend/src/features/vault/schema/schema-config/useSchemaAutosave.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/schema/schema-config/useSchemaAutosave.ts) | 79 | `useSchemaAutosave` | — |
 | [`frontend/src/features/vault/schema/schema-config/useSchemaConfig.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/schema/schema-config/useSchemaConfig.ts) | 38 | `useSchemaConfig` | — |
 | [`frontend/src/features/vault/schema/schema-config/useSchemaEdits.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/schema/schema-config/useSchemaEdits.ts) | 156 | `useSchemaEdits` | — |
 | [`frontend/src/features/vault/schema/schema-config/useSchemaInitialization.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/schema/schema-config/useSchemaInitialization.ts) | 83 | `useSchemaInitialization` | — |

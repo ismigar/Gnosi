@@ -18,14 +18,13 @@ from backend.domains.llm_wiki import ingestion as llm_wiki_ingestion
 from backend.domains.llm_wiki import legacy_ports
 from backend.domains.llm_wiki.audit_groups import review_passages
 from backend.domains.llm_wiki.chunking import reading_chunk_budget, reading_chunks, records
-from backend.domains.llm_wiki.contextual_reading import ContextualReader, fingerprint
+from backend.domains.llm_wiki.contextual_reading import ContextualReader
 from backend.domains.llm_wiki.independent_review import _finding
-from backend.domains.llm_wiki.reading_identity import job_identity
+from backend.domains.llm_wiki.reading_identity import plan_revisions
 from backend.domains.llm_wiki.reading_quality import REVIEW_QUALITY_VERSION
 from backend.domains.llm_wiki.review_selection import passage_key
 from backend.domains.llm_wiki.semantic_reading import SemanticReader
 from backend.domains.llm_wiki.semantic_review import review_plans
-from backend.domains.llm_wiki.source_structure import document_key
 from backend.domains.vault.registry.records import is_record
 from backend.utils.metadata_io import read_metadata_text
 from backend.utils.open_values import iterable_values
@@ -273,13 +272,9 @@ def _execute_publish_worker(
                 legacy_reader_revision=getattr(runtime, "compatible_legacy_revision", None),
             )
             rev_id = rev_runtime.identity if rev_runtime else ""
-            reading_revision = job_identity(
-                fingerprint([
-                    runtime.identity, source_title, resolved_language,
-                    source_dims, ai_dims, brain_index, chunks,
-                    [document_key(origin) for origin in origins],
-                ]),
-                rev_id,
+            reading_revision, _ = plan_revisions(
+                runtime.identity, source_title, resolved_language, source_dims, ai_dims,
+                brain_index, chunks, origins, rev_id, semantic=bool(runtime.snapshot.behavior_resources),
             )
             resume_checkpoint: dict[str, object] = {
                 "plan": offline_plan,
@@ -291,7 +286,7 @@ def _execute_publish_worker(
                 item_id, source_title, metadata, body, brain_table_id, vault_root, resolved_language,
                 source_table_id=resolved_table_id, source_table=source_table, source_config=source_config,
                 job_id=job_id, resume_checkpoint=resume_checkpoint, resume_job_id=resume_job_id,
-                reuse_results=True, review_runtime=rev_runtime,
+                reuse_results=True, review_runtime=rev_runtime, offline_only=True,
             )
             llm_wiki_storage.update_job(job_id, phase=llm_wiki.PHASE_INDEXING, progress=90)
             index_report = llm_wiki_indices.rebuild_indexes(brain_table_id, llm_wiki_config.load_config())

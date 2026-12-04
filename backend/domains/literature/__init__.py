@@ -17,6 +17,7 @@ from backend.domains.literature.search import (
     list_searches,
     search_events,
     start_search,
+    start_search_async,
 )
 from backend.domains.literature.sync import (
     cancel_sync,
@@ -44,6 +45,7 @@ __all__ = [
     "save_repository",
     "search_events",
     "start_search",
+    "start_search_async",
     "sync_status",
     "test_repository",
 ]

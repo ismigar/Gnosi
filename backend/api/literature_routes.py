@@ -281,7 +281,7 @@ async def create_search(
 ) -> LiteratureSearchResponse:
     return _validated_response(
         LiteratureSearchResponse,
-        literature_service.start_search(
+        await literature_service.start_search_async(
             context.vault_path,
             query=payload.query,
             filters=payload.filters,
@@ -358,7 +358,7 @@ async def stream_search_events(
         cursor = after
         idle = 0
         while True:
-            payload = literature_service.search_events(vault_path, search_id, cursor)
+            payload = await asyncio.to_thread(literature_service.search_events, vault_path, search_id, cursor)
             for event in payload["events"]:
                 cursor = max(cursor, int(event.get("seq") or 0))
                 yield f"id: {cursor}\nevent: {event.get('type', 'message')}\ndata: {json.dumps(event, ensure_ascii=False)}\n\n"
@@ -645,10 +645,10 @@ async def discover_review_citations(
     background_tasks: BackgroundTasks,
     context: WorkspaceContext = Depends(require_role("editor")),
 ) -> LiteratureSnowballResponse:
-    literature_review_service.get_review(review_id)
+    await asyncio.to_thread(literature_review_service.get_review, review_id)
     if payload.provider and (not payload.include_map or len(payload.seeds) != 1):
         raise HTTPException(422, detail="The external graph requires exactly one origin.")
-    seeds = _review_selected_works(review_id, payload.seeds, context) if payload.include_map else payload.seeds
+    seeds = await asyncio.to_thread(_review_selected_works, review_id, payload.seeds, context) if payload.include_map else payload.seeds
     options: CitationNeighborOptions = {}
     if payload.include_map:
         options["include_map"] = True
@@ -661,7 +661,7 @@ async def discover_review_citations(
         limit_per_seed=payload.limit_per_seed,
         **options,
     )
-    result["works"] = literature_import_service.mark_resource_membership(result["works"], context)
+    result["works"] = await asyncio.to_thread(literature_import_service.mark_resource_membership, result["works"], context)
     activity = await literature_review_service.append_activity(
         review_id,
         "snowball",
@@ -720,7 +720,7 @@ async def manual_capture(
         LiteratureManualCaptureResponse,
         {
             "lookup": {key: result.get(key) for key in ("source", "identifier", "error")},
-            "work": literature_import_service.mark_resource_membership([work], context)[0],
+            "work": (await asyncio.to_thread(literature_import_service.mark_resource_membership, [work], context))[0],
         },
     )
 
@@ -769,8 +769,8 @@ async def run_ai_operation(
             context,
         )
     if payload.search_id:
-        literature_service.append_search_ai_audit(
-            context.vault_path, payload.search_id, payload.operation, result["audit"]
+        await asyncio.to_thread(
+            literature_service.append_search_ai_audit, context.vault_path, payload.search_id, payload.operation, result["audit"]
         )
     return _validated_response(LiteratureAiResponse, result)
 

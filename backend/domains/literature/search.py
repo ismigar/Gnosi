@@ -137,7 +137,7 @@ def _source_query_audit(
     }
 
 
-def start_search(
+def _prepare_search(
     vault_path: Path | str,
     *,
     query: str,
@@ -237,12 +237,43 @@ def start_search(
     }
     _event(search, "search.created", source_ids=selected)
     _write_search(vault_path, search)
+    return search
+
+
+def _schedule_search(vault_path: Path | str, search: dict[str, Any]) -> dict[str, Any]:
+    search_id = str(search["id"])
     task = asyncio.create_task(
         _execute_search(Path(vault_path), search_id), name=f"literature-search-{search_id[:8]}"
     )
     _SEARCH_TASKS[search_id] = task
     task.add_done_callback(lambda _: _SEARCH_TASKS.pop(search_id, None))
     return _public_search(search, include_results=False)
+
+
+def start_search(
+    vault_path: Path | str, *, query: str, filters: dict[str, Any],
+    source_ids: Iterable[str] | None = None, source_queries: dict[str, str] | None = None,
+    ai_audits: list[dict[str, Any]] | None = None, limit_per_source: int = 25, owner_user_id: str = "",
+) -> dict[str, Any]:
+    search = _prepare_search(
+        vault_path, query=query, filters=filters, source_ids=source_ids,
+        source_queries=source_queries, ai_audits=ai_audits,
+        limit_per_source=limit_per_source, owner_user_id=owner_user_id,
+    )
+    return _schedule_search(vault_path, search)
+
+
+async def start_search_async(
+    vault_path: Path | str, *, query: str, filters: dict[str, Any],
+    source_ids: Iterable[str] | None = None, source_queries: dict[str, str] | None = None,
+    ai_audits: list[dict[str, Any]] | None = None, limit_per_source: int = 25, owner_user_id: str = "",
+) -> dict[str, Any]:
+    search = await asyncio.to_thread(
+        _prepare_search, vault_path, query=query, filters=filters, source_ids=source_ids,
+        source_queries=source_queries, ai_audits=ai_audits,
+        limit_per_source=limit_per_source, owner_user_id=owner_user_id,
+    )
+    return _schedule_search(vault_path, search)
 
 
 def visible_search_works(search: dict[str, Any]) -> list[dict[str, Any]]:
@@ -254,18 +285,13 @@ def visible_search_works(search: dict[str, Any]) -> list[dict[str, Any]]:
     return [work for work in results if matches_scholarly_filters(work, filters)]
 
 
-async def _execute_source(
-    vault_path: Path,
-    search_id: str,
-    source_id: str,
-    source: dict[str, Any],
-    definition: dict[str, Any] | None,
-    contact_email: str,
-) -> None:
+def _mark_source_running(
+    vault_path: Path, search_id: str, source_id: str
+) -> dict[str, Any] | None:
     with _SEARCH_LOCK:
         search = _read_search(vault_path, search_id)
         if search.get("cancel_requested"):
-            return
+            return None
         search["source_status"][source_id] = {
             "state": "running",
             "count": 0,
@@ -274,6 +300,114 @@ async def _execute_source(
         }
         _event(search, "source.started", source_id=source_id)
         _write_search(vault_path, search)
+        return search
+
+
+def _record_source_success(
+    vault_path: Path,
+    search_id: str,
+    source_id: str,
+    source: dict[str, Any],
+    works: list[dict[str, Any]],
+    request_audit: list[dict[str, Any]],
+    effective_query: str,
+) -> None:
+    with _SEARCH_LOCK:
+        search = _read_search(vault_path, search_id)
+        if search.get("cancel_requested"):
+            return
+        counts = search.setdefault("counts", {})
+        raw_occurrences = int(counts.get("raw_occurrences") or 0) + len(works)
+        deduplicated = deduplicate_works((search.get("results") or []) + works)
+        returned = deduplicated[:MAX_SEARCH_RESULTS]
+        possible_pairs = (
+            sum(len(work.get("possible_duplicates") or []) for work in deduplicated) // 2
+        )
+        search["results"] = returned
+        search.setdefault("exact_queries", {})[source_id] = _source_query_audit(
+            source, search, request_audit, effective_query
+        )
+        search["counts"] = {
+            "raw_occurrences": raw_occurrences,
+            "unique_works": len(deduplicated),
+            "duplicates_removed": max(0, raw_occurrences - len(deduplicated)),
+            "possible_duplicate_pairs": possible_pairs,
+            "returned_works": len(visible_search_works(search)),
+            "truncated_works": max(0, len(deduplicated) - len(returned)),
+        }
+        search["source_status"][source_id] = {
+            "state": "completed",
+            "count": len(works),
+            "error": None,
+            "completed_at": _now(),
+        }
+        _event(
+            search,
+            "source.completed",
+            source_id=source_id,
+            count=len(works),
+            total_results=len(visible_search_works(search)),
+            duplicates_removed=search["counts"]["duplicates_removed"],
+        )
+        search["updated_at"] = _now()
+        _write_search(vault_path, search)
+
+
+def _record_source_failure(
+    vault_path: Path,
+    search_id: str,
+    source_id: str,
+    source: dict[str, Any],
+    request_audit: list[dict[str, Any]],
+    effective_query: str,
+    message: str,
+    *,
+    retry_after: int | None = None,
+    include_retry_after: bool = False,
+) -> None:
+    with _SEARCH_LOCK:
+        search = _read_search(vault_path, search_id)
+        search.setdefault("exact_queries", {})[source_id] = _source_query_audit(
+            source, search, request_audit, effective_query
+        )
+        error: dict[str, Any] = {"source_id": source_id, "message": message}
+        status: dict[str, Any] = {
+            "state": "failed",
+            "count": 0,
+            "error": message,
+            "completed_at": _now(),
+        }
+        if include_retry_after:
+            error["retry_after"] = retry_after
+            status["retry_after"] = retry_after
+        search["errors"].append(error)
+        search["source_status"][source_id] = status
+        _event(search, "source.failed", **error)
+        search["updated_at"] = _now()
+        _write_search(vault_path, search)
+
+
+def _mark_search_running(vault_path: Path, search_id: str) -> dict[str, Any]:
+    with _SEARCH_LOCK:
+        search = _read_search(vault_path, search_id)
+        search["state"] = "running"
+        search["updated_at"] = _now()
+        _event(search, "search.started")
+        _write_search(vault_path, search)
+        return search
+
+
+async def _execute_source(
+    vault_path: Path,
+    search_id: str,
+    source_id: str,
+    source: dict[str, Any],
+    definition: dict[str, Any] | None,
+    contact_email: str,
+) -> None:
+    search = await asyncio.to_thread(_mark_source_running, vault_path, search_id, source_id)
+    if search is None:
+        return
     audit_token, request_audit = academic_connectors.begin_request_audit()
     effective_query = str((search.get("source_queries") or {}).get(source_id) or search["query"])
     provider_hints = {
@@ -327,12 +461,13 @@ async def _execute_source(
                 credential = (
                     contact_email
                     if source.get("requires_contact")
-                    else _credential_value(
+                    else await asyncio.to_thread(
+                        _credential_value,
                         str(
                             source.get("credential_key")
                             or source.get("optional_credential_key")
                             or ""
-                        )
+                        ),
                     )
                 )
                 works = await academic_connectors.search_source(
@@ -345,93 +480,28 @@ async def _execute_source(
                 )
         finally:
             academic_connectors.end_request_audit(audit_token)
-        with _SEARCH_LOCK:
-            search = _read_search(vault_path, search_id)
-            if search.get("cancel_requested"):
-                return
-            counts = search.setdefault("counts", {})
-            raw_occurrences = int(counts.get("raw_occurrences") or 0) + len(works)
-            deduplicated = deduplicate_works((search.get("results") or []) + works)
-            returned = deduplicated[:MAX_SEARCH_RESULTS]
-            possible_pairs = (
-                sum(len(work.get("possible_duplicates") or []) for work in deduplicated) // 2
-            )
-            search["results"] = returned
-            search.setdefault("exact_queries", {})[source_id] = _source_query_audit(
-                source, search, request_audit, effective_query
-            )
-            search["counts"] = {
-                "raw_occurrences": raw_occurrences,
-                "unique_works": len(deduplicated),
-                "duplicates_removed": max(0, raw_occurrences - len(deduplicated)),
-                "possible_duplicate_pairs": possible_pairs,
-                "returned_works": len(visible_search_works(search)),
-                "truncated_works": max(0, len(deduplicated) - len(returned)),
-            }
-            search["source_status"][source_id] = {
-                "state": "completed",
-                "count": len(works),
-                "error": None,
-                "completed_at": _now(),
-            }
-            _event(
-                search,
-                "source.completed",
-                source_id=source_id,
-                count=len(works),
-                total_results=len(visible_search_works(search)),
-                duplicates_removed=search["counts"]["duplicates_removed"],
-            )
-            search["updated_at"] = _now()
-            _write_search(vault_path, search)
+        await asyncio.to_thread(
+            _record_source_success, vault_path, search_id, source_id, source, works, request_audit, effective_query
+        )
         return
     except academic_connectors.ConnectorError as exc:
-        with _SEARCH_LOCK:
-            search = _read_search(vault_path, search_id)
-            search.setdefault("exact_queries", {})[source_id] = _source_query_audit(
-                source, search, request_audit, effective_query
-            )
-            error = {"source_id": source_id, "message": str(exc), "retry_after": exc.retry_after}
-            search["errors"].append(error)
-            search["source_status"][source_id] = {
-                "state": "failed",
-                "count": 0,
-                "error": str(exc),
-                "retry_after": exc.retry_after,
-                "completed_at": _now(),
-            }
-            _event(search, "source.failed", **error)
-            search["updated_at"] = _now()
-            _write_search(vault_path, search)
+        await asyncio.to_thread(
+            _record_source_failure, vault_path, search_id, source_id, source, request_audit, effective_query,
+            str(exc), retry_after=exc.retry_after, include_retry_after=True,
+        )
         return
     except Exception:  # noqa: BLE001
         log.exception("Academic source %s failed", source_id)
-        with _SEARCH_LOCK:
-            search = _read_search(vault_path, search_id)
-            search.setdefault("exact_queries", {})[source_id] = _source_query_audit(
-                source, search, request_audit, effective_query
-            )
-            message = "The academic source returned an unexpected response."
-            search["errors"].append({"source_id": source_id, "message": message})
-            search["source_status"][source_id] = {
-                "state": "failed",
-                "count": 0,
-                "error": message,
-                "completed_at": _now(),
-            }
-            _event(search, "source.failed", source_id=source_id, message=message)
-            search["updated_at"] = _now()
-            _write_search(vault_path, search)
+        await asyncio.to_thread(
+            _record_source_failure, vault_path, search_id, source_id, source, request_audit, effective_query,
+            "The academic source returned an unexpected response.",
+        )
 
 
 async def _execute_search(vault_path: Path, search_id: str) -> None:
-    search = _read_search(vault_path, search_id)
-    search["state"] = "running"
-    search["updated_at"] = _now()
-    _event(search, "search.started")
-    _write_search(vault_path, search)
-    config = load_config(vault_path)
-    definitions = {item["id"]: item for item in catalog(vault_path)}
+    search = await asyncio.to_thread(_mark_search_running, vault_path, search_id)
+    config = await asyncio.to_thread(load_config, vault_path)
+    definitions = {item["id"]: item for item in await asyncio.to_thread(catalog, vault_path)}
     custom = {item["id"]: item for item in config.get("custom_repositories") or []}
     tasks = [
         asyncio.create_task(
@@ -449,7 +519,7 @@ async def _execute_search(vault_path: Path, search_id: str) -> None:
     ]
     if tasks:
         await asyncio.gather(*tasks, return_exceptions=True)
-    search = _read_search(vault_path, search_id)
+    search = await asyncio.to_thread(_read_search, vault_path, search_id)
     if search.get("cancel_requested"):
         search["state"] = "cancelled"
         _event(search, "search.cancelled")
@@ -506,7 +576,7 @@ async def _execute_search(vault_path: Path, search_id: str) -> None:
         )
     search["updated_at"] = _now()
     search["completed_at"] = _now()
-    _write_search(vault_path, search)
+    await asyncio.to_thread(_write_search, vault_path, search)
 
 
 def _public_search(
@@ -630,14 +700,17 @@ async def discover_citation_neighbors(
             status_code=400, detail="Connected Papers requires one origin and a citation map."
         )
     semantic_key = (
-        _credential_value("semantic_scholar_api_key")
+        await asyncio.to_thread(_credential_value, "semantic_scholar_api_key")
         if allowed_sources is None or "semantic-scholar" in allowed_sources else ""
     )
     openalex_key = (
-        _credential_value("openalex_api_key")
+        await asyncio.to_thread(_credential_value, "openalex_api_key")
         if not connected_papers and (allowed_sources is None or "openalex" in allowed_sources) else ""
     )
-    connected_key = _credential_value("connected_papers_api_key") if connected_papers else ""
+    connected_key = (
+        await asyncio.to_thread(_credential_value, "connected_papers_api_key")
+        if connected_papers else ""
+    )
     if connected_papers and not connected_key:
         raise HTTPException(
             status_code=409, detail="Configure a Connected Papers API key in Resources settings."

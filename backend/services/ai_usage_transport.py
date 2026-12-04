@@ -104,14 +104,13 @@ def _observed_result(value: Any) -> Any:
 
 
 def _standard_reading_timeout(current: Any) -> httpx.Timeout | None:
-    """Limit connection setup and socket inactivity, leaving the operation deadline separate."""
+    """Bound connection setup and honor the reading operation's read timeout."""
     if current is None or isinstance(current, (float, int)):
         current = httpx.Timeout(current)
     if not isinstance(current, (httpx.Timeout, httpx2.Timeout)):
         return None
     connect = 45 if current.connect is None else min(current.connect, 45)
-    read = 60 if current.read is None else min(current.read, 60)
-    return httpx.Timeout(connect=connect, read=read, write=current.write, pool=current.pool)
+    return httpx.Timeout(connect=connect, read=current.read, write=current.write, pool=current.pool)
 
 class ObservedResource:
     """Preserve the SDK surface, including raw-response parse and streams."""

@@ -18,7 +18,7 @@ from backend.models.pdf_annotation import PdfAnnotation
 from backend.services.context_vars import get_active_vault_path
 from backend.utils.metadata_io import MetadataUnavailable, vault_file_snapshot
 from backend.utils.open_values import iterable_values
-from backend.domains.llm_wiki.pdf_quote_matching import PageTextIndex, index_page, reconcile_unknown_characters
+from backend.domains.llm_wiki.pdf_quote_matching import PageTextIndex, compact, flagged_hyphen_span, inferred_paragraph, index_page, occurrences, paragraph_span, plain_span_agrees_with_page_edge, reconcile_page_layout
 from backend.domains.llm_wiki.pdf_highlight_selection import (
     MAX_HIGHLIGHTS_PER_PAGE,
     MAX_HIGHLIGHT_TEXT_FRACTION,
@@ -33,14 +33,7 @@ _ZOTERO_BLOB_PREFIX = "__ZOTERO_JSON__"
 _READING_GEOMETRY_LOCK = threading.Lock()
 
 
-class _PdfSearcher(Protocol):
-    def get_next(self) -> tuple[int, int] | None: ...
-
-    def close(self) -> object: ...
-
-
 class _PdfTextPage(Protocol):
-    def search(self, text: str, *, match_case: bool) -> _PdfSearcher: ...
 
     def count_rects(self, start: int, count: int) -> int: ...
 
@@ -88,6 +81,7 @@ class _CitationCandidate(TypedDict):
     page: int
     quote: str
     context: str
+    paragraph: int
     segment_id: str
     priority: float
 
@@ -123,6 +117,39 @@ def _managed_key(resource_id: str, citation: dict[str, object]) -> str:
     return f"{_MANAGED_PREFIX}:{resource_id}:{digest}"
 
 
+def _page_span(page: _PdfTextPage, index: PageTextIndex, page_index: int, ordinal: int,
+               context: str, quote: str, original: Callable[[int], str] | None) -> tuple[int, int] | None:
+    uncertain = "\ufffe" in index.text
+    explicit_hyphen = "\u00ad" in quote
+    raw_page = getattr(page, "raw", None)
+    if (explicit_hyphen or (uncertain and "\u00ad" in context)) and original is not None and raw_page is not None:
+        extracted = original(page_index)
+        located = (ordinal, context) if ordinal else inferred_paragraph(extracted, context, quote)
+        if located is not None:
+            from pypdfium2 import raw
+            match = flagged_hyphen_span(page, extracted, *located, quote,
+                                        lambda position: raw.FPDFText_IsHyphen(raw_page, position) == 1)
+            if match is not None:
+                return match
+    # An explicit marker must be verified at its exact native position. A
+    # plain quote can still use the independently checked page index below.
+    if explicit_hyphen:
+        return None
+    match = index.find(quote, context)
+    if uncertain and original is not None:
+        extracted = original(page_index)
+        spans = []
+        for first, last in occurrences(index.text, compact(quote)):
+            start = index.indices[first]
+            span = (start, index.indices[last - 1] - start + 1)
+            if plain_span_agrees_with_page_edge(page, extracted, quote, span, ordinal, context):
+                spans.append(span)
+        match = spans[0] if len(spans) == 1 else None
+    if match is None and ordinal > 0 and original is not None:
+        return paragraph_span(index, original(page_index), ordinal, context, quote)
+    return match
+
+
 def _find_quote_position_in_document(
     document: _PdfDocument,
     page_number: int,
@@ -130,6 +157,7 @@ def _find_quote_position_in_document(
     context: str = "",
     page_indexes: dict[int, PageTextIndex] | None = None,
     original_page_text: Callable[[int], str] | None = None,
+    paragraph: int = 0,
 ) -> Optional[dict[str, object]]:
     page_index = page_number - 1
     if page_index < 0 or page_index >= len(document):
@@ -138,21 +166,14 @@ def _find_quote_position_in_document(
     text_page = page.get_textpage()
     try:
         for query in _search_queries(quote):
-            searcher = text_page.search(query, match_case=False)
-            try:
-                match = searcher.get_next()
-                repeated = searcher.get_next() if match else None
-            finally:
-                searcher.close()
-            if not match or repeated:
-                cached = page_indexes.get(page_index) if page_indexes is not None else None
-                if cached is None:
-                    cached = index_page(text_page)
-                    if "\ufffe" in cached.text and original_page_text is not None:
-                        cached = reconcile_unknown_characters(cached, original_page_text(page_index))
-                    if page_indexes is not None:
-                        page_indexes[page_index] = cached
-                match = cached.find(quote, context)
+            cached = page_indexes.get(page_index) if page_indexes is not None else None
+            if cached is None:
+                cached = index_page(text_page)
+                if "\ufffe" in cached.text and original_page_text is not None:
+                    cached = reconcile_page_layout(text_page, cached, original_page_text(page_index))
+                if page_indexes is not None:
+                    page_indexes[page_index] = cached
+            match = _page_span(text_page, cached, page_index, paragraph, context, quote, original_page_text)
             if not match:
                 continue
             start, count = match
@@ -245,6 +266,10 @@ def _citation_candidates(
             if key in candidates:
                 candidates[key]["priority"] = max(candidates[key]["priority"], priority)
                 continue
+            original = next((segment for segment in iterable_values(origin.get("segments") or [])
+                             if isinstance(segment, dict) and segment.get("id") == citation.get("segment_id")), {})
+            origin_locator = original.get("locator")
+            ordinal = locator.get("paragraph") if locator == origin_locator else None
             candidates[key] = {
                 "managed_key": key,
                 "source_uri": str(origin.get("_annotation_source_uri") or ""),
@@ -253,9 +278,8 @@ def _citation_candidates(
                 "quote": quote,
                 "segment_id": str(citation.get("segment_id") or ""),
                 "priority": priority,
-                "context": next((str(segment.get("text") or "")
-                                 for segment in iterable_values(origin.get("segments") or [])
-                                 if isinstance(segment, dict) and segment.get("id") == citation.get("segment_id")), ""),
+                "context": str(original.get("text") or ""),
+                "paragraph": ordinal if type(ordinal) is int else 0,
             }
     return candidates
 
@@ -318,7 +342,8 @@ def _resolve_annotation_candidates(
                 documents[path_key] = document
                 original_readers[path_key] = _original_page_reader(source.path)
             return _find_quote_position_in_document(document, page_number, quote, candidate["context"],
-                                                    indexes.setdefault(path_key, {}), original_readers[path_key])
+                                                    indexes.setdefault(path_key, {}), original_readers[path_key],
+                                                    candidate["paragraph"])
 
         resolver = cached_resolver
     else:

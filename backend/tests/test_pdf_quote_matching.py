@@ -125,3 +125,195 @@ def test_unknown_native_glyph_uses_independent_page_text_not_requested_quote(tmp
     pdf = _demo_pdf(tmp_path)
     assert annotations._find_quote_position(pdf, 1, 'in this port able PDF fixture') is not None
     assert annotations._find_quote_position(pdf, 1, 'in this part able PDF fixture') is None
+
+def test_mixed_native_and_undecoded_soft_hyphens_need_full_page_agreement():
+    from backend.domains.llm_wiki.pdf_quote_matching import index_page, reconcile_page_layout
+
+    native = 'una\u00ad frase y otra\ufffe parte'
+    class Text:
+        def count_chars(self) -> int:
+            return len(native)
+
+        def get_text_range(self, index: int = 0, count: int = -1) -> str:
+            return native[index:] if count < 0 else native[index:index + count]
+
+    page = Text()
+    index = index_page(page)
+    original = native.replace('\ufffe', '\u00ad')
+    verified = reconcile_page_layout(page, index, original)
+    assert verified.find('otra parte') == (native.index('otra'), len('otra\ufffe parte'))
+    assert verified.find('una frase y otra parte') == (0, len(native))
+    assert reconcile_page_layout(page, index, original.replace('una', 'uno')) is index
+    assert reconcile_page_layout(page, index, original.replace('otra', 'otrá')) is index
+    assert verified.find('una otra') is None
+    native = native + ' ' + native
+    duplicate = reconcile_page_layout(page, index_page(page), original + ' ' + original)
+    assert duplicate.find('una frase y otra parte') is None
+
+
+def test_highlight_disambiguates_plain_and_discretionary_hyphen_copies(tmp_path):
+    import ctypes
+
+    import pypdfium2 as pdf
+    from pypdf import PdfWriter
+    from pypdf.generic import DecodedStreamObject, NameObject
+    from pypdfium2 import raw
+
+    path = tmp_path / 'original.pdf'
+    lines = ['First alpha robust ending.', 'Second alpha ro\u00ad', 'bust end\u00ading.']
+    with pdf.PdfDocument.new() as document:
+        page = document.new_page(500, 700)
+        for line, height in zip(['Header elsewhere.', *lines], [660, 620, 520, 504]):
+            obj = raw.FPDFPageObj_NewTextObj(document.raw, b'Helvetica', 14)
+            encoded = (line + '\0').encode('utf-16-le')
+            assert raw.FPDFText_SetText(obj, ctypes.cast(encoded, raw.FPDF_WIDESTRING))
+            raw.FPDFPageObj_Transform(obj, 1, 0, 0, 1, 25, height)
+            assert raw.FPDFPage_InsertObject(page.raw, obj)
+        assert raw.FPDFPage_GenerateContent(page.raw)
+        document.save(path)
+        page.close()
+
+    writer = PdfWriter(clone_from=path)
+    mapping = DecodedStreamObject()
+    mapping.set_data(
+        b'/CIDInit /ProcSet findresource begin 12 dict begin begincmap '
+        b'/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def '
+        b'/CMapName /ToUnicode def /CMapType 2 def '
+        b'1 begincodespacerange <00> <FF> endcodespacerange '
+        b'1 beginbfrange <00> <FF> <0000> endbfrange '
+        b'1 beginbfchar <FF> <00AD> endbfchar '
+        b'endcmap CMapName currentdict /CMap defineresource pop end end'
+    )
+    for font in writer.pages[0]['/Resources']['/Font'].values():
+        font.get_object()[NameObject('/ToUnicode')] = writer._add_object(mapping)
+    mapped = tmp_path / 'mapped.pdf'
+    writer.write(mapped)
+    quote = 'alpha robust ending.'
+    assert _find_quote_position(mapped, 1, quote) is None
+    from backend.services.llm_wiki_pdf_annotations import _find_quote_position_in_document, _original_page_reader
+    with pdf.PdfDocument(mapped) as document:
+        indexes = {}
+        reader = _original_page_reader(mapped)
+        first = _find_quote_position_in_document(document, 1, quote, lines[0], indexes, reader)
+        second = _find_quote_position_in_document(document, 1, quote, ' '.join(lines[1:]), indexes, reader)
+        from backend.domains.llm_wiki.documents import split_paragraphs
+        different_header = reader(0).replace('Header elsewhere.', 'Heading elsewhere.')
+        source = split_paragraphs(different_header)[-1]
+        literal = source.split(' ', 1)[1]
+        for spelling in (literal, quote):
+            hit = _find_quote_position_in_document(document, 1, spelling, source, {}, lambda _: different_header, 3)
+            assert hit and second and hit['start'] == second['start']
+        shifted = literal.replace('ro\u00ad', 'r\u00ado')
+        assert shifted != literal
+        assert _find_quote_position_in_document(document, 1, shifted, source, {}, reader, 3) is None
+        assert _find_quote_position_in_document(document, 1, literal, source, {}, reader, 3)
+        assert _find_quote_position_in_document(document, 1, literal, source, {}, lambda _: different_header, 2) is None
+        assert _find_quote_position_in_document(document, 1, literal, '', {}, lambda _: different_header) is None
+    assert first and second
+    assert first['start'] < second['start']
+    assert min(rect[1] for rect in first['rects']) > max(rect[3] for rect in second['rects'])
+
+
+def test_paragraph_locator_binds_duplicate_only_with_matching_extraction_and_native_context():
+    from backend.domains.llm_wiki.pdf_quote_matching import PageTextIndex, paragraph_span
+
+    page = 'A claim.\nA\n\nAnother claim.\nA'
+    text = compact(page)
+    index = PageTextIndex(text, tuple(range(len(text))))
+    assert index.find('A', 'A') is None
+    assert paragraph_span(index, page, 2, 'A', 'A') == (len('aclaim.'), 1)
+    assert paragraph_span(index, page, 4, 'A', 'A') == (len(text) - 1, 1)
+    assert paragraph_span(index, page, 1, 'A', 'A') is None
+    assert paragraph_span(index, page, 4, 'B', 'B') is None
+    shifted = PageTextIndex(text + 'more', tuple(range(len(text) + 4)))
+    assert paragraph_span(shifted, page, 4, 'A', 'A') is None
+    assert paragraph_span(index, page.replace('Another', 'Different'), 4, 'A', 'A') is None
+    assert paragraph_span(index, page, 3, 'Another claim.', 'a') is None
+    assert unique_span('aaaa', 'aaa') is None
+
+
+def test_paragraph_window_cannot_migrate_to_a_different_occurrence():
+    from backend.domains.llm_wiki.pdf_quote_matching import PageTextIndex, paragraph_span
+
+    original = ['Start.', 'AAA.', 'X', 'BBB.', 'Centre.', 'AAA.', 'X', 'CCC.', 'End.']
+    native = original.copy()
+    native[3], native[7] = native[7], native[3]
+    source = '\n\n'.join(original)
+    text = compact(''.join(native))
+    index = PageTextIndex(text, tuple(range(len(text))))
+    assert paragraph_span(index, source, 3, 'X', 'X') is None
+
+
+def test_local_hyphen_proof_needs_native_flag_matching_decoder_and_paragraph_position():
+    from backend.domains.llm_wiki.pdf_quote_matching import flagged_hyphen_span
+
+    class Page:
+        def __init__(self, value):
+            self.value = value
+
+        def count_chars(self):
+            return len(self.value)
+
+        def get_text_range(self, offset=0, count=-1):
+            return self.value[offset:] if count < 0 else self.value[offset:offset + count]
+
+    earlier = 'A discrepancy too far away to change the adjacent context. '
+    neighbour = 'This entire intervening paragraph appears exactly in both readings.'
+    source = 'A discre\u00adtionary break.'
+    original = '\n\n'.join((earlier, neighbour, source))
+    native = original.replace('A discrepancy', 'Moved discrepancy').replace('\u00ad', '\ufffe')
+    page = Page(native)
+    mark = native.index('\ufffe')
+    assert flagged_hyphen_span(page, original, 3, source, source, lambda pos: pos == mark) == (native.index('A discre'), len(source))
+    for quote in ('A discre\u00ad', '\u00adtionary break.'):
+        start = native.index(quote.replace('\u00ad', '\ufffe'))
+        assert flagged_hyphen_span(page, original, 3, source, quote, lambda pos: pos == mark) == (start, len(quote))
+        assert flagged_hyphen_span(page, original, 3, source, quote, lambda pos: False) is None
+    assert flagged_hyphen_span(page, original, 3, source, source, lambda pos: False) is None
+    assert flagged_hyphen_span(page, original, 3, source, source.replace('break', 'bréak'), lambda pos: True) is None
+    assert flagged_hyphen_span(Page(native.replace('break.', 'bre-ak.')), original, 3, source, source, lambda pos: True) is None
+
+
+def test_full_page_alignment_distinguishes_printed_and_discretionary_hyphens():
+    from backend.domains.llm_wiki.pdf_quote_matching import flagged_hyphen_span
+
+    class Page:
+        native = "A printed\ufffe dash next to a discre\ufffetionary hyphen."
+
+        def count_chars(self):
+            return len(self.native)
+
+        def get_text_range(self, offset, count):
+            return self.native[offset:offset + count]
+
+    source = "A printed- dash next to a discre\u00adtionary hyphen."
+    quote = "discre\u00adtionary hyphen."
+    page = Page()
+    start = page.native.index("discre")
+    assert flagged_hyphen_span(page, source, 1, source, quote, lambda _: True) == (start, len(quote))
+    assert flagged_hyphen_span(page, source, 1, source, quote, lambda _: False) is None
+    assert flagged_hyphen_span(page, source, 1, source, "disc\u00adretionary hyphen.", lambda _: True) is None
+
+
+def test_plain_citation_requires_a_corresponding_page_position():
+    from backend.domains.llm_wiki.pdf_quote_matching import plain_span_agrees_with_page_edge
+
+    class Page:
+        def __init__(self, native):
+            self.native = native
+
+        def count_chars(self):
+            return len(self.native)
+
+        def get_text_range(self, offset, count):
+            return self.native[offset:offset + count]
+
+    quote = "The precise quote appears here."
+    prefix = "Headx followed by a unique historical introduction. "
+    suffix = " Read a later dissimilar ending."
+    original = prefix + quote + suffix
+    native = prefix.replace("Headx", "Head") + quote + " An unrelated ending."
+    position = native.index(quote)
+    assert plain_span_agrees_with_page_edge(Page(native), original, quote, (position, len(quote)))
+    moved = quote + " An unrelated ending. " + prefix
+    assert not plain_span_agrees_with_page_edge(Page(moved), original, quote, (0, len(quote)))

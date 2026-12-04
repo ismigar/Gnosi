@@ -137,6 +137,19 @@ async function flushProcessing(): Promise<void> {
 
 describe('Book budget currency', () => {
 
+    it('retains the existing book limit and reported costs on resume', async () => {
+        const defaults = await vi.mocked(estimateResourceProcessing)({});
+        vi.mocked(estimateResourceProcessing).mockResolvedValue({ ...defaults, saved_chunks: 166, remaining_chunks: 25,
+            budget: { id: 'book-budget', limit_usd: 0.75, spent_usd: 0.20, reserved_usd: 0.10, remaining_usd: 0.45 } });
+        const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
+        expect(dialog.querySelector<HTMLInputElement>('input[type="number"]')?.value).toBe('0.75');
+        expect(dialog.textContent).toContain('166 saved fragments');
+        expect(dialog.textContent).toContain('$0.20');
+        act(() => { buttonWithText(dialog, 'Process').click(); });
+        await flushProcessing();
+        expect(startResourceProcessing).toHaveBeenCalledWith(expect.objectContaining({ max_cost_usd: 0.75, batch_size: 4, estimate_id: 'estimate-1' }));
+    });
+
     it.each([
         { limit_usd: 5, spent_usd: 4.1, reserved_usd: .9 },
         { limit_usd: 21.5, spent_usd: 15.2, reserved_usd: 6.3, authorized_limit_usd: 21.5, additional_remaining_usd: 2 },
