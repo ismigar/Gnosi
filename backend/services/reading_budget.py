@@ -227,17 +227,19 @@ def reserve(call_id: str, messages: Any, parameters: dict[str, Any], rates: dict
         cost_in, cost_out = ledger.decimal_cost(rates.get("cost_in")), ledger.decimal_cost(rates.get("cost_out"))
         if cost_in is None or cost_out is None:
             raise ReadingBudgetError("reading_budget_unknown_price_or_output_limit")
-        # UTF-8 bytes conservatively bound text tokens; also count tool schemas,
-        # invocation parameters and framing. Do not discount prompt caching.
-        # Strip base64 image data URLs and reserve a conservative vision-token allowance per image.
-        from backend.services.agent_context_budget import _IMAGE_TOKEN_ALLOWANCE, _strip_data_url_images
-        dumped_messages = [
-            m.model_dump() if hasattr(m, "model_dump") else m
-            for m in (messages if isinstance(messages, list) else [messages])
-        ]
-        sanitized_messages, image_count = _strip_data_url_images(dumped_messages)
+        # Strip base64 image data URLs (including nested LangChain message batches) and
+        # reserve a conservative vision-token allowance per image. Use the offline
+        # tokenizer when available so text prompts do not falsely trigger LONG_INPUT.
+        from backend.services.agent_context_budget import (
+            _IMAGE_TOKEN_ALLOWANCE,
+            _strip_data_url_images,
+            reading_price_counter,
+        )
+        sanitized_messages, image_count = _strip_data_url_images(messages)
         payload = json.dumps([sanitized_messages, parameters], default=lambda v: v.model_dump() if hasattr(v, "model_dump") else str(v), ensure_ascii=False)
-        input_bound = len(payload.encode("utf-8")) + image_count * _IMAGE_TOKEN_ALLOWANCE + 4096
+        counter, method = reading_price_counter(provider, model)
+        text_bound = int(counter(payload) * 1.15) if method != "utf8-conservative-upper-bound" else len(payload.encode("utf-8"))
+        input_bound = text_bound + image_count * _IMAGE_TOKEN_ALLOWANCE + 4096
         from backend.services.openai_usage_pricing import LONG_INPUT, reading_model
         direct_model = reading_model(provider, model) if direct_openai else ""
         if direct_model:
