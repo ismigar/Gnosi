@@ -3,9 +3,10 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Set
 
 from backend.domains.llm_wiki.chunking import records
+from backend.domains.llm_wiki.semantic_quote_contracts import segment_source_key
 
 REVIEW_QUALITY_VERSION = 10
 # Version 10 rejects unresolved truncation rationales in coverage, including
@@ -104,7 +105,7 @@ def validate_reviewed_prose(notes: list[dict[str, object]], evidence: list[dict[
 
 
 def adjacent_originals(chunks: list[dict[str, object]], *, key: Callable[[dict[str, object]], str] | None = None,
-                       radius: int = 1,
+                       radius: int = 1, skip: Set[str] = frozenset(),
                        ) -> dict[str, list[dict[str, object]]]:
     """Full neighbouring passages remain available across PDF page boundaries."""
     origins: dict[str, list[dict[str, object]]] = {}
@@ -116,7 +117,20 @@ def adjacent_originals(chunks: list[dict[str, object]], *, key: Callable[[dict[s
     for segments in origins.values():
         for index, segment in enumerate(segments):
             identifier = key(segment) if key else str(segment["id"])
-            result.setdefault(identifier, []).extend(
-                segments[j] for distance in range(1, radius + 1) for j in (index - distance, index + distance)
-                if 0 <= j < len(segments))
+            bucket = result.setdefault(identifier, [])
+            if not skip:
+                bucket.extend(
+                    segments[j] for distance in range(1, radius + 1) for j in (index - distance, index + distance)
+                    if 0 <= j < len(segments))
+                continue
+            for direction in (-1, 1):
+                collected = 0
+                cursor = index + direction
+                while 0 <= cursor < len(segments) and collected < radius:
+                    candidate = segments[cursor]
+                    cursor += direction
+                    if segment_source_key(candidate) in skip:
+                        continue
+                    bucket.append(candidate)
+                    collected += 1
     return result

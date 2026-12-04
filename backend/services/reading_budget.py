@@ -229,8 +229,15 @@ def reserve(call_id: str, messages: Any, parameters: dict[str, Any], rates: dict
             raise ReadingBudgetError("reading_budget_unknown_price_or_output_limit")
         # UTF-8 bytes conservatively bound text tokens; also count tool schemas,
         # invocation parameters and framing. Do not discount prompt caching.
-        payload = json.dumps([messages, parameters], default=lambda v: v.model_dump() if hasattr(v, "model_dump") else str(v), ensure_ascii=False)
-        input_bound = len(payload.encode("utf-8")) + 4096
+        # Strip base64 image data URLs and reserve a conservative vision-token allowance per image.
+        from backend.services.agent_context_budget import _IMAGE_TOKEN_ALLOWANCE, _strip_data_url_images
+        dumped_messages = [
+            m.model_dump() if hasattr(m, "model_dump") else m
+            for m in (messages if isinstance(messages, list) else [messages])
+        ]
+        sanitized_messages, image_count = _strip_data_url_images(dumped_messages)
+        payload = json.dumps([sanitized_messages, parameters], default=lambda v: v.model_dump() if hasattr(v, "model_dump") else str(v), ensure_ascii=False)
+        input_bound = len(payload.encode("utf-8")) + image_count * _IMAGE_TOKEN_ALLOWANCE + 4096
         from backend.services.openai_usage_pricing import LONG_INPUT, reading_model
         direct_model = reading_model(provider, model) if direct_openai else ""
         if direct_model:
