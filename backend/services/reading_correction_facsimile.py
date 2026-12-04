@@ -127,7 +127,7 @@ def bind_image(operation: AgentOperation, envelope: Any, png: bytes | None) -> N
         return
     if isinstance(visual, dict) and manifest is None:
         phase = envelope.get('phase') if isinstance(envelope, dict) else None
-        if not png or phase not in {'interpret', 'source-repair'}:
+        if not png or phase not in {'interpret', 'source-repair', 'source-assessment'}:
             raise ValueError('Visual page request requires the bound visual evidence')
         digest = sha256(png).hexdigest()
         if visual.get('png_sha256') != digest:

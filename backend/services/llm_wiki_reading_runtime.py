@@ -351,6 +351,8 @@ class ReadingRuntime:
             options["reading_review_notes"] = len(data.get("notes", []))
         elif data.get("phase") == "source-assessment":
             options["reading_review_notes"] = max(len(data["findings"]), len(data["proposed_notes"]))
+            if isinstance(data.get("visual_pages"), dict):
+                calls = 1
         elif isinstance(data.get("visual_pages"), dict) and data.get("phase") in {"interpret", "source-repair"}:
             calls = 1
         return self._structured_operation(prompt, schema, timeout, calls, options)

@@ -276,8 +276,12 @@ def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: d
         from backend.domains.llm_wiki.passage_assessment import assess_revision
         passage, notes, mapped = checked_notes(answer)
         pending = list(dict.fromkeys([*findings, *issue_texts(answer.get("unresolved_issues"))]))
-        limitations = assess_revision(reader, reviewer, passage, notes, primary, originals, str(answer["evidence_quote"]),
-                                      pending, mapped, unsupported_positions, context, checkpoint_jobs, rejected_proposal, draft_notes, answer)
+        visual_manifest = request_payload.get("visual_pages")
+        limitations = assess_revision(
+            reader, active_reviewer, passage, notes, primary, originals, str(answer["evidence_quote"]),
+            pending, mapped, unsupported_positions, context, checkpoint_jobs, rejected_proposal, draft_notes, answer,
+            visual_pages=visual_manifest if isinstance(visual_manifest, dict) else None,
+        )
         if limitations:
             passage = {**passage, "_source_limitations": limitations}
     else:
