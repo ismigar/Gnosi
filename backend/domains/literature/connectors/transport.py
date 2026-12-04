@@ -53,9 +53,16 @@ _SENSITIVE_QUERY_KEYS = {
 class ConnectorError(RuntimeError):
     """A bounded, user-safe connector failure."""
 
-    def __init__(self, message: str, *, retry_after: int | None = None) -> None:
+    def __init__(
+        self,
+        message: str,
+        *,
+        retry_after: int | None = None,
+        status_code: int | None = None,
+    ) -> None:
         super().__init__(message)
         self.retry_after = retry_after
+        self.status_code = status_code
 
 
 def begin_request_audit() -> tuple[Any, list[dict[str, Any]]]:
@@ -214,10 +221,14 @@ async def _safe_request_bytes(
                             retry_after=runtime._retry_after(response),
                         )
                     if response.status_code in {401, 403}:
-                        raise ConnectorError("The repository rejected the configured credentials.")
+                        raise ConnectorError(
+                            "The repository rejected the configured credentials.",
+                            status_code=response.status_code,
+                        )
                     if response.status_code >= 400:
                         raise ConnectorError(
-                            f"The repository returned HTTP {response.status_code}."
+                            f"The repository returned HTTP {response.status_code}.",
+                            status_code=response.status_code,
                         )
                     content_type = (
                         response.headers.get("content-type", "").split(";", 1)[0].strip().lower()

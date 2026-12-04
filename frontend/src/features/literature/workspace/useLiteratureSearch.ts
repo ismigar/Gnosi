@@ -95,6 +95,7 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
   const refreshFailuresRef = useRef(0);
   const refreshInFlightRef = useRef<string | null>(null);
   const refreshQueuedRef = useRef(false);
+  const refreshGenerationRef = useRef(0);
 
   const loadConfiguration = useCallback(async () => {
     try {
@@ -130,6 +131,8 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
   }, [loadConfiguration, loadSearchHistory]);
 
   const stopProgress = useCallback(() => {
+    refreshGenerationRef.current += 1;
+    refreshInFlightRef.current = null;
     refreshQueuedRef.current = false;
     if (pollRef.current) {
       clearInterval(pollRef.current);
@@ -173,12 +176,16 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
   }, [loadSearchHistory, stopProgress, t]);
 
   const scheduleLiveRefresh = useCallback((searchId: string) => {
+    const generation = refreshGenerationRef.current;
     if (refreshInFlightRef.current === searchId) {
       refreshQueuedRef.current = true;
       return;
     }
     refreshInFlightRef.current = searchId;
     const consumeQueued = (): boolean => {
+      if (refreshGenerationRef.current !== generation || refreshInFlightRef.current !== searchId) {
+        return false;
+      }
       const queued = refreshQueuedRef.current;
       refreshQueuedRef.current = false;
       return queued;
@@ -188,6 +195,12 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
         do {
           refreshQueuedRef.current = false;
           const loaded = await refreshSearch(searchId);
+          if (
+            refreshGenerationRef.current !== generation
+            || refreshInFlightRef.current !== searchId
+          ) {
+            break;
+          }
           const isActive = Boolean(eventSourceRef.current || pollRef.current);
           const isTerminal = loaded ? TERMINAL_SEARCH_STATES.has(loaded.state) : false;
           if (!isActive || isTerminal) {
@@ -196,7 +209,10 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
           }
         } while (consumeQueued());
       } finally {
-        if (refreshInFlightRef.current === searchId) {
+        if (
+          refreshGenerationRef.current === generation
+          && refreshInFlightRef.current === searchId
+        ) {
           refreshInFlightRef.current = null;
         }
       }

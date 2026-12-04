@@ -527,22 +527,32 @@ async def _execute_search(vault_path: Path, search_id: str) -> None:
         if "unpaywall" in search["source_ids"] and config.get("contact_email"):
             source = definitions["unpaywall"]
             audit_token, request_audit = academic_connectors.begin_request_audit()
-            enriched = []
-            enriched_count = 0
-            try:
-                for work in search.get("results") or []:
+            results_snapshot = list(search.get("results") or [])
+            email = str(config["contact_email"])
+            semaphore = asyncio.Semaphore(8)
+            unpaywall_errors: list[str] = []
+
+            async def _enrich_one(work: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+                async with semaphore:
                     try:
-                        updated = await academic_connectors.enrich_unpaywall(
-                            work, str(config["contact_email"])
-                        )
-                        enriched.append(updated)
-                        if updated != work:
-                            enriched_count += 1
+                        updated = await academic_connectors.enrich_unpaywall(work, email)
+                        return updated, updated != work
                     except academic_connectors.ConnectorError as exc:
-                        enriched.append(work)
-                        search["errors"].append({"source_id": "unpaywall", "message": str(exc)})
+                        message = str(exc)
+                        if message not in unpaywall_errors:
+                            unpaywall_errors.append(message)
+                        return work, False
+
+            try:
+                enriched_pairs = await asyncio.gather(
+                    *(_enrich_one(work) for work in results_snapshot)
+                )
             finally:
                 academic_connectors.end_request_audit(audit_token)
+            enriched = [item for item, _changed in enriched_pairs]
+            enriched_count = sum(1 for _item, changed in enriched_pairs if changed)
+            for message in unpaywall_errors:
+                search["errors"].append({"source_id": "unpaywall", "message": message})
             search["results"] = enriched
             search.setdefault("exact_queries", {})["unpaywall"] = _source_query_audit(
                 source, search, request_audit

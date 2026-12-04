@@ -92,10 +92,15 @@ async def enrich_unpaywall(work: dict[str, Any], email: str) -> dict[str, Any]:
     doi = runtime.normalize_doi((work.get("identifiers") or {}).get("doi"))
     if not doi or not email:
         return work
-    data, _final_url, _response_headers = await runtime.safe_get_json(
-        f"https://api.unpaywall.org/v2/{quote(doi, safe='')}",
-        params={"email": email},
-    )
+    try:
+        data, _final_url, _response_headers = await runtime.safe_get_json(
+            f"https://api.unpaywall.org/v2/{quote(doi, safe='')}",
+            params={"email": email},
+        )
+    except ConnectorError as exc:
+        if exc.status_code == 404:
+            return work
+        raise
     best = data.get("best_oa_location") or {}
     locations = []
     for item in data.get("oa_locations") or []:
@@ -110,8 +115,9 @@ async def enrich_unpaywall(work: dict[str, Any], email: str) -> dict[str, Any]:
             )
         )
     if locations:
-        work["locations"] = work.get("locations", []) + locations
-        work["open_access"] = {
+        updated = dict(work)
+        updated["locations"] = list(work.get("locations") or []) + locations
+        updated["open_access"] = {
             "is_oa": bool(data.get("is_oa")),
             "license": best.get("license") or "",
             "best_location": (
@@ -125,7 +131,10 @@ async def enrich_unpaywall(work: dict[str, Any], email: str) -> dict[str, Any]:
                 else locations[0]
             ),
         }
-        work.setdefault("provenance", {}).setdefault("open_access", []).append("unpaywall")
+        provenance = {k: list(v) for k, v in (work.get("provenance") or {}).items()}
+        provenance.setdefault("open_access", []).append("unpaywall")
+        updated["provenance"] = provenance
+        return updated
     return work
 
 

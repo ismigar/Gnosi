@@ -542,4 +542,116 @@ describe('LiteraturePage', () => {
         expect(viewButton.classList.contains('btn-gnosi')).toBe(true);
         expect(viewButton.classList.contains('btn-gnosi-secondary')).toBe(true);
     });
+
+    it('coalesces overlapping SSE refreshes and isolates them across search switches', async () => {
+        const streams: FakeEventStream[] = [];
+        streamMocks.openEventStream.mockImplementation((url) => {
+            const stream = new FakeEventStream(url);
+            streams.push(stream);
+            return stream as unknown as EventSource;
+        });
+        await renderPage();
+
+        let resolveLiveA: ((value: unknown) => void) | null = null;
+        let resolveLiveB: ((value: unknown) => void) | null = null;
+        mockedCreateLiteratureSearch
+            .mockResolvedValueOnce({
+                counts: { unique_works: 0 },
+                id: 'search-a',
+                query: 'query a',
+                result_count: 0,
+                results: [],
+                source_ids: ['crossref'],
+                source_status: { crossref: { count: 0, state: 'queued' } },
+                state: 'queued',
+            })
+            .mockResolvedValueOnce({
+                counts: { unique_works: 0 },
+                id: 'search-b',
+                query: 'query b',
+                result_count: 0,
+                results: [],
+                source_ids: ['crossref'],
+                source_status: { crossref: { count: 0, state: 'queued' } },
+                state: 'queued',
+            });
+
+        mockedFetchLiteratureSearch.mockImplementation((searchId) => {
+            const callsForId = mockedFetchLiteratureSearch.mock.calls.filter(
+                ([id]) => id === searchId,
+            ).length;
+            if (searchId === 'search-a' && callsForId === 2) {
+                return new Promise((resolve) => { resolveLiveA = resolve; });
+            }
+            if (searchId === 'search-b' && callsForId === 2) {
+                return new Promise((resolve) => { resolveLiveB = resolve; });
+            }
+            return Promise.resolve({
+                counts: { unique_works: 0 },
+                id: searchId,
+                query: searchId,
+                result_count: 0,
+                results: [],
+                source_ids: ['crossref'],
+                source_status: { crossref: { count: 0, state: 'running' } },
+                state: 'running',
+            });
+        });
+
+        const page = requiredContainer();
+        await typeInto(requiredInput(page, 'input[aria-label="literature.search.query"]'), 'query a');
+        await submit(requiredForm(page));
+        const streamA = requiredItem(streams, 0, 'Stream A');
+
+        // Emit two overlapping SSE events for search-a while its live refresh is in flight.
+        await act(async () => {
+            streamA.emit('source.completed', new MessageEvent('source.completed', { lastEventId: '1' }));
+            streamA.emit('source.completed', new MessageEvent('source.completed', { lastEventId: '2' }));
+            await Promise.resolve();
+        });
+        expect(mockedFetchLiteratureSearch.mock.calls.filter(([id]) => id === 'search-a')).toHaveLength(2);
+
+        // Switch to search-b while search-a's refresh is still pending.
+        await typeInto(requiredInput(page, 'input[aria-label="literature.search.query"]'), 'query b');
+        await submit(requiredForm(page));
+        const streamB = requiredItem(streams, 1, 'Stream B');
+
+        // Queue a trailing refresh on search-b, then resolve the stale search-a refresh.
+        await act(async () => {
+            streamB.emit('source.completed', new MessageEvent('source.completed', { lastEventId: '1' }));
+            streamB.emit('source.completed', new MessageEvent('source.completed', { lastEventId: '2' }));
+            await Promise.resolve();
+        });
+        await act(async () => {
+            resolveLiveA?.({
+                counts: { unique_works: 0 },
+                id: 'search-a',
+                query: 'query a',
+                result_count: 0,
+                results: [],
+                source_ids: ['crossref'],
+                source_status: { crossref: { count: 0, state: 'running' } },
+                state: 'running',
+            });
+            await Promise.resolve();
+        });
+        // Stale search-a must not trigger any further refresh calls.
+        expect(mockedFetchLiteratureSearch.mock.calls.filter(([id]) => id === 'search-a')).toHaveLength(2);
+
+        // Resolving search-b's in-flight refresh runs its queued trailing refresh once.
+        await act(async () => {
+            resolveLiveB?.({
+                counts: { unique_works: 0 },
+                id: 'search-b',
+                query: 'query b',
+                result_count: 0,
+                results: [],
+                source_ids: ['crossref'],
+                source_status: { crossref: { count: 0, state: 'running' } },
+                state: 'running',
+            });
+            await Promise.resolve();
+        });
+        expect(mockedFetchLiteratureSearch.mock.calls.filter(([id]) => id === 'search-b')).toHaveLength(3);
+    });
 });
