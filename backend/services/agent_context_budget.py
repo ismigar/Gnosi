@@ -131,6 +131,8 @@ _IMAGE_TOKEN_ALLOWANCE = 2048
 
 def _strip_data_url_images(item: Any) -> tuple[Any, int]:
     """Replace base64 image data URLs before text tokenization and count embedded images."""
+    if hasattr(item, "model_dump"):
+        item = item.model_dump(mode="json")
     if isinstance(item, dict):
         if item.get("type") == "image_url" and isinstance(item.get("image_url"), dict):
             url = item["image_url"].get("url")
