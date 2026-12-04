@@ -21,6 +21,8 @@ if TYPE_CHECKING:
     from backend.domains.llm_wiki.ingestion import ReviewRuntime
     from backend.domains.llm_wiki.contextual_reading import CheckpointScope, ContextualReader
 
+BindReferences = Callable[[dict[str, object], list[dict[str, object]]], dict[str, object]]
+
 Validate = Callable[[dict[str, object], list[dict[str, object]], list[dict[str, object]]], None]
 
 
@@ -185,9 +187,14 @@ class AuditRanges:
 
 def audit_in_batches(worker: ContextualReader, reviewer: ReviewRuntime, primary: dict[str, object],
                     drafts: list[dict[str, object]], support: list[dict[str, object]], coverage: list[object],
-                    key: str, validate: Validate, scope: CheckpointScope | None = None) -> dict[str, object]:
+                    key: str, validate: Validate, scope: CheckpointScope | None = None, *,
+                    bind_references: BindReferences | None = None) -> dict[str, object]:
     def original_request(subset: list[dict[str, object]]) -> tuple[dict[str, object], list[dict[str, object]]]:
-        return note_batch_request(primary, subset, support, coverage, worker.dimensions)
+        payload, sources = note_batch_request(primary, subset, support, coverage, worker.dimensions)
+        if bind_references:
+            additions = page_context(worker.pdf_edges, sources, sources).additions
+            payload = bind_references(payload, [*sources, *additions])
+        return payload, sources
 
     def request_for(subset: list[dict[str, object]]) -> tuple[dict[str, object], list[dict[str, object]]]:
         payload, sources = original_request(subset)
@@ -239,18 +246,21 @@ def audit_in_batches(worker: ContextualReader, reviewer: ReviewRuntime, primary:
             accept_batch(f"audit-notes-{ranges.passage_id}-{start}", start, end)
         start = end
 
-    covered = review_coverage(worker, reviewer, primary, coverage, claims, key, validate, scope)
+    covered = review_coverage(worker, reviewer, primary, coverage, claims, key, validate, scope, bind_references=bind_references)
     return {**covered, "changes": [*changes, *records(covered["changes"])]}
 
 
 def review_coverage(worker: ContextualReader, reviewer: ReviewRuntime, primary: dict[str, object],
                     coverage: list[object], claims: list[dict[str, object]], key: str, validate: Validate,
-                    scope: CheckpointScope | None, *, recover_only: bool = False) -> dict[str, object]:
+                    scope: CheckpointScope | None, *, recover_only: bool = False,
+                    bind_references: BindReferences | None = None) -> dict[str, object]:
     payload = audit_payload(primary, [], [], coverage, worker.dimensions)
     payload["instruction"] = ("Check the whole original for omissions against the claims already accepted in the review. "
         "Add only missing substantive claims at position 0 with exact primary quotations. Record remaining issues.")
     context = page_context(worker.pdf_edges, [primary], [primary])
     coverage_sources = [primary, *context.additions]
+    if bind_references:
+        payload = bind_references(payload, coverage_sources)
     def coverage_fits(items: list[dict[str, object]]) -> bool:
         request = context.prompt({**payload, "reviewed_claims": items}, audit=True)
         return fits_review(reviewer, "source-audit", worker.title, worker.language, request)

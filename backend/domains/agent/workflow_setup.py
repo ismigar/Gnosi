@@ -212,9 +212,7 @@ def _select_model_route(
             provider,
             (profile.providers or {}).get(provider) or {},
         ),
-        quality_scores=quality_scores(),
-        usage=usage,
-        budget=budget,
+        quality_scores=quality_scores(), usage=usage, budget=budget,
         selector=decision_selector(
             configured_strategy["decision_engine"], profile.providers, budget,
             disconnected=profile.ai_cfg.get("disconnected_providers") or [],

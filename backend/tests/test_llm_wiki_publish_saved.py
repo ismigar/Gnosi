@@ -10,6 +10,7 @@ import pytest
 from backend.domains.llm_wiki import ingestion as llm_wiki_ingestion
 from backend.domains.llm_wiki.chunking import reading_chunk_budget, reading_chunks
 from backend.domains.llm_wiki.origins import finalize_origin
+from backend.domains.llm_wiki.reading_identity import plan_revisions
 from backend.domains.llm_wiki.reading_quality import REVIEW_QUALITY_VERSION
 from backend.services import llm_wiki_publish_saved, reading_estimate
 
@@ -61,7 +62,7 @@ def test_can_publish_saved_requires_completed_joint_review_and_pending_audits(
     assert reading_estimate._can_publish_saved(semantic, remaining, saved) is expected
 
 
-def test_resolve_plan_accepts_operator_published_checkpoint_without_rereading() -> None:
+def test_resolve_plan_accepts_operator_published_checkpoint_without_rereading(monkeypatch: pytest.MonkeyPatch) -> None:
     origin = finalize_origin(
         {
             "kind": "text",
@@ -77,6 +78,15 @@ def test_resolve_plan_accepts_operator_published_checkpoint_without_rereading() 
         update_job=Mock(),
     )
     sources = llm_wiki_ingestion._PreparedSources([origin], [], [], chunks)
+    version_args = ("reader", "Ethics", "ca", {}, [])
+    saved_revision, legacy_revision = plan_revisions(
+        *version_args, [{"title": "Previous Brain index"}], chunks, [origin], "reviewer", semantic=True,
+    )
+    revisions = plan_revisions(
+        *version_args, [{"title": "Updated Brain index"}], chunks, [origin], "reviewer", semantic=True,
+    )
+    assert revisions[0] == saved_revision
+    assert revisions[1] != legacy_revision
     saved_plan: dict[str, object] = {
         "summary": "Overview",
         "notes": [],
@@ -88,7 +98,7 @@ def test_resolve_plan_accepts_operator_published_checkpoint_without_rereading() 
     }
     checkpoint: dict[str, object] = {
         "plan": saved_plan,
-        "reading_revision": "rev-1",
+        "reading_revision": saved_revision,
         "origin_hashes": [origin["content_hash"]],
         "model": "gpt-5.6-luna",
     }
@@ -98,15 +108,30 @@ def test_resolve_plan_accepts_operator_published_checkpoint_without_rereading() 
         sources,
         [],
         [],
-        "rev-1",
+        revisions,
         checkpoint,
         "job-1",
         "job-2",
         deps,  # type: ignore[arg-type]
+        offline_only=True,
     )
     assert plan is saved_plan
     assert models == ["gpt-5.6-luna"]
     deps.update_job.assert_called_once()
+    reader = Mock()
+    monkeypatch.setattr(llm_wiki_ingestion, "ContextualReader", reader)
+    checkpoint["reading_revision"] = "changed-source-or-config"
+    with pytest.raises(RuntimeError, match="Saved review changed before offline publication"):
+        llm_wiki_ingestion._resolve_plan(
+            "Ethics", "ca", sources, [], [], revisions, checkpoint, "job-1", "job-2",
+            deps, offline_only=True,  # type: ignore[arg-type]
+        )
+    reader.assert_not_called()
+    llm_wiki_ingestion._resolve_plan(
+        "Ethics", "ca", sources, [], [], revisions, checkpoint, "job-1", "job-2",
+        deps,  # type: ignore[arg-type]
+    )
+    reader.return_value.run.assert_called_once()
 
 
 def test_build_offline_plan_applies_saved_audits_and_never_calls_ai(monkeypatch: pytest.MonkeyPatch) -> None:

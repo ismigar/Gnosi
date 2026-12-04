@@ -362,6 +362,7 @@ def revalidate_saved_batch(engine: SemanticReader, batch: ReviewBatch) -> Review
         }
         del engine.state["reviewed_groups"][batch.key]
         revisions.pop(batch.key, None)
+        engine.state.get("review_sources", {}).pop(batch.key, None)
         engine.state["completed"] = False
         engine.save()
         # Keep the original prompt so a legacy raw checkpoint can still prove
@@ -375,8 +376,9 @@ def revalidate_saved_batch(engine: SemanticReader, batch: ReviewBatch) -> Review
     except (ValueError, TypeError, KeyError, ValidationError, RuntimeError) as error:
         engine.state.setdefault("invalidated_review_groups", {})[batch.key] = {"answer": answer, "error": str(error)}
         del engine.state["reviewed_groups"][batch.key]
-        engine.state.get("review_sources", {}).pop(batch.key, None)
         engine.state.get("pdf_review_revisions", {}).pop(batch.key, None)
+        engine.state.get("review_sources", {}).pop(batch.key, None)
+        engine.state["completed"] = False
         engine.save()
         return replace(batch, payload={**batch.payload, "prior_review_failure": str(error),
                                        "retrieved_originals": [source_view(s) for s in batch.retrieved]})
@@ -388,7 +390,10 @@ def restore_review_result(engine: SemanticReader, batch: ReviewBatch) -> tuple[R
         raise ReadingCheckpointUnavailable("The original joint review is incomplete")
     saved_sources = engine.state.get("review_sources", {}).get(batch.key)
     if saved_sources is not None:
-        batch = replace(batch, retrieved=evidence_lookup.restore(evidence_lookup.originals(engine.reader.chunks), saved_sources))
+        try:
+            batch = replace(batch, retrieved=evidence_lookup.restore(evidence_lookup.originals(engine.reader.chunks), saved_sources))
+        except RuntimeError as error:
+            raise ReadingCheckpointUnavailable(str(error)) from error
     answer = engine.state["reviewed_groups"][batch.key]
     validated = bind_review(answer, batch.evidence_targets, engine.reader.dimensions, shared_evidence=batch.evidence)
     validate_reviewed_prose([n for n in validated if "_review_omission" not in n], batch.evidence, engine.reader.language)

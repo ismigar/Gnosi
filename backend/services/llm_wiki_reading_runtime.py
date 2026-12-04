@@ -10,6 +10,8 @@ from collections.abc import Callable
 from typing import Any, Never, TYPE_CHECKING, TypedDict
 
 if TYPE_CHECKING:
+    from backend.domains.llm_wiki.audit_corrections import Correction
+    from backend.domains.llm_wiki.contextual_reading import ContextualReader
     from backend.domains.llm_wiki.semantic_quote_selection import QuoteSelection
     from backend.services.agent_output_repair import OutputRepair
 
@@ -108,7 +110,7 @@ def _retain_reading_findings(envelope: Any, text: str, error: Exception) -> None
     if not isinstance(envelope, dict) or envelope.get("reading_engine") != "semantic":
         return
     phase = envelope.get("phase")
-    if phase not in {"verify", "source-repair"}:
+    if phase not in {"verify", "source-repair", "source-assessment"}:
         return
 
     import jsonschema
@@ -121,6 +123,10 @@ def _retain_reading_findings(envelope: Any, text: str, error: Exception) -> None
     try:
         answer = json.loads(_validate_output(text, {"type": "object"}))
     except (ValueError, jsonschema.ValidationError):
+        return
+    if phase == "source-assessment":
+        from backend.domains.llm_wiki.assessment_evidence import observe_assessment
+        observe_assessment(text, envelope)
         return
     issues = issue_texts(answer.get("unresolved_issues"))
     if phase == "verify":
@@ -143,6 +149,7 @@ class ReadingRuntime:
     reuse_results: bool = True
     skill_id: str = SKILL_ID
     provider_base_url: str | None = None
+    correction_crop: bytes | None = None
 
     @property
     def audit_batch_size(self) -> int:
@@ -185,7 +192,7 @@ class ReadingRuntime:
         """Size the available audit wire or conservatively bound other reading phases."""
         from backend.domains.llm_wiki.semantic_quote_selection import quote_selection
         envelope = json.loads(prompt)
-        if envelope.get("phase") in {"source-audit", "source-audit-batch"}:
+        if envelope.get("phase") in {"source-assessment", "source-disposition", "source-audit", "source-audit-batch"}:
             return self._structured_input(prompt, envelope)[3]
         canonical = self.count_tokens(prompt)
         selection = quote_selection(envelope)
@@ -269,7 +276,7 @@ class ReadingRuntime:
         for numbered in (True, False):
             selection = quote_selection(envelope, number_audit_evidence=numbered) if isinstance(envelope, dict) else None
             operation_input = compact_structured_input(selection.input) if selection else prompt
-            if isinstance(envelope, dict) and envelope.get("phase") == "source-audit-batch":
+            if isinstance(envelope, dict) and envelope.get("phase") in {"source-assessment", "source-audit-batch"}:
                 operation_input = compact_structured_input(prompt)
             schema = selection.schema if selection else canonical
             size = self.count_tokens(operation_input, output_schema=schema)
@@ -307,13 +314,22 @@ class ReadingRuntime:
                       *, literal_only: bool = False) -> tuple[str, str]:
         """Look up validated audit operations, including a coverage pass whose phase write was interrupted."""
         from backend.domains.llm_wiki.contextual_reading import ReadingCheckpointUnavailable
+        from backend.domains.llm_wiki.passage_repair_notes import single_quote_proposal
         from backend.domains.llm_wiki.semantic_quote_selection import quote_selection
         from backend.services.agent_execution import recover_reading_operation
         envelope = json.loads(prompt)
-        for numbered in ((False,) if literal_only else (False, True)):
-            selection = quote_selection(envelope, number_audit_evidence=numbered)
+        if envelope.get('phase') == 'source-audit-batch' and envelope.get('source_binding'):
+            from backend.services.reading_correction_facsimile import recover_batch
+            return recover_batch(self, prompt, envelope, validate, timeout)
+        variants = [(envelope, False)]
+        if not literal_only and envelope.get("phase") == "source-audit":
+            variants.append((envelope, True))
+        if previous := single_quote_proposal(envelope):
+            variants.append((previous, True))
+        for request, numbered in variants:
+            selection = quote_selection(request, number_audit_evidence=numbered)
             wire = compact_structured_input(selection.input) if selection else prompt
-            schema = selection.schema if selection else envelope["output_schema"]
+            schema = selection.schema if selection else request["output_schema"]
             operation = self._structured_operation(wire, schema, timeout, 2, {})
             def restored(text: str) -> str:
                 item = json.loads(selection.restore(text) if selection else text)
@@ -333,7 +349,22 @@ class ReadingRuntime:
             calls = 1
         elif data.get("phase") == "verify" and data.get("reading_engine") == "semantic":
             options["reading_review_notes"] = len(data.get("notes", []))
+        elif data.get("phase") == "source-assessment":
+            options["reading_review_notes"] = max(len(data["findings"]), len(data["proposed_notes"]))
         return self._structured_operation(prompt, schema, timeout, calls, options)
+
+    def with_correction_facsimile(self, worker: ContextualReader, entries: list[Correction],
+                                 payload: dict[str, Any]) -> tuple[ReadingRuntime, dict[str, Any]]:
+        from backend.services.reading_correction_facsimile import with_facsimile
+        return with_facsimile(self, worker, entries, payload)
+
+    def targeted_correction(self, worker: ContextualReader, entry: Correction, decision: dict[str, Any], *,
+                            source: dict[str, object] | None = None, anchor: str = '',
+                            extra_targets: list[tuple[dict[str, object], str]] | None = None,
+                            recover_only: bool = False) -> dict[str, Any] | None:
+        from backend.services.reading_targeted_repair import prepare_targeted_review, execute_targeted_review
+        repair = prepare_targeted_review(worker, self, entry, decision, source=source, anchor=anchor, extra_targets=extra_targets)
+        return execute_targeted_review(self, repair, recover_only=recover_only)
 
     def generate_structured(self, prompt: str, validate: Callable[[dict[str, object]], None], timeout: int) -> tuple[str, str]:
         import jsonschema
@@ -352,7 +383,7 @@ class ReadingRuntime:
                          and "needs_specialist" in envelope["output_schema"]["properties"]["passages"]["items"]["properties"])
         draft_schema = _draft_schema(envelope, selection, paired_reader)
         source_review = (isinstance(envelope, dict) and envelope.get("reading_engine") == "semantic"
-                         and envelope.get("phase") in {"source-repair", "source-audit", "source-audit-batch", "verify"})
+                         and envelope.get("phase") in {"source-repair", "source-disposition", "source-assessment", "source-audit", "source-audit-batch", "verify"})
         individual = source_review and envelope["phase"] == "source-audit"
         audit_findings: dict[str, None] = {}
         def observe(text: str, amendment: bool) -> None:
@@ -375,14 +406,45 @@ class ReadingRuntime:
                 except ReadingCheckpointUnavailable:
                     pass
             options: _OutputOptions = {}
+            from backend.services.reading_correction_facsimile import bind_image
+            bind_image(operation, envelope, self.correction_crop)
             if draft_schema is not None:
                 options["draft_schema"] = draft_schema
             if individual:
                 options["observe_model_output"] = observe
-            result = run_sync(operation, snapshot=self.snapshot, output_validator=checked, output_repair=repair, **options)
+            elif source_review and envelope["phase"] == "source-assessment":
+                from backend.domains.llm_wiki.assessment_evidence import observe_assessment
+                options["observe_model_output"] = lambda text, amendment: observe_assessment(text, envelope, validate)
+            result = run_sync(operation, snapshot=self.snapshot, output_validator=checked, output_repair=repair, reading_crop=self.correction_crop, **options)
         except (ValueError, jsonschema.ValidationError) as error:
             _structured_error(error, audit_findings, source_review, selection)
         return selection.restore(result.result, draft_schema=draft_schema) if selection else result.result, result.model
+
+    def recover_repair_proposal(self, prompt: str, validate: Callable[[dict[str, object]], None], timeout: int,
+                                jobs: tuple[str, ...]) -> tuple[str, str]:
+        from backend.domains.llm_wiki.contextual_reading import ReadingCheckpointUnavailable
+        from backend.services.reading_repair_proposals import recover_proposal, replay_inputs
+        for variant in replay_inputs(self, prompt):
+            try:
+                return self.recover_audit(variant, validate, timeout)
+            except ReadingCheckpointUnavailable:
+                pass
+            envelope = json.loads(variant)
+            selection, wire, schema, _ = self._structured_input(variant, envelope)
+            if selection and self.reuse_results:
+                operation = self._reading_operation(wire, schema, timeout, envelope)
+                candidate = recover_proposal(self, operation, selection, jobs, validate)
+                if candidate is not None:
+                    return candidate, self.model
+        raise ReadingCheckpointUnavailable("No saved proposal for the supplied originals and findings")
+
+    def generate_repair_proposal(self, prompt: str, validate: Callable[[dict[str, object]], None], timeout: int,
+                                 jobs: tuple[str, ...]) -> tuple[str, str]:
+        from backend.domains.llm_wiki.contextual_reading import ReadingCheckpointUnavailable
+        try:
+            return self.recover_repair_proposal(prompt, validate, timeout, jobs)
+        except ReadingCheckpointUnavailable:
+            return self.generate_structured(prompt, validate, timeout)
 
     def _repair_structured(self, prompt: str, envelope: Any, selection: QuoteSelection | None,
                            validate: Callable[[dict[str, object]], None], text: str, error: Exception) -> OutputRepair | None:
@@ -401,16 +463,17 @@ class ReadingRuntime:
             if amendment is None:
                 return None
             return OutputRepair(compact_structured_input(amendment.input), amendment.output_schema, amendment.restore)
-        if selection and isinstance(error, json.JSONDecodeError):
+        assessment = isinstance(envelope, dict) and envelope.get("phase") == "source-assessment"
+        if (selection or assessment) and isinstance(error, json.JSONDecodeError):
             # Some providers report stop even when a long structured answer
             # ends inside a value, including short review prefixes. Retrying
             # the complete batch repeats all
             # originals; let the reader split it inside the same book cap.
             incomplete = error.msg.startswith("Unterminated string") or error.pos >= len(text.rstrip()) - 1
-            review_started = selection.phase == "verify" and text.lstrip().startswith("{")
+            review_started = (assessment or (selection and selection.phase == "verify")) and text.lstrip().startswith("{")
             if incomplete and (len(text.encode()) >= 4096 or review_started):
                 from backend.domains.llm_wiki.reading_batch_recovery import IncompleteReadingBatch
-                raise IncompleteReadingBatch() from error
+                raise IncompleteReadingBatch(text if assessment else "") from error
         # A schema rejection can hide bad citations in the same draft.
         # Collect both before spending another call on a full rewrite.
         if isinstance(envelope, dict) and envelope.get("reading_engine") == "semantic":

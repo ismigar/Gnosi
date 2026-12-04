@@ -270,7 +270,7 @@ def preferred_role_from_runtime(profile: Any) -> str | None:
         descriptor = getattr(entry, "descriptor", None)
         if descriptor is None:
             continue
-        if descriptor.id not in active_ids:
+        if active_ids and descriptor.id not in active_ids:
             continue
         metadata = getattr(descriptor, "metadata", None) or {}
         role = str(metadata.get("preferred_role") or metadata.get("preferred_model_role") or "").strip().lower()

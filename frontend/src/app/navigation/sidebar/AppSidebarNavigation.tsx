@@ -47,6 +47,7 @@ export function SidebarRail({
                 to={legacyBrowserPathToCanonical(to)}
                 end={to === '/'}
                 title={label}
+                data-gnosi-tooltip-shortcut={shortcut || undefined}
                 aria-label={label}
                 onPointerEnter={() => { void preloadApplicationRoute(to); }}
                 onFocus={() => { void preloadApplicationRoute(to); }}
@@ -57,10 +58,6 @@ export function SidebarRail({
                 )}
             >
                 <Icon size={16} strokeWidth={1.5} />
-                <span className="app-sidebar__tooltip">
-                    <span>{label}</span>
-                    {shortcut ? <kbd className="app-sidebar__tooltip-kbd">{shortcut}</kbd> : null}
-                </span>
             </NavLink>;
         })}
         {showQuickAccess ? <button
@@ -74,9 +71,6 @@ export function SidebarRail({
             onClick={onToggleQuickAccess}
         >
             <PanelTopOpen size={16} strokeWidth={1.5} />
-            <span className="app-sidebar__tooltip">
-                <span>{t('sidebar.open_app_launcher', 'More applications')}</span>
-            </span>
         </button> : null}
     </div>;
 }
@@ -101,6 +95,7 @@ export function SidebarFooter({
     userLabel,
 }: SidebarFooterProps) {
     const { t } = useTranslation();
+    const logoutLabel = userLabel ? t('sidebar.logout_tooltip_label', 'Sign out ({{user}})', { user: userLabel }) : null;
     return <div className="app-sidebar__footer">
         {isPersonal ? <VaultMenu /> : null}
         <HelpMenu onSelect={onSelect} />
@@ -117,11 +112,11 @@ export function SidebarFooter({
             )}
         >
             <Gauge size={16} strokeWidth={1.5} />
-            <span className="app-sidebar__tooltip"><span>{t('sidebar.nav_dashboard')}</span></span>
         </NavLink>
         <button
             className="app-sidebar__item"
             title={t('sidebar.nav_settings')}
+            data-gnosi-tooltip-shortcut="Ctrl ,"
             aria-label={t('sidebar.nav_settings')}
             onClick={onOpenSettings}
             onPointerEnter={onPreloadSettings}
@@ -129,23 +124,16 @@ export function SidebarFooter({
             onTouchStart={onPreloadSettings}
         >
             <Settings size={16} strokeWidth={1.5} />
-            <span className="app-sidebar__tooltip">
-                <span>{t('sidebar.nav_settings')}</span>
-                <kbd className="app-sidebar__tooltip-kbd">Ctrl ,</kbd>
-            </span>
         </button>
-        {userLabel ? <button
+        {logoutLabel ? <button
             className="app-sidebar__item"
-            title={t('sidebar.logout_tooltip_title', '{{user}} — Sign out', { user: userLabel })}
-            aria-label={t('sidebar.logout_tooltip_label', 'Sign out ({{user}})', { user: userLabel })}
+            title={logoutLabel}
+            aria-label={logoutLabel}
             onClick={() => {
                 void onLogout();
             }}
         >
             <LogOut size={16} strokeWidth={1.5} />
-            <span className="app-sidebar__tooltip">
-                <span>{t('sidebar.logout_tooltip_label', 'Sign out ({{user}})', { user: userLabel })}</span>
-            </span>
         </button> : null}
     </div>;
 }
@@ -163,6 +151,7 @@ export function QuickAccessMenu({ items, navigationRef, onSelect }: QuickAccessM
     return <nav
         ref={navigationRef}
         className="app-quick-access"
+        data-gnosi-tooltip-placement="inline-end"
         role="menu"
         aria-label={t('sidebar.quick_access', 'Quick access')}
     >
@@ -183,7 +172,6 @@ export function QuickAccessMenu({ items, navigationRef, onSelect }: QuickAccessM
                 )}
             >
                 <Icon size={16} strokeWidth={1.5} />
-                <span className="app-sidebar__tooltip"><span>{label}</span></span>
             </NavLink>;
         })}
     </nav>;

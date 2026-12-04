@@ -190,6 +190,8 @@ def test_open_findings_survive_malformed_siblings_and_restarts_until_each_has_a_
         phase = req["phase"]
         calls.append(phase)
         if phase == "source-audit-batch":
+            if "originals" not in req:
+                return {}  # Both omitted correction slots still require individual reviews.
             result = decisions(req)
             result["passage_1"]["unresolved_issues"] = [group_issue]
             result["passage_2"]["assessment"] = None
@@ -229,7 +231,7 @@ def test_open_findings_survive_malformed_siblings_and_restarts_until_each_has_a_
     receipts = store["finished", "semantic-state"]["independent_reviews"]
     matching = next(r for r in receipts.values() if group_issue in r.get("audit_findings", []))
     assert individual_issue in matching["audit_findings"] and len(matching["answer"]["finding_resolutions"]) >= 2
-    assert calls.count("source-audit-batch") == calls.count("source-synthesis") == 1
+    assert calls.count("source-audit-batch") == 2 and calls.count("source-synthesis") == 1
 
 
 def test_governed_batch_keeps_an_open_finding_when_a_sibling_has_a_schema_error(runtime, monkeypatch):
@@ -247,7 +249,7 @@ def test_governed_batch_keeps_an_open_finding_when_a_sibling_has_a_schema_error(
                 "evidence_quote_id": 1, "unresolved_issues": [], "changes": [], "finding_resolutions": {
                     "issue_1": {"status": "addressed", "reason": "The original names experience as the counterexample."}}}
     calls = install_workflow(monkeypatch, [json.dumps(x) for x in
-        (grouped, targeted, targeted, {"summary": "The original attributes each claim to its speaker."})])
+        (grouped, {}, targeted, targeted, {"summary": "The original attributes each claim to its speaker."})])
     reader, _, states = setup(count=3)
     with execution_scope(scope):
         parent = execution.create_job_run(snapshot, "batch-with-findings", "knowledge.process-source")
@@ -256,9 +258,9 @@ def test_governed_batch_keeps_an_open_finding_when_a_sibling_has_a_schema_error(
         reader.dependencies.citation_issues = None
         plan, _ = reader.run()
     requests = [json.loads(json.loads(call["messages"][0].content)["input"]) for call in calls]
-    assert [r["phase"] for r in requests] == ["source-audit-batch", "source-audit", "source-audit", "source-synthesis"]
-    targeted = {r["original"]["location"]["section"]: json.dumps(r["coverage"]) for r in requests[1:3]}
-    assert issue in targeted["Section 0"] and issue not in targeted["Section 1"]
+    assert [r["phase"] for r in requests] == ["source-audit-batch", "source-audit-batch", "source-audit", "source-audit", "source-synthesis"]
+    coverage = {r["original"]["location"]["section"]: json.dumps(r["coverage"]) for r in requests[2:4]}
+    assert issue in coverage["Section 0"] and issue not in coverage["Section 1"]
     assert issue in json.dumps(states["new", "semantic-state"]["independent_reviews"]) and plan["reviewed"]
 
 
@@ -507,3 +509,56 @@ def test_independent_audit_only_removes_exact_duplicates_remaining_after_all_cha
     else:
         with pytest.raises(PassageReviewIssue, match="identical copy remains"):
             apply_changes(answer, [drafted, drafted], primary, [primary], [])
+
+
+def test_grouped_corrections_keep_paid_siblings_and_fresh_objections_across_resume():
+    original = "Check who advances the claim using the numbered original 1."
+    fresh = "The last sentence also qualifies the claim."
+    original_number = {}
+    corrected = []
+    singles = []
+
+    def generate(request):
+        phase = request["phase"]
+        if phase == "source-synthesis":
+            return {"summary": "The author's counterexample challenges the claim."}
+        if phase == "source-audit-batch" and "originals" in request:
+            output = decisions(request)
+            for slot, decision in output.items():
+                num = request["passages"][slot]["primary"]
+                original_number[request["originals"][num - 1]["text"]] = str(num)
+                decision["unresolved_issues"] = [original]
+            return output
+
+        def answer(material):
+            references = material["prior_review_references"]
+            assert references["applies_to_findings"] == [original]
+            assert references["past_original_to_current"][original_number[material["original"]["text"]]] == 1
+            return {**resolved(material), "assessment": "The author challenges the opponent's claim.",
+                    "evidence_quote": material["original"]["text"], "changes": [], "unresolved_issues": []}
+
+        if phase == "source-audit-batch":
+            corrected.append(list(request["passages"]))
+            output = {slot: answer(material) for slot, material in request["passages"].items()}
+            output["passage_2"]["finding_resolutions"]["issue_1"] = {"status": "unresolved", "reason": fresh}
+            return output
+        singles.append(request)
+        if len(singles) == 1:
+            raise reading_budget.ReadingBudgetError("reading_budget_pending_cost")
+        return answer(request)
+
+    reader, _, saved = setup(count=2)
+    configure(reader, generate)
+    with pytest.raises(reading_budget.ReadingBudgetError):
+        reader.run()
+    state = saved["new", "semantic-state"]
+    assert len(state["independent_reviews"]) == 1
+    assert next(iter(state["pending_audits"].values()))["audit_findings"] == [original, fresh]
+    again, _, _ = setup(count=2, checkpoints=saved, resume="new")
+    again.job_id = "next"
+    configure(again, generate)
+    plan, _ = again.run()
+    assert plan["reviewed"] and len(corrected) == 1
+    assert all(req["original"]["text"].startswith("Argument 1") for req in singles)
+    assert [row["independent_finding"] for row in singles[-1]["coverage"]
+            if isinstance(row, dict) and "finding_id" in row] == [original, fresh]
