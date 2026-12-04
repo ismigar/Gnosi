@@ -126,14 +126,45 @@ def reading_price_counter(provider: str, model: str) -> tuple[Callable[[str], in
     return lambda text: len(text.encode("utf-8")), "utf8-conservative-upper-bound"
 
 
+_IMAGE_TOKEN_ALLOWANCE = 2048
+
+
+def _strip_data_url_images(item: Any) -> tuple[Any, int]:
+    """Replace base64 image data URLs before text tokenization and count embedded images."""
+    if isinstance(item, dict):
+        if item.get("type") == "image_url" and isinstance(item.get("image_url"), dict):
+            url = item["image_url"].get("url")
+            if isinstance(url, str) and url.startswith("data:image/"):
+                return {**item, "image_url": {**item["image_url"], "url": "data:image/omitted"}}, 1
+        out: dict[str, Any] = {}
+        images = 0
+        for key, value in item.items():
+            cleaned, count = _strip_data_url_images(value)
+            out[key] = cleaned
+            images += count
+        return out, images
+    if isinstance(item, list):
+        items: list[Any] = []
+        images = 0
+        for entry in item:
+            cleaned, count = _strip_data_url_images(entry)
+            items.append(cleaned)
+            images += count
+        return items, images
+    return item, 0
+
+
 def messages_budget(messages: list[Any], model: str, window: int, tools: Any = None) -> dict[str, Any]:
     import json
-    content = json.dumps([message.model_dump(mode="json") if hasattr(message, "model_dump") else message for message in messages], ensure_ascii=False)
+    dumped = [message.model_dump(mode="json") if hasattr(message, "model_dump") else message for message in messages]
+    sanitized, image_count = _strip_data_url_images(dumped)
+    content = json.dumps(sanitized, ensure_ascii=False)
     if tools:
         content += json.dumps(tools, ensure_ascii=False)
     measured = count_tokens(content, model)
+    total_tokens = measured.tokens + image_count * _IMAGE_TOKEN_ALLOWANCE
     reserve = max(2048, window // 4)
-    return {"input_tokens": measured.tokens, "response_reserve": reserve,
+    return {"input_tokens": total_tokens, "response_reserve": reserve,
             "framing_reserve": 512, "window": window,
-            "method": measured.method, "estimated": measured.estimated,
-            "fits": measured.tokens + reserve + 512 <= window}
+            "method": measured.method, "estimated": measured.estimated or image_count > 0,
+            "fits": total_tokens + reserve + 512 <= window}

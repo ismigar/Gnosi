@@ -101,11 +101,20 @@ def unchanged_target(anchor: dict[str, Any], targets: list[dict[str, Any]], cove
     return anchor["target"] == coverage if anchor["coverage"] else anchor["target"] in targets
 
 
+def _attach_visual_manifest(payload: dict[str, object], visual_pages: dict[str, Any] | None) -> None:
+    if isinstance(visual_pages, dict):
+        from backend.domains.llm_wiki.pdf_visual_pages import VISUAL_PAGE_INSTRUCTION
+
+        payload["visual_pages"] = visual_pages
+        payload["instruction"] = str(payload["instruction"]) + VISUAL_PAGE_INSTRUCTION
+
+
 def assess_revision(reader: ContextualReader, reviewer: ReviewRuntime, passage: dict[str, object],
                     notes: list[dict[str, object]], primary: dict[str, object], evidence: list[dict[str, object]],
                     evidence_quote: str, findings: list[str], draft_positions: list[int | None], unsupported: set[int],
                     context: PageContext, checkpoint_jobs: tuple[str, ...], rejected: dict[str, Any] | None,
-                    draft_notes: list[dict[str, object]], proposal: dict[str, object] | None = None) -> list[str]:
+                    draft_notes: list[dict[str, object]], proposal: dict[str, object] | None = None,
+                    *, visual_pages: dict[str, Any] | None = None) -> list[str]:
     previous = rejected or {}
     targets = assessment_targets(notes, reader.dimensions)
     original_anchors = previous.get("anchors", {})
@@ -120,7 +129,8 @@ def assess_revision(reader: ContextualReader, reviewer: ReviewRuntime, passage: 
         findings = list(dict.fromkeys([*findings, "Coverage: Verify the revised account of the original, including every omission."]))
     try:
         return assess_proposal(reader, reviewer, passage, notes, primary, evidence, evidence_quote, findings,
-                               draft_positions, unsupported, context, checkpoint_jobs, draft_notes, bound)
+                               draft_positions, unsupported, context, checkpoint_jobs, draft_notes, bound,
+                               visual_pages=visual_pages)
     except ReportedAuditIssues as error:
         objections = error.anchors if isinstance(error, AssessmentObjections) else {}
         rejected_again = RejectedProposal(passage, list(dict.fromkeys([*findings, *error.issues])), previous, objections)
@@ -316,7 +326,8 @@ def assess_proposal(reader: ContextualReader, reviewer: ReviewRuntime, passage: 
                     notes: list[dict[str, object]], primary: dict[str, object], evidence: list[dict[str, object]],
                     evidence_quote: str, findings: list[str], draft_positions: list[int | None],
                     unsupported: set[int], context: PageContext, checkpoint_jobs: tuple[str, ...],
-                    draft_notes: list[dict[str, object]] | None = None, anchors: dict[str, Any] | None = None) -> list[str]:
+                    draft_notes: list[dict[str, object]] | None = None, anchors: dict[str, Any] | None = None,
+                    *, visual_pages: dict[str, Any] | None = None) -> list[str]:
     sources = list({segment_source_key(s): s for s in [primary, *evidence]}.values())
     numbers = {segment_source_key(s): i for i, s in enumerate(sources, 1)}
     draft_notes = draft_notes or []
@@ -387,6 +398,8 @@ def assess_proposal(reader: ContextualReader, reviewer: ReviewRuntime, passage: 
             " number and copy an exact original_excerpt of its affected wording. Verify that the selected proposal"
             " actually repairs that original. For a general finding use original_note zero and an empty excerpt.")
 
+    _attach_visual_manifest(payload, visual_pages)
+
     def credited_rows(rows: list[dict[str, Any]]) -> dict[str, list[str]]:
         return checked_prefix(rows, choices, schema, targets, coverage, findings,
                               draft_positions, unsupported, draft_notes, anchors)
@@ -408,5 +421,6 @@ def assess_proposal(reader: ContextualReader, reviewer: ReviewRuntime, passage: 
     for group in (remaining[:middle], remaining[middle:]):
         if group:
             limits.extend(assess_proposal(reader, reviewer, passage, notes, primary, evidence, evidence_quote,
-                                          group, draft_positions, unsupported, context, checkpoint_jobs, draft_notes, anchors))
+                                          group, draft_positions, unsupported, context, checkpoint_jobs, draft_notes, anchors,
+                                          visual_pages=visual_pages))
     return list(dict.fromkeys(limits))

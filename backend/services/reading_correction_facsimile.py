@@ -43,9 +43,96 @@ def with_facsimile(reviewer: ReadingRuntime, worker: ContextualReader, entries: 
     return replace(reviewer, correction_crop=png), updated
 
 
+def with_visual_pages(runtime: Any, reader: ContextualReader, origin_id: str, pages: list[int],
+                      payload: dict[str, Any], *, phase: str,
+                      reasons: dict[int, tuple[str, ...]] | None = None) -> tuple[Any, dict[str, Any]]:
+    """Attach rendered visual PDF page(s) when the runtime model supports vision and fits budget."""
+    from pathlib import Path
+    from backend.agent.model_catalog import catalog_model_metadata_index
+    from backend.domains.llm_wiki.chunking import encoded
+    from backend.domains.llm_wiki.pdf_visual_pages import VISUAL_PAGE_INSTRUCTION, render_visual_pages
+
+    provider = getattr(runtime, "provider", None)
+    model = getattr(runtime, "model", None)
+    if not isinstance(provider, str) or not isinstance(model, str):
+        return runtime, payload
+    route = catalog_model_metadata_index().get(f'{provider}:{model}', {})
+    if 'vision' not in route.get('tags', []):
+        return runtime, payload
+    origin_file = reader.pdf_origin_file(origin_id)
+    if origin_file is None:
+        return runtime, payload
+    path_str, digest = origin_file
+    result = render_visual_pages(Path(path_str), digest, pages, reasons=reasons)
+    if result is None:
+        return runtime, payload
+    png, manifest = result
+    if manifest.get('png_sha256') != sha256(png).hexdigest():
+        raise ValueError('Visual page excerpts do not match their manifest')
+    updated = {**payload, 'visual_pages': manifest,
+               'instruction': str(payload.get('instruction', '')) + VISUAL_PAGE_INSTRUCTION}
+    wire = encoded({'phase': phase, 'resource': reader.title, 'language': reader.language, **updated})
+    count_fn = getattr(runtime, "count_structured_tokens", None) or getattr(runtime, "count_tokens", None)
+    input_budget = getattr(runtime, "input_budget", None)
+    if callable(count_fn) and isinstance(input_budget, int):
+        image_tokens = 2048 * max(1, len(manifest.get("pages", [])))
+        if int(count_fn(wire)) + image_tokens + 256 > input_budget:
+            return runtime, payload
+    return replace(runtime, correction_crop=png), updated
+
+
+def attach_repair_visual_page(
+    reviewer: Any,
+    reader: ContextualReader,
+    primary: dict[str, object],
+    payload: dict[str, object],
+    prior_issue: str,
+    findings: tuple[str, ...],
+) -> tuple[Any, dict[str, object]]:
+    """Attach the rendered PDF page image during passage repair when layout/visual evidence is relevant."""
+    from backend.domains.llm_wiki.chunking import record, records
+    from backend.domains.llm_wiki.pdf_visual_pages import issue_requests_visual_check
+
+    page = record(primary.get("locator")).get("page")
+    if type(page) is not int or page <= 0:
+        return reviewer, payload
+    primary_id = str(primary.get("id") or "")
+    origin_id = next(
+        (str(c.get("origin_id") or "") for c in reader.chunks
+         if str(c.get("kind", "")).lower() == "pdf"
+         and any(str(s.get("id") or "") == primary_id for s in records(c.get("segments")))),
+        "",
+    )
+    if not origin_id:
+        return reviewer, payload
+    visual_map = reader.pdf_visual_pages.get(origin_id, {})
+    needs_visual = (
+        page in visual_map
+        or issue_requests_visual_check(prior_issue)
+        or any(issue_requests_visual_check(f) for f in findings)
+    )
+    if not needs_visual:
+        return reviewer, payload
+    reasons = {page: visual_map.get(page, ("layout_review",))}
+    bound_reviewer, bound_payload = with_visual_pages(
+        reviewer, reader, origin_id, [page], dict(payload), phase="source-repair", reasons=reasons,
+    )
+    return bound_reviewer, bound_payload
+
+
 def bind_image(operation: AgentOperation, envelope: Any, png: bytes | None) -> None:
     manifest = envelope.get('facsimile') if isinstance(envelope, dict) else None
-    if png is None and manifest is None:
+    visual = envelope.get('visual_pages') if isinstance(envelope, dict) else None
+    if png is None and manifest is None and visual is None:
+        return
+    if isinstance(visual, dict) and manifest is None:
+        phase = envelope.get('phase') if isinstance(envelope, dict) else None
+        if not png or phase not in {'interpret', 'source-repair', 'source-assessment'}:
+            raise ValueError('Visual page request requires the bound visual evidence')
+        digest = sha256(png).hexdigest()
+        if visual.get('png_sha256') != digest:
+            raise ValueError('Changed visual page facsimile')
+        operation.data['reading_crop_sha256'] = digest
         return
     if not png or not isinstance(manifest, dict) or envelope.get('phase') != 'source-audit-batch':
         raise ValueError('Correction request requires the bound visual evidence')
