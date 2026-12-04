@@ -552,8 +552,9 @@ describe('LiteraturePage', () => {
         });
         await renderPage();
 
-        let resolveLiveA: ((value: unknown) => void) | null = null;
-        let resolveLiveB: ((value: unknown) => void) | null = null;
+        type SearchPayload = Awaited<ReturnType<typeof fetchLiteratureSearch>>;
+        let resolveLiveA: ((value: SearchPayload) => void) | null = null;
+        let resolveLiveB: ((value: SearchPayload) => void) | null = null;
         mockedCreateLiteratureSearch
             .mockResolvedValueOnce({
                 counts: { unique_works: 0 },
@@ -630,13 +631,14 @@ describe('LiteraturePage', () => {
                 result_count: 0,
                 results: [],
                 source_ids: ['crossref'],
-                source_status: { crossref: { count: 0, state: 'running' } },
-                state: 'running',
+                source_status: { crossref: { count: 0, state: 'completed' } },
+                state: 'completed',
             });
             await Promise.resolve();
         });
-        // Stale search-a must not trigger any further refresh calls.
+        // Stale terminal search-a must not trigger further refreshes or close search-b's stream.
         expect(mockedFetchLiteratureSearch.mock.calls.filter(([id]) => id === 'search-a')).toHaveLength(2);
+        expect(streamB.closed).toBe(false);
 
         // Resolving search-b's in-flight refresh runs its queued trailing refresh once.
         await act(async () => {

@@ -219,6 +219,7 @@ async def _safe_request_bytes(
                         raise ConnectorError(
                             "The repository rate limit was reached.",
                             retry_after=runtime._retry_after(response),
+                            status_code=response.status_code,
                         )
                     if response.status_code in {401, 403}:
                         raise ConnectorError(

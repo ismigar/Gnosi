@@ -151,10 +151,14 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
     offset = resultOffsetRef.current,
     options: { reportError?: boolean } = {},
   ): Promise<LiteratureSearchView | null> => {
+    const generation = refreshGenerationRef.current;
     try {
       const nextSearch = asSearch(
         await fetchLiteratureSearch(searchId, offset, SEARCH_PAGE_SIZE),
       );
+      if (refreshGenerationRef.current !== generation) {
+        return null;
+      }
       refreshFailuresRef.current = 0;
       setError('');
       setSearchResult(nextSearch);
@@ -164,6 +168,9 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
       }
       return nextSearch;
     } catch (requestError) {
+      if (refreshGenerationRef.current !== generation) {
+        return null;
+      }
       refreshFailuresRef.current += 1;
       if (options.reportError || refreshFailuresRef.current >= 2) {
         setError(apiErrorDetail(requestError, t('literature.search.refresh_error')));
