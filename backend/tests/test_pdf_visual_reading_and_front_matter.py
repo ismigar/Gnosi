@@ -180,3 +180,29 @@ def test_messages_budget_does_not_tokenize_base64_image_payload() -> None:
     budget = messages_budget([msg], "gpt-6.2-sol", window=128_000)
     assert budget["fits"] is True
     assert budget["input_tokens"] < 5_000
+
+
+def test_reading_budget_reserve_does_not_price_base64_image_bytes() -> None:
+    import base64
+    from langchain_core.messages import HumanMessage
+    from backend.services import reading_budget
+
+    budget_id = reading_budget.configure(1.00)
+    fake_png = b"\x89PNG\r\n\x1a\n" + b"0" * 400_000
+    msg = HumanMessage(
+        content=[
+            {"type": "text", "text": "Inspect this PDF table."},
+            {"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(fake_png).decode("ascii")}},
+        ]
+    )
+    with reading_budget.session(budget_id):
+        reading_budget.reserve(
+            "call-visual-1",
+            [msg],
+            {"max_output_tokens": 4096},
+            {"cost_in": 2.5, "cost_out": 10.0},
+            "openai",
+            "gpt-6.2-sol",
+        )
+    status = reading_budget.status(budget_id)
+    assert status["remaining_usd"] > 0.75
