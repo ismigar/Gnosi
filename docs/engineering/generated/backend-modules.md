@@ -16,7 +16,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | `application root` | 2 | 68 |
 | `config` | 14 | 1454 |
 | `data` | 2 | 221 |
-| `domains` | 685 | 135919 |
+| `domains` | 685 | 135934 |
 | `mcp` | 3 | 429 |
 | `migrations` | 41 | 2464 |
 | `models` | 14 | 1325 |
@@ -28,7 +28,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | `sync` | 1 | 1 |
 | `utils` | 8 | 1318 |
 
-Total: **1212 modules** and **233673 source lines**.
+Total: **1212 modules** and **233688 source lines**.
 
 ## agent
 
@@ -369,7 +369,7 @@ Total: **1212 modules** and **233673 source lines**.
 | [`backend/domains/literature/connectors/__init__.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/connectors/__init__.py) | 1 | 0 | 0 | 0 | 0 | Typed academic connector adapters and orchestration. |
 | [`backend/domains/literature/connectors/commercial.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/connectors/commercial.py) | 322 | 0 | 4 | 4 | 0 | Credentialed commercial academic provider adapters. |
 | [`backend/domains/literature/connectors/crossref.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/connectors/crossref.py) | 230 | 0 | 4 | 3 | 1 | Crossref and DataCite provider adapters. |
-| [`backend/domains/literature/connectors/dispatcher.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/connectors/dispatcher.py) | 143 | 0 | 3 | 2 | 3 | Connector dispatch, enrichment, and worker bridging. |
+| [`backend/domains/literature/connectors/dispatcher.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/connectors/dispatcher.py) | 172 | 0 | 4 | 3 | 4 | Connector dispatch, enrichment, and worker bridging. |
 | [`backend/domains/literature/connectors/generic.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/connectors/generic.py) | 207 | 1 | 8 | 2 | 1 | Declarative custom JSON repository adapter. |
 | [`backend/domains/literature/connectors/graphs.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/connectors/graphs.py) | 312 | 0 | 10 | 4 | 2 | OpenAlex and Semantic Scholar graph adapters. |
 | [`backend/domains/literature/connectors/normalization.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/connectors/normalization.py) | 216 | 0 | 9 | 0 | 3 | Canonical normalization shared by academic provider adapters. |
@@ -386,7 +386,7 @@ Total: **1212 modules** and **233673 source lines**.
 | [`backend/domains/literature/review_evidence.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/review_evidence.py) | 125 | 0 | 4 | 3 | 0 | Manage immutable source references and custom evidence fields in reviews. |
 | [`backend/domains/literature/review_logic.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/review_logic.py) | 311 | 0 | 10 | 0 | 4 | Pure systematic-review workflow, PRISMA, and export logic. |
 | [`backend/domains/literature/schemas.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/schemas.py) | 768 | 76 | 0 | 0 | 2 | Typed HTTP response contracts for literature workflows. |
-| [`backend/domains/literature/search.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/search.py) | 806 | 0 | 25 | 4 | 4 | Federated and indexed academic search orchestration. |
+| [`backend/domains/literature/search.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/search.py) | 792 | 0 | 25 | 4 | 4 | Federated and indexed academic search orchestration. |
 | [`backend/domains/literature/state.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/state.py) | 33 | 0 | 0 | 0 | 0 | Shared mutable state for federated literature workflows. |
 | [`backend/domains/literature/storage.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/storage.py) | 71 | 0 | 8 | 0 | 0 | Vault-native files and local SQLite storage for literature workflows. |
 | [`backend/domains/literature/study_metadata.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/literature/study_metadata.py) | 119 | 0 | 9 | 0 | 2 | Provider-reported scholarly metadata and matching for literature searches. |

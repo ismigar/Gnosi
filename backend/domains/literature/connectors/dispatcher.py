@@ -141,3 +141,32 @@ async def enrich_unpaywall(work: dict[str, Any], email: str) -> dict[str, Any]:
 def run(coroutine: Any) -> Any:
     """Execute one connector coroutine from a durable worker thread."""
     return asyncio.run(coroutine)
+
+
+async def enrich_unpaywall_batch(
+    works: list[dict[str, Any]],
+    email: str,
+    *,
+    enrich_fn: Any = None,
+    concurrency: int = 8,
+) -> tuple[list[dict[str, Any]], int, list[str]]:
+    """Enrich a list of works with Unpaywall using bounded concurrency."""
+    fn = enrich_fn or enrich_unpaywall
+    semaphore = asyncio.Semaphore(max(1, concurrency))
+    errors: list[str] = []
+
+    async def _enrich_one(work: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+        async with semaphore:
+            try:
+                updated = await fn(work, email)
+                return updated, updated != work
+            except ConnectorError as exc:
+                message = str(exc)
+                if message not in errors:
+                    errors.append(message)
+                return work, False
+
+    pairs = await asyncio.gather(*(_enrich_one(work) for work in works))
+    enriched = [item for item, _changed in pairs]
+    enriched_count = sum(1 for _item, changed in pairs if changed)
+    return enriched, enriched_count, errors
