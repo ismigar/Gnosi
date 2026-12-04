@@ -293,8 +293,9 @@ class PageContext:
                     " first body passage of the next in the same PDF, in reading order. Repeated running margins"
                     " can appear in the supplied originals between them. A body slice omits a printed recurring margin"
                     " and retains exact source offsets. Read both body passages before deciding whether"
-                    " wording, attribution or a qualification continues. A page edge alone does not prove the"
-                    " sentences belong together. Cite each supporting original separately, preserving its exact"
+                    " wording, attribution or a qualification continues. When one page breaks mid-word or"
+                    " mid-sentence and the next page's body passage directly continues it, interpret them as"
+                    " continuous prose while citing each page's original separately, preserving its exact"
                     " wording and locator. Explain the substantive claims retained in the assessment or reason."
                     " Report any missing evidence that prevents a supported interpretation.")
                 + (" The numbers refer to the original (1) followed by the support entries." if audit else "")}

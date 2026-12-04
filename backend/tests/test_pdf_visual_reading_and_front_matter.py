@@ -196,13 +196,14 @@ def test_reading_budget_reserve_does_not_price_base64_image_bytes() -> None:
         ]
     )
     with reading_budget.session(budget_id):
+        # LangChain on_chat_model_start passes nested batches: [[HumanMessage(...)]].
         reading_budget.reserve(
             "call-visual-1",
-            [msg],
+            [[msg]],
             {"max_output_tokens": 4096},
-            {"cost_in": 2.5, "cost_out": 10.0},
+            {"cost_in": 2.0, "cost_out": 10.0},
             "openai",
             "gpt-6.2-sol",
         )
     status = reading_budget.status(budget_id)
-    assert status["remaining_usd"] > 0.75
+    assert status["remaining_usd"] > 0.85
