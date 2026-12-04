@@ -243,5 +243,30 @@
     "file": "src/shared/styles/base/reduced-motion.css",
     "before": "  .home-card,\n  .home-card__icon-wrap,\n  .home-card__arrow {\n    transition: none;\n  }",
     "after": "  .home-block { transition: none !important; }"
+  },
+  {
+    "file": "src/app/styles/layout/app-sidebar.css",
+    "before": "  background-color: var(--sidebar-item-hover);\n  box-shadow: 0 0 0 2px var(--gnosi-primary);\n}\n\n.app-sidebar__tooltip {\n  position: absolute;\n  inset-inline-start: 66px;\n  top: 50%;\n  transform: translateY(-50%) translateX(-10px);\n  background-color: var(--tooltip-bg);\n  color: var(--tooltip-text);\n  padding: 6px 12px;\n  border-radius: 6px;\n  font-size: 0.75rem;\n  font-weight: 500;\n  white-space: nowrap;\n  opacity: 0;\n  pointer-events: none;\n  transition: all 0.2s ease;\n  box-shadow: var(--tooltip-shadow);\n  border: 1px solid var(--tooltip-border);\n  z-index: 100;\n  display: flex;\n  align-items: center;\n  gap: 10px;\n}\n\n.app-sidebar__item:hover .app-sidebar__tooltip {\n  opacity: 1;\n  transform: translateY(-50%) translateX(0);\n}\n\n.app-sidebar__tooltip-kbd {\n  background: var(--tooltip-kbd-bg);\n  border: 1px solid var(--tooltip-border);\n  border-radius: 4px;\n  padding: 1px 5px;\n  font-size: 0.68rem;\n  font-family: inherit;\n  color: var(--tooltip-muted);\n  letter-spacing: 0.02em;\n}\n",
+    "after": "  background-color: var(--sidebar-item-hover);\n  box-shadow: 0 0 0 2px var(--gnosi-primary);\n}\n"
+  },
+  {
+    "file": "src/app/styles/layout/mobile.css",
+    "before": "    height: var(--control-height-touch);\n  }\n\n  .app-sidebar__tooltip {\n    display: none;\n  }\n\n  .app-header {\n    min-height: 60px;\n    padding-inline-start: 64px;\n",
+    "after": "    height: var(--control-height-touch);\n  }\n\n  .app-header {\n    min-height: 60px;\n    padding-inline-start: 64px;\n"
+  },
+  {
+    "file": "src/app/styles/layout/quick-access.css",
+    "before": "}\n\n.app-quick-access::-webkit-scrollbar { display: none; }\n.app-quick-access .app-sidebar__tooltip { inset-inline-start: 48px; }\n\n.app-sidebar-mobile-toggle {\n  display: none;\n",
+    "after": "}\n\n.app-quick-access::-webkit-scrollbar { display: none; }\n\n.app-sidebar-mobile-toggle {\n  display: none;\n"
+  },
+  {
+    "file": "src/shared/styles/base/tooltips.css",
+    "before": "  gap: 6px;\n}\n\n.row-action-tooltip kbd {\n  background: var(--tooltip-kbd-bg);\n  border: 1px solid var(--tooltip-border);\n  border-radius: 4px;\n",
+    "after": "  gap: 6px;\n}\n\n.row-action-tooltip kbd,\n.gnosi-tooltip kbd {\n  background: var(--tooltip-kbd-bg);\n  border: 1px solid var(--tooltip-border);\n  border-radius: 4px;\n"
+  },
+  {
+    "file": "src/shared/styles/base/tooltips.css",
+    "before": ".gnosi-tooltip:not([style]) {\n  visibility: hidden;\n}\n",
+    "after": ".gnosi-tooltip:not([style]) {\n  visibility: hidden;\n}\n\n.gnosi-tooltip kbd {\n  display: inline-block;\n  margin-inline-start: 0.35rem;\n  white-space: nowrap;\n}\n"
   }
 ]

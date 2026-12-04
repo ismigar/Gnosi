@@ -44,6 +44,8 @@ tests:
   - frontend/src/app/routeAnnouncement.test.ts
   - frontend/src/app/composition.contract.test.ts
   - frontend/src/app/shellPages.test.tsx
+  - frontend/src/shared/ui/tooltip/GlobalTooltip.test.tsx
+  - tests/e2e/tests/disposable/sidebar-tooltips.spec.ts
   - backend/tests/test_app_lifespan.py
   - backend/tests/test_app_config_resolution.py
   - backend/tests/test_app_config_language.py
@@ -145,6 +147,13 @@ Docker paths are mapped without making any cloud vendor part of the data model.
 login, or application shell. Heavy pages are lazy-loaded. The global shell owns
 navigation and globally available interaction surfaces; route pages own domain
 content. `/s/:token` renders outside the authenticated shell by design.
+
+The navigation rail and Quick Access render their labels through the shared
+tooltip layer. The layer places them beside the scrollable container and
+displays existing keyboard shortcuts where the rail supplies them. A focused
+item keeps its tooltip visible when Tab scrolls the rail. Moving the pointer
+switches the tooltip to the hovered control. Escape dismisses the tooltip
+when a menu closes and restores focus to its trigger.
 
 ## Keyboard scrolling and route announcements
 

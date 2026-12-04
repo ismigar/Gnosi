@@ -44,6 +44,8 @@ tests:
   - frontend/src/app/routeAnnouncement.test.ts
   - frontend/src/app/composition.contract.test.ts
   - frontend/src/app/shellPages.test.tsx
+  - frontend/src/shared/ui/tooltip/GlobalTooltip.test.tsx
+  - tests/e2e/tests/disposable/sidebar-tooltips.spec.ts
   - backend/tests/test_app_lifespan.py
   - backend/tests/test_app_config_resolution.py
   - backend/tests/test_app_config_language.py
@@ -138,6 +140,8 @@ modèle de données.
 ## Shell du frontend
 
 `app/App.tsx` attend l'initialisation de l'authentification avant de choisir entre partage public, connexion et shell de l'application. Les pages lourdes sont chargées à la demande. Le shell global gère la navigation et les interactions disponibles dans toute l'application ; les pages des routes portent le contenu des domaines. Par conception, `/s/:token` est rendu hors du shell authentifié.
+
+La barre de navigation et l’accès rapide affichent leurs libellés avec le composant d’infobulles partagé. Le composant les place à côté de la zone défilante et affiche les raccourcis existants lorsque la barre les fournit. Lorsque Tab fait défiler la barre, l’infobulle de la commande qui a le focus reste visible. Déplacer le pointeur affiche l’infobulle de la commande survolée. Échap ferme l’infobulle quand un menu se ferme et rend le focus à son bouton.
 
 ## Invariants
 
