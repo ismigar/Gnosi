@@ -13,9 +13,10 @@ from typing import Any
 from PIL import Image, ImageDraw
 
 _MIN_IMAGE_PX = 48
-_MAX_RENDER_WIDTH = 1280
+_MAX_RENDER_WIDTH = 1120
 _MAX_PAGES_PER_PANEL = 4
-_RENDER_SCALE = 1.6
+_MAX_PNG_BYTES = 460_000
+_RENDER_SCALE = 1.4
 _VECTOR_DRAW_OPS = re.compile(rb"(?:^|[\s\r\n])(?:re|c|v|y|l)(?=[\s\r\n])")
 _VISUAL_ISSUE_HINT = re.compile(
     r"\b(?:maquetad\w*|column\w*|tabl\w*|taul\w*|facs[ií]mil\w*|im[aá]gen\w*|imatge\w*|"
@@ -262,10 +263,10 @@ def render_visual_pages(
             canvas.paste(img, (0, y))
             y += img.height + gap
 
-        buf = BytesIO()
-        canvas.save(buf, format="PNG", optimize=True)
+        png = _encode_bounded_png(canvas)
         canvas.close()
-        png = buf.getvalue()
+        if png is None:
+            return None
 
     included = [number for number, _ in rendered]
     manifest: dict[str, Any] = {
@@ -275,3 +276,21 @@ def render_visual_pages(
         "png_sha256": sha256(png).hexdigest(),
     }
     return png, manifest
+
+
+def _encode_bounded_png(image: Image.Image) -> bytes | None:
+    """Encode a compact PNG guaranteed to stay under ``_MAX_PNG_BYTES`` (512 KB runtime cap)."""
+    current = image
+    for step in range(6):
+        buf = BytesIO()
+        target = current.quantize(colors=64) if step >= 1 else current
+        target.save(buf, format="PNG", optimize=True)
+        data = buf.getvalue()
+        if len(data) <= _MAX_PNG_BYTES:
+            return data
+        next_w = max(320, int(current.width * 0.8))
+        next_h = max(240, int(current.height * 0.8))
+        if next_w == current.width and next_h == current.height:
+            break
+        current = current.resize((next_w, next_h), Image.Resampling.LANCZOS)
+    return None

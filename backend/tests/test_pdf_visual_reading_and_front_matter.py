@@ -138,13 +138,21 @@ def test_visual_pdf_page_detection_and_rendering_for_tables_and_images(tmp_path:
     png, manifest = rendered
     assert manifest["pages"] == [2]
     assert manifest["png_sha256"] == sha256(png).hexdigest()
-    assert len(png) > 100
+    assert 100 < len(png) <= 512_000
     assert "visual_pages" in VISUAL_PAGE_INSTRUCTION
 
-    # Verify bind_image accepts visual_pages for interpret and source-repair phases.
-    op: Any = SimpleNamespace(data={})
+    # Verify bind_image + validate_reading_crop accept visual_pages for source-repair.
+    from backend.services.reading_visual_message import validate_reading_crop
+
+    op: Any = SimpleNamespace(
+        operation="knowledge.process-source.phase",
+        max_model_calls=1,
+        tool_mode="none",
+        data={},
+    )
     bind_image(op, {"phase": "source-repair", "visual_pages": manifest}, png)
     assert op.data["reading_crop_sha256"] == manifest["png_sha256"]
+    validate_reading_crop(op, png)
 
     # Verify pypdfium2 can open the PDF cleanly (smoke check).
     with pdfium.PdfDocument(str(combined)) as doc:
