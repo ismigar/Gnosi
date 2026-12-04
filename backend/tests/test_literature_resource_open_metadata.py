@@ -129,3 +129,46 @@ def test_existing_resources_caches_unchanged_files_and_invalidates_on_change(
     )
     context = WorkspaceContext("workspace", "tester", "editor", tmp_path, ["read"])
     assert literature.mark_resource_membership([], context) == []
+
+
+def test_mark_resource_membership_skips_unavailable_cloud_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from backend.api import vault_routes
+    from backend.services.workspace_service import WorkspaceContext
+    from backend.utils.metadata_io import MetadataUnavailable
+
+    readable = tmp_path / "readable.md"
+    readable.write_text("ok", encoding="utf-8")
+    unavailable = tmp_path / "cloud_placeholder.md"
+    unavailable.write_text("placeholder", encoding="utf-8")
+
+    def fake_read(path: Path, encoding: str = "utf-8") -> str:
+        if path == unavailable:
+            raise MetadataUnavailable("Cloud storage cannot read the file right now.")
+        return path.read_text(encoding=encoding)
+
+    def parse(_raw: str, _path: Path) -> tuple[RegistryData, str]:
+        return {"id": "res-ok", "title": "Readable", "DOI": "10.1000/ok"}, ""
+
+    monkeypatch.setattr(literature, "read_vault_text", fake_read)
+    monkeypatch.setattr(vault_routes, "_resolve_table_folder_from_metadata", lambda _md: tmp_path)
+    monkeypatch.setattr(vault_routes, "parse_frontmatter", parse)
+    monkeypatch.setattr(vault_routes, "get_reference_table_id", lambda: "table")
+
+    # Strict mode (used by import_works) still propagates MetadataUnavailable.
+    with pytest.raises(MetadataUnavailable):
+        literature._existing_resources("table")
+
+    # Best-effort membership annotation skips the unavailable file and still annotates readable ones.
+    context = WorkspaceContext("workspace", "tester", "editor", tmp_path, ["read"])
+    annotated = literature.mark_resource_membership(
+        [
+            {"id": "w1", "title": "Readable", "identifiers": {"doi": "10.1000/ok", "isbn13": [], "provider": {}}},
+            {"id": "w2", "title": "Other", "identifiers": {"doi": "10.1000/other", "isbn13": [], "provider": {}}},
+        ],
+        context,
+    )
+    assert annotated[0]["in_resources"] is True
+    assert annotated[0]["resource_id"] == "res-ok"
+    assert annotated[1]["in_resources"] is False

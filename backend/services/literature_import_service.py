@@ -195,7 +195,7 @@ def _resource_key(metadata: RecordReader) -> str:
     return f"tay:{title}|{year}|{family}" if title and year.isdigit() and family else ""
 
 
-def _existing_resources(table_id: str) -> dict[str, dict[str, Any]]:
+def _existing_resources(table_id: str, *, best_effort: bool = False) -> dict[str, dict[str, Any]]:
     from backend.api.vault_routes import _resolve_table_folder_from_metadata, parse_frontmatter
 
     folder = _resolve_table_folder_from_metadata({"database_table_id": table_id})
@@ -224,6 +224,8 @@ def _existing_resources(table_id: str) -> dict[str, dict[str, Any]]:
         try:
             metadata, _ = parse_frontmatter(read_vault_text(path, encoding="utf-8"), path)
         except MetadataUnavailable:
+            if best_effort:
+                continue
             raise
         except Exception:  # noqa: BLE001
             continue
@@ -320,8 +322,11 @@ def mark_resource_membership(works: Iterable[dict[str, Any]], context: Workspace
     primary = get_primary_vault_path() or Path(context.vault_path)
     token = active_vault_path.set(primary)
     try:
-        table_id = str(get_reference_table_id() or "")
-        existing = _existing_resources(table_id) if table_id else {}
+        try:
+            table_id = str(get_reference_table_id() or "")
+            existing = _existing_resources(table_id, best_effort=True) if table_id else {}
+        except MetadataUnavailable:
+            existing = {}
         result = []
         for work in items:
             copy = dict(work)

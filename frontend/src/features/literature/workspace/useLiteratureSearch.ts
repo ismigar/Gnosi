@@ -267,6 +267,7 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
     eventCursorRef.current = 0;
     const loaded = await refreshSearch(searchId, offset, { reportError: true });
     if (!loaded) return;
+    setShowHistory(false);
     setQuery(loaded.query ?? '');
     setFilters(filtersFromSearch(loaded.filters));
     setSelectedSources(new Set(loaded.source_ids ?? []));

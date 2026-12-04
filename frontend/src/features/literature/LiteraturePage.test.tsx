@@ -656,4 +656,38 @@ describe('LiteraturePage', () => {
         });
         expect(mockedFetchLiteratureSearch.mock.calls.filter(([id]) => id === 'search-b')).toHaveLength(3);
     });
+
+    it('closes the history panel and loads results when clicking a saved search', async () => {
+        await renderPage();
+        mockedFetchLiteratureSearches.mockResolvedValue([
+            {
+                id: 'saved-history-1',
+                query: 'historia',
+                result_count: 1,
+                state: 'completed',
+            },
+        ]);
+        mockedFetchLiteratureSearch.mockResolvedValue({
+            counts: { unique_works: 1 },
+            id: 'saved-history-1',
+            query: 'historia',
+            result_count: 1,
+            results: [work],
+            source_ids: ['crossref'],
+            source_status: { crossref: { count: 1, state: 'completed' } },
+            state: 'completed',
+        });
+        const page = requiredContainer();
+        await click(buttonContaining(page, 'literature.search.history'));
+        const refreshHistory = page.querySelector<HTMLButtonElement>(
+            'button[aria-label="literature.search.refresh_history"]',
+        );
+        if (!refreshHistory) throw new Error('Refresh history button is missing.');
+        await click(refreshHistory);
+        expect(page.querySelector('.literature-search-history')).not.toBeNull();
+        await click(buttonContaining(page, 'historia'));
+        expect(mockedFetchLiteratureSearch).toHaveBeenCalledWith('saved-history-1', 0, 50);
+        expect(page.querySelector('.literature-search-history')).toBeNull();
+        expect(page.textContent).toContain('DOI 10.1000/evidence');
+    });
 });
