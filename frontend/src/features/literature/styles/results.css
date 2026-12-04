@@ -101,6 +101,15 @@
     line-height: 1.5;
 }
 
+.literature-page .btn-gnosi,
+.literature-page .btn-gnosi-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    white-space: nowrap;
+}
+
 .literature-result__actions {
     display: flex;
     align-items: center;
