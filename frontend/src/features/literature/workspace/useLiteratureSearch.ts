@@ -5,7 +5,6 @@ import {
   cancelLiteratureSearch,
   captureLiteratureWork,
   createLiteratureSearch,
-  fetchLiteratureSearch,
   fetchLiteratureSearches,
   importLiteratureWorks,
   runLiteratureAi,
@@ -16,7 +15,6 @@ import {
   updateLiteratureConfiguration,
   type LiteratureConfiguration,
 } from '../../../shared/api/literature-resources';
-import { openEventStream, supportsEventStreams } from '../../../shared/api/specialized-transports';
 import { emitAppEvent } from '../../../shared/platform/app-events';
 import { defineStorageKey, stringStorageCodec, writeStorage } from '../../../shared/platform/browser-storage';
 import { localizeIsbnLookupError } from '../isbnLookupError';
@@ -24,11 +22,10 @@ import {
   EMPTY_FILTERS,
   filtersFromSearch,
   rankWorks,
-  SEARCH_EVENTS,
-  SEARCH_PAGE_SIZE,
   searchWorks,
   TERMINAL_SEARCH_STATES,
 } from './literatureModel';
+import { useLiveSearchProgress } from './useLiveSearchProgress';
 import type {
   LiteratureAiResultView,
   LiteratureFilters,
@@ -88,9 +85,6 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
   const [manualValue, setManualValue] = useState('');
   const [manualKind, setManualKind] = useState<ManualKind>('auto');
   const [manualWork, setManualWork] = useState<LiteratureWorkView | null>(null);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const eventSourceRef = useRef<EventSource | null>(null);
-  const eventCursorRef = useRef(0);
   const resultOffsetRef = useRef(0);
 
   const loadConfiguration = useCallback(async () => {
@@ -126,84 +120,36 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
     void Promise.resolve().then(loadSearchHistory);
   }, [loadConfiguration, loadSearchHistory]);
 
-  const stopProgress = useCallback(() => {
-    if (pollRef.current) {
-      clearInterval(pollRef.current);
-      pollRef.current = null;
-    }
-    if (eventSourceRef.current) {
-      eventSourceRef.current.close();
-      eventSourceRef.current = null;
-    }
-  }, []);
-
-  useEffect(() => () => { stopProgress(); }, [stopProgress]);
-
-  const refreshSearch = useCallback(async (
-    searchId: string,
-    offset = resultOffsetRef.current,
-  ): Promise<LiteratureSearchView | null> => {
-    try {
-      const nextSearch = asSearch(
-        await fetchLiteratureSearch(searchId, offset, SEARCH_PAGE_SIZE),
-      );
-      setSearchResult(nextSearch);
-      if (TERMINAL_SEARCH_STATES.has(nextSearch.state)) {
-        stopProgress();
-        void loadSearchHistory();
-      }
-      return nextSearch;
-    } catch {
-      return null;
-    }
-  }, [loadSearchHistory, stopProgress]);
-
-  const startPolling = useCallback((searchId: string) => {
-    if (pollRef.current) clearInterval(pollRef.current);
-    pollRef.current = setInterval(() => void refreshSearch(searchId), 1_500);
-  }, [refreshSearch]);
-
-  const followSearch = useCallback((searchId: string) => {
-    stopProgress();
-    if (!supportsEventStreams()) {
-      startPolling(searchId);
-      return;
-    }
-    const stream = openEventStream(
-      `/api/vault/literature/searches/${encodeURIComponent(searchId)}/events?after=${eventCursorRef.current.toString()}`,
-    );
-    eventSourceRef.current = stream;
-    SEARCH_EVENTS.forEach((eventName) => { stream.addEventListener(eventName, (event) => {
-      const sequence = event instanceof MessageEvent ? Number(event.lastEventId || 0) : 0;
-      if (sequence > eventCursorRef.current) eventCursorRef.current = sequence;
-      void refreshSearch(searchId);
-    }); });
-    stream.onerror = () => {
-      if (eventSourceRef.current === stream) {
-        stream.close();
-        eventSourceRef.current = null;
-        startPolling(searchId);
-      }
-    };
-  }, [refreshSearch, startPolling, stopProgress]);
+  const {
+    followSearch,
+    refreshSearch,
+    resetProgressState,
+  } = useLiveSearchProgress({
+    loadSearchHistory,
+    resultOffsetRef,
+    setError,
+    setSearchResult,
+    t,
+  });
 
   const openSearch = useCallback(async (searchId: string, offset = 0) => {
-    stopProgress();
+    resetProgressState();
+    setError('');
     resultOffsetRef.current = offset;
     setResultOffset(offset);
     setSelectedIds(new Set());
     setSelectedWorkMap(new Map());
     setRerankAudit(null);
-    eventCursorRef.current = 0;
-    const loaded = await refreshSearch(searchId, offset);
+    const loaded = await refreshSearch(searchId, offset, { reportError: true });
     if (!loaded) return;
+    setShowHistory(false);
     setQuery(loaded.query ?? '');
     setFilters(filtersFromSearch(loaded.filters));
     setSelectedSources(new Set(loaded.source_ids ?? []));
     setSourceQueries({ ...(loaded.source_queries ?? {}) });
     setAiAudits(loaded.ai_audits ?? []);
     if (!TERMINAL_SEARCH_STATES.has(loaded.state)) followSearch(searchId);
-  }, [followSearch, refreshSearch, stopProgress]);
+  }, [followSearch, refreshSearch, resetProgressState]);
 
   const executeSearch = async (searchQuery: string): Promise<void> => {
     const normalizedQuery = searchQuery.trim();
@@ -214,10 +160,9 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
     setSelectedWorkMap(new Map());
     setAiProposal(null);
     setRerankAudit(null);
-    stopProgress();
+    resetProgressState();
     resultOffsetRef.current = 0;
     setResultOffset(0);
-    eventCursorRef.current = 0;
     try {
       const created = asSearch(await createLiteratureSearch({
         ai_audits: [...aiAudits],
@@ -228,7 +173,7 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
         source_queries: sourceQueries,
       }));
       setSearchResult(created);
-      const refreshed = await refreshSearch(created.id, 0);
+      const refreshed = await refreshSearch(created.id, 0, { reportError: true });
       if (refreshed && !TERMINAL_SEARCH_STATES.has(refreshed.state)) {
         followSearch(created.id);
       }
@@ -262,7 +207,7 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
     const bounded = Math.max(0, nextOffset);
     resultOffsetRef.current = bounded;
     setResultOffset(bounded);
-    await refreshSearch(searchResult.id, bounded);
+    await refreshSearch(searchResult.id, bounded, { reportError: true });
   };
 
   const rememberAi = (result: LiteratureAiResultView): void => {

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, RootModel
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, RootModel, model_validator
+
+from backend.services.literature_models import normalize_dates, normalize_publication
 
 
 JsonObject = dict[str, JsonValue]
@@ -304,6 +306,17 @@ class LiteratureDatesResponse(LiteratureExtensibleResponse):
     online: str | None = None
     print: str | None = None
 
+    @model_validator(mode="before")
+    @classmethod
+    def _coerce_legacy_dates(cls, value: Any) -> Any:
+        if not isinstance(value, dict):
+            return value
+        coerced = dict(value)
+        for field in ("issued", "online", "print"):
+            if field in coerced and coerced[field] is not None:
+                coerced[field] = normalize_dates({field: coerced[field]})[field]
+        return coerced
+
 
 class LiteraturePublicationResponse(LiteratureExtensibleResponse):
     container_title: str | None = None
@@ -311,6 +324,17 @@ class LiteraturePublicationResponse(LiteratureExtensibleResponse):
     volume: str | None = None
     issue: str | None = None
     pages: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _coerce_legacy_publication(cls, value: Any) -> Any:
+        if not isinstance(value, dict):
+            return value
+        coerced = dict(value)
+        for field in ("container_title", "publisher", "volume", "issue", "pages"):
+            if field in coerced and coerced[field] is not None:
+                coerced[field] = normalize_publication({field: coerced[field]})[field]
+        return coerced
 
 
 class LiteratureIdentifiersResponse(LiteratureExtensibleResponse):

@@ -526,23 +526,19 @@ async def _execute_search(vault_path: Path, search_id: str) -> None:
     else:
         if "unpaywall" in search["source_ids"] and config.get("contact_email"):
             source = definitions["unpaywall"]
+            from backend.domains.literature.connectors.dispatcher import enrich_unpaywall_batch
+
             audit_token, request_audit = academic_connectors.begin_request_audit()
-            enriched = []
-            enriched_count = 0
             try:
-                for work in search.get("results") or []:
-                    try:
-                        updated = await academic_connectors.enrich_unpaywall(
-                            work, str(config["contact_email"])
-                        )
-                        enriched.append(updated)
-                        if updated != work:
-                            enriched_count += 1
-                    except academic_connectors.ConnectorError as exc:
-                        enriched.append(work)
-                        search["errors"].append({"source_id": "unpaywall", "message": str(exc)})
+                enriched, enriched_count, unpaywall_errors = await enrich_unpaywall_batch(
+                    list(search.get("results") or []),
+                    str(config["contact_email"]),
+                    enrich_fn=academic_connectors.enrich_unpaywall,
+                )
             finally:
                 academic_connectors.end_request_audit(audit_token)
+            for message in unpaywall_errors:
+                search["errors"].append({"source_id": "unpaywall", "message": message})
             search["results"] = enriched
             search.setdefault("exact_queries", {})["unpaywall"] = _source_query_audit(
                 source, search, request_audit

@@ -258,3 +258,51 @@ def test_daily_oai_sync_skips_first_harvest_and_queues_initialized_due_source(li
 
     assert literature_service.enqueue_due_syncs(literature_env) == 1
     assert queued == [("dialnet-articles", False)]
+
+
+def test_unpaywall_treats_404_as_not_found_and_returns_copy_on_enrichment(monkeypatch):
+    from backend.domains.literature.connectors import dispatcher
+    from backend.domains.literature.connectors.transport import ConnectorError
+
+    work = canonical_work(
+        "crossref",
+        "10.1000/unindexed",
+        title="Unindexed DOI work",
+        identifiers={"doi": "10.1000/unindexed", "isbn13": [], "provider": {}},
+    )
+
+    async def missing_json(_url, **_kwargs):
+        raise ConnectorError("The repository returned HTTP 404.", status_code=404)
+
+    monkeypatch.setattr(academic_connectors, "safe_get_json", missing_json)
+    unchanged = asyncio.run(dispatcher.enrich_unpaywall(work, "researcher@example.org"))
+    assert unchanged is work
+
+    async def found_json(_url, **_kwargs):
+        return (
+            {
+                "is_oa": True,
+                "best_oa_location": {
+                    "url_for_landing_page": "https://oa.example.org/paper",
+                    "url_for_pdf": "https://oa.example.org/paper.pdf",
+                    "license": "cc-by",
+                },
+                "oa_locations": [
+                    {
+                        "url_for_landing_page": "https://oa.example.org/paper",
+                        "url_for_pdf": "https://oa.example.org/paper.pdf",
+                        "license": "cc-by",
+                    }
+                ],
+            },
+            "https://api.unpaywall.org/v2/10.1000/unindexed",
+            {},
+        )
+
+    monkeypatch.setattr(academic_connectors, "safe_get_json", found_json)
+    enriched = asyncio.run(dispatcher.enrich_unpaywall(work, "researcher@example.org"))
+    assert enriched is not work
+    assert enriched != work
+    assert enriched["open_access"]["is_oa"] is True
+    assert "unpaywall" in enriched["provenance"]["open_access"]
+    assert "unpaywall" not in work["provenance"].get("open_access", [])

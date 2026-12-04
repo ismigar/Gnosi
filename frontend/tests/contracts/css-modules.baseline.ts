@@ -43,8 +43,8 @@ export const cssContracts = [
   },
   {
     "entry": "src/features/literature/LiteraturePage.css",
-    "astSha256": "be9cfc00641336ef0400142f9d529121bf2ec0a9731d6f868d833072a3cf16eb",
-    "topLevelNodes": 194,
+    "astSha256": "231f1c1536b88d0953c1bc4820d3d0f2e7820d21f9ae2c84f823e79b878f594a",
+    "topLevelNodes": 196,
     "modules": [
       "src/features/literature/styles/layout.css",
       "src/features/literature/styles/search.css",
