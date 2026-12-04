@@ -183,6 +183,25 @@ class _ProposalInputTooLarge(ReadingInputTooLarge):
     """The proposal itself did not fit. No independent assessment has begun."""
 
 
+def _validate_evidence_preservation(
+    visual_attached: bool,
+    notes: list[dict[str, object]],
+    previous: list[dict[str, object] | None],
+    recovered: list[dict[str, object]],
+    originals: list[dict[str, object]],
+) -> None:
+    if not visual_attached:
+        validate_preserved_evidence(notes, previous, recovered, originals)
+
+
+def _reusable_assessment_proposal(
+    visual_attached: bool,
+    rejected_proposal: dict[str, Any] | None,
+    validate: Callable[[dict[str, object]], None],
+) -> dict[str, object] | None:
+    return None if visual_attached else assessment_retry(rejected_proposal, validate)
+
+
 def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: dict[str, object],
                    draft: dict[str, object], evidence: list[dict[str, object]], diagnostic: str,
                    context: PageContext, checkpoint_jobs: tuple[str, ...] = (), prior_issue: str = "",
@@ -210,12 +229,18 @@ def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: d
         # Only the previously unresolved attempt needs a new proof contract.
         add_resolution_proofs(payload, schema, {finding: [] for finding in findings})
 
+    from backend.services.reading_correction_facsimile import attach_repair_visual_page
+    active_reviewer, request_payload = attach_repair_visual_page(
+        reviewer, reader, primary, payload, prior_issue, findings,
+    )
+    visual_attached = isinstance(request_payload.get("visual_pages"), dict)
+
     def checked_notes(answer: dict[str, object]) -> tuple[dict[str, object], list[dict[str, object]], list[int | None]]:
         assessment, _ = check_proposal_contract(answer, primary, findings, base_schema)
         passage, original_positions = amended_passage(answer, retained, primary)
         notes = audited_draft_notes(reader, reviewer, primary, passage, originals)
         previous = [supported_notes[i] if i is not None else None for i in original_positions]
-        validate_preserved_evidence(notes, previous, recovered, originals)
+        _validate_evidence_preservation(visual_attached, notes, previous, recovered, originals)
         mapped = [retained_positions[i] if i is not None else None for i in original_positions]
         if assessment:
             passage = {**passage, "_coverage_citations": coverage_citations(answer, primary, originals)}
@@ -239,12 +264,8 @@ def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: d
         except ValueError as error:
             raise PassageReviewIssue(str(error)) from error
 
-    from backend.services.reading_correction_facsimile import attach_repair_visual_page
-    active_reviewer, request_payload = attach_repair_visual_page(
-        reviewer, reader, primary, payload, prior_issue, findings,
-    )
     try:
-        answer = assessment_retry(rejected_proposal, validate) or reader.ask(
+        answer = _reusable_assessment_proposal(visual_attached, rejected_proposal, validate) or reader.ask(
             key, "source-repair", request_payload, validate, schema, executor=active_reviewer, quote_evidence=evidence, offer_excerpts=True,
             pdf_citations=partial_citations([*supported_notes, *recovered], originals), page_context=context,
             checkpoint_jobs=checkpoint_jobs, prior_review_issue=prior_issue, checkpoint_only=checkpoint_only,
@@ -419,7 +440,7 @@ def bind_reviewed_interpretation(
     if review.rejected:
         if before_repair:
             before_repair()
-        neighbours = adjacent_originals(reader.chunks, key=passage_key, skip=reader.pdf_running_margins)
+        neighbours = adjacent_originals(reader.chunks, key=passage_key)
         for position in review.rejected:
             owner, source = review.owners[position], review.primary[position]
             prior_issue = (prior_issues or {}).get((owner, passage_key(source)), "")

@@ -300,7 +300,7 @@ class SemanticReader:
         reviewer = getattr(self.deps, "reviewer", None)
         if reviewer is None:
             raise RuntimeError("A pending reading draft requires its independent reviewer")
-        neighbours = adjacent_originals(self.reader.chunks, key=passage_key, skip=self.reader.pdf_running_margins)
+        neighbours = adjacent_originals(self.reader.chunks, key=passage_key)
         wider_context = {(key, issue["source"]) for key, draft in drafts.items() for issue in draft["issues"].values()
                          if (issue.get("rejected_proposal") or {}).get("repair_context") or (
                              len(draft.get("review_jobs", [])) >= 2 and issue.get("prior_findings"))}
