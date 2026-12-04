@@ -43,13 +43,30 @@ COMPACT_DECISIONS = (
     " on each affected target. Leave unresolved_issues empty. Judge only the supplied version.")
 
 
+def _compact_rejected_proposal(rejected: dict[str, Any]) -> dict[str, Any]:
+    """Keep the rejected proposal readable on the wire without shipping hundreds of KB of historical anchors."""
+    from backend.domains.llm_wiki.chunking import encoded
+
+    compact = {k: v for k, v in rejected.items() if k not in {"repair_context", "assessment_retry"}}
+    findings = compact.get("findings")
+    if isinstance(findings, list) and len(findings) > 12:
+        compact["findings"] = findings[-12:]
+    anchors = compact.get("anchors")
+    if isinstance(anchors, dict) and len(encoded(anchors)) > 8_000:
+        compact.pop("anchors", None)
+    return compact
+
+
 def offer_assessment(request: dict[str, object], schema: dict[str, Any]) -> dict[str, object]:
     # Only the fresh wire contract changes. Old, strictly proved answers keep their identities.
     schema = {**schema, "properties": {**schema["properties"], "resolution_proofs": {"type": "null"},
                                        "independent_assessment": {"type": "boolean", "enum": [True]}},
               "required": [*schema["required"], "independent_assessment"]}
     schema["properties"]["coverage_quotes"] = COVERAGE_QUOTES
-    prior = prior_reconstructions(record(request.get("previously_rejected_proposal")))
+    rejected = record(request.get("previously_rejected_proposal"))
+    prior = prior_reconstructions(rejected)
+    if rejected:
+        request = {**request, "previously_rejected_proposal": _compact_rejected_proposal(rejected)}
     if prior:
         schema["properties"]["proposal_dispositions"] = disposition_schema(prior)
         schema["required"].append("proposal_dispositions")
