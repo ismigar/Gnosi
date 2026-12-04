@@ -37,6 +37,15 @@ EXTRACTION_WORKERS = 3
 REPAIR_WORKERS = 4
 
 
+def _active_prior_findings(prior: dict[str, Any]) -> tuple[str, ...] | None:
+    rejected = prior.get("rejected_proposal")
+    if isinstance(rejected, dict):
+        latest = issue_texts(rejected.get("findings"))
+        if latest:
+            return tuple(latest)
+    return tuple(issue_texts(prior["prior_findings"])) if "prior_findings" in prior else None
+
+
 def _labelled_chunks(chunks: list[dict[str, object]]) -> list[dict[str, object]]:
     return [{**c, "segments": [{**s, "origin_label": c.get("origin_label")} for s in records(c.get("segments"))]}
             for c in chunks]
@@ -334,7 +343,7 @@ class SemanticReader:
             extra = surrounding.get(passage_key(source)) if (key, passage_key(source)) in wider_context else None
             passage, sources = resolve_rejection(worker, reviewer, review, position, neighbours, draft["evidence"],
                                                  tuple(draft["review_jobs"]), prior.get("reason", ""),
-                                                 tuple(issue_texts(prior["prior_findings"])) if "prior_findings" in prior else None,
+                                                 _active_prior_findings(prior),
                                                  prior.get("rejected_proposal"), surrounding=extra)
             return passage, sources, worker.models
 
@@ -371,7 +380,11 @@ class SemanticReader:
                 source, owner = review.primary[position], review.owners[position]
                 prior = draft["issues"].get(str(position), {})
                 findings = issue_texts(prior.get("prior_findings", prior.get("reason")))
-                if isinstance(error, ReportedAuditIssues):
+                if isinstance(error, RejectedProposal) and error.issues:
+                    # A separate assessment already supersedes earlier historical rounds;
+                    # replacing prevents unbounded prompt growth and contradictory stale findings.
+                    findings = list(dict.fromkeys(error.issues))
+                elif isinstance(error, ReportedAuditIssues):
                     findings = list(dict.fromkeys([*findings, *error.issues]))
                 issues[str(position)] = {**prior, "chunk_id": owner, "source": passage_key(source), "locator": source.get("locator"),
                                         "reason": str(error), "prior_findings": findings}
