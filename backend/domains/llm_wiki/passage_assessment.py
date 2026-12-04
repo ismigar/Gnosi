@@ -43,13 +43,52 @@ COMPACT_DECISIONS = (
     " on each affected target. Leave unresolved_issues empty. Judge only the supplied version.")
 
 
+def _compact_assessment_targets(anchors: dict[str, Any], findings: list[str]) -> dict[str, Any]:
+    """Keep prior_assessment_targets bounded when legacy checkpoints carry dozens of historical anchors."""
+    from backend.domains.llm_wiki.chunking import encoded
+
+    selected = {issue: anchors[issue] for issue in findings if issue in anchors}
+    if len(encoded(selected)) <= 12_000:
+        return selected
+    recent = [issue for issue in findings if issue in anchors][-8:]
+    compact: dict[str, Any] = {}
+    for issue in recent:
+        entry = anchors[issue]
+        if isinstance(entry, dict) and isinstance(entry.get("target"), dict):
+            target = dict(entry["target"])
+            body = target.get("body_md")
+            if isinstance(body, str) and len(body) > 400:
+                target["body_md"] = body[:400] + "…"
+            compact[issue] = {**entry, "target": target}
+        else:
+            compact[issue] = entry
+    return compact
+
+
+def _compact_rejected_proposal(rejected: dict[str, Any]) -> dict[str, Any]:
+    """Keep the rejected proposal readable on the wire without shipping hundreds of KB of historical anchors."""
+    from backend.domains.llm_wiki.chunking import encoded
+
+    compact = {k: v for k, v in rejected.items() if k not in {"repair_context", "assessment_retry"}}
+    findings = compact.get("findings")
+    if isinstance(findings, list) and len(findings) > 12:
+        compact["findings"] = findings[-12:]
+    anchors = compact.get("anchors")
+    if isinstance(anchors, dict) and len(encoded(anchors)) > 8_000:
+        compact.pop("anchors", None)
+    return compact
+
+
 def offer_assessment(request: dict[str, object], schema: dict[str, Any]) -> dict[str, object]:
     # Only the fresh wire contract changes. Old, strictly proved answers keep their identities.
     schema = {**schema, "properties": {**schema["properties"], "resolution_proofs": {"type": "null"},
                                        "independent_assessment": {"type": "boolean", "enum": [True]}},
               "required": [*schema["required"], "independent_assessment"]}
     schema["properties"]["coverage_quotes"] = COVERAGE_QUOTES
-    prior = prior_reconstructions(record(request.get("previously_rejected_proposal")))
+    rejected = record(request.get("previously_rejected_proposal"))
+    prior = prior_reconstructions(rejected)
+    if rejected:
+        request = {**request, "previously_rejected_proposal": _compact_rejected_proposal(rejected)}
     if prior:
         schema["properties"]["proposal_dispositions"] = disposition_schema(prior)
         schema["required"].append("proposal_dispositions")
@@ -375,7 +414,7 @@ def assess_proposal(reader: ContextualReader, reviewer: ReviewRuntime, passage: 
             + ASSESSMENT_DECISIONS)}
 
     if anchors:
-        payload["prior_assessment_targets"] = {issue: anchors[issue] for issue in findings if issue in anchors}
+        payload["prior_assessment_targets"] = _compact_assessment_targets(anchors, findings)
         replacements = {issue: sorted(required) for issue in findings
                         if (required := reconstructed_targets(anchors.get(issue, {})))}
         if replacements:

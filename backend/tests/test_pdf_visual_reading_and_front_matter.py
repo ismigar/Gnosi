@@ -207,3 +207,39 @@ def test_reading_budget_reserve_does_not_price_base64_image_bytes() -> None:
         )
     status = reading_budget.status(budget_id)
     assert status["remaining_usd"] > 0.85
+
+
+def test_offer_assessment_compacts_bloated_rejected_proposal_anchors() -> None:
+    from backend.domains.llm_wiki.passage_assessment import offer_assessment
+
+    bloated_anchors = {f"issue_{i}": {"target": {"title": f"Note {i}", "body_md": "x" * 600}, "coverage": True} for i in range(40)}
+    request: dict[str, object] = {
+        "previously_rejected_proposal": {
+            "attempt": 5,
+            "passage": {"reason": "Revised"},
+            "findings": [f"finding {i}" for i in range(30)],
+            "anchors": bloated_anchors,
+            "repair_context": ["k1", "k2"],
+        }
+    }
+    schema: dict[str, Any] = {"type": "object", "properties": {"passages": {"type": "array"}}, "required": ["passages"]}
+    offered = offer_assessment(request, schema)
+    compact = offered["previously_rejected_proposal"]
+    assert isinstance(compact, dict)
+    assert "anchors" not in compact
+    assert "repair_context" not in compact
+    assert len(compact["findings"]) == 12
+
+
+def test_compact_assessment_targets_bounds_oversized_anchor_history() -> None:
+    from backend.domains.llm_wiki.passage_assessment import _compact_assessment_targets
+
+    findings = [f"issue_{i}" for i in range(40)]
+    anchors = {
+        issue: {"target": {"title": f"Title {i}", "body_md": "x" * 1200}, "coverage": False}
+        for i, issue in enumerate(findings)
+    }
+    compact = _compact_assessment_targets(anchors, findings)
+    assert len(compact) == 8
+    assert list(compact) == findings[-8:]
+    assert len(compact[findings[-1]]["target"]["body_md"]) <= 401
