@@ -43,6 +43,28 @@ COMPACT_DECISIONS = (
     " on each affected target. Leave unresolved_issues empty. Judge only the supplied version.")
 
 
+def _compact_assessment_targets(anchors: dict[str, Any], findings: list[str]) -> dict[str, Any]:
+    """Keep prior_assessment_targets bounded when legacy checkpoints carry dozens of historical anchors."""
+    from backend.domains.llm_wiki.chunking import encoded
+
+    selected = {issue: anchors[issue] for issue in findings if issue in anchors}
+    if len(encoded(selected)) <= 12_000:
+        return selected
+    recent = [issue for issue in findings if issue in anchors][-8:]
+    compact: dict[str, Any] = {}
+    for issue in recent:
+        entry = anchors[issue]
+        if isinstance(entry, dict) and isinstance(entry.get("target"), dict):
+            target = dict(entry["target"])
+            body = target.get("body_md")
+            if isinstance(body, str) and len(body) > 400:
+                target["body_md"] = body[:400] + "…"
+            compact[issue] = {**entry, "target": target}
+        else:
+            compact[issue] = entry
+    return compact
+
+
 def _compact_rejected_proposal(rejected: dict[str, Any]) -> dict[str, Any]:
     """Keep the rejected proposal readable on the wire without shipping hundreds of KB of historical anchors."""
     from backend.domains.llm_wiki.chunking import encoded
@@ -392,7 +414,7 @@ def assess_proposal(reader: ContextualReader, reviewer: ReviewRuntime, passage: 
             + ASSESSMENT_DECISIONS)}
 
     if anchors:
-        payload["prior_assessment_targets"] = {issue: anchors[issue] for issue in findings if issue in anchors}
+        payload["prior_assessment_targets"] = _compact_assessment_targets(anchors, findings)
         replacements = {issue: sorted(required) for issue in findings
                         if (required := reconstructed_targets(anchors.get(issue, {})))}
         if replacements:

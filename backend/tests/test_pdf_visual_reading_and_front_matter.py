@@ -229,3 +229,17 @@ def test_offer_assessment_compacts_bloated_rejected_proposal_anchors() -> None:
     assert "anchors" not in compact
     assert "repair_context" not in compact
     assert len(compact["findings"]) == 12
+
+
+def test_compact_assessment_targets_bounds_oversized_anchor_history() -> None:
+    from backend.domains.llm_wiki.passage_assessment import _compact_assessment_targets
+
+    findings = [f"issue_{i}" for i in range(40)]
+    anchors = {
+        issue: {"target": {"title": f"Title {i}", "body_md": "x" * 1200}, "coverage": False}
+        for i, issue in enumerate(findings)
+    }
+    compact = _compact_assessment_targets(anchors, findings)
+    assert len(compact) == 8
+    assert list(compact) == findings[-8:]
+    assert len(compact[findings[-1]]["target"]["body_md"]) <= 401
