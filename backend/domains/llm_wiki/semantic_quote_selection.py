@@ -107,6 +107,12 @@ class QuoteSelection:
         if self.phase == "source-audit":
             self._restore_audit(answer)
         elif self.phase == "interpret":
+            if "coverage_quote_ids" in answer:
+                answer["coverage_quotes"] = [{"quote": self.quotes[n], "source_key": self.quote_sources[n]}
+                                            for n in answer.pop("coverage_quote_ids")]
+            for anchored in (answer, *answer.get("amendments", [])):
+                if "evidence_quote_id" in anchored:
+                    anchored["evidence_quote"] = self.quotes[anchored.pop("evidence_quote_id")]
             passages = answer["passages"]
             for name, passage in passages.items():
                 if rejected and name in rejected:
@@ -232,6 +238,28 @@ def _initial_evidence(payload: dict[str, Any]) -> tuple[Any, Any]:
     return excerpts, bindings
 
 
+def number_proposal_evidence(payload: dict[str, Any], schema: dict[str, Any], primary_ids: list[list[int]],
+                             quote_count: int) -> None:
+    if "independent_assessment" in schema["properties"] and primary_ids[0]:
+        contracts = [schema]
+        if amendments := schema["properties"].get("amendments"):
+            contracts.append(amendments["items"])
+        for contract in contracts:
+            contract["properties"].pop("evidence_quote")
+            contract["properties"]["evidence_quote_id"] = {"type": "integer", "enum": primary_ids[0]}
+            contract["required"] = ["evidence_quote_id" if key == "evidence_quote" else key for key in contract["required"]]
+        payload["instruction"] = str(payload["instruction"]) + (
+            " For the assessment anchor and each amendment select evidence_quote_id from the primary choices."
+            " Gnosi preserves the exact original wording.")
+        if schema["properties"].pop("coverage_quotes", None):
+            schema["properties"]["coverage_quote_ids"] = {"type": "array", "items": {
+                "type": "integer", "minimum": 1, "maximum": quote_count}}
+            payload["instruction"] += (
+                " Supply coverage_quote_ids for the additional evidence behind the coverage reason."
+                " Choose from the numbered excerpts of any supplied original. Use an empty list when"
+                " the primary assessment anchor supports the complete reason.")
+
+
 def quote_selection(request: dict[str, Any], *, number_audit_evidence: bool = True) -> QuoteSelection | None:
     """Keep reader checkpoints literal; only the model-facing transport changes."""
     # A reviewer replacing one rejected interpretation uses the same immutable
@@ -276,6 +304,10 @@ def quote_selection(request: dict[str, Any], *, number_audit_evidence: bool = Tr
             entry["support"] = [{"source": next(identities)} for _ in entry["support"]]
     payload["retrieved_originals"] = [{"source": next(identities)} for _ in payload.get("retrieved_originals", [])]
     primary_ids = [quote_ids[source - 1] for source in primary_sources]
+    body_position = payload.pop("pdf_primary_body_position", None)
+    if request.get("phase") == "source-repair" and type(body_position) is int and 0 < body_position <= len(source_ids):
+        body_source = source_ids[body_position - 1]
+        primary_ids[0] = list(dict.fromkeys([*primary_ids[0], *quote_ids[body_source - 1]]))
     if phase == "verify":
         original_notes = [entry["note"] for entry in payload["notes"]]
         compact_notes = [reference_draft_quotes(note, quotes) for note in original_notes]
@@ -289,6 +321,7 @@ def quote_selection(request: dict[str, Any], *, number_audit_evidence: bool = Tr
                 entry["note"] = note
             payload["instruction"] = str(payload.get("instruction", "")) + reference_instruction
     schema = selection_contract(payload["output_schema"], str(phase), primary_ids, len(quotes))
+    number_proposal_evidence(payload, schema, primary_ids, len(quotes))
     payload["output_schema"] = schema
     documents = {source.get("document", "") for source in catalog}
     if len(documents) == 1 and next(iter(documents)):

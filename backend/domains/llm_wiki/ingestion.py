@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Protocol, cast
 
 from backend.domains.llm_wiki.contextual_reading import ContextualReader, fingerprint
-from backend.domains.llm_wiki.source_structure import bind_note_structure, document_key, structure_catalog
+from backend.domains.llm_wiki.source_structure import bind_note_structure, structure_catalog
 from backend.domains.vault.registry.records import is_record
 from backend.utils.open_values import iterable_values
 
@@ -160,6 +160,7 @@ def process_resource(
     job_id: str = "",
     resume_checkpoint: dict[str, object] | None = None,
     resume_job_id: str = "",
+    offline_only: bool = False,
     dependencies: IngestionDependencies,
 ) -> dict[str, object]:
     """Run one complete blocking ingest through explicit application ports."""
@@ -194,21 +195,17 @@ def process_resource(
         resolved_config,
         metadata,
     )
-    from backend.domains.llm_wiki.reading_identity import job_identity, reading_identity
+    from backend.domains.llm_wiki.reading_identity import job_identity, plan_revisions, reading_identity
     identity = (reading_identity(dependencies.execution_revision, sources.chunks, ai_dimensions, brain_index)
                 if dependencies.semantic_reading else fingerprint([dependencies.execution_revision, sources.chunks, ai_dimensions, brain_index]))
     review_revision = dependencies.reviewer.identity if dependencies.reviewer else ""
     identity = job_identity(identity, review_revision)
     if dependencies.expected_reading_identity and dependencies.expected_reading_identity != identity:
         raise RuntimeError("reading_estimate_changed")
-    revision_context = [dependencies.execution_revision, source_title, language, source_dimensions, ai_dimensions]
-    revision_sources = [sources.chunks, [document_key(origin) for origin in sources.origins]]
-    previous_writing_revision = job_identity(fingerprint([
-        *revision_context, brain_index, *revision_sources,
-    ]), review_revision)
-    reading_revision = previous_writing_revision
-    if dependencies.semantic_reading:
-        reading_revision = job_identity(fingerprint([*revision_context, *revision_sources]), review_revision)
+    reading_revision, previous_writing_revision = plan_revisions(
+        dependencies.execution_revision, source_title, language, source_dimensions, ai_dimensions,
+        brain_index, sources.chunks, sources.origins, review_revision, semantic=dependencies.semantic_reading,
+    )
     plan, models = _resolve_plan(
         source_title,
         language,
@@ -220,6 +217,7 @@ def process_resource(
         resume_job_id,
         job_id,
         dependencies,
+        offline_only=offline_only,
     )
     notes = _plan_notes(plan)
     if not notes:
@@ -364,6 +362,8 @@ def _resolve_plan(
     resume_job_id: str,
     job_id: str,
     dependencies: IngestionDependencies,
+    *,
+    offline_only: bool = False,
 ) -> tuple[dict[str, object], list[str]]:
     current_hashes = [str(origin.get("content_hash") or "") for origin in sources.origins]
     checkpoint_plan = _checkpoint_plan(resume_checkpoint)
@@ -375,10 +375,7 @@ def _resolve_plan(
     if (checkpoint_plan and checkpoint_hashes == current_hashes
             and resume_checkpoint is not None
             and resume_checkpoint.get("reading_revision") in reading_revisions
-            and (
-                checkpoint_plan.get("reviewed") is True
-                or checkpoint_plan.get("operator_published") is True
-            )
+            and (checkpoint_plan.get("reviewed") is True or checkpoint_plan.get("operator_published") is True)
             and (not dependencies.semantic_reading or checkpoint_plan.get("quality_review_version") == REVIEW_QUALITY_VERSION)):
         model = str(resume_checkpoint.get("model") or "") if resume_checkpoint else ""
         if job_id:
@@ -390,6 +387,8 @@ def _resolve_plan(
                 model=model or None,
             )
         return checkpoint_plan, [model]
+    if offline_only:
+        raise RuntimeError("Saved review changed before offline publication")
     return ContextualReader(
         dependencies, sources.chunks, sources.origins, source_title, language,
         brain_index, ai_dimensions, job_id, resume_job_id,

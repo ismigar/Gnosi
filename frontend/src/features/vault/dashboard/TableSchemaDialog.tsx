@@ -59,7 +59,7 @@ export function TableSchemaDialog({ dashboard }: { dashboard: Context }) {
           ...cv,
           enableSubitems: viewConfig.enableSubitems,
           visibleProperties: viewConfig.visibleProperties
-        });
+        }, { throwOnError: true });
       }
       await fetchRegistry();
       // We don't close the modal or show a toast: the modal

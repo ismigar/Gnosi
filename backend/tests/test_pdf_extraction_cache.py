@@ -135,3 +135,20 @@ def test_ocr_failure_cannot_drop_a_page_or_leave_native_resources_open(tmp_path,
     else:
         assert extract_cached_pdf(path, root, extract)[0]['text'] == 'Cover title'
     assert closed == ([] if failure == 'unavailable' else ['image', 'bitmap', 'page', 'document'])
+
+
+def test_pdf_origin_carries_the_digest_used_to_extract_its_text(tmp_path, monkeypatch):
+    from backend.services.llm_wiki_extractors import _extract_path
+    from backend.tests.test_llm_wiki_pdf_annotations import _demo_pdf
+
+    monkeypatch.setenv('GNOSI_DATA_DIR', str(tmp_path / 'private'))
+    pdf = _demo_pdf(tmp_path)
+    expected = file_digest(pdf)
+    origin, = _extract_path(pdf, 0)
+    assert origin['kind'] == 'pdf' and origin['segments']
+    assert origin['_annotation_pdf_sha256'] == expected
+    with pdf.open('ab') as file:
+        file.write(b'\n% changed revision')
+    revised, = _extract_path(pdf, 0)
+    assert revised['segments'] == origin['segments']
+    assert revised['_annotation_pdf_sha256'] == file_digest(pdf) != expected

@@ -51,10 +51,10 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 
 | Groupe | Fichiers | Lignes | Références littérales à l’API |
 | --- | ---: | ---: | ---: |
-| `app` | 22 | 2483 | 0 |
-| `features` | 1349 | 141965 | 56 |
+| `app` | 22 | 2471 | 0 |
+| `features` | 1349 | 141976 | 56 |
 | `generated` | 3 | 60341 | 624 |
-| `shared` | 365 | 38280 | 534 |
+| `shared` | 365 | 38325 | 534 |
 
 ## app
 
@@ -69,11 +69,11 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/app/initialization/interfaceLanguage.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/initialization/interfaceLanguage.ts) | 114 | `DEFAULT_INTERFACE_LANGUAGE`, `INTERFACE_LANGUAGE_STORAGE_KEY`, `SUPPORTED_INTERFACE_LANGUAGES`, `getStoredInterfaceLanguage`, `initializeInterfaceLanguage`, `normalizeInterfaceLanguage`, `resolveInitialInterfaceLanguage`, `setInterfaceLanguage` | — |
 | [`frontend/src/app/integration/useFileLinkInterceptor.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/integration/useFileLinkInterceptor.ts) | 121 | `useFileLinkInterceptor` | — |
 | [`frontend/src/app/main.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/main.tsx) | 4 | — | — |
-| [`frontend/src/app/navigation/AppSidebar.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/navigation/AppSidebar.tsx) | 356 | `AppSidebar` | — |
+| [`frontend/src/app/navigation/AppSidebar.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/navigation/AppSidebar.tsx) | 357 | `AppSidebar` | — |
 | [`frontend/src/app/navigation/CommandPalette.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/navigation/CommandPalette.tsx) | 318 | `CommandPalette`, `function` | — |
 | [`frontend/src/app/navigation/appSidebarNavigation.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/navigation/appSidebarNavigation.ts) | 36 | `normalizeSidebarPreferences`, `orderSidebarItems` | — |
-| [`frontend/src/app/navigation/sidebar/AppSidebarNavigation.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/navigation/sidebar/AppSidebarNavigation.tsx) | 190 | `QuickAccessMenu`, `SidebarFooter`, `SidebarRail` | — |
-| [`frontend/src/app/navigation/sidebar/HelpMenu.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/navigation/sidebar/HelpMenu.tsx) | 87 | `HelpMenu` | — |
+| [`frontend/src/app/navigation/sidebar/AppSidebarNavigation.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/navigation/sidebar/AppSidebarNavigation.tsx) | 178 | `QuickAccessMenu`, `SidebarFooter`, `SidebarRail` | — |
+| [`frontend/src/app/navigation/sidebar/HelpMenu.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/navigation/sidebar/HelpMenu.tsx) | 86 | `HelpMenu` | — |
 | [`frontend/src/app/navigation/sidebar/appSidebarModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/navigation/sidebar/appSidebarModel.ts) | 42 | `APP_SIDEBAR_ITEMS` | — |
 | [`frontend/src/app/outline/PageOutline.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/outline/PageOutline.tsx) | 269 | `PageOutline`, `function` | — |
 | [`frontend/src/app/outline/pageOutlineModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/outline/pageOutlineModel.ts) | 84 | `collectOutlineHeadings`, `hasScrollableAncestor`, `isOutlineRoute`, `outlineHeadingId`, `outlineHeadingText` | — |
@@ -868,7 +868,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/features/vault/dashboard/useTemplates.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useTemplates.ts) | 168 | `useTemplates` | — |
 | [`frontend/src/features/vault/dashboard/useUndoRedo.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useUndoRedo.ts) | 116 | `useUndoRedo` | — |
 | [`frontend/src/features/vault/dashboard/useVaultHome.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useVaultHome.ts) | 43 | `useVaultHome` | — |
-| [`frontend/src/features/vault/dashboard/useViewActions.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useViewActions.ts) | 227 | `useViewActions` | — |
+| [`frontend/src/features/vault/dashboard/useViewActions.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useViewActions.ts) | 229 | `useViewActions` | — |
 | [`frontend/src/features/vault/dashboard/useViewCatalog.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useViewCatalog.ts) | 111 | `useViewCatalog` | — |
 | [`frontend/src/features/vault/dashboard/view-context.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/view-context.ts) | 29 | `VIEW_WRAPPERS`, `prepareDashboardViewContext` | — |
 | [`frontend/src/features/vault/drawings/TldrawEditor.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/drawings/TldrawEditor.tsx) | 106 | `TldrawEditor`, `function` | — |
@@ -1172,7 +1172,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/features/vault/schema/schema-config/useAiAction.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/schema/schema-config/useAiAction.ts) | 83 | `useAiAction` | — |
 | [`frontend/src/features/vault/schema/schema-config/useFeatureToggles.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/schema/schema-config/useFeatureToggles.ts) | 143 | `useFeatureToggles` | — |
 | [`frontend/src/features/vault/schema/schema-config/useOptionTools.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/schema/schema-config/useOptionTools.ts) | 104 | `useOptionTools` | — |
-| [`frontend/src/features/vault/schema/schema-config/useSchemaAutosave.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/schema/schema-config/useSchemaAutosave.ts) | 69 | `useSchemaAutosave` | — |
+| [`frontend/src/features/vault/schema/schema-config/useSchemaAutosave.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/schema/schema-config/useSchemaAutosave.ts) | 79 | `useSchemaAutosave` | — |
 | [`frontend/src/features/vault/schema/schema-config/useSchemaConfig.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/schema/schema-config/useSchemaConfig.ts) | 38 | `useSchemaConfig` | — |
 | [`frontend/src/features/vault/schema/schema-config/useSchemaEdits.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/schema/schema-config/useSchemaEdits.ts) | 156 | `useSchemaEdits` | — |
 | [`frontend/src/features/vault/schema/schema-config/useSchemaInitialization.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/schema/schema-config/useSchemaInitialization.ts) | 83 | `useSchemaInitialization` | — |
@@ -1385,7 +1385,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/features/vault/views/vaultFeedModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/views/vaultFeedModel.ts) | 249 | `feedDateGroup`, `feedMetadataString`, `feedMetadataValue`, `feedModifiedDate`, `feedNoteTitle`, `feedValueString`, `prepareFeedBody`, `readFeedDocked`, `readFeedPaneWidth`, `readFeedReadIds`, `readLastFeedRecord`, `resolveVaultFeedSettings`, `splitFeedHighlight`, `visibleFeedColumns`, `writeFeedDocked`, `writeFeedPaneWidth`, `writeFeedReadIds`, `writeLastFeedRecord` | — |
 | [`frontend/src/features/vault/views/vaultFeedTypes.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/views/vaultFeedTypes.ts) | 102 | — | — |
 | [`frontend/src/features/vault/views/viewConstants.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/views/viewConstants.ts) | 175 | `MAIN_VIEW_NAME`, `VIEW_TYPES`, `canBeMainView`, `getViewIcon`, `isLockedView`, `isMainView`, `isPageEmbedView`, `isProtectedMainView`, `isViewHidden` | — |
-| [`frontend/src/features/vault-management/VaultMenu.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault-management/VaultMenu.tsx) | 149 | `VaultMenu`, `function` | — |
+| [`frontend/src/features/vault-management/VaultMenu.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault-management/VaultMenu.tsx) | 148 | `VaultMenu`, `function` | — |
 | [`frontend/src/features/vault-management/VaultSwitcher.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault-management/VaultSwitcher.tsx) | 218 | `VaultSwitcher`, `function` | — |
 | [`frontend/src/features/vault-management/VaultTemplateMarketplace.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault-management/VaultTemplateMarketplace.tsx) | 399 | `VaultTemplateMarketplace`, `function` | — |
 | [`frontend/src/features/vault-management/VaultTemplatePrivacyPreview.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault-management/VaultTemplatePrivacyPreview.tsx) | 44 | `VaultTemplatePrivacyPreview` | — |
@@ -1813,4 +1813,4 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/shared/ui/settings/SettingsPrimitives.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/ui/settings/SettingsPrimitives.tsx) | 86 | `FormGroup`, `GnosiToggle`, `InlineEditorPlacement`, `Section` | — |
 | [`frontend/src/shared/ui/settings/SettingsSectionTabs.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/ui/settings/SettingsSectionTabs.tsx) | 43 | `SettingsSectionTabs` | — |
 | [`frontend/src/shared/ui/settings/settings-primitives.types.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/ui/settings/settings-primitives.types.ts) | 25 | — | — |
-| [`frontend/src/shared/ui/tooltip/GlobalTooltip.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/ui/tooltip/GlobalTooltip.tsx) | 298 | `GlobalTooltip` | — |
+| [`frontend/src/shared/ui/tooltip/GlobalTooltip.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/ui/tooltip/GlobalTooltip.tsx) | 343 | `GlobalTooltip` | — |

@@ -16,7 +16,7 @@ import type { useViewCatalog } from './useViewCatalog';
 type Context = Pick<DashboardState, 'activeTableId' | 'activeViewId' | 'registry' | 'setActiveViewId' | 'setPromptModal' | 'setViewToDelete' | 'setViewToDeleteUsage' | 'setViews' | 't' | 'viewToDelete' | 'views'> & Pick<ReturnType<typeof useDataLoading>, 'fetchPagesByTable' | 'fetchRegistry'> & Pick<ReturnType<typeof useDocumentTabs>, 'handleTabClose'> & Pick<ReturnType<typeof useViewCatalog>, 'buildMainViewBody' | 'getTableViews'>;
 export function useViewActions(context: Context) {
     const { activeTableId, activeViewId, buildMainViewBody, fetchPagesByTable, fetchRegistry, getTableViews, handleTabClose, registry, setActiveViewId, setPromptModal, setViewToDelete, setViewToDeleteUsage, setViews, t, viewToDelete, } = context;
-    const handleUpdateView = async (updatedView: ViewDraft) => {
+    const handleUpdateView = async (updatedView: ViewDraft, options: { throwOnError?: boolean } = {}) => {
         if (!updatedView.id)
             return;
         // A virtual main view must get a unique registry identity before saving.
@@ -37,6 +37,7 @@ export function useViewActions(context: Context) {
             } catch (err) {
                 console.error('Error creating main view:', err);
                 toast.error(t('errors.save_view'));
+                if (options.throwOnError) throw err;
             }
             return;
         }
@@ -78,6 +79,7 @@ export function useViewActions(context: Context) {
         catch (err) {
             console.error("Error updating view:", err);
             toast.error(t('errors.save_view'));
+            if (options.throwOnError) throw err;
             if (updatedView.genogram) throw err;
         }
     };

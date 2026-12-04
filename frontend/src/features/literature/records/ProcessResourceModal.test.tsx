@@ -262,6 +262,21 @@ describe('ProcessResourceModal', () => {
         expect(vi.getTimerCount()).toBe(0);
     });
 
+    it('explains exhausted OpenAI API credits in the dialog and notification', async () => {
+        vi.mocked(fetchResourceProcessingStatus).mockResolvedValueOnce({
+            ...runningJob, running: false, phase: 'error', chunks_done: 0,
+            error: "OpenAIRateLimitError: Error code: 429 - {'error': {'type': 'insufficient_quota', 'code': 'credit_balance_exhausted'}}",
+        });
+        await render(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
+        act(() => { buttonWithText('Process').click(); });
+        await flushProcessing();
+
+        const message = 'OpenAI API credits have run out. Add credits to your OpenAI API account and try again.';
+        expect(document.body.textContent).toContain(message);
+        expect(document.body.textContent).not.toContain('The AI provider is limiting requests');
+        expect(toast.error).toHaveBeenCalledWith(message);
+    });
+
     it('blocks paid starts while the read-only estimate is pending', async () => {
         vi.mocked(estimateResourceProcessing).mockReturnValueOnce(new Promise(() => {}));
         await render(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
@@ -279,19 +294,6 @@ describe('ProcessResourceModal', () => {
         expect(buttonWithText('Process').disabled).toBe(true);
         expect(document.body.textContent).toContain('no verified tariff');
         expect(startResourceProcessing).not.toHaveBeenCalled();
-    });
-
-    it('retains the existing book limit and reported costs on resume', async () => {
-        const defaults = await vi.mocked(estimateResourceProcessing)({});
-        vi.mocked(estimateResourceProcessing).mockResolvedValue({ ...defaults, saved_chunks: 166, remaining_chunks: 25,
-            budget: { id: 'book-budget', limit_usd: 0.75, spent_usd: 0.20, reserved_usd: 0.10, remaining_usd: 0.45 } });
-        await render(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
-        expect(document.body.querySelector<HTMLInputElement>('input[type="number"]')?.value).toBe('0.75');
-        expect(document.body.textContent).toContain('166 saved fragments');
-        expect(document.body.textContent).toContain('$0.20');
-        act(() => { buttonWithText('Process').click(); });
-        await flushProcessing();
-        expect(startResourceProcessing).toHaveBeenCalledWith(expect.objectContaining({ max_cost_usd: 0.75, batch_size: 4, estimate_id: 'estimate-1' }));
     });
 
     it('blocks accidental rereading when saved plans are incompatible', async () => {

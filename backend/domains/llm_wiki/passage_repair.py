@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Collection
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from backend.domains.llm_wiki.audit_findings import ReportedAuditIssues, add_resolution_proofs, issue_texts, validate_resolution_proofs
-from backend.domains.llm_wiki.chunking import record, records
-from backend.domains.llm_wiki.contextual_reading import ContextualReader, fingerprint
+from backend.domains.llm_wiki.audit_findings import ReportedAuditIssues, add_resolution_proofs, issue_texts, valid_draft_repair, validate_resolution_proofs
+from backend.domains.llm_wiki.chunking import encoded, record, records
+from backend.domains.llm_wiki.contextual_reading import ContextualReader, ReadingCheckpointUnavailable, fingerprint
 from backend.domains.llm_wiki.pdf_page_context import PageContext, page_context
 from backend.domains.llm_wiki.pdf_review_excerpts import partial_citations
 from backend.domains.llm_wiki.independent_review import fits_review
-from backend.domains.llm_wiki.passage_repair_notes import amended_passage, amendment_schema
-from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue
+from backend.domains.llm_wiki.passage_repair_notes import (
+    COVERAGE_QUOTES, amended_passage, amendment_schema, coverage_citations, recover_draft_evidence, validate_preserved_evidence,
+)
+from backend.domains.llm_wiki.proposal_dispositions import assessment_retry, validate_proposed_dispositions
+from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue, ReadingInputTooLarge
 from backend.domains.llm_wiki.reading_quality import adjacent_originals
 from backend.domains.llm_wiki.review_draft_batches import check_note_capacity
 from backend.domains.llm_wiki.review_selection import passage_key
@@ -71,23 +74,73 @@ def repair_retry_instruction(retained: bool) -> str:
     return instruction
 
 
-def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: dict[str, object],
-                   draft: dict[str, object], evidence: list[dict[str, object]], diagnostic: str,
-                   context: PageContext, checkpoint_jobs: tuple[str, ...] = (), prior_issue: str = "",
-                   prior_findings: tuple[str, ...] | None = None) -> dict[str, object]:
+def grounded_draft_notes(reader: ContextualReader, reviewer: ReviewRuntime, primary: dict[str, object],
+                         draft_notes: list[dict[str, object]], evidence: list[dict[str, object]],
+                         ) -> tuple[list[dict[str, object]], list[int], list[dict[str, object]]]:
     retained = []
     supported_notes = []
+    retained_positions: list[int] = []
+    citation_issues = getattr(reader.dependencies, "citation_issues", None)
     contract = note_schema(reader.dimensions)
-    for note in records(draft.get("notes")):
+    for position, note in enumerate(draft_notes, 1):
         try:
             validate_schema(note, contract)
             supported = audited_draft_notes(reader, reviewer, primary, {"reason": "Interpreted", "notes": [note]}, evidence)
         except ValueError:
             continue
-        citation_issues = getattr(reader.dependencies, "citation_issues", None)
         if not citation_issues or not any(citation_issues(supported, reader.origins)):
             retained.append(note)
+            retained_positions.append(position)
             supported_notes.extend(supported)
+    return retained, retained_positions, supported_notes
+
+
+def check_legacy_proofs(reader: ContextualReader, primary: dict[str, object], originals: list[dict[str, object]],
+                        answer: dict[str, object], findings: dict[str, object], notes: list[dict[str, object]],
+                        previous: list[dict[str, object] | None], mapped: list[int | None],
+                        unsupported_positions: set[int], context: PageContext) -> None:
+    # Running margins remain cit-able originals, but they are neither a
+    # continuation of a claim nor evidence that a note lost its qualifier.
+    margins = reader.pdf_running_margins
+    primary_key = segment_source_key(primary)
+    present = {segment_source_key(s) for s in originals}
+    supplied_slices = {key: value for key, value in reader.pdf_body_slices.items()
+                       if segment_source_key(value) in present}
+    proof_sources = {segment_source_key(s): s for s in originals
+                     if (segment_source_key(s) not in margins or segment_source_key(s) == primary_key)
+                     and segment_source_key(s) not in supplied_slices}
+    proof_primary = supplied_slices.get(primary_key, primary)
+    validate_resolution_proofs(answer, findings, notes,
+                               [proof_primary] * len(notes), previous,
+                               list(proof_sources.values()),
+                               draft_positions=mapped,
+                               unsupported_draft_notes=unsupported_positions,
+                               page_pairs=context.bindings)
+
+
+def check_proposal_contract(answer: dict[str, object], primary: dict[str, object], findings: tuple[str, ...],
+                            base_schema: dict[str, Any]) -> tuple[bool, str]:
+    assessment = answer.get("independent_assessment") is True
+    if assessment and (not findings or answer.get("resolution_proofs") is not None):
+        raise ValueError("A separate assessment requires pending findings and a provisional proposal")
+    if not assessment and (unresolved := issue_texts(answer.get("unresolved_issues"))):
+        raise ReportedAuditIssues(unresolved)
+    quote = str(answer.get("evidence_quote", ""))
+    if not quote.strip() or quote not in str(primary["text"]):
+        raise ValueError("The correction must cite an exact quotation from the primary passage")
+    if "coverage_quotes" in answer:
+        if not assessment:
+            raise ValueError("Additional coverage quotations require independent assessment")
+        validate_schema({"quotes": answer["coverage_quotes"]}, obj({"quotes": COVERAGE_QUOTES}))
+    canonical = {k: v for k, v in answer.items() if k not in {
+        "resolution_proofs", "independent_assessment", "proposal_dispositions", "coverage_quotes"}}
+    validate_schema(canonical, base_schema)
+    return assessment, quote
+
+
+def initial_repair_request(reader: ContextualReader, reviewer: ReviewRuntime, primary: dict[str, object],
+                           draft: dict[str, object], evidence: list[dict[str, object]],
+                           retained: list[dict[str, object]], diagnostic: str) -> tuple[dict[str, object], dict[str, Any]]:
     passage_schema = interpretation_schema(1, reader.dimensions)["properties"]["passages"]
     schema = obj({"passages": passage_schema, "evidence_quote": TEXT, "unresolved_issues": TEXTS,
                   **({"amendments": amendment_schema(len(retained))} if retained else {})})
@@ -118,10 +171,32 @@ def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: d
         # exceeds the review window. The reviewer can reconstruct from source.
         payload["rejected_draft"] = {"omitted": "The rejected draft exceeded your input capacity. "
                                      "Reconstruct the passage from the supplied originals and return concise notes."}
+    return payload, schema
 
+
+class _ProposalInputTooLarge(ReadingInputTooLarge):
+    """The proposal itself did not fit. No independent assessment has begun."""
+
+
+def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: dict[str, object],
+                   draft: dict[str, object], evidence: list[dict[str, object]], diagnostic: str,
+                   context: PageContext, checkpoint_jobs: tuple[str, ...] = (), prior_issue: str = "",
+                   prior_findings: tuple[str, ...] | None = None, rejected_proposal: dict[str, Any] | None = None,
+                   *, checkpoint_only: bool = False) -> dict[str, object]:
+    draft_notes = records(draft.get("notes"))
+    retained, retained_positions, supported_notes = grounded_draft_notes(reader, reviewer, primary, draft_notes, evidence)
+    citation_issues = getattr(reader.dependencies, "citation_issues", None)
+    payload, schema = initial_repair_request(reader, reviewer, primary, draft, evidence, retained, diagnostic)
+    if rejected_proposal:
+        payload["previously_rejected_proposal"] = rejected_proposal
     key = "passage-repair-" + fingerprint([reviewer.identity, draft, payload])[:24]
     base_schema = schema
     findings = tuple(issue_texts(prior_issue)) if prior_findings is None else prior_findings
+    unsupported_positions = set(range(1, len(draft_notes) + 1)) - set(retained_positions)
+    originals = [*evidence, *context.additions]
+    check_locations = (lambda candidates: citation_issues(candidates, reader.origins)) if citation_issues else None
+    recovered = recover_draft_evidence([draft_notes[i - 1] for i in sorted(unsupported_positions)],
+                                       primary, originals, check_locations=check_locations)
     if findings:
         schema = {**schema, "properties": dict(schema["properties"]), "required": list(schema["required"])}
         payload["output_schema"] = schema
@@ -130,36 +205,54 @@ def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: d
         # Only the previously unresolved attempt needs a new proof contract.
         add_resolution_proofs(payload, schema, {finding: [] for finding in findings})
 
-    def check_answer(answer: dict[str, object]) -> None:
-        if unresolved := issue_texts(answer.get("unresolved_issues")):
-            raise ReportedAuditIssues(unresolved)
-        quote = str(answer.get("evidence_quote", ""))
-        if not quote.strip() or quote not in str(primary["text"]):
-            raise ValueError("The correction must cite an exact quotation from the primary passage")
-        canonical = {k: v for k, v in answer.items() if k != "resolution_proofs"}
-        validate_schema(canonical, base_schema)
-        passage = amended_passage(answer, retained, primary)
-        notes = audited_draft_notes(reader, reviewer, primary, passage, [*evidence, *context.additions])
-        if findings:
-            validate_resolution_proofs(answer, record(payload.get("prior_findings")), notes,
-                                       [primary] * len(notes), supported_notes, [*evidence, *context.additions],
-                                       aligned_prior=False)
-        citation_issues = getattr(reader.dependencies, "citation_issues", None)
-        if citation_issues and any(citation_issues(notes, reader.origins)):
-            raise ValueError("The corrected notes must cite valid locations in their originals")
+    def checked_notes(answer: dict[str, object]) -> tuple[dict[str, object], list[dict[str, object]], list[int | None]]:
+        assessment, _ = check_proposal_contract(answer, primary, findings, base_schema)
+        passage, original_positions = amended_passage(answer, retained, primary)
+        notes = audited_draft_notes(reader, reviewer, primary, passage, originals)
+        previous = [supported_notes[i] if i is not None else None for i in original_positions]
+        validate_preserved_evidence(notes, previous, recovered, originals)
+        mapped = [retained_positions[i] if i is not None else None for i in original_positions]
+        if assessment:
+            passage = {**passage, "_coverage_citations": coverage_citations(answer, primary, originals)}
+            validate_proposed_dispositions(answer, rejected_proposal, notes, mapped)
+            if any(not valid_draft_repair(note, originals, context.bindings) for note in notes):
+                raise ValueError("The proposed reading must respect the physical continuity of the original")
+        elif findings:
+            check_legacy_proofs(reader, primary, originals, answer, record(payload.get("prior_findings")),
+                                notes, previous, mapped, unsupported_positions, context)
+        if citation_issues:
+            anchors = [*notes, {"citations": passage["_coverage_citations"]}] if assessment else notes
+            if any(citation_issues(anchors, reader.origins)):
+                raise ValueError("The corrected reading must cite valid locations in its originals")
+        return passage, notes, mapped
 
     def validate(answer: dict[str, object]) -> None:
         try:
-            check_answer(answer)
+            checked_notes(answer)
         except PassageReviewIssue:
             raise
         except ValueError as error:
             raise PassageReviewIssue(str(error)) from error
 
-    answer = reader.ask(key, "source-repair", payload, validate, schema, executor=reviewer, quote_evidence=evidence, offer_excerpts=True,
-                        pdf_citations=partial_citations(supported_notes, evidence), page_context=context,
-                        checkpoint_jobs=checkpoint_jobs, prior_review_issue=prior_issue)
-    return {**amended_passage(answer, retained, primary), "needs_specialist": False}
+    try:
+        answer = assessment_retry(rejected_proposal, validate) or reader.ask(
+            key, "source-repair", payload, validate, schema, executor=reviewer, quote_evidence=evidence, offer_excerpts=True,
+            pdf_citations=partial_citations([*supported_notes, *recovered], originals), page_context=context,
+            checkpoint_jobs=checkpoint_jobs, prior_review_issue=prior_issue, checkpoint_only=checkpoint_only,
+            recover_governed=checkpoint_only)
+    except ReadingInputTooLarge as error:
+        raise _ProposalInputTooLarge(str(error)) from error
+    if answer.get("independent_assessment") is True:
+        from backend.domains.llm_wiki.passage_assessment import assess_revision
+        passage, notes, mapped = checked_notes(answer)
+        pending = list(dict.fromkeys([*findings, *issue_texts(answer.get("unresolved_issues"))]))
+        limitations = assess_revision(reader, reviewer, passage, notes, primary, originals, str(answer["evidence_quote"]),
+                                      pending, mapped, unsupported_positions, context, checkpoint_jobs, rejected_proposal, draft_notes, answer)
+        if limitations:
+            passage = {**passage, "_source_limitations": limitations}
+    else:
+        passage, _ = amended_passage(answer, retained, primary)
+    return {**passage, "needs_specialist": False}
 
 
 def _rejected_passages(
@@ -204,9 +297,16 @@ class DraftReview:
     available: list[dict[str, object]]
     withheld: set[str]
     rejected: dict[int, str]
+    limitations: dict[tuple[str, str], list[str]] = field(default_factory=dict)
+    citations: dict[tuple[str, str], list[dict[str, object]]] = field(default_factory=dict)
 
     def accept(self, position: int, passage: dict[str, object], sources: list[dict[str, object]]) -> None:
-        self.passages[position] = passage
+        self.passages[position] = {k: v for k, v in passage.items() if k not in {"_source_limitations", "_coverage_citations"}}
+        key = self.owners[position], str(self.primary[position]["id"])
+        if limitations := issue_texts(passage.get("_source_limitations")):
+            self.limitations[key] = limitations
+        if citations := records(passage.get("_coverage_citations")):
+            self.citations[key] = citations
         self.available = list({segment_source_key(s): s for s in [*self.available, *sources]}.values())
 
     def bind(self, dimensions: list[dict[str, object]]) -> tuple[dict[str, Any], dict[str, object]]:
@@ -215,7 +315,14 @@ class DraftReview:
             return {}, self.candidate
         ready_answer = {**self.candidate, "passages":
                         [p for owner, p in zip(self.owners, self.passages, strict=True) if owner not in self.withheld]}
-        return bind_interpretation(ready_answer, ready, self.available, dimensions, flag_review=True), self.candidate
+        plans = bind_interpretation(ready_answer, ready, self.available, dimensions, flag_review=True)
+        for owner, plan in plans.items():
+            for row in plan["coverage"]:
+                if citations := self.citations.get((owner, str(row["segment_id"]))):
+                    row["citations"] = citations
+                if limitations := self.limitations.get((owner, str(row["segment_id"]))):
+                    row["source_limitations"] = limitations
+        return plans, self.candidate
 
 
 def prepare_draft_review(reader: ContextualReader, reviewer: ReviewRuntime, chunks: list[dict[str, object]],
@@ -237,14 +344,58 @@ def prepare_draft_review(reader: ContextualReader, reviewer: ReviewRuntime, chun
 def resolve_rejection(reader: ContextualReader, reviewer: ReviewRuntime, review: DraftReview, position: int,
                       neighbours: dict[str, list[dict[str, object]]], evidence: list[dict[str, object]],
                       checkpoint_jobs: tuple[str, ...], prior_issue: str, prior_findings: tuple[str, ...] | None = None,
+                      rejected_proposal: dict[str, Any] | None = None, *, surrounding: list[dict[str, object]] | None = None,
                       ) -> tuple[dict[str, object], list[dict[str, object]]]:
+    from backend.domains.llm_wiki.passage_assessment import RejectedProposal
     source, draft = review.primary[position], review.passages[position]
     sources = repair_sources(source, draft, neighbours[passage_key(source)], evidence)
     cited = repair_sources(source, draft, [], sources)
-    context = page_context(reader.pdf_edges, sources, cited)
-    passage = repair_passage(reader, reviewer, source, draft, sources, review.rejected[position],
-                             context, checkpoint_jobs, prior_issue, prior_findings)
-    return passage, [*sources, *context.additions]
+    extra_keys = list((rejected_proposal or {}).get("repair_context", []))
+    if extra_keys:
+        available = {segment_source_key(s): s for s in surrounding or []}
+        if not all(key in available for key in extra_keys):
+            raise PassageReviewIssue("The additional originals used by the previous proposal are unavailable")
+        sources.extend(available[key] for key in extra_keys)
+    elif surrounding and prior_findings:
+        # A failed draft or its assessor can need a list introduction, speaker
+        # or qualification several short paragraphs away. Reuse paid work first.
+        try:
+            initial = page_context(reader.pdf_edges, sources, cited, body_slices=reader.pdf_body_slices)
+            passage = repair_passage(reader, reviewer, source, draft, sources, review.rejected[position],
+                                     initial, checkpoint_jobs, prior_issue, prior_findings, rejected_proposal,
+                                     checkpoint_only=True)
+            return passage, [*sources, *initial.additions]
+        except ReadingCheckpointUnavailable:
+            pass
+        used = {segment_source_key(s) for s in sources}
+        room = min(reviewer.input_budget // 10, reviewer.input_budget // 2 -
+                   reviewer.count_tokens(encoded([sources, draft, prior_findings])))
+        for original in surrounding:
+            key = segment_source_key(original)
+            if key not in used:
+                cost = reviewer.count_tokens(encoded(source_view(original)))
+                if cost <= room:
+                    sources.append(original)
+                    used.add(key)
+                    extra_keys.append(key)
+                    room -= cost
+    while True:
+        context = page_context(reader.pdf_edges, sources, cited, body_slices=reader.pdf_body_slices)
+        try:
+            passage = repair_passage(reader, reviewer, source, draft, sources, review.rejected[position],
+                                     context, checkpoint_jobs, prior_issue, prior_findings, rejected_proposal)
+        except _ProposalInputTooLarge:
+            # Only discard new optional originals. Evidence from a paid proposal stays pinned.
+            if not extra_keys or (rejected_proposal or {}).get("repair_context"):
+                raise
+            extra_keys.pop()
+            sources.pop()
+        except RejectedProposal as rejection:
+            if extra_keys:
+                rejection.revision["repair_context"] = extra_keys
+            raise
+        else:
+            return passage, [*sources, *context.additions]
 
 
 def bind_reviewed_interpretation(

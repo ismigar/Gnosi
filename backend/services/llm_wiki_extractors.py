@@ -221,6 +221,8 @@ def _extract_attachment(value: str, vault: Path, order: int) -> list[dict[str, o
         raise ExtractionError(f"Attachment not found or outside configured roots: {value}")
     with vault_file_snapshot(path, root=path.parent) as snapshot:
         origins = _extract_path(snapshot.path, order, label=path.name, source_path=path)
+        if snapshot.path != path:
+            _capture_pdf_margins(origins, snapshot.path)
     for origin in origins:
         if origin.get("kind") == "pdf":
             # Used by this ingestion only. Persisted origins omit private paths.
@@ -229,12 +231,28 @@ def _extract_attachment(value: str, vault: Path, order: int) -> list[dict[str, o
     return origins
 
 
+def _capture_pdf_margins(origins: list[dict[str, object]], path: Path) -> None:
+    from backend.domains.llm_wiki.chunking import record, records
+    from backend.domains.llm_wiki.pdf_page_context import printed_pdf_margins
+
+    for origin in origins:
+        if origin.get("kind") != "pdf" or not isinstance(digest := origin.get("_annotation_pdf_sha256"), str):
+            continue
+        pages = {page for segment in records(origin.get("segments"))
+                 if type(page := record(segment.get("locator")).get("page")) is int and page > 0}
+        if len(pages) > 1:
+            origin["_pdf_printed_margins"] = printed_pdf_margins(path, digest, pages)
+
+
 def _extract_path(
     path: Path, input_order: int, *, label: str = "", source_path: Path | None = None,
 ) -> list[dict[str, object]]:
     suffix = path.suffix.lower()
+    source_metadata: dict[str, object] = {}
     if suffix in PDF_EXTENSIONS:
-        kind, segments = "pdf", _extract_pdf(path, source_path=source_path)
+        kind = "pdf"
+        segments, digest = _extract_bound_pdf(path, source_path=source_path)
+        source_metadata["_annotation_pdf_sha256"] = digest
     elif suffix in DOCX_EXTENSIONS:
         kind, segments = "docx", _extract_docx(path)
     elif suffix in EPUB_EXTENSIONS:
@@ -261,6 +279,7 @@ def _extract_path(
         _finalize_origin(
             {
                 "kind": kind,
+                **source_metadata,
                 "label": label or path.name,
                 "source_url": "",
                 "input_order": input_order,
@@ -271,10 +290,14 @@ def _extract_path(
 
 
 def _extract_pdf(path: Path, *, source_path: Path | None = None) -> list[dict[str, object]]:
-    from backend.config.data_dir import resolve_data_dir
-    from backend.domains.llm_wiki.pdf_extraction_cache import extract_cached_pdf
+    return _extract_bound_pdf(path, source_path=source_path)[0]
 
-    return extract_cached_pdf(path, resolve_data_dir() / "llm_wiki" / "pdf-extractions",
+
+def _extract_bound_pdf(path: Path, *, source_path: Path | None = None) -> tuple[list[dict[str, object]], str]:
+    from backend.config.data_dir import resolve_data_dir
+    from backend.domains.llm_wiki.pdf_extraction_cache import extract_bound_pdf
+
+    return extract_bound_pdf(path, resolve_data_dir() / "llm_wiki" / "pdf-extractions",
                               lambda: document_domain.extract_pdf(path, run_tesseract=_run_tesseract,
                                                                   temporary_root=_temporary_root, logger=logger),
                               source_path=source_path)
@@ -561,6 +584,7 @@ def _extract_url(url: str, input_order: int) -> list[dict[str, object]]:
         origins = _extract_path(
             tmp_path, input_order, label=Path(urlparse(final_url).path).name or final_url
         )
+        _capture_pdf_margins(origins, tmp_path)
         for origin in origins:
             origin["source_url"] = final_url
             origin["origin_id"] = _origin_id(origin)
