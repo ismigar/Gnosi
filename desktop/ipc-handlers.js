@@ -250,6 +250,7 @@ function registerIpcHandlers(dependencies) {
       return dependencies.getUpdateState();
     },
     'open-form-filler': payload => openFormFiller(payload, dependencies),
+    'close-window': () => { throw new Error('Window sender required'); },
   };
 
   /**
@@ -274,6 +275,11 @@ function registerIpcHandlers(dependencies) {
         if (!request || typeof request !== 'object' || !dependencies.workspaceOperation) throw new Error('Workspace unavailable');
         return dependencies.workspaceOperation(event.sender, /** @type {import('./ipc-contract').WorkspaceNativeRequest} */ (request));
       }
+      if (channel === 'close-window') {
+        readEmptyArgs(...args);
+        dependencies.closeWindow?.(event.sender);
+        return undefined;
+      }
       return handlers[channel](...decode(...args));
     }
     dependencies.ipcMain.handle(channel, listener);
@@ -290,6 +296,7 @@ function registerIpcHandlers(dependencies) {
   handle('install-update', readEmptyArgs);
   handle('open-form-filler', (...args) => args);
   handle('workspace-operation', (...args) => args);
+  handle('close-window', readEmptyArgs);
 }
 
 module.exports = { registerIpcHandlers };

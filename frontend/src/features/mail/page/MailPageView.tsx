@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Inbox, PanelLeft } from 'lucide-react';
 
 import { AppHeader } from '../../../shared/ui/layout/AppHeader';
+import { useCloseActiveSurface } from '../../../shared/platform/close-active-surface';
 import MailList from '../components/MailList';
 import MailSidebar from '../components/MailSidebar';
 import { MailViewerEmpty } from '../components/MailViewerEmpty';
@@ -58,6 +59,12 @@ interface MailPageViewProps {
 export function MailPageView({ controller }: MailPageViewProps) {
   const { t } = useTranslation();
   const hasDetail = controller.selectedMail !== null || controller.isComposing;
+
+  useCloseActiveSurface(() => {
+    if (controller.isComposing || !controller.selectedMail) return false;
+    controller.setSelectedMail(null);
+    return true;
+  }, !controller.isComposing && controller.selectedMail !== null);
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[var(--bg-primary)]">

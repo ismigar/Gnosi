@@ -31,6 +31,7 @@ import {
 import { queryClient } from '../../../shared/api/query-client';
 import { fetchVaultPages, fetchVaultTables } from '../../../shared/api/vaults';
 import { subscribeWindowEvent } from '../../../shared/platform/browser-events';
+import { useCloseActiveSurface } from '../../../shared/platform/close-active-surface';
 import {
   appendUniqueFiles,
   buildMailFormData,
@@ -209,6 +210,17 @@ export function useMailComposerController({
       handleCloseRequest();
     }
   }), [handleCloseRequest, showAvailability, showCloseConfirm]);
+
+  useCloseActiveSurface(() => {
+    if (showAvailability) {
+      setShowAvailability(false);
+    } else if (showCloseConfirm) {
+      setShowCloseConfirm(false);
+    } else {
+      handleCloseRequest();
+    }
+    return true;
+  });
 
   const handleFileSelect = (event: ChangeEvent<HTMLInputElement>): void => {
     const incoming = Array.from(event.target.files || []);
