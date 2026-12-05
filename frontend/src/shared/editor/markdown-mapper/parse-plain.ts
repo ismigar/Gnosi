@@ -1,5 +1,6 @@
 import { protectCitationMarkdownLinks } from '../../resources/citationDeepLink';
 import { logError } from '../../notifications/notifyError';
+import { normalizeBlockNoteColor } from './colors';
 import {
     isMarkdownParserEditor,
     isRecord,
@@ -159,7 +160,8 @@ export function extractStyledBlockWrapper(text: string): StyledBlockWrapper {
         const value = style.match(
             new RegExp(`(?:^|;)\\s*${cssProperty}\\s*:\\s*([^;]+)`, 'i'),
         )?.[1]?.trim();
-        if (value) props[blockProperty] = value;
+        const normalized = normalizeBlockNoteColor(value);
+        if (normalized) props[blockProperty] = normalized;
     }
     return Object.keys(props).length > 0
         ? { markdown: innerMarkdown.trim(), props }

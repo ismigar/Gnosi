@@ -1,3 +1,4 @@
+import { normalizeBlockNoteColor } from './colors';
 import {
     isRecord,
     isUnknownArray,
@@ -236,10 +237,89 @@ function convertInlineIcons(content: unknown): unknown {
     }));
 }
 
+function normalizeColorFields(record: MarkdownRecord): MarkdownRecord {
+    const rawBg = record.backgroundColor;
+    const rawText = record.textColor;
+    const nextBg = typeof rawBg === 'string' ? normalizeBlockNoteColor(rawBg) : undefined;
+    const nextText = typeof rawText === 'string' ? normalizeBlockNoteColor(rawText) : undefined;
+    const bgChanged = nextBg !== undefined && nextBg !== rawBg;
+    const textChanged = nextText !== undefined && nextText !== rawText;
+    if (!bgChanged && !textChanged) return record;
+    return {
+        ...record,
+        ...(bgChanged ? { backgroundColor: nextBg } : {}),
+        ...(textChanged ? { textColor: nextText } : {}),
+    };
+}
+
+function normalizeInlineColors(content: unknown): unknown {
+    const nodes = toInlineArray(content);
+    if (!nodes) return content;
+    return nodes.map((item): InlineNode => {
+        if (item.type === 'link' && isUnknownArray(item.content)) {
+            return { ...item, content: normalizeInlineColors(item.content) };
+        }
+        if (item.type === 'text' && isRecord(item.styles)) {
+            const normalized = normalizeColorFields(item.styles);
+            return normalized === item.styles ? item : { ...item, styles: normalized };
+        }
+        return item;
+    });
+}
+
+function normalizeTableColors(tableContent: MarkdownRecord): MarkdownRecord {
+    const rows = isUnknownArray(tableContent.rows) ? tableContent.rows : [];
+    return {
+        ...tableContent,
+        rows: rows.map((row) => {
+            if (!isRecord(row) || !isUnknownArray(row.cells)) return row;
+            return {
+                ...row,
+                cells: row.cells.map((cell) => {
+                    if (isUnknownArray(cell)) return normalizeInlineColors(cell);
+                    if (isRecord(cell)) {
+                        const nextCell: MarkdownRecord = { ...cell };
+                        if (isUnknownArray(cell.content)) {
+                            nextCell.content = normalizeInlineColors(cell.content);
+                        }
+                        if (isRecord(cell.props)) {
+                            nextCell.props = normalizeColorFields(cell.props);
+                        }
+                        return nextCell;
+                    }
+                    return cell;
+                }),
+            };
+        }),
+    };
+}
+
+function normalizeBlockColors(blocks: unknown): MarkdownBlock[] | null {
+    const parsed = toBlockArray(blocks);
+    if (!parsed) return null;
+    return parsed.map((block): MarkdownBlock => {
+        const next: MarkdownBlock = { ...block };
+        if (isRecord(next.props)) {
+            next.props = normalizeColorFields(next.props);
+        }
+        if (isRecord(next.content)
+            && next.content.type === 'tableContent'
+            && isUnknownArray(next.content.rows)) {
+            next.content = normalizeTableColors(next.content);
+        } else if (next.content) {
+            next.content = normalizeInlineColors(next.content);
+        }
+        const children = normalizeBlockColors(next.children);
+        if (children) next.children = children;
+        return next;
+    });
+}
+
 export function processInlineSyntax(blocks: unknown): MarkdownBlock[] {
     const withWikilinks = processBlocksForWikilinks(blocks) ?? [];
     const withCitations = processBlocks(withWikilinks, convertToCitations) ?? [];
     const withMentions = processBlocks(withCitations, convertMentions) ?? [];
     const withDates = processBlocks(withMentions, convertDates) ?? [];
-    return processBlocks(withDates, convertInlineIcons) ?? [];
+    const withIcons = processBlocks(withDates, convertInlineIcons) ?? [];
+    return normalizeBlockColors(withIcons) ?? [];
 }
