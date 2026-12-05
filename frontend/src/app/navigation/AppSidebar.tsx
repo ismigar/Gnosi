@@ -1,4 +1,5 @@
 import { hasOpenModal } from '../../shared/hooks/useModalKeyboard';
+import { useCloseActiveSurface } from '../../shared/platform/close-active-surface';
 import {
     lazy,
     Suspense,
@@ -149,6 +150,13 @@ export function AppSidebar() {
             setSettingsOpen(true);
         });
     }, []);
+
+    useCloseActiveSurface(() => {
+        setSettingsOpen(false);
+        setSettingsPluginId(null);
+        setSettingsAgentId(null);
+        return true;
+    }, settingsOpen, 'overlay');
 
     useEffect(() => {
         if (!quickAccessOpen) return undefined;

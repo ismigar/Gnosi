@@ -12,6 +12,7 @@ import ContactDetail from './components/ContactDetail';
 import ContactForm from './components/ContactForm';
 import ContactList from './components/ContactList';
 import { logError } from '../../shared/notifications/notifyError';
+import { useCloseActiveSurface } from '../../shared/platform/close-active-surface';
 import { toast } from '../../shared/notifications/toast';
 import type {
   Contact,
@@ -99,6 +100,18 @@ export default function ContactsPage() {
     setIsEditing(false);
     setIsCreating(false);
   };
+
+  useCloseActiveSurface(() => {
+    if (isEditing) {
+      handleCancel();
+      return true;
+    }
+    if (selectedContact) {
+      setSelectedContact(null);
+      return true;
+    }
+    return false;
+  }, hasActivePane);
 
   const handleSave = async (formData: ContactWriteInput): Promise<void> => {
     try {

@@ -51,25 +51,25 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 
 | Groupe | Fichiers | Lignes | Références littérales à l’API |
 | --- | ---: | ---: | ---: |
-| `app` | 22 | 2471 | 0 |
-| `features` | 1349 | 142074 | 56 |
+| `app` | 22 | 2498 | 0 |
+| `features` | 1349 | 142134 | 56 |
 | `generated` | 3 | 60353 | 624 |
-| `shared` | 365 | 38326 | 534 |
+| `shared` | 366 | 38401 | 534 |
 
 ## app
 
 | Source | Lignes | Indices d’exportation | Chemins littéraux de l’API |
 | --- | ---: | --- | --- |
-| [`frontend/src/app/App.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/App.tsx) | 275 | `App`, `function` | — |
+| [`frontend/src/app/App.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/App.tsx) | 286 | `App`, `function` | — |
 | [`frontend/src/app/AppProviders.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/AppProviders.tsx) | 22 | `AppProviders` | — |
 | [`frontend/src/app/HomePage.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/HomePage.tsx) | 43 | `HomePage` | — |
 | [`frontend/src/app/bootstrap.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/bootstrap.tsx) | 35 | `bootstrap` | — |
 | [`frontend/src/app/desktop/DesktopUpdateNotice.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/desktop/DesktopUpdateNotice.tsx) | 115 | `DesktopUpdateNotice` | — |
-| [`frontend/src/app/desktop/desktopMenu.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/desktop/desktopMenu.ts) | 79 | `getDesktopMenuLabels`, `installDesktopApplicationMenu`, `syncDesktopApplicationMenu` | — |
+| [`frontend/src/app/desktop/desktopMenu.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/desktop/desktopMenu.ts) | 87 | `getDesktopMenuLabels`, `installDesktopApplicationMenu`, `syncDesktopApplicationMenu` | — |
 | [`frontend/src/app/initialization/interfaceLanguage.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/initialization/interfaceLanguage.ts) | 114 | `DEFAULT_INTERFACE_LANGUAGE`, `INTERFACE_LANGUAGE_STORAGE_KEY`, `SUPPORTED_INTERFACE_LANGUAGES`, `getStoredInterfaceLanguage`, `initializeInterfaceLanguage`, `normalizeInterfaceLanguage`, `resolveInitialInterfaceLanguage`, `setInterfaceLanguage` | — |
 | [`frontend/src/app/integration/useFileLinkInterceptor.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/integration/useFileLinkInterceptor.ts) | 121 | `useFileLinkInterceptor` | — |
 | [`frontend/src/app/main.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/main.tsx) | 4 | — | — |
-| [`frontend/src/app/navigation/AppSidebar.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/navigation/AppSidebar.tsx) | 357 | `AppSidebar` | — |
+| [`frontend/src/app/navigation/AppSidebar.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/navigation/AppSidebar.tsx) | 365 | `AppSidebar` | — |
 | [`frontend/src/app/navigation/CommandPalette.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/navigation/CommandPalette.tsx) | 318 | `CommandPalette`, `function` | — |
 | [`frontend/src/app/navigation/appSidebarNavigation.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/navigation/appSidebarNavigation.ts) | 36 | `normalizeSidebarPreferences`, `orderSidebarItems` | — |
 | [`frontend/src/app/navigation/sidebar/AppSidebarNavigation.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/navigation/sidebar/AppSidebarNavigation.tsx) | 178 | `QuickAccessMenu`, `SidebarFooter`, `SidebarRail` | — |
@@ -262,7 +262,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/features/calendar/page/useCalendarSources.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/calendar/page/useCalendarSources.ts) | 110 | `useCalendarSources` | — |
 | [`frontend/src/features/calendar/page/useCalendarVisibility.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/calendar/page/useCalendarVisibility.ts) | 61 | `useCalendarVisibility` | — |
 | [`frontend/src/features/calendar/page/useDayAgenda.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/calendar/page/useDayAgenda.ts) | 24 | `useDayAgenda` | — |
-| [`frontend/src/features/contacts/ContactsPage.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/contacts/ContactsPage.tsx) | 225 | `ContactsPage`, `function` | — |
+| [`frontend/src/features/contacts/ContactsPage.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/contacts/ContactsPage.tsx) | 238 | `ContactsPage`, `function` | — |
 | [`frontend/src/features/contacts/components/ContactDetail.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/contacts/components/ContactDetail.tsx) | 54 | `ContactDetail`, `function` | — |
 | [`frontend/src/features/contacts/components/ContactDetailAdditional.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/contacts/components/ContactDetailAdditional.tsx) | 78 | `ContactDetailAdditional`, `ContactDetailMetadata` | — |
 | [`frontend/src/features/contacts/components/ContactDetailHeader.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/contacts/components/ContactDetailHeader.tsx) | 91 | `ContactDetailHeader` | — |
@@ -456,7 +456,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/features/mail/components/mailViewEditorModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/components/mailViewEditorModel.ts) | 336 | `ALL_ACTIONS`, `ALL_FIELDS`, `FILTER_FIELDS`, `addDefaultFilter`, `createMailViewEditorForm`, `defaultOperatorForField`, `defaultValueForField`, `errorMessage`, `getOperatorsForField`, `legacyFilterValue`, `legacyTruthyFilterValue`, `removeFilterAt`, `reorderFields`, `toggleAction`, `toggleFieldVisibility`, `updateFilterAt` | — |
 | [`frontend/src/features/mail/components/mailViewerModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/components/mailViewerModel.ts) | 414 | `MAIL_DARK_BODY_EVENT`, `MAIL_DARK_BODY_KEY`, `buildMailHtmlDocument`, `buildQuotedMailHtml`, `cleanMailAddress`, `detectMailFormLinks`, `escapeMailHtml`, `isSentMail`, `isSpamMail`, `linkPlainMailText`, `mailErrorDetail`, `normalizeMailEntities`, `readMailDarkBody`, `sanitizeMailHtml` | — |
 | [`frontend/src/features/mail/components/mailViewerTypes.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/components/mailViewerTypes.ts) | 175 | — | — |
-| [`frontend/src/features/mail/components/useMailComposerController.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/components/useMailComposerController.ts) | 429 | `useMailComposerController` | — |
+| [`frontend/src/features/mail/components/useMailComposerController.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/components/useMailComposerController.ts) | 441 | `useMailComposerController` | — |
 | [`frontend/src/features/mail/components/useMailReaderContent.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/components/useMailReaderContent.ts) | 188 | `useMailReaderContent` | — |
 | [`frontend/src/features/mail/components/useMailThreadBodies.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/components/useMailThreadBodies.ts) | 155 | `useMailThreadBodies` | — |
 | [`frontend/src/features/mail/components/useMailViewerController.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/components/useMailViewerController.ts) | 470 | `useMailViewerController` | — |
@@ -467,7 +467,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/features/mail/hooks/useMailViews.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/hooks/useMailViews.ts) | 96 | `useMailViews` | — |
 | [`frontend/src/features/mail/index.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/index.ts) | 3 | `MailPage` | — |
 | [`frontend/src/features/mail/mailIdentity.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/mailIdentity.ts) | 260 | `canUseMailBody`, `hydrateMailMessageIdentity`, `isSameMailMessage`, `isSameMailMessageContent`, `isSelectedMailBody`, `mailContentVersion`, `mailMessageIdentity`, `mailThreadIdentity`, `selectMailDisplayMessage`, `tryMailIdentityScope`, `tryMailMessageIdentity` | — |
-| [`frontend/src/features/mail/page/MailPageView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/page/MailPageView.tsx) | 215 | `MailPageView` | — |
+| [`frontend/src/features/mail/page/MailPageView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/page/MailPageView.tsx) | 222 | `MailPageView` | — |
 | [`frontend/src/features/mail/page/MailUndoToast.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/page/MailUndoToast.tsx) | 34 | `MailUndoToast` | — |
 | [`frontend/src/features/mail/page/mailPageModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/page/mailPageModel.ts) | 240 | `adjacentMail`, `buildMailAccountCatalog`, `draftComposeData`, `isVaultDraft`, `mailAccountAddress`, `mergeMailCounts` | — |
 | [`frontend/src/features/mail/page/useMailCounts.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/page/useMailCounts.ts) | 83 | `useMailCounts` | — |
@@ -491,7 +491,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/features/media/browser/useMediaCenter.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/media/browser/useMediaCenter.ts) | 43 | `useMediaCenter` | — |
 | [`frontend/src/features/media/browser/useMediaCollection.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/media/browser/useMediaCollection.ts) | 197 | `useMediaCollection` | — |
 | [`frontend/src/features/media/browser/useMediaMetadata.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/media/browser/useMediaMetadata.ts) | 62 | `useMediaMetadata` | — |
-| [`frontend/src/features/media/browser/useMediaViewer.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/media/browser/useMediaViewer.ts) | 95 | `useMediaViewer` | — |
+| [`frontend/src/features/media/browser/useMediaViewer.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/media/browser/useMediaViewer.ts) | 102 | `useMediaViewer` | — |
 | [`frontend/src/features/media/browser/useMediaViews.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/media/browser/useMediaViews.ts) | 53 | `useMediaViews` | — |
 | [`frontend/src/features/media/browser/useThumbnailVisibility.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/media/browser/useThumbnailVisibility.ts) | 54 | `useThumbnailVisibility` | — |
 | [`frontend/src/features/media/index.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/media/index.ts) | 3 | `MediaCenter` | — |
@@ -510,7 +510,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/features/meetings/MeetingReminderWatcher.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/meetings/MeetingReminderWatcher.tsx) | 155 | `MeetingReminderWatcher`, `function` | — |
 | [`frontend/src/features/meetings/index.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/meetings/index.ts) | 4 | `MeetingRecorder`, `MeetingReminderWatcher` | — |
 | [`frontend/src/features/meetings/useMeetingRecorder.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/meetings/useMeetingRecorder.ts) | 406 | `useMeetingRecorder` | — |
-| [`frontend/src/features/notebooks/NotebooksPage.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/NotebooksPage.tsx) | 21 | `NotebooksPage`, `function` | — |
+| [`frontend/src/features/notebooks/NotebooksPage.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/NotebooksPage.tsx) | 29 | `NotebooksPage`, `function` | — |
 | [`frontend/src/features/notebooks/create/NotebookCreateDialog.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/create/NotebookCreateDialog.tsx) | 286 | `NotebookCreateDialog`, `function` | — |
 | [`frontend/src/features/notebooks/create/NotebookCreateDialogView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/create/NotebookCreateDialogView.tsx) | 311 | `NotebookCreateDialogView`, `function` | — |
 | [`frontend/src/features/notebooks/create/NotebookResourceFilters.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/create/NotebookResourceFilters.tsx) | 101 | `NotebookResourceFilters`, `function` | — |
@@ -581,7 +581,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/features/plugin-management/plugins-settings/useLlmWikiController.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/plugin-management/plugins-settings/useLlmWikiController.ts) | 185 | `useLlmWikiController` | — |
 | [`frontend/src/features/plugin-management/plugins-settings/useProjectPlanningController.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/plugin-management/plugins-settings/useProjectPlanningController.ts) | 423 | `useProjectPlanningController` | — |
 | [`frontend/src/features/plugin-management/plugins-settings/useThirdPartyPlugins.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/plugin-management/plugins-settings/useThirdPartyPlugins.ts) | 260 | `useThirdPartyPlugins` | — |
-| [`frontend/src/features/reader/ReaderDashboard.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/reader/ReaderDashboard.tsx) | 300 | `ReaderDashboard`, `function` | — |
+| [`frontend/src/features/reader/ReaderDashboard.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/reader/ReaderDashboard.tsx) | 307 | `ReaderDashboard`, `function` | — |
 | [`frontend/src/features/reader/ReaderPodcastPlayer.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/reader/ReaderPodcastPlayer.tsx) | 104 | `ReaderPodcastPlayer` | — |
 | [`frontend/src/features/reader/feed-manager/FeedManagerModal.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/reader/feed-manager/FeedManagerModal.tsx) | 155 | `FeedManagerModal` | — |
 | [`frontend/src/features/reader/feed-manager/feed-manager/FeedManagerViews.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/reader/feed-manager/feed-manager/FeedManagerViews.tsx) | 390 | `FeedAddView`, `FeedSchedulerView`, `FeedSourcesView` | — |
@@ -817,7 +817,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/features/vault/dashboard/ConfirmationDialogs.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/ConfirmationDialogs.tsx) | 110 | `ConfirmationDialogs` | — |
 | [`frontend/src/features/vault/dashboard/CreationRecoveryPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/CreationRecoveryPanel.tsx) | 117 | `CreationRecoveryPanel` | — |
 | [`frontend/src/features/vault/dashboard/Dashboard.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/Dashboard.tsx) | 59 | `Dashboard`, `function` | — |
-| [`frontend/src/features/vault/dashboard/DashboardContent.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/DashboardContent.tsx) | 114 | `DashboardContent` | — |
+| [`frontend/src/features/vault/dashboard/DashboardContent.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/DashboardContent.tsx) | 120 | `DashboardContent` | — |
 | [`frontend/src/features/vault/dashboard/DashboardSidebar.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/DashboardSidebar.tsx) | 158 | `DashboardSidebar` | — |
 | [`frontend/src/features/vault/dashboard/DashboardWelcome.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/DashboardWelcome.tsx) | 28 | `DashboardWelcome` | — |
 | [`frontend/src/features/vault/dashboard/DocumentPane.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/DocumentPane.tsx) | 97 | `DocumentPane` | — |
@@ -1702,6 +1702,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/shared/platform/browser-events.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/platform/browser-events.ts) | 147 | `browserDocumentBody`, `browserHasTouchPoints`, `browserViewportSize`, `currentBrowserOrigin`, `dispatchWindowEvent`, `eventTargetClosest`, `eventTargetIsWithin`, `observeElementResize`, `openBrowserWindow`, `postWindowMessage`, `reloadBrowserPage`, `subscribeDocumentEvent`, `subscribeElementEvent`, `subscribeKeyboardScrollFallback`, `subscribeWindowEvent` | — |
 | [`frontend/src/shared/platform/browser-storage.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/platform/browser-storage.ts) | 154 | `defineStorageKey`, `jsonStorageCodec`, `listStorageKeyNames`, `readStorage`, `readStorageResult`, `removeStorage`, `storageEventIsFrom`, `stringStorageCodec`, `writeStorage` | — |
 | [`frontend/src/shared/platform/clipboard.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/platform/clipboard.ts) | 9 | `writeClipboardText` | — |
+| [`frontend/src/shared/platform/close-active-surface.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/platform/close-active-surface.ts) | 75 | `clearCloseActiveSurfacesForTest`, `closeActiveSurface`, `registerCloseActiveSurface`, `useCloseActiveSurface` | — |
 | [`frontend/src/shared/platform/configEvents.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/platform/configEvents.ts) | 43 | `emitConfigChanged`, `emitVaultNameChanged`, `useConfigChanged`, `useVaultNameChanged` | — |
 | [`frontend/src/shared/platform/download.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/platform/download.ts) | 15 | `downloadBlob` | — |
 | [`frontend/src/shared/platform/electron.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/platform/electron.ts) | 58 | `ensureBackendOrigin`, `getBackendOrigin`, `isElectron` | — |

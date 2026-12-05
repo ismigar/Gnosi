@@ -2,6 +2,7 @@ import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { MailPageView } from './MailPageView';
+import { closeActiveSurface } from '../../../shared/platform/close-active-surface';
 import type { MailPageController } from './useMailPageController';
 
 const deferred = vi.hoisted(() => {
@@ -91,6 +92,11 @@ it('keeps the inbox usable and cancels a detail pane while its code is loading',
     expect(container.querySelector('article')).toBeNull();
     await click('Read');
     expect(container.querySelector('article')?.textContent).toBe('test-message');
+    let closedMail = false;
+    act(() => { closedMail = closeActiveSurface(); });
+    expect(closedMail).toBe(true);
+    expect(container.querySelector('article')).toBeNull();
+    expect(closeActiveSurface()).toBe(false);
   } finally {
     deferred.finishComposer(); deferred.finishViewer();
     act(() => { root.unmount(); });
