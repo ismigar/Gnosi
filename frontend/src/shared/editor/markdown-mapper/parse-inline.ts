@@ -294,11 +294,52 @@ function normalizeTableColors(tableContent: MarkdownRecord): MarkdownRecord {
     };
 }
 
+function stripInlineBackground(nodes: readonly InlineNode[]): InlineNode[] {
+    return nodes.map((item): InlineNode => {
+        if (item.type !== 'text' || !isRecord(item.styles) || !('backgroundColor' in item.styles)) {
+            return item;
+        }
+        const rest: MarkdownRecord = {};
+        for (const [key, value] of Object.entries(item.styles)) {
+            if (key !== 'backgroundColor') rest[key] = value;
+        }
+        return { ...item, styles: rest };
+    });
+}
+
+function promoteUniformHeadingBackground(block: MarkdownBlock): MarkdownBlock {
+    if (block.type !== 'heading') return block;
+    const existingBg = isRecord(block.props) ? block.props.backgroundColor : undefined;
+    if (typeof existingBg === 'string' && existingBg && existingBg !== 'default') {
+        return block;
+    }
+    const nodes = toInlineArray(block.content);
+    if (!nodes || nodes.length === 0) return block;
+
+    let sharedBg: string | undefined;
+    for (const item of nodes) {
+        if (item.type !== 'text') return block;
+        const text = typeof item.text === 'string' ? item.text : '';
+        if (!text.trim()) continue;
+        const bg = isRecord(item.styles) ? item.styles.backgroundColor : undefined;
+        if (typeof bg !== 'string' || !bg || bg === 'default') return block;
+        if (sharedBg === undefined) sharedBg = bg;
+        else if (sharedBg !== bg) return block;
+    }
+    if (!sharedBg) return block;
+
+    return {
+        ...block,
+        props: { ...(isRecord(block.props) ? block.props : {}), backgroundColor: sharedBg },
+        content: stripInlineBackground(nodes),
+    };
+}
+
 function normalizeBlockColors(blocks: unknown): MarkdownBlock[] | null {
     const parsed = toBlockArray(blocks);
     if (!parsed) return null;
     return parsed.map((block): MarkdownBlock => {
-        const next: MarkdownBlock = { ...block };
+        let next: MarkdownBlock = { ...block };
         if (isRecord(next.props)) {
             next.props = normalizeColorFields(next.props);
         }
@@ -309,6 +350,7 @@ function normalizeBlockColors(blocks: unknown): MarkdownBlock[] | null {
         } else if (next.content) {
             next.content = normalizeInlineColors(next.content);
         }
+        next = promoteUniformHeadingBackground(next);
         const children = normalizeBlockColors(next.children);
         if (children) next.children = children;
         return next;

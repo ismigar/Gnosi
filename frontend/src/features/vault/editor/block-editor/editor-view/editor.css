@@ -94,9 +94,14 @@
    carrying the editor's 18px heading offset into the background. */
 .bn-editor .bn-block:has(> .bn-block-content[data-background-color]:not([data-background-color="default"])) > .bn-block-content[data-content-type="heading"] {
     padding-block: 2px !important;
+    padding-inline-start: 2px !important;
+    box-sizing: border-box;
 }
 .bn-editor .bn-block:has(> .bn-block-content[data-background-color]:not([data-background-color="default"])) > .bn-block-content[data-content-type="heading"] :is(h1, h2, h3, h4, h5, h6) {
     margin-block: 0.1em !important;
+}
+.bn-editor .bn-block-content[data-content-type="heading"] [data-style-type="backgroundColor"] {
+    padding-inline-start: 2px;
 }
 
 /* Table headers use theme tokens so text and background keep

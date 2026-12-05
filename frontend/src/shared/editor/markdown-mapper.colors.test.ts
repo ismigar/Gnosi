@@ -29,35 +29,53 @@ describe('BlockNote color normalization', () => {
         expect(normalizeBlockNoteColor('#cccccc')).toBe('gray');
     });
 
-    it('normalizes inline heading span rgb() backgrounds parsed by BlockNote', async () => {
+    it('promotes full-heading span rgb() backgrounds to full-width block backgrounds and keeps partial highlights inline', async () => {
         const editor = BlockNoteEditor.create();
         const markdown = [
             '# <span style="background-color: rgb(231, 243, 248);">📥 Safata d’entrada</span>',
             '',
             '# <span style="background-color: rgb(251, 236, 221);">✅ Accionables</span>',
+            '',
+            '# <span style="background-color: rgb(251, 243, 219);">📦 Recursos</span> pendents',
         ].join('\n');
 
         const blocks = await richMarkdownToBlocks(markdown, editor);
-        expect(blocks).toHaveLength(2);
+        expect(blocks).toHaveLength(3);
         expect(blocks[0]).toMatchObject({
             type: 'heading',
-            props: { level: 1 },
+            props: { level: 1, backgroundColor: 'blue' },
             content: [
                 {
                     type: 'text',
                     text: '📥 Safata d’entrada',
-                    styles: { backgroundColor: 'blue' },
+                    styles: {},
                 },
             ],
         });
         expect(blocks[1]).toMatchObject({
             type: 'heading',
-            props: { level: 1 },
+            props: { level: 1, backgroundColor: 'orange' },
             content: [
                 {
                     type: 'text',
                     text: '✅ Accionables',
-                    styles: { backgroundColor: 'orange' },
+                    styles: {},
+                },
+            ],
+        });
+        expect(blocks[2]).toMatchObject({
+            type: 'heading',
+            props: { level: 1, backgroundColor: 'default' },
+            content: [
+                {
+                    type: 'text',
+                    text: '📦 Recursos',
+                    styles: { backgroundColor: 'yellow' },
+                },
+                {
+                    type: 'text',
+                    text: ' pendents',
+                    styles: {},
                 },
             ],
         });
