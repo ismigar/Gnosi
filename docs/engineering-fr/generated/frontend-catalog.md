@@ -54,7 +54,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | `app` | 22 | 2498 | 0 |
 | `features` | 1350 | 142253 | 56 |
 | `generated` | 3 | 60353 | 624 |
-| `shared` | 366 | 38401 | 534 |
+| `shared` | 367 | 38720 | 534 |
 
 ## app
 
@@ -1616,10 +1616,11 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/shared/editor/locales/ca.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/locales/ca.ts) | 423 | `blocknoteCa` | — |
 | [`frontend/src/shared/editor/locales/registry.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/locales/registry.ts) | 37 | `localeExportName`, `resolveBlockNoteDictionary` | — |
 | [`frontend/src/shared/editor/managedMarkdownUtils.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/managedMarkdownUtils.ts) | 80 | `normalizeManagedBlockSpacing`, `stripManagedBlockMarkers` | — |
+| [`frontend/src/shared/editor/markdown-mapper/colors.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/colors.ts) | 195 | `normalizeBlockNoteColor` | — |
 | [`frontend/src/shared/editor/markdown-mapper/model.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/model.ts) | 95 | `createSerializationContext`, `isInlineNode`, `isMarkdownBlock`, `isMarkdownParserEditor`, `isRecord`, `isUnknownArray`, `legacyString`, `legacyStringOrEmpty`, `propsOf`, `stylesOf`, `toBlockArray`, `toInlineArray` | — |
 | [`frontend/src/shared/editor/markdown-mapper/parse-directives.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/parse-directives.ts) | 301 | `richMarkdownToBlocks` | — |
-| [`frontend/src/shared/editor/markdown-mapper/parse-inline.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/parse-inline.ts) | 245 | `processInlineSyntax` | — |
-| [`frontend/src/shared/editor/markdown-mapper/parse-plain.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/parse-plain.ts) | 289 | `extractStyledBlockWrapper`, `parseInlineFromMarkdown`, `parsePlainMarkdownBlock` | — |
+| [`frontend/src/shared/editor/markdown-mapper/parse-inline.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/parse-inline.ts) | 367 | `processInlineSyntax` | — |
+| [`frontend/src/shared/editor/markdown-mapper/parse-plain.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/parse-plain.ts) | 291 | `extractStyledBlockWrapper`, `parseInlineFromMarkdown`, `parsePlainMarkdownBlock` | — |
 | [`frontend/src/shared/editor/markdown-mapper/parse-promotions.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/parse-promotions.ts) | 272 | `promoteParsedBlocks` | — |
 | [`frontend/src/shared/editor/markdown-mapper/parse-table.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/parse-table.ts) | 77 | `isTableStart`, `parseTable` | — |
 | [`frontend/src/shared/editor/markdown-mapper/protocol.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/protocol.ts) | 44 | `CORRUPTED_FILE_PROTOCOL_SENTINEL`, `FILE_PROTOCOL_SENTINEL`, `LEGACY_FILE_PROTOCOL_SENTINEL`, `fileUrlToSentinel`, `normalizeCalloutType`, `sentinelToFileUrl` | — |

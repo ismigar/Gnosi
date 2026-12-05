@@ -11,7 +11,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | Exécuteur | Fichiers | Indices de tests |
 | --- | ---: | ---: |
 | Playwright | 41 | 132 |
-| Vitest | 794 | 3689 |
+| Vitest | 795 | 3693 |
 | pytest | 882 | 6892 |
 
 ## Fichiers
@@ -723,6 +723,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | Vitest | [`frontend/src/shared/editor/WikilinkInline.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/WikilinkInline.test.tsx) | 3 | call-pattern estimate |
 | Vitest | [`frontend/src/shared/editor/managedMarkdownUtils.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/managedMarkdownUtils.test.ts) | 4 | call-pattern estimate |
 | Vitest | [`frontend/src/shared/editor/markdown-mapper.callout.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper.callout.test.ts) | 4 | call-pattern estimate |
+| Vitest | [`frontend/src/shared/editor/markdown-mapper.colors.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper.colors.test.ts) | 4 | call-pattern estimate |
 | Vitest | [`frontend/src/shared/editor/markdown-mapper.inline-icon.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper.inline-icon.test.ts) | 3 | call-pattern estimate |
 | Vitest | [`frontend/src/shared/editor/markdown-mapper.protocols.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper.protocols.test.ts) | 3 | call-pattern estimate |
 | Vitest | [`frontend/src/shared/editor/markdown-mapper.roundtrip.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper.roundtrip.test.ts) | 10 | call-pattern estimate |
