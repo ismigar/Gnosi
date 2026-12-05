@@ -21336,6 +21336,16 @@
             "title": "Estimate Id",
             "type": "string"
           },
+          "granularity": {
+            "default": "balanced",
+            "enum": [
+              "essential",
+              "balanced",
+              "exhaustive"
+            ],
+            "title": "Granularity",
+            "type": "string"
+          },
           "incompatible_saved_chunks": {
             "default": 0,
             "title": "Incompatible Saved Chunks",
@@ -22132,6 +22142,16 @@
             "default": false,
             "title": "Force",
             "type": "boolean"
+          },
+          "granularity": {
+            "default": "balanced",
+            "enum": [
+              "essential",
+              "balanced",
+              "exhaustive"
+            ],
+            "title": "Granularity",
+            "type": "string"
           },
           "item_id": {
             "default": "",

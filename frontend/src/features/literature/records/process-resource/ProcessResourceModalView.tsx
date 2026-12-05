@@ -5,7 +5,7 @@ import { AlertTriangle, BrainCircuit, CheckCircle2, Loader2, X } from 'lucide-re
 import { useTranslation } from 'react-i18next';
 import { createPanePortal } from '../../../../shared/ui/createPanePortal';
 
-import type { ResourceProcessingJob, ResourceProcessingEstimate } from '../../../../shared/api/resource-processing';
+import type { ReadingGranularity, ResourceProcessingJob, ResourceProcessingEstimate } from '../../../../shared/api/resource-processing';
 import {
     countTouchedPages,
     getProcessPhase,
@@ -22,6 +22,8 @@ interface ProcessResourceModalViewProps {
     readonly onBudgetLimit: (value: number) => void;
     readonly batchSize: number;
     readonly onBatchSize: (value: number) => void;
+    readonly granularity: ReadingGranularity;
+    readonly onGranularity: (value: ReadingGranularity) => void;
     readonly extendingBudget?: boolean;
     readonly extendBudgetError?: string;
     readonly onExtendBudget?: (additionalUsd: number) => void;
@@ -44,6 +46,7 @@ interface ProcessResourceModalViewProps {
 
 export function ProcessResourceModalView({
     estimate, estimateError, budgetLimit, onBudgetLimit, batchSize, onBatchSize,
+    granularity, onGranularity,
     extendingBudget, extendBudgetError, onExtendBudget, canStart,
     canPublishSaved = false, onPublishSaved,
     fresh, onReprocess,
@@ -113,20 +116,12 @@ export function ProcessResourceModalView({
                         </p>
                     ) : null}
 
-                    {state === 'confirm' ? (
-                        <p className="text-xs text-[var(--text-secondary)]/80 leading-relaxed">
+                    {state === 'confirm' && force ? (
+                        <p className="text-xs font-semibold text-[var(--text-secondary)] leading-relaxed">
                             {translate(
-                                'modal_intro',
-                                'The agent will read every configured attachment and URL, build a global overview, and review reading notes before saving them to the Brain.',
+                                'modal_reprocess_intro',
+                                'All configured sources will be processed again without duplicating managed notes.',
                             )}
-                            {force ? (
-                                <span className="block mt-2 font-semibold">
-                                    {translate(
-                                        'modal_reprocess_intro',
-                                        'All configured sources will be processed again without duplicating managed notes.',
-                                    )}
-                                </span>
-                            ) : null}
                         </p>
                     ) : null}
 
@@ -134,6 +129,7 @@ export function ProcessResourceModalView({
                         <ProcessResourcePreflight estimate={estimate} estimateError={estimateError}
                             budgetLimit={budgetLimit} onBudgetLimit={onBudgetLimit}
                             batchSize={batchSize} onBatchSize={onBatchSize}
+                            granularity={granularity} onGranularity={onGranularity}
                             extendingBudget={extendingBudget} extendBudgetError={extendBudgetError}
                             onExtendBudget={onExtendBudget} />
                     ) : null}
