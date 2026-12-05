@@ -11,6 +11,7 @@ const DEFAULT_LABELS = Object.freeze({
   quit: 'Quit Gnosi',
   file: 'File',
   newWindow: 'New Window',
+  closeTab: 'Close Tab',
   closeWindow: 'Close Window',
   edit: 'Edit',
   undo: 'Undo',
@@ -57,6 +58,8 @@ function createApplicationMenuTemplate({
   isMac = process.platform === 'darwin',
   onCheckForUpdates = () => {},
   onNewWindow = () => {},
+  onCloseTab = () => {},
+  onCloseWindow = (_browserWindow) => {},
   onOpenDocumentation = () => {},
   onOpenHelp = () => {},
   onOpenGettingStarted = () => {},
@@ -95,7 +98,16 @@ function createApplicationMenuTemplate({
       accelerator: 'CommandOrControl+N',
       click: onNewWindow,
     },
-    { label: text.closeWindow, role: 'close' },
+    {
+      label: text.closeTab,
+      accelerator: 'CommandOrControl+W',
+      click: (_menuItem, browserWindow) => onCloseTab(browserWindow),
+    },
+    {
+      label: text.closeWindow,
+      accelerator: 'CommandOrControl+Shift+W',
+      click: (_menuItem, browserWindow) => onCloseWindow(browserWindow),
+    },
   ];
   if (!isMac) {
     fileSubmenu.push(

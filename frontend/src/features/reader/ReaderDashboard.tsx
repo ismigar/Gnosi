@@ -26,6 +26,7 @@ import {
     useReaderSources,
 } from '../../shared/api/useReaderData';
 import { emitAppEvent } from '../../shared/platform/app-events';
+import { useCloseActiveSurface } from '../../shared/platform/close-active-surface';
 import { ReaderArticleContent } from './page/ReaderArticleContent';
 import { ReaderArticleList } from './page/ReaderArticleList';
 import { ReaderChannels } from './page/ReaderChannels';
@@ -243,6 +244,12 @@ function ReaderDashboardContent({ context }: { readonly context: RequestContext 
         setSelectedArticle(null);
         setMobileChannelsOpen(false);
     };
+
+    useCloseActiveSurface(() => {
+        if (!selectedArticle) return false;
+        setSelectedArticle(null);
+        return true;
+    }, selectedArticle !== null);
     const handleToggleCategory = (category: string): void => {
         setCollapsedCategories((previous) => {
             const next = new Set(previous);
