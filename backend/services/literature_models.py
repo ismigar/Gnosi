@@ -141,6 +141,56 @@ def first_author_family(work: dict[str, Any]) -> str:
     return normalize_title(family)
 
 
+def _scalar_items(value: Any, limit: int = 1_000) -> list[str]:
+    if value is None or isinstance(value, bool):
+        return []
+    if isinstance(value, (list, tuple)):
+        items: list[str] = []
+        for entry in value:
+            items.extend(_scalar_items(entry, limit))
+        return items
+    if isinstance(value, dict):
+        return []
+    text = clean_text(str(value), limit)
+    return [text] if text else []
+
+
+def _first_text(value: Any, limit: int = 120) -> str:
+    items = _scalar_items(value, limit)
+    return items[0] if items else ""
+
+
+def _joined_text(value: Any, limit: int = 1_000, *, separator: str = "; ") -> str:
+    items = list(dict.fromkeys(_scalar_items(value, limit)))
+    return separator.join(items)[:limit]
+
+
+def normalize_dates(value: Any) -> dict[str, Any]:
+    """Normalize provider date fields to clean scalar strings."""
+    raw = value if isinstance(value, dict) else {}
+    normalized = dict(raw)
+    for field in ("issued", "online", "print"):
+        if field in normalized:
+            normalized[field] = _first_text(normalized.get(field), 120)
+    return normalized
+
+
+def normalize_publication(value: Any) -> dict[str, Any]:
+    """Normalize provider publication fields to clean scalar strings."""
+    raw = value if isinstance(value, dict) else {}
+    normalized = dict(raw)
+    for field, limit, separator in (
+        ("container_title", 1_000, "; "),
+        ("publisher", 1_000, "; "),
+        ("volume", 120, ", "),
+        ("issue", 120, ", "),
+        ("pages", 120, ", "),
+    ):
+        if field in normalized:
+            normalized[field] = _joined_text(normalized.get(field), limit, separator=separator)
+    return normalized
+
+
 def _year(value: Any) -> int | None:
     if isinstance(value, int) and 1000 <= value <= 3000:
         return value
@@ -231,7 +281,10 @@ def canonical_work(provider: str, provider_id: Any, **fields: Any) -> dict[str, 
     work["title"] = clean_text(work.get("title"), 2_000)
     work["normalized_title"] = normalize_title(work["title"])
     work["authors"] = normalize_authors(work.get("authors"))
-    work["year"] = _year(work.get("year") or (work.get("dates") or {}).get("issued"))
+    work["dates"] = normalize_dates(work.get("dates"))
+    work["publication"] = normalize_publication(work.get("publication"))
+    work["type"] = clean_text(work.get("type"), 120) or "other"
+    work["year"] = _year(work.get("year") or work["dates"].get("issued"))
     work["abstract"] = clean_text(work.get("abstract"), 50_000)
     work["abstract_available"] = bool(work["abstract"])
     work["language"] = normalize_language(work.get("language"))

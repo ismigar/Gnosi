@@ -7953,6 +7953,7 @@
       "audit_ai_operations": "Operacions IA auditades",
       "load_error": "No s'ha pogut carregar la configuració de cerca.",
       "start_error": "No s'ha pogut iniciar la cerca.",
+      "refresh_error": "No s'han pogut carregar els resultats de la cerca.",
       "state": {
         "queued": "En cua",
         "running": "Cercant",

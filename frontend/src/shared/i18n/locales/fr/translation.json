@@ -7953,6 +7953,7 @@
       "audit_ai_operations": "Opérations d'IA auditées",
       "load_error": "Impossible de charger la configuration de recherche.",
       "start_error": "Impossible de lancer la recherche.",
+      "refresh_error": "Impossible de charger les résultats de la recherche.",
       "state": {
         "queued": "En attente",
         "running": "Recherche en cours",

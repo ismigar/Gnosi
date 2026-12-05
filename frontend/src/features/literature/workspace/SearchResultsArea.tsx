@@ -90,7 +90,7 @@ export function SearchResultsArea({ controller, t }: SearchResultsAreaProps) {
         <div className="literature-bulk-bar">
           <strong>{t('literature.bulk.selected', { count: state.selectedWorks.length })}</strong>
           <button
-            className="btn-gnosi-secondary"
+            className="btn-gnosi btn-gnosi-secondary"
             disabled={state.busy === 'import'}
             onClick={() => void actions.importWorks(state.selectedWorks)}
             type="button"
@@ -106,7 +106,7 @@ export function SearchResultsArea({ controller, t }: SearchResultsAreaProps) {
             <NotebookTabs size={14} /> {t('literature.bulk.send_notebook')}
           </button>
           <button
-            className="btn-gnosi-secondary"
+            className="btn-gnosi btn-gnosi-secondary"
             onClick={() => { setters.setTab('reviews'); }}
             type="button"
           >
@@ -143,7 +143,7 @@ export function SearchResultsArea({ controller, t }: SearchResultsAreaProps) {
         && (state.searchResult.result_count ?? 0) > SEARCH_PAGE_SIZE && (
         <nav aria-label={t('literature.search.pagination')} className="literature-pagination">
           <button
-            className="btn-gnosi-secondary"
+            className="btn-gnosi btn-gnosi-secondary"
             disabled={state.resultOffset === 0}
             onClick={() => void actions.changePage(state.resultOffset - SEARCH_PAGE_SIZE)}
             type="button"
@@ -159,7 +159,7 @@ export function SearchResultsArea({ controller, t }: SearchResultsAreaProps) {
             total: state.searchResult.result_count ?? 0,
           })}</span>
           <button
-            className="btn-gnosi-secondary"
+            className="btn-gnosi btn-gnosi-secondary"
             disabled={state.resultOffset + SEARCH_PAGE_SIZE >= (state.searchResult.result_count ?? 0)}
             onClick={() => void actions.changePage(state.resultOffset + SEARCH_PAGE_SIZE)}
             type="button"

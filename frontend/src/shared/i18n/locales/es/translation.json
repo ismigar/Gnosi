@@ -7953,6 +7953,7 @@
       "audit_ai_operations": "Operaciones de IA auditadas",
       "load_error": "No se ha podido cargar la configuración de búsqueda.",
       "start_error": "No se ha podido iniciar la búsqueda.",
+      "refresh_error": "No se han podido cargar los resultados de la búsqueda.",
       "state": {
         "queued": "En cola",
         "running": "Buscando",

@@ -52,7 +52,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | Grup | Fitxers | Línies | Referències literals a l’API |
 | --- | ---: | ---: | ---: |
 | `app` | 22 | 2498 | 0 |
-| `features` | 1349 | 142134 | 56 |
+| `features` | 1350 | 142253 | 56 |
 | `generated` | 3 | 60353 | 624 |
 | `shared` | 366 | 38401 | 534 |
 
@@ -406,7 +406,8 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/literature/workspace/literatureModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/literatureModel.ts) | 107 | `EMPTY_FILTERS`, `LANGUAGE_OPTIONS`, `SEARCH_EVENTS`, `SEARCH_PAGE_SIZE`, `TERMINAL_SEARCH_STATES`, `aiText`, `authorLine`, `filtersFromSearch`, `rankWorks`, `searchWorks` | — |
 | [`frontend/src/features/literature/workspace/literatureTypes.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/literatureTypes.ts) | 256 | `agentsFromConfiguration`, `asAiResult`, `asReview`, `asReviewDetail`, `asSearch`, `asWork`, `isRecord` | — |
 | [`frontend/src/features/literature/workspace/useLiteratureReview.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/useLiteratureReview.ts) | 494 | `useLiteratureReview` | — |
-| [`frontend/src/features/literature/workspace/useLiteratureSearch.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/useLiteratureSearch.ts) | 500 | `useLiteratureSearch` | — |
+| [`frontend/src/features/literature/workspace/useLiteratureSearch.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/useLiteratureSearch.ts) | 445 | `useLiteratureSearch` | — |
+| [`frontend/src/features/literature/workspace/useLiveSearchProgress.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/useLiveSearchProgress.ts) | 174 | `useLiveSearchProgress` | — |
 | [`frontend/src/features/mail/MailPage.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/MailPage.tsx) | 22 | `MailPage`, `function` | — |
 | [`frontend/src/features/mail/components/MailAddressInput.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/components/MailAddressInput.tsx) | 212 | `AddressInput` | — |
 | [`frontend/src/features/mail/components/MailAttachments.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/components/MailAttachments.tsx) | 124 | `MailAttachments` | — |
