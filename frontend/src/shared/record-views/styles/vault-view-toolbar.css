@@ -4,8 +4,9 @@
   position: sticky;
   top: 0;
   /* The toolbar owns dropdowns; keep its stacking context above view tabs
-     (z-30) as well as the isolated table/card content below them. */
-  z-index: var(--z-popover);
+     (z-30) and the isolated table/card content below them, while staying
+     below the sticky compact page header (z-index: 35) during scroll. */
+  z-index: 32;
   min-height: var(--control-height-touch);
   padding-block: 0.25rem;
   background: color-mix(in srgb, var(--bg-primary) 94%, transparent);
