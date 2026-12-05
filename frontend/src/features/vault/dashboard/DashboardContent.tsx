@@ -1,4 +1,5 @@
 import { Suspense, lazy } from 'react';
+import { useCloseActiveSurface } from '../../../shared/platform/close-active-surface';
 import { DocumentPanes } from './DocumentPanes';
 import { InlineTablePane } from './InlineTablePane';
 import { VaultDocumentTabs } from '../navigation/VaultDocumentTabs';
@@ -42,6 +43,11 @@ export function DashboardContent(dashboard: DashboardController) {
     tabs,
     viewMode,
   } = context;
+  useCloseActiveSurface(() => {
+    if ((viewMode !== 'editor' && viewMode !== 'drawing') || !activeTabId) return false;
+    handleTabClose(activeTabId);
+    return true;
+  }, (viewMode === 'editor' || viewMode === 'drawing') && Boolean(activeTabId));
   return (<div className="h-full bg-[var(--bg-primary)] flex flex-col min-w-0">
     {(viewMode === 'editor' || viewMode === 'drawing') && (<VaultDocumentTabs
       tabs={tabs}

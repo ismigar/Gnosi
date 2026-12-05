@@ -1,4 +1,5 @@
 import { emitAppEvent } from '../../shared/platform/app-events';
+import { closeActiveSurface } from '../../shared/platform/close-active-surface';
 
 const MENU_LABEL_KEYS = Object.freeze([
     'about',
@@ -11,6 +12,7 @@ const MENU_LABEL_KEYS = Object.freeze([
     'quit',
     'file',
     'newWindow',
+    'closeTab',
     'closeWindow',
     'edit',
     'undo',
@@ -72,8 +74,14 @@ export function installDesktopApplicationMenu(i18n: DesktopMenuI18n): void {
     const openSettings = () => {
         emitAppEvent('open-settings', null);
     };
+    const closeActiveTab = () => {
+        if (!closeActiveSurface()) {
+            void window.electronAPI?.closeWindow?.();
+        }
+    };
 
     window.electronAPI.onOpenSettings?.(openSettings);
+    window.electronAPI.onCloseActiveTab?.(closeActiveTab);
     i18n.on('languageChanged', sync);
     sync();
 }

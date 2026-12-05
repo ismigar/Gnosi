@@ -42,9 +42,9 @@ function loadBridge(responses = {}) {
 test('exposes only the named application methods, never generic IPC primitives', () => {
   const { api } = loadBridge();
   assert.deepEqual(Object.keys(api).sort(), [
-    'chooseVaultContainer', 'downloadUpdate', 'getAppVersion', 'getBackendStatus', 'getBackendURL',
-    'getUpdateStatus', 'installUpdate', 'onOpenSettings', 'onUpdateStatus',
-    'openFormFiller', 'pickFilesystem', 'removeOpenSettingsListener', 'removeUpdateListener',
+    'chooseVaultContainer', 'closeWindow', 'downloadUpdate', 'getAppVersion', 'getBackendStatus', 'getBackendURL',
+    'getUpdateStatus', 'installUpdate', 'onCloseActiveTab', 'onOpenSettings', 'onUpdateStatus',
+    'openFormFiller', 'pickFilesystem', 'removeCloseActiveTabListener', 'removeOpenSettingsListener', 'removeUpdateListener',
     'setApplicationMenu', 'workspaceOperation',
   ].sort());
   for (const method of Object.values(api)) assert.equal(typeof method, 'function');
@@ -74,6 +74,7 @@ test('invokes every channel with its exact existing arguments and response', asy
     'install-update': { ...update, status: 'downloaded' },
     'set-application-menu': true,
     'open-form-filler': undefined,
+    'close-window': undefined,
   });
   assert.equal(await api.getAppVersion(), '2.0.6');
   assert.deepEqual({ ...await api.getBackendStatus() }, { running: true });
@@ -85,6 +86,7 @@ test('invokes every channel with its exact existing arguments and response', asy
   const profile = { email: 'fixture@example.invalid' };
   assert.equal(await api.setApplicationMenu(labels), true);
   assert.equal(await api.openFormFiller('https://example.invalid/form', profile), undefined);
+  assert.equal(await api.closeWindow(), undefined);
   assert.deepEqual(structuredClone(calls), [
     { channel: 'get-app-version', args: [] },
     { channel: 'get-backend-status', args: [] },
@@ -94,6 +96,7 @@ test('invokes every channel with its exact existing arguments and response', asy
     { channel: 'install-update', args: [] },
     { channel: 'set-application-menu', args: [{ labels }] },
     { channel: 'open-form-filler', args: [{ url: 'https://example.invalid/form', profile }] },
+    { channel: 'close-window', args: [] },
   ]);
 });
 
@@ -113,6 +116,7 @@ test('rejects invalid response types at each request boundary', async () => {
     ['installUpdate', 'install-update', { status: 'downloaded', percent: '100' }],
     ['setApplicationMenu', 'set-application-menu', 'true'],
     ['openFormFiller', 'open-form-filler', { unexpected: true }],
+    ['closeWindow', 'close-window', 'unexpected'],
   ]) {
     const { api } = loadBridge({ [channel]: invalid });
     await assert.rejects(api[method](), { name: 'TypeError' });

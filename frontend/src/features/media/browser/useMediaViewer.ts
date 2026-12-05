@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction} from 'react';
 import {subscribeDocumentEvent} from '../../../shared/platform/browser-events';
+import {useCloseActiveSurface} from '../../../shared/platform/close-active-surface';
 import type {MediaAsset} from './model';
 import {enterMediaFullscreen, exitMediaFullscreen} from './fullscreen';
 export function useMediaViewer(filteredMedia: MediaAsset[], selectedPhoto: MediaAsset | null, handlePhotoClick: (item: MediaAsset) => void, setSelectedPhoto: Dispatch<SetStateAction<MediaAsset | null>>) {
@@ -33,6 +34,12 @@ export function useMediaViewer(filteredMedia: MediaAsset[], selectedPhoto: Media
       exitMediaFullscreen();
     }
   }, [setSelectedPhoto]);
+
+  useCloseActiveSurface(() => {
+    if (!selectedPhoto) return false;
+    closeViewer();
+    return true;
+  }, selectedPhoto !== null);
 
   const toggleFullscreen = useCallback(() => {
     const el = viewerRootRef.current;

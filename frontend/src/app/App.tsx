@@ -38,6 +38,8 @@ import {
   subscribeAppEvent,
   type ModuleContextRef,
 } from '../shared/platform/app-events';
+import { subscribeWindowEvent } from '../shared/platform/browser-events';
+import { closeActiveSurface } from '../shared/platform/close-active-surface';
 import {
   vaultAppFromPath,
   vaultPath,
@@ -108,6 +110,15 @@ function ApplicationShell() {
   // via the backend, instead of letting Chrome open blank tabs.
   useFileLinkInterceptor();
   useFocusModality();
+
+  useEffect(() => subscribeWindowEvent('keydown', (event) => {
+    if (event.defaultPrevented || event.isComposing || event.repeat) return;
+    if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return;
+    if (event.key.toLowerCase() !== 'w') return;
+    if (closeActiveSurface()) {
+      event.preventDefault();
+    }
+  }), []);
 
   useEffect(() => {
     return subscribeAppEvent('gnosi:vault-changed', () => {

@@ -4,7 +4,7 @@ const { loadMainRuntime, senderEvent } = require('./test-helpers/main-runtime.cj
 
 const CHANNELS = [
   'get-app-version', 'choose-vault-container', 'pick-filesystem', 'set-application-menu', 'get-update-status', 'get-backend-url',
-  'download-update', 'get-backend-status', 'install-update', 'open-form-filler', 'workspace-operation',
+  'download-update', 'get-backend-status', 'install-update', 'open-form-filler', 'workspace-operation', 'close-window',
 ];
 const FORM = { url: 'https://example.invalid/form', profile: { email: 'fixture@example.invalid' } };
 
@@ -26,6 +26,7 @@ for (const isDev of [false, true]) {
       await runtime.handlers.get(channel)(senderEvent(window), ...argumentsFor(channel));
     }
     assert.ok(runtime.calls.includes('menu-installed'));
+    assert.ok(runtime.calls.includes('window-closed'));
     assert.equal((await runtime.handlers.get('get-backend-status')(senderEvent(window))).running, false);
     assert.equal(runtime.calls.some(call => call.healthUrl), false);
     assert.equal(runtime.windows.length, 2);
@@ -140,4 +141,24 @@ test('form autofill does not log the supplied profile', async () => {
   assert.ok(script);
   assert.doesNotMatch(script, /console\.[a-z]+\([^\n]*profile/);
   assert.ok(!JSON.stringify(runtime.calls.filter(call => call.log)).includes('fixture@example.invalid'));
+});
+
+test('Cmd/Ctrl+W asks loaded main windows to close the active tab and closes non-main or loading windows directly', async () => {
+  const runtime = loadMainRuntime();
+  const mainWindow = runtime.createWindow();
+  await runtime.handlers.get('set-application-menu')(senderEvent(mainWindow), {});
+
+  runtime.calls.length = 0;
+  runtime.clickMenu('Close Tab', mainWindow);
+  assert.deepEqual(runtime.calls, [{ channel: 'close-active-tab', payload: undefined }]);
+
+  runtime.calls.length = 0;
+  mainWindow.webContents.isLoading = () => true;
+  runtime.clickMenu('Close Tab', mainWindow);
+  assert.deepEqual(runtime.calls, ['window-closed']);
+
+  runtime.calls.length = 0;
+  mainWindow.webContents.isLoading = () => false;
+  runtime.clickMenu('Close Window', mainWindow);
+  assert.deepEqual(runtime.calls, ['window-closed']);
 });

@@ -21,11 +21,14 @@ test('menu labels fall back safely at the IPC boundary', () => {
 
 test('macOS menu includes settings, window creation, updates, and standard roles', () => {
   const calls = [];
+  const targetWindow = { id: 'win-1' };
   const template = createApplicationMenuTemplate({
-    labels: { file: 'Fitxer', newWindow: 'Nova finestra' },
+    labels: { file: 'Fitxer', newWindow: 'Nova finestra', closeTab: 'Tanca la pestanya' },
     isMac: true,
     onCheckForUpdates: () => calls.push('updates'),
     onNewWindow: () => calls.push('window'),
+    onCloseTab: (win) => calls.push(['close-tab', win]),
+    onCloseWindow: (win) => calls.push(['close-window', win]),
     onOpenSettings: () => calls.push('settings'),
   });
 
@@ -35,12 +38,23 @@ test('macOS menu includes settings, window creation, updates, and standard roles
   assert.ok(appMenu.submenu.some((item) => item.accelerator === 'CommandOrControl+,'));
   assert.equal(fileMenu.submenu[0].label, 'Nova finestra');
   assert.equal(fileMenu.submenu[0].accelerator, 'CommandOrControl+N');
-  assert.equal(fileMenu.submenu[1].role, 'close');
+  assert.equal(fileMenu.submenu[1].label, 'Tanca la pestanya');
+  assert.equal(fileMenu.submenu[1].accelerator, 'CommandOrControl+W');
+  assert.equal(fileMenu.submenu[2].label, DEFAULT_LABELS.closeWindow);
+  assert.equal(fileMenu.submenu[2].accelerator, 'CommandOrControl+Shift+W');
 
   appMenu.submenu.find((item) => item.label === DEFAULT_LABELS.checkForUpdates).click();
   appMenu.submenu.find((item) => item.accelerator === 'CommandOrControl+,').click();
   fileMenu.submenu[0].click();
-  assert.deepEqual(calls, ['updates', 'settings', 'window']);
+  fileMenu.submenu[1].click(null, targetWindow);
+  fileMenu.submenu[2].click(null, targetWindow);
+  assert.deepEqual(calls, [
+    'updates',
+    'settings',
+    'window',
+    ['close-tab', targetWindow],
+    ['close-window', targetWindow],
+  ]);
 });
 
 test('production View menu excludes reload and developer tools', () => {
