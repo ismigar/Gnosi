@@ -196,7 +196,7 @@ export function VaultMarkdown({
         h2: (props) => <h2 className="my-2 text-xl font-bold text-[var(--text-primary)]" {...props} />,
         h3: (props) => <h3 className="my-2 text-lg font-semibold text-[var(--text-primary)]" {...props} />,
         ul: (props) => <ul className="my-2 list-disc pl-5" {...props} />,
-        ol: (props) => <ol className="my-2 list-decimal pl-5" {...props} />,
+        ol: (props) => <ol className="my-2 list-decimal pl-10 tabular-nums" {...props} />,
         blockquote: (props) => <blockquote className="my-2 pl-3 italic text-[var(--text-tertiary)]" {...props} />,
         a: ({ href = '', children, ...rest }) => {
             if (href.startsWith(STYLE_HREF_SENTINEL)) {

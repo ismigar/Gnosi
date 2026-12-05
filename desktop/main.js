@@ -287,6 +287,23 @@ function checkForUpdatesFromMenu() {
   });
 }
 
+function closeTargetWindow(targetWindow) {
+  const window = targetWindow || BrowserWindow.getFocusedWindow();
+  if (window && !window.isDestroyed()) {
+    window.close();
+  }
+}
+
+function closeActiveTabOrWindow(targetWindow) {
+  const window = targetWindow || BrowserWindow.getFocusedWindow();
+  if (!window || window.isDestroyed()) return;
+  if (!mainWindows.has(window) || window.webContents.isLoading() || window.webContents.isCrashed()) {
+    window.close();
+    return;
+  }
+  window.webContents.send('close-active-tab');
+}
+
 function installApplicationMenu(labels, locale = app.getLocale()) {
   const openHelp = (topic = '', engineering = false) => {
     void shell.openExternal(documentationUrl(locale, topic, engineering)).catch((err) => {
@@ -298,6 +315,8 @@ function installApplicationMenu(labels, locale = app.getLocale()) {
     isDev,
     onCheckForUpdates: checkForUpdatesFromMenu,
     onNewWindow: openMainWindow,
+    onCloseTab: closeActiveTabOrWindow,
+    onCloseWindow: closeTargetWindow,
     onOpenHelp: () => openHelp(),
     onOpenGettingStarted: () => openHelp('getting-started'),
     onOpenDocumentation: () => openHelp(),
@@ -551,6 +570,12 @@ function setupIPC() {
       } finally { choosingContainer = false; }
     },
     getAppVersion: () => app.getVersion(),
+    closeWindow: (sender) => {
+      const window = BrowserWindow.fromWebContents(sender);
+      if (window && mainWindows.has(window) && !window.isDestroyed()) {
+        window.close();
+      }
+    },
     getBackendURL, getBackendStatus,
     getUpdateState: () => updateState,
     publishUpdateState, installApplicationMenu, buildMacInstallerUrl,

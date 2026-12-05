@@ -72,6 +72,7 @@ export interface DesktopRequestMap {
     args: [payload: { readonly url: string; readonly profile: unknown }];
     result: void;
   };
+  'close-window': { args: []; result: void };
 }
 
 export type DesktopRequestChannel = keyof DesktopRequestMap;
@@ -109,6 +110,7 @@ export interface FormFillerDependencies {
 /** Main owns mutable state, menu construction, backend IO and native actions. */
 export interface DesktopIpcDependencies extends FormFillerDependencies {
   readonly workspaceOperation?: (owner: Electron.WebContents, request: WorkspaceNativeRequest) => Promise<Record<string, unknown>>;
+  readonly closeWindow?: (owner: Electron.WebContents) => void;
   readonly chooseVaultContainer?: () => Promise<boolean>;
   readonly pickFilesystem?: (options: FilesystemPickOptions) => Promise<FilesystemPickResult>;
   readonly ipcMain: Pick<Electron.IpcMain, 'handle'>;
@@ -138,16 +140,19 @@ export interface GnosiElectronApi {
   readonly installUpdate: DesktopInvoke<'install-update'>;
   readonly setApplicationMenu: (labels: ApplicationMenuLabels, locale?: string) => Promise<DesktopRequestResult<'set-application-menu'>>;
   readonly openFormFiller: (url: string, profile: unknown) => Promise<DesktopRequestResult<'open-form-filler'>>;
+  readonly closeWindow: DesktopInvoke<'close-window'>;
   readonly onUpdateStatus: (callback: (state: DesktopUpdateState) => void) => DesktopSubscription;
   readonly removeUpdateListener: () => void;
   readonly onOpenSettings: (callback: () => void) => DesktopSubscription;
   readonly removeOpenSettingsListener: () => void;
+  readonly onCloseActiveTab: (callback: () => void) => DesktopSubscription;
+  readonly removeCloseActiveTabListener: () => void;
 }
 
 /** Older hosts and browser-only tests may provide only a subset of the bridge. */
 export type CompatibleElectronApi = Partial<Omit<GnosiElectronApi,
   'getBackendURL' | 'getUpdateStatus' | 'downloadUpdate' | 'installUpdate'
-  | 'onUpdateStatus' | 'onOpenSettings' | 'openFormFiller'
+  | 'onUpdateStatus' | 'onOpenSettings' | 'onCloseActiveTab' | 'openFormFiller'
 >> & {
   readonly getBackendURL?: () => Promise<string | null | undefined>;
   readonly getUpdateStatus?: () => Promise<DesktopUpdateState | null | undefined>;
@@ -155,5 +160,6 @@ export type CompatibleElectronApi = Partial<Omit<GnosiElectronApi,
   readonly installUpdate?: () => Promise<DesktopUpdateState | null | undefined>;
   readonly onUpdateStatus?: (callback: (state: DesktopUpdateState) => void) => DesktopSubscription | void;
   readonly onOpenSettings?: (callback: () => void) => DesktopSubscription | void;
+  readonly onCloseActiveTab?: (callback: () => void) => DesktopSubscription | void;
   readonly openFormFiller?: (url: string, profile: unknown) => unknown;
 };

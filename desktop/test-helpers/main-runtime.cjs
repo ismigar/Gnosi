@@ -42,6 +42,7 @@ function loadMainRuntime({
         executeJavaScript: async (script) => { calls.push({ script }); },
         send: (channel, payload) => calls.push({ channel, payload }),
         isLoading: () => false,
+        isCrashed: () => false,
       });
       windows.push(this);
       calls.push('window-created');
@@ -55,6 +56,7 @@ function loadMainRuntime({
     }
     show() { calls.push('window-shown'); }
     focus() {}
+    close() { calls.push('window-closed'); }
     static getFocusedWindow() { return null; }
     static fromWebContents(contents) { return windows.find(window => window.webContents === contents) || null; }
   }
@@ -160,10 +162,10 @@ function loadMainRuntime({
     api.registerAppProtocol();
   }
   return { ...api, calls, handlers, protocols, windows, BrowserWindow, readyCallbacks, exits, lifecycle, updater, intervals,
-    clickMenu(label) {
+    clickMenu(label, browserWindow) {
       const item = menu.flatMap(group => group.submenu || []).find(item => item.label === label);
       assert.equal(typeof item?.click, 'function', `Missing menu action: ${label}`);
-      return item.click();
+      return item.click(item, browserWindow);
     },
   };
 }

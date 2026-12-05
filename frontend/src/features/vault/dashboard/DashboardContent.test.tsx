@@ -6,6 +6,7 @@ import { fetchBrainTableStatus } from '../../../shared/api/brain';
 import { fetchReferenceTable } from '../../../shared/api/literature-resources';
 import { fetchVaultPage } from '../../../shared/api/vaults';
 import { DashboardContent } from './DashboardContent';
+import { closeActiveSurface } from '../../../shared/platform/close-active-surface';
 import type { DashboardController } from './useDashboardController';
 import { renderController } from './__tests__/controller-support';
 import { installApiDefaults, PAGE_ID, OTHER_ID } from './test-support';
@@ -179,4 +180,16 @@ it.each([{ method: 'breadcrumb', strict: false }, { method: 'close', strict: fal
   expect(pane.querySelector('input')).toBe(input);
   expect(input.selectionStart).toBe(2); expect(input.selectionEnd).toBe(6);
   expect(scroll.scrollTop).toBe(620); expect(scroll.scrollLeft).toBe(180);
+});
+
+it('closes the active document tab via closeActiveSurface and falls back to false when none is open', async () => {
+  harness = await renderController(`page/${PAGE_ID}`, controller => <DashboardContent {...controller} />);
+  await harness.run(() => Promise.resolve());
+  expect(harness.current.activeTabId).toBe(PAGE_ID);
+  let handled = false;
+  act(() => { handled = closeActiveSurface(); });
+  expect(handled).toBe(true);
+  expect(harness.current.activeTabId).toBeNull();
+  expect(harness.current.tabs).toHaveLength(0);
+  expect(closeActiveSurface()).toBe(false);
 });

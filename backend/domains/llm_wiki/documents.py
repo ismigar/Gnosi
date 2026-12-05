@@ -55,14 +55,23 @@ def extract_pdf(
 
     reader = PdfReader(str(path))
     from backend.domains.llm_wiki.media_structure import pdf_sections
+    from backend.domains.llm_wiki.pdf_headings import (
+        apply_pdf_heading,
+        detect_pdf_typographic_headings,
+        merge_pdf_section,
+    )
     headings = pdf_sections(reader)
-    section: dict[str, object] = {}
+    typographic = detect_pdf_typographic_headings(reader)
+    base_section: dict[str, object] = {}
+    sub_structure = HeadingContext(prefix="pdf-typo:")
     segments: list[Segment] = []
     pdfium: _PdfDocument | None = None
     with ExitStack() as resources:
         for page_number, page in enumerate(reader.pages, start=1):
             if page_number in headings:
-                section = headings[page_number]
+                base_section = headings[page_number]
+                if base_section:
+                    sub_structure.stack.clear()
             text = str(page.extract_text() or "").strip()
             if len(re.sub(r"\s+", "", text)) < 30 and shutil.which("tesseract"):
                 try:
@@ -90,7 +99,19 @@ def extract_pdf(
                     raise RuntimeError(f"PDF OCR incomplete on page {page_number}: {error}") from error
             elif not text and page.images:
                 raise RuntimeError(f"PDF OCR is required on page {page_number}, but Tesseract is unavailable")
+            base_path = base_section.get("section_path")
+            base_depth = len(base_path) if isinstance(base_path, list) else 0
+            base_title = str(base_section.get("section") or "")
+            page_typographic = typographic.get(page_number, {})
             for paragraph_number, paragraph in enumerate(split_paragraphs(text), start=1):
+                apply_pdf_heading(
+                    sub_structure,
+                    paragraph,
+                    page_typographic,
+                    base_depth=base_depth,
+                    base_title=base_title,
+                )
+                section = merge_pdf_section(base_section, sub_structure)
                 segments.append(
                     {
                         "text": paragraph,
