@@ -379,6 +379,7 @@ def process_resource(
     resume_checkpoint: Optional[dict[str, object]] = None,
     resume_job_id: str = "",
     batch_size: int = 4,
+    granularity: str = "balanced",
     expected_reading_identity: str = "",
     reuse_results: bool = True,
     review_runtime: ReadingRuntime | None = None,
@@ -421,6 +422,7 @@ def process_resource(
         generate_structured=getattr(runtime, "generate_structured", None),
         generate_prose=getattr(runtime, "generate_prose", None),
         batch_size=batch_size,
+        granularity=granularity,
         expected_reading_identity=expected_reading_identity,
         execution_revision=runtime.identity,
         semantic_reading=bool(
@@ -543,6 +545,7 @@ def start_ingest(
     force: bool = False,
     max_cost_usd: float = BOOK_LIMIT_USD,
     batch_size: int = 4,
+    granularity: str = "balanced",
     expected_reading_identity: str = "",
 ) -> dict[str, object]:
     """Start a durable background job and return its initial state."""
@@ -588,7 +591,7 @@ def start_ingest(
     job_id = str(job["job_id"])
     # Preserve legacy lineage on a resume; a fresh run creates its own boundary.
     llm_wiki_storage.update_job(
-        job_id, budget_id=budget_id, batch_size=batch_size, resume_lineage=previous.get("resume_lineage") if resume_job_id else job_id,
+        job_id, budget_id=budget_id, batch_size=batch_size, granularity=granularity, resume_lineage=previous.get("resume_lineage") if resume_job_id else job_id,
     )
     snapshot = create_job_run(snapshot, job_id, "knowledge.process-source")
     if review_runtime:
@@ -620,6 +623,7 @@ def start_ingest(
                     resume_checkpoint=checkpoint,
                     resume_job_id=resume_id,
                     batch_size=batch_size,
+                    granularity=granularity,
                     expected_reading_identity=expected_reading_identity,
                     reuse_results=not force,
                     review_runtime=review_runtime,

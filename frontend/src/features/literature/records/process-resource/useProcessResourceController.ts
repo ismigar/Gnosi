@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { estimateResourceProcessing, extendResourceProcessingBudget, type ResourceProcessingEstimate } from '../../../../shared/api/resource-processing';
+import { estimateResourceProcessing, extendResourceProcessingBudget, type ReadingGranularity, type ResourceProcessingEstimate } from '../../../../shared/api/resource-processing';
 import { getActiveVaultId } from '../../../../shared/api/vault-context';
 import { defineStorageKey, readStorage, removeStorage, stringStorageCodec, writeStorage } from '../../../../shared/platform/browser-storage';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +19,7 @@ export function useProcessResourceController({ force = false, isOpen, noteId, on
     const budgetEditedFor = useRef<string | null>(null);
     const setBudgetLimit = (value: number): void => { budgetEditedFor.current = id; setBudgetState(value); };
     const [batchSize, setBatchSize] = useState(4);
+    const [granularity, setGranularity] = useState<ReadingGranularity>('balanced');
     const [estimateNonce, setEstimateNonce] = useState(0);
     const pendingExtension = useRef<{ key: string; operationId: string } | null>(null);
     const extensionBusy = useRef(false);
@@ -50,7 +51,7 @@ export function useProcessResourceController({ force = false, isOpen, noteId, on
         return () => { request.abort(); clearInterval(timer); };
     }, [isOpen, taskState, hasTask, noteId, sourceTableId, title, reprocess, t, statusKey]);
     const needsEstimate = isOpen && !checkingStatus && (!task || task.state === 'error');
-    const estimateKey = useMemo(() => Symbol(JSON.stringify([isOpen, noteId, sourceTableId, processingForce, reprocess, batchSize, hasTask, taskState, estimateNonce])), [isOpen, noteId, sourceTableId, processingForce, reprocess, batchSize, hasTask, taskState, estimateNonce]);
+    const estimateKey = useMemo(() => Symbol(JSON.stringify([isOpen, noteId, sourceTableId, processingForce, reprocess, batchSize, granularity, hasTask, taskState, estimateNonce])), [isOpen, noteId, sourceTableId, processingForce, reprocess, batchSize, granularity, hasTask, taskState, estimateNonce]);
     const [preflight, setPreflight] = useState<{ key: symbol; result: ResourceProcessingEstimate | null; error: string } | null>(null);
     const estimate = preflight?.key === estimateKey ? preflight.result : null;
     const estimateError = preflight?.key === estimateKey ? preflight.error : '';
@@ -58,7 +59,7 @@ export function useProcessResourceController({ force = false, isOpen, noteId, on
         if (!needsEstimate) return;
         const request = new AbortController();
         void estimateResourceProcessing({ resource_id: noteId, source_table_id: sourceTableId,
-            force: reprocess || (force && !hasTask), batch_size: batchSize }, request.signal).then(result => {
+            force: reprocess || (force && !hasTask), batch_size: batchSize, granularity }, request.signal).then(result => {
             if (!request.signal.aborted) {
                 setPreflight({ key: estimateKey, result, error: '' });
                 if (budgetEditedFor.current !== id) setBudgetState(Math.min(result.budget?.limit_usd ?? BOOK_LIMIT_USD, bookSpendingCeiling(result)));
@@ -67,7 +68,7 @@ export function useProcessResourceController({ force = false, isOpen, noteId, on
             if (!request.signal.aborted) setPreflight({ key: estimateKey, result: null, error: t('llm_wiki.estimate_failed') });
         });
         return () => { request.abort(); };
-    }, [needsEstimate, noteId, sourceTableId, id, force, reprocess, batchSize, hasTask, estimateKey, t]);
+    }, [needsEstimate, noteId, sourceTableId, id, force, reprocess, batchSize, granularity, hasTask, estimateKey, t]);
     const canStart = !checkingStatus && taskState !== 'running' && Boolean(estimate?.priced) && !(estimate?.incompatible_saved_chunks ?? 0) && Number.isFinite(budgetLimit) && remainingBookBudget(estimate, budgetLimit) > 0 && budgetLimit <= bookSpendingCeiling(estimate);
     const canPublishSaved = !checkingStatus && taskState !== 'running' && !reprocess && !(estimate?.incompatible_saved_chunks ?? 0) && Boolean(estimate?.can_publish_saved_review);
     const reportJob = useEffectEvent((job: NonNullable<typeof task>['job']) => { if (job) onJobUpdate?.(job); });
@@ -97,7 +98,7 @@ export function useProcessResourceController({ force = false, isOpen, noteId, on
         fresh: reprocess,
         error: task?.error ?? '',
         job: task?.job ?? null,
-        estimate, estimateError, budgetLimit, setBudgetLimit, batchSize, setBatchSize, canStart, canPublishSaved,
+        estimate, estimateError, budgetLimit, setBudgetLimit, batchSize, setBatchSize, granularity, setGranularity, canStart, canPublishSaved,
         publishSaved: () => {
             if (!canPublishSaved) return Promise.resolve();
             setFreshTarget(null);
@@ -138,7 +139,7 @@ export function useProcessResourceController({ force = false, isOpen, noteId, on
             if (!canStart) return Promise.resolve();
             setFreshTarget(null);
             return startResourceProcessingTask({ noteId, sourceTableId, title, reprocess,
-                budgetLimit, batchSize, estimateId: estimate?.estimate_id }, processingForce, t);
+                budgetLimit, batchSize, granularity, estimateId: estimate?.estimate_id }, processingForce, t);
         },
         state: task?.state ?? 'confirm',
     };

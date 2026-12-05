@@ -55,9 +55,15 @@ class SemanticReader:
     def __init__(self, reader: ContextualReader) -> None:
         self.reader = reader
         self.deps = reader.dependencies
-        identity = reading_identity(self.deps.execution_revision, reader.chunks, reader.dimensions, reader.brain_index)
+        identity = reading_identity(
+            self.deps.execution_revision, reader.chunks, reader.dimensions, reader.brain_index,
+            granularity=reader.granularity,
+        )
         self.state: dict[str, Any] = {"engine": ENGINE_VERSION, "identity": identity, "plans": {},
-                                      "identity_parts": identity_parts(self.deps.execution_revision, reader.chunks, reader.dimensions, reader.brain_index),
+                                      "identity_parts": identity_parts(
+                                          self.deps.execution_revision, reader.chunks, reader.dimensions, reader.brain_index,
+                                          granularity=reader.granularity,
+                                      ),
                                       "maps": [], "observations": {}, "reviewed_groups": {}, "step": 0, "review_quality_version": REVIEW_QUALITY_VERSION,
                                       "reading_context": fingerprint([reader.title, reader.language])}
         resolve_candidates = self.deps.resume_candidates
@@ -209,11 +215,15 @@ class SemanticReader:
         observations: list[dict[str, object]] = [{"text": encoded(value)} for value in self.state["observations"].values()]
         selected_memory = relevant(observations, encoded([source_view(s) for s in primary]), self.deps.count_tokens,
                                    auxiliary_limit(self.reader.budget, 20, 4000))
+        from backend.domains.llm_wiki.reading_granularity import granularity_instruction, normalize_granularity
+
+        granularity = normalize_granularity(self.reader.granularity)
         payload = {"global_map": global_map, "related_observations": selected_memory, "documents": [c.get("origin_label") for c in selected],
+                   "granularity": granularity,
                    "primary_passages": [source_view({**s, "origin_label": c.get("origin_label")}) for c in selected for s in records(c.get("segments"))], "properties": fields(self.reader.dimensions),
                    "brain_notes": self.reader.relevant_index("", primary, maximum=8,
                                                            limit=auxiliary_limit(self.reader.budget, 12, 4000)), **context,
-                   "instruction": "Interpret each primary passage in the supplied order. Return exactly one passages entry per primary passage, with substantive atomic reading notes or a concrete omission reason. A sentence ending mid-list does not erase its already complete claims: explain each supported claim in note bodies before considering the unfinished tail. Never invent missing list items. Coverage reasons must explain substantive claims retained or source-grounded exclusion, not justify loss by a processing boundary. Each note needs an exact quote from its own primary passage. Context clarifies interpretation, not additional extraction. Preserve qualifications and distinct voices; connect supported ideas with [[wikilinks]]. Record themes, unresolved questions and contradictions; do not edit previous memory or choose workflow actions."}
+                   "instruction": "Interpret each primary passage in the supplied order. Return exactly one passages entry per primary passage, with substantive atomic reading notes or a concrete omission reason. " + granularity_instruction(granularity) + " A sentence ending mid-list does not erase its already complete claims: explain each supported claim in note bodies before considering the unfinished tail. Never invent missing list items. Coverage reasons must explain substantive claims retained or source-grounded exclusion, not justify loss by a processing boundary. Each note needs an exact quote from its own primary passage. Context clarifies interpretation, not additional extraction. Preserve qualifications and distinct voices; connect supported ideas with [[wikilinks]]. Record themes, unresolved questions and contradictions; do not edit previous memory or choose workflow actions."}
         if paired:
             payload["instruction"] = str(payload["instruction"]) + (
                 " For each primary passage set needs_specialist when ambiguity, contradiction, uncertain attribution, "

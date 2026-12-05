@@ -5,6 +5,7 @@ import { unwrapApiResult } from './errors';
 
 type GeneratedResourceProcessingInput =
   components['schemas']['LlmWikiProcessRequest'];
+export type ReadingGranularity = NonNullable<GeneratedResourceProcessingInput['granularity']>;
 export type ResourceProcessingInput = Partial<GeneratedResourceProcessingInput>;
 export type ResourceProcessingJob =
   components['schemas']['LlmWikiJobResponse'];

@@ -39,6 +39,8 @@ export function ProcessResourceModal(
             onBudgetLimit={processState.setBudgetLimit}
             batchSize={processState.batchSize}
             onBatchSize={processState.setBatchSize}
+            granularity={processState.granularity}
+            onGranularity={processState.setGranularity}
             extendingBudget={processState.extendingBudget}
             extendBudgetError={processState.extendBudgetError}
             onExtendBudget={(additionalUsd) => {

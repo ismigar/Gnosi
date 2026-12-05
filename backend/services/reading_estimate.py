@@ -21,7 +21,9 @@ from backend.domains.llm_wiki.reading_identity import job_identity, reading_iden
 
 def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_root: Path,
              source_table: dict[str, object], source_config: dict[str, object],
-             brain_table_id: str, *, force: bool = False, batch_size: int = 4, source_title: str = "", language: str = "") -> dict[str, Any]:
+             brain_table_id: str, *, force: bool = False, batch_size: int = 4, granularity: str = "balanced", source_title: str = "", language: str = "") -> dict[str, Any]:
+    from backend.domains.llm_wiki.reading_granularity import normalize_granularity
+    granularity = normalize_granularity(granularity)
     runtime = prepare_reading_runtime(vault_root)
     origins, warnings = llm_wiki_extractors.extract_resource_sources(metadata, body, vault_root, source_table, source_config)
     if not origins:
@@ -33,10 +35,10 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
     chunks = reading_chunks(origins, budget=reading_chunk_budget(capacity), count=runtime.count_tokens)
     _, dimensions = llm_wiki._dimension_context(llm_wiki_config.load_config(), source_table, source_config, metadata)
     index = llm_wiki._load_brain_index(brain_table_id, resource_id)
-    identity = (reading_identity(runtime.identity, chunks, dimensions, index) if semantic else
+    identity = (reading_identity(runtime.identity, chunks, dimensions, index, granularity=granularity) if semantic else
                 fingerprint([runtime.identity, chunks, dimensions, index]))
     previous = llm_wiki_storage.get_job_status(resource_id, str(source_table.get("id") or ""))
-    parts = identity_parts(runtime.identity, chunks, dimensions, index) if semantic else {}
+    parts = identity_parts(runtime.identity, chunks, dimensions, index, granularity=granularity) if semantic else {}
     saved, previous_plans = _saved_state(previous, identity, semantic, force, source_title, language, parts,
                                          getattr(runtime, "compatible_legacy_revision", None))
     count, token_method = reading_price_counter(runtime.provider, runtime.model)
@@ -122,7 +124,8 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
     budget = None
     if previous.get("job_id") or previous.get("budget_id"):
         budget = reading_budget.book_status(str(previous.get("budget_id") or ""), vault_root, str(source_table.get("id") or ""), resource_id)
-    return {**semantic_cost, **review_fields, "_reading_identity": identity, "estimate_id": fingerprint([identity, source_title, language, rates, batch_size, len(saved.get("plans", {})), previous_plans, token_method, input_bound, output_assumed, high, flex]),
+    return {**semantic_cost, **review_fields, "_reading_identity": identity, "estimate_id": fingerprint([identity, source_title, language, rates, batch_size, len(saved.get("plans", {})), previous_plans, token_method, input_bound, output_assumed, high, flex, *([granularity] if granularity != "balanced" else [])]),
+            "granularity": granularity,
             "provider": runtime.provider, "model": runtime.model, "currency": "USD", "priced": priced,
             "processing_tier": "flex" if flex else "default",
             "display_currency": currency_context(),
