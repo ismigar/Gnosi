@@ -159,7 +159,17 @@ function removeVerifiedResponsiveToolbarRules(root: Root): void {
   expect(layer).toHaveLength(1);
   const declaration = layer[0];
   if (declaration?.type !== 'decl') throw new Error('Missing toolbar layer');
-  expect(semantic(declaration)).toEqual(['decl', 'z-index', 'var(--z-popover)', false]);
+  expect(semantic(declaration)).toEqual(['decl', 'z-index', '32', false]);
+  const compactHeader = root.nodes.filter(node => node.type === 'rule' && node.selector === '.vault-page-compact-header');
+  expect(compactHeader).toHaveLength(1);
+  const compactHeaderRule = compactHeader[0];
+  if (compactHeaderRule?.type !== 'rule') throw new Error('Missing compact page header rule');
+  const compactHeaderLayer = compactHeaderRule.nodes.filter(node => node.type === 'decl' && node.prop === 'z-index');
+  expect(compactHeaderLayer).toHaveLength(1);
+  const compactHeaderDecl = compactHeaderLayer[0];
+  if (compactHeaderDecl?.type !== 'decl') throw new Error('Missing compact page header layer');
+  expect(Number(declaration.value)).toBeGreaterThan(30);
+  expect(Number(declaration.value)).toBeLessThan(Number(compactHeaderDecl.value));
   declaration.value = '25';
   const alignment = root.nodes.filter(node => node.type === 'rule'
     && node.selector === '.vault-view-toolbar > div:last-child,\n.vault-view-actions');
