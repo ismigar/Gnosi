@@ -20586,6 +20586,12 @@ export interface components {
             /** Estimate Id */
             estimate_id: string;
             /**
+             * Granularity
+             * @default balanced
+             * @enum {string}
+             */
+            granularity: "essential" | "balanced" | "exhaustive";
+            /**
              * Incompatible Saved Chunks
              * @default 0
              */
@@ -20855,6 +20861,12 @@ export interface components {
              * @default false
              */
             force: boolean;
+            /**
+             * Granularity
+             * @default balanced
+             * @enum {string}
+             */
+            granularity: "essential" | "balanced" | "exhaustive";
             /**
              * Item Id
              * @default

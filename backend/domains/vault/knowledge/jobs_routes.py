@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue
 from backend.services.reading_budget import BOOK_LIMIT_USD
 from backend.domains.configuration.ai.contracts import CurrencyInfoResponse
 from backend.domains.llm_wiki.lint_contracts import LintReport
+from backend.domains.llm_wiki.reading_granularity import ReadingGranularity
 from backend.domains.vault.knowledge.native_calls import capture_append
 from backend.domains.vault.pages.foundation_values import PageMetadata
 from backend.domains.vault.registry.records import is_record
@@ -57,6 +58,7 @@ class LlmWikiProcessRequest(BaseModel):
     language: str = ""
     max_cost_usd: float = Field(default=BOOK_LIMIT_USD, gt=0, allow_inf_nan=False)
     batch_size: int = Field(default=4, ge=1, le=4)
+    granularity: ReadingGranularity = "balanced"
     estimate_id: str = ""
 
 
@@ -91,6 +93,7 @@ class LlmWikiEstimateResponse(BaseModel):
     review_cost_in_per_million_usd: float | None = None
     review_cost_out_per_million_usd: float | None = None
     estimate_id: str
+    granularity: ReadingGranularity = "balanced"
     provider: str
     model: str
     processing_tier: Literal["default", "flex"] = "default"
@@ -474,6 +477,7 @@ async def llm_wiki_process(
             language=payload.language,
             max_cost_usd=payload.max_cost_usd,
             batch_size=payload.batch_size,
+            granularity=payload.granularity,
             estimate_id=payload.estimate_id,
         )
     except LlmWikiActionError as exc:
@@ -492,7 +496,8 @@ async def llm_wiki_estimate(payload: LlmWikiProcessRequest = _legacy.Body(...)) 
         return await _legacy.asyncio.to_thread(
             start_source_process, payload.resource_id or payload.item_id,
             source_table_id=payload.source_table_id, force=payload.force,
-            language=payload.language, batch_size=payload.batch_size, estimate_only=True,
+            language=payload.language, batch_size=payload.batch_size,
+            granularity=payload.granularity, estimate_only=True,
         )
     except LlmWikiActionError as exc:
         raise _legacy.HTTPException(status_code=exc.status_code, detail=exc.detail) from exc

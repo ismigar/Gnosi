@@ -52,7 +52,7 @@ export function PublishedMarkdown({ markdown, bundle, onNavigate }: Props) {
                 h5: ({ children }) => <h5 className="my-2 font-semibold" id={headingId(contentText(children))}>{children}</h5>,
                 h6: ({ children }) => <h6 className="my-2 font-semibold" id={headingId(contentText(children))}>{children}</h6>,
                 ul: ({ children }) => <ul className="my-2 list-disc pl-5">{children}</ul>,
-                ol: ({ children, start }) => <ol className="my-2 list-decimal pl-5" start={start}>{children}</ol>,
+                ol: ({ children, start }) => <ol className="my-2 list-decimal pl-10 tabular-nums" start={start}>{children}</ol>,
                 blockquote: ({ children }) => <blockquote className="my-2 border-l-2 border-[var(--border-primary)] pl-3 italic text-[var(--text-tertiary)]">{children}</blockquote>,
                 table: ({ children }) => <div className="my-4 overflow-x-auto"><table className="w-full border-collapse text-sm">{children}</table></div>,
                 th: ({ children }) => <th className="border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-left font-semibold">{children}</th>,
