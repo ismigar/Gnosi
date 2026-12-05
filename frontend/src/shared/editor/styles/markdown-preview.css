@@ -33,30 +33,40 @@
   border-left: 1px solid var(--border-primary);
 }
 
-/* Custom toggle fences are rendered as native disclosure widgets in previews. */
-.vault-markdown-toggle {
-  margin: 0.5rem 0;
-  border-radius: 0.5rem;
+/* Theme-aware highlight tokens matching BlockNote's light/dark palettes so
+   read-only Markdown previews (e.g. Home Canvas) match the block editor. */
+:root {
+  --gnosi-highlight-gray-bg: #ebeced;
+  --gnosi-highlight-brown-bg: #e9e5e3;
+  --gnosi-highlight-red-bg: #fbe4e4;
+  --gnosi-highlight-orange-bg: #f6e9d9;
+  --gnosi-highlight-yellow-bg: #fbf3db;
+  --gnosi-highlight-green-bg: #ddedea;
+  --gnosi-highlight-blue-bg: #ddebf1;
+  --gnosi-highlight-purple-bg: #eae4f2;
+  --gnosi-highlight-pink-bg: #f4dfeb;
 }
-.vault-markdown-toggle > summary {
-  display: flex;
-  align-items: baseline;
-  gap: 0.35rem;
-  cursor: pointer;
-  list-style: none;
-  color: var(--text-primary);
+.dark {
+  --gnosi-highlight-gray-bg: #9b9a97;
+  --gnosi-highlight-brown-bg: #64473a;
+  --gnosi-highlight-red-bg: #be3434;
+  --gnosi-highlight-orange-bg: #b7600a;
+  --gnosi-highlight-yellow-bg: #b58b00;
+  --gnosi-highlight-green-bg: #4d6461;
+  --gnosi-highlight-blue-bg: #0b6e99;
+  --gnosi-highlight-purple-bg: #6940a5;
+  --gnosi-highlight-pink-bg: #ad1a72;
 }
-.vault-markdown-toggle > summary::-webkit-details-marker { display: none; }
-.vault-markdown-toggle > summary::before {
-  content: "▸";
-  flex: 0 0 auto;
-  color: var(--text-tertiary);
-  font-size: 0.8em;
-  transition: transform 0.15s ease;
+
+/* Full-heading background highlights span the full column width with 2px left
+   padding, matching BlockNote heading blocks. */
+:is(h1, h2, h3, h4, h5, h6) > [data-gnosi-highlight] {
+  padding-inline-start: 2px;
 }
-.vault-markdown-toggle[open] > summary::before { transform: rotate(90deg); }
-.vault-markdown-toggle__content {
-  margin-left: 1.15rem;
-  padding-left: 0.7rem;
-  border-left: 1px solid var(--border-primary);
+:is(h1, h2, h3, h4, h5, h6) > [data-gnosi-highlight]:only-child {
+  display: block;
+  width: 100%;
+  padding-block: 2px;
+  padding-inline-start: 2px;
+  box-sizing: border-box;
 }

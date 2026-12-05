@@ -27,6 +27,7 @@ import {
     STYLE_HREF_SENTINEL,
     WIKILINK_HREF_SENTINEL,
     convertInlineHtmlToMd,
+    decodeStyleHighlightToken,
     decodeStylePayload,
     normalizeAssetUrl,
     wikilinkUrlTransform,
@@ -200,7 +201,14 @@ export function VaultMarkdown({
         blockquote: (props) => <blockquote className="my-2 pl-3 italic text-[var(--text-tertiary)]" {...props} />,
         a: ({ href = '', children, ...rest }) => {
             if (href.startsWith(STYLE_HREF_SENTINEL)) {
-                return <span style={decodeStylePayload(href)}>{children}</span>;
+                return (
+                    <span
+                        data-gnosi-highlight={decodeStyleHighlightToken(href)}
+                        style={decodeStylePayload(href)}
+                    >
+                        {children}
+                    </span>
+                );
             }
             if (href.startsWith(WIKILINK_HREF_SENTINEL)) {
                 const encodedTarget = href.slice(WIKILINK_HREF_SENTINEL.length);
