@@ -85,6 +85,7 @@ class ContextualReader:
     dimensions: list[dict[str, object]]
     job_id: str = ""
     resume_job_id: str = ""
+    granularity: str = "balanced"
     models: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     report_progress: bool = True

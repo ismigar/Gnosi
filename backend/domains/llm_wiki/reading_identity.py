@@ -13,15 +13,18 @@ def canonical_hash(value: object) -> str:
 
 
 def identity_parts(revision: str, chunks: list[dict[str, object]], dimensions: list[dict[str, object]],
-                   index: list[dict[str, object]]) -> dict[str, str]:
-    return {'execution': canonical_hash(revision), 'sources': canonical_hash(chunks),
-            'classification': canonical_hash(dimensions),
-            'knowledge': canonical_hash(sorted(index, key=canonical_hash))}
+                   index: list[dict[str, object]], *, granularity: str = "balanced") -> dict[str, str]:
+    parts = {'execution': canonical_hash(revision), 'sources': canonical_hash(chunks),
+             'classification': canonical_hash(dimensions),
+             'knowledge': canonical_hash(sorted(index, key=canonical_hash))}
+    if granularity and granularity != "balanced":
+        parts['granularity'] = canonical_hash(granularity)
+    return parts
 
 
 def reading_identity(revision: str, chunks: list[dict[str, object]], dimensions: list[dict[str, object]],
-                     index: list[dict[str, object]]) -> str:
-    return canonical_hash(identity_parts(revision, chunks, dimensions, index))
+                     index: list[dict[str, object]], *, granularity: str = "balanced") -> str:
+    return canonical_hash(identity_parts(revision, chunks, dimensions, index, granularity=granularity))
 
 
 def resume_semantic_state(saved: object, identity: str, parts: dict[str, str],
@@ -34,7 +37,7 @@ def resume_semantic_state(saved: object, identity: str, parts: dict[str, str],
     previous = saved.get("identity_parts")
     if not isinstance(previous, dict) or any(
         not parts.get(key) or previous.get(key) != parts[key] for key in ("sources", "classification")
-    ):
+    ) or previous.get("granularity") != parts.get("granularity"):
         return None
     if previous.get("execution") != parts.get("execution"):
         revision = legacy_revision() if legacy_revision else ""

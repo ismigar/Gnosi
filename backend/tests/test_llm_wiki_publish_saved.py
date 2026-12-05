@@ -74,6 +74,7 @@ def test_resolve_plan_accepts_operator_published_checkpoint_without_rereading(mo
     chunks = reading_chunks([origin], budget=reading_chunk_budget(32000), count=len)
     deps = SimpleNamespace(
         semantic_reading=True,
+        granularity="balanced",
         phases=SimpleNamespace(writing="writing"),
         update_job=Mock(),
     )

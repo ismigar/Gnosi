@@ -65,6 +65,7 @@ def test_process_resource_routes_preserve_start_and_status_shapes(
         language: str,
         max_cost_usd: float,
         batch_size: int,
+        granularity: str,
         estimate_id: str,
     ) -> dict[str, object]:
         assert resource_id == "resource-1"
@@ -73,6 +74,7 @@ def test_process_resource_routes_preserve_start_and_status_shapes(
         assert language == "Catalan"
         assert max_cost_usd == 5.0
         assert batch_size == 4
+        assert granularity == "balanced"
         assert estimate_id == ""
         return started
 

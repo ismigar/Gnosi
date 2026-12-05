@@ -127,6 +127,7 @@ class IngestionDependencies:
     agent_directed: bool = False
     expected_reading_identity: str = ""
     batch_size: int = 1
+    granularity: str = "balanced"
     max_action_steps: int = 64
     execution_metadata: dict[str, object] | None = None
     citation_issues: Callable[[list[dict[str, object]], list[dict[str, object]]], list[list[str]]] | None = None
@@ -196,7 +197,7 @@ def process_resource(
         metadata,
     )
     from backend.domains.llm_wiki.reading_identity import job_identity, plan_revisions, reading_identity
-    identity = (reading_identity(dependencies.execution_revision, sources.chunks, ai_dimensions, brain_index)
+    identity = (reading_identity(dependencies.execution_revision, sources.chunks, ai_dimensions, brain_index, granularity=dependencies.granularity)
                 if dependencies.semantic_reading else fingerprint([dependencies.execution_revision, sources.chunks, ai_dimensions, brain_index]))
     review_revision = dependencies.reviewer.identity if dependencies.reviewer else ""
     identity = job_identity(identity, review_revision)
@@ -392,6 +393,7 @@ def _resolve_plan(
     return ContextualReader(
         dependencies, sources.chunks, sources.origins, source_title, language,
         brain_index, ai_dimensions, job_id, resume_job_id,
+        granularity=dependencies.granularity,
     ).run()
 
 

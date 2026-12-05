@@ -104,7 +104,7 @@ async function invoke(channel, decode, ...args) {
 }
 
 /**
- * @param {'open-settings' | 'update-status'} channel
+ * @param {'open-settings' | 'update-status' | 'close-active-tab'} channel
  * @param {(_event: Electron.IpcRendererEvent, payload: unknown) => void} listener
  * @returns {import('./ipc-contract').DesktopSubscription}
  */
@@ -136,6 +136,7 @@ const electronAPI = {
   installUpdate: () => invoke('install-update', readUpdateState),
   setApplicationMenu: (labels, locale) => invoke('set-application-menu', readBoolean, { labels, ...(locale === undefined ? {} : { locale }) }),
   openFormFiller: (url, profile) => invoke('open-form-filler', readVoid, { url, profile }),
+  closeWindow: () => invoke('close-window', readVoid),
   
   onUpdateStatus: (callback) => {
     if (typeof callback !== 'function') throw new TypeError('Expected an update callback');
@@ -153,6 +154,15 @@ const electronAPI = {
 
   removeOpenSettingsListener: () => {
     ipcRenderer.removeAllListeners('open-settings');
+  },
+
+  onCloseActiveTab: (callback) => {
+    if (typeof callback !== 'function') throw new TypeError('Expected a close-tab callback');
+    return subscribe('close-active-tab', () => callback());
+  },
+
+  removeCloseActiveTabListener: () => {
+    ipcRenderer.removeAllListeners('close-active-tab');
   },
 };
 

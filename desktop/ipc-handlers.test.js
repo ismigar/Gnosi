@@ -10,7 +10,7 @@ const { buildMacInstallerUrl, getUpdateInstallMode } = require('./update-policy'
 
 const CHANNELS = [
   'get-app-version', 'choose-vault-container', 'pick-filesystem', 'set-application-menu', 'get-update-status', 'get-backend-url',
-  'download-update', 'get-backend-status', 'install-update', 'open-form-filler', 'workspace-operation',
+  'download-update', 'get-backend-status', 'install-update', 'open-form-filler', 'workspace-operation', 'close-window',
 ];
 
 function fixture({ isDev = false, platform = 'darwin', arch = 'arm64', overrides = {} } = {}) {
@@ -32,6 +32,7 @@ function fixture({ isDev = false, platform = 'darwin', arch = 'arm64', overrides
     mainWindows,
     isDev,
     getAppVersion: () => { effects.push('version'); return '3.0.0-rc.1'; },
+    closeWindow: senderArg => { effects.push({ closeWindow: senderArg }); },
     getBackendURL: () => { effects.push('backend-url'); return 'http://localhost:5002'; },
     getBackendStatus: () => { effects.push('backend-status'); return Promise.resolve({ running: true }); },
     getUpdateState: () => { effects.push('state'); return state; },
@@ -79,6 +80,13 @@ test('native container selection forwards success and cancellation', async () =>
     assert.equal(await f.invoke('choose-vault-container'), result);
     assert.equal(calls, 1);
   }
+});
+
+test('close-window forwards the trusted sender and rejects extra arguments', async () => {
+  const f = fixture();
+  assert.equal(await f.invoke('close-window'), undefined);
+  assert.deepEqual(f.effects, [{ closeWindow: f.sender }]);
+  await assert.rejects(async () => f.invoke('close-window', 'extra'), { name: 'TypeError' });
 });
 
 for (const isDev of [false, true]) {

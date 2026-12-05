@@ -8,8 +8,13 @@ import {
     syncDesktopApplicationMenu,
 } from './desktopMenu';
 import { subscribeAppEvent } from '../../shared/platform/app-events';
+import {
+    clearCloseActiveSurfacesForTest,
+    registerCloseActiveSurface,
+} from '../../shared/platform/close-active-surface';
 
 afterEach(() => {
+    clearCloseActiveSurfacesForTest();
     delete window.electronAPI;
 });
 
@@ -20,8 +25,9 @@ describe('desktop application menu integration', () => {
 
         expect(labels.settings).toBe('translated:desktop_menu.settings');
         expect(labels.newWindow).toBe('translated:desktop_menu.newWindow');
+        expect(labels.closeTab).toBe('translated:desktop_menu.closeTab');
         expect(labels.documentation).toBe('translated:desktop_menu.documentation');
-        expect(Object.keys(labels)).toHaveLength(36);
+        expect(Object.keys(labels)).toHaveLength(37);
     });
 
     it('sends translated labels only when the Electron bridge exists', async () => {
@@ -60,5 +66,31 @@ describe('desktop application menu integration', () => {
         expect(i18n.on).toHaveBeenCalledWith('languageChanged', expect.any(Function));
         expect(setApplicationMenu).toHaveBeenCalledOnce();
         unsubscribe();
+    });
+
+    it('closes the active surface on Cmd/Ctrl+W and falls back to closing the window when none is open', () => {
+        let nativeCloseTabHandler: (() => void) | undefined;
+        const closeWindow = vi.fn().mockResolvedValue(undefined);
+        window.electronAPI = {
+            setApplicationMenu: vi.fn().mockResolvedValue(true),
+            closeWindow,
+            onCloseActiveTab: (handler) => {
+                nativeCloseTabHandler = handler;
+            },
+        };
+        const i18n = { t: (key: string) => key, on: vi.fn() };
+        installDesktopApplicationMenu(i18n);
+        if (!nativeCloseTabHandler) throw new Error('Expected native Close Tab handler.');
+
+        const closeTab = vi.fn(() => true);
+        const unregister = registerCloseActiveSurface(closeTab);
+
+        nativeCloseTabHandler();
+        expect(closeTab).toHaveBeenCalledOnce();
+        expect(closeWindow).not.toHaveBeenCalled();
+
+        unregister();
+        nativeCloseTabHandler();
+        expect(closeWindow).toHaveBeenCalledOnce();
     });
 });
