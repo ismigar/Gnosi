@@ -753,6 +753,9 @@ def initialize_foundation(legacy: ModuleType) -> None:
             warm_preview=lambda page_id: _legacy._bulk_warm_one(page_id),
             preview_concurrency=_legacy._PREVIEW_WARM_CONCURRENCY,
             preview_timeout_seconds=_legacy._PREVIEW_WARM_PER_ITEM_TIMEOUT_S,
+            remove_page_index=lambda page_id, path: _legacy._remove_page_from_index_cache(
+                page_id, path
+            ),
         )
     )
     _legacy.page_queries_api.register_catalog_routes(_legacy.router)

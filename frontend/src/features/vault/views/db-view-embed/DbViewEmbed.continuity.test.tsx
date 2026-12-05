@@ -8,6 +8,7 @@ import { DbViewEmbed } from '../DbViewEmbed';
 import { VaultGallery } from '../VaultGallery';
 import { VaultTimeline } from '../../../../shared/record-views/VaultTimeline';
 import { VaultEditorContext, type VaultEditorContextValue } from '../../../../shared/editor/VaultEditorContext';
+import { PaneVisibilityContext } from '../../../../shared/ui/PaneVisibility';
 import type { VaultViewBodyProps } from '../VaultViewBody';
 import { defineStorageKey, readStorage, removeStorage, stringStorageCodec } from '../../../../shared/platform/browser-storage';
 import * as api from './api';
@@ -369,4 +370,60 @@ it.each(['page', 'vault'])('scopes saved settings to the %s even when the source
         if (originalVaultId === undefined) removeStorage(vaultKey);
         else storageSet(ACTIVE_VAULT_ID_KEY, originalVaultId);
     }
+});
+
+it('removes deleted rows immediately and reloads when gnosi:page-deleted or gnosi:records-deleted fires', async () => {
+    await render();
+    expect(fixture.body?.notes?.map(n => n.id)).toEqual(['a', 'b']);
+
+    let resolveReload: ((rows: Awaited<ReturnType<typeof api.fetchVaultPagesByTable>>) => void) | undefined;
+    vi.mocked(api.fetchVaultPagesByTable).mockImplementationOnce(
+        () => new Promise(resolve => { resolveReload = resolve; }),
+    );
+    await act(async () => {
+        emitContextEvent('gnosi:page-deleted', { pageId: 'a' });
+        await Promise.resolve();
+    });
+    expect(fixture.body?.notes?.map(n => n.id)).toEqual(['b']);
+    await act(async () => {
+        resolveReload?.([{ id: 'b', title: 'B', metadata: { table_id: 'table-1' } }]);
+        await Promise.resolve();
+    });
+    expect(fixture.body?.notes?.map(n => n.id)).toEqual(['b']);
+
+    vi.mocked(api.fetchVaultPagesByTable).mockResolvedValueOnce([]);
+    await act(async () => {
+        emitContextEvent('gnosi:records-deleted', { ids: ['b'] });
+        await Promise.resolve();
+    });
+    expect(fixture.body?.notes?.map(n => n.id)).toEqual([]);
+});
+
+it('reloads embedded records when a kept-alive tab becomes visible again', async () => {
+    const renderWithVisibility = async (visible: boolean) => {
+        await act(async () => {
+            root.render(
+                <PaneVisibilityContext.Provider value={visible}>
+                    <VaultEditorContext.Provider value={context}>
+                        <DbViewEmbed block={block} />
+                    </VaultEditorContext.Provider>
+                </PaneVisibilityContext.Provider>,
+            );
+            await Promise.resolve();
+        });
+    };
+
+    await renderWithVisibility(true);
+    expect(fixture.body?.notes?.map(n => n.id)).toEqual(['a', 'b']);
+    const initialCalls = vi.mocked(api.fetchVaultPagesByTable).mock.calls.length;
+
+    await renderWithVisibility(false);
+    expect(vi.mocked(api.fetchVaultPagesByTable).mock.calls.length).toBe(initialCalls);
+
+    vi.mocked(api.fetchVaultPagesByTable).mockResolvedValueOnce([
+        { id: 'b', title: 'B', metadata: { table_id: 'table-1' } },
+    ]);
+    await renderWithVisibility(true);
+    expect(vi.mocked(api.fetchVaultPagesByTable).mock.calls.length).toBe(initialCalls + 1);
+    expect(fixture.body?.notes?.map(n => n.id)).toEqual(['b']);
 });
