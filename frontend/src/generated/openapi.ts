@@ -20565,6 +20565,12 @@ export interface components {
         };
         /** LlmWikiEstimateResponse */
         LlmWikiEstimateResponse: {
+            /** Agent Id */
+            agent_id?: string | null;
+            /** Agent Managed By */
+            agent_managed_by?: string | null;
+            /** Agent Name */
+            agent_name?: string | null;
             /** Batch Size */
             batch_size: number;
             budget: components["schemas"]["LlmWikiBudgetResponse"] | null;
@@ -20620,6 +20626,12 @@ export interface components {
             provider: string;
             /** Remaining Chunks */
             remaining_chunks: number;
+            /** Review Agent Id */
+            review_agent_id?: string | null;
+            /** Review Agent Managed By */
+            review_agent_managed_by?: string | null;
+            /** Review Agent Name */
+            review_agent_name?: string | null;
             /** Review Cost In Per Million Usd */
             review_cost_in_per_million_usd?: number | null;
             /** Review Cost Out Per Million Usd */

@@ -88,6 +88,12 @@ class LlmWikiBudgetResponse(BaseModel):
 
 
 class LlmWikiEstimateResponse(BaseModel):
+    agent_id: str | None = None
+    agent_name: str | None = None
+    agent_managed_by: str | None = None
+    review_agent_id: str | None = None
+    review_agent_name: str | None = None
+    review_agent_managed_by: str | None = None
     review_provider: str | None = None
     review_model: str | None = None
     review_cost_in_per_million_usd: float | None = None

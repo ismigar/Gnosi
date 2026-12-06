@@ -17,7 +17,6 @@ function ProcessingDetails({ task, onClose }: { readonly task: ResourceProcessin
         budgetLimit={controller.budgetLimit} onBudgetLimit={controller.setBudgetLimit}
         extendingBudget={controller.extendingBudget} extendBudgetError={controller.extendBudgetError}
         onExtendBudget={(additionalUsd) => { void controller.extendBudget(additionalUsd); }}
-        batchSize={controller.batchSize} onBatchSize={controller.setBatchSize}
         granularity={controller.granularity} onGranularity={controller.setGranularity}
         canStart={controller.canStart}
         canPublishSaved={controller.canPublishSaved} onPublishSaved={() => { void controller.publishSaved(); }}

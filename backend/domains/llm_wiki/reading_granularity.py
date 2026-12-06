@@ -2,12 +2,45 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Literal
 
 ReadingGranularity = Literal["essential", "balanced", "exhaustive"]
 
 DEFAULT_GRANULARITY: ReadingGranularity = "balanced"
 VALID_GRANULARITIES: tuple[ReadingGranularity, ...] = ("essential", "balanced", "exhaustive")
+
+
+@dataclass(frozen=True)
+class GranularityEstimateFactors:
+    """Offline planning multipliers aligned with each granularity mode's extraction density."""
+
+    note_ratio: float
+    review_flag_factor: float
+    review_escalation_rate: float
+    review_output_factor: float
+
+
+_ESTIMATE_FACTORS: dict[ReadingGranularity, GranularityEstimateFactors] = {
+    "essential": GranularityEstimateFactors(
+        note_ratio=0.18,
+        review_flag_factor=0.50,
+        review_escalation_rate=0.14,
+        review_output_factor=0.75,
+    ),
+    "balanced": GranularityEstimateFactors(
+        note_ratio=0.50,
+        review_flag_factor=1.00,
+        review_escalation_rate=0.28,
+        review_output_factor=1.00,
+    ),
+    "exhaustive": GranularityEstimateFactors(
+        note_ratio=0.85,
+        review_flag_factor=1.50,
+        review_escalation_rate=0.45,
+        review_output_factor=1.35,
+    ),
+}
 
 _GRANULARITY_INSTRUCTIONS: dict[ReadingGranularity, str] = {
     "essential": (
@@ -71,3 +104,8 @@ def granularity_instruction(granularity: ReadingGranularity) -> str:
 def granularity_review_instruction(granularity: ReadingGranularity) -> str:
     """Return reviewer/repair guidance aligned with the selected reading granularity."""
     return _GRANULARITY_REVIEW_INSTRUCTIONS[normalize_granularity(granularity)]
+
+
+def granularity_estimate_factors(granularity: object) -> GranularityEstimateFactors:
+    """Return offline cost-planning multipliers for the selected reading granularity."""
+    return _ESTIMATE_FACTORS[normalize_granularity(granularity)]

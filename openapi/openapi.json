@@ -21245,6 +21245,39 @@
       },
       "LlmWikiEstimateResponse": {
         "properties": {
+          "agent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Id"
+          },
+          "agent_managed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Managed By"
+          },
+          "agent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Name"
+          },
           "batch_size": {
             "title": "Batch Size",
             "type": "integer"
@@ -21395,6 +21428,39 @@
           "remaining_chunks": {
             "title": "Remaining Chunks",
             "type": "integer"
+          },
+          "review_agent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Agent Id"
+          },
+          "review_agent_managed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Agent Managed By"
+          },
+          "review_agent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Agent Name"
           },
           "review_cost_in_per_million_usd": {
             "anyOf": [

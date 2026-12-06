@@ -9,6 +9,7 @@ from collections.abc import Callable
 from typing import Any
 
 from backend.domains.llm_wiki.chunking import encoded
+from backend.domains.llm_wiki.reading_granularity import granularity_estimate_factors
 from backend.domains.llm_wiki.semantic_context import chunk_view, groups, overview_groups
 from backend.domains.llm_wiki.semantic_contracts import interpretation_schema
 from backend.domains.llm_wiki.semantic_map_reduction import map_limit, reduction_groups
@@ -16,7 +17,9 @@ from backend.domains.llm_wiki.semantic_map_reduction import map_limit, reduction
 
 def phase_estimate(runtime: Any, chunks: list[dict[str, object]], remaining: list[dict[str, object]],
                    dimensions: list[dict[str, object]], saved: dict[str, Any], batch_size: int,
-                   *, price_count: Callable[[str], int] | None = None) -> dict[str, Any]:
+                   *, price_count: Callable[[str], int] | None = None,
+                   granularity: str = "balanced") -> dict[str, Any]:
+    factors = granularity_estimate_factors(granularity)
     budget = runtime.input_budget
     overview_count = len(overview_groups(chunks, runtime.count_tokens, budget))
     overview = max(0, overview_count - len(saved.get("overview_complete", {})))
@@ -43,10 +46,10 @@ def phase_estimate(runtime: Any, chunks: list[dict[str, object]], remaining: lis
     source_views = [encoded(chunk_view(c)) for c in chunks]
     source = sum(measure(view) for view in source_views)
     pending = sum(measure(encoded(chunk_view(c))) for c in remaining)
-    expected_notes = source // 2
+    expected_notes = int(source * factors.note_ratio)
     # Keep the existing conservative call plan independent of pricing units.
     planning_source = sum(len(view.encode()) for view in source_views)
-    planning_notes = planning_source // 2
+    planning_notes = int(planning_source * factors.note_ratio)
     known_notes = [note for plan in saved.get("plans", {}).values() for note in plan.get("notes", [])]
     if known_notes:
         expected_notes = max(expected_notes, measure(encoded(known_notes)))
@@ -67,7 +70,7 @@ def phase_estimate(runtime: Any, chunks: list[dict[str, object]], remaining: lis
             "evidence_round_calls": MAX_EVIDENCE_ROUNDS * review,
             "evidence_input_token_bound": MAX_EVIDENCE_ROUNDS * review * budget,
             "evidence_output_token_bound": MAX_EVIDENCE_ROUNDS * review * 16384,
-            "output_tokens_assumed": pending // 2 + map_size * (overview + synthesis + note_maps) + 512 * (extract + review),
+            "output_tokens_assumed": int(pending * factors.note_ratio) + map_size * (overview + synthesis + note_maps) + 512 * (extract + review),
             "output_token_bound": 8192 * (overview + synthesis + note_maps) + 16384 * (extract + review),
             "reading_engine": "semantic", "phase_calls": {"overview": overview + synthesis, "interpretation": extract,
                                                             "joint_map": note_maps, "review": review}}
@@ -97,9 +100,11 @@ def independent_work(chunks: list[dict[str, object]], saved: dict[str, Any], rev
 
 
 def independent_estimate(reviewer: Any, count: Callable[[str], int], passages: int, targeted: int,
-                         extra: int, synthesis: int, typical: int) -> tuple[int, int, int, int]:
+                         extra: int, synthesis: int, typical: int,
+                         *, granularity: str = "balanced") -> tuple[int, int, int, int]:
     """Count shared framing once per group, but price the evidence for every selected primary."""
     from backend.domains.llm_wiki.audit_corrections import MAX_CORRECTION_BATCH_SIZE
+    factors = granularity_estimate_factors(granularity)
     framing = count(reviewer.instructions) + 4096
     material = 6 * typical
     capacity = max(1, (reviewer.input_budget - framing) // max(material, 1))
@@ -107,12 +112,13 @@ def independent_estimate(reviewer: Any, count: Callable[[str], int], passages: i
     grouped = max(0, passages - targeted)
     batches = math.ceil(grouped / size)
     # Fresh grouped audits may uncover findings that need a correction.
-    escalation = math.ceil(grouped * 0.28) if size > 1 else 0
+    escalation = math.ceil(grouped * factors.review_escalation_rate) if size > 1 else 0
     repairs = targeted + escalation
     corrections = math.ceil(repairs / min(MAX_CORRECTION_BATCH_SIZE, size))
     calls = batches + corrections + extra + synthesis
     inputs = calls * framing + (passages + extra + escalation) * material
     # The last synthesis also reads the assessments and their source quotations.
     inputs += synthesis * (material + 128 * passages)
-    outputs = (128 if size > 1 else 768) * grouped + 768 * (repairs + extra + synthesis)
+    base_outputs = (128 if size > 1 else 768) * grouped + 768 * (repairs + extra + synthesis)
+    outputs = int(round(base_outputs * factors.review_output_factor))
     return calls, inputs, outputs, 16384 * calls

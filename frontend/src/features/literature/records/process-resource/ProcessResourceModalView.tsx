@@ -20,8 +20,6 @@ interface ProcessResourceModalViewProps {
     readonly estimateError: string;
     readonly budgetLimit: number;
     readonly onBudgetLimit: (value: number) => void;
-    readonly batchSize: number;
-    readonly onBatchSize: (value: number) => void;
     readonly granularity: ReadingGranularity;
     readonly onGranularity: (value: ReadingGranularity) => void;
     readonly extendingBudget?: boolean;
@@ -45,7 +43,7 @@ interface ProcessResourceModalViewProps {
 
 
 export function ProcessResourceModalView({
-    estimate, estimateError, budgetLimit, onBudgetLimit, batchSize, onBatchSize,
+    estimate, estimateError, budgetLimit, onBudgetLimit,
     granularity, onGranularity,
     extendingBudget, extendBudgetError, onExtendBudget, canStart,
     canPublishSaved = false, onPublishSaved,
@@ -128,7 +126,6 @@ export function ProcessResourceModalView({
                     {state === 'confirm' || state === 'error' ? (
                         <ProcessResourcePreflight estimate={estimate} estimateError={estimateError}
                             budgetLimit={budgetLimit} onBudgetLimit={onBudgetLimit}
-                            batchSize={batchSize} onBatchSize={onBatchSize}
                             granularity={granularity} onGranularity={onGranularity}
                             extendingBudget={extendingBudget} extendBudgetError={extendBudgetError}
                             onExtendBudget={onExtendBudget} />
