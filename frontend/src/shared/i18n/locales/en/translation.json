@@ -6667,7 +6667,7 @@
     "counter_spent": "Spent: {{amount}}",
     "counter_held": "Reserved: {{amount}}",
     "advanced_options": "Advanced options & cost details",
-    "estimate_loading": "Estimating without AI calls…",
+    "estimate_loading": "Calculating estimate…",
     "estimate_failed": "Could not estimate processing. Close and reopen to retry.",
     "estimate_progress": "{{saved}} saved fragments; {{remaining}} remaining; about {{calls}} calls.",
     "publish_saved_hint": "All fragments and the joint review are complete. You can publish the reviewed notes now without additional AI calls.",

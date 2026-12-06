@@ -7230,7 +7230,7 @@
     "counter_spent": "Gastado: {{amount}}",
     "counter_held": "Reservado: {{amount}}",
     "advanced_options": "Opciones avanzadas y detalle del cálculo",
-    "estimate_loading": "Calculando sin llamadas de IA…",
+    "estimate_loading": "Calculando presupuesto…",
     "estimate_failed": "No se pudo calcular la estimación. Cierra y vuelve a abrir para reintentar.",
     "estimate_progress": "{{saved}} fragmentos guardados; {{remaining}} pendientes; unas {{calls}} llamadas.",
     "publish_saved_hint": "Todos los fragmentos y la revisión conjunta están completados. Puedes publicar ya las notas revisadas en el Conocimiento sin más llamadas de IA.",

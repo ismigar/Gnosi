@@ -7230,7 +7230,7 @@
     "counter_spent": "Dépensé : {{amount}}",
     "counter_held": "Réservé : {{amount}}",
     "advanced_options": "Options avancées et détail du calcul",
-    "estimate_loading": "Calcul sans appels IA…",
+    "estimate_loading": "Calcul du budget…",
     "estimate_failed": "Impossible de calculer l’estimation. Fermez puis rouvrez pour réessayer.",
     "estimate_progress": "{{saved}} fragments enregistrés ; {{remaining}} restants ; environ {{calls}} appels.",
     "publish_saved_hint": "Tous les fragments et la révision conjointe sont terminés. Vous pouvez publier les notes révisées maintenant sans appels d’IA supplémentaires.",

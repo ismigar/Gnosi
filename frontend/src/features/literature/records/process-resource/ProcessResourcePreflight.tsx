@@ -60,6 +60,11 @@ export function ProcessResourcePreflight({
     const translate = (key: string, defaultValue: string, values: Readonly<Record<string, string | number>> = {}): string =>
         t(`llm_wiki.${key}`, { defaultValue, ...values });
     const currency = estimate?.display_currency?.code ?? 'USD';
+    const currencySymbol = estimate?.display_currency?.symbol
+        || new Intl.NumberFormat(numberLocale, { style: 'currency', currency })
+            .formatToParts(0)
+            .find(part => part.type === 'currency')?.value
+        || currency;
     const rate = estimate?.display_currency?.usd_rate ?? 1;
     const money = (usd: number): string => new Intl.NumberFormat(numberLocale, {
         style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true,
@@ -75,7 +80,7 @@ export function ProcessResourcePreflight({
     const held = estimate?.budget?.reserved_usd ?? 0;
     const available = remainingBookBudget(estimate, budgetLimit);
     const ceiling = bookSpendingCeiling(estimate);
-    const limitLabel = translate('budget_limit', 'Spending limit ({{currency}})', { currency });
+    const limitLabel = translate('budget_limit', 'Spending limit ({{currency}})', { currency: currencySymbol });
     const insufficient = Boolean(
         estimate?.priced
         && estimate.cost_usd !== null
@@ -86,7 +91,7 @@ export function ProcessResourcePreflight({
     const [extendDisplayInput, setExtendDisplayInput] = useState<string>('');
     const extendDisplayValue = extendDisplayInput !== '' ? Number(extendDisplayInput) : suggestedAdditionalDisplay;
     const extendUsd = Number.isFinite(extendDisplayValue) && extendDisplayValue > 0 ? extendDisplayValue / rate : 0;
-    const extendLabel = translate('budget_extend_label', 'Additional budget ({{currency}})', { currency });
+    const extendLabel = translate('budget_extend_label', 'Additional budget ({{currency}})', { currency: currencySymbol });
     const activeGranularity = GRANULARITY_OPTIONS.find(option => option.value === granularity) ?? GRANULARITY_OPTIONS[1];
 
     const readerProfileName = estimate
@@ -152,7 +157,7 @@ export function ProcessResourcePreflight({
 
         <div className="space-y-2.5 rounded-lg border border-[var(--border-primary)] p-3">
             {!estimate ? (
-                <p>{estimateError || translate('estimate_loading', 'Estimating without AI calls…')}</p>
+                <p>{estimateError || translate('estimate_loading', 'Calculating estimate…')}</p>
             ) : (
                 <>
                     <div className="space-y-1">

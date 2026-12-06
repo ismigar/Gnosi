@@ -7230,7 +7230,7 @@
     "counter_spent": "Gastat: {{amount}}",
     "counter_held": "Reservat: {{amount}}",
     "advanced_options": "Opcions avançades i detall del càlcul",
-    "estimate_loading": "Calculant sense crides d’IA…",
+    "estimate_loading": "Calculant pressupost…",
     "estimate_failed": "No s’ha pogut calcular l’estimació. Tanca i torna a obrir per reintentar-ho.",
     "estimate_progress": "{{saved}} fragments desats; {{remaining}} pendents; unes {{calls}} crides.",
     "publish_saved_hint": "Tots els fragments i la revisió conjunta estan completats. Pots publicar ja les notes revisades al Coneixement sense més crides d’IA.",
