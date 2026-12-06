@@ -49,12 +49,14 @@ def _move_page_to_trash(page_id: str, file_path: Path) -> TrashMetadata:
     from backend.domains.genograms.storage import write_guard
 
     with write_guard(file_path, None):
-        return _legacy.TrashRepository(
+        sidecar = _legacy.TrashRepository(
             _legacy.get_p("VAULT"),
             retention_days=TRASH_RETENTION_DAYS,
             parse_frontmatter=_legacy.parse_frontmatter,
             write_json=_legacy.safe_write_json,
         ).move_page(page_id, file_path)
+    _remove_page_from_index_cache(page_id, file_path)
+    return sidecar
 
 
 def _restore_page_from_trash(page_id: str) -> TrashMetadata:
@@ -165,26 +167,42 @@ def _remove_page_from_index_cache(
     left the table flickering empty after deleting a record.
 
     """
+    from backend.domains.vault.pages.cache import invalidate_cached_preview
     from backend.services.context_vars import get_active_vault_path
 
     v_path = get_active_vault_path()
     if not v_path:
         return
     v_str = str(v_path)
+    canonical_target = _legacy._canonicalize_id(page_id) if hasattr(_legacy, "_canonicalize_id") else ""
+    removed_paths: set[str] = {str(old_path)} if old_path else set()
     with _legacy._page_index_lock:
         id_map = _legacy._page_id_to_path.get(v_str, {})
         entries = _legacy._page_index_entries.get(v_str, {})
         path_str = id_map.pop(page_id, None)
+        if not path_str and canonical_target:
+            for candidate_id in list(id_map):
+                if _legacy._canonicalize_id(candidate_id) == canonical_target:
+                    matched_path = id_map.pop(candidate_id, None)
+                    if matched_path and not path_str:
+                        path_str = matched_path
         if path_str:
             entries.pop(path_str, None)
+            removed_paths.add(path_str)
         if old_path:
             entries.pop(str(old_path), None)
+        for entry_path, entry in list(entries.items()):
+            entry_id = entry.get("id")
+            if entry_id == page_id or (
+                canonical_target
+                and entry_id is not None
+                and _legacy._canonicalize_id(entry_id) == canonical_target
+            ):
+                entries.pop(entry_path, None)
+                removed_paths.add(entry_path)
     _legacy.path_resolver.remove_file(
         v_path, page_id, old_path or (_legacy.Path(path_str) if path_str else None)
     )
-    removed_paths = {str(old_path)} if old_path else set()
-    if path_str:
-        removed_paths.add(path_str)
     with _legacy._iter_docs_lock:
         _dc_entry = _legacy._iter_docs_cache.get(v_str)
         docs = _dc_entry.get("docs") if _dc_entry else None
@@ -194,6 +212,7 @@ def _remove_page_from_index_cache(
         _it_entry = _legacy._id_title_cache.get(v_str)
         if _it_entry:
             _it_entry.get("index", {}).pop(page_id, None)
+    invalidate_cached_preview(page_id)
     _legacy._pages_cache_invalidate_all()
 
 
