@@ -55,7 +55,7 @@ def terms(text: str) -> set[str]:
 
 
 def relevant(values: list[dict[str, object]], query: str, count: Callable[[str], int], limit: int,
-             *, text_key: str = "text") -> list[dict[str, object]]:
+             *, text_key: str = "text", min_score: float = 0.0) -> list[dict[str, object]]:
     """Inverse document frequency reduces dominance of repeated generic words."""
     wordsets = [terms(str(row.get(text_key, ""))) for row in values]
     frequencies = Counter(word for words in wordsets for word in words)
@@ -65,9 +65,17 @@ def relevant(values: list[dict[str, object]], query: str, count: Callable[[str],
     ranked = sorted(range(len(values)), key=lambda i: (-scores[i], i))
     result: list[dict[str, object]] = []
     for index in ranked:
-        if scores[index] and count(encoded([*result, values[index]])) <= limit:
+        if scores[index] > min_score and count(encoded([*result, values[index]])) <= limit:
             result.append(values[index])
     return result
+
+
+def _compact_note_preview(body: object, limit: int = 320) -> str:
+    text = str(body or "").strip()
+    if len(text) <= limit:
+        return text
+    cut = text[:limit].rsplit(" ", 1)[0].rstrip(" ,;:")
+    return (cut or text[:limit]) + "…"
 
 
 def reading_context(chunks: list[dict[str, object]], selected: list[dict[str, object]],
@@ -80,14 +88,15 @@ def reading_context(chunks: list[dict[str, object]], selected: list[dict[str, ob
     excluded.update(s["id"] for s in neighbours)
     originals = [{**s, "origin_label": c.get("origin_label")} for c in chunks for s in records(c.get("segments"))
                  if s["id"] not in excluded]
-    retrieved = relevant(originals, query, count, auxiliary_limit(budget, 10, 8000))
+    min_original_score = 2.0 if len(originals) >= 8 else 0.0
+    retrieved = relevant(originals, query, count, auxiliary_limit(budget, 12, 4000), min_score=min_original_score)
     prior = [dict(n, text=str(n.get("title", "")) + " " + str(n.get("body_md", "")))
              for plan in plans.values() for n in records(plan.get("notes"))]
-    notes = relevant(prior, query, count, auxiliary_limit(budget, 12, 6000))
+    notes = relevant(prior, query, count, auxiliary_limit(budget, 14, 3500))
     return {"evidence": [*primary, *neighbours, *retrieved],
             "neighbours": [source_view(s) for s in neighbours],
             "retrieved_originals": [source_view(s) for s in retrieved],
-            "related_notes": [{"title": n.get("title"), "body_md": n.get("body_md")} for n in notes]}
+            "related_notes": [{"title": n.get("title"), "body_md": _compact_note_preview(n.get("body_md"))} for n in notes]}
 
 
 def state_progress(state: dict[str, Any]) -> tuple[int, ...]:

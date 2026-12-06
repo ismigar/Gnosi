@@ -46,9 +46,9 @@ _GRANULARITY_INSTRUCTIONS: dict[ReadingGranularity, str] = {
     "essential": (
         "Granularity: essential (HIGH CONSOLIDATION). Extract ONLY the core theses, overarching frameworks, and key "
         "conclusions of each section — target at most 0 to 1 note per section/chunk (~5-15% of body passages). "
-        "Most passages (85-95%) MUST return notes: [] with a concise omission reason (for example, 'Supporting "
-        "elaboration, example, or list item omitted under essential granularity' or 'Consolidated into the section "
-        "thesis note'). NEVER create separate notes for individual list items, myths, anecdotes, case studies, "
+        "Most passages (85-95%) MUST return notes: [] with a 2-4 word omission tag (for example, 'Supporting example', "
+        "'Consolidated: section thesis', or 'Transition'). NEVER write full sentences in reason for omitted passages. "
+        "NEVER create separate notes for individual list items, myths, anecdotes, case studies, "
         "metaphors, exercises, rhetorical questions, or restatements. Keep each note to 1-2 focused exact quotes."
     ),
     "balanced": (
@@ -58,8 +58,9 @@ _GRANULARITY_INSTRUCTIONS: dict[ReadingGranularity, str] = {
         "related items (such as a list of myths, steps, symptoms, or rules), or present anecdotes, case studies, "
         "or metaphors illustrating a principle, synthesize them into ONE comprehensive note anchored on the primary "
         "passage introducing the concept (citing 1-3 focused exact quotes, including sibling passages when helpful) "
-        "and return notes: [] on all absorbed supporting, list, transitional, or illustrative passages with a "
-        "concise omission reason naming the concept that covers them."
+        "and return notes: [] on all absorbed supporting, list, transitional, or illustrative passages with a 2-4 word "
+        "omission tag naming the covering concept (e.g. 'Consolidated: <concept>' or 'Supporting example'); never write "
+        "full sentences in reason."
     ),
     "exhaustive": (
         "Granularity: exhaustive (MAXIMUM DETAIL). Extract every distinct substantive claim, nuance, qualification, "
