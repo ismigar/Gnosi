@@ -82,7 +82,7 @@ export function ProcessResourceModalView({
         >
             <div
                 ref={modalRef}
-                className="bg-[var(--bg-primary)] rounded-xl shadow-2xl w-full max-w-md max-h-[85vh] overflow-hidden flex flex-col border border-[var(--border-primary)]"
+                className="bg-[var(--bg-primary)] rounded-xl shadow-2xl w-full max-w-lg max-h-[85vh] overflow-hidden flex flex-col border border-[var(--border-primary)]"
                 onMouseDown={(event) => {
                     event.stopPropagation();
                 }}

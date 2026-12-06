@@ -62,8 +62,10 @@ export function ProcessResourcePreflight({
     const currency = estimate?.display_currency?.code ?? 'USD';
     const rate = estimate?.display_currency?.usd_rate ?? 1;
     const money = (usd: number): string => new Intl.NumberFormat(numberLocale, {
-        style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 4,
+        style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true,
     }).format(usd * rate);
+    const moneyTone = (usd: number, fallback = 'text-[var(--text-primary)]'): string =>
+        usd < 0 ? 'text-red-600 dark:text-red-400' : fallback;
     const number = (value: number): string => new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 0 }).format(value);
     const compactNumber = (value: number): string => new Intl.NumberFormat(numberLocale, {
         notation: 'compact', maximumFractionDigits: 1,
@@ -170,7 +172,7 @@ export function ProcessResourcePreflight({
                         {estimate.priced && estimate.cost_usd !== null ? (
                             <div className="flex items-baseline justify-between gap-2">
                                 <span>{translate('estimate_budget_label', 'Estimate')}</span>
-                                <span className="font-semibold text-[var(--text-primary)] tabular-nums">{money(estimate.cost_usd)}</span>
+                                <span className={`font-semibold tabular-nums ${moneyTone(estimate.cost_usd)}`}>{money(estimate.cost_usd)}</span>
                             </div>
                         ) : (
                             <p className="text-red-500">{translate('estimate_unpriced', 'The selected model has no verified tariff. Processing is blocked until its price is configured.')}</p>
@@ -178,30 +180,25 @@ export function ProcessResourcePreflight({
 
                         <div className="flex items-baseline justify-between gap-2">
                             <span>{translate('available_balance_label', 'Available balance')}</span>
-                            <span className={`font-semibold tabular-nums ${insufficient ? 'text-orange-600 dark:text-orange-400' : 'text-[var(--text-primary)]'}`}>
+                            <span className={`font-semibold tabular-nums ${moneyTone(available, insufficient ? 'text-orange-600 dark:text-orange-400' : 'text-[var(--text-primary)]')}`}>
                                 {money(available)}
                             </span>
                         </div>
+
+                        <label className="flex items-center justify-between gap-3 pt-0.5">
+                            <span>{limitLabel}</span>
+                            <input
+                                aria-label={limitLabel}
+                                type="number"
+                                min="0"
+                                max={ceiling * rate}
+                                step="any"
+                                value={Number.isFinite(budgetLimit) ? Number((budgetLimit * rate).toFixed(6)) : ''}
+                                onChange={event => { onBudgetLimit(event.target.valueAsNumber / rate); }}
+                                className="w-28 rounded border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2 py-1 text-right text-[var(--text-primary)] tabular-nums"
+                            />
+                        </label>
                     </div>
-                </>
-            )}
-
-            <label className="flex items-center justify-between gap-3 pt-0.5">
-                <span>{limitLabel}</span>
-                <input
-                    aria-label={limitLabel}
-                    type="number"
-                    min="0"
-                    max={ceiling * rate}
-                    step="any"
-                    disabled={!estimate}
-                    value={Number.isFinite(budgetLimit) ? Number((budgetLimit * rate).toFixed(6)) : ''}
-                    onChange={event => { onBudgetLimit(event.target.valueAsNumber / rate); }}
-                    className="w-28 rounded border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2 py-1 text-right text-[var(--text-primary)] tabular-nums disabled:opacity-50"
-                />
-            </label>
-
-            {estimate && <>
 
                 {insufficient && (
                     <div
@@ -231,22 +228,22 @@ export function ProcessResourcePreflight({
                 )}
 
                 <div className="border-t border-[var(--border-primary)] pt-2.5 space-y-1.5">
-                    <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.9fr)] gap-2 text-center">
                         <div className="rounded bg-[var(--bg-secondary)]/60 px-2 py-1.5">
-                            <div className="text-[10px] text-[var(--text-secondary)]">
+                            <div className="text-[10px] text-[var(--text-secondary)] whitespace-nowrap">
                                 {translate('counter_fragments', 'Fragments')}
                             </div>
-                            <div className="font-semibold text-[var(--text-primary)] tabular-nums">
+                            <div className="font-semibold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
                                 {estimate.saved_chunks > 0
                                     ? `${number(estimate.saved_chunks)}/${number(estimate.chunks_total)}`
                                     : number(estimate.remaining_chunks)}
                             </div>
                         </div>
                         <div className="rounded bg-[var(--bg-secondary)]/60 px-2 py-1.5">
-                            <div className="text-[10px] text-[var(--text-secondary)]">
+                            <div className="text-[10px] text-[var(--text-secondary)] whitespace-nowrap">
                                 {translate('counter_calls', 'Calls')}
                             </div>
-                            <div className="font-semibold text-[var(--text-primary)] tabular-nums">
+                            <div className="font-semibold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
                                 {number(estimate.planned_calls)}
                             </div>
                         </div>
@@ -254,18 +251,18 @@ export function ProcessResourcePreflight({
                             className="rounded bg-[var(--bg-secondary)]/60 px-2 py-1.5"
                             title={`${number(estimate.input_token_bound)} / ${number(estimate.output_tokens_assumed)}`}
                         >
-                            <div className="text-[10px] text-[var(--text-secondary)]">
+                            <div className="text-[10px] text-[var(--text-secondary)] whitespace-nowrap">
                                 {translate('counter_tokens', 'Tokens (in / out)')}
                             </div>
-                            <div className="font-semibold text-[var(--text-primary)] tabular-nums">
+                            <div className="font-semibold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
                                 {compactNumber(estimate.input_token_bound)} / {compactNumber(estimate.output_tokens_assumed)}
                             </div>
                         </div>
                     </div>
                     {estimate.budget && (spent > 0 || held > 0) && (
                         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)] tabular-nums">
-                            <span>{translate('counter_spent', 'Spent: {{amount}}', { amount: money(spent) })}</span>
-                            {held > 0 && <span>{translate('counter_held', 'Reserved: {{amount}}', { amount: money(held) })}</span>}
+                            <span className={moneyTone(spent, '')}>{translate('counter_spent', 'Spent: {{amount}}', { amount: money(spent) })}</span>
+                            {held > 0 && <span className={moneyTone(held, '')}>{translate('counter_held', 'Reserved: {{amount}}', { amount: money(held) })}</span>}
                         </div>
                     )}
                 </div>
@@ -301,7 +298,8 @@ export function ProcessResourcePreflight({
                         {extendBudgetError && <p role="alert" className="text-red-500">{extendBudgetError}</p>}
                     </div>
                 )}
-            </>}
+                </>
+            )}
         </div>
     </div>;
 }
