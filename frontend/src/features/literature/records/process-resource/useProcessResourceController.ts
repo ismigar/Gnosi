@@ -5,7 +5,7 @@ import { defineStorageKey, readStorage, removeStorage, stringStorageCodec, write
 import { useTranslation } from 'react-i18next';
 import type { ProcessResourceModalProps } from './processResourceModel';
 import { discoverResourceProcessingTask, dismissResourceProcessingTask, getResourceProcessingTasks, processingTaskId, setResourceProcessingBackground, startResourceProcessingTask, subscribeResourceProcessingTasks, useResourceProcessingTasks } from './resourceProcessingTasks';
-import { BOOK_LIMIT_USD, POLL_INTERVAL_MS, bookSpendingCeiling, remainingBookBudget } from './processResourceModel';
+import { DEFAULT_SPENDING_LIMIT_USD, POLL_INTERVAL_MS, remainingBookBudget } from './processResourceModel';
 
 export function useProcessResourceController({ force = false, isOpen, noteId, onClose, onContinueInBackground, onJobUpdate, onProcessed, sourceTableId, title, keepBackground = false }: ProcessResourceModalProps & { readonly keepBackground?: boolean }) {
     const { t } = useTranslation();
@@ -15,7 +15,7 @@ export function useProcessResourceController({ force = false, isOpen, noteId, on
     const processingForce = force || reprocess;
     const tasks = useResourceProcessingTasks();
     const task = tasks.find(item => item.id === id);
-    const [budgetLimit, setBudgetState] = useState<number>(BOOK_LIMIT_USD);
+    const [budgetLimit, setBudgetState] = useState<number>(DEFAULT_SPENDING_LIMIT_USD);
     const budgetEditedFor = useRef<string | null>(null);
     const setBudgetLimit = (value: number): void => { budgetEditedFor.current = id; setBudgetState(value); };
     const [batchSize, setBatchSize] = useState(4);
@@ -62,14 +62,14 @@ export function useProcessResourceController({ force = false, isOpen, noteId, on
             force: reprocess || (force && !hasTask), batch_size: batchSize, granularity }, request.signal).then(result => {
             if (!request.signal.aborted) {
                 setPreflight({ key: estimateKey, result, error: '' });
-                if (budgetEditedFor.current !== id) setBudgetState(Math.min(result.budget?.limit_usd ?? BOOK_LIMIT_USD, bookSpendingCeiling(result)));
+                if (budgetEditedFor.current !== id) setBudgetState(result.budget?.limit_usd ?? DEFAULT_SPENDING_LIMIT_USD);
             }
         }).catch(() => {
             if (!request.signal.aborted) setPreflight({ key: estimateKey, result: null, error: t('llm_wiki.estimate_failed') });
         });
         return () => { request.abort(); };
     }, [needsEstimate, noteId, sourceTableId, id, force, reprocess, batchSize, granularity, hasTask, estimateKey, t]);
-    const canStart = !checkingStatus && taskState !== 'running' && Boolean(estimate?.priced) && !(estimate?.incompatible_saved_chunks ?? 0) && Number.isFinite(budgetLimit) && remainingBookBudget(estimate, budgetLimit) > 0 && budgetLimit <= bookSpendingCeiling(estimate);
+    const canStart = !checkingStatus && taskState !== 'running' && Boolean(estimate?.priced) && !(estimate?.incompatible_saved_chunks ?? 0) && Number.isFinite(budgetLimit) && budgetLimit > 0 && remainingBookBudget(estimate, budgetLimit) > 0;
     const canPublishSaved = !checkingStatus && taskState !== 'running' && !reprocess && !(estimate?.incompatible_saved_chunks ?? 0) && Boolean(estimate?.can_publish_saved_review);
     const reportJob = useEffectEvent((job: NonNullable<typeof task>['job']) => { if (job) onJobUpdate?.(job); });
     const reportDone = useEffectEvent(() => { onProcessed?.(); });

@@ -7224,7 +7224,6 @@
     "estimate_budget_label": "Budget estimé",
     "available_balance_label": "Solde disponible",
     "budget_below_estimate": "Le solde disponible ou la limite de dépense est inférieur au budget estimé. Le processus se mettra en pause en enregistrant l’avancement s’il est atteint.",
-    "budget_above_ceiling": "La limite maximale de dépense par livre est de {{max}}.",
     "counter_fragments": "Fragments",
     "counter_calls": "Appels",
     "counter_tokens": "Jetons (ent. / sort.)",

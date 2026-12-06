@@ -13,7 +13,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Protocol, cast
 
-from backend.services.reading_budget import BOOK_LIMIT_USD
 from backend.domains.vault.registry.records import is_record
 from backend.utils.open_values import get_value, iterable_values
 from backend.utils.metadata_io import MetadataUnavailable, read_metadata_text
@@ -92,7 +91,7 @@ def start_source_process(
     source_table_id: str = "",
     force: bool = False,
     language: str = "",
-    max_cost_usd: float = BOOK_LIMIT_USD,
+    max_cost_usd: float = 5.0,
     batch_size: int = 4,
     granularity: str = "balanced",
     estimate_id: str = "",

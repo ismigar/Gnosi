@@ -313,25 +313,25 @@ def test_every_agent_and_restart_share_the_total_for_one_book_but_other_books_ar
             return True
     with ThreadPoolExecutor(max_workers=2) as pool:
         assert sum(pool.map(reserve, [(first, "review"), (again, "retry")])) == 1
-    for identifier in (first, again, old):
+    for identifier, expected_remaining in ((first, 1.10), (again, 1.10), (old, 21.10)):
         current = budget.status(identifier)
         assert current["spent_usd"] == 1.70 and current["reserved_usd"] == 2.20
-        assert current["remaining_usd"] == 1.10
+        assert current["remaining_usd"] == expected_remaining
     assert not reserve((again, "synthesis"))
     separate = budget.configure(5, book=budget.BookAccount("vault/table/other-book", ()))
     assert reserve((separate, "other-synthesis"))
-    with pytest.raises(budget.ReadingBudgetError, match="exceeds_book_limit"):
-        budget.configure(5.01, book=book)
+    raised = budget.configure(12.5, book=book)
+    assert budget.status(raised)["limit_usd"] == 12.5
 
 
-def test_legacy_book_over_cap_stays_paused_without_rewriting_old_charges_or_creating_a_new_limit():
+def test_legacy_book_preserves_stored_limit_and_rejects_limit_below_committed_cost():
     first, second = budget.configure(10), budget.configure(25)
     with ledger.connect() as db:
         db.executemany("INSERT INTO reading_reservations VALUES (?,?,?,?)", [
             ("old-charge", first, "3.00", "2.50"), ("old-hold", second, "3.50", None)])
     book = budget.BookAccount("a/resource", (first, second))
     quote = budget.status(second, book)
-    assert (quote["limit_usd"], quote["spent_usd"], quote["reserved_usd"], quote["remaining_usd"]) == (5, 2.5, 3.5, 0)
+    assert (quote["limit_usd"], quote["spent_usd"], quote["reserved_usd"], quote["remaining_usd"]) == (25, 2.5, 3.5, 19.0)
     for resume in (second, ""):
         with pytest.raises(budget.ReadingBudgetError, match="below_committed"):
             budget.configure(5, resume, book=book)
@@ -348,7 +348,7 @@ def test_book_status_recovers_history_when_latest_job_lost_its_budget_link(monke
         db.execute("INSERT INTO reading_reservations VALUES (?,?,?,?)", ("historic", old, "5.50", None))
     monkeypatch.setattr(jobs, "resource_budget_ids", lambda table, book: (old,) if book == "old-book" else ())
     status = budget.book_status("", tmp_path, "table", "old-book")
-    assert status == {"id": old, "limit_usd": 5.0, "spent_usd": 0.0, "reserved_usd": 5.5, "remaining_usd": 0.0}
+    assert status == {"id": old, "limit_usd": 25.0, "spent_usd": 0.0, "reserved_usd": 5.5, "remaining_usd": 19.5}
     assert budget.book_status("", tmp_path, "table", "new-book") is None
 
 
@@ -366,8 +366,8 @@ def test_operator_grant_limits_old_and_new_book_budgets_across_retries_and_settl
     with pytest.raises(budget.ReadingBudgetError, match="exceeds_book_limit"):
         budget.configure(21.51, latest, book=book)
     other_book = budget.BookAccount("vault/table/other", ())
-    with pytest.raises(budget.ReadingBudgetError, match="exceeds_book_limit"):
-        budget.configure(21.5, book=other_book)
+    other_budget = budget.configure(21.5, book=other_book)
+    assert budget.status(other_budget)["limit_usd"] == 21.5
     with pytest.raises(budget.ReadingBudgetError, match="mismatch"):
         authorize(other_book, latest, **grant)
     restarted = budget.configure(21.5, book=book)

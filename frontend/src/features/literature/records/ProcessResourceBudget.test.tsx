@@ -203,15 +203,22 @@ describe('Book budget currency', () => {
         else expect(startResourceProcessing).not.toHaveBeenCalled();
     });
 
-    it('keeps an older overspent book pending through the normal confirmation dialog', async () => {
+    it('allows setting a spending limit above 5 USD and keeps Process enabled', async () => {
         const defaults = await vi.mocked(estimateResourceProcessing)({});
-        vi.mocked(estimateResourceProcessing).mockResolvedValue({ ...defaults, saved_chunks: 8,
-            budget: { id: 'older-book', limit_usd: 25, spent_usd: 3.5, reserved_usd: 2, remaining_usd: 19.5 } });
+        vi.mocked(estimateResourceProcessing).mockResolvedValue({ ...defaults, cost_usd: 9.45 });
         const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
         const limit = dialog.querySelector<HTMLInputElement>('input[inputmode="decimal"]');
         expect(limit?.value).toBe('5.00');
-        expect(buttonWithText(dialog, 'Process').disabled).toBe(true);
-        expect(startResourceProcessing).not.toHaveBeenCalled();
+        act(() => {
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(limit, '10');
+            limit?.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        act(() => { limit?.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
+        expect(limit?.value).toBe('10.00');
+        expect(buttonWithText(dialog, 'Process').disabled).toBe(false);
+        act(() => { buttonWithText(dialog, 'Process').click(); });
+        await flushProcessing();
+        expect(startResourceProcessing).toHaveBeenCalledWith(expect.objectContaining({ max_cost_usd: 10 }));
     });
 
     it('shows Flex tier on the model route while keeping the default batch size and limit', async () => {

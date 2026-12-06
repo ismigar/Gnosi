@@ -23,7 +23,6 @@ from functools import partial, wraps
 from pathlib import Path
 from typing import Dict, List, Optional, ParamSpec, TypeVar
 
-from backend.services.reading_budget import BOOK_LIMIT_USD
 from backend.config.logger_config import get_logger
 from backend.domains.llm_wiki import dimensions as llm_wiki_dimensions
 from backend.domains.llm_wiki import ingestion as llm_wiki_ingestion
@@ -543,7 +542,7 @@ def start_ingest(
     source_table: Optional[dict[str, object]] = None,
     source_config: Optional[dict[str, object]] = None,
     force: bool = False,
-    max_cost_usd: float = BOOK_LIMIT_USD,
+    max_cost_usd: float = 5.0,
     batch_size: int = 4,
     granularity: str = "balanced",
     expected_reading_identity: str = "",

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { profileDisplayName } from '../../../../shared/ai/assistantProfiles';
 import type { ReadingGranularity, ResourceProcessingEstimate } from '../../../../shared/api/resource-processing';
 import { useLocaleSettings } from '../../../../shared/i18n/useLocaleSettings';
-import { bookSpendingCeiling, remainingBookBudget } from './processResourceModel';
+import { remainingBookBudget } from './processResourceModel';
 
 interface Props {
     readonly estimate: ResourceProcessingEstimate | null;
@@ -97,7 +97,6 @@ export function ProcessResourcePreflight({
     const spent = estimate?.budget?.spent_usd ?? 0;
     const held = estimate?.budget?.reserved_usd ?? 0;
     const available = remainingBookBudget(estimate, budgetLimit);
-    const ceiling = bookSpendingCeiling(estimate);
     const limitLabel = translate('budget_limit', 'Spending limit ({{currency}})', { currency: currencySymbol });
     const insufficient = Boolean(
         estimate?.priced
@@ -110,7 +109,6 @@ export function ProcessResourcePreflight({
     const [limitDraft, setLimitDraft] = useState<string | null>(null);
     const formattedLimit = Number.isFinite(budgetLimit) ? plainAmount(budgetLimit) : '';
     const limitValue = limitDraft ?? formattedLimit;
-    const exceedsCeiling = Number.isFinite(budgetLimit) && budgetLimit > ceiling;
     const extendDisplayValue = extendDisplayInput !== '' ? Number(extendDisplayInput) : suggestedAdditionalDisplay;
     const extendUsd = Number.isFinite(extendDisplayValue) && extendDisplayValue > 0 ? extendDisplayValue / rate : 0;
     const extendLabel = translate('budget_extend_label', 'Additional budget ({{currency}})', { currency: currencySymbol });
@@ -228,20 +226,13 @@ export function ProcessResourcePreflight({
                                     }
                                     const parsed = parseAmount(raw);
                                     if (Number.isFinite(parsed)) {
-                                        const usd = parsed / rate;
-                                        const ceilingDisplay = Number((ceiling * rate).toFixed(2));
-                                        onBudgetLimit(usd > ceiling && parsed <= ceilingDisplay ? ceiling : usd);
+                                        onBudgetLimit(parsed / rate);
                                     }
                                 }}
                                 onBlur={() => { setLimitDraft(null); }}
                                 className={`w-28 rounded border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2 py-1 text-right tabular-nums ${moneyTone(budgetLimit)}`}
                             />
                         </label>
-                        {exceedsCeiling && (
-                            <p role="alert" className="text-red-600 dark:text-red-400">
-                                {translate('budget_above_ceiling', 'Maximum spending limit per book is {{max}}.', { max: money(ceiling) })}
-                            </p>
-                        )}
                     </div>
 
                 {insufficient && (
