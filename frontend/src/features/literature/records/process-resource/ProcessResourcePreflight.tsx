@@ -60,15 +60,33 @@ export function ProcessResourcePreflight({
     const translate = (key: string, defaultValue: string, values: Readonly<Record<string, string | number>> = {}): string =>
         t(`llm_wiki.${key}`, { defaultValue, ...values });
     const currency = estimate?.display_currency?.code ?? 'USD';
+    const currencyParts = new Intl.NumberFormat(numberLocale, { style: 'currency', currency }).formatToParts(1234.5);
     const currencySymbol = estimate?.display_currency?.symbol
-        || new Intl.NumberFormat(numberLocale, { style: 'currency', currency })
-            .formatToParts(0)
-            .find(part => part.type === 'currency')?.value
+        || currencyParts.find(part => part.type === 'currency')?.value
         || currency;
+    const decimalSep = currencyParts.find(part => part.type === 'decimal')?.value ?? '.';
+    const groupSep = currencyParts.find(part => part.type === 'group')?.value ?? (decimalSep === ',' ? '.' : ',');
     const rate = estimate?.display_currency?.usd_rate ?? 1;
     const money = (usd: number): string => new Intl.NumberFormat(numberLocale, {
         style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true,
     }).format(usd * rate);
+    const plainAmount = (usd: number): string => new Intl.NumberFormat(numberLocale, {
+        minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true,
+    }).format(usd * rate);
+    const parseAmount = (raw: string): number => {
+        const cleaned = raw.replace(/\s+/g, '').replace(currencySymbol, '');
+        if (!cleaned) return Number.NaN;
+        if (cleaned.includes(decimalSep)) {
+            const withoutGroups = groupSep ? cleaned.split(groupSep).join('') : cleaned;
+            return Number(withoutGroups.replace(decimalSep, '.'));
+        }
+        const dotParts = cleaned.split('.');
+        if (dotParts.length === 2 && (dotParts[1]?.length ?? 0) <= 2) {
+            return Number(cleaned);
+        }
+        const withoutGroups = groupSep ? cleaned.split(groupSep).join('') : cleaned;
+        return Number(withoutGroups.replace(',', '.'));
+    };
     const moneyTone = (usd: number, fallback = 'text-[var(--text-primary)]'): string =>
         usd < 0 ? 'text-red-600 dark:text-red-400' : fallback;
     const number = (value: number): string => new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 0 }).format(value);
@@ -90,8 +108,9 @@ export function ProcessResourcePreflight({
     const suggestedAdditionalDisplay = Math.max(5, Math.ceil(Math.max(0, (estimate?.cost_usd ?? 5) - available) * rate));
     const [extendDisplayInput, setExtendDisplayInput] = useState<string>('');
     const [limitDraft, setLimitDraft] = useState<string | null>(null);
-    const formattedLimit = Number.isFinite(budgetLimit) ? String(Number((budgetLimit * rate).toFixed(2))) : '';
+    const formattedLimit = Number.isFinite(budgetLimit) ? plainAmount(budgetLimit) : '';
     const limitValue = limitDraft ?? formattedLimit;
+    const exceedsCeiling = Number.isFinite(budgetLimit) && budgetLimit > ceiling;
     const extendDisplayValue = extendDisplayInput !== '' ? Number(extendDisplayInput) : suggestedAdditionalDisplay;
     const extendUsd = Number.isFinite(extendDisplayValue) && extendDisplayValue > 0 ? extendDisplayValue / rate : 0;
     const extendLabel = translate('budget_extend_label', 'Additional budget ({{currency}})', { currency: currencySymbol });
@@ -197,10 +216,8 @@ export function ProcessResourcePreflight({
                             <span>{limitLabel}</span>
                             <input
                                 aria-label={limitLabel}
-                                type="number"
-                                min="0"
-                                max={Number((ceiling * rate).toFixed(2))}
-                                step="0.01"
+                                type="text"
+                                inputMode="decimal"
                                 value={limitValue}
                                 onChange={event => {
                                     const raw = event.target.value;
@@ -209,9 +226,7 @@ export function ProcessResourcePreflight({
                                         onBudgetLimit(Number.NaN);
                                         return;
                                     }
-                                    const parsed = Number.isFinite(event.target.valueAsNumber)
-                                        ? event.target.valueAsNumber
-                                        : Number(raw.replace(',', '.'));
+                                    const parsed = parseAmount(raw);
                                     if (Number.isFinite(parsed)) {
                                         const usd = parsed / rate;
                                         const ceilingDisplay = Number((ceiling * rate).toFixed(2));
@@ -219,9 +234,14 @@ export function ProcessResourcePreflight({
                                     }
                                 }}
                                 onBlur={() => { setLimitDraft(null); }}
-                                className="w-28 rounded border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2 py-1 text-right text-[var(--text-primary)] tabular-nums"
+                                className={`w-28 rounded border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2 py-1 text-right tabular-nums ${moneyTone(budgetLimit)}`}
                             />
                         </label>
+                        {exceedsCeiling && (
+                            <p role="alert" className="text-red-600 dark:text-red-400">
+                                {translate('budget_above_ceiling', 'Maximum spending limit per book is {{max}}.', { max: money(ceiling) })}
+                            </p>
+                        )}
                     </div>
 
                 {insufficient && (

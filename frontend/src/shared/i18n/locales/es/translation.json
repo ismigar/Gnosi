@@ -7224,6 +7224,7 @@
     "estimate_budget_label": "Presupuesto",
     "available_balance_label": "Saldo disponible",
     "budget_below_estimate": "El saldo disponible o el límite de gasto es inferior al presupuesto. Si empiezas, el proceso se pausará y guardará el progreso cuando se agote.",
+    "budget_above_ceiling": "El límite máximo de gasto por libro es de {{max}}.",
     "counter_fragments": "Fragmentos",
     "counter_calls": "Llamadas",
     "counter_tokens": "Tokens (ent. / sal.)",

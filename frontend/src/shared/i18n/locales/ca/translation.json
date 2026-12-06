@@ -7224,6 +7224,7 @@
     "estimate_budget_label": "Pressupost",
     "available_balance_label": "Saldo disponible",
     "budget_below_estimate": "El saldo disponible o el límit de despesa és inferior al pressupost. Si comences, el procés es pausarà i desarà el progrés quan s’esgoti.",
+    "budget_above_ceiling": "El límit màxim de despesa per llibre és de {{max}}.",
     "counter_fragments": "Fragments",
     "counter_calls": "Crides",
     "counter_tokens": "Tokens (ent. / sort.)",

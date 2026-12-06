@@ -142,7 +142,7 @@ describe('Book budget currency', () => {
         vi.mocked(estimateResourceProcessing).mockResolvedValue({ ...defaults, chunks_total: 191, saved_chunks: 166, remaining_chunks: 25,
             budget: { id: 'book-budget', limit_usd: 0.75, spent_usd: 0.20, reserved_usd: 0.10, remaining_usd: 0.45 } });
         const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
-        expect(dialog.querySelector<HTMLInputElement>('input[type="number"]')?.value).toBe('0.75');
+        expect(dialog.querySelector<HTMLInputElement>('input[inputmode="decimal"]')?.value).toBe('0.75');
         expect(dialog.textContent).toContain('166/191');
         expect(dialog.textContent).toContain('Spent: $0.20');
         act(() => { buttonWithText(dialog, 'Process').click(); });
@@ -192,9 +192,8 @@ describe('Book budget currency', () => {
             budget: { id: 'approved-book', limit_usd: 21.5, authorized_limit_usd: 21.5, spent_usd: 8,
                 reserved_usd: 3, remaining_usd: remaining, additional_remaining_usd: remaining } });
         const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="approved-book" onClose={vi.fn()} />);
-        const input = dialog.querySelector<HTMLInputElement>('input[type="number"]');
-        expect(input?.value).toBe('21.5');
-        expect(input?.max).toBe('21.5');
+        const input = dialog.querySelector<HTMLInputElement>('input[inputmode="decimal"]');
+        expect(input?.value).toBe('21.50');
         expect(dialog.textContent).toContain(`$${String(remaining)}.00`);
         const process = buttonWithText(dialog, 'Process');
         expect(process.disabled).toBe(remaining === 0);
@@ -209,9 +208,8 @@ describe('Book budget currency', () => {
         vi.mocked(estimateResourceProcessing).mockResolvedValue({ ...defaults, saved_chunks: 8,
             budget: { id: 'older-book', limit_usd: 25, spent_usd: 3.5, reserved_usd: 2, remaining_usd: 19.5 } });
         const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
-        const limit = dialog.querySelector<HTMLInputElement>('input[type="number"]');
-        expect(limit?.value).toBe('5');
-        expect(limit?.max).toBe('5');
+        const limit = dialog.querySelector<HTMLInputElement>('input[inputmode="decimal"]');
+        expect(limit?.value).toBe('5.00');
         expect(buttonWithText(dialog, 'Process').disabled).toBe(true);
         expect(startResourceProcessing).not.toHaveBeenCalled();
     });
@@ -222,7 +220,7 @@ describe('Book budget currency', () => {
             provider: 'openai', model: 'gpt-6.1-sol', processing_tier: 'flex' });
         const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
         expect(dialog.textContent).toContain('gpt-6.1-sol · openai · Flex');
-        expect(dialog.querySelector<HTMLInputElement>('input[type="number"]')?.value).toBe('5');
+        expect(dialog.querySelector<HTMLInputElement>('input[inputmode="decimal"]')?.value).toBe('5.00');
         expect(dialog.querySelector('select')).toBeNull();
         act(() => { buttonWithText(dialog, 'Process').click(); });
         await flushProcessing();
@@ -237,7 +235,7 @@ describe('Book budget currency', () => {
             cost_in_per_million_usd: .95, cost_out_per_million_usd: 4,
             cost_usd: 5.764, cost_with_repairs_usd: 24.512 });
         const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
-        const input = dialog.querySelector<HTMLInputElement>('input[type="number"]');
+        const input = dialog.querySelector<HTMLInputElement>('input[inputmode="decimal"]');
         expect(input?.getAttribute('aria-label')).toBe('Spending limit (€)');
         expect(input?.value).toBe('4.45');
         expect(dialog.textContent).toContain('€5.13');
@@ -271,8 +269,8 @@ describe('Book budget currency', () => {
             display_currency: { code: 'EUR', symbol: '€', usd_rate: .8, source: 'test', fetched_at: '2026-10-04' },
             budget: { id: 'book-budget', limit_usd: .75, spent_usd: .2, reserved_usd: .1, remaining_usd: .45 } });
         const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
-        const input = dialog.querySelector<HTMLInputElement>('input[type="number"]');
-        expect(input?.value).toBe('0.6');
+        const input = dialog.querySelector<HTMLInputElement>('input[inputmode="decimal"]');
+        expect(input?.value).toBe('0.60');
         act(() => {
             Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '');
             input?.dispatchEvent(new Event('input', { bubbles: true }));
@@ -283,7 +281,8 @@ describe('Book budget currency', () => {
             input?.dispatchEvent(new Event('input', { bubbles: true }));
         });
         expect(dialog.textContent).toContain('€0.16');
-        act(() => { input?.dispatchEvent(new FocusEvent('blur', { bubbles: true })); });
+        act(() => { input?.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
+        expect(input?.value).toBe('0.40');
         act(() => { buttonWithText(dialog, 'Process').click(); });
         await flushProcessing();
         expect(startResourceProcessing).toHaveBeenCalledWith(expect.objectContaining({ max_cost_usd: .5 }));
@@ -361,5 +360,5 @@ it('allows authorizing an additional budget extension when the estimate exceeds 
         source_table_id: 'table-1',
         additional_usd: 9,
     });
-    expect(dialog.querySelector<HTMLInputElement>('input[type="number"]')?.value).toBe('70');
+    expect(dialog.querySelector<HTMLInputElement>('input[inputmode="decimal"]')?.value).toBe('70.00');
 });
