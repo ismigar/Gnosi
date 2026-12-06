@@ -80,6 +80,16 @@ async def delete_page(page_id: str) -> dict[str, object]:
         safe_page_id = dependencies.validate_page_id(page_id)
         file_path = await asyncio.to_thread(dependencies.find_page, safe_page_id)
         if not file_path or not file_path.exists():
+            missing_on_disk = file_path is None
+            if file_path is not None:
+                try:
+                    file_path.stat()
+                except FileNotFoundError:
+                    missing_on_disk = True
+                except OSError:
+                    missing_on_disk = False
+            if missing_on_disk:
+                dependencies.remove_page_index(safe_page_id, file_path)
             raise HTTPException(status_code=404, detail="Page not found")
         try:
             sidecar = await asyncio.to_thread(

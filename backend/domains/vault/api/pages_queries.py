@@ -135,6 +135,7 @@ class PageQueryDependencies:
     preview_concurrency: int
     preview_timeout_seconds: float
     resolve_title: Callable[[RegistryData, Path], object] | None = None
+    remove_page_index: Callable[[str, Path | None], None] | None = None
 
 
 _dependencies: PageQueryDependencies | None = None
@@ -403,11 +404,30 @@ def get_home_knowledge_catalog(context: WorkspaceContext = Depends(get_workspace
     return HomeKnowledgeCatalog(pages=pages, complete=complete)
 
 
+def _evict_missing_page(
+    page_id: str,
+    file_path: Path | None,
+    dependencies: PageQueryDependencies,
+) -> None:
+    if dependencies.remove_page_index is None:
+        return
+    if file_path is not None:
+        try:
+            file_path.stat()
+            return
+        except FileNotFoundError:
+            pass
+        except OSError:
+            return
+    dependencies.remove_page_index(page_id, file_path)
+
+
 async def get_page(page_id: str) -> dict[str, object]:
     """Returns the full content of a page by ID."""
     dependencies = _deps()
     file_path = await asyncio.to_thread(dependencies.find_page, page_id)
     if not file_path or not file_path.exists():
+        await asyncio.to_thread(_evict_missing_page, page_id, file_path, dependencies)
         raise HTTPException(
             status_code=404,
             detail=f"Page not found (ID: {page_id})",
@@ -466,6 +486,12 @@ async def get_page(page_id: str) -> dict[str, object]:
         }
     except MetadataUnavailable:
         raise
+    except FileNotFoundError:
+        await asyncio.to_thread(_evict_missing_page, page_id, file_path, dependencies)
+        raise HTTPException(
+            status_code=404,
+            detail=f"Page not found (ID: {page_id})",
+        )
     except Exception as exc:
         log.error("Error reading page %s: %s", page_id, exc)
         raise HTTPException(status_code=500, detail="Error reading target file") from exc
@@ -490,6 +516,7 @@ async def get_page_preview(page_id: str, full: bool = False) -> PreviewPayload:
     dependencies = _deps()
     file_path = await asyncio.to_thread(dependencies.find_page, page_id)
     if not file_path or not file_path.exists():
+        await asyncio.to_thread(_evict_missing_page, page_id, file_path, dependencies)
         raise HTTPException(
             status_code=404,
             detail=f"Page not found (ID: {page_id})",

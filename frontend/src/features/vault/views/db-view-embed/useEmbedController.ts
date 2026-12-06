@@ -1,5 +1,5 @@
 import { orderedPinnedViews } from '../../../../shared/record-views/pinnedViewOrder';
-import { useCallback, useContext, useEffect, useMemo } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { VaultEditorContext } from '../../../../shared/editor/VaultEditorContext';
 import { decodeContext } from './decode';
@@ -25,17 +25,39 @@ export function useEmbedController({ block }: DbViewEmbedProps) {
     const inputs = { ...identity, ...state, ...preferences };
     const { publishRegistry, beginRegistryRead, isRegistryScopeCurrent } = useEmbedLoad(inputs);
     const derived = useEmbedDerived(inputs);
-    const { setReloadKey } = state;
+    const { setReloadKey, setRawRecords, setTableRecords } = state;
     const reload = useCallback(() => {
         setReloadKey(k => k + 1);
     }, [setReloadKey]);
+    const removeDeletedRows = useCallback((ids: readonly string[]) => {
+        const deleted = new Set(ids.filter(Boolean));
+        if (deleted.size === 0) return;
+        setRawRecords(prev => prev.some(row => deleted.has(row.id)) ? prev.filter(row => !deleted.has(row.id)) : prev);
+        setTableRecords(prev => prev.some(row => deleted.has(row.id)) ? prev.filter(row => !deleted.has(row.id)) : prev);
+    }, [setRawRecords, setTableRecords]);
+    const wasVisibleRef = useRef(visible);
+    useEffect(() => {
+        const becameVisible = visible && !wasVisibleRef.current;
+        wasVisibleRef.current = visible;
+        if (becameVisible) reload();
+    }, [visible, reload]);
     useEffect(() => {
         const stopSaved = subscribeAppEvent('gnosi:invalidatePreview', ({ pageId }) => {
             if (pageId !== identity.pageId) reload();
         });
+        const stopPageDeleted = subscribeAppEvent('gnosi:page-deleted', ({ pageId }) => {
+            if (!pageId || pageId === identity.pageId) return;
+            removeDeletedRows([pageId]);
+            reload();
+        });
+        const stopRecordsDeleted = subscribeAppEvent('gnosi:records-deleted', ({ ids }) => {
+            if (!ids.length) return;
+            removeDeletedRows(ids);
+            reload();
+        });
         const stopFocus = visible ? subscribeWindowEvent('focus', reload) : undefined;
-        return () => { stopSaved(); stopFocus?.(); };
-    }, [identity.pageId, reload, visible]);
+        return () => { stopSaved(); stopPageDeleted(); stopRecordsDeleted(); stopFocus?.(); };
+    }, [identity.pageId, reload, removeDeletedRows, visible]);
     const actions = useEmbedRecordActions({ ...inputs, ...derived, reload });
     const tabs = useEmbedTabActions({ ...inputs, ...derived, publishRegistry, beginRegistryRead, isRegistryScopeCurrent });
     const model = { ...inputs, ...derived, ...actions, ...tabs, reload };
