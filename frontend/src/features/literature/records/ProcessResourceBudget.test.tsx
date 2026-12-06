@@ -239,7 +239,7 @@ describe('Book budget currency', () => {
         const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
         const input = dialog.querySelector<HTMLInputElement>('input[type="number"]');
         expect(input?.getAttribute('aria-label')).toBe('Spending limit (EUR)');
-        expect(input?.value).toBe('4.45435');
+        expect(input?.value).toBe('4.45');
         expect(dialog.textContent).toContain('€5.13');
         const warning = dialog.querySelector<HTMLElement>('[role="status"]');
         expect(warning?.textContent).toContain('Available balance or spending limit is below the estimate');

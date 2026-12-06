@@ -191,10 +191,15 @@ export function ProcessResourcePreflight({
                                 aria-label={limitLabel}
                                 type="number"
                                 min="0"
-                                max={ceiling * rate}
-                                step="any"
-                                value={Number.isFinite(budgetLimit) ? Number((budgetLimit * rate).toFixed(6)) : ''}
-                                onChange={event => { onBudgetLimit(event.target.valueAsNumber / rate); }}
+                                max={Number((ceiling * rate).toFixed(2))}
+                                step="0.01"
+                                value={Number.isFinite(budgetLimit) ? Number((budgetLimit * rate).toFixed(2)) : ''}
+                                onChange={event => {
+                                    const display = event.target.valueAsNumber;
+                                    const usd = display / rate;
+                                    const ceilingDisplay = Number((ceiling * rate).toFixed(2));
+                                    onBudgetLimit(usd > ceiling && display <= ceilingDisplay ? ceiling : usd);
+                                }}
                                 className="w-28 rounded border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2 py-1 text-right text-[var(--text-primary)] tabular-nums"
                             />
                         </label>
