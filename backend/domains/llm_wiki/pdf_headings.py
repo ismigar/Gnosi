@@ -111,7 +111,7 @@ def _extract_page_lines(page: object) -> list[_TextLine]:
 
 def _is_heading_candidate(line: _TextLine, body_size: float) -> bool:
     text = line.text
-    if not (2 <= len(text) <= 140) or not any(ch.isalpha() for ch in text):
+    if not (4 <= len(text) <= 140) or not any(ch.isalpha() for ch in text):
         return False
     if text.startswith(_BULLET_PREFIXES) or text.endswith((",", ";")):
         return False
@@ -167,6 +167,15 @@ def detect_pdf_typographic_headings(reader: object) -> dict[int, dict[str, int]]
     }
 
 
+def _extract_heading_span(paragraph: str, heading_key: str) -> str:
+    clean = " ".join(paragraph.split()).strip()
+    lower = clean.casefold()
+    pos = lower.find(heading_key)
+    if pos < 0:
+        return heading_key
+    return clean[pos : pos + len(heading_key)].strip()
+
+
 def apply_pdf_heading(
     structure: HeadingContext,
     paragraph: str,
@@ -180,11 +189,19 @@ def apply_pdf_heading(
         return False
     normalized = _normalize_heading(paragraph)
     level = page_headings.get(normalized)
+    title = " ".join(paragraph.split()).strip()
+    if level is None:
+        padded = f" {normalized} "
+        for heading_key, candidate_level in page_headings.items():
+            if len(heading_key) >= 6 and f" {heading_key} " in padded:
+                level = candidate_level
+                title = _extract_heading_span(paragraph, heading_key)
+                break
     if level is None:
         return False
-    if base_title and _normalize_heading(base_title) == normalized:
+    if base_title and _normalize_heading(base_title) == _normalize_heading(title):
         return False
-    structure.push(base_depth + level, " ".join(paragraph.split()).strip())
+    structure.push(base_depth + level, title)
     return True
 
 
