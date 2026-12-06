@@ -89,6 +89,9 @@ export function ProcessResourcePreflight({
     const canExtend = Boolean(estimate?.budget && onExtendBudget && (available <= 0 || insufficient));
     const suggestedAdditionalDisplay = Math.max(5, Math.ceil(Math.max(0, (estimate?.cost_usd ?? 5) - available) * rate));
     const [extendDisplayInput, setExtendDisplayInput] = useState<string>('');
+    const [limitDraft, setLimitDraft] = useState<string | null>(null);
+    const formattedLimit = Number.isFinite(budgetLimit) ? String(Number((budgetLimit * rate).toFixed(2))) : '';
+    const limitValue = limitDraft ?? formattedLimit;
     const extendDisplayValue = extendDisplayInput !== '' ? Number(extendDisplayInput) : suggestedAdditionalDisplay;
     const extendUsd = Number.isFinite(extendDisplayValue) && extendDisplayValue > 0 ? extendDisplayValue / rate : 0;
     const extendLabel = translate('budget_extend_label', 'Additional budget ({{currency}})', { currency: currencySymbol });
@@ -198,13 +201,24 @@ export function ProcessResourcePreflight({
                                 min="0"
                                 max={Number((ceiling * rate).toFixed(2))}
                                 step="0.01"
-                                value={Number.isFinite(budgetLimit) ? Number((budgetLimit * rate).toFixed(2)) : ''}
+                                value={limitValue}
                                 onChange={event => {
-                                    const display = event.target.valueAsNumber;
-                                    const usd = display / rate;
-                                    const ceilingDisplay = Number((ceiling * rate).toFixed(2));
-                                    onBudgetLimit(usd > ceiling && display <= ceilingDisplay ? ceiling : usd);
+                                    const raw = event.target.value;
+                                    setLimitDraft(raw);
+                                    if (raw.trim() === '') {
+                                        onBudgetLimit(Number.NaN);
+                                        return;
+                                    }
+                                    const parsed = Number.isFinite(event.target.valueAsNumber)
+                                        ? event.target.valueAsNumber
+                                        : Number(raw.replace(',', '.'));
+                                    if (Number.isFinite(parsed)) {
+                                        const usd = parsed / rate;
+                                        const ceilingDisplay = Number((ceiling * rate).toFixed(2));
+                                        onBudgetLimit(usd > ceiling && parsed <= ceilingDisplay ? ceiling : usd);
+                                    }
                                 }}
+                                onBlur={() => { setLimitDraft(null); }}
                                 className="w-28 rounded border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2 py-1 text-right text-[var(--text-primary)] tabular-nums"
                             />
                         </label>

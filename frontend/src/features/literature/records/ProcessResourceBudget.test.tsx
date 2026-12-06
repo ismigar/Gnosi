@@ -274,10 +274,16 @@ describe('Book budget currency', () => {
         const input = dialog.querySelector<HTMLInputElement>('input[type="number"]');
         expect(input?.value).toBe('0.6');
         act(() => {
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '');
+            input?.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        expect(input?.value).toBe('');
+        act(() => {
             Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '0.4');
             input?.dispatchEvent(new Event('input', { bubbles: true }));
         });
         expect(dialog.textContent).toContain('€0.16');
+        act(() => { input?.dispatchEvent(new FocusEvent('blur', { bubbles: true })); });
         act(() => { buttonWithText(dialog, 'Process').click(); });
         await flushProcessing();
         expect(startResourceProcessing).toHaveBeenCalledWith(expect.objectContaining({ max_cost_usd: .5 }));
