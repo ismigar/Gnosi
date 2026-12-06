@@ -28,7 +28,7 @@ class PatchPageDependencies:
     find_and_read: Callable[[str, str | None, bool], PatchReadResult]
     get_page_write_lock: Callable[[str], Awaitable[asyncio.Lock]]
     prepare_read: Callable[[str], Awaitable[None]]
-    prepare_metadata: Callable[[Metadata, Path], tuple[Metadata, Metadata | None]]
+    prepare_metadata: Callable[[Metadata, Path, Metadata], tuple[Metadata, Metadata | None]]
     relocate_file: Callable[[str, Path, Metadata, str | None], Path]
     process_updates: Callable[[str, Metadata, Metadata], Metadata]
     stamp_author: Callable[[Metadata, str | None, bool], None]
@@ -123,7 +123,7 @@ async def patch_page(
             requested_content = apply_patch_request(metadata, request)
             content = requested_content if requested_content is not None else body
 
-            metadata, _table = dependencies.prepare_metadata(metadata, file_path)
+            metadata, _table = dependencies.prepare_metadata(metadata, file_path, original_metadata)
             apply_explicit_title(metadata, _table, request.title)
             metadata["id"] = page_id
             file_path = dependencies.relocate_file(

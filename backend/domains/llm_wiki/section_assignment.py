@@ -16,10 +16,7 @@ def section_property(table: Mapping[object, object]) -> PageMetadata | None:
                 None) if isinstance(raw, list) else None
 
 
-def normalize_assignment(metadata: PageMetadata, prop: Mapping[object, object],
-                         rows: Sequence[Mapping[object, object]], *, existing_section_id: str = "") -> None:
-    field = str(prop.get("name") or "")
-    raw = metadata.get(field)
+def _section_ids(raw: object) -> list[str]:
     values = raw if isinstance(raw, list) else [raw] if raw else []
     ids = []
     for value in values:
@@ -31,6 +28,13 @@ def normalize_assignment(metadata: PageMetadata, prop: Mapping[object, object],
             ids.append(identifier)
     if len(ids) > 1:
         raise ValueError("A reading note can have only one source section")
+    return ids
+
+
+def normalize_assignment(metadata: PageMetadata, prop: Mapping[object, object],
+                         rows: Sequence[Mapping[object, object]], *, existing_section_id: str = "") -> None:
+    field = str(prop.get("name") or "")
+    ids = _section_ids(metadata.get(field))
     ancestors: list[str] = []
     if ids:
         row = next((row for row in rows if row.get("id") == ids[0]), None)
@@ -81,11 +85,50 @@ def prepare_save_metadata(
     return prepared, table
 
 
+_SECTION_PROVENANCE_KEYS = (
+    "llm_wiki_resource_id",
+    "llm_wiki_source_table_id",
+    "llm_wiki_section_field",
+    "llm_wiki_section_id",
+    "llm_wiki_section_ancestor_ids",
+)
+
+
+def _keep_existing_section(prepared: PageMetadata, previous: PageMetadata,
+                           table: PageMetadata | None,
+                           dependencies: patch_helpers.PatchHelperDependencies) -> bool:
+    # previous is the actual page read under the write lock, never the request.
+    if table is None or dependencies.get_table_id(previous) != table.get("id"):
+        return False
+    prop = section_property(table)
+    if prop is None or not previous.get("id") or prepared.get("id") != previous.get("id"):
+        return False
+    field = str(prop.get("name") or "")
+    stored, _ = dependencies.to_storage_names(dict(previous), table)
+    try:
+        existing = _section_ids(stored.get(field))
+        unchanged = bool(existing) and existing == _section_ids(prepared.get(field))
+    except ValueError:
+        return False  # The normal validator owns the error and its HTTP status.
+    if not unchanged:
+        return False
+    prepared[field] = stored[field]
+    # Keep stored provenance; don't accept it from the editor's metadata echo.
+    # A missing inline key leaves the managed sidecar's value untouched.
+    for key in _SECTION_PROVENANCE_KEYS:
+        prepared.pop(key, None)
+        if key in previous:
+            prepared[key] = previous[key]
+    return True
+
+
 def prepare_patch_metadata(
     metadata: PageMetadata, path: Path,
     dependencies: patch_helpers.PatchHelperDependencies, validate: SectionValidator,
+    previous: PageMetadata,
 ) -> tuple[PageMetadata, PageMetadata | None]:
-    """Compose PATCH normalization with the same source-scoped provenance checks."""
+    """Only revalidate the reference when the patch changes the stored binding."""
     prepared, table = patch_helpers.prepare_patch_metadata(metadata, path, dependencies)
-    validate(prepared, table, None)
+    if not _keep_existing_section(prepared, previous, table, dependencies):
+        validate(prepared, table, None)
     return prepared, table

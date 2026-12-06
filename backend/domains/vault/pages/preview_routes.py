@@ -445,10 +445,10 @@ def _find_and_read_patch_page(
 
 
 def _prepare_patch_metadata(
-    metadata: PageMetadata, file_path: Path
+    metadata: PageMetadata, file_path: Path, previous: PageMetadata
 ) -> tuple[PageMetadata, PageMetadata | None]:
     return prepare_section_patch_metadata(
-        metadata, file_path, _PATCH_HELPER_DEPENDENCIES, _validate_source_section
+        metadata, file_path, _PATCH_HELPER_DEPENDENCIES, _validate_source_section, previous
     )
 
 
@@ -516,7 +516,9 @@ _PATCH_PAGE_DEPENDENCIES = _legacy.page_patch_service.PatchPageDependencies(
     ),
     get_page_write_lock=lambda page_id: _legacy._get_page_write_lock(page_id),
     prepare_read=_prepare_patch_page_read,
-    prepare_metadata=lambda metadata, path: _legacy._prepare_patch_metadata(metadata, path),
+    prepare_metadata=lambda metadata, path, previous: _legacy._prepare_patch_metadata(
+        metadata, path, previous
+    ),
     relocate_file=lambda page_id, path, metadata, title: _legacy._relocate_patch_file(
         page_id, path, metadata, title
     ),
