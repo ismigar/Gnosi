@@ -889,6 +889,11 @@ vérifiées. **Outils du Cerveau → Vérifier le Cerveau** et la maintenance
 planifiée relancent d’abord les index en attente, sans republier les notes ni
 demander de vérification par IA.
 
+Modifier une note de lecture conserve sa section actuelle sans la rechercher à
+nouveau. Une section temporairement indisponible ne bloque donc pas
+l’enregistrement automatique. Pour choisir une autre section, celle-ci doit
+appartenir à la même source.
+
 `backend/domains/configuration/llm_wiki.py` valide la table Brain, les tables
 sources, les dimensions catégorielles, les champs de fichier et d'URL, les valeurs
 fixes et les cibles des relations avant toute mutation du schéma. Il met ensuite

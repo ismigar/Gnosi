@@ -826,6 +826,11 @@ parcial conserva les entrades de cerca anteriors que no s’han pogut comprovar.
 primer els índexs pendents, sense republicar les notes ni demanar cap revisió
 amb IA.
 
+Editar una nota de lectura conserva l’apartat que ja tenia sense tornar-lo a
+cercar. Així, si l’apartat no està disponible temporalment, el desat automàtic
+no queda bloquejat. Per assignar un altre apartat, cal que pertanyi a la
+mateixa font.
+
 `backend/domains/configuration/llm_wiki.py` valida la taula Brain, les taules
 d’origen, les dimensions categòriques, els camps de fitxer/URL, els valors fixos
 i els destins de relació abans de mutar l’esquema. Després crea els rols i les

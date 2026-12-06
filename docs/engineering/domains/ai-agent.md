@@ -774,6 +774,10 @@ A partial update preserves previous search entries that could not be checked.
 **Brain tools → Review Brain** and scheduled maintenance retry pending indexes
 first, without republishing the notes or requesting AI review.
 
+Editing a reading note preserves its existing source section without looking
+it up again, so a temporarily missing section does not block autosave.
+Assigning a different section still requires a match with the same source.
+
 `backend/domains/configuration/llm_wiki.py` validates the Brain table, source
 tables, categorical dimensions, file/URL fields, fixed values and relation
 targets before any schema mutation. It then provisions the canonical roles and

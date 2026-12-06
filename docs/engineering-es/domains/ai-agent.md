@@ -879,6 +879,10 @@ conserva las entradas de búsqueda anteriores que no se han podido comprobar.
 reintentan primero los índices pendientes, sin volver a publicar las notas ni
 solicitar una revisión con IA.
 
+Al editar una nota de lectura se conserva su apartado sin volver a buscarlo.
+Si el apartado no está disponible temporalmente, el guardado automático no se
+bloquea. Para asignar otro apartado, este debe pertenecer a la misma fuente.
+
 `backend/domains/configuration/llm_wiki.py` valida la tabla Brain, las tablas de
 origen, las dimensiones categóricas, los campos de archivo o URL, los valores
 fijos y los destinos de relaciones antes de modificar el esquema. Después crea
