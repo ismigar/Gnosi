@@ -17,10 +17,12 @@ it('keeps the hovered link and preview mounted when a gallery card refreshes', (
     try {
         const firstLink = vi.fn();
         const refreshedLink = vi.fn();
-        const draw = (onOpenInCurrentTab: (pageId: string) => void, extended = false) => act(() => {
-            root.render(<VaultMarkdown md={`1. [[${id}|A note]]${extended ? '\n2. More notes' : ''}`}
-                idToTitle={{ [id]: 'A note' }} onActivate={() => {}} onOpenInCurrentTab={onOpenInCurrentTab} />);
-        });
+        const draw = (onOpenInCurrentTab: (pageId: string) => void, extended = false) => {
+            act(() => {
+                root.render(<VaultMarkdown md={`1. [[${id}|A note]]${extended ? '\n2. More notes' : ''}`}
+                    idToTitle={{ [id]: 'A note' }} onActivate={() => {}} onOpenInCurrentTab={onOpenInCurrentTab} />);
+            });
+        };
         draw(firstLink);
         const firstAnchor = container.querySelector('.wikilink-inline');
         expect(firstAnchor).not.toBeNull();
