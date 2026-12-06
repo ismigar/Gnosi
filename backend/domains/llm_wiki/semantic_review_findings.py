@@ -77,6 +77,9 @@ def isolate_findings(answer: dict[str, object], batch: ReviewBatch, reader: Cont
             continue
         local = [{**change, "note": 1} for change in changes if change["note"] == number]
         projected = {**answer, "changes": local, "unresolved_issues": [], "warnings": []}
+        if "source_limitations" in answer:
+            projected["source_limitations"] = [{**item, "note": 1} for item in records(answer["source_limitations"])
+                                                if item.get("note") == number]
         # Numeric citation choices may refer to a sibling's original. Older
         # literal-only answers must retain their narrower historical scope.
         bound = any(isinstance(replacement := c.get("replacement"), dict) and "quote_source_keys" in replacement for c in local)

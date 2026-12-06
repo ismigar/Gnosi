@@ -349,6 +349,8 @@ class ReadingRuntime:
             calls = 1
         elif data.get("phase") == "verify" and data.get("reading_engine") == "semantic":
             options["reading_review_notes"] = len(data.get("notes", []))
+            if isinstance(data.get("visual_pages"), dict):
+                calls = 1
         elif data.get("phase") == "source-assessment":
             options["reading_review_notes"] = max(len(data["findings"]), len(data["proposed_notes"]))
             if isinstance(data.get("visual_pages"), dict):

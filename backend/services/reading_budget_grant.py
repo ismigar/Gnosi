@@ -48,7 +48,7 @@ def authorize(book: BookAccount, budget_id: str, *, total_usd: Decimal, addition
     from backend.services import ai_usage_ledger as ledger, reading_budget as budget
 
     if (not total_usd.is_finite() or not additional_usd.is_finite() or
-            total_usd <= Decimal(str(budget.BOOK_LIMIT_USD)) or not 0 < additional_usd <= total_usd):
+            total_usd <= 0 or not 0 < additional_usd <= total_usd):
         raise ValueError("reading_budget_invalid")
     if not book.key or budget_id not in book.history:
         raise budget.ReadingBudgetError("reading_budget_book_mismatch")
@@ -100,8 +100,10 @@ def extend(book: BookAccount, budget_id: str, *, additional_usd: Decimal, operat
             "SELECT total_usd, additional_usd FROM reading_book_grants WHERE book_key=?",
             (book.key,),
         ).fetchone()
+        current_row = db.execute("SELECT limit_usd FROM reading_budgets WHERE id=?", (budget_id,)).fetchone()
+        current_limit = Decimal(current_row[0]) if current_row else Decimal(0)
         base_total = max(
-            Decimal(existing[0]) if existing else Decimal(str(budget.BOOK_LIMIT_USD)),
+            Decimal(existing[0]) if existing else current_limit,
             spent + held,
         )
         new_total = base_total + additional_usd

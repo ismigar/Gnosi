@@ -8,7 +8,7 @@ from typing import Any, TYPE_CHECKING, cast
 from backend.domains.llm_wiki.audit_findings import validate_resolution_proofs
 from backend.domains.llm_wiki.chunking import encoded, record, records
 from backend.domains.llm_wiki.contextual_reading import ContextualReader, ReadingCheckpointUnavailable, fingerprint
-from backend.domains.llm_wiki.pdf_page_context import page_context
+from backend.domains.llm_wiki.pdf_page_context import PageContext, page_context
 from backend.domains.llm_wiki.reading_batch_recovery import (
     PassageReviewIssue, PendingPassagesRemaining, ReadingInputTooLarge, _has_answer_tokens,
 )
@@ -51,9 +51,25 @@ class ReviewBatch:
         return [(n, p, [*e, *self.retrieved]) for _, _, n, p, e in self.targets]
 
 
+def layout_range_end(start: int, stop: int, pages: dict[int, tuple[str, int]]) -> int:
+    first = pages.get(start)
+    allowed: set[int] = set()
+    for pos in range(start, stop):
+        current = pages.get(pos)
+        if current == first:
+            continue
+        if current is None or first is None or current[0] != first[0]:
+            return pos
+        allowed.add(current[1])
+        if len(allowed) >= 4:
+            return pos
+    return stop
+
+
 def prepare_batch(engine: SemanticReader, entries: list[dict[str, object]], destinations: list[Target],
                   offset: int, global_map: str, notes_map: str, pdf_repairs: set[int],
-                  checkpoints: evidence_lookup.ReviewCheckpointKeys) -> ReviewBatch:
+                  checkpoints: evidence_lookup.ReviewCheckpointKeys,
+                  layout_pages: dict[int, tuple[str, int]] | None = None) -> ReviewBatch:
     reader = engine.reader
     maximum = engine.state.get("review_size_limit", len(entries))
     batch = next(iter_groups(entries[offset:offset + maximum], engine.deps.count_tokens, reader.budget // 3, maximum))
@@ -78,6 +94,13 @@ def prepare_batch(engine: SemanticReader, entries: list[dict[str, object]], dest
             if (position in pdf_repairs) != (offset in pdf_repairs):
                 batch = batch[:position - offset]
                 break
+    layout_pages = layout_pages or {}
+    existing = checkpoints.key(offset, len(batch)) in accepted
+    # Keep validated ranges at their existing identities, regardless of new
+    # visual-routing rules. Only unsaved work gets a new specialist boundary.
+    if not existing:
+        limit = layout_range_end(offset, offset + len(batch), layout_pages)
+        batch = batch[:limit - offset]
     targets = destinations[offset:offset + len(batch)]
     original = evidence_lookup.originals(reader.chunks)
     present = {s["id"] for _, _, _, _, sources in targets for s in sources}
@@ -109,8 +132,27 @@ def prepare_batch(engine: SemanticReader, entries: list[dict[str, object]], dest
     key = checkpoints.key(offset, len(batch))
     return ReviewBatch(offset, batch, targets, retrieved, payload,
                        review_schema(len(batch), reader.dimensions, require_resolution=True, allow_requests=True),
-                       key, any(i in pdf_repairs for i in range(offset, offset + len(batch))),
+                       key, any(i in pdf_repairs for i in range(offset, offset + len(batch)))
+                       or (not existing and offset in layout_pages),
                        tuple(pending.get(key, {}).get("review_jobs", [])))
+
+
+def review_page_context(reader: ContextualReader, batch: ReviewBatch) -> PageContext:
+    available = batch.evidence
+    cited = {c["segment_id"] for target in batch.targets for c in records(target[2].get("citations"))}
+    anchors = [target[3] for target in batch.targets] + [source for source in available if source["id"] in cited]
+    return page_context(reader.pdf_edges, available, anchors)
+
+
+def restore_review_sources(reader: ContextualReader, saved: Any) -> list[dict[str, object]]:
+    # When a PDF body segment excludes a verified running margin its exact
+    # fingerprint differs from the original raw block. Recover the same slice,
+    # never silently fall back to a possibly different quotation.
+    originals = evidence_lookup.originals(reader.chunks)
+    try:
+        return evidence_lookup.restore(originals, saved)
+    except RuntimeError:
+        return evidence_lookup.restore([*originals, *reader.pdf_body_slices.values()], saved)
 
 
 def validate_answer(answer: dict[str, object], batch: ReviewBatch, reader: ContextualReader) -> None:
@@ -129,6 +171,13 @@ def validate_answer(answer: dict[str, object], batch: ReviewBatch, reader: Conte
         notes = bind_review(canonical, batch.evidence_targets, reader.dimensions, shared_evidence=batch.evidence)
         if not requests:
             validate_reviewed_prose(notes, batch.evidence, reader.language)
+            from backend.domains.llm_wiki.semantic_attribution import valid_source_report
+
+            for decision in records(answer.get("source_limitations")):
+                index = int(str(decision["note"])) - 1
+                primary = batch.targets[index][3]
+                if not valid_source_report(decision, notes[index], primary, batch.evidence):
+                    raise ValueError(f'note_{index + 1}: A source limitation needs a literal original, attribution and a specific limitation visible in the note')
     except ValueError as error:
         raise PassageReviewIssue(str(error)) from error
     if not requests:
@@ -154,7 +203,8 @@ def validate_answer(answer: dict[str, object], batch: ReviewBatch, reader: Conte
                 " a request for independent external fact-checking of correctly attributed source claims.")
         if findings:
             validate_resolution_proofs(answer, findings, notes, [t[3] for t in batch.targets],
-                                       [t[2] for t in batch.targets], batch.evidence)
+                                       [t[2] for t in batch.targets], batch.evidence,
+                                       page_pairs=review_page_context(reader, batch).bindings)
 
 
 def ask_batch(reader: ContextualReader, batch: ReviewBatch,
@@ -167,13 +217,11 @@ def ask_batch(reader: ContextualReader, batch: ReviewBatch,
     retained = partial_citations([t[2] for t in batch.targets], batch.evidence) if reviewer else []
     seen: set[str] = set()
     for round_number in range(evidence_lookup.MAX_EVIDENCE_ROUNDS + 1):
-        context = None
-        expanded = batch
-        if batch.pdf_reviewer:
-            cited = {c["segment_id"] for target in batch.targets for c in records(target[2].get("citations"))}
-            anchors = [t[3] for t in batch.targets] + [s for s in batch.evidence if s["id"] in cited]
-            context = page_context(reader.pdf_edges, batch.evidence, anchors)
-            expanded = replace(batch, retrieved=[*batch.retrieved, *context.additions])
+        # Bind physical page links for textual reviewers too. Vision is a
+        # separate capability: it is not required for a readable page break.
+        candidate_context = review_page_context(reader, batch)
+        context = candidate_context if candidate_context.pairs or candidate_context.additions else None
+        expanded = replace(batch, retrieved=[*batch.retrieved, *context.additions]) if context else batch
         failed_answers: list[tuple[dict[str, object], PassageReviewIssue]] = []
         def check_round(value: dict[str, object]) -> None:
             try:
@@ -185,11 +233,22 @@ def ask_batch(reader: ContextualReader, batch: ReviewBatch,
             if requested and (round_number == evidence_lookup.MAX_EVIDENCE_ROUNDS or fingerprint(requested) in seen):
                 raise PassageReviewIssue("reading_quality_unresolved: evidence requests did not converge: " + encoded(requested))
 
+        payload = {"reading_engine": "semantic", **batch.payload, "output_schema": batch.schema}
+        from backend.domains.llm_wiki.citation_continuity import slice_continuities
+
+        original_positions = {segment_source_key(original): i for i, original in enumerate(batch.evidence, 1)}
+        if offset_pairs := slice_continuities(batch.evidence):
+            payload["source_continuity_pairs"] = [[original_positions[a], original_positions[b]]
+                                                  for a, b in sorted(offset_pairs)]
+        executor = reviewer if batch.pdf_reviewer else None
+        if executor is not None:
+            from backend.services.reading_correction_facsimile import attach_review_visual_pages
+
+            executor, payload = attach_review_visual_pages(executor, reader, [t[3] for t in batch.targets], payload)
         try:
             answer = worker.ask(f"semantic-review-{batch.key[:20]}-v{REVIEW_QUALITY_VERSION}-evidence-{round_number}", "verify",
-                                {"reading_engine": "semantic", **batch.payload, "output_schema": batch.schema},
-                                check_round, batch.schema,
-                                executor=reviewer if batch.pdf_reviewer else None,
+                                payload, check_round, batch.schema,
+                                executor=executor,
                                 quote_evidence=batch.evidence, offer_excerpts=batch.pdf_reviewer or bool(retained),
                                 pdf_citations=retained, page_context=context)
         except PassageReviewIssue as error:
@@ -371,7 +430,7 @@ def revalidate_saved_batch(engine: SemanticReader, batch: ReviewBatch) -> Review
     saved_sources = engine.state.get("review_sources", {}).get(batch.key)
     try:
         if saved_sources is not None:
-            batch = replace(batch, retrieved=evidence_lookup.restore(evidence_lookup.originals(engine.reader.chunks), saved_sources))
+            batch = replace(batch, retrieved=restore_review_sources(engine.reader, saved_sources))
         validate_answer(answer, batch, engine.reader)
     except (ValueError, TypeError, KeyError, ValidationError, RuntimeError) as error:
         engine.state.setdefault("invalidated_review_groups", {})[batch.key] = {"answer": answer, "error": str(error)}
@@ -391,7 +450,7 @@ def restore_review_result(engine: SemanticReader, batch: ReviewBatch) -> tuple[R
     saved_sources = engine.state.get("review_sources", {}).get(batch.key)
     if saved_sources is not None:
         try:
-            batch = replace(batch, retrieved=evidence_lookup.restore(evidence_lookup.originals(engine.reader.chunks), saved_sources))
+            batch = replace(batch, retrieved=restore_review_sources(engine.reader, saved_sources))
         except RuntimeError as error:
             raise ReadingCheckpointUnavailable(str(error)) from error
     answer = engine.state["reviewed_groups"][batch.key]
@@ -405,7 +464,11 @@ def restore_review_result(engine: SemanticReader, batch: ReviewBatch) -> tuple[R
 
 def review_batches(engine: SemanticReader, entries: list[dict[str, object]], destinations: list[Target],
                    global_map: str, notes_map: str, pdf_repairs: set[int], *,
-                   checkpoints_only: bool = False) -> Iterator[tuple[ReviewBatch, list[dict[str, object]]]]:
+                   checkpoints_only: bool = False, layout_pages: dict[int, tuple[str, int]] | None = None,
+                   allow_unverified: bool = False,
+                   ) -> Iterator[tuple[ReviewBatch, list[dict[str, object]]]]:
+    if allow_unverified and not checkpoints_only:
+        raise ValueError("Unverified publication must use saved review only")
     deferred: set[str] = set()
     checkpoints = evidence_lookup.ReviewCheckpointKeys(entries, [t[4] for t in destinations],
                                                       engine.state.setdefault("positioned_review_notes", {}))
@@ -427,7 +490,7 @@ def review_batches(engine: SemanticReader, entries: list[dict[str, object]], des
             if not schedule and cached is not None and cached.key in engine.state["reviewed_groups"]:
                 batch = cached
             else:
-                batch = prepare_batch(engine, entries, destinations, offset, global_map, notes_map, pdf_repairs, checkpoints)
+                batch = prepare_batch(engine, entries, destinations, offset, global_map, notes_map, pdf_repairs, checkpoints, layout_pages)
             if schedule:
                 prepared[offset] = batch
             yield batch
@@ -440,6 +503,20 @@ def review_batches(engine: SemanticReader, entries: list[dict[str, object]], des
             pass
     for batch in batches():
         if batch.key in deferred:
+            continue
+        if allow_unverified:
+            if revalidate_saved_batch(engine, batch) is None:
+                yield restore_review_result(engine, batch)
+                continue
+            row = engine.state.get("pending_review_groups", {}).get(batch.key, {})
+            findings = record(row.get("prior_finding_offsets"))
+            notes = []
+            for index, (_, _, draft, _, _) in enumerate(batch.targets, start=batch.offset):
+                detail = [text for text, offsets in findings.items()
+                          if isinstance(offsets, list) and index in offsets and isinstance(text, str)]
+                reason = " ".join((detail[0] if detail else "").split())[:400]
+                notes.append({**draft, "review_status": "pending", "review_reason": reason})
+            yield batch, notes
             continue
         yield restore_review_result(engine, batch)
     if not checkpoints_only:

@@ -197,13 +197,27 @@ def _validated_citations(
         quote = " ".join(str(citation.get("quote") or "").split()).strip()
         if not segment or segment_id not in chunk_segment_ids or not quote:
             continue
-        if quote not in " ".join(str(segment.get("text") or "").split()):
+        original = str(segment.get("text") or "")
+        locator = segment.get("locator") or {}
+        located = citation.get("source_locator")
+        if located is not None:
+            if not isinstance(located, dict) or not isinstance(locator, dict):
+                continue
+            start, end = located.get("char_start"), located.get("char_end")
+            base = locator.get("char_start", 0)
+            common = {k: v for k, v in locator.items() if k not in ("char_start", "char_end")}
+            if (type(base) is not int or type(start) is not int or type(end) is not int
+                    or not base <= start < end <= base + len(original)
+                    or {k: v for k, v in located.items() if k not in ("char_start", "char_end")} != common):
+                continue
+            original, locator = original[start - base:end - base], located
+        if quote not in " ".join(original.split()):
             continue
         citations.append(
             {
                 "segment_id": segment_id,
                 "quote": quote,
-                "locator": segment.get("locator") or {},
+                "locator": locator,
                 "origin_id": segment["origin_id"],
                 "origin_label": segment["origin_label"],
                 "snapshot_id": segment["snapshot_id"],

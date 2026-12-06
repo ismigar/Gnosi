@@ -1,5 +1,5 @@
-import { forwardRef, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
-import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown';
+import { createContext, forwardRef, useCallback, useContext, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
+import ReactMarkdown, { defaultUrlTransform, type Components, type ExtraProps } from 'react-markdown';
 import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -60,6 +60,38 @@ interface VaultMarkdownProps {
 
 const MARKDOWN_PLUGINS = [remarkGfm, remarkMath, remarkHideComments, remarkVaultLinks];
 const REHYPE_PLUGINS = [rehypeKatex];
+// ReactMarkdown mounts each renderer as a React component. Keep those
+// component identities stable across gallery refreshes; a fresh callback or
+// title index must not unmount the link and its open preview.
+type DynamicMarkdownTag = 'a' | 'img' | 'code' | 'pre';
+type MarkdownTagProps<Tag extends DynamicMarkdownTag> = ComponentPropsWithoutRef<Tag> & ExtraProps;
+type MarkdownRenderers = { [Tag in DynamicMarkdownTag]: (props: MarkdownTagProps<Tag>) => ReactNode };
+const MarkdownRenderersContext = createContext<MarkdownRenderers | null>(null);
+
+function stableMarkdownRenderer<Tag extends DynamicMarkdownTag>(tag: Tag) {
+    return function StableMarkdownRenderer(props: MarkdownTagProps<Tag>): ReactNode {
+        const renderers = useContext(MarkdownRenderersContext);
+        return renderers?.[tag](props) ?? null;
+    };
+}
+
+const MARKDOWN_COMPONENTS: Components = {
+    a: stableMarkdownRenderer('a'),
+    img: stableMarkdownRenderer('img'),
+    code: stableMarkdownRenderer('code'),
+    pre: stableMarkdownRenderer('pre'),
+    h1: (props) => <h1 className="my-2 text-2xl font-bold text-[var(--text-primary)]" {...props} />,
+    h2: (props) => <h2 className="my-2 text-xl font-bold text-[var(--text-primary)]" {...props} />,
+    h3: (props) => <h3 className="my-2 text-lg font-semibold text-[var(--text-primary)]" {...props} />,
+    ul: (props) => <ul className="my-2 list-disc pl-5" {...props} />,
+    ol: (props) => <ol className="my-2 list-decimal pl-10 tabular-nums" {...props} />,
+    blockquote: (props) => <blockquote className="my-2 pl-3 italic text-[var(--text-tertiary)]" {...props} />,
+};
+const INLINE_MARKDOWN_COMPONENTS: Components = {
+    ...MARKDOWN_COMPONENTS,
+    p: ({ children }) => <>{children}</>,
+};
+
 const HEADING_CLASSES: Readonly<Partial<Record<number, string>>> = {
     1: 'text-2xl font-bold',
     2: 'text-xl font-bold',
@@ -162,7 +194,7 @@ export function VaultMarkdown({
         }
     }, [t]);
 
-    const markdownComponents = useMemo<Components>(() => ({
+    const markdownRenderers = useMemo<MarkdownRenderers>(() => ({
         img: ({ src = '', alt = '' }) => {
             if (src.startsWith(TRANSCLUSION_HREF_SENTINEL)) {
                 let target = src.slice(TRANSCLUSION_HREF_SENTINEL.length);
@@ -193,12 +225,6 @@ export function VaultMarkdown({
                 ? <RetryableImage onClick={onActivate} src={normalized} title={alt || imageTitle} />
                 : null;
         },
-        h1: (props) => <h1 className="my-2 text-2xl font-bold text-[var(--text-primary)]" {...props} />,
-        h2: (props) => <h2 className="my-2 text-xl font-bold text-[var(--text-primary)]" {...props} />,
-        h3: (props) => <h3 className="my-2 text-lg font-semibold text-[var(--text-primary)]" {...props} />,
-        ul: (props) => <ul className="my-2 list-disc pl-5" {...props} />,
-        ol: (props) => <ol className="my-2 list-decimal pl-10 tabular-nums" {...props} />,
-        blockquote: (props) => <blockquote className="my-2 pl-3 italic text-[var(--text-tertiary)]" {...props} />,
         a: ({ href = '', children, ...rest }) => {
             if (href.startsWith(STYLE_HREF_SENTINEL)) {
                 return (
@@ -286,9 +312,7 @@ export function VaultMarkdown({
 
     const renderMarkdown = useCallback((content: string, key: string, inline = false): ReactNode => (
         <ReactMarkdown
-            components={inline
-                ? { ...markdownComponents, p: ({ children }) => <>{children}</> }
-                : markdownComponents}
+            components={inline ? INLINE_MARKDOWN_COMPONENTS : MARKDOWN_COMPONENTS}
             key={key}
             rehypePlugins={REHYPE_PLUGINS}
             remarkPlugins={MARKDOWN_PLUGINS}
@@ -296,16 +320,18 @@ export function VaultMarkdown({
         >
             {convertInlineHtmlToMd(latexFencesToMath(content)) ?? ''}
         </ReactMarkdown>
-    ), [markdownComponents]);
+    ), []);
 
     return (
         <>
-            {renderVaultBlocks(
-                parseVaultMarkdownBlocks(stripManagedBlockMarkers(md)),
-                'root',
-                renderMarkdown,
-                t('editor.block_type_toggle', 'Toggle'),
-            )}
+            <MarkdownRenderersContext.Provider value={markdownRenderers}>
+                {renderVaultBlocks(
+                    parseVaultMarkdownBlocks(stripManagedBlockMarkers(md)),
+                    'root',
+                    renderMarkdown,
+                    t('editor.block_type_toggle', 'Toggle'),
+                )}
+            </MarkdownRenderersContext.Provider>
             {evidence !== null || evidenceLoading ? (
                 <CitationEvidencePanel
                     evidence={evidence}

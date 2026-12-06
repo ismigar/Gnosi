@@ -64,11 +64,17 @@ def _shared_input(content: str) -> list[dict[str, Any]] | None:
 
 def prepare(model: Any, messages: list[BaseMessage], *, enabled: bool = True) -> tuple[Any, list[BaseMessage]]:
     """Keep the selected model/effort/contract and never fall back from Flex."""
-    if not enabled:
-        return model, messages
     base = getattr(model, "bound", model)
     identifier = str(getattr(base, "model_name", ""))
-    if not eligible("openai", identifier, getattr(base, "openai_api_base", None)):
+    base_url = getattr(base, "openai_api_base", None)
+    if not enabled:
+        from backend.services.reading_cache_transport import _STANDARD_PREFIX_MODELS, preserve_format_prefix
+        extra = getattr(base, "extra_body", None) or getattr(model, "kwargs", {}).get("extra_body")
+        is_standard_pair = any(identifier == name or identifier.startswith(name + "-") for name in _STANDARD_PREFIX_MODELS)
+        if is_standard_pair and direct_endpoint(base_url) and not extra:
+            return preserve_format_prefix(model), messages
+        return model, messages
+    if not eligible("openai", identifier, base_url):
         return model, messages
     extra = getattr(base, "extra_body", None) or getattr(model, "kwargs", {}).get("extra_body")
     if extra:

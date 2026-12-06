@@ -281,7 +281,7 @@ describe('ProcessResourceModal', () => {
         vi.mocked(estimateResourceProcessing).mockReturnValueOnce(new Promise(() => {}));
         await render(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
         expect(buttonWithText('Process').disabled).toBe(true);
-        expect(document.body.querySelector<HTMLInputElement>('input[type="number"]')?.value).toBe('5');
+        expect(document.body.querySelector('input[inputmode="decimal"]')).toBeNull();
         act(() => { buttonWithText('Process').click(); });
         expect(startResourceProcessing).not.toHaveBeenCalled();
         expect(vi.mocked(useModalKeyboard).mock.calls.at(-1)?.[0].confirmDisabled).toBe(true);

@@ -5,27 +5,39 @@ import json
 from typing import Any
 
 
-def _without_repeated_contract(item: Any, output: dict[str, Any]) -> Any:
+def _without_repeated_contract(item: Any, output: dict[str, Any], *, explicit_cache: bool = True) -> Any:
     """Keep one identical schema on the wire and every other envelope value."""
     if not isinstance(item, dict) or item.get("role") != "user":
         return item
     content = item.get("content")
-    if not isinstance(content, list) or not all(
+    if isinstance(content, str):
+        raw_text = content
+        as_blocks = False
+    elif isinstance(content, list) and all(
         isinstance(block, dict) and block.get("type") == "input_text"
         and set(block) <= {"type", "text", "prompt_cache_breakpoint"} for block in content
     ):
+        raw_text = "".join(block["text"] for block in content)
+        as_blocks = True
+    else:
         return item
     try:
-        envelope = json.loads("".join(block["text"] for block in content))
+        envelope = json.loads(raw_text)
     except (ValueError, KeyError, TypeError):
         return item
     if (not isinstance(envelope, dict) or envelope.get("operation") != "knowledge.process-source.phase"
             or envelope.get("output_schema") != output.get("schema")):
         return item
-    from backend.services.reading_performance import _shared_input
     reduced = {key: value for key, value in envelope.items() if key != "output_schema"}
-    blocks = _shared_input(json.dumps(reduced, ensure_ascii=False))
+    reduced_json = json.dumps(reduced, ensure_ascii=False)
+    if not as_blocks or not explicit_cache:
+        return {**item, "content": reduced_json}
+    from backend.services.reading_performance import _shared_input
+    blocks = _shared_input(reduced_json)
     return {**item, "content": [{**block, "type": "input_text"} for block in blocks]} if blocks else item
+
+
+_STANDARD_PREFIX_MODELS = frozenset({"gpt-5.6-luna", "gpt-6.2-sol"})
 
 
 def format_after_prefix(parameters: dict[str, Any]) -> dict[str, Any]:
@@ -33,8 +45,12 @@ def format_after_prefix(parameters: dict[str, Any]) -> dict[str, Any]:
     text = parameters.get("text")
     output = text.get("format") if isinstance(text, dict) else None
     items = parameters.get("input")
+    model = str(parameters.get("model") or "")
+    tier = parameters.get("service_tier")
+    flex_sol = model == "gpt-6.1-sol" and tier == "flex"
+    standard_pair = any(model == name or model.startswith(name + "-") for name in _STANDARD_PREFIX_MODELS) and tier in (None, "default")
     if (not isinstance(text, dict)
-            or parameters.get("model") != "gpt-6.1-sol" or parameters.get("service_tier") != "flex"
+            or not (flex_sol or standard_pair)
             or not isinstance(output, dict) or output.get("type") != "json_schema"
             or output.get("strict") is not True or not isinstance(items, list)):
         return parameters
@@ -47,7 +63,7 @@ def format_after_prefix(parameters: dict[str, Any]) -> dict[str, Any]:
         return parameters
     return {**parameters, "text": {**text, "format": {"type": "text"}},
             "input": [*items[:boundary], {"type": "configuration_update", "text": {"format": output}},
-                      *[_without_repeated_contract(item, output) for item in items[boundary:]]]}
+                      *[_without_repeated_contract(item, output, explicit_cache=flex_sol) for item in items[boundary:]]]}
 
 
 class _Responses:

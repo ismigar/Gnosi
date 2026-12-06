@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   estimateResourceProcessing,
   fetchResourceProcessingStatus,
+  findResumableResourceProcessing,
   publishSavedResourceProcessing,
   startResourceProcessing,
 } from './resource-processing';
@@ -92,6 +93,16 @@ describe('resource processing API', () => {
     expect(url.searchParams.get('source_table_id')).toBe('resources');
   });
 
+  it('finds a completed warning publication for later review but not an ordinary completion', async () => {
+    const ordinary = { phase: 'done', running: false, resource_id: 'book' };
+    const published = { ...ordinary, published_with_warnings: true, pending_notes: 4, omitted_notes: 2 };
+    const fetchMock = vi.fn<typeof fetch>();
+    fetchMock.mockResolvedValueOnce(Response.json(ordinary)).mockResolvedValueOnce(Response.json(published));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(findResumableResourceProcessing('book')).resolves.toBeNull();
+    await expect(findResumableResourceProcessing('book')).resolves.toEqual(published);
+  });
+
   it('posts an offline publish-saved request to its dedicated endpoint', async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
       Response.json({ status: 'started', item_id: 'book', resource_id: 'book', job_id: 'job-2', job: { phase: 'writing', progress: 80, resource_id: 'book', running: true } }),
@@ -103,5 +114,16 @@ describe('resource processing API', () => {
     expect(new URL(request.url).pathname).toBe('/api/vault/llm-wiki/publish-saved');
     expect(request.method).toBe('POST');
     expect(await request.json()).toEqual({ resource_id: 'book', source_table_id: 'resources' });
+  });
+
+  it('passes the requested warning opt-in only on the saved-publication endpoint', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ status: 'started' }));
+    vi.stubGlobal('fetch', fetchMock);
+    const input = { resource_id: 'book', source_table_id: 'resources', allow_unverified: true, review_checkpoint_job_id: 'partial-1' };
+    await publishSavedResourceProcessing(input);
+    const [request] = fetchMock.mock.calls[0] || [];
+    if (!(request instanceof Request)) throw new Error('Expected a Request');
+    expect(new URL(request.url).pathname).toBe('/api/vault/llm-wiki/publish-saved');
+    expect(await request.json()).toEqual(input);
   });
 });

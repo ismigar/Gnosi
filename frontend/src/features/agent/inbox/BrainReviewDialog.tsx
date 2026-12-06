@@ -22,6 +22,8 @@ export function BrainReviewDialog({ busy, semantic, error, lint, onClose, onRetr
     const { t } = useTranslation();
     const titleId = useId();
     const modalRef = useRef<HTMLDivElement>(null);
+    const indexRetryOnly = lint?.index_retry_only === true;
+    const pending = typeof lint?.index_pending === 'number' ? lint.index_pending : 0;
     useModalKeyboard({ isOpen: true, onClose, containerRef: modalRef, trapFocus: true });
 
     return createPortal(<ModalPortal><div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[110] p-4 font-sans backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby={titleId}>
@@ -41,7 +43,11 @@ export function BrainReviewDialog({ busy, semantic, error, lint, onClose, onRetr
                     <p className="text-[var(--status-error)]">{error}</p>
                     <button type="button" className="btn-gnosi btn-gnosi-secondary" onClick={onRetry}>{t('common.retry')}</button>
                 </div>}
-                {lint && <div role="status" className="space-y-3">
+                {indexRetryOnly && <div role="status" className="space-y-3">
+                    <p>{t(pending > 0 ? 'llm_wiki.tools.indexes_pending' : 'llm_wiki.tools.indexes_refreshed')}</p>
+                    {pending > 0 && <button type="button" className="btn-gnosi btn-gnosi-secondary" onClick={onRetry}>{t('common.retry')}</button>}
+                </div>}
+                {lint && !indexRetryOnly && <div role="status" className="space-y-3">
                     <p className="font-semibold text-[var(--text-primary)]">{t('settings.plugins.llm_wiki_lint_summary', { count: lint.note_count })}</p>
                     {[
                         ['orphans', 'settings.plugins.llm_wiki_lint_orphans'],

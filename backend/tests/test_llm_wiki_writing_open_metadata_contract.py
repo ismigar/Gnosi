@@ -176,7 +176,10 @@ def test_new_note_preserves_property_extensions_and_output_envelope(tmp_path: Pa
         config={"brain_roles": {"note_type": "note-type"}},
         dependencies=dependencies,
     )
-    assert result == {"created": ["Synthetic"], "created_ids": ["synthetic-created"], "updated": []}
+    assert result == {
+        "created": ["Synthetic"], "created_ids": ["synthetic-created"], "updated": [],
+        "index_changed_ids": ["synthetic-created"], "index_resource_ids": ["synthetic-created"], "index_prior_groups": {},
+    }
     assert saved[0][key] is value and saved[0][7] is value
     assert saved[0]["Note type"] == "Reading"
 
@@ -213,7 +216,10 @@ def test_stale_note_retains_open_keys_original_body_and_prepare_before_save(tmp_
     )
     assert writing.apply_plan(
         {"notes": []}, "source", "Source", "brain", dependencies=dependencies
-    ) == {"created": [], "created_ids": [], "updated": []}
+    ) == {
+        "created": [], "created_ids": [], "updated": [],
+        "index_changed_ids": ["page"], "index_resource_ids": ["page"], "index_prior_groups": {},
+    }
     assert events == ["prepare", "save", "index"]
     assert metadata[7] is value
 
@@ -422,7 +428,10 @@ def test_duplicate_and_missing_registry_notes_cannot_create_another_active_copy(
         save_page_md=save)
     result = writing.apply_plan({'notes': [{'title': 'Corrected', 'managed_key': 'key', 'body_md': 'Supported idea'}]},
                                'source', 'Source', 'brain', dependencies=dependencies)
-    assert result == {'created': [], 'created_ids': [], 'updated': ['Corrected']}
+    assert result == {
+        "created": [], "created_ids": [], "updated": ["Corrected"],
+        "index_changed_ids": ["a", "b"], "index_resource_ids": ["a", "b", "orphan"], "index_prior_groups": {},
+    }
     assert set(saved) == {'a.md', 'b.md'}
     assert saved['a.md'][0]['llm_wiki_stale'] is False
     assert 'Personal text for a' in saved['a.md'][1] and 'Supported idea' in saved['a.md'][1]

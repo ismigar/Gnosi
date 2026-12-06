@@ -194,6 +194,36 @@ def page_metadata(page: object) -> PageMetadata:
     return merge_page_metadata(raw, str(page_id or ""))
 
 
+def index_page_metadata(page: object) -> PageMetadata:
+    """Return registry metadata plus local/cached managed state, without cloud reads."""
+    from backend.platform.files.coordinated import is_cloud_placeholder
+
+    raw = (get_value(page, "metadata") if is_record(page) else getattr(page, "metadata", None)) or {}
+    metadata = deepcopy(raw) if is_record(raw) else {}
+    page_id = str((get_value(page, "id") if is_record(page) else getattr(page, "id", "")) or metadata.get("id") or "")
+    if not page_id:
+        return metadata
+    path = page_state_path(page_id)
+    try:
+        info = path.stat()
+    except FileNotFoundError:
+        return metadata
+    except OSError as exc:
+        raise MetadataUnavailable.from_oserror(path, exc) from exc
+    if is_cloud_placeholder(path, info):
+        cache_path = _page_cache_path()
+        with _LOCK:
+            if cache_path is not None:
+                llm_wiki_page_cache.load_into(cache_path, _PAGE_STATE_CACHE)
+            cached = _PAGE_STATE_CACHE.get(str(path))
+            if cached and cached[:2] == (info.st_mtime_ns, info.st_size):
+                metadata.update(deepcopy(cached[2]))
+                return metadata
+        raise MetadataUnavailable(path=path)
+    metadata.update(_read_page_state(path))
+    return metadata
+
+
 def page_metadata_batch(pages: list[object]) -> list[PageMetadata]:
     """Load page metadata concurrently while preserving caller contextvars."""
     if len(pages) <= 4:
@@ -475,7 +505,8 @@ def get_job_status(identifier: str, source_table_id: str = "") -> dict[str, obje
         from backend.domains.llm_wiki.reading_quality import REVIEW_QUALITY_VERSION
         stale_review = (job.get("reading_engine") == "semantic"
                         and job.get("quality_review_version") != REVIEW_QUALITY_VERSION)
-        if job.get("phase") == "done" and (job.get("quality_status") == "needs_review" or stale_review):
+        if (job.get("phase") == "done" and job.get("published_with_warnings") is not True
+                and (job.get("quality_status") == "needs_review" or stale_review)):
             # Older jobs finished writing but still failed acceptance. Expose
             # the existing resumable state everywhere (UI, estimate and worker)
             # without rewriting their audit record or creating a fresh budget.

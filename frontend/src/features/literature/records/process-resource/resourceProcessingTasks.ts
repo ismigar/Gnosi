@@ -23,8 +23,10 @@ export interface ResourceProcessingTask {
 
 type TaskInput = Pick<ResourceProcessingTask, 'reprocess' | 'noteId' | 'sourceTableId' | 'title' | 'budgetLimit' | 'batchSize' | 'granularity' | 'estimateId'> & {
     readonly background?: boolean;
-    readonly publishSaved?: boolean;
-};
+} & (
+    { readonly publishSaved?: 'reviewed' }
+    | { readonly publishSaved: 'with-warnings'; readonly reviewCheckpointJobId: string }
+);
 interface Poller {
     timer?: ReturnType<typeof setInterval>;
     request?: AbortController;
@@ -79,7 +81,9 @@ function applyJob(id: string, job: ResourceProcessingJob, t: TFunction): boolean
     update(id, { ...(unavailable ? {} : { job }), state, error });
     if (state === 'running') return false;
     stop(id);
-    if (state === 'done' && job.warnings?.length) toast(t('llm_wiki.done_with_warnings', { defaultValue: 'Saved with observations to review' }));
+    if (state === 'done' && job.published_with_warnings === true) {
+        toast(t('llm_wiki.published_with_warnings_title', { defaultValue: 'Published with warnings' }));
+    } else if (state === 'done' && job.warnings?.length) toast(t('llm_wiki.done_with_warnings', { defaultValue: 'Saved with observations to review' }));
     else if (state === 'done') toast.success(t('llm_wiki.done_toast', { count: countTouchedPages(job), defaultValue: '{{count}} Brain pages updated' }));
     else toast.error(error);
     return true;
@@ -111,7 +115,7 @@ export async function discoverResourceProcessingTask(input: TaskInput, t: TFunct
 export function restoreResourceProcessingTask(input: TaskInput, job: ResourceProcessingJob, t: TFunction): void {
     const id = processingTaskId(input.noteId, input.sourceTableId);
     const state = job.running ? 'running' : getTerminalProcessState(job);
-    if (!state || state === 'done' || (input.reprocess && state !== 'running')
+    if (!state || (state === 'done' && job.published_with_warnings !== true) || (input.reprocess && state !== 'running')
         || tasks.some(task => task.id === id && task.state === 'running')) return;
     stop(id);
     const previous = tasks.find(task => task.id === id);
@@ -139,7 +143,12 @@ export async function startResourceProcessingTask(input: TaskInput, force: boole
     const current = (): boolean => pollers.get(id) === poller;
     try {
         const response = input.publishSaved
-            ? await publishSavedResourceProcessing({ resource_id: input.noteId, source_table_id: input.sourceTableId })
+            ? await publishSavedResourceProcessing({
+                resource_id: input.noteId,
+                source_table_id: input.sourceTableId,
+                ...(input.publishSaved === 'with-warnings'
+                    ? { allow_unverified: true, review_checkpoint_job_id: input.reviewCheckpointJobId } : {}),
+            })
             : await startResourceProcessing({ force: force && (!previous || input.reprocess === true), resource_id: input.noteId, source_table_id: input.sourceTableId,
                 ...(input.budgetLimit !== undefined ? { max_cost_usd: input.budgetLimit } : {}),
                 ...(input.batchSize !== undefined ? { batch_size: input.batchSize } : {}),

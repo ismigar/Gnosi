@@ -43,7 +43,8 @@ export function buildRecordActions(input: RecordActionsInput): PageActionItem[] 
     .map(item => ({ ...item, config: assignmentConfig(item.config) }));
   const actions: PageActionItem[] = [];
   const processed = note.metadata?.['Processat pel Cervell'] || note.metadata?.['processat pel cervell'] || input.processed;
-  const retryable = ['partial', 'error'].includes(job?.phase ?? '');
+  const publishedWithWarnings = job?.phase === 'done' && job.published_with_warnings === true;
+  const retryable = publishedWithWarnings || ['partial', 'error'].includes(job?.phase ?? '');
   const pending = (action: string, functionality?: TableFunctionality): PendingTableAction => ({
     noteId: note.id, action,
     ...(functionality ? { fieldConfig: { button_action: action, button_config: functionality.config } } : {}),
@@ -79,7 +80,8 @@ export function buildRecordActions(input: RecordActionsInput): PageActionItem[] 
   })) add('publish_social', t('table.publish_social', 'Publish to social'));
   if (!has('process_resource') && supports('process_resource')) {
     const date = typeof processed === 'number' ? new Date(processed * 1000).toLocaleDateString(input.language) : processed;
-    add('process_resource', retryable ? t('table.reprocess_resource_error', 'Resume interrupted processing')
+    add('process_resource', publishedWithWarnings ? t('llm_wiki.resume_published_review', 'Resume verification')
+      : retryable ? t('table.reprocess_resource_error', 'Resume interrupted processing')
       : processed ? t('table.reprocess_resource', 'Reprocess resource (processed on {{date}})', { date })
       : t('table.process_resource', 'Process resource (Brain)'));
   }

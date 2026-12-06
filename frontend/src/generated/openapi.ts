@@ -20565,11 +20565,19 @@ export interface components {
         };
         /** LlmWikiEstimateResponse */
         LlmWikiEstimateResponse: {
+            /** Agent Id */
+            agent_id?: string | null;
+            /** Agent Managed By */
+            agent_managed_by?: string | null;
+            /** Agent Name */
+            agent_name?: string | null;
             /** Batch Size */
             batch_size: number;
             budget: components["schemas"]["LlmWikiBudgetResponse"] | null;
             /** Can Publish Saved Review */
             can_publish_saved_review?: boolean | null;
+            /** Can Publish With Warnings */
+            can_publish_with_warnings?: boolean | null;
             /** Chunks Total */
             chunks_total: number;
             /** Cost In Per Million Usd */
@@ -20620,6 +20628,14 @@ export interface components {
             provider: string;
             /** Remaining Chunks */
             remaining_chunks: number;
+            /** Review Agent Id */
+            review_agent_id?: string | null;
+            /** Review Agent Managed By */
+            review_agent_managed_by?: string | null;
+            /** Review Agent Name */
+            review_agent_name?: string | null;
+            /** Review Checkpoint Job Id */
+            review_checkpoint_job_id?: string | null;
             /** Review Cost In Per Million Usd */
             review_cost_in_per_million_usd?: number | null;
             /** Review Cost Out Per Million Usd */
@@ -20687,18 +20703,24 @@ export interface components {
             job_id?: string | null;
             /** Model */
             model?: string | null;
+            /** Omitted Notes */
+            omitted_notes?: number | null;
             /** Origins Done */
             origins_done?: number | null;
             /** Origins Total */
             origins_total?: number | null;
             /** Pages Touched */
             pages_touched?: number | null;
+            /** Pending Notes */
+            pending_notes?: number | null;
             /** Pending Passages */
             pending_passages?: number | null;
             /** Phase */
             phase?: string | null;
             /** Progress */
             progress?: number | null;
+            /** Published With Warnings */
+            published_with_warnings?: boolean | null;
             /** Resource Id */
             resource_id?: string | null;
             /** Running */
@@ -20915,6 +20937,11 @@ export interface components {
         /** LlmWikiPublishSavedRequest */
         LlmWikiPublishSavedRequest: {
             /**
+             * Allow Unverified
+             * @default false
+             */
+            allow_unverified: boolean;
+            /**
              * Item Id
              * @default
              */
@@ -20929,6 +20956,8 @@ export interface components {
              * @default
              */
             resource_id: string;
+            /** Review Checkpoint Job Id */
+            review_checkpoint_job_id?: string | null;
             /**
              * Source Table Id
              * @default

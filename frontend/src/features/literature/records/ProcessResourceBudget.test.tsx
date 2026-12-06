@@ -139,21 +139,21 @@ describe('Book budget currency', () => {
 
     it('retains the existing book limit and reported costs on resume', async () => {
         const defaults = await vi.mocked(estimateResourceProcessing)({});
-        vi.mocked(estimateResourceProcessing).mockResolvedValue({ ...defaults, saved_chunks: 166, remaining_chunks: 25,
+        vi.mocked(estimateResourceProcessing).mockResolvedValue({ ...defaults, chunks_total: 191, saved_chunks: 166, remaining_chunks: 25,
             budget: { id: 'book-budget', limit_usd: 0.75, spent_usd: 0.20, reserved_usd: 0.10, remaining_usd: 0.45 } });
         const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
-        expect(dialog.querySelector<HTMLInputElement>('input[type="number"]')?.value).toBe('0.75');
-        expect(dialog.textContent).toContain('166 saved fragments');
-        expect(dialog.textContent).toContain('$0.20');
+        expect(dialog.querySelector<HTMLInputElement>('input[inputmode="decimal"]')?.value).toBe('0.75');
+        expect(dialog.textContent).toContain('166/191');
+        expect(dialog.textContent).toContain('Spent: $0.20');
         act(() => { buttonWithText(dialog, 'Process').click(); });
         await flushProcessing();
         expect(startResourceProcessing).toHaveBeenCalledWith(expect.objectContaining({ max_cost_usd: 0.75, batch_size: 4, estimate_id: 'estimate-1' }));
     });
 
-    it('lets the user pick reading granularity and keeps advanced options collapsed by default', async () => {
+    it('lets the user pick reading granularity without a batch-size selector or collapsible details wall', async () => {
         const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
-        const details = dialog.querySelector('details');
-        expect(details?.open).toBe(false);
+        expect(dialog.querySelector('details')).toBeNull();
+        expect(dialog.querySelector('select')).toBeNull();
         const essentialRadio = dialog.querySelector<HTMLInputElement>('input[type="radio"][value="essential"]');
         expect(essentialRadio).not.toBeNull();
         expect(essentialRadio?.checked).toBe(false);
@@ -179,7 +179,8 @@ describe('Book budget currency', () => {
             budget: { id: 'exhausted', ...details, remaining_usd: 0 } });
         const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="exhausted" onClose={vi.fn()} />);
         const process = buttonWithText(dialog, 'Process');
-        expect(dialog.textContent).toContain('available: $0.00');
+        expect(dialog.textContent).toContain('Available balance');
+        expect(dialog.textContent).toContain('$0.00');
         expect(process.disabled).toBe(true);
         act(() => { process.click(); });
         await flushProcessing();
@@ -191,10 +192,9 @@ describe('Book budget currency', () => {
             budget: { id: 'approved-book', limit_usd: 21.5, authorized_limit_usd: 21.5, spent_usd: 8,
                 reserved_usd: 3, remaining_usd: remaining, additional_remaining_usd: remaining } });
         const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="approved-book" onClose={vi.fn()} />);
-        const input = dialog.querySelector<HTMLInputElement>('input[type="number"]');
-        expect(input?.value).toBe('21.5');
-        expect(input?.max).toBe('21.5');
-        expect(dialog.textContent).toContain(`available: $${String(remaining)}.00`);
+        const input = dialog.querySelector<HTMLInputElement>('input[inputmode="decimal"]');
+        expect(input?.value).toBe('21.50');
+        expect(dialog.textContent).toContain(`$${String(remaining)}.00`);
         const process = buttonWithText(dialog, 'Process');
         expect(process.disabled).toBe(remaining === 0);
         act(() => { process.click(); });
@@ -203,68 +203,71 @@ describe('Book budget currency', () => {
         else expect(startResourceProcessing).not.toHaveBeenCalled();
     });
 
-    it('keeps an older overspent book pending through the normal confirmation dialog', async () => {
+    it('allows setting a spending limit above 5 USD and keeps Process enabled', async () => {
         const defaults = await vi.mocked(estimateResourceProcessing)({});
-        vi.mocked(estimateResourceProcessing).mockResolvedValue({ ...defaults, saved_chunks: 8,
-            budget: { id: 'older-book', limit_usd: 25, spent_usd: 3.5, reserved_usd: 2, remaining_usd: 19.5 } });
+        vi.mocked(estimateResourceProcessing).mockResolvedValue({ ...defaults, cost_usd: 9.45 });
         const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
-        const limit = dialog.querySelector<HTMLInputElement>('input[type="number"]');
-        expect(limit?.value).toBe('5');
-        expect(limit?.max).toBe('5');
-        expect(buttonWithText(dialog, 'Process').disabled).toBe(true);
-        expect(startResourceProcessing).not.toHaveBeenCalled();
+        const limit = dialog.querySelector<HTMLInputElement>('input[inputmode="decimal"]');
+        expect(limit?.value).toBe('5.00');
+        act(() => {
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(limit, '10');
+            limit?.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        act(() => { limit?.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
+        expect(limit?.value).toBe('10.00');
+        expect(buttonWithText(dialog, 'Process').disabled).toBe(false);
+        act(() => { buttonWithText(dialog, 'Process').click(); });
+        await flushProcessing();
+        expect(startResourceProcessing).toHaveBeenCalledWith(expect.objectContaining({ max_cost_usd: 10 }));
     });
 
-    it('explains Flex while keeping four fragments and the authorized dollar limit', async () => {
+    it('shows Flex tier on the model route while keeping the default batch size and limit', async () => {
         const defaults = await vi.mocked(estimateResourceProcessing)({});
         vi.mocked(estimateResourceProcessing).mockResolvedValue({ ...defaults,
             provider: 'openai', model: 'gpt-6.1-sol', processing_tier: 'flex' });
         const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
         expect(dialog.textContent).toContain('gpt-6.1-sol · openai · Flex');
-        expect(dialog.textContent).toContain('may take longer');
-        expect(dialog.textContent).toContain('assumes no cache hits');
-        expect(dialog.querySelector<HTMLInputElement>('input[type="number"]')?.value).toBe('5');
-        expect(dialog.querySelector<HTMLSelectElement>('select')?.value).toBe('4');
+        expect(dialog.querySelector<HTMLInputElement>('input[inputmode="decimal"]')?.value).toBe('5.00');
+        expect(dialog.querySelector('select')).toBeNull();
         act(() => { buttonWithText(dialog, 'Process').click(); });
         await flushProcessing();
         expect(startResourceProcessing).toHaveBeenCalledWith(expect.objectContaining({ max_cost_usd: 5, batch_size: 4 }));
     });
 
-    it('separates the whole-book estimate from the authorized limit in the configured currency', async () => {
+    it('shows an orange warning when the configured currency estimate exceeds available balance or limit', async () => {
         const defaults = await vi.mocked(estimateResourceProcessing)({});
         vi.mocked(estimateResourceProcessing).mockResolvedValue({ ...defaults,
             provider: 'openrouter', model: 'openai/gpt-6.1-sol',
-            token_count_method: 'reference:tiktoken:o200k_base',
             display_currency: { code: 'EUR', symbol: '€', usd_rate: .89087, source: 'test', fetched_at: '2026-10-04' },
             cost_in_per_million_usd: .95, cost_out_per_million_usd: 4,
             cost_usd: 5.764, cost_with_repairs_usd: 24.512 });
         const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
-        const input = dialog.querySelector<HTMLInputElement>('input[type="number"]');
-        expect(input?.getAttribute('aria-label')).toBe('Spending limit (EUR)');
-        expect(input?.value).toBe('4.45435');
-        expect(dialog.textContent).toContain('€5.135');
-        expect(dialog.textContent).toContain('€21.837');
-        expect(dialog.textContent).toContain('calculation exceeds your available budget');
-        expect(dialog.textContent).toContain('Saved tariff for openrouter');
-        expect(dialog.textContent).toContain('llm_wiki.estimate_tokenizer_reference');
-        expect(dialog.textContent).not.toContain('llm_wiki.estimate_tokenizer_model');
-        expect(dialog.textContent).toContain('€0.8463 input and €3.5635 output');
+        const input = dialog.querySelector<HTMLInputElement>('input[inputmode="decimal"]');
+        expect(input?.getAttribute('aria-label')).toBe('Spending limit (€)');
+        expect(input?.value).toBe('4.45');
+        expect(dialog.textContent).toContain('€5.13');
+        const warning = dialog.querySelector<HTMLElement>('[role="status"]');
+        expect(warning?.textContent).toContain('Available balance or spending limit is below the estimate');
+        expect(warning?.className).toContain('orange');
         expect(startResourceProcessing).not.toHaveBeenCalled();
         act(() => { buttonWithText(dialog, 'Process').click(); });
         await flushProcessing();
         expect(startResourceProcessing).toHaveBeenCalledWith(expect.objectContaining({ max_cost_usd: 5 }));
     });
 
-    it('shows each role with its own provider tariff in a paired run', async () => {
+    it('shows each agent profile and its model in a paired run', async () => {
         const defaults = await vi.mocked(estimateResourceProcessing)({});
         vi.mocked(estimateResourceProcessing).mockResolvedValue({ ...defaults,
+            agent_id: 'builtin.llm-wiki.default', agent_name: 'Knowledge', agent_managed_by: 'builtin:llm-wiki',
             provider: 'openai', model: 'gpt-5.6-luna', cost_in_per_million_usd: .20, cost_out_per_million_usd: 1.20,
+            review_agent_id: 'builtin.llm-wiki.reviewer', review_agent_name: 'Reading reviewer', review_agent_managed_by: 'builtin:llm-wiki',
             review_provider: 'openrouter', review_model: 'openai/gpt-6.2-sol',
             review_cost_in_per_million_usd: 3, review_cost_out_per_million_usd: 15 });
         const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
-        expect(dialog.textContent).toContain('Reader gpt-5.6-luna · openai per million tokens · $0.20 input and $1.20 output');
-        expect(dialog.textContent).toContain('Reviewer openai/gpt-6.2-sol · openrouter per million tokens · $3.00 input and $15.00 output');
-        expect(dialog.textContent).not.toContain('Other providers');
+        expect(dialog.textContent).toContain('Knowledge');
+        expect(dialog.textContent).toContain('gpt-5.6-luna · openai');
+        expect(dialog.textContent).toContain('Reading reviewer');
+        expect(dialog.textContent).toContain('openai/gpt-6.2-sol · openrouter');
     });
 
     it('converts an edited currency amount to USD without replacing the stored budget on a rerender', async () => {
@@ -273,13 +276,20 @@ describe('Book budget currency', () => {
             display_currency: { code: 'EUR', symbol: '€', usd_rate: .8, source: 'test', fetched_at: '2026-10-04' },
             budget: { id: 'book-budget', limit_usd: .75, spent_usd: .2, reserved_usd: .1, remaining_usd: .45 } });
         const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
-        const input = dialog.querySelector<HTMLInputElement>('input[type="number"]');
-        expect(input?.value).toBe('0.6');
+        const input = dialog.querySelector<HTMLInputElement>('input[inputmode="decimal"]');
+        expect(input?.value).toBe('0.60');
+        act(() => {
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '');
+            input?.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        expect(input?.value).toBe('');
         act(() => {
             Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '0.4');
             input?.dispatchEvent(new Event('input', { bubbles: true }));
         });
-        expect(dialog.textContent).toContain('available: €0.16');
+        expect(dialog.textContent).toContain('€0.16');
+        act(() => { input?.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
+        expect(input?.value).toBe('0.40');
         act(() => { buttonWithText(dialog, 'Process').click(); });
         await flushProcessing();
         expect(startResourceProcessing).toHaveBeenCalledWith(expect.objectContaining({ max_cost_usd: .5 }));
@@ -287,15 +297,15 @@ describe('Book budget currency', () => {
 
 });
 
-it('explains automatic batch reduction while retaining the configured maximum and saved progress', async () => {
+it('displays fragment, call, and token counters cleanly', async () => {
     const estimate = await vi.mocked(estimateResourceProcessing)({});
-    vi.mocked(estimateResourceProcessing).mockResolvedValue({ ...estimate, batch_size: 2, saved_chunks: 4, remaining_chunks: 4 });
+    vi.mocked(estimateResourceProcessing).mockResolvedValue({ ...estimate, batch_size: 2, chunks_total: 8, saved_chunks: 4, remaining_chunks: 4, planned_calls: 6, input_token_bound: 12000, output_tokens_assumed: 3000 });
     const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" title="Book" onClose={vi.fn()} />);
     await flushProcessing();
-    expect(dialog.textContent).toContain('llm_wiki.batch_reduced');
-    expect(dialog.textContent).toContain('4 saved fragments');
-    const select = dialog.querySelector('select');
-    expect(select?.value).toBe('4');
+    expect(dialog.textContent).toContain('4/8');
+    expect(dialog.textContent).toContain('6');
+    expect(dialog.textContent).toContain('12K / 3K');
+    expect(dialog.querySelector('select')).toBeNull();
     expect(startResourceProcessing).not.toHaveBeenCalled();
 });
 
@@ -313,11 +323,60 @@ it('publishes saved review notes without AI calls even when budget is exhausted'
     const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="resources" onClose={vi.fn()} />);
     expect(buttonWithText(dialog, 'Process').disabled).toBe(true);
     expect(dialog.textContent).toContain('publish the reviewed notes now without additional AI calls');
+    expect(dialog.textContent).not.toContain('Publish with warnings');
     act(() => { buttonWithText(dialog, 'Publish now (no AI)').click(); });
     await flushProcessing();
     expect(publishSavedResourceProcessing).toHaveBeenCalledWith({ resource_id: 'note-1', source_table_id: 'resources' });
     expect(startResourceProcessing).not.toHaveBeenCalled();
     expect(dialog.textContent).toContain('Saved with observations to review');
+});
+
+it('sends an explicit no-AI override only after confirming warning publication', async () => {
+    const defaults = await vi.mocked(estimateResourceProcessing)({});
+    const estimate = { ...defaults, saved_chunks: 8, remaining_chunks: 0, can_publish_with_warnings: true, review_checkpoint_job_id: 'partial-1' };
+    vi.mocked(estimateResourceProcessing).mockResolvedValue(estimate);
+    vi.mocked(publishSavedResourceProcessing).mockResolvedValue(started);
+    const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="resources" onClose={vi.fn()} />);
+    expect(dialog.textContent).not.toContain('Publish now (no AI)');
+    act(() => { buttonWithText(dialog, 'Publish with warnings').click(); });
+    const readConfirmation = () => {
+        const confirm = [...document.body.querySelectorAll<HTMLElement>('[role="dialog"]')]
+            .find(candidate => candidate.textContent.includes('Publish notes pending verification?'));
+        assert(confirm, 'Missing the explicit warning confirmation');
+        return confirm;
+    };
+    const confirm = readConfirmation();
+    expect(confirm.textContent).toContain('“Pending verification” with the reason and source');
+    expect(confirm.textContent).toContain('No additional AI calls');
+    expect(publishSavedResourceProcessing).not.toHaveBeenCalled();
+    act(() => { buttonWithText(confirm, 'Cancel').click(); });
+    expect(publishSavedResourceProcessing).not.toHaveBeenCalled();
+
+    act(() => { buttonWithText(dialog, 'Publish with warnings').click(); });
+    act(() => { buttonWithText(readConfirmation(), 'Publish with warnings').click(); });
+    await flushProcessing();
+    expect(publishSavedResourceProcessing).toHaveBeenCalledExactlyOnceWith({
+        resource_id: 'note-1', source_table_id: 'resources', allow_unverified: true, review_checkpoint_job_id: 'partial-1',
+    });
+    expect(startResourceProcessing).not.toHaveBeenCalled();
+});
+
+it('does not expose warning publication without server eligibility or for incompatible saved notes', async () => {
+    const defaults = await vi.mocked(estimateResourceProcessing)({});
+    vi.mocked(estimateResourceProcessing).mockResolvedValue({
+        ...defaults, saved_chunks: 8, remaining_chunks: 0,
+    });
+    const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
+    expect(dialog.textContent).not.toContain('Publish with warnings');
+    const unbound = { ...defaults, can_publish_with_warnings: true, saved_chunks: 8, remaining_chunks: 0 };
+    vi.mocked(estimateResourceProcessing).mockResolvedValue(unbound);
+    await renderDialog(<ProcessResourceModal isOpen noteId="unbound" onClose={vi.fn()} />);
+    expect(dialog.textContent).not.toContain('Publish with warnings');
+    const incompatible = { ...unbound, review_checkpoint_job_id: 'partial-1', incompatible_saved_chunks: 8 };
+    vi.mocked(estimateResourceProcessing).mockResolvedValue(incompatible);
+    await renderDialog(<ProcessResourceModal isOpen noteId="note-2" onClose={vi.fn()} />);
+    expect(dialog.textContent).not.toContain('Publish with warnings');
+    expect(publishSavedResourceProcessing).not.toHaveBeenCalled();
 });
 
 it('allows authorizing an additional budget extension when the estimate exceeds available budget', async () => {
@@ -357,5 +416,5 @@ it('allows authorizing an additional budget extension when the estimate exceeds 
         source_table_id: 'table-1',
         additional_usd: 9,
     });
-    expect(dialog.textContent).toContain('limit of 70 USD per book');
+    expect(dialog.querySelector<HTMLInputElement>('input[inputmode="decimal"]')?.value).toBe('70.00');
 });

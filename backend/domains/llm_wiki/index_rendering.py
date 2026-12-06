@@ -109,6 +109,7 @@ def rebuild_dimension_indexes(
     config: dict[str, object],
     *,
     dependencies: RenderingDependencies,
+    only_keys: set[str] | None = None,
 ) -> list[dict[str, object]]:
     """Render one managed page for each value of a configured dimension."""
     field_name = str(prop.get("name") or prop.get("id") or "")
@@ -120,6 +121,8 @@ def rebuild_dimension_indexes(
         dependencies,
         prop,
     )
+    if only_keys is not None:
+        grouped = {key: item for key, item in grouped.items() if key in only_keys}
     output: list[dict[str, object]] = []
     ordered_groups = sorted(
         grouped.items(),
@@ -245,6 +248,12 @@ def _resource_metadata(
         "index",
     )
     return metadata
+
+
+def dimension_keys(metadata: RecordReader, prop: dict[str, object]) -> set[str]:
+    """Stable grouping keys shared by the full and incremental index paths."""
+    value = get_meta_value(metadata, {"properties": [prop]}, str(prop.get("id") or ""))
+    return {_value_key(item) for item in _as_values(value)}
 
 
 def _group_dimension_pages(

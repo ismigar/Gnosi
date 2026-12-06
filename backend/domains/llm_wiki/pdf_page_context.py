@@ -194,6 +194,23 @@ def pdf_margin_layout(chunks: list[dict[str, object]], origins: list[dict[str, o
     return omissions, slices
 
 
+def next_pdf_body_passages(chunks: list[dict[str, object]], margins: Set[str],
+                           body_slices: dict[str, dict[str, object]]) -> dict[str, dict[str, object]]:
+    """Index the next substantive paragraph within the same physical page and PDF."""
+    following: dict[str, dict[str, object]] = {}
+    previous: dict[str, dict[str, object]] = {}
+    for origin, raw in _pdf_segments(chunks):
+        key = segment_source_key(raw)
+        if key in margins:
+            continue
+        current = body_slices.get(key, raw)
+        last = previous.get(origin)
+        previous[origin] = current
+        if last is not None and _page(current) and _page(last) == _page(current):
+            following[segment_source_key(last)] = current
+    return following
+
+
 def running_pdf_margins(chunks: list[dict[str, object]]) -> set[str]:
     return pdf_margin_layout(chunks, [])[0]
 
@@ -303,13 +320,16 @@ class PageContext:
 
 def page_context(edges: dict[str, list[PageEdge]], evidence: list[dict[str, object]],
                  anchors: list[dict[str, object]], *,
-                 body_slices: dict[str, dict[str, object]] | None = None) -> PageContext:
+                 body_slices: dict[str, dict[str, object]] | None = None,
+                 next_body: dict[str, dict[str, object]] | None = None,
+                 continuation_from: str = "") -> PageContext:
     """Include only edges of the cited/primary originals, once, without walking the book."""
     if not (edges or body_slices):
         return PageContext([], [], original_evidence=tuple(evidence), anchors=tuple(anchors))
     positions = {segment_source_key(s): i for i, s in enumerate(evidence, 1)}
     extra: list[dict[str, object]] = []
     pairs: dict[tuple[int, int], None] = {}
+    followups: list[dict[str, object]] = []
     for anchor in anchors:
         if segment_source_key(anchor) not in positions:
             continue
@@ -322,6 +342,16 @@ def page_context(edges: dict[str, list[PageEdge]], evidence: list[dict[str, obje
                     extra.append(source)
                     positions[key] = len(evidence) + len(extra)
             pairs[positions[left], positions[right]] = None
+            # The first paragraph can merely finish a sentence; a list item
+            # may start in the following paragraph. Keep its locator separate.
+            if (next_body and segment_source_key(anchor) == continuation_from
+                    and _overlap(anchor, before) and (following := next_body.get(right)) is not None):
+                followups.append(following)
+    for following in followups:
+        key = segment_source_key(following)
+        if key not in positions:
+            extra.append(following)
+            positions[key] = len(evidence) + len(extra)
     if body_slices:
         for original in evidence:
             body = body_slices.get(segment_source_key(original))

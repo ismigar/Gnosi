@@ -13,6 +13,8 @@ import mimetypes
 import os
 import shutil
 import tempfile
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
@@ -47,6 +49,22 @@ VIDEO_EXTENSIONS = {".mp4", ".mov", ".mkv", ".avi", ".m4v", ".mpeg", ".mpg", ".w
 
 class ExtractionError(RuntimeError):
     """A source exists but cannot be converted into readable segments."""
+
+
+class OfflineTranscriptionRequired(ExtractionError):
+    """Offline publication cannot regenerate a model-derived transcript."""
+
+
+_ALLOW_TRANSCRIPTION = ContextVar("llm_wiki_allow_source_transcription", default=True)
+
+
+@contextmanager
+def without_transcription():
+    token = _ALLOW_TRANSCRIPTION.set(False)
+    try:
+        yield
+    finally:
+        _ALLOW_TRANSCRIPTION.reset(token)
 
 
 def capability_report() -> dict[str, object]:
@@ -131,7 +149,7 @@ def extract_resource_sources(
                     f"{input_kind}|{value}|{origin.get('kind')}".encode("utf-8")
                 ).hexdigest()
             origins.extend(extracted)
-        except MetadataUnavailable:
+        except (MetadataUnavailable, OfflineTranscriptionRequired):
             # Required input is still downloading. A body-only fallback would
             # persist an incomplete source as a successful ingestion.
             raise
@@ -336,10 +354,14 @@ def _available_tesseract_languages(binary: str) -> set[str]:
 
 
 def _extract_audio(path: Path) -> list[dict[str, object]]:
+    if not _ALLOW_TRANSCRIPTION.get():
+        raise OfflineTranscriptionRequired("This source requires transcription and cannot be re-extracted without AI")
     return document_domain.extract_audio(path)
 
 
 def _extract_video(path: Path) -> list[dict[str, object]]:
+    if not _ALLOW_TRANSCRIPTION.get():
+        raise OfflineTranscriptionRequired("This source requires transcription and cannot be re-extracted without AI")
     return document_domain.extract_video(
         path,
         extract_audio_segments=_extract_audio,

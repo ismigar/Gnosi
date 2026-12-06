@@ -25,7 +25,7 @@ class JsonWriter(Protocol):
         path: Path,
         payload: object,
         *,
-        indent: int,
+        indent: int | None,
         ensure_ascii: bool,
     ) -> object: ...
 
@@ -72,19 +72,10 @@ def rebuild_search_cache(
             continue
         path = dependencies.page_path(page)
         _portable_metadata, body = dependencies.read_page(path)
-        title = dependencies.title(page)
-        records.append(
-            {
-                "id": dependencies.page_id(page),
-                "title": title,
-                "note_type": dependencies.note_kind(page),
-                "managed_role": str(metadata.get("llm_wiki_role") or ""),
-                "excerpt": " ".join(body.split())[:1200],
-                "vector": dependencies.vector(f"{title}\n{body}"),
-                "source_table_id": str(metadata.get("llm_wiki_source_table_id") or ""),
-                "resource_id": str(metadata.get("llm_wiki_resource_id") or ""),
-            }
-        )
+        records.append(search_record(
+            dependencies.page_id(page), dependencies.title(page),
+            dependencies.note_kind(page), metadata, body, dependencies.vector,
+        ))
     root = dependencies.local_data() / "llm_wiki"
     root.mkdir(parents=True, exist_ok=True)
     dependencies.json_writer(
@@ -109,6 +100,53 @@ def rebuild_search_cache(
     return len(records)
 
 
+def search_record(
+    identifier: str, title: str, kind: str, metadata: RecordReader, body: str,
+    vector: Callable[[str], list[float]],
+) -> dict[str, object]:
+    return {
+        "id": identifier,
+        "title": title,
+        "note_type": kind,
+        "managed_role": str(metadata.get("llm_wiki_role") or ""),
+        "excerpt": " ".join(body.split())[:1200],
+        "vector": vector(f"{title}\n{body}"),
+        "source_table_id": str(metadata.get("llm_wiki_source_table_id") or ""),
+        "resource_id": str(metadata.get("llm_wiki_resource_id") or ""),
+    }
+
+
+def apply_search_delta(
+    brain_table_id: str, records: list[dict[str, object]], *,
+    dependencies: SearchDependencies,
+    path_for_index: Callable[[str], Path],
+    logger: logging.Logger,
+) -> int:
+    """Merge a partial read into both search stores; absence isn't deletion."""
+    if not records:
+        return 0
+    existing = load_search_cache(
+        brain_table_id, local_data=dependencies.local_data, safe_token=dependencies.safe_token,
+    )
+    merged = {str(item["id"]): item for item in existing if item.get("id")}
+    merged.update({str(item["id"]): item for item in records})
+    # If SQLite was never built, seed it from the previous local snapshot too.
+    # An empty partial database must not mask records still present in JSON.
+    sqlite_delta = records if path_for_index(brain_table_id).exists() else list(merged.values())
+    changed = upsert_search_records(
+        brain_table_id, sqlite_delta, path_for_index=path_for_index, logger=logger, strict=True,
+    )
+    root = dependencies.local_data() / "llm_wiki"
+    dependencies.json_writer(
+        root / f"search-{dependencies.safe_token(brain_table_id)}.json",
+        {"brain_table_id": brain_table_id, "updated_at": dt.datetime.now(dt.timezone.utc).isoformat(),
+         "notes": list(merged.values())},
+        indent=None, ensure_ascii=False,
+    )
+    dependencies.clear_search_cache(brain_table_id)
+    return changed
+
+
 def fts_path(
     brain_table_id: str,
     *,
@@ -128,25 +166,33 @@ def upsert_search_records(
     replace_snapshot: bool = False,
     path_for_index: Callable[[str], Path],
     logger: logging.Logger,
+    strict: bool = False,
 ) -> int:
     """Apply only changed records to the FTS5 sidecar."""
     prepared = [dict(item) for item in records if isinstance(item, dict) and item.get("id")]
     try:
         with sqlite3.connect(path_for_index(brain_table_id), timeout=30) as connection:
             _prepare_database(connection)
-            existing = {
-                str(identifier): str(raw)
-                for identifier, raw in connection.execute(
-                    "SELECT id, record_json FROM notes_fts"
-                ).fetchall()
-            }
-            incoming_ids = {str(item.get("id")) for item in prepared}
+            incoming_ids = {str(item["id"]) for item in prepared}
             if replace_snapshot:
+                existing = dict(connection.execute("SELECT id, record_json FROM notes_fts"))
                 _delete_stale_records(connection, existing, incoming_ids)
+            else:
+                ids = sorted(incoming_ids)
+                existing = {}
+                for start in range(0, len(ids), 500):
+                    chunk = ids[start:start + 500]
+                    placeholders = ",".join("?" for _ in chunk)
+                    existing.update(connection.execute(
+                        f"SELECT id, record_json FROM notes_fts WHERE id IN ({placeholders})",  # noqa: S608
+                        chunk,
+                    ))
             changed = _write_changed_records(connection, prepared, existing)
-            _write_index_metadata(connection)
+            _write_index_metadata(connection, complete=replace_snapshot)
             return changed
     except sqlite3.DatabaseError:
+        if strict:
+            raise
         logger.exception("Unable to refresh the Brain FTS5 sidecar")
     return 0
 
@@ -341,7 +387,7 @@ def _write_changed_records(
     return changed
 
 
-def _write_index_metadata(connection: sqlite3.Connection) -> None:
+def _write_index_metadata(connection: sqlite3.Connection, *, complete: bool) -> None:
     connection.execute(
         "INSERT OR REPLACE INTO index_meta(key,value) VALUES('updated_at',?)",
         (dt.datetime.now(dt.timezone.utc).isoformat(),),
@@ -352,10 +398,10 @@ def _write_index_metadata(connection: sqlite3.Connection) -> None:
         "INSERT OR REPLACE INTO index_meta(key,value) VALUES('record_count',?)",
         (str(count),),
     )
-    connection.execute(
-        "INSERT OR REPLACE INTO index_meta(key,value) VALUES('stale',?)",
-        ("0",),
-    )
+    if complete:
+        connection.execute("INSERT OR REPLACE INTO index_meta(key,value) VALUES('stale','0')")
+    else:
+        connection.execute("INSERT OR IGNORE INTO index_meta(key,value) VALUES('stale','1')")
 
 
 __all__ = [

@@ -351,16 +351,26 @@ class SemanticReader:
             prior: dict[str, Any] = next((issue for issue in draft["issues"].values()
                           if issue["chunk_id"] == owner and issue["source"] == passage_key(source)), {})
             extra = surrounding.get(passage_key(source)) if (key, passage_key(source)) in wider_context else None
+            candidate_reader = getattr(getattr(worker.dependencies, "generate_structured", None), "__self__", None)
+            reader_repair_runtime = (
+                candidate_reader
+                if candidate_reader is not None and hasattr(candidate_reader, "identity")
+                and hasattr(candidate_reader, "generate_structured")
+                and getattr(candidate_reader, "identity", None) != getattr(reviewer, "identity", None)
+                else None
+            )
             passage, sources = resolve_rejection(worker, reviewer, review, position, neighbours, draft["evidence"],
                                                  tuple(draft["review_jobs"]), prior.get("reason", ""),
                                                  _active_prior_findings(prior),
-                                                 prior.get("rejected_proposal"), surrounding=extra)
+                                                 prior.get("rejected_proposal"), surrounding=extra,
+                                                 reader_runtime=reader_repair_runtime)
             return passage, sources, worker.models
 
         remaining = [(key, position) for key, review in reviews.items() for position in review.rejected]
         if remaining:
             # Repair threads share the original PDF layout for this resource.
             _ = self.reader.pdf_edges
+            _ = self.reader.next_pdf_body_passages
         outcomes = repair_passages(remaining, repair, workers=REPAIR_WORKERS)
 
         for key, review in reviews.items():

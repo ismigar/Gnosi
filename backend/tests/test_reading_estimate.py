@@ -365,3 +365,52 @@ def test_shipped_prices_include_direct_pair_and_preserve_explicit_newer_tariff(m
     supply_reading_models(shipped)
     assert offer["context_window"] == 1_050_000 and catalog.catalog_model_cost("openai", "gpt-6.2-sol")["cost_in"] == 3
     assert catalog.catalog_model_cost("unrelated", "gpt-6.2-sol") is None
+
+
+def test_granularity_scales_semantic_estimate_cost_and_exposes_agent_profiles(monkeypatch, tmp_path):
+    from backend.agent import model_catalog
+
+    origin = finalize_origin({'kind': 'text', 'label': 'Book', 'input_order': 0,
+                              'segments': [{'text': f'Substantive argument {i}. ' * 60, 'locator': {'page': i + 1}}
+                                           for i in range(24)]})
+    reader_snapshot = SimpleNamespace(
+        agent_id='builtin.llm-wiki.default',
+        profile={'id': 'builtin.llm-wiki.default', 'name': 'Knowledge', 'managed_by': 'builtin:llm-wiki'},
+    )
+    reviewer_snapshot = SimpleNamespace(
+        agent_id='builtin.llm-wiki.reviewer',
+        profile={'id': 'builtin.llm-wiki.reviewer', 'name': 'Reading reviewer', 'managed_by': 'builtin:llm-wiki'},
+    )
+    runtime = SimpleNamespace(
+        agent_id='builtin.llm-wiki.default', provider='openai', model='gpt-5.6-luna',
+        identity='runtime', reading_engine='semantic', snapshot=reader_snapshot,
+        instructions='Preserve evidence.', input_budget=120000, count_tokens=lambda text: len(text.encode()),
+    )
+    reviewer = SimpleNamespace(
+        agent_id='builtin.llm-wiki.reviewer', provider='openai', model='gpt-6.2-sol',
+        identity='review-v1', snapshot=reviewer_snapshot,
+        instructions='Check citations.', input_budget=120000, audit_batch_size=4, count_tokens=len,
+    )
+    monkeypatch.setattr(estimate, 'prepare_reading_runtime', lambda *_: runtime)
+    monkeypatch.setattr("backend.services.llm_wiki_reading_runtime.prepare_review_runtime", lambda *_: reviewer)
+    monkeypatch.setattr(estimate.llm_wiki_extractors, 'extract_resource_sources', lambda *_: ([origin], []))
+    monkeypatch.setattr(estimate.llm_wiki_config, 'load_config', lambda: {})
+    monkeypatch.setattr(estimate.llm_wiki, '_dimension_context', lambda *_: ({}, []))
+    monkeypatch.setattr(estimate.llm_wiki, '_load_brain_index', lambda *_: [])
+    monkeypatch.setattr(estimate.llm_wiki_storage, 'get_job_status', lambda *_: {})
+    monkeypatch.setattr(model_catalog, 'catalog_model_cost',
+                        lambda _p, m: {'cost_in': 2.0, 'cost_out': 12.0} if m == 'gpt-6.2-sol' else {'cost_in': 0.2, 'cost_out': 1.2})
+
+    essential = estimate.estimate('book', {}, '', tmp_path, {'id': 'table'}, {}, 'brain', granularity='essential')
+    balanced = estimate.estimate('book', {}, '', tmp_path, {'id': 'table'}, {}, 'brain', granularity='balanced')
+    exhaustive = estimate.estimate('book', {}, '', tmp_path, {'id': 'table'}, {}, 'brain', granularity='exhaustive')
+
+    assert essential['output_tokens_assumed'] < balanced['output_tokens_assumed'] < exhaustive['output_tokens_assumed']
+    assert essential['cost_usd'] < balanced['cost_usd'] < exhaustive['cost_usd']
+    assert essential['estimate_id'] != balanced['estimate_id'] != exhaustive['estimate_id']
+    assert balanced['agent_id'] == 'builtin.llm-wiki.default'
+    assert balanced['agent_name'] == 'Knowledge'
+    assert balanced['agent_managed_by'] == 'builtin:llm-wiki'
+    assert balanced['review_agent_id'] == 'builtin.llm-wiki.reviewer'
+    assert balanced['review_agent_name'] == 'Reading reviewer'
+    assert balanced['review_agent_managed_by'] == 'builtin:llm-wiki'

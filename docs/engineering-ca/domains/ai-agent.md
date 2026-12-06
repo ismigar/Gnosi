@@ -816,6 +816,16 @@ incloses les taules dins de pàgines. Ofereix la revisió determinista amb el
 resum a la mateixa vista i propostes de connexió amb IA que actualitzen i obren
 la bústia existent. Les accions de manteniment ja no apareixen als ajustos.
 
+Després de publicar, la cerca del Cervell incorpora les notes que s’han escrit i
+Gnosi actualitza els índexs del recurs i de les dimensions afectades. Aquesta
+passada no torna a llegir la resta de notes. Si un fitxer necessari no està
+disponible, o si hi ha una revisió global en curs, els canvis pendents es desen
+al Mac i la publicació de les notes no es dona per fallida. Una actualització
+parcial conserva les entrades de cerca anteriors que no s’han pogut comprovar.
+**Eines del Cervell → Revisar Cervell** i el manteniment programat reintenten
+primer els índexs pendents, sense republicar les notes ni demanar cap revisió
+amb IA.
+
 `backend/domains/configuration/llm_wiki.py` valida la taula Brain, les taules
 d’origen, les dimensions categòriques, els camps de fitxer/URL, els valors fixos
 i els destins de relació abans de mutar l’esquema. Després crea els rols i les

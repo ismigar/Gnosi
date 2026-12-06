@@ -5,11 +5,7 @@ import type {
 } from '../../../../shared/api/resource-processing';
 
 
-export const BOOK_LIMIT_USD = 5;
-
-export function bookSpendingCeiling(estimate: ResourceProcessingEstimate | null): number {
-    return estimate?.budget?.authorized_limit_usd ?? BOOK_LIMIT_USD;
-}
+export const DEFAULT_SPENDING_LIMIT_USD = 5;
 
 export function remainingBookBudget(estimate: ResourceProcessingEstimate | null, limit: number): number {
     const budget = estimate?.budget;

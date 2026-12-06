@@ -17,6 +17,7 @@ import { useRelationHistory } from './useRelationHistory';
 import { useUndoRedo } from './useUndoRedo';
 import { usePageMutations } from './usePageMutations';
 import { useExternalCatalogRefresh } from './useExternalCatalogRefresh';
+import { applyExternalCatalog } from './externalCatalogState';
 import { fetchVaultPages, fetchVaultSidebarSummary, fetchVaultGlobalIndex } from '../../../shared/api/vaults';
 import { readPages } from './readers';
 export function useDashboardActions() {
@@ -33,8 +34,12 @@ export function useDashboardActions() {
     }, ({ pages, globalIndex }) => {
         // Catalog/search state is separate from tabs and editor document state.
         // Do not call loadPage or replace editor content on external changes.
-        records.syncPagesState(pages);
-        state.setGlobalIndex(globalIndex);
+        applyExternalCatalog(
+            { pages: state.pages, globalIndex: state.globalIndex },
+            { pages, globalIndex },
+            records.syncPagesState,
+            state.setGlobalIndex,
+        );
     });
     const navigation = useNavigationHistory(state);
     const loading = usePageLoading({ ...state, ...records, ...data, ...navigation });
