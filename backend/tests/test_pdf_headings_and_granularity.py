@@ -12,6 +12,7 @@ from backend.domains.llm_wiki.pdf_headings import (
 )
 from backend.domains.llm_wiki.reading_granularity import (
     granularity_instruction,
+    granularity_review_instruction,
     normalize_granularity,
 )
 from backend.domains.llm_wiki.reading_identity import (
@@ -69,6 +70,19 @@ def test_detect_pdf_typographic_headings_builds_hierarchy_and_ignores_running_he
         "Chapter 1 Foundations",
         "1.2 Practical Application",
     ]
+    # Heading joined into the start/middle of a body paragraph by pypdf extraction
+    assert apply_pdf_heading(
+        structure,
+        "Intro lead 1.1 Why Structure Matters Body text continues immediately after heading.",
+        page_one,
+        base_depth=0,
+        base_title="",
+    )
+    locator_three = merge_pdf_section({}, structure)
+    assert [node["title"] for node in locator_three["section_path"]] == [
+        "Chapter 1 Foundations",
+        "1.1 Why Structure Matters",
+    ]
 
 
 def test_reading_chunks_keeps_subsections_intact_and_splits_at_subsection_boundaries() -> None:
@@ -104,8 +118,13 @@ def test_granularity_normalization_instructions_and_identity_isolation() -> None
     assert normalize_granularity("ESSENTIAL") == "essential"
     assert normalize_granularity("exhaustive") == "exhaustive"
     assert "core theses" in granularity_instruction("essential").lower()
-    assert "distinct substantive idea" in granularity_instruction("balanced").lower()
-    assert "maximum conceptual detail" in granularity_instruction("exhaustive").lower()
+    assert "0 to 1 note" in granularity_instruction("essential").lower()
+    assert "1 to 2 notes" in granularity_instruction("balanced").lower()
+    assert "never one note per paragraph" in granularity_instruction("balanced").lower()
+    assert "maximum detail" in granularity_instruction("exhaustive").lower()
+    assert "essential granularity" in granularity_review_instruction("essential").lower()
+    assert "balanced granularity" in granularity_review_instruction("balanced").lower()
+    assert "exhaustive granularity" in granularity_review_instruction("exhaustive").lower()
 
     chunks = [{"id": "chunk-1", "segments": [{"id": "s1", "text": "Idea."}]}]
     default_id = reading_identity("rev-1", chunks, [], [])

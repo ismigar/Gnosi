@@ -34,7 +34,7 @@ RepairOutcomes = dict[tuple[str, int], ReadingOutcome[tuple[str, int], RepairRes
 
 ENGINE_VERSION = 2
 EXTRACTION_WORKERS = 3
-REPAIR_WORKERS = 4
+REPAIR_WORKERS = 6
 
 
 def _active_prior_findings(prior: dict[str, Any]) -> tuple[str, ...] | None:
@@ -223,7 +223,7 @@ class SemanticReader:
                    "primary_passages": [source_view({**s, "origin_label": c.get("origin_label")}) for c in selected for s in records(c.get("segments"))], "properties": fields(self.reader.dimensions),
                    "brain_notes": self.reader.relevant_index("", primary, maximum=8,
                                                            limit=auxiliary_limit(self.reader.budget, 12, 4000)), **context,
-                   "instruction": "Interpret each primary passage in the supplied order. Return exactly one passages entry per primary passage, with substantive atomic reading notes or a concrete omission reason. " + granularity_instruction(granularity) + " A sentence ending mid-list does not erase its already complete claims: explain each supported claim in note bodies before considering the unfinished tail. Never invent missing list items. Coverage reasons must explain substantive claims retained or source-grounded exclusion, not justify loss by a processing boundary. Each note needs an exact quote from its own primary passage. Context clarifies interpretation, not additional extraction. Preserve qualifications and distinct voices; connect supported ideas with [[wikilinks]]. Record themes, unresolved questions and contradictions; do not edit previous memory or choose workflow actions."}
+                   "instruction": "Interpret the supplied primary passages in order. Return exactly one passages entry per primary passage, either containing notes or an empty notes list with a concrete omission reason. " + granularity_instruction(granularity) + " A sentence ending mid-list does not erase its already complete claims: explain each supported claim in note bodies before considering the unfinished tail. Never invent missing list items. Coverage reasons must explain substantive claims retained or source-grounded exclusion (including consolidation into a sibling note under the selected granularity), not justify loss by a processing boundary. Each note needs an exact quote from its own primary passage. Context clarifies interpretation, not additional extraction. Preserve qualifications and distinct voices; connect supported ideas with [[wikilinks]]. Record themes, unresolved questions and contradictions; do not edit previous memory or choose workflow actions."}
         if paired:
             payload["instruction"] = str(payload["instruction"]) + (
                 " For each primary passage set needs_specialist when ambiguity, contradiction, uncertain attribution, "
