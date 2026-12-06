@@ -59,4 +59,16 @@ describe('VaultMarkdown', () => {
         const html = renderToStaticMarkup(<VaultMarkdown md={md} />);
         expect(html).toMatch(/<h1[^>]*>.*📦 Recursos.*<\/h1>\s*<p>Recursos pendents de processar<\/p>/);
     });
+    it('maps heading span rgb() and block div backgrounds to theme-aware highlight tokens', () => {
+        const md = [
+            '# <span style="background-color: rgb(231, 243, 248);">📥 Safata d’entrada</span>',
+            '',
+            '<div style="background-color: orange;"># ✅ Accionables</div>',
+        ].join('\n');
+        const html = renderToStaticMarkup(<VaultMarkdown md={md} />);
+        expect(html).toContain('data-gnosi-highlight="blue"');
+        expect(html).toContain('background-color:var(--gnosi-highlight-blue-bg)');
+        expect(html).toContain('data-gnosi-highlight="orange"');
+        expect(html).toContain('background-color:var(--gnosi-highlight-orange-bg)');
+    });
 });

@@ -1,6 +1,7 @@
 import { defaultUrlTransform } from 'react-markdown';
 import type { CSSProperties } from 'react';
 import { withActiveVault } from '../resources/fileResourcePaths';
+import { normalizeBlockNoteColor } from './markdown-mapper/colors';
 
 interface RgbColor {
     readonly b: number;
@@ -155,6 +156,28 @@ function readableTextForBg(bg: unknown): string | null {
     return yiq >= 140 ? '#1f2933' : '#f2f2f2';
 }
 
+const HIGHLIGHT_TOKENS = new Set([
+    'gray', 'brown', 'red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink',
+]);
+
+function resolveHighlightToken(raw: unknown): string | undefined {
+    const normalized = normalizeBlockNoteColor(raw);
+    return normalized && HIGHLIGHT_TOKENS.has(normalized) ? normalized : undefined;
+}
+
+export function decodeStyleHighlightToken(href: unknown): string | undefined {
+    if (typeof href !== 'string') return undefined;
+    let raw = href.slice(STYLE_HREF_SENTINEL.length);
+    try { raw = decodeURIComponent(raw); } catch { /* leave raw */ }
+    for (const kv of raw.split('&')) {
+        const [k, v] = kv.split('=');
+        if (k === 'b' && v && SAFE_COLOR_RE.test(v)) {
+            return resolveHighlightToken(v);
+        }
+    }
+    return undefined;
+}
+
 // Decodes the payload of a `gnosi-style:` href into a React style object.
 // Revalidates each color (defense in depth: we don't trust that the href hasn't been
 // manipulated).
@@ -163,16 +186,23 @@ export function decodeStylePayload(href: unknown): InlineStyle {
     let raw = href.slice(STYLE_HREF_SENTINEL.length);
     try { raw = decodeURIComponent(raw); } catch { /* we leave it raw */ }
     const style: InlineStyle = {};
+    let usesThemeHighlight = false;
     for (const kv of raw.split('&')) {
         const [k, v] = kv.split('=');
         if (!v || !SAFE_COLOR_RE.test(v)) continue;
         if (k === 'c') style.color = v;
-        else if (k === 'b') style.backgroundColor = v;
+        else if (k === 'b') {
+            const token = resolveHighlightToken(v);
+            if (token) {
+                style.backgroundColor = `var(--gnosi-highlight-${token}-bg)`;
+                usesThemeHighlight = true;
+            } else {
+                style.backgroundColor = v;
+            }
+        }
     }
-    // With a background but no explicit text color, we force text that contrasts with
-    // the background so it's readable in both light and DARK mode (otherwise, the highlight
-    // light-colored from Notion + light text from the dark theme ended up invisible).
-    if (style.backgroundColor && !style.color) {
+    // With a raw non-theme background and no explicit text color, force contrasting text.
+    if (style.backgroundColor && !style.color && !usesThemeHighlight) {
         const fg = readableTextForBg(style.backgroundColor);
         if (fg) style.color = fg;
     }
@@ -207,8 +237,21 @@ export const convertInlineHtmlToMd = (md?: string | null): string | null | undef
         const safeText = text.replace(/[\][]/g, '').replace(/[\r\n]+/g, ' ').trim();
         return `[${safeText}](${STYLE_HREF_SENTINEL}${encodeStylePayload(color, bg)})`;
     });
-    // Underline and BLOCK color divs: no clean equivalent in the preview →
-    // we keep the inner content and discard the wrapper.
+    // Preserve block-colored headings (`<div style="background-color: ..."># Title</div>`)
+    // as highlighted headings so they match BlockNote in read-only Markdown previews.
+    out = out.replace(/<div\b[^>]*\sstyle="([^"]*)"[^>]*>\s*(#{1,6}[ \t]+)([^\n<]+?)\s*<\/div>/gi, (
+        _match: string,
+        style: string,
+        hashes: string,
+        headingText: string,
+    ) => {
+        const color = pickStyleColor(style, 'color');
+        const bg = pickStyleColor(style, 'background-color');
+        if (!color && !bg) return `${hashes}${headingText}`;
+        const safeText = headingText.replace(/[\][]/g, '').trim();
+        return `${hashes}[${safeText}](${STYLE_HREF_SENTINEL}${encodeStylePayload(color, bg)})`;
+    });
+    // Underline and other BLOCK color divs: keep the inner content and discard the wrapper.
     out = out.replace(/<\/?u>/gi, '');
     out = out.replace(/<div\b[^>]*\sstyle="[^"]*"[^>]*>([\s\S]*?)<\/div>/gi, '$1');
     return out;

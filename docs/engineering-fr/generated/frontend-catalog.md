@@ -54,7 +54,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | `app` | 22 | 2498 | 0 |
 | `features` | 1350 | 142275 | 56 |
 | `generated` | 3 | 60353 | 624 |
-| `shared` | 366 | 38401 | 534 |
+| `shared` | 367 | 38771 | 534 |
 
 ## app
 
@@ -1608,7 +1608,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/shared/editor/PageHoverCard.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/PageHoverCard.tsx) | 254 | `PageHoverCard` | — |
 | [`frontend/src/shared/editor/SavedFeedback.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/SavedFeedback.tsx) | 14 | `SAVED_FEEDBACK_DURATION_MS`, `SavedFeedback` | — |
 | [`frontend/src/shared/editor/VaultEditorContext.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/VaultEditorContext.ts) | 43 | `VaultEditorContext` | — |
-| [`frontend/src/shared/editor/VaultMarkdown.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/VaultMarkdown.tsx) | 360 | `VaultMarkdown`, `VaultMarkdownTransclusion` | — |
+| [`frontend/src/shared/editor/VaultMarkdown.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/VaultMarkdown.tsx) | 368 | `VaultMarkdown`, `VaultMarkdownTransclusion` | — |
 | [`frontend/src/shared/editor/WikilinkContextMenu.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/WikilinkContextMenu.tsx) | 199 | `WikilinkContextMenu` | — |
 | [`frontend/src/shared/editor/WikilinkHoverPreview.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/WikilinkHoverPreview.tsx) | 300 | `WikilinkHoverPreview` | — |
 | [`frontend/src/shared/editor/WikilinkInline.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/WikilinkInline.tsx) | 275 | `WikilinkInline` | — |
@@ -1616,10 +1616,11 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/shared/editor/locales/ca.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/locales/ca.ts) | 423 | `blocknoteCa` | — |
 | [`frontend/src/shared/editor/locales/registry.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/locales/registry.ts) | 37 | `localeExportName`, `resolveBlockNoteDictionary` | — |
 | [`frontend/src/shared/editor/managedMarkdownUtils.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/managedMarkdownUtils.ts) | 80 | `normalizeManagedBlockSpacing`, `stripManagedBlockMarkers` | — |
+| [`frontend/src/shared/editor/markdown-mapper/colors.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/colors.ts) | 195 | `normalizeBlockNoteColor` | — |
 | [`frontend/src/shared/editor/markdown-mapper/model.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/model.ts) | 95 | `createSerializationContext`, `isInlineNode`, `isMarkdownBlock`, `isMarkdownParserEditor`, `isRecord`, `isUnknownArray`, `legacyString`, `legacyStringOrEmpty`, `propsOf`, `stylesOf`, `toBlockArray`, `toInlineArray` | — |
 | [`frontend/src/shared/editor/markdown-mapper/parse-directives.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/parse-directives.ts) | 301 | `richMarkdownToBlocks` | — |
-| [`frontend/src/shared/editor/markdown-mapper/parse-inline.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/parse-inline.ts) | 245 | `processInlineSyntax` | — |
-| [`frontend/src/shared/editor/markdown-mapper/parse-plain.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/parse-plain.ts) | 289 | `extractStyledBlockWrapper`, `parseInlineFromMarkdown`, `parsePlainMarkdownBlock` | — |
+| [`frontend/src/shared/editor/markdown-mapper/parse-inline.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/parse-inline.ts) | 367 | `processInlineSyntax` | — |
+| [`frontend/src/shared/editor/markdown-mapper/parse-plain.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/parse-plain.ts) | 291 | `extractStyledBlockWrapper`, `parseInlineFromMarkdown`, `parsePlainMarkdownBlock` | — |
 | [`frontend/src/shared/editor/markdown-mapper/parse-promotions.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/parse-promotions.ts) | 272 | `promoteParsedBlocks` | — |
 | [`frontend/src/shared/editor/markdown-mapper/parse-table.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/parse-table.ts) | 77 | `isTableStart`, `parseTable` | — |
 | [`frontend/src/shared/editor/markdown-mapper/protocol.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/protocol.ts) | 44 | `CORRUPTED_FILE_PROTOCOL_SENTINEL`, `FILE_PROTOCOL_SENTINEL`, `LEGACY_FILE_PROTOCOL_SENTINEL`, `fileUrlToSentinel`, `normalizeCalloutType`, `sentinelToFileUrl` | — |
@@ -1637,7 +1638,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/shared/editor/vault-markdown/transclusionModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/vault-markdown/transclusionModel.ts) | 256 | `MAX_TRANSCLUSION_DEPTH`, `TRANSCLUSION_HREF_SENTINEL`, `embeddedMediaKind`, `extractSectionMarkdown`, `listSectionReferences`, `parseTransclusionReference`, `resolveTransclusionLocally`, `transclusionGuard`, `transclusionKey`, `transclusionSourceRange` | — |
 | [`frontend/src/shared/editor/vault-markdown/vaultMarkdownModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/vault-markdown/vaultMarkdownModel.ts) | 52 | `citationEvidence`, `latexFencesToMath`, `reactNodeText` | — |
 | [`frontend/src/shared/editor/vaultMarkdownBlocks.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/vaultMarkdownBlocks.ts) | 162 | `parseVaultMarkdownBlocks` | — |
-| [`frontend/src/shared/editor/vaultMarkdownUtils.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/vaultMarkdownUtils.ts) | 246 | `CITE_HREF_SENTINEL`, `STYLE_HREF_SENTINEL`, `WIKILINK_HREF_SENTINEL`, `convertInlineHtmlToMd`, `convertWikilinksToMd`, `decodeStylePayload`, `normalizeAssetUrl`, `wikilinkUrlTransform` | — |
+| [`frontend/src/shared/editor/vaultMarkdownUtils.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/vaultMarkdownUtils.ts) | 289 | `CITE_HREF_SENTINEL`, `STYLE_HREF_SENTINEL`, `WIKILINK_HREF_SENTINEL`, `convertInlineHtmlToMd`, `convertWikilinksToMd`, `decodeStyleHighlightToken`, `decodeStylePayload`, `normalizeAssetUrl`, `wikilinkUrlTransform` | — |
 | [`frontend/src/shared/editor/wikilink-context-menu/wikilinkContextMenuModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/wikilink-context-menu/wikilinkContextMenuModel.ts) | 46 | `adjustedContextMenuPosition`, `nextEnabledMenuIndex` | — |
 | [`frontend/src/shared/editor/wikilinkInlineModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/wikilinkInlineModel.ts) | 87 | `clearWikilinkResolutionCache`, `isUuidTarget`, `resolveWikilinkTarget`, `resolveWikilinkTargetLocal` | — |
 | [`frontend/src/shared/editor/wikilinkPreviewCache.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/wikilinkPreviewCache.ts) | 51 | `invalidatePreviewCache`, `readWikilinkPreviewCache`, `writeWikilinkPreviewCache` | — |
