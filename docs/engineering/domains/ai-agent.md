@@ -766,6 +766,14 @@ embedded tables. It offers deterministic review with an in-view report and AI
 connection proposals that refresh and open the existing connection inbox.
 Maintenance actions no longer appear in plugin settings.
 
+After publication, Brain search picks up the notes that were written, and
+Gnosi updates the resource and affected dimension indexes without rereading
+other notes. When a required file is unavailable or a full review is running,
+pending updates are stored locally without marking note publication as failed.
+A partial update preserves previous search entries that could not be checked.
+**Brain tools → Review Brain** and scheduled maintenance retry pending indexes
+first, without republishing the notes or requesting AI review.
+
 `backend/domains/configuration/llm_wiki.py` validates the Brain table, source
 tables, categorical dimensions, file/URL fields, fixed values and relation
 targets before any schema mutation. It then provisions the canonical roles and
