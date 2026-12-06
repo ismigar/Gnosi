@@ -76,12 +76,13 @@ def phase_estimate(runtime: Any, chunks: list[dict[str, object]], remaining: lis
                                                             "joint_map": note_maps, "review": review}}
 
 
-def independent_work(chunks: list[dict[str, object]], saved: dict[str, Any], revision: str) -> tuple[set[str], int, int]:
+def independent_work(chunks: list[dict[str, object]], saved: dict[str, Any], revision: str,
+                     *, granularity: str | None = None) -> tuple[set[str], int, int]:
     """Price the same chosen occurrences and outstanding findings as the reader."""
     from collections import Counter
     from backend.domains.llm_wiki.chunking import records
     from backend.domains.llm_wiki.review_selection import passage_key, passage_occurrence, selected_passages
-    selected = selected_passages(chunks, saved)
+    selected = selected_passages(chunks, saved, granularity)
     counts = Counter(passage_key(s) for c in chunks for s in records(c["segments"]))
     receipts = saved.get("independent_reviews", {}) if saved.get("independent_revision") == revision else {}
     pending = saved.get("pending_audits", {})

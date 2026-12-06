@@ -10,6 +10,17 @@ from backend.domains.llm_wiki.semantic_context import terms
 from backend.domains.llm_wiki.source_structure import section_path
 
 SAMPLE_INTERVAL = 12
+SAMPLE_INTERVAL_BY_GRANULARITY: dict[str, int] = {
+    "essential": 24,
+    "balanced": 18,
+    "exhaustive": SAMPLE_INTERVAL,
+}
+
+
+def sample_interval(granularity: str | None = None) -> int:
+    if granularity is None:
+        return SAMPLE_INTERVAL
+    return SAMPLE_INTERVAL_BY_GRANULARITY.get(str(granularity).strip().lower(), SAMPLE_INTERVAL_BY_GRANULARITY["balanced"])
 
 
 def passage_key(segment: dict[str, object]) -> str:
@@ -23,7 +34,8 @@ def passage_occurrence(chunk: dict[str, object], segment: dict[str, object]) -> 
     return fingerprint([chunk["id"], passage_key(segment)])
 
 
-def sample_passages(chunks: list[dict[str, object]]) -> set[str]:
+def sample_passages(chunks: list[dict[str, object]], *, granularity: str | None = None) -> set[str]:
+    interval = sample_interval(granularity)
     chapters: dict[tuple[str, tuple[str, ...]], list[str]] = defaultdict(list)
     for chunk in chunks:
         origin = str(chunk.get("origin_id") or chunk.get("origin_label") or "")
@@ -31,7 +43,7 @@ def sample_passages(chunks: list[dict[str, object]]) -> set[str]:
             path = tuple(str(node["key"]) for node in section_path(segment.get("locator")))
             chapters[origin, path].append(passage_key(segment))
     return {block[len(block) // 2] for chapter in chapters.values()
-            for block in (chapter[start:start + SAMPLE_INTERVAL] for start in range(0, len(chapter), SAMPLE_INTERVAL))}
+            for block in (chapter[start:start + interval] for start in range(0, len(chapter), interval))}
 
 
 def flagged_passages(passages: list[dict[str, object]], observations: dict[str, object]) -> set[str]:
@@ -52,8 +64,8 @@ def flagged_passages(passages: list[dict[str, object]], observations: dict[str, 
     return selected
 
 
-def selected_passages(chunks: list[dict[str, object]], state: dict[str, Any]) -> set[str]:
-    selected = sample_passages(chunks)
+def selected_passages(chunks: list[dict[str, object]], state: dict[str, Any], granularity: str | None = None) -> set[str]:
+    selected = sample_passages(chunks, granularity=granularity)
     observations = state.get("observations", {})
     if not observations:
         return selected

@@ -87,7 +87,7 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
         from backend.domains.llm_wiki.review_draft_batches import additional_review_calls, check_draft_capacity
         check_draft_capacity(reviewer, chunks, saved.get("plans", {}), dimensions, source_title, language)
         review_rates = _rates(reviewer)
-        sampled, sample_count, targeted = independent_work(chunks, saved, reviewer.identity)
+        sampled, sample_count, targeted = independent_work(chunks, saved, reviewer.identity, granularity=granularity)
         # Forecast one extra flagged passage per remaining extraction batch. Allow
         # every remaining passage and additional map reductions in the upper projection.
         remaining_segments = sum(len(records(c.get("segments"))) for c in remaining)
