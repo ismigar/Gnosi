@@ -391,8 +391,12 @@ def assess_proposal(reader: ContextualReader, reviewer: ReviewRuntime, passage: 
         choices["required"].append("prior_checks")
     # Close the empty global field first so interrupted decisions can be reused safely.
     schema = obj({"unresolved_issues": {**TEXTS, "maxItems": 0}, "decisions": {"type": "array", "minItems": 1, "items": choices}})
+    from backend.domains.llm_wiki.reading_granularity import granularity_review_instruction, normalize_granularity
+
+    granularity = normalize_granularity(getattr(reader, "granularity", "balanced"))
     payload: dict[str, object] = {
-        "reading_engine": "semantic", "originals": [{"id": s["id"], **source_view(s)} for s in sources],
+        "reading_engine": "semantic", "granularity": granularity,
+        "originals": [{"id": s["id"], **source_view(s)} for s in sources],
         "primary": primary["id"], "page_pairs": [(numbers[left], numbers[right]) for left, right in context.bindings],
         "coverage": passage["reason"], "coverage_citations": coverage["citations"], "proposed_notes": targets,
         "classification_fields": fields(reader.dimensions), "omission": not notes,
@@ -411,6 +415,7 @@ def assess_proposal(reader: ContextualReader, reviewer: ReviewRuntime, passage: 
             " that into an established fact, drops a qualification, or omits a recoverable idea, mark unresolved"
             " and specify the required correction. Do the same if the evidence is insufficient to judge fidelity."
             " For an omission check that the primary supports no substantive note under the reading instructions."
+            + granularity_review_instruction(granularity)
             + ASSESSMENT_DECISIONS)}
 
     if anchors:
