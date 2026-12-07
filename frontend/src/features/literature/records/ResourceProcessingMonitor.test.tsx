@@ -14,6 +14,7 @@ import {
 } from '../../../shared/api/resource-processing';
 import { ProcessResourceModal } from './ProcessResourceModal';
 import { toast } from '../../../shared/notifications/toast';
+import { defineStorageKey, listStorageKeyNames, removeStorage, stringStorageCodec } from '../../../shared/platform/browser-storage';
 import { getResourceProcessingTasks, resetResourceProcessingTasks, restoreResourceProcessingTask } from './process-resource/resourceProcessingTasks';
 
 
@@ -100,7 +101,9 @@ let root: Root;
 
 beforeEach(() => {
     vi.useFakeTimers();
-    window.localStorage.clear();
+    for (const name of listStorageKeyNames('local', 'gnosi-resource-processing-dismissed:')) {
+        removeStorage(defineStorageKey(name, stringStorageCodec));
+    }
     resetResourceProcessingTasks();
     vi.resetAllMocks();
     container = document.createElement('div');

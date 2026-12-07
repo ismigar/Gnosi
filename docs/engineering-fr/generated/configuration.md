@@ -68,7 +68,7 @@ Discovered **137 variables** across **274 source references**.
 | `GNOSI_INTEGRATION_STARTUP_DELAY_SECONDS` | Python | '5' | [`backend/app/lifespan.py:247`](https://github.com/ismigar/Gnosi/blob/main/backend/app/lifespan.py#L247) |
 | `GNOSI_JWT_SECRET` | Python | redacted | [`backend/services/auth_service.py:44`](https://github.com/ismigar/Gnosi/blob/main/backend/services/auth_service.py#L44) |
 | `GNOSI_LITERATURE_CONTACT_EMAIL` | Python | 'gnosi-ci@example.org' | [`backend/tests/test_literature_live_smoke.py:20`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_live_smoke.py#L20) |
-| `GNOSI_LLM_WIKI_MAX_DOWNLOAD_MB` | Python | '500' | [`backend/services/llm_wiki_extractors.py:38`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_extractors.py#L38) |
+| `GNOSI_LLM_WIKI_MAX_DOWNLOAD_MB` | Python | '500' | [`backend/services/llm_wiki_extractors.py:39`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_extractors.py#L39) |
 | `GNOSI_LOOKUP_IMPORT_FIRST` | Python | required | [`backend/tests/test_vault_citation_lookup_typed_composition.py:124`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_vault_citation_lookup_typed_composition.py#L124) |
 | `GNOSI_MARKETPLACE_SUBMISSION_TOKEN` | Python | redacted | [`backend/services/marketplace_submission.py:41`](https://github.com/ismigar/Gnosi/blob/main/backend/services/marketplace_submission.py#L41) |
 | `GNOSI_MARKETPLACE_SUBMISSION_URL` | Python | '' | [`backend/services/marketplace_submission.py:22`](https://github.com/ismigar/Gnosi/blob/main/backend/services/marketplace_submission.py#L22)<br>[`backend/services/marketplace_submission.py:34`](https://github.com/ismigar/Gnosi/blob/main/backend/services/marketplace_submission.py#L34) |
