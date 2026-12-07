@@ -18,7 +18,10 @@
 .app-menu-settings__actions button { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 9px; background: transparent; color: var(--text-secondary); cursor: pointer; }
 .app-menu-settings__actions button:hover:not(:disabled) { background: var(--sidebar-item-active); color: var(--text-primary); }
 .app-menu-settings__actions button[aria-pressed="true"] { color: var(--gnosi-primary); }
-.app-menu-settings__actions button:disabled { opacity: 0.3; cursor: default; }
+.app-menu-settings__actions .app-menu-settings__grip { cursor: grab; touch-action: none; }
+.app-menu-settings__row[data-dragging] { position: relative; z-index: 1; background: var(--sidebar-item-active); }
+.app-menu-settings__row[data-dragging] .app-menu-settings__grip { cursor: grabbing; }
+.app-menu-settings__grip:focus-visible { outline: 2px solid var(--gnosi-primary); outline-offset: -2px; }
 .app-menu-settings__empty { margin: 0; padding: 28px; color: var(--text-secondary); text-align: center; }
 
 @media (max-width: 700px) {

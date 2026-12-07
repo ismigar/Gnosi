@@ -2048,7 +2048,7 @@
     },
     "menu": {
       "title": "Menu des applications",
-      "description": "Choisissez les applications épinglées et organisez leur ordre. Les applications désépinglées restent disponibles dans l’accès rapide.",
+      "description": "Choisissez les applications à épingler et déplacez-les par leur poignée pour les réordonner. Les autres restent disponibles dans l’accès rapide.",
       "pinned": "Épinglée",
       "quick_access_only": "Accès rapide"
     },
@@ -3359,8 +3359,10 @@
     "quick_access": "Accès rapide",
     "pin_application": "Épingler {{application}}",
     "unpin_application": "Désépingler {{application}}",
-    "move_application_up": "Monter {{application}}",
-    "move_application_down": "Descendre {{application}}",
+    "reorder_application": "Réordonner {{application}}",
+    "reorder_keyboard_help": "Appuyez sur Espace pour saisir l’application, utilisez les flèches pour la déplacer et appuyez de nouveau sur Espace pour la déposer. Appuyez sur Échap pour annuler.",
+    "reorder_started": "Déplacement de l’application",
+    "reorder_completed": "Application déplacée",
     "no_matching_applications": "Aucune application correspondante.",
     "add_bookmark": "Ajouter aux signets",
     "remove_bookmark": "Retirer des signets"

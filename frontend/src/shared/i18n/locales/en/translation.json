@@ -568,8 +568,10 @@
     "quick_access": "Quick access",
     "pin_application": "Pin {{application}}",
     "unpin_application": "Unpin {{application}}",
-    "move_application_up": "Move {{application}} up",
-    "move_application_down": "Move {{application}} down",
+    "reorder_application": "Reorder {{application}}",
+    "reorder_keyboard_help": "Press Space to pick up the application, use the arrow keys to move it, and press Space again to drop it. Press Escape to cancel.",
+    "reorder_started": "Moving application",
+    "reorder_completed": "Application placed",
     "no_matching_applications": "No matching applications.",
     "add_bookmark": "Add to bookmarks",
     "remove_bookmark": "Remove from bookmarks"
@@ -1928,7 +1930,7 @@
     },
     "menu": {
       "title": "Application menu",
-      "description": "Choose which applications stay pinned and arrange their order. Applications you unpin remain available from Quick access.",
+      "description": "Choose which applications stay pinned and drag their handles to reorder them. Unpinned applications remain available from Quick access.",
       "pinned": "Pinned",
       "quick_access_only": "Quick access"
     },

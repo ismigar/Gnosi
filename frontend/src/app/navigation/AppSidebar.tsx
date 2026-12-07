@@ -63,7 +63,7 @@ interface GlobalSettingsModalProps {
     readonly onClose: () => void;
     readonly sidebarNavigation: {
         readonly items: readonly SidebarNavItem[];
-        readonly onMovePinned: (route: string, offset: -1 | 1) => void;
+        readonly onMovePinned: (route: string, target: string) => void;
         readonly onTogglePinned: (route: string) => void;
         readonly pinnedRoutes: readonly string[];
     };
@@ -195,10 +195,10 @@ export function AppSidebar() {
         savePinnedRoutes(pinnedRoutes);
     };
 
-    const movePinnedRoute = (route: string, offset: -1 | 1): void => {
+    const movePinnedRoute = (route: string, target: string): void => {
         const currentIndex = sidebarPreferences.pinnedRoutes.indexOf(route);
-        const nextIndex = currentIndex + offset;
-        if (currentIndex < 0 || nextIndex < 0 || nextIndex >= sidebarPreferences.pinnedRoutes.length) return;
+        const nextIndex = sidebarPreferences.pinnedRoutes.indexOf(target);
+        if (currentIndex < 0 || nextIndex < 0 || currentIndex === nextIndex) return;
         const pinnedRoutes = [...sidebarPreferences.pinnedRoutes];
         pinnedRoutes.splice(nextIndex, 0, ...pinnedRoutes.splice(currentIndex, 1));
         savePinnedRoutes(pinnedRoutes);

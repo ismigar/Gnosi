@@ -10,7 +10,8 @@ const labels: Readonly<Record<string, string>> = { 'nav.one': 'One', 'nav.two': 
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({
-        t: (key: string, fallback?: string) => labels[key] || fallback || key,
+        t: (key: string, fallback?: string, params?: { application?: string }) =>
+            (labels[key] || fallback || key).replace('{{application}}', params?.application ?? ''),
     }),
 }));
 
@@ -58,7 +59,7 @@ describe('AppSidebarSettings', () => {
             root.render(
                 <AppSidebarSettings
                     items={items}
-                    pinnedRoutes={['/one', '/two']}
+                    pinnedRoutes={['/two', '/one']}
                     onTogglePinned={onTogglePinned}
                     onMovePinned={onMovePinned}
                 />,
@@ -67,6 +68,10 @@ describe('AppSidebarSettings', () => {
 
         expect(container.textContent).toContain('Application menu');
         expect(container.textContent).toContain('Quick access');
+        expect(Array.from(container.querySelectorAll('.app-menu-settings__identity')).map(row => row.textContent))
+            .toEqual(['Two', 'One', 'Three']);
+        expect(Array.from(container.querySelectorAll('.app-menu-settings__grip')).map(grip => grip.getAttribute('aria-label')))
+            .toEqual(['Reorder Two', 'Reorder One']);
         const pinButtons = container.querySelectorAll('[aria-pressed]');
         expect(pinButtons).toHaveLength(3);
         const thirdPinButton = pinButtons[2];
@@ -93,5 +98,6 @@ describe('AppSidebarSettings', () => {
         });
         expect(container.textContent).toContain('Two');
         expect(container.textContent).not.toContain('Three');
+        expect(container.querySelector('.app-menu-settings__grip')).toBeNull();
     });
 });

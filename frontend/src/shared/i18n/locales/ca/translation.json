@@ -520,8 +520,10 @@
     "quick_access": "Accés ràpid",
     "pin_application": "Fixar {{application}}",
     "unpin_application": "Desfixar {{application}}",
-    "move_application_up": "Pujar {{application}}",
-    "move_application_down": "Baixar {{application}}",
+    "reorder_application": "Reordena {{application}}",
+    "reorder_keyboard_help": "Prem espai per agafar l’aplicació, mou-la amb les fletxes i torna a prémer espai per deixar-la. Prem Esc per cancel·lar.",
+    "reorder_started": "S’està movent l’aplicació",
+    "reorder_completed": "Aplicació col·locada",
     "no_matching_applications": "No hi ha aplicacions coincidents.",
     "add_bookmark": "Afegeix a marcadors",
     "remove_bookmark": "Treu dels marcadors"
@@ -1943,7 +1945,7 @@
     },
     "menu": {
       "title": "Menú d’aplicacions",
-      "description": "Tria quines aplicacions queden fixades i ordena-les. Les aplicacions que desfixis continuaran disponibles des de l’accés ràpid.",
+      "description": "Tria quines aplicacions queden fixades i arrossega-les pel mànec per canviar-ne l’ordre. Les aplicacions que desfixis continuaran disponibles des de l’accés ràpid.",
       "pinned": "Fixada",
       "quick_access_only": "Accés ràpid"
     },

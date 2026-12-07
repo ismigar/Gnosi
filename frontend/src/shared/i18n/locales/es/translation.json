@@ -520,8 +520,10 @@
     "quick_access": "Acceso rápido",
     "pin_application": "Fijar {{application}}",
     "unpin_application": "Desfijar {{application}}",
-    "move_application_up": "Subir {{application}}",
-    "move_application_down": "Bajar {{application}}",
+    "reorder_application": "Reordenar {{application}}",
+    "reorder_keyboard_help": "Pulsa espacio para coger la aplicación, muévela con las flechas y pulsa espacio otra vez para soltarla. Pulsa Esc para cancelar.",
+    "reorder_started": "Moviendo la aplicación",
+    "reorder_completed": "Aplicación colocada",
     "no_matching_applications": "No hay aplicaciones coincidentes.",
     "add_bookmark": "Añadir a marcadores",
     "remove_bookmark": "Quitar de marcadores"
@@ -1889,7 +1891,7 @@
     },
     "menu": {
       "title": "Menú de aplicaciones",
-      "description": "Elige qué aplicaciones quedan fijadas y ordénalas. Las aplicaciones que desfijes seguirán disponibles desde el acceso rápido.",
+      "description": "Elige qué aplicaciones quedan fijadas y arrástralas por el asa para cambiar su orden. Las que desfijes seguirán disponibles desde el acceso rápido.",
       "pinned": "Fijada",
       "quick_access_only": "Acceso rápido"
     },
