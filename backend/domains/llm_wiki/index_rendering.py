@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Protocol
 
 from backend.domains.llm_wiki.brain_fields import role_value
+from backend.domains.llm_wiki.reading_section_index import Section, indexed_readings, render_sections, section_ids
 from backend.domains.vault.registry.records import RecordReader
 from backend.domains.vault.links.titles import reference_title
 from backend.services.field_resolver import get_meta_value
-from backend.utils.open_values import iterable_values
+from backend.utils.open_values import get_value, iterable_values
 
 
 class UpsertManagedPage(Protocol):
@@ -48,6 +49,8 @@ class RenderingDependencies:
     role_dimension_index: str
     role_general_index: str
     resolve_title: Callable[[str], str] = lambda _identifier: ""
+    source_sections: Callable[[str, str, str, set[str]], dict[str, Section]] = lambda *_: {}
+    published_citations: Callable[[str, str, dict[str, str]], dict[str, Mapping[str, object]]] = lambda *_: {}
 
 
 def upsert_resource_index(
@@ -87,18 +90,46 @@ def upsert_resource_index(
         props_by_id,
         dependencies,
     )
+    grouped = _grouped_reading_content(
+        source_table_id, resource_id, ordered, table, config, dependencies
+    )
     return dependencies.upsert_managed_page(
         brain_table_id,
         f"{dependencies.index_prefix(config)} · {resource_title}",
         dependencies.role_resource_index,
         f"resource:{source_table_id}:{resource_id}",
-        "\n".join(lines).strip(),
+        grouped or "\n".join(lines).strip(),
         metadata,
         selector={
             "llm_wiki_source_table_id": source_table_id,
             "llm_wiki_resource_id": resource_id,
         },
     )
+
+
+def _grouped_reading_content(
+    source_table: str, resource: str, ordered: list[object], table: dict[str, object],
+    config: dict[str, object], deps: RenderingDependencies,
+) -> str | None:
+    wanted = {key for row in ordered for key in section_ids(deps.metadata(row))}
+    for prop in iterable_values(table.get("properties")):
+        if not isinstance(prop, dict) or not get_value(prop.get("config") or {}, "source_sections"):
+            continue
+        sections = (deps.source_sections(str(prop.get("relation_database_id") or ""), source_table, resource, wanted)
+                    if wanted else {})
+        note_segments = {}
+        for page in ordered:
+            meta = deps.metadata(page)
+            key = str(meta.get("llm_wiki_key") or "")
+            if key:
+                note_segments[key] = str(meta.get("llm_wiki_segment_id") or "")
+        citations = deps.published_citations(source_table, resource, note_segments)
+        rows = indexed_readings(ordered, deps.metadata, deps.page_wikilink,
+                                lambda meta: deps.sortable_integer(role_value(meta, table, config, "position")),
+                                citations)
+        locale = str(config.get("ui_locale") or "en").split("-", 1)[0].lower()
+        return render_sections(rows, sections, source_table, resource, locale)
+    return None
 
 
 def rebuild_dimension_indexes(
