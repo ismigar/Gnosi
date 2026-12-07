@@ -11,8 +11,8 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | Executor | Fitxers | Indicis de proves |
 | --- | ---: | ---: |
 | Playwright | 41 | 132 |
-| Vitest | 798 | 3708 |
-| pytest | 888 | 6933 |
+| Vitest | 800 | 3718 |
+| pytest | 889 | 6939 |
 
 ## Fitxers
 
@@ -191,8 +191,8 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | Vitest | [`frontend/src/features/home-canvas/knowledge/KnowledgeBlocks.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/home-canvas/knowledge/KnowledgeBlocks.test.tsx) | 8 | call-pattern estimate |
 | Vitest | [`frontend/src/features/home-canvas/knowledge/KnowledgeEntry.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/home-canvas/knowledge/KnowledgeEntry.test.tsx) | 0 | call-pattern estimate |
 | Vitest | [`frontend/src/features/home-canvas/knowledge/knowledgeModel.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/home-canvas/knowledge/knowledgeModel.test.ts) | 6 | call-pattern estimate |
-| Vitest | [`frontend/src/features/literature/LiteraturePage.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/LiteraturePage.test.tsx) | 11 | call-pattern estimate |
-| Vitest | [`frontend/src/features/literature/LiteratureSearchBehavior.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/LiteratureSearchBehavior.test.tsx) | 4 | call-pattern estimate |
+| Vitest | [`frontend/src/features/literature/LiteraturePage.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/LiteraturePage.test.tsx) | 10 | call-pattern estimate |
+| Vitest | [`frontend/src/features/literature/LiteratureSearchBehavior.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/LiteratureSearchBehavior.test.tsx) | 7 | call-pattern estimate |
 | Vitest | [`frontend/src/features/literature/public-entry.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/public-entry.test.ts) | 1 | call-pattern estimate |
 | Vitest | [`frontend/src/features/literature/records/CitePicker.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/CitePicker.test.tsx) | 4 | call-pattern estimate |
 | Vitest | [`frontend/src/features/literature/records/CslStylePicker.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/CslStylePicker.test.tsx) | 2 | call-pattern estimate |
@@ -209,6 +209,8 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | Vitest | [`frontend/src/features/literature/records/resourceTemplateSelection.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/resourceTemplateSelection.test.ts) | 3 | call-pattern estimate |
 | Vitest | [`frontend/src/features/literature/settings/ResourcesPluginConfig.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/settings/ResourcesPluginConfig.test.tsx) | 6 | call-pattern estimate |
 | Vitest | [`frontend/src/features/literature/workspace/literatureModel.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/literatureModel.test.ts) | 3 | call-pattern estimate |
+| Vitest | [`frontend/src/features/literature/workspace/literaturePdf.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/literaturePdf.test.ts) | 6 | call-pattern estimate |
+| Vitest | [`frontend/src/features/literature/workspace/searchHistoryArchive.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/searchHistoryArchive.test.ts) | 2 | call-pattern estimate |
 | Vitest | [`frontend/src/features/mail/MailPage.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/MailPage.test.tsx) | 6 | call-pattern estimate |
 | Vitest | [`frontend/src/features/mail/components/MailAddressInput.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/components/MailAddressInput.test.tsx) | 2 | call-pattern estimate |
 | Vitest | [`frontend/src/features/mail/components/MailBody.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/components/MailBody.test.tsx) | 6 | call-pattern estimate |
@@ -1161,7 +1163,8 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | pytest | [`backend/tests/test_literature_models.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_models.py) | 10 | Python AST |
 | pytest | [`backend/tests/test_literature_research_providers.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_research_providers.py) | 5 | Python AST |
 | pytest | [`backend/tests/test_literature_resource_open_metadata.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_resource_open_metadata.py) | 7 | Python AST |
-| pytest | [`backend/tests/test_literature_response_contract.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_response_contract.py) | 7 | Python AST |
+| pytest | [`backend/tests/test_literature_response_contract.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_response_contract.py) | 8 | Python AST |
+| pytest | [`backend/tests/test_literature_result_pdf.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_result_pdf.py) | 5 | Python AST |
 | pytest | [`backend/tests/test_literature_review_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_review_service.py) | 6 | Python AST |
 | pytest | [`backend/tests/test_literature_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_service.py) | 14 | Python AST |
 | pytest | [`backend/tests/test_literature_study_metadata.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_study_metadata.py) | 6 | Python AST |

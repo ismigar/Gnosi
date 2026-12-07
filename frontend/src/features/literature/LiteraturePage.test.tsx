@@ -17,7 +17,6 @@ import {
     runLiteratureAi,
 } from '../../shared/api/literature';
 import { downloadLiteratureResultPdf } from '../../shared/api/literature-specialized';
-import { attachLiteraturePdf } from './workspace/literaturePdf';
 import { fetchLiteratureConfiguration } from '../../shared/api/literature-resources';
 import { fetchConfiguration } from '../../shared/api/configuration';
 import { emitConfigChanged } from '../../shared/platform/configEvents';
@@ -91,10 +90,6 @@ vi.mock('../../shared/api/configuration', () => ({
 vi.mock('../../shared/api/literature-specialized', () => ({
     downloadLiteratureReview: vi.fn(),
     downloadLiteratureResultPdf: vi.fn(),
-}));
-vi.mock('./workspace/literaturePdf', async (importOriginal) => ({
-    ...await importOriginal<typeof import('./workspace/literaturePdf')>(),
-    attachLiteraturePdf: vi.fn(),
 }));
 vi.mock('../../shared/api/specialized-transports', () => streamMocks);
 vi.mock('../../shared/plugins/usePlugins', () => ({
@@ -276,47 +271,6 @@ describe('LiteraturePage', () => {
         expect(downloadLiteratureResultPdf).not.toHaveBeenCalled();
         expect(mockedImportLiteratureWorks).not.toHaveBeenCalled();
         expect(mockedCreateLiteratureSearch).toHaveBeenCalledTimes(1);
-    });
-
-    it('downloads and attaches the reported PDF when adding a result to Resources', async () => {
-        await renderPage();
-        const page = requiredContainer();
-        await typeInto(requiredInput(page, 'input[aria-label="literature.search.query"]'), 'evidence');
-        await submit(requiredForm(page));
-        const pdf = new Blob(['%PDF-1.7'], { type: 'application/pdf' });
-        vi.mocked(downloadLiteratureResultPdf).mockResolvedValueOnce(pdf);
-        vi.mocked(attachLiteraturePdf).mockImplementationOnce(async (_work, loadFile) => {
-            const downloaded = await loadFile();
-            expect(downloaded.name).toBe('Federated evidence synthesis.pdf');
-            expect(downloaded.type).toBe('application/pdf');
-            return { id: 'resource-1', alreadyAttached: false };
-        });
-        await click(buttonContaining(page, 'literature.result.add'));
-        expect(downloadLiteratureResultPdf).toHaveBeenCalledWith(search.id, work.id);
-        expect(attachLiteraturePdf).toHaveBeenCalledWith(work, expect.any(Function));
-    });
-
-    it('uses the bottom selection actions and clears the result checkbox', async () => {
-        await renderPage();
-        const page = requiredContainer();
-        await typeInto(requiredInput(page, 'input[aria-label="literature.search.query"]'), 'selected evidence');
-        await submit(requiredForm(page));
-        const checkbox = requiredInput(page, '.literature-result input[type="checkbox"]');
-        expect(page.querySelector('[data-selection-actions]')).toBeNull();
-
-        await click(checkbox);
-        const bar = page.querySelector<HTMLElement>('[data-selection-actions]');
-        if (!bar) throw new Error('Selection toolbar is missing.');
-        expect(bar.textContent).toContain('literature.bulk.add_resources');
-        expect(bar.textContent).toContain('literature.bulk.send_notebook');
-        expect(bar.textContent).toContain('literature.bulk.add_review');
-        expect(checkbox.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-
-        const clear = bar.querySelector<HTMLButtonElement>('button[aria-label="bulk_actions.deselect_title"]');
-        if (!clear) throw new Error('Clear selection action is missing.');
-        await click(clear);
-        expect(checkbox.checked).toBe(false);
-        expect(page.querySelector('[data-selection-actions]')).toBeNull();
     });
 
     it('sends an editable source-specific query to the federated search', async () => {
