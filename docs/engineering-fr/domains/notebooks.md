@@ -29,6 +29,19 @@ tests:
 
 # Carnets fondés sur les sources
 
+## Résultats de recherche et conversation
+
+L’envoi d’un résultat enregistré à un carnet joint le PDF disponible avant
+l’ouverture du dialogue. L’importation vérifie les doublons sans bloquer les
+autres requêtes pendant l’accès aux fichiers dans le cloud.
+
+Pour un résumé ou une thèse principale portant sur un à quatre PDF sélectionnés,
+une seule synthèse sur des extraits indexés peut suffire. Les citations restent
+vérifiées. Les autres questions ou les preuves insuffisantes suivent le
+traitement habituel. Les recommandations distinguent les limites du fournisseur
+de l’absence de résultats. Effacer une conversation efface aussi sa copie
+locale, sans modifier les sources ni les autres conversations.
+
 ## Responsabilité
 
 `backend/domains/notebooks/` gère désormais le dépôt, le catalogue, les sources,

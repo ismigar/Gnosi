@@ -29,6 +29,19 @@ tests:
 
 # Grounded notebooks
 
+## Search results and conversation
+
+Sending a saved search result to a notebook attaches an available PDF before
+opening the dialog. A reference import waits for strict duplicate checks without
+blocking other requests during cloud file access.
+
+Simple summary or main-thesis questions about one to four selected PDFs may
+use a single synthesis call over indexed excerpts. The standard citation
+checks still apply, and other questions or insufficient evidence use the
+standard workflow. Related-article recommendations report provider rate limits
+separately from empty results. Clearing a conversation also clears its local
+cached transcript, without changing its sources or other conversations.
+
 ## Responsibility
 
 `backend/domains/notebooks/` now owns repository access, catalog and resource

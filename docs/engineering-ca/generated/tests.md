@@ -11,8 +11,8 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | Executor | Fitxers | Indicis de proves |
 | --- | ---: | ---: |
 | Playwright | 41 | 132 |
-| Vitest | 802 | 3724 |
-| pytest | 889 | 6940 |
+| Vitest | 803 | 3729 |
+| pytest | 891 | 6947 |
 
 ## Fitxers
 
@@ -192,7 +192,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | Vitest | [`frontend/src/features/home-canvas/knowledge/KnowledgeEntry.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/home-canvas/knowledge/KnowledgeEntry.test.tsx) | 0 | call-pattern estimate |
 | Vitest | [`frontend/src/features/home-canvas/knowledge/knowledgeModel.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/home-canvas/knowledge/knowledgeModel.test.ts) | 6 | call-pattern estimate |
 | Vitest | [`frontend/src/features/literature/LiteraturePage.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/LiteraturePage.test.tsx) | 10 | call-pattern estimate |
-| Vitest | [`frontend/src/features/literature/LiteratureSearchBehavior.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/LiteratureSearchBehavior.test.tsx) | 8 | call-pattern estimate |
+| Vitest | [`frontend/src/features/literature/LiteratureSearchBehavior.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/LiteratureSearchBehavior.test.tsx) | 9 | call-pattern estimate |
 | Vitest | [`frontend/src/features/literature/public-entry.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/public-entry.test.ts) | 1 | call-pattern estimate |
 | Vitest | [`frontend/src/features/literature/records/CitePicker.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/CitePicker.test.tsx) | 4 | call-pattern estimate |
 | Vitest | [`frontend/src/features/literature/records/CslStylePicker.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/CslStylePicker.test.tsx) | 2 | call-pattern estimate |
@@ -210,7 +210,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | Vitest | [`frontend/src/features/literature/settings/ResourcesPluginConfig.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/settings/ResourcesPluginConfig.test.tsx) | 6 | call-pattern estimate |
 | Vitest | [`frontend/src/features/literature/workspace/literatureModel.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/literatureModel.test.ts) | 3 | call-pattern estimate |
 | Vitest | [`frontend/src/features/literature/workspace/literaturePdf.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/literaturePdf.test.ts) | 6 | call-pattern estimate |
-| Vitest | [`frontend/src/features/literature/workspace/notebookSearchHandoff.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/notebookSearchHandoff.test.ts) | 2 | call-pattern estimate |
+| Vitest | [`frontend/src/features/literature/workspace/notebookSearchHandoff.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/notebookSearchHandoff.test.ts) | 5 | call-pattern estimate |
 | Vitest | [`frontend/src/features/literature/workspace/searchHistoryArchive.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/searchHistoryArchive.test.ts) | 2 | call-pattern estimate |
 | Vitest | [`frontend/src/features/mail/MailPage.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/MailPage.test.tsx) | 6 | call-pattern estimate |
 | Vitest | [`frontend/src/features/mail/components/MailAddressInput.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/components/MailAddressInput.test.tsx) | 2 | call-pattern estimate |
@@ -263,6 +263,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | Vitest | [`frontend/src/features/notebooks/create/notebookResourceCatalog.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/create/notebookResourceCatalog.test.ts) | 2 | call-pattern estimate |
 | Vitest | [`frontend/src/features/notebooks/detail/NotebookDetail.behavior.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/detail/NotebookDetail.behavior.test.tsx) | 14 | call-pattern estimate |
 | Vitest | [`frontend/src/features/notebooks/detail/NotebookLibrary.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/detail/NotebookLibrary.test.tsx) | 1 | call-pattern estimate |
+| Vitest | [`frontend/src/features/notebooks/detail/NotebookRecommendations.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/detail/NotebookRecommendations.test.tsx) | 1 | call-pattern estimate |
 | Vitest | [`frontend/src/features/notebooks/detail/notebookModel.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/detail/notebookModel.test.ts) | 6 | call-pattern estimate |
 | Vitest | [`frontend/src/features/notebooks/model/notebookTableActions.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/model/notebookTableActions.test.ts) | 1 | call-pattern estimate |
 | Vitest | [`frontend/src/features/notebooks/public-entry.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/public-entry.test.ts) | 1 | call-pattern estimate |
@@ -1164,7 +1165,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | pytest | [`backend/tests/test_literature_live_smoke.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_live_smoke.py) | 2 | Python AST |
 | pytest | [`backend/tests/test_literature_models.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_models.py) | 10 | Python AST |
 | pytest | [`backend/tests/test_literature_research_providers.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_research_providers.py) | 5 | Python AST |
-| pytest | [`backend/tests/test_literature_resource_open_metadata.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_resource_open_metadata.py) | 8 | Python AST |
+| pytest | [`backend/tests/test_literature_resource_open_metadata.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_resource_open_metadata.py) | 9 | Python AST |
 | pytest | [`backend/tests/test_literature_response_contract.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_response_contract.py) | 8 | Python AST |
 | pytest | [`backend/tests/test_literature_result_pdf.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_result_pdf.py) | 5 | Python AST |
 | pytest | [`backend/tests/test_literature_review_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_review_service.py) | 6 | Python AST |
@@ -1267,6 +1268,8 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | pytest | [`backend/tests/test_note_composer.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_note_composer.py) | 27 | Python AST |
 | pytest | [`backend/tests/test_notebook_agent_context.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_notebook_agent_context.py) | 5 | Python AST |
 | pytest | [`backend/tests/test_notebook_api_contract.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_notebook_api_contract.py) | 5 | Python AST |
+| pytest | [`backend/tests/test_notebook_quick_overview.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_notebook_quick_overview.py) | 5 | Python AST |
+| pytest | [`backend/tests/test_notebook_recommendation_limits.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_notebook_recommendation_limits.py) | 1 | Python AST |
 | pytest | [`backend/tests/test_notebook_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_notebook_service.py) | 25 | Python AST |
 | pytest | [`backend/tests/test_notion_attachments.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_notion_attachments.py) | 11 | Python AST |
 | pytest | [`backend/tests/test_notion_block_md_escaping.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_notion_block_md_escaping.py) | 3 | Python AST |

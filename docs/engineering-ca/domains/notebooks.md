@@ -29,6 +29,19 @@ tests:
 
 # Quaderns fonamentats en fonts
 
+## Resultats de cerca i conversa
+
+En enviar un resultat desat a un quadern, s’hi adjunta el PDF disponible abans
+d’obrir el diàleg. La importació comprova els duplicats sense blocar altres
+peticions mentre s’accedeix als fitxers del núvol.
+
+Les preguntes senzilles de resum o tesi principal sobre entre un i quatre PDF
+seleccionats poden fer una sola crida de síntesi sobre fragments indexats. Es
+mantenen les comprovacions de les cites. Amb altres preguntes o proves
+insuficients, s’utilitza el flux habitual. Les recomanacions distingeixen els
+límits del proveïdor dels resultats buits. Buidar una conversa també n’esborra
+la còpia local, sense canviar les fonts ni altres converses.
+
 ## Responsabilitat
 
 `backend/domains/notebooks/` gestiona ara el repositori, el catàleg, les fonts,

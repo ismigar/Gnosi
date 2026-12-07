@@ -52,7 +52,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | Groupe | Fichiers | Lignes | Références littérales à l’API |
 | --- | ---: | ---: | ---: |
 | `app` | 22 | 2491 | 0 |
-| `features` | 1359 | 143252 | 56 |
+| `features` | 1361 | 143379 | 56 |
 | `generated` | 3 | 60441 | 625 |
 | `shared` | 369 | 38887 | 534 |
 
@@ -120,6 +120,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/features/agent/chat/messageActionModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/messageActionModel.ts) | 50 | `messageFeedback`, `previousPrompt`, `turnRewindRows` | — |
 | [`frontend/src/features/agent/chat/messageDetailsModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/messageDetailsModel.ts) | 26 | `hasMessageDetails` | — |
 | [`frontend/src/features/agent/chat/messagePresentation.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/messagePresentation.ts) | 72 | `messageAuthor`, `messagePresentation` | — |
+| [`frontend/src/features/agent/chat/notebookConversationCache.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/notebookConversationCache.ts) | 23 | `prepareNotebookConversationCacheClear` | — |
 | [`frontend/src/features/agent/chat/promptQueue.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/promptQueue.ts) | 73 | `moveQueuedPrompt`, `mutatePromptQueue`, `persistPromptQueue`, `queueStorageKey`, `queuedDraftStillCurrent`, `restorePromptQueue` | — |
 | [`frontend/src/features/agent/chat/recoverChatStream.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/recoverChatStream.ts) | 46 | `recoverChatStream` | — |
 | [`frontend/src/features/agent/chat/sessionControllerTypes.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/sessionControllerTypes.ts) | 33 | — | — |
@@ -147,7 +148,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/features/agent/inbox/BrainReviewFindings.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/inbox/BrainReviewFindings.tsx) | 38 | `BrainReviewFindings` | — |
 | [`frontend/src/features/agent/inbox/BrainTools.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/inbox/BrainTools.tsx) | 149 | `BrainTools` | — |
 | [`frontend/src/features/agent/inbox/brainReviewFindingsModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/inbox/brainReviewFindingsModel.ts) | 20 | `reviewFindings` | — |
-| [`frontend/src/features/agent/index.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/index.ts) | 2 | — | — |
+| [`frontend/src/features/agent/index.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/index.ts) | 3 | — | — |
 | [`frontend/src/features/agent/model/agentChatAgentUtils.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/model/agentChatAgentUtils.ts) | 28 | `resolveAgentRuntimeSelection` | — |
 | [`frontend/src/features/agent/model/agentChatAuthor.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/model/agentChatAuthor.ts) | 61 | `assistantProfileSnapshot`, `cachedAssistantTurns`, `restoreTurnAttribution` | — |
 | [`frontend/src/features/agent/model/agentChatConversationMerge.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/model/agentChatConversationMerge.ts) | 217 | `conversationRewindPlan`, `mergeCanonicalMessageMetadata`, `mergeNotebookConversation` | — |
@@ -407,12 +408,13 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/features/literature/workspace/SearchResultsArea.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/SearchResultsArea.tsx) | 179 | `SearchResultsArea` | — |
 | [`frontend/src/features/literature/workspace/SearchWorkspace.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/SearchWorkspace.tsx) | 325 | `SearchWorkspace` | — |
 | [`frontend/src/features/literature/workspace/literatureModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/literatureModel.ts) | 107 | `EMPTY_FILTERS`, `LANGUAGE_OPTIONS`, `SEARCH_EVENTS`, `SEARCH_PAGE_SIZE`, `TERMINAL_SEARCH_STATES`, `aiText`, `authorLine`, `filtersFromSearch`, `rankWorks`, `searchWorks` | — |
-| [`frontend/src/features/literature/workspace/literaturePdf.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/literaturePdf.ts) | 168 | `LiteraturePdfError`, `attachLiteraturePdf`, `literaturePdfFilename`, `reportedPdfUrl` | — |
+| [`frontend/src/features/literature/workspace/literaturePdf.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/literaturePdf.ts) | 168 | `LiteraturePdfError`, `assertLiteraturePdfScope`, `attachLiteraturePdf`, `literaturePdfFilename`, `reportedPdfUrl` | — |
 | [`frontend/src/features/literature/workspace/literatureTypes.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/literatureTypes.ts) | 256 | `agentsFromConfiguration`, `asAiResult`, `asReview`, `asReviewDetail`, `asSearch`, `asWork`, `isRecord` | — |
-| [`frontend/src/features/literature/workspace/notebookSearchHandoff.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/notebookSearchHandoff.ts) | 11 | `notebookResourceIds` | — |
+| [`frontend/src/features/literature/workspace/notebookSearchHandoff.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/notebookSearchHandoff.ts) | 51 | `notebookResourceIds` | — |
+| [`frontend/src/features/literature/workspace/savedLiteraturePdf.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/savedLiteraturePdf.ts) | 15 | `attachSavedLiteraturePdf` | — |
 | [`frontend/src/features/literature/workspace/searchHistoryArchive.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/searchHistoryArchive.ts) | 60 | `searchHistoryStorageKey`, `splitSearchHistory`, `updateSearchHistoryArchive` | — |
 | [`frontend/src/features/literature/workspace/useLiteratureReview.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/useLiteratureReview.ts) | 498 | `useLiteratureReview` | — |
-| [`frontend/src/features/literature/workspace/useLiteratureSearch.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/useLiteratureSearch.ts) | 494 | `useLiteratureSearch` | — |
+| [`frontend/src/features/literature/workspace/useLiteratureSearch.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/useLiteratureSearch.ts) | 488 | `useLiteratureSearch` | — |
 | [`frontend/src/features/literature/workspace/useLiveSearchProgress.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/useLiveSearchProgress.ts) | 174 | `useLiveSearchProgress` | — |
 | [`frontend/src/features/literature/workspace/useSearchHistory.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/useSearchHistory.ts) | 27 | `useSearchHistory` | — |
 | [`frontend/src/features/mail/MailPage.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/MailPage.tsx) | 22 | `MailPage`, `function` | — |
@@ -532,7 +534,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/features/notebooks/detail/NotebookGroupDialog.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/detail/NotebookGroupDialog.tsx) | 82 | `NotebookGroupDialog`, `function` | — |
 | [`frontend/src/features/notebooks/detail/NotebookLibrary.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/detail/NotebookLibrary.tsx) | 109 | `NotebookLibrary`, `function` | — |
 | [`frontend/src/features/notebooks/detail/NotebookMobileTabs.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/detail/NotebookMobileTabs.tsx) | 56 | `NotebookMobileTabs`, `function` | — |
-| [`frontend/src/features/notebooks/detail/NotebookRecommendations.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/detail/NotebookRecommendations.tsx) | 64 | `NotebookRecommendations` | — |
+| [`frontend/src/features/notebooks/detail/NotebookRecommendations.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/detail/NotebookRecommendations.tsx) | 112 | `NotebookRecommendations` | — |
 | [`frontend/src/features/notebooks/detail/NotebookResourceCard.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/detail/NotebookResourceCard.tsx) | 121 | `NotebookResourceCard`, `function` | — |
 | [`frontend/src/features/notebooks/detail/NotebookSettingsPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/detail/NotebookSettingsPanel.tsx) | 27 | `NotebookSettingsPanel`, `function` | — |
 | [`frontend/src/features/notebooks/detail/NotebookSourcesPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/detail/NotebookSourcesPanel.tsx) | 172 | `NotebookSourcesPanel`, `function` | — |
@@ -540,7 +542,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/features/notebooks/detail/notebookModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/detail/notebookModel.ts) | 62 | `MOBILE_TAB_IDS`, `NOTEBOOK_USER_ID`, `groupSourceIds`, `isAbortError`, `isIndexing`, `moveResource`, `nextMobileTab`, `notebookChatContext`, `notebookStorageIdentity`, `toggleIds` | — |
 | [`frontend/src/features/notebooks/detail/notebookTestFixtures.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/detail/notebookTestFixtures.ts) | 46 | `chatSourcesFixture`, `notebookFixture`, `resourcesFixture`, `sourcesFixture` | — |
 | [`frontend/src/features/notebooks/detail/notebookTypes.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/detail/notebookTypes.ts) | 16 | — | — |
-| [`frontend/src/features/notebooks/detail/useNotebookActions.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/detail/useNotebookActions.ts) | 134 | `useNotebookActions` | — |
+| [`frontend/src/features/notebooks/detail/useNotebookActions.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/detail/useNotebookActions.ts) | 140 | `useNotebookActions` | — |
 | [`frontend/src/features/notebooks/detail/useNotebookController.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/detail/useNotebookController.ts) | 19 | `useNotebookController` | — |
 | [`frontend/src/features/notebooks/detail/useNotebookDetailData.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/detail/useNotebookDetailData.ts) | 56 | `useNotebookDetailData` | — |
 | [`frontend/src/features/notebooks/detail/useNotebookSelection.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/detail/useNotebookSelection.ts) | 63 | `useNotebookSelection` | — |
