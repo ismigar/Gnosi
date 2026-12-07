@@ -154,6 +154,12 @@
     color: var(--text-tertiary);
 }
 
+.literature-search-history__opening {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
 .literature-search-history__entry-action {
     flex-shrink: 0;
     justify-content: center;

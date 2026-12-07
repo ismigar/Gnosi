@@ -39,7 +39,7 @@ export function SearchAncillary({
         <SearchHistory key={historyStorage.name} storage={historyStorage}
           searches={state.searchHistory} activeId={state.searchResult?.id}
           onRefresh={() => { void actions.loadSearchHistory(); }}
-          onOpen={(id) => { void actions.openSearch(id); }} t={t} />
+          onOpen={actions.openSearch} t={t} />
       )}
       {state.aiProposal && (
         <AiProposal

@@ -7901,6 +7901,7 @@
       "peer_reviewed_only": "Peer reviewed only",
       "history": "Search history",
       "refresh_history": "Refresh history",
+      "opening_history": "Opening search…",
       "archive_title": "Archived searches",
       "archive_show": "Archived ({{count}})",
       "archive_back": "Back to history",

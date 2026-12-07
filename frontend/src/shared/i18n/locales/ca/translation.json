@@ -7960,6 +7960,7 @@
       "peer_reviewed_only": "Només revisats per parells",
       "history": "Historial de cerques",
       "refresh_history": "Actualitza l'historial",
+      "opening_history": "Obrint cerca…",
       "archive_title": "Cerques arxivades",
       "archive_show": "Arxivades ({{count}})",
       "archive_back": "Torna a l’historial",

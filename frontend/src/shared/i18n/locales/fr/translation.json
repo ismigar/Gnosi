@@ -7960,6 +7960,7 @@
       "peer_reviewed_only": "Évaluation par les pairs uniquement",
       "history": "Historique des recherches",
       "refresh_history": "Actualiser l’historique",
+      "opening_history": "Ouverture de la recherche…",
       "archive_title": "Recherches archivées",
       "archive_show": "Archivées ({{count}})",
       "archive_back": "Retour à l’historique",

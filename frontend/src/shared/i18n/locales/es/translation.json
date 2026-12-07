@@ -7960,6 +7960,7 @@
       "peer_reviewed_only": "Solo revisados por pares",
       "history": "Historial de búsquedas",
       "refresh_history": "Actualizar historial",
+      "opening_history": "Abriendo búsqueda…",
       "archive_title": "Búsquedas archivadas",
       "archive_show": "Archivadas ({{count}})",
       "archive_back": "Volver al historial",

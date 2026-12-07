@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Archive, ArchiveRestore } from 'lucide-react';
+import { Archive, ArchiveRestore, LoaderCircle } from 'lucide-react';
 import { RefreshButton } from '../../../shared/ui/actions/RefreshButton';
 import { readStorage, readStorageResult, writeStorage } from '../../../shared/platform/browser-storage';
 import { TERMINAL_SEARCH_STATES } from './literatureModel';
@@ -16,7 +16,7 @@ interface SearchHistoryProps {
   readonly searches: readonly SearchHistoryEntry[];
   readonly activeId?: string;
   readonly onRefresh: () => void;
-  readonly onOpen: (id: string) => void;
+  readonly onOpen: (id: string) => Promise<void>;
   readonly t: Translate;
 }
 
@@ -24,10 +24,30 @@ export function SearchHistory({ storage, searches, activeId, onRefresh, onOpen, 
   const [saved, setSaved] = useState(() => readStorage(storage) ?? []);
   const [showArchived, setShowArchived] = useState(false);
   const [notice, setNotice] = useState('');
+  const [openingId, setOpeningId] = useState<string>();
+  const pendingOpen = useRef<{ id: string } | null>(null);
   const archiveViewRef = useRef<HTMLButtonElement>(null);
   const { active, archived } = splitSearchHistory(searches, saved);
   const current = showArchived ? archived : active;
   const eligible = current.filter((entry) => TERMINAL_SEARCH_STATES.has(entry.state));
+
+  async function open(id: string) {
+    if (pendingOpen.current?.id === id) return;
+    const pending = { id };
+    pendingOpen.current = pending;
+    setOpeningId(id);
+    setNotice('');
+    try {
+      await onOpen(id);
+    } catch {
+      if (pendingOpen.current === pending) setNotice(t('literature.search.load_error'));
+    } finally {
+      if (pendingOpen.current === pending) {
+        pendingOpen.current = null;
+        setOpeningId(undefined);
+      }
+    }
+  }
 
   function change(entries: readonly SearchHistoryEntry[], archive: boolean) {
     const persisted = readStorageResult(storage);
@@ -63,6 +83,7 @@ export function SearchHistory({ storage, searches, activeId, onRefresh, onOpen, 
           {!showArchived && <RefreshButton label={t('literature.search.refresh_history')} onClick={onRefresh} />}
         </div>
       </header>
+      <p className="sr-only" role="status">{openingId ? t('literature.search.opening_history') : ''}</p>
       {notice && <p className="literature-search-history__notice" role="status">{notice}</p>}
       {current.length === 0 && (
         <p className="literature-search-history__notice">
@@ -72,14 +93,22 @@ export function SearchHistory({ storage, searches, activeId, onRefresh, onOpen, 
       {current.map((item) => {
         const actionLabel = t(showArchived ? 'literature.search.archive_restore_one' : 'literature.search.archive_one', { query: item.query ?? '' });
         const ActionIcon = showArchived ? ArchiveRestore : Archive;
+        const opening = openingId === item.id;
         return (
           <div className={`literature-search-history__row${activeId === item.id ? ' is-active' : ''}`} key={item.id}>
-            <button className="literature-search-history__open" onClick={() => { onOpen(item.id); }} type="button">
+            <button className="literature-search-history__open" aria-busy={opening || undefined}
+              onClick={() => { void open(item.id); }} type="button">
               <span>{item.query}</span>
-              <small>
-                {t(`literature.search.state.${item.state}`)} ·{' '}
-                {t('literature.search.result_count', { count: item.result_count ?? 0 })}
-              </small>
+              {opening ? (
+                <small className="literature-search-history__opening" aria-hidden="true">
+                  <LoaderCircle className="spin" size={13} /> {t('literature.search.opening_history')}
+                </small>
+              ) : (
+                <small>
+                  {t(`literature.search.state.${item.state}`)} ·{' '}
+                  {t('literature.search.result_count', { count: item.result_count ?? 0 })}
+                </small>
+              )}
             </button>
             {TERMINAL_SEARCH_STATES.has(item.state) && (
               <button type="button" className="literature-link-button literature-search-history__entry-action"
