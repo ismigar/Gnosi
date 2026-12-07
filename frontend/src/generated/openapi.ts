@@ -8457,6 +8457,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vault/literature/searches/{search_id}/results/{result_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Result Pdf
+         * @description Download only the open PDF link from a result already saved in this vault.
+         */
+        get: operations["get_result_pdf_api_vault_literature_searches__search_id__results__result_id__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vault/literature/synchronizations/{source_id}": {
         parameters: {
             query?: never;
@@ -49368,6 +49388,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiteratureWorkResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_result_pdf_api_vault_literature_searches__search_id__results__result_id__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                result_id: string;
+                search_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
             /** @description Validation Error */

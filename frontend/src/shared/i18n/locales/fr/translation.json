@@ -8008,6 +8008,18 @@
       "no_results_help": "Essayez une requête plus large ou activez davantage de sources."
     },
     "result": {
+      "pdf_open": "Ouvrir le PDF",
+      "pdf_attach": "Joindre le PDF",
+      "pdf_attaching": "Téléchargement et ajout du PDF…",
+      "pdf_attached": "PDF joint à Ressources.",
+      "pdf_error_invalid": "Choisissez un fichier PDF valide.",
+      "pdf_error_size": "Le PDF ne doit pas dépasser 50 Mo.",
+      "pdf_error_target": "Impossible de joindre un fichier à cette table. Vérifiez que vous êtes dans le coffre de Ressources et que la table possède un champ de fichiers configuré pour le téléversement.",
+      "pdf_reference_only": "La référence a été enregistrée sans PDF : la source n’a pas fourni de fichier téléchargeable.",
+      "pdf_error_unavailable": "Le PDF n’a pas pu être téléchargé depuis la source.",
+      "pdf_already_attached": "La ressource possède déjà un PDF joint.",
+      "pdf_error_context": "Le coffre ou le compte a changé. Réessayez depuis la recherche.",
+      "pdf_error": "Impossible de joindre le PDF.",
       "retracted": "Rétracté",
       "authors": "Auteurs",
       "year": "Année",

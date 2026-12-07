@@ -12,6 +12,8 @@ Activa Recursos para referencias y Lector de canales para suscripciones. Consult
 
    En **Historial de búsquedas**, archiva una búsqueda terminada o todas las terminadas de la lista. En **Archivadas**, puedes volver a abrir una búsqueda o recuperarla en el historial. Esta preferencia se guarda en este dispositivo para tu cuenta y bóveda; no cancela búsquedas ni modifica las referencias importadas.
 
+   **Ver** abre la ficha; usa **Abrir el PDF** cuando haya un enlace directo. **Añadir a Recursos** descarga y adjunta el PDF accesible con las reglas de nombre y almacenamiento de la tabla. Si la fuente no ofrece un PDF descargable, solo se guarda la referencia.
+
 2. Revisa título, autoría, fecha e identificador antes de utilizar el registro. Resuelve los posibles duplicados en vez de repetir la importación.
 
 3. Abre un PDF o EPUB adjunto. Anota un pasaje conservando página, capítulo u otra localización y verifica que apunta al fragmento correcto.

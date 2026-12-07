@@ -105,6 +105,7 @@ EXPECTED_MODELS: dict[tuple[str, str], type[BaseModel]] = {
 }
 
 NON_JSON_ROUTES = {
+    ("/api/vault/literature/searches/{search_id}/results/{result_id}/pdf", "GET"),
     ("/api/vault/literature/searches/{search_id}/events", "GET"),
     ("/api/vault/literature/reviews/{review_id}/exports/{export_format}", "GET"),
 }
@@ -135,6 +136,13 @@ def test_literature_export_remains_an_explicit_binary_boundary() -> None:
 
     assert route.response_model is None
     assert route.response_class is Response
+
+
+def test_literature_pdf_remains_an_explicit_binary_boundary() -> None:
+    route = _routes()[("/api/vault/literature/searches/{search_id}/results/{result_id}/pdf", "GET")]
+    assert route.response_model is None
+    assert route.response_class is Response
+    assert "application/pdf" in route.responses[200]["content"]
 
 
 def test_literature_sse_remains_an_explicit_streaming_boundary() -> None:

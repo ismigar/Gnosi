@@ -25,6 +25,8 @@ import {
   searchWorks,
   TERMINAL_SEARCH_STATES,
 } from './literatureModel';
+import { downloadLiteratureResultPdf } from '../../../shared/api/literature-specialized';
+import { attachLiteraturePdf, LiteraturePdfError, literaturePdfFilename, reportedPdfUrl } from './literaturePdf';
 import { useLiveSearchProgress } from './useLiveSearchProgress';
 import type {
   LiteratureAiResultView,
@@ -77,6 +79,8 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
   );
   const [preview, setPreview] = useState<LiteratureWorkView | null>(null);
   const [busy, setBusy] = useState('');
+  const [attachingPdfId, setAttachingPdfId] = useState<string>();
+  const attachingPdf = useRef(false);
   const [error, setError] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [aiProposal, setAiProposal] = useState<LiteratureAiResultView | null>(null);
@@ -307,12 +311,13 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
   const importWorks = async (
     works: readonly LiteratureWorkView[],
     sendToNotebook = false,
+    withoutPdf = false,
   ): Promise<void> => {
     if (!works.length) return;
     setBusy(sendToNotebook ? 'notebook' : 'import');
     try {
       const result = await importLiteratureWorks([...works]);
-      toast.success(t('literature.import.success', {
+      toast.success(withoutPdf ? t('literature.result.pdf_reference_only') : t('literature.import.success', {
         existing: result.existing_count,
         imported: result.imported_count,
       }));
@@ -338,6 +343,45 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
       setError(apiErrorDetail(requestError, t('literature.import.error')));
     } finally {
       setBusy('');
+    }
+  };
+
+  const addSearchResult = async (work: LiteratureWorkView): Promise<void> => {
+    const searchId = searchResult?.id;
+    if (!searchId || !reportedPdfUrl(work)) {
+      if (!work.in_resources) await importWorks([work], false, Boolean(searchId));
+      return;
+    }
+    if (attachingPdf.current) return;
+    attachingPdf.current = true;
+    setAttachingPdfId(work.id);
+    try {
+      const result = await attachLiteraturePdf(work, async () => {
+        try {
+          const blob = await downloadLiteratureResultPdf(searchId, work.id);
+          return new File([blob], literaturePdfFilename(work.title), { type: 'application/pdf' });
+        } catch {
+          throw new LiteraturePdfError('unavailable');
+        }
+      });
+      const membership = { in_resources: true, resource_id: result.id };
+      setPreview((current) => current?.id === work.id ? { ...current, ...membership } : current);
+      setSearchResult((current) => current?.results ? {
+        ...current,
+        results: current.results.map((item) => item.id === work.id ? { ...item, ...membership } : item),
+      } : current);
+      toast.success(t(result.alreadyAttached ? 'literature.result.pdf_already_attached' : 'literature.result.pdf_attached'));
+    } catch (error) {
+      if (error instanceof LiteraturePdfError && error.code === 'unavailable' && !work.in_resources) {
+        await importWorks([work], false, true);
+      } else {
+        toast.error(error instanceof LiteraturePdfError
+          ? t(`literature.result.pdf_error_${error.code}`)
+          : t('literature.result.pdf_error'));
+      }
+    } finally {
+      attachingPdf.current = false;
+      setAttachingPdfId(undefined);
     }
   };
 
@@ -384,6 +428,7 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
 
   return {
     actions: {
+      addSearchResult,
       cancelSearch,
       captureManualWork,
       changeAiAgent,
@@ -404,6 +449,7 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
     state: {
       aiAgentId,
       aiProposal,
+      attachingPdfId,
       busy,
       configuration,
       error,

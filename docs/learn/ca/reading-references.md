@@ -12,6 +12,8 @@ Activa Recursos per gestionar referències i Lector de canals per seguir canals.
 
    A **Historial de cerques**, arxiva una cerca acabada o totes les acabades de la llista. A **Arxivades**, pots tornar a obrir una cerca o recuperar-la a l’historial. Aquesta preferència es desa en aquest dispositiu per al teu compte i vault; no cancel·la cerques ni modifica referències importades.
 
+   **Veure** obre la fitxa; fes servir **Obre el PDF** quan hi hagi un enllaç directe. **Afegeix a Recursos** descarrega i adjunta el PDF accessible amb les regles de nom i de desament de la taula. Si la font no ofereix un PDF descarregable, només es desa la referència.
+
 2. Revisa títol, autoria, data i identificador abans d’utilitzar el registre. Resol els possibles duplicats en lloc de repetir la importació.
 
 3. Obre un PDF o EPUB adjunt. Anota un passatge conservant-ne la pàgina, el capítol o una altra localització i verifica que hi apunta correctament.

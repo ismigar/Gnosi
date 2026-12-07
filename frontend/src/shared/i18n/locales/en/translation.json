@@ -7947,6 +7947,18 @@
       "no_results_help": "Try a broader query or enable more sources."
     },
     "result": {
+      "pdf_open": "Open PDF",
+      "pdf_attach": "Attach PDF",
+      "pdf_attaching": "Downloading and attaching PDF…",
+      "pdf_attached": "PDF attached to Resources.",
+      "pdf_error_invalid": "Choose a valid PDF file.",
+      "pdf_error_size": "The PDF must be 50 MB or smaller.",
+      "pdf_error_target": "Cannot attach to this table. Check that you are in the Resources vault and that the table has a file field configured for uploads.",
+      "pdf_reference_only": "The reference was saved without a PDF: the source did not provide a downloadable file.",
+      "pdf_error_unavailable": "The PDF could not be downloaded from the source.",
+      "pdf_already_attached": "The resource already has an attached PDF.",
+      "pdf_error_context": "The vault or account changed. Try again from the search.",
+      "pdf_error": "Could not attach the PDF.",
       "retracted": "Retracted",
       "authors": "Authors",
       "year": "Year",

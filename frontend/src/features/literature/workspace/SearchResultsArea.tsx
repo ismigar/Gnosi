@@ -130,7 +130,8 @@ export function SearchResultsArea({ controller, t }: SearchResultsAreaProps) {
         ) : state.results.map((work) => (
           <ResultCard
             key={work.id}
-            onImport={() => void actions.importWorks([work])}
+            attachingPdfId={state.attachingPdfId}
+            onImport={() => void actions.addSearchResult(work)}
             onPreview={() => { setters.setPreview(work); }}
             onSelect={(checked) => { actions.toggleWork(work, checked); }}
             selected={state.selectedIds.has(work.id)}
@@ -169,8 +170,9 @@ export function SearchResultsArea({ controller, t }: SearchResultsAreaProps) {
         </nav>
       )}
       <WorkPreview
+        attachingPdfId={state.attachingPdfId}
         onClose={() => { setters.setPreview(null); }}
-        onImport={(work) => void actions.importWorks([work])}
+        onImport={(work) => void actions.addSearchResult(work)}
         t={t}
         work={state.preview}
       />

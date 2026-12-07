@@ -7,12 +7,22 @@ import {
   X,
 } from 'lucide-react';
 
+import { ResultPdfLink } from './ResultPdfActions';
+import { reportedPdfUrl } from './literaturePdf';
 import { authorLine } from './literatureModel';
 import type { LiteratureWorkView, Translate } from './literatureTypes';
+
+function importActionLabel(work: LiteratureWorkView, attachingPdfId: string | undefined, t: Translate) {
+  if (attachingPdfId === work.id) return t('literature.result.pdf_attaching');
+  if (work.in_resources) return t(reportedPdfUrl(work)
+    ? 'literature.result.pdf_attach' : 'literature.result.already_added');
+  return t('literature.result.add');
+}
 
 interface WorkPreviewProps {
   readonly onClose: () => void;
   readonly onImport: (work: LiteratureWorkView) => void;
+  readonly attachingPdfId?: string;
   readonly t: Translate;
   readonly work: LiteratureWorkView | null;
 }
@@ -26,7 +36,7 @@ function conflictValue(value: unknown): string {
   return JSON.stringify(value);
 }
 
-export function WorkPreview({ onClose, onImport, t, work }: WorkPreviewProps) {
+export function WorkPreview({ onClose, onImport, attachingPdfId, t, work }: WorkPreviewProps) {
   if (!work) return null;
   const conflicts = Object.entries(work.conflicts ?? {});
   const identifiers = [
@@ -139,20 +149,19 @@ export function WorkPreview({ onClose, onImport, t, work }: WorkPreviewProps) {
             </div>
           </section>
         </div>
-        <footer>
+        <footer className="flex-wrap">
+          <ResultPdfLink work={work} t={t} />
           <button className="btn-gnosi-secondary" onClick={onClose} type="button">
             {t('common.close')}
           </button>
           <button
             className="btn-gnosi btn-gnosi-primary"
-            disabled={work.in_resources}
+            disabled={Boolean(attachingPdfId) || Boolean(work.in_resources && !reportedPdfUrl(work))}
             onClick={() => { onImport(work); }}
             type="button"
           >
             <FilePlus2 size={15} />
-            {' '}{work.in_resources
-              ? t('literature.result.already_added')
-              : t('literature.result.add')}
+            {' '}{importActionLabel(work, attachingPdfId, t)}
           </button>
         </footer>
       </aside>
@@ -162,6 +171,7 @@ export function WorkPreview({ onClose, onImport, t, work }: WorkPreviewProps) {
 
 interface ResultCardProps {
   readonly onImport: () => void;
+  readonly attachingPdfId?: string;
   readonly onPreview: () => void;
   readonly onSelect: (checked: boolean) => void;
   readonly selected: boolean;
@@ -170,6 +180,7 @@ interface ResultCardProps {
 }
 
 export function ResultCard({
+  attachingPdfId,
   onImport,
   onPreview,
   onSelect,
@@ -232,20 +243,18 @@ export function ResultCard({
           )}
         </div>
       </div>
-      <div className="literature-result__actions">
+      <div className="literature-result__actions flex-wrap max-w-[22rem]">
         <button className="btn-gnosi btn-gnosi-secondary" onClick={onPreview} type="button">
           <Eye size={14} /> {t('literature.result.view')}
         </button>
         <button
           className="btn-gnosi btn-gnosi-primary"
-          disabled={work.in_resources}
+          disabled={Boolean(attachingPdfId) || Boolean(work.in_resources && !reportedPdfUrl(work))}
           onClick={onImport}
           type="button"
         >
           <FilePlus2 size={14} />
-          {' '}{work.in_resources
-            ? t('literature.result.already_added')
-            : t('literature.result.add')}
+          {' '}{importActionLabel(work, attachingPdfId, t)}
         </button>
       </div>
     </article>

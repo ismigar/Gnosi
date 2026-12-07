@@ -8008,6 +8008,18 @@
       "no_results_help": "Prueba una consulta más amplia o activa más fuentes."
     },
     "result": {
+      "pdf_open": "Abrir el PDF",
+      "pdf_attach": "Adjuntar el PDF",
+      "pdf_attaching": "Descargando y adjuntando el PDF…",
+      "pdf_attached": "PDF adjuntado a Recursos.",
+      "pdf_error_invalid": "Elige un archivo PDF válido.",
+      "pdf_error_size": "El PDF no puede superar los 50 MB.",
+      "pdf_error_target": "No se puede adjuntar a esta tabla. Comprueba que estás en la bóveda de Recursos y que la tabla tiene un campo de archivos configurado para subirlos.",
+      "pdf_reference_only": "La referencia se ha guardado sin PDF: la fuente no proporcionó un archivo descargable.",
+      "pdf_error_unavailable": "No se pudo descargar el PDF de la fuente.",
+      "pdf_already_attached": "El recurso ya tiene un PDF adjunto.",
+      "pdf_error_context": "Has cambiado de bóveda o de cuenta. Vuelve a intentarlo desde la búsqueda.",
+      "pdf_error": "No se pudo adjuntar el PDF.",
       "retracted": "Retractado",
       "authors": "Autoría",
       "year": "Año",

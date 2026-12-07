@@ -8008,6 +8008,18 @@
       "no_results_help": "Prova una consulta més àmplia o activa més fonts."
     },
     "result": {
+      "pdf_open": "Obre el PDF",
+      "pdf_attach": "Adjunta el PDF",
+      "pdf_attaching": "Descarregant i adjuntant el PDF…",
+      "pdf_attached": "PDF adjuntat a Recursos.",
+      "pdf_error_invalid": "Tria un fitxer PDF vàlid.",
+      "pdf_error_size": "El PDF no pot superar els 50 MB.",
+      "pdf_error_target": "No es pot adjuntar en aquesta taula. Comprova que ets al vault de Recursos i que té un camp de fitxers amb pujada.",
+      "pdf_reference_only": "La referència s’ha desat sense PDF: la font no n’ha proporcionat cap de descarregable.",
+      "pdf_error_unavailable": "No s’ha pogut descarregar el PDF de la font.",
+      "pdf_already_attached": "El recurs ja té un PDF adjunt.",
+      "pdf_error_context": "Has canviat de vault o de compte. Torna a provar-ho des de la cerca.",
+      "pdf_error": "No s’ha pogut adjuntar el PDF.",
       "retracted": "Retractat",
       "authors": "Autoria",
       "year": "Any",

@@ -12,6 +12,8 @@ Enable Resources for reference management and Feeds Reader for feeds. Identifier
 
    In **Search history**, archive a finished search individually or archive all finished searches in the list. Use **Archived** to reopen a search or restore it to the history. This preference is saved on this device for your account and vault; it does not cancel searches or change imported references.
 
+   **View** opens the reference preview; use **Open PDF** when a direct link is available. **Add to Resources** downloads and attaches an accessible PDF using the table’s storage and naming rules. If the source provides no downloadable PDF, only the reference is saved.
+
 2. Review the imported title, authors, date and identifier before using the record. Resolve duplicate candidates rather than importing the same source repeatedly.
 
 3. Open an attached PDF or EPUB. Make an annotation and retain its page, chapter or other source location; verify that the annotation points to the intended passage.
