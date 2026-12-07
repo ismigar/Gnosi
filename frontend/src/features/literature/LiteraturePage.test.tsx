@@ -296,6 +296,29 @@ describe('LiteraturePage', () => {
         expect(attachLiteraturePdf).toHaveBeenCalledWith(work, expect.any(Function));
     });
 
+    it('uses the bottom selection actions and clears the result checkbox', async () => {
+        await renderPage();
+        const page = requiredContainer();
+        await typeInto(requiredInput(page, 'input[aria-label="literature.search.query"]'), 'selected evidence');
+        await submit(requiredForm(page));
+        const checkbox = requiredInput(page, '.literature-result input[type="checkbox"]');
+        expect(page.querySelector('[data-selection-actions]')).toBeNull();
+
+        await click(checkbox);
+        const bar = page.querySelector<HTMLElement>('[data-selection-actions]');
+        if (!bar) throw new Error('Selection toolbar is missing.');
+        expect(bar.textContent).toContain('literature.bulk.add_resources');
+        expect(bar.textContent).toContain('literature.bulk.send_notebook');
+        expect(bar.textContent).toContain('literature.bulk.add_review');
+        expect(checkbox.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+        const clear = bar.querySelector<HTMLButtonElement>('button[aria-label="bulk_actions.deselect_title"]');
+        if (!clear) throw new Error('Clear selection action is missing.');
+        await click(clear);
+        expect(checkbox.checked).toBe(false);
+        expect(page.querySelector('[data-selection-actions]')).toBeNull();
+    });
+
     it('sends an editable source-specific query to the federated search', async () => {
         await renderPage();
         const page = requiredContainer();

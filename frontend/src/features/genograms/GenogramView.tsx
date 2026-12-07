@@ -1,3 +1,4 @@
+import { SelectionActionButton, SelectionActionsBar } from '../../shared/ui/actions/SelectionActionsBar';
 import { RecordSubitemAction } from '../../shared/record-views/RecordSubitemAction';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -108,8 +109,29 @@ function GenogramWorkspace(props: GenogramViewProps) {
         const id = event.target.closest('[data-person]')?.getAttribute('data-person'); if (id) setSelected(id);
         const rid = event.target.closest('[data-relation]')?.getAttribute('data-relation'), relation = network?.relations.find(r => r.id === rid); if (relation) setEditor({ type: 'relations', record: relation });
       }}>{layout && <GenogramScene {...visible} layout={layout} config={config} t={t} title={title} selected={selected} search={props.search} />}</svg>
-      {person && <aside className="genogram-selection"><strong>{person.title}</strong><RecordSubitemAction recordId={person.id} /><button onClick={() => { setEditor({ type: 'people', record: person }); }}>{t('genograms.edit_record')}</button><button onClick={() => { props.onNoteSelect?.(person.id); }}>{t('genograms.open_note')}</button>{(['parent', 'child', 'union', 'emotional'] as const).map(kind => <button key={kind} onClick={() => { relative(kind); }}>{t(`genograms.add_${kind}`)}</button>)}<button onClick={() => { update({ exclude_ids: [...(config.exclude_ids ?? []), person.id] }); setSelected(''); }}>{t('genograms.hide')}</button><button onClick={() => { const ids = network?.relations.filter(r => r.source === person.id || r.target === person.id).flatMap(r => [r.source, r.target]).filter((id): id is string => Boolean(id)) ?? []; update({ include_ids: [...new Set([...(config.include_ids ?? []), ...ids])], exclude_ids: (config.exclude_ids ?? []).filter(id => !ids.includes(id)) }); }}>{t('genograms.expand')}</button></aside>}
     </div>
+    {person && (
+      <SelectionActionsBar count={1} onClearSelection={() => { setSelected(''); }} summary={person.title}>
+        <RecordSubitemAction recordId={person.id} />
+        <SelectionActionButton onClick={() => { setEditor({ type: 'people', record: person }); }}>{t('genograms.edit_record')}</SelectionActionButton>
+        <SelectionActionButton onClick={() => { props.onNoteSelect?.(person.id); }}>{t('genograms.open_note')}</SelectionActionButton>
+        {(['parent', 'child', 'union', 'emotional'] as const).map(kind => (
+          <SelectionActionButton key={kind} onClick={() => { relative(kind); }}>{t(`genograms.add_${kind}`)}</SelectionActionButton>
+        ))}
+        <SelectionActionButton onClick={() => {
+          update({ exclude_ids: [...(config.exclude_ids ?? []), person.id] });
+          setSelected('');
+        }}>{t('genograms.hide')}</SelectionActionButton>
+        <SelectionActionButton onClick={() => {
+          const ids = network?.relations.filter(r => r.source === person.id || r.target === person.id)
+            .flatMap(r => [r.source, r.target]).filter((id): id is string => Boolean(id)) ?? [];
+          update({
+            include_ids: [...new Set([...(config.include_ids ?? []), ...ids])],
+            exclude_ids: (config.exclude_ids ?? []).filter(id => !ids.includes(id)),
+          });
+        }}>{t('genograms.expand')}</SelectionActionButton>
+      </SelectionActionsBar>
+    )}
     {Boolean(config.exclude_ids?.length) && <button onClick={() => { update({ exclude_ids: [] }); }}>{t('genograms.restore_hidden')}</button>}
     <div className="genogram-toolbar"><label>{t('genograms.paper')}<select value={paper} onChange={event => { setPaper(event.target.value as 'a4' | 'a3'); }}><option value="a4">A4</option><option value="a3">A3</option></select></label><label>{t('genograms.orientation')}<select value={orientation} onChange={event => { setOrientation(event.target.value as 'landscape' | 'portrait'); }}><option value="landscape">{t('genograms.landscape')}</option><option value="portrait">{t('genograms.portrait')}</option></select></label><label><input type="checkbox" checked={mosaic} onChange={event => { setMosaic(event.target.checked); }} />{t('genograms.mosaic')}</label>{(['svg', 'png', 'pdf'] as const).map(format => <button disabled={!visible.people.length || exporting || loading} key={format} onClick={() => { void exportFile(format); }}>{t('genograms.export', { format: format.toUpperCase() })}</button>)}</div>
     {editor && network && <RecordEditor key={`${editor.type}:${editor.record?.id ?? 'new'}:${editor.relative?.kind ?? ''}`} target={editor} network={network} onClose={() => { setEditor(null); }} onSaved={id => { setEditor(null); if (!config.root_id && editor.type === 'people') update({ root_id: id }); model.reload(); props.onChanged?.(); emitAppEvent('gnosi:genograms-changed'); }} />}

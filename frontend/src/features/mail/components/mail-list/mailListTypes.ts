@@ -90,7 +90,7 @@ export interface MoveMenuState {
 export interface BatchMoveMenuState {
   readonly folders: readonly MailFolder[];
   readonly x: number;
-  readonly y: number;
+  readonly bottom: number;
 }
 
 

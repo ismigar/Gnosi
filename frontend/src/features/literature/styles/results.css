@@ -1,24 +1,3 @@
-.literature-bulk-bar {
-    position: sticky;
-    top: 10px;
-    z-index: 20;
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    margin-top: 12px;
-    padding: 10px 12px;
-    border: 1px solid var(--border-primary);
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--bg-primary) 94%, transparent);
-    box-shadow: 0 10px 30px rgb(15 23 42 / 10%);
-    backdrop-filter: blur(12px);
-}
-
-.literature-bulk-bar strong {
-    margin-right: auto;
-    font-size: 12px;
-}
-
 .literature-results {
     display: flex;
     flex-direction: column;

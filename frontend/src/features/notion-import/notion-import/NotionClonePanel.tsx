@@ -1,3 +1,4 @@
+import { SelectionActionButton, SelectionActionsBar } from '../../../shared/ui/actions/SelectionActionsBar';
 import type { ReactNode } from 'react';
 import { Check, Database, Link2, Loader, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -12,7 +13,7 @@ export function NotionClonePanel({
     readonly viewModel: NotionImportViewModel;
 }) {
     const { t } = useTranslation();
-    const { actions, dialogs, state } = viewModel;
+    const { actions, dialogs, state, setters } = viewModel;
     if (!state.connected || state.databases.length === 0) return null;
     return (
         <>
@@ -83,13 +84,6 @@ export function NotionClonePanel({
                     </>
                 ) : (
                     <>
-                        <ActionButton
-                            busy={state.busy === 'clone'}
-                            disabled={state.selected.size === 0 || !state.mcpConnected}
-                            icon={<Database size={15} />}
-                            label={t('notion_clone', { defaultValue: 'Clone' })}
-                            onClick={() => void actions.runClone()}
-                        />
                         {state.busy === 'clone' ? <button
                             disabled={state.progress?.phase === 'cancelled'}
                             onClick={() => {
@@ -107,6 +101,20 @@ export function NotionClonePanel({
                 )}
             </div>
             <CloneProgress viewModel={viewModel} />
+            {(!state.destClone || state.busy === 'clone') && (
+                <SelectionActionsBar count={state.selected.size} onClearSelection={() => {
+                    setters.setSelected(new Set());
+                }}>
+                    <SelectionActionButton
+                        disabled={!state.mcpConnected || state.busy === 'clone'}
+                        onClick={() => void actions.runClone()}
+                        variant="primary"
+                    >
+                        {state.busy === 'clone' ? <Loader className="animate-spin" size={15} /> : <Database size={15} />}
+                        {t('notion_clone', { defaultValue: 'Clone' })}
+                    </SelectionActionButton>
+                </SelectionActionsBar>
+            )}
         </>
     );
 }

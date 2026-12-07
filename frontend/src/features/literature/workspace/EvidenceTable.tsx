@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { SelectionActionButton } from '../../../shared/ui/actions/SelectionActionsBar';
 import {
   runLiteratureAi,
   retrieveLiteratureOpenText,
@@ -188,13 +190,15 @@ export function AbstractFragment({ text, excerpt }: { text: string; excerpt: str
   );
 }
 
-export function EvidenceTable({ detail, selected, reload, t }: {
+export function EvidenceTable({ detail, extractTarget, selected, reload, t }: {
   detail: LiteratureReviewDetailView;
+  extractTarget: HTMLElement | null;
   selected: ReadonlySet<string>;
   reload: () => Promise<void>;
   t: Translate;
 }) {
   const canEdit = useApi().role !== "viewer";
+  const tableDetails = useRef<HTMLDetailsElement>(null);
   const [target, setTarget] = useState<Target | null>(null);
   const [suggestions, setSuggestions] = useState<Target[]>([]);
   const [extracting, setExtracting] = useState(false);
@@ -257,7 +261,7 @@ export function EvidenceTable({ detail, selected, reload, t }: {
   }
 
   return (
-    <details className="literature-review-protocol">
+    <details className="literature-review-protocol" ref={tableDetails}>
       <summary>{tx('title')}</summary>
       {canEdit && columns === null && <button className="btn-gnosi-secondary" type="button"
         onClick={() => { setColumns(custom); }}>{tx('manage_columns')}</button>}
@@ -282,8 +286,13 @@ export function EvidenceTable({ detail, selected, reload, t }: {
         <button className="btn-gnosi-secondary" type="button" onClick={() => { setColumns(null); }}>{t('common.cancel')}</button>
         {columnError && <p role="alert">{tx('column_error')}</p>}
       </fieldset>}
-      {canEdit && <button className="btn-gnosi-secondary" type="button" disabled={!selected.size || extracting}
-        onClick={() => void extract()}>{tx('extract')}</button>}
+      {canEdit && extractTarget && selected.size > 0 && createPortal(
+        <SelectionActionButton disabled={extracting} onClick={() => {
+          if (tableDetails.current) tableDetails.current.open = true;
+          void extract();
+        }}>{tx('extract')}</SelectionActionButton>,
+        extractTarget,
+      )}
       {extractionError && <p role="alert">{tx('extract_error')}</p>}
       {suggestions.length > 0 && <ul>
         {suggestions.map((item) => <li key={`${item.candidate.id}:${item.field}`}>

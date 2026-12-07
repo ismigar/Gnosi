@@ -390,6 +390,11 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
     [selectedWorkMap],
   );
 
+  const clearSelection = (): void => {
+    setSelectedIds(new Set());
+    setSelectedWorkMap(new Map());
+  };
+
   const toggleWork = useCallback((work: LiteratureWorkView, checked: boolean) => {
     setSelectedIds((current) => {
       const next = new Set(current);
@@ -430,6 +435,7 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
     actions: {
       addSearchResult,
       cancelSearch,
+      clearSelection,
       captureManualWork,
       changeAiAgent,
       changePage,

@@ -9,6 +9,7 @@ import {
   Search,
 } from 'lucide-react';
 
+import { SelectionActionButton, SelectionActionsBar } from '../../../shared/ui/actions/SelectionActionsBar';
 import { SEARCH_PAGE_SIZE } from './literatureModel';
 import { ResultCard, WorkPreview } from './SearchResults';
 import type { LiteratureSearchController } from './useLiteratureSearch';
@@ -86,34 +87,6 @@ export function SearchResultsArea({ controller, t }: SearchResultsAreaProps) {
           )}
         </details>
       )}
-      {state.selectedWorks.length > 0 && (
-        <div className="literature-bulk-bar">
-          <strong>{t('literature.bulk.selected', { count: state.selectedWorks.length })}</strong>
-          <button
-            className="btn-gnosi btn-gnosi-secondary"
-            disabled={state.busy === 'import'}
-            onClick={() => void actions.importWorks(state.selectedWorks)}
-            type="button"
-          >
-            <FilePlus2 size={14} /> {t('literature.bulk.add_resources')}
-          </button>
-          <button
-            className="btn-gnosi btn-gnosi-primary"
-            disabled={state.busy === 'notebook'}
-            onClick={() => void actions.importWorks(state.selectedWorks, true)}
-            type="button"
-          >
-            <NotebookTabs size={14} /> {t('literature.bulk.send_notebook')}
-          </button>
-          <button
-            className="btn-gnosi btn-gnosi-secondary"
-            onClick={() => { setters.setTab('reviews'); }}
-            type="button"
-          >
-            <BookOpenCheck size={14} /> {t('literature.bulk.add_review')}
-          </button>
-        </div>
-      )}
       <section aria-live="polite" className="literature-results">
         {!state.searchResult ? (
           <div className="literature-empty">
@@ -169,6 +142,29 @@ export function SearchResultsArea({ controller, t }: SearchResultsAreaProps) {
           </button>
         </nav>
       )}
+      <SelectionActionsBar count={state.selectedWorks.length} onClearSelection={actions.clearSelection}>
+        <SelectionActionButton
+          disabled={state.busy === 'import'}
+          onClick={() => void actions.importWorks(state.selectedWorks)}
+          type="button"
+        >
+          <FilePlus2 size={14} /> {t('literature.bulk.add_resources')}
+        </SelectionActionButton>
+        <SelectionActionButton
+          variant="primary"
+          disabled={state.busy === 'notebook'}
+          onClick={() => void actions.importWorks(state.selectedWorks, true)}
+          type="button"
+        >
+          <NotebookTabs size={14} /> {t('literature.bulk.send_notebook')}
+        </SelectionActionButton>
+        <SelectionActionButton
+          onClick={() => { setters.setTab('reviews'); }}
+          type="button"
+        >
+          <BookOpenCheck size={14} /> {t('literature.bulk.add_review')}
+        </SelectionActionButton>
+      </SelectionActionsBar>
       <WorkPreview
         attachingPdfId={state.attachingPdfId}
         onClose={() => { setters.setPreview(null); }}

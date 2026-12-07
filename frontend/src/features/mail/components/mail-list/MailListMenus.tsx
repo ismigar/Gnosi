@@ -76,7 +76,9 @@ export function MailListMenus({ controller }: MailListMenusProps) {
             className="fixed bg-[var(--bg-primary)] border border-[var(--border-primary)] rounded-xl shadow-xl py-1 w-52 animate-in fade-in zoom-in-95 duration-100"
             style={{
               left: controller.batchMoveMenu.x,
-              top: controller.batchMoveMenu.y,
+              bottom: controller.batchMoveMenu.bottom,
+              maxHeight: `calc(100dvh - ${String(controller.batchMoveMenu.bottom)}px - 8px)`,
+              overflowY: 'auto',
               zIndex: 'var(--z-popover)',
             }}
             onClick={(event) => {

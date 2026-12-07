@@ -80,7 +80,7 @@ describe('MailList message actions', () => {
     }
     await harness.click(first);
 
-    expect(harness.container.textContent).toContain('1 mail.selected');
+    expect(harness.container.querySelector('[data-selection-actions]')?.textContent).toContain('bulk_actions.selected_count');
     expect(checkboxes[0]?.checked).toBe(true);
     expect(checkboxes[1]?.checked).toBe(false);
     await harness.click(harness.button('Mark as read'));

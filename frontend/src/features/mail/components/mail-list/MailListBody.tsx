@@ -54,7 +54,7 @@ export function MailListBody({
         ref={listElementRef}
         data-role="mail-list-scroll"
         onScroll={messagePreview.close}
-        className="flex-1 overflow-y-auto"
+        className={`flex-1 overflow-y-auto ${controller.selectedIds.size ? 'pb-28 md:pb-20' : ''}`}
         tabIndex={0}
         style={{ outline: 'none' }}
       >
