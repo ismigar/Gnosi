@@ -51,8 +51,8 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 
 | Group | Files | Lines | Literal API references |
 | --- | ---: | ---: | ---: |
-| `app` | 22 | 2498 | 0 |
-| `features` | 1352 | 142556 | 56 |
+| `app` | 22 | 2496 | 0 |
+| `features` | 1352 | 142599 | 56 |
 | `generated` | 3 | 60382 | 624 |
 | `shared` | 367 | 38798 | 534 |
 
@@ -69,7 +69,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | [`frontend/src/app/initialization/interfaceLanguage.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/initialization/interfaceLanguage.ts) | 114 | `DEFAULT_INTERFACE_LANGUAGE`, `INTERFACE_LANGUAGE_STORAGE_KEY`, `SUPPORTED_INTERFACE_LANGUAGES`, `getStoredInterfaceLanguage`, `initializeInterfaceLanguage`, `normalizeInterfaceLanguage`, `resolveInitialInterfaceLanguage`, `setInterfaceLanguage` | — |
 | [`frontend/src/app/integration/useFileLinkInterceptor.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/integration/useFileLinkInterceptor.ts) | 121 | `useFileLinkInterceptor` | — |
 | [`frontend/src/app/main.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/main.tsx) | 4 | — | — |
-| [`frontend/src/app/navigation/AppSidebar.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/navigation/AppSidebar.tsx) | 365 | `AppSidebar` | — |
+| [`frontend/src/app/navigation/AppSidebar.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/navigation/AppSidebar.tsx) | 363 | `AppSidebar` | — |
 | [`frontend/src/app/navigation/CommandPalette.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/navigation/CommandPalette.tsx) | 318 | `CommandPalette`, `function` | — |
 | [`frontend/src/app/navigation/appSidebarNavigation.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/navigation/appSidebarNavigation.ts) | 36 | `normalizeSidebarPreferences`, `orderSidebarItems` | — |
 | [`frontend/src/app/navigation/sidebar/AppSidebarNavigation.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/navigation/sidebar/AppSidebarNavigation.tsx) | 178 | `QuickAccessMenu`, `SidebarFooter`, `SidebarRail` | — |
@@ -648,7 +648,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | [`frontend/src/features/settings/AIModelComparisonModal.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AIModelComparisonModal.tsx) | 295 | `AIModelComparisonModal` | — |
 | [`frontend/src/features/settings/AIUsageHistoryModal.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AIUsageHistoryModal.tsx) | 109 | `AIUsageHistoryModal` | — |
 | [`frontend/src/features/settings/AIUsageHistoryView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AIUsageHistoryView.tsx) | 291 | `AIUsageHistoryView` | — |
-| [`frontend/src/features/settings/AppSidebarSettings.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AppSidebarSettings.tsx) | 93 | `AppSidebarSettings` | — |
+| [`frontend/src/features/settings/AppSidebarSettings.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AppSidebarSettings.tsx) | 136 | `AppSidebarSettings` | — |
 | [`frontend/src/features/settings/ComparisonLabel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/ComparisonLabel.tsx) | 6 | `ComparisonLabel` | — |
 | [`frontend/src/features/settings/GlobalSettingsModal.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/GlobalSettingsModal.tsx) | 12 | `GlobalSettingsModal` | — |
 | [`frontend/src/features/settings/ModelComparisonRow.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/ModelComparisonRow.tsx) | 241 | `ModelComparisonRow` | — |
