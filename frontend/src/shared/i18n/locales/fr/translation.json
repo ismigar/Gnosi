@@ -6258,11 +6258,6 @@
         "count_many": "{{count}} résultats"
       },
       "notebooks": {
-    "recommendations_title": "Articles associés",
-    "recommendations_scope": "Recherchez les références et les articles citants à partir des identifiants de cinq ressources du carnet au maximum.",
-    "recommendations_find": "Rechercher des articles associés",
-    "recommendations_empty": "Aucun nouvel article trouvé.",
-    "recommendations_error": "La recherche d’articles associés a échoué.",
         "title": "Carnets récents",
         "empty": "Vous n’avez pas encore de carnet dans cet espace de travail.",
         "count_one": "{{count}} source",
@@ -7419,6 +7414,19 @@
     "restart": "Redémarrer et installer"
   },
   "notebooks": {
+    "recommendations_title": "Articles associés",
+    "recommendations_scope": "Recherchez les références et les articles citants à partir des identifiants de cinq ressources du carnet au maximum.",
+    "recommendations_find": "Rechercher des articles associés",
+    "recommendations_empty": "Aucun nouvel article trouvé.",
+    "recommendations_error": "La recherche d’articles associés a échoué.",
+    "recommendations_searching": "Recherche d’articles associés",
+    "recommendations_retry": "Réessayer",
+    "recommendations_rate_limited": "Le service de recommandations a reçu trop de demandes. Réessayez plus tard.",
+    "recommendations_rate_limited_wait_one": "Le service de recommandations a reçu trop de demandes. Attendez {{count}} seconde avant de réessayer.",
+    "recommendations_rate_limited_wait_other": "Le service de recommandations a reçu trop de demandes. Attendez {{count}} secondes avant de réessayer.",
+    "recommendations_unavailable": "Le service de recommandations est momentanément indisponible. Réessayez plus tard.",
+    "recommendations_import_error": "Impossible d’ajouter l’article au carnet.",
+    "recommendations_rate_limited_wait_many": "Le service de recommandations a reçu trop de demandes. Attendez {{count}} secondes avant de réessayer.",
     "title": "Carnets",
     "eyebrow": "Connaissances fondées",
     "subtitle": "Conversez avec les pièces jointes et les URL de vos Ressources.",

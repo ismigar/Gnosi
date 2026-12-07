@@ -5709,11 +5709,6 @@
         "count_other": "{{count}} results"
       },
       "notebooks": {
-    "recommendations_title": "Related papers",
-    "recommendations_scope": "Find references and citing papers using scholarly identifiers from up to five resources in this notebook.",
-    "recommendations_find": "Find related papers",
-    "recommendations_empty": "No new papers found.",
-    "recommendations_error": "Could not find related papers.",
         "title": "Recent notebooks",
         "empty": "You do not have any notebooks in this workspace yet.",
         "count_one": "{{count}} source",
@@ -7360,6 +7355,18 @@
     "restart": "Restart and install"
   },
   "notebooks": {
+    "recommendations_title": "Related papers",
+    "recommendations_scope": "Find references and citing papers using scholarly identifiers from up to five resources in this notebook.",
+    "recommendations_find": "Find related papers",
+    "recommendations_empty": "No new papers found.",
+    "recommendations_error": "Could not find related papers.",
+    "recommendations_searching": "Finding related papers",
+    "recommendations_retry": "Try again",
+    "recommendations_rate_limited": "The recommendation service has received too many requests. Try again later.",
+    "recommendations_rate_limited_wait_one": "The recommendation service has received too many requests. Wait {{count}} second before trying again.",
+    "recommendations_rate_limited_wait_other": "The recommendation service has received too many requests. Wait {{count}} seconds before trying again.",
+    "recommendations_unavailable": "The recommendation service is unavailable right now. Try again later.",
+    "recommendations_import_error": "Could not add the paper to the notebook.",
     "title": "Notebooks",
     "eyebrow": "Grounded knowledge",
     "subtitle": "Converse with the attachments and URLs in your Resources.",

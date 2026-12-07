@@ -6258,11 +6258,6 @@
         "count_many": "{{count}} resultados"
       },
       "notebooks": {
-    "recommendations_title": "Artículos relacionados",
-    "recommendations_scope": "Busca referencias y artículos citantes a partir de los identificadores académicos de hasta cinco recursos del cuaderno.",
-    "recommendations_find": "Buscar artículos relacionados",
-    "recommendations_empty": "No se encontraron artículos nuevos.",
-    "recommendations_error": "No se pudieron buscar artículos relacionados.",
         "title": "Cuadernos recientes",
         "empty": "Todavía no tienes ningún cuaderno en este espacio de trabajo.",
         "count_one": "{{count}} fuente",
@@ -7419,6 +7414,19 @@
     "restart": "Reiniciar e instalar"
   },
   "notebooks": {
+    "recommendations_title": "Artículos relacionados",
+    "recommendations_scope": "Busca referencias y artículos citantes a partir de los identificadores académicos de hasta cinco recursos del cuaderno.",
+    "recommendations_find": "Buscar artículos relacionados",
+    "recommendations_empty": "No se encontraron artículos nuevos.",
+    "recommendations_error": "No se pudieron buscar artículos relacionados.",
+    "recommendations_searching": "Buscando artículos relacionados",
+    "recommendations_retry": "Volver a intentarlo",
+    "recommendations_rate_limited": "El servicio de recomendaciones ha recibido demasiadas solicitudes. Inténtalo más tarde.",
+    "recommendations_rate_limited_wait_one": "El servicio de recomendaciones ha recibido demasiadas solicitudes. Espera {{count}} segundo antes de volver a intentarlo.",
+    "recommendations_rate_limited_wait_other": "El servicio de recomendaciones ha recibido demasiadas solicitudes. Espera {{count}} segundos antes de volver a intentarlo.",
+    "recommendations_unavailable": "El servicio de recomendaciones no está disponible en este momento. Inténtalo más tarde.",
+    "recommendations_import_error": "No se pudo añadir el artículo al cuaderno.",
+    "recommendations_rate_limited_wait_many": "El servicio de recomendaciones ha recibido demasiadas solicitudes. Espera {{count}} segundos antes de volver a intentarlo.",
     "title": "Cuadernos",
     "eyebrow": "Conocimiento fundamentado",
     "subtitle": "Conversa con los adjuntos y las URL de tus Recursos.",
