@@ -125,11 +125,9 @@ export function AppSidebar() {
         const canonical = legacyBrowserPathToCanonical(item.to);
         return location.pathname === canonical || location.pathname.startsWith(`${canonical}/`);
     });
-    // Keep Websites discoverable at the bottom, including with older saved pin preferences.
-    // The destination catalogue places Websites last, after any active unpinned item.
-    const railNavItems = pinnedNavItems.filter((item) => item.to !== '/websites').concat(
-        visibleNavItems.filter((item) => item.to === '/websites' || (item === activeNavItem && !pinnedNavItems.includes(item))),
-    );
+    const railNavItems = activeNavItem && !pinnedNavItems.includes(activeNavItem)
+        ? [...pinnedNavItems, activeNavItem]
+        : pinnedNavItems;
     const quickAccessItems = visibleNavItems.filter((item) => !railNavItems.includes(item));
 
     const closeNavigation = (): void => {

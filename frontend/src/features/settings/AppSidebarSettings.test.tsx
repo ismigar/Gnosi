@@ -6,7 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppSidebarSettings } from './AppSidebarSettings';
 
-const labels: Readonly<Record<string, string>> = { 'nav.one': 'One', 'nav.two': 'Two', 'nav.three': 'Three' };
+const labels: Readonly<Record<string, string>> = { 'nav.one': 'One', 'nav.two': 'Websites', 'nav.three': 'Three' };
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({
@@ -51,7 +51,7 @@ describe('AppSidebarSettings', () => {
         const onMovePinned = vi.fn();
         const items = [
             { to: '/one', icon: FileText, labelKey: 'nav.one' },
-            { to: '/two', icon: FileText, labelKey: 'nav.two' },
+            { to: '/websites', icon: FileText, labelKey: 'nav.two' },
             { to: '/three', icon: FileText, labelKey: 'nav.three' },
         ];
 
@@ -59,7 +59,7 @@ describe('AppSidebarSettings', () => {
             root.render(
                 <AppSidebarSettings
                     items={items}
-                    pinnedRoutes={['/two', '/one']}
+                    pinnedRoutes={['/websites', '/one']}
                     onTogglePinned={onTogglePinned}
                     onMovePinned={onMovePinned}
                 />,
@@ -69,9 +69,9 @@ describe('AppSidebarSettings', () => {
         expect(container.textContent).toContain('Application menu');
         expect(container.textContent).toContain('Quick access');
         expect(Array.from(container.querySelectorAll('.app-menu-settings__identity')).map(row => row.textContent))
-            .toEqual(['Two', 'One', 'Three']);
+            .toEqual(['Websites', 'One', 'Three']);
         expect(Array.from(container.querySelectorAll('.app-menu-settings__grip')).map(grip => grip.getAttribute('aria-label')))
-            .toEqual(['Reorder Two', 'Reorder One']);
+            .toEqual(['Reorder Websites', 'Reorder One']);
         const pinButtons = container.querySelectorAll('[aria-pressed]');
         expect(pinButtons).toHaveLength(3);
         const thirdPinButton = pinButtons[2];
@@ -93,10 +93,10 @@ describe('AppSidebarSettings', () => {
                 'value',
             )?.set?.bind(search);
             if (!setValue) throw new Error('Expected the native input value setter.');
-            setValue('two');
+            setValue('websites');
             search.dispatchEvent(new Event('input', { bubbles: true }));
         });
-        expect(container.textContent).toContain('Two');
+        expect(container.textContent).toContain('Websites');
         expect(container.textContent).not.toContain('Three');
         expect(container.querySelector('.app-menu-settings__grip')).toBeNull();
     });

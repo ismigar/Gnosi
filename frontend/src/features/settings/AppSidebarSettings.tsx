@@ -72,9 +72,9 @@ export function AppSidebarSettings({ items, pinnedRoutes, onTogglePinned, onMove
     const visibleByRoute = new Map(filteredItems.map((item) => [item.to, item]));
     const pinnedItems = pinnedRoutes.flatMap((route) => {
         const item = visibleByRoute.get(route);
-        return item && route !== '/websites' ? [item] : [];
+        return item ? [item] : [];
     });
-    const remainingItems = filteredItems.filter(({ to }) => to === '/websites' || !pinnedRoutes.includes(to));
+    const remainingItems = filteredItems.filter(({ to }) => !pinnedRoutes.includes(to));
     const sortableRoutes = pinnedItems.map(({ to }) => to);
     const sensors = useSensors(
         useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
