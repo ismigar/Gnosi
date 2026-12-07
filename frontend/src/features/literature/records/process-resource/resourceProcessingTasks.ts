@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import type { TFunction } from 'i18next';
 import { fetchResourceProcessingStatus, findResumableResourceProcessing, publishSavedResourceProcessing, startResourceProcessing, type ReadingGranularity, type ResourceProcessingJob } from '../../../../shared/api/resource-processing';
+import { getActiveVaultId } from '../../../../shared/api/vault-context';
+import { defineStorageKey, readStorage, stringStorageCodec, writeStorage } from '../../../../shared/platform/browser-storage';
 import { toast } from '../../../../shared/notifications/toast';
 import { resourceProcessingError } from '../../../../shared/notifications/resourceProcessingError';
 import { countTouchedPages, getPollingIdentifier, getStartErrorMessage, getTerminalProcessState, POLL_INTERVAL_MS, type ProcessResourceState } from './processResourceModel';
@@ -55,12 +57,26 @@ function stop(id: string): void {
     poller?.request?.abort();
     pollers.delete(id);
 }
-export function setResourceProcessingBackground(id: string, background: boolean): void {
-    if (tasks.some(task => task.id === id && task.background !== background)) update(id, { background });
+function dismissalKey(id: string) {
+    return defineStorageKey(`gnosi-resource-processing-dismissed:${JSON.stringify([getActiveVaultId(), id])}`, stringStorageCodec);
 }
-export function dismissResourceProcessingTask(id: string): void {
+function terminalJobToken(job: ResourceProcessingJob | null): string | undefined {
+    return job?.job_id && getTerminalProcessState(job) ? JSON.stringify([job.job_id, job.phase]) : undefined;
+}
+function isDismissedResult(id: string, job: ResourceProcessingJob | null): boolean {
+    const token = terminalJobToken(job);
+    return token !== undefined && readStorage(dismissalKey(id)) === token;
+}
+export function setResourceProcessingBackground(id: string, background: boolean): void {
+    const task = tasks.find(item => item.id === id);
+    if (!task || (background && task.state !== 'running' && isDismissedResult(id, task.job))) return;
+    if (task.background !== background) update(id, { background });
+}
+export function dismissResourceProcessingTask(id: string, acknowledgeResult = false): void {
     const task = tasks.find(item => item.id === id);
     if (task?.state === 'running') { setResourceProcessingBackground(id, true); return; }
+    const token = task && acknowledgeResult ? terminalJobToken(task.job) : undefined;
+    if (token) writeStorage(dismissalKey(id), token);
     stop(id);
     tasks = tasks.filter(item => item.id !== id);
     publish();
@@ -117,10 +133,14 @@ export function restoreResourceProcessingTask(input: TaskInput, job: ResourcePro
     const state = job.running ? 'running' : getTerminalProcessState(job);
     if (!state || (state === 'done' && job.published_with_warnings !== true) || (input.reprocess && state !== 'running')
         || tasks.some(task => task.id === id && task.state === 'running')) return;
+    const dismissed = state !== 'running' && isDismissedResult(id, job);
+    // Opening a resource may recover the same durable result after the user
+    // closed its notification. Still expose that result in the explicit dialog.
+    if (dismissed && input.background) return;
     stop(id);
     const previous = tasks.find(task => task.id === id);
     tasks = [...tasks.filter(task => task.id !== id), { ...input, id, job, state,
-        error: state === 'error' ? resourceProcessingError(job.error, t) : '', background: input.background ?? previous?.background ?? false }];
+        error: state === 'error' ? resourceProcessingError(job.error, t) : '', background: !dismissed && (input.background ?? previous?.background ?? false) }];
     publish();
     if (state === 'running') {
         const poller: Poller = {};

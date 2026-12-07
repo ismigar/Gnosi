@@ -13,7 +13,7 @@ import {
 } from '../../../shared/api/resource-processing';
 import { ProcessResourceModal } from './ProcessResourceModal';
 import { toast } from '../../../shared/notifications/toast';
-import { getResourceProcessingTasks, resetResourceProcessingTasks } from './process-resource/resourceProcessingTasks';
+import { getResourceProcessingTasks, resetResourceProcessingTasks, restoreResourceProcessingTask } from './process-resource/resourceProcessingTasks';
 
 
 vi.mock('../../../shared/i18n/useLocaleSettings', () => ({ useLocaleSettings: () => ({ numberLocale: 'en-US' }) }));
@@ -99,6 +99,7 @@ let root: Root;
 
 beforeEach(() => {
     vi.useFakeTimers();
+    window.localStorage.clear();
     resetResourceProcessingTasks();
     vi.resetAllMocks();
     container = document.createElement('div');
@@ -269,6 +270,39 @@ describe('resource processing corner monitor', () => {
 
 
 describe('existing backend resource jobs', () => {
+    it('does not reopen an acknowledged warning when revisiting a resource, but keeps its details and shows a new job', async () => {
+        const input = { noteId: 'note-1', sourceTableId: 'resources', title: 'Book' };
+        const interrupted = { ...runningJob, phase: 'partial', running: false, error: 'Connection error.' };
+        const restore = (job: ResourceProcessingJob) => {
+            act(() => { restoreResourceProcessingTask({ ...input, background: true }, job, key => key); });
+        };
+        const card = () => container.querySelector('.resource-processing-card');
+        await render(<ResourceProcessingMonitor />);
+        restore(interrupted);
+        const dismiss = card()?.querySelector<HTMLButtonElement>('.gnosi-close-btn');
+        expect(dismiss).not.toBeNull();
+        act(() => { dismiss?.click(); });
+        expect(card()).toBeNull();
+
+        restore(interrupted);
+        expect(card()).toBeNull();
+        await render(<div />);
+        await render(<ResourceProcessingMonitor />);
+        restore(interrupted);
+        expect(card()).toBeNull();
+
+        vi.mocked(findResumableResourceProcessing).mockResolvedValue(interrupted);
+        await render(<><ResourceProcessingMonitor /><ProcessResourceModal isOpen {...input} onClose={vi.fn()} /></>);
+        await flushProcessing();
+        expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Connection error.');
+        await render(<ResourceProcessingMonitor />);
+        expect(card()).toBeNull();
+
+        restore({ ...interrupted, job_id: 'job-2' });
+        expect(card()?.textContent).toContain('Processing needs attention');
+        expect(startResourceProcessing).not.toHaveBeenCalled();
+    });
+
     it('shows an already running job on opening without starting or estimating another', async () => {
         vi.mocked(findResumableResourceProcessing).mockResolvedValue(runningJob);
         await render(<ProcessingScreen />);

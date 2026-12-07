@@ -58,7 +58,7 @@ function ProcessingCard({ task, onOpen }: { readonly task: ResourceProcessingTas
             </span>
             <Maximize2 size={14} aria-hidden="true" />
         </button>
-        {!running && <button type="button" className="gnosi-close-btn" onClick={() => { dismissResourceProcessingTask(task.id); }}
+        {!running && <button type="button" className="gnosi-close-btn" onClick={() => { dismissResourceProcessingTask(task.id, true); }}
             aria-label={t('llm_wiki.background_dismiss', { defaultValue: 'Dismiss processing result: {{title}}', title: task.title || t('llm_wiki.modal_title') })}><X /></button>}
     </article>;
 }
