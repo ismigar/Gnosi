@@ -13,6 +13,9 @@ import { fetchLiteratureConfiguration } from '../../shared/api/literature-resour
 import { TestApiProvider } from '../../../tests/TestApiProvider';
 
 import LiteraturePage from './LiteraturePage';
+import { getActiveVaultId } from '../../shared/api/vault-context';
+import { removeStorage } from '../../shared/platform/browser-storage';
+import { searchHistoryStorageKey } from './workspace/searchHistoryArchive';
 import {
     buttonContaining,
     configurationFixture,
@@ -313,6 +316,62 @@ describe('LiteraturePage search refresh and history behavior', () => {
             await Promise.resolve();
         });
         expect(mockedFetchLiteratureSearch.mock.calls.filter(([id]) => id === 'search-b')).toHaveLength(3);
+    });
+
+    it('archives one or all finished searches and restores them after reopening the panel', async () => {
+        const key = searchHistoryStorageKey(getActiveVaultId(), null);
+        removeStorage(key);
+        try {
+            await renderPage();
+            mockedFetchLiteratureSearches.mockResolvedValue([
+                { id: 'one', query: 'First finished search', result_count: 2, state: 'completed' },
+                { id: 'two', query: 'Second finished search', result_count: 0, state: 'failed' },
+                { id: 'active', query: 'Running search', result_count: 2, state: 'running' },
+                { id: 'queued', query: 'Queued search', result_count: 0, state: 'queued' },
+            ]);
+            const page = requiredContainer();
+            const historyButton = buttonContaining(page, 'literature.search.history');
+            const history = () => {
+                const panel = page.querySelector<HTMLElement>('.literature-search-history');
+                if (!panel) throw new Error('History panel not found.');
+                return panel;
+            };
+            const historyAction = (key: string) => {
+                const action = history().querySelector<HTMLButtonElement>(`[aria-label="literature.search.${key}"]`);
+                if (!action) throw new Error(`History action not found: ${key}`);
+                return action;
+            };
+
+            await click(historyButton);
+            await click(historyAction('refresh_history'));
+            expect(history().querySelectorAll('[aria-label="literature.search.archive_one"]')).toHaveLength(2);
+            await click(historyAction('archive_one'));
+            expect(history().textContent).not.toContain('First finished search');
+            expect(history().textContent).toContain('Second finished search');
+            await click(buttonContaining(history(), 'literature.search.archive_all'));
+            expect(history().textContent).not.toContain('Second finished search');
+            expect(history().textContent).toContain('Running search');
+            expect(history().textContent).toContain('Queued search');
+
+            await click(historyButton);
+            await click(historyButton);
+            expect(history().textContent).not.toContain('First finished search');
+            await click(buttonContaining(history(), 'literature.search.archive_show'));
+            expect(history().textContent).toContain('First finished search');
+            expect(history().textContent).toContain('Second finished search');
+            expect(history().textContent).not.toContain('Running search');
+            await click(historyAction('archive_restore_one'));
+            expect(history().textContent).not.toContain('First finished search');
+            await click(buttonContaining(history(), 'literature.search.archive_restore_all'));
+            expect(history().textContent).toContain('literature.search.archive_empty');
+            await click(buttonContaining(history(), 'literature.search.archive_back'));
+            expect(history().textContent).toContain('First finished search');
+            expect(history().textContent).toContain('Second finished search');
+            expect(history().textContent).toContain('Running search');
+            expect(mockedFetchLiteratureSearch).not.toHaveBeenCalled();
+        } finally {
+            removeStorage(key);
+        }
     });
 
     it('closes the history panel and loads results when clicking a saved search', async () => {

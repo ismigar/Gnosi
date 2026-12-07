@@ -10,6 +10,8 @@ Activez Ressources pour les références et Lecteur de flux pour les abonnements
 
 1. Ouvrez **Recherche bibliographique** (la fonction Ressources) et vérifiez la table de références configurée. Importez un DOI, ISBN, arXiv ou PMID, un fichier BibTeX/RIS ou une URL compatible.
 
+   Dans **Historique des recherches**, archivez une recherche terminée ou toutes les recherches terminées de la liste. Dans **Archivées**, vous pouvez rouvrir une recherche ou la restaurer dans l’historique. Cette préférence est enregistrée sur cet appareil pour votre compte et votre coffre ; elle n’annule aucune recherche et ne modifie pas les références importées.
+
 2. Vérifiez titre, auteurs, date et identifiant avant d’utiliser la fiche. Résolvez les doublons éventuels au lieu de répéter l’importation.
 
 3. Ouvrez un PDF ou EPUB joint. Annotez un passage en conservant sa page, son chapitre ou son emplacement et vérifiez que l’annotation pointe au bon endroit.

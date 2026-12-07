@@ -10,6 +10,8 @@ Activa Recursos para referencias y Lector de canales para suscripciones. Consult
 
 1. Abre **Búsqueda bibliográfica** (la función Recursos) y comprueba la tabla de referencias configurada. Importa DOI, ISBN, arXiv o PMID, un archivo BibTeX/RIS o una URL compatible.
 
+   En **Historial de búsquedas**, archiva una búsqueda terminada o todas las terminadas de la lista. En **Archivadas**, puedes volver a abrir una búsqueda o recuperarla en el historial. Esta preferencia se guarda en este dispositivo para tu cuenta y bóveda; no cancela búsquedas ni modifica las referencias importadas.
+
 2. Revisa título, autoría, fecha e identificador antes de utilizar el registro. Resuelve los posibles duplicados en vez de repetir la importación.
 
 3. Abre un PDF o EPUB adjunto. Anota un pasaje conservando página, capítulo u otra localización y verifica que apunta al fragmento correcto.
