@@ -26,7 +26,7 @@ describe('sending search results to a notebook', () => {
 });
 
 it('attaches PDFs to existing and newly imported resources by work ID before handoff', async () => {
-  const newWork = { ...work, id: 'pdf-new', resource_id: null, in_resources: false };
+  const newWork = { ...work, id: 'pdf-new', title: 'New publication', resource_id: null, in_resources: false };
   const withoutPdf = { ...linked, id: 'no-pdf', resource_id: 'resource-url', locations: [] };
   vi.mocked(importLiteratureWorks).mockResolvedValueOnce({
     ...emptyImport,
