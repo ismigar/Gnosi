@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../../shared/ui/loading/ActivityIndicator';
 import { useId, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -178,7 +179,7 @@ export function ProcessResourcePreflight({
 
         <div className="space-y-2.5 rounded-lg border border-[var(--border-primary)] p-3">
             {!estimate ? (
-                <p>{estimateError || translate('estimate_loading', 'Calculating estimate…')}</p>
+                <p>{estimateError || <LoadingIndicator>{translate('estimate_loading', 'Calculating estimate…')}</LoadingIndicator>}</p>
             ) : (
                 <>
                     <div className="space-y-1">

@@ -1,4 +1,4 @@
-import { BusySpinner } from '../../shared/ui/loading/ActivityIndicator';
+import { BusySpinner, LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { ModalPortal } from '../../shared/ui/ModalPortal';
 import {
     useEffect,
@@ -296,7 +296,7 @@ export default function VaultTemplateMarketplace({
                             <label className="template-search"><span className="settings-label">{t('vault_templates.category')}</span><select value={category} onChange={(event) => { setCategory(event.target.value); setSelected(null); }}><option value="">{t('vault_templates.all_categories')}</option>{categories.map((value) => <option key={value} value={value}>{t(`vault_templates.category_${value}`, { defaultValue: value })}</option>)}</select></label>
                             <RefreshButton loading={catalogLoading} onClick={() => { setCatalogLoading(true); setCatalogRevision((value) => value + 1); }} />
                         </div>
-                        {catalogLoading && <p role="status">{t('vault_templates.loading_catalog')}</p>}
+                        {catalogLoading && <p role="status"><LoadingIndicator>{t('vault_templates.loading_catalog')}</LoadingIndicator></p>}
                         {!catalogLoading && !catalogError && visibleCatalog.length === 0 && <div style={{ color: 'var(--text-tertiary)', padding: 20 }}>{t(catalog.length ? 'vault_templates.no_matching_templates' : 'vault_templates.catalog_empty')}</div>}
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 12 }}>
                             {visibleCatalog.map((item) => (

@@ -36,7 +36,7 @@ export function PluginLoadingState({state, fullPage = false}: Props) {
                     <button type="button" className="btn-gnosi btn-gnosi-primary"
                         disabled={retrying} aria-busy={retrying}
                         onClick={() => {void retry();}}>
-                        {retrying ? t('common.loading', 'Loading...') : t('common.retry', 'Retry')}
+                        {retrying ? <LoadingIndicator announce={false}>{t('common.loading', 'Loading...')}</LoadingIndicator> : t('common.retry', 'Retry')}
                     </button>
                 </div>
             ) : (

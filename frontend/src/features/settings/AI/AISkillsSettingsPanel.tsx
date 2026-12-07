@@ -1,4 +1,4 @@
-import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { SkillMarkdown } from './SkillMarkdown';
 import { SkillPackageTools } from '../../agent-learning';
 import { useMemo, useRef, useState } from 'react';
@@ -320,9 +320,7 @@ export function SkillsSettingsPanel({
 
             {resources.loading && resources.skills.length === 0 ? (
                 <EmptyState>
-                    <BusySpinner size={18} />
-                    {' '}
-                    {t('common.loading')}
+                    <LoadingIndicator>{t('common.loading')}</LoadingIndicator>
                 </EmptyState>
             ) : (
                 <div className="ai-resource-list">

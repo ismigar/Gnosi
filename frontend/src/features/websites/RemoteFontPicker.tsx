@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { importSiteFonts, siteFontCatalogue, type SiteFont } from '../../shared/api/sites';
@@ -49,6 +50,6 @@ export function RemoteFontPicker({ siteId, context, register, disabled, onImport
       <Field label={t('websites.googleFontUrl')}><Input type="url" value={url} disabled={disabled || busy} placeholder="https://fonts.google.com/specimen/Roboto" onChange={event => { setUrl(event.target.value); }} /></Field>
       <button type="button" className="websites-button websites-spacer" disabled={disabled || busy || !url.trim()} onClick={() => { start({ url: url.trim() }); }}>{t('websites.importFontUrl')}</button>
     </Disclosure>
-    {(busy || loading) && <p role="status">{t(busy ? 'websites.uploadingAsset' : 'websites.loading')}</p>}{error && <p role="alert" className="websites-error">{error}</p>}
+    {(busy || loading) && <LoadingIndicator>{t(busy ? 'websites.uploadingAsset' : 'websites.loading')}</LoadingIndicator>}{error && <p role="alert" className="websites-error">{error}</p>}
   </Disclosure>;
 }

@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../../shared/ui/loading/ActivityIndicator';
 import { FileText, FolderOpen, Link as LinkIcon, Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -257,7 +258,7 @@ export function RichLinkLocalPanel({
                             fontWeight: 500,
                         }}>
                             {viewModel.busy
-                                ? t('common.loading', { defaultValue: 'Loading...' })
+                                ? <LoadingIndicator announce={false}>{t('common.loading', { defaultValue: 'Loading...' })}</LoadingIndicator>
                                 : t('editor.link_upload_drop_title', {
                                     defaultValue: 'Drag a file here',
                                 })}
@@ -343,7 +344,7 @@ export function RichLinkEmbedPanel({
                 />
                 {viewModel.busy ? (
                     <p style={{ color: 'var(--text-secondary)', fontSize: 12 }}>
-                        {t('common.loading', { defaultValue: 'Loading...' })}
+                        <LoadingIndicator>{t('common.loading', { defaultValue: 'Loading...' })}</LoadingIndicator>
                     </p>
                 ) : null}
             </div>

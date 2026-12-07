@@ -1,4 +1,4 @@
-import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
+import { BusySpinner, LoadingIndicator, ProgressBar } from '../../../shared/ui/loading/ActivityIndicator';
 import { SelectionActionButton, SelectionActionsBar } from '../../../shared/ui/actions/SelectionActionsBar';
 import type { ReactNode } from 'react';
 import { Check, Database, Link2, X } from 'lucide-react';
@@ -161,41 +161,17 @@ function CloneProgress({ viewModel }: { readonly viewModel: NotionImportViewMode
     const percentage = progress.total > 0
         ? Math.min(100, Math.round((progress.done / progress.total) * 100))
         : null;
+    const label = percentage === null ? progress.phase : `${progress.phase} — ${String(progress.done)}/${String(progress.total)}`;
     return <div style={{ marginTop: 14 }}>
-        <style>{'@keyframes gnosi-indeterminate{0%{margin-left:-40%}100%{margin-left:100%}}'}</style>
-        <div style={{
-            color: 'var(--text-secondary)',
-            display: 'flex',
-            fontSize: '0.8rem',
-            justifyContent: 'space-between',
-            marginBottom: 6,
-        }}>
-            <span>{progress.phase}{progress.total > 0
-                ? ` — ${String(progress.done)}/${String(progress.total)}`
-                : ''}</span>
+        <div style={{ color: 'var(--text-secondary)', display: 'flex', flexWrap: 'wrap', gap: 8,
+            fontSize: '0.8rem', justifyContent: 'space-between', marginBottom: 6 }}>
+            {percentage === null ? <LoadingIndicator>{label || t('common.loading')}</LoadingIndicator> : <span>{label}</span>}
             <span>
                 {progress.pages}/{progress.pages_total} {t('settings.notion.unit_pages', {
                     defaultValue: 'pages',
                 })} · {progress.tables}/{progress.tables_total} DB · {progress.views} views
             </span>
         </div>
-        <div style={{
-            background: 'var(--bg-primary)',
-            border: '1px solid var(--settings-border)',
-            borderRadius: 99,
-            height: 8,
-            overflow: 'hidden',
-        }}>
-            <div style={{
-                animation: percentage === null
-                    ? 'gnosi-indeterminate 1.2s ease-in-out infinite'
-                    : undefined,
-                background: 'var(--gnosi-primary)',
-                borderRadius: 99,
-                height: '100%',
-                transition: 'width 0.4s ease',
-                width: percentage === null ? '40%' : `${String(percentage)}%`,
-            }} />
-        </div>
+        {percentage !== null && <ProgressBar value={percentage} label={label} />}
     </div>;
 }

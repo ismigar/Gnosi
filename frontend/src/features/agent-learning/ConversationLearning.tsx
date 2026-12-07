@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { prepareLearningDraft, type LearnedSkill } from '../../shared/api/agent-learning';
@@ -58,7 +59,7 @@ export function ConversationLearning({ agentId, profileId = agentId, profileName
         <hr />
         <p className="agent-learning__muted">{t('learning.conversation_help')}</p>
         <label>{t('learning.goal')}<input className="gnosi-input" value={goal} maxLength={2000} disabled={busy} onChange={event => { setGoal(event.target.value); }} /></label>
-        <button type="button" className="btn-gnosi btn-gnosi-primary" disabled={busy || !hasConversation} onClick={() => { void generate(); }}>{t(busy ? 'common.loading' : 'learning.create_from_conversation')}</button>
+        <button type="button" className="btn-gnosi btn-gnosi-primary" disabled={busy || !hasConversation} onClick={() => { void generate(); }}>{busy ? <LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator> : t('learning.create_from_conversation')}</button>
         {!hasConversation && <p>{t('learning.needs_conversation')}</p>}
         {error && <p role="alert" className="agent-learning__error">{error}</p>}
         {draft && <LearnedSkillEditor key={JSON.stringify(draft)} initialSkill={draft.skill} agentId={draft.profileId} agentName={draft.profileName} sessionId={sessionId} />}

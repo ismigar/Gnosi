@@ -89,16 +89,8 @@ function RouteFallback() {
   }
 
   return (
-    <div className="gnosi-route-skeleton" role="status" aria-live="polite">
-      <div className="gnosi-route-skeleton__header">
-        <span className="gnosi-skeleton gnosi-route-skeleton__title" />
-        <span className="gnosi-skeleton gnosi-route-skeleton__action" />
-      </div>
-      <div className="gnosi-route-skeleton__body">
-        <span className="gnosi-skeleton gnosi-route-skeleton__panel" />
-        <span className="gnosi-skeleton gnosi-route-skeleton__content" />
-      </div>
-      <LoadingIndicator announce={false} className="self-center py-3 text-sm text-[var(--text-secondary)]">{t('common.loading')}</LoadingIndicator>
+    <div className="flex h-full min-h-32 items-center justify-center py-3 text-sm text-[var(--text-secondary)]">
+      <LoadingIndicator>{t('common.loading')}</LoadingIndicator>
     </div>
   );
 }

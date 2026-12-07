@@ -50,7 +50,7 @@ export function TableWebsiteSettings({ tableId }: { tableId?: string }) {
     <Toggle label={t('tableWebsite.title')} value={loaded && state.publishable} disabled={!loaded || !state.ready || state.saving} onChange={value => { void change(value); }} />
     <p className="websites-muted">{t('tableWebsite.hint')}</p>
     {!loaded && <p role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></p>}
-    {loaded && state.saving && <p role="status">{t('common.saving')}</p>}
+    {loaded && state.saving && <p role="status"><LoadingIndicator>{t('common.saving')}</LoadingIndicator></p>}
     {loaded && state.error && <p role="alert" className="websites-error">{state.error}</p>}
   </section>;
 }

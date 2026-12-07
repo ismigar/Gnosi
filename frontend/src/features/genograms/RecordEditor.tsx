@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { ModalPortal } from '../../shared/ui/ModalPortal';
 import { pageReferenceTitle } from '../../shared/records/pageReferenceTitle';
 import { useEffect, useRef, useState } from 'react';
@@ -90,6 +91,6 @@ export function RecordEditor({ target, network, onClose, onSaved }: Props) {
         : <input type={['pregnancy_weeks', 'birth_order'].includes(field) ? 'number' : 'text'} placeholder={field.endsWith('_date') ? t('genograms.partial_date_hint') : undefined} value={String(draft[field] ?? '')} onChange={event => { set(field, ['pregnancy_weeks', 'birth_order'].includes(field) ? event.target.value === '' ? null : Number(event.target.value) : event.target.value); }} />}
     </label>)}</div>}
     {error && <p role="alert">{error}</p>}
-    <footer><button disabled={busy} onClick={onClose}>{t('common.cancel')}</button><button disabled={busy} onClick={() => { void save(); }}>{t(busy ? 'common.loading' : 'common.save')}</button></footer>
+    <footer><button disabled={busy} onClick={onClose}>{t('common.cancel')}</button><button disabled={busy} onClick={() => { void save(); }}>{busy ? <LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator> : t('common.save')}</button></footer>
   </div></div></ModalPortal>;
 }

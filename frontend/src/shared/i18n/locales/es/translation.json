@@ -6031,7 +6031,7 @@
     },
     "node_panel": {
       "close": "Cerrar detalles",
-      "loading": "Cargando... ⏳",
+      "loading": "Cargando…",
       "updated": "Actualizado: {{date}}",
       "loading_content": "Terminando de cargar contenido...",
       "no_content": "Sin contenido..."

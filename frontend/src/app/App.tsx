@@ -80,7 +80,7 @@ function SessionRecoveryScreen({ recovery }: {
         {failed && <p role="alert">{t('auth.session_recovery_error', 'The session could not be cleared. Please try again.')}</p>}
         <button type="button" className="btn-gnosi btn-gnosi-primary"
           disabled={retrying} aria-busy={retrying} onClick={() => { void recover(); }}>
-          {retrying ? t('common.loading', 'Loading...') : t('auth.session_recovery_action', 'Clear session and retry')}
+          {retrying ? <LoadingIndicator announce={false}>{t('common.loading', 'Loading...')}</LoadingIndicator> : t('auth.session_recovery_action', 'Clear session and retry')}
         </button>
       </section>
     </div>

@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -75,7 +76,7 @@ export function ReaderArticleList({
                         {selectedSource ? selectedSource.name : t('reader_all_articles')}
                     </h2>
                     <p className="text-xs text-[var(--text-tertiary)] mt-0.5">
-                        {articlesLoading && totalArticles === 0 ? t('reader_loading') : countLabel}
+                        {articlesLoading && totalArticles === 0 ? <LoadingIndicator announce={false}>{t('reader_loading')}</LoadingIndicator> : countLabel}
                     </p>
                 </div>
             </div>

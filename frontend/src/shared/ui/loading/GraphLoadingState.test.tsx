@@ -2,6 +2,7 @@ import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { ProgressBar } from './ActivityIndicator';
 import { GraphLoadingState } from './GraphLoadingState';
 
 vi.mock('react-i18next', () => ({
@@ -49,8 +50,14 @@ describe('GraphLoadingState', () => {
         expect(container.querySelector('.gnosi-busy-spinner')?.getAttribute('aria-hidden')).toBe('true');
     });
 
-    it('exposes normalized progress while graph data loads', () => {
-        const container = render(<GraphLoadingState progress={70} />);
+    it('does not expose a bar for an unavailable measurement', () => {
+        const container = render(<ProgressBar value={Number.NaN} label="Importing" />);
+        expect(container.querySelector('[role="progressbar"]')).toBeNull();
+        expect(container.querySelector('[role="status"]')?.textContent).toBe('Importing…');
+    });
+
+    it('shows measured progress when an actual percentage exists', () => {
+        const container = render(<ProgressBar value={70} label="Import progress" />);
         const progressbar = container.querySelector('[role="progressbar"]');
         const progressFill = progressbar?.firstElementChild;
         if (!(progressFill instanceof HTMLElement)) {

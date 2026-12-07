@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { readablePageTitle } from '../../../shared/records/pageReferenceTitle';
@@ -28,13 +29,14 @@ export function KnowledgePicker({ label, placeholder, value, choices, onChange, 
       {value && !selected && <option value={value}>{catalogComplete ? t('home_canvas.knowledge.unavailable') : t('common.loading')}</option>}
       {visible.map(item => <option key={item.id} value={item.id}>{readablePageTitle(item.title)}</option>)}
     </select></label>
+    {!catalogComplete && <LoadingIndicator>{t('common.loading')}</LoadingIndicator>}
   </div>;
 }
 
 export function KnowledgeStatus({ state, retry }: { readonly state: 'loading' | 'failed'; readonly retry?: () => void }) {
   const { t } = useTranslation();
   return <p className="home-knowledge-status" role={state === 'failed' ? 'alert' : 'status'}>
-    {state === 'failed' ? t('home_canvas.knowledge.failed') : t('common.loading')}
+    {state === 'failed' ? t('home_canvas.knowledge.failed') : <LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator>}
     {retry && <button className="home-knowledge-action" type="button" onClick={retry}>{t('common.retry')}</button>}
   </p>;
 }

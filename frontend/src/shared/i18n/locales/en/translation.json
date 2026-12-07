@@ -5484,7 +5484,7 @@
     },
     "node_panel": {
       "close": "Close details",
-      "loading": "Loading... ⏳",
+      "loading": "Loading…",
       "updated": "Updated: {{date}}",
       "loading_content": "Finishing loading content...",
       "no_content": "No content..."

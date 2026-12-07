@@ -6031,7 +6031,7 @@
     },
     "node_panel": {
       "close": "Tancar detalls",
-      "loading": "Carregant... ⏳",
+      "loading": "Carregant…",
       "updated": "Actualitzat: {{date}}",
       "loading_content": "Acabant de carregar contingut...",
       "no_content": "Sense contingut..."

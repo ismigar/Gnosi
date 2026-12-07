@@ -1,4 +1,4 @@
-import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
+import { BusySpinner, LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import {
     useCallback,
     useEffect,
@@ -115,7 +115,7 @@ export function CslStylePicker({
                 {loading && (
                     <div className="px-3 py-4 flex items-center justify-center gap-2 text-xs text-[var(--text-tertiary)]">
                         <BusySpinner size={12} />
-                        {t('csl_picker.loading', { defaultValue: "Loading…" })}
+                        <LoadingIndicator>{t('csl_picker.loading', { defaultValue: "Loading…" })}</LoadingIndicator>
                     </div>
                 )}
                 {!loading && filtered.length === 0 && (

@@ -148,11 +148,7 @@ vi.mock('./panels/Legend', () => ({
     filteredNodesCount?: number;
   }) => <div>Counts {filteredNodesCount}/{filteredEdgesCount}</div>,
 }));
-vi.mock('../../shared/ui/loading/GraphLoadingState', () => ({
-  GraphLoadingState: ({ progress }: { progress: number }) => (
-    <div>Loading {progress}</div>
-  ),
-}));
+
 
 
 const reactTestGlobal = globalThis as typeof globalThis & {
@@ -253,6 +249,12 @@ function button(label: string): HTMLButtonElement {
 
 
 describe('GraphPage', () => {
+  it('uses the shared ring, not an estimated percentage, during graph load', async () => {
+    mockedFetchGraph.mockReturnValue(new Promise(() => {}));
+    await renderLoadedPage();
+    expect(container.querySelector('.gnosi-busy-spinner')).not.toBeNull();
+    expect(container.querySelector('[role="progressbar"]')).toBeNull();
+  });
   it('shows available graph data without an artificial loading delay', async () => {
     await renderLoadedPage();
     expect(container.querySelector('[data-testid="graph-viewer"]')).not.toBeNull();

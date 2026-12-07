@@ -1,4 +1,4 @@
-import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
+import { BusySpinner, LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { RefreshButton } from '../../../shared/ui/actions/RefreshButton';
 import {Activity, Clock, Trash2} from 'lucide-react';
 import {DashboardPaginationControls} from './DashboardPaginationControls';
@@ -83,7 +83,7 @@ return <>{automationsEnabled && selectedControlTab === 'history' && (
                                 </div>
 
                             {notificationsLoading && notifications.length === 0 ? (
-                                <p className="text-gray-400">{t('dashboard.loading_logs', "Loading logs...")}</p>
+                                <p className="text-gray-400"><LoadingIndicator>{t('dashboard.loading_logs', "Loading logs...")}</LoadingIndicator></p>
                             ) : notifications.length === 0 ? (
                                 <p className="text-gray-500 italic">{t('dashboard.no_logs', "There are no recorded logs.")}</p>
                             ) : (

@@ -15,7 +15,7 @@ import {
 export default function GraphPage() {
   const { controller, graphViewerRef } = useGraphPageController();
   if (controller.loading) {
-    return <GraphLoadingState progress={controller.loadingProgress} />;
+    return <GraphLoadingState />;
   }
   return (
     <Layout

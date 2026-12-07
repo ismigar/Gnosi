@@ -1,4 +1,4 @@
-import { BusySpinner } from '../../shared/ui/loading/ActivityIndicator';
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { ModalPortal } from '../../shared/ui/ModalPortal';
 import type { RefObject } from 'react';
 import {
@@ -157,8 +157,7 @@ export function AIUsageHistoryView({
 
                     {isLoading ? (
                         <div className="usage-history-status">
-                            <BusySpinner size={28} />
-                            <span>{t('common.loading', 'Carregant històric...')}</span>
+                            <span><LoadingIndicator>{t('common.loading', 'Carregant històric...')}</LoadingIndicator></span>
                         </div>
                     ) : (
                         <>

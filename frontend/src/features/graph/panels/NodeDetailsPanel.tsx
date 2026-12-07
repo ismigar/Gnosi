@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { useEffect, useState } from 'react';
 import type { SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -178,7 +179,7 @@ export function NodeDetailsPanel({
 
             {loading && !data && (
                 <div style={{ marginTop: '40px', textAlign: 'center' }}>
-                    {t('graph.node_panel.loading', 'Loading... ⏳')}
+                    <LoadingIndicator>{t('graph.node_panel.loading', 'Loading…')}</LoadingIndicator>
                 </div>
             )}
 
@@ -251,7 +252,7 @@ export function NodeDetailsPanel({
 
                     {loading && (
                         <div style={{ marginBottom: '20px', color: 'var(--text-tertiary)' }}>
-                            {t('graph.node_panel.loading_content', 'Finishing loading content...')}
+                            <LoadingIndicator>{t('graph.node_panel.loading_content', 'Finishing loading content...')}</LoadingIndicator>
                         </div>
                     )}
 
