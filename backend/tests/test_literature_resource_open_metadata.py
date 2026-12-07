@@ -230,3 +230,60 @@ def test_browsing_cloud_resources_uses_current_index_without_hydrating_or_weaken
     with pytest.raises(MetadataUnavailable):
         literature._existing_resources("table")
     assert len(reads) == 1
+
+
+def test_import_waits_for_cloud_metadata_off_loop_and_serializes_writes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import asyncio
+
+    from fastapi import BackgroundTasks
+
+    from backend.api import vault_routes
+    from backend.services.context_vars import active_vault_path
+    from backend.services.literature_models import canonical_work
+    from backend.services.workspace_service import WorkspaceContext
+    from backend.utils import metadata_io
+
+    folder = tmp_path / "resources"
+    folder.mkdir()
+    stored = folder / "test.md"
+    writes = 0
+
+    def read(path: Path, *, encoding: str) -> str:
+        # The real native provider cannot wait for this read on the ASGI loop.
+        assert not metadata_io._on_event_loop()
+        assert active_vault_path.get() == tmp_path
+        return path.read_text(encoding=encoding)
+
+    async def save(_request, _tasks, _context):
+        nonlocal writes
+        writes += 1
+        await asyncio.sleep(0.05)
+        stored.write_text("test", encoding="utf-8")
+        return {"id": "resource-one", "title": "Synthetic resource"}
+
+    monkeypatch.setattr(literature, "get_primary_vault_path", lambda: tmp_path)
+    monkeypatch.setattr(literature, "read_vault_text", read)
+    monkeypatch.setattr(vault_routes, "_resolve_table_folder_from_metadata", lambda _metadata: folder)
+    monkeypatch.setattr(vault_routes, "get_reference_table_id", lambda: "table")
+    monkeypatch.setattr(vault_routes, "ensure_reference_table_schema", lambda _table: 0)
+    monkeypatch.setattr(vault_routes, "create_page", save)
+    monkeypatch.setattr(vault_routes, "parse_frontmatter", lambda _raw, _path: (
+        {"DOI": "10.1000/cloud", "id": "resource-one", "title": "Synthetic resource"}, "",
+    ))
+    monkeypatch.setattr(literature, "work_to_resources", lambda _work: {})
+    work = canonical_work(
+        "crossref", "synthetic", title="Synthetic resource", identifiers={"doi": "10.1000/cloud"},
+    )
+    context = WorkspaceContext("workspace", "tester", "editor", tmp_path, ["read"])
+
+    async def run():
+        return await asyncio.gather(*(
+            literature.import_works([work], BackgroundTasks(), context) for _ in range(2)
+        ))
+
+    responses = asyncio.run(run())
+    assert writes == 1
+    assert sorted(result["imported_count"] for result in responses) == [0, 1]
+    assert all(result["resource_ids"] == ["resource-one"] for result in responses)
