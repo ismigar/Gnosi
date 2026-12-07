@@ -417,6 +417,24 @@ def _is_mechanical_rejection(diagnostic: str, draft: dict[str, object]) -> bool:
     return any(marker.lower() in lowered for marker in _MECHANICAL_REJECTION_MARKERS)
 
 
+def _extend_repair_sources(
+    reviewer: ReviewRuntime, draft: dict[str, object], sources: list[dict[str, object]],
+    surrounding: list[dict[str, object]], findings: tuple[str, ...], extra_keys: list[str],
+) -> None:
+    used = {segment_source_key(s) for s in sources}
+    room = min(reviewer.input_budget // 10, reviewer.input_budget // 2 -
+               reviewer.count_tokens(encoded([sources, draft, findings])))
+    for original in surrounding:
+        key = segment_source_key(original)
+        if key not in used:
+            cost = reviewer.count_tokens(encoded(source_view(original)))
+            if cost <= room:
+                sources.append(original)
+                used.add(key)
+                extra_keys.append(key)
+                room -= cost
+
+
 def resolve_rejection(reader: ContextualReader, reviewer: ReviewRuntime, review: DraftReview, position: int,
                       neighbours: dict[str, list[dict[str, object]]], evidence: list[dict[str, object]],
                       checkpoint_jobs: tuple[str, ...], prior_issue: str, prior_findings: tuple[str, ...] | None = None,
@@ -450,18 +468,7 @@ def resolve_rejection(reader: ContextualReader, reviewer: ReviewRuntime, review:
             return passage, [*sources, *initial.additions]
         except ReadingCheckpointUnavailable:
             pass
-        used = {segment_source_key(s) for s in sources}
-        room = min(reviewer.input_budget // 10, reviewer.input_budget // 2 -
-                   reviewer.count_tokens(encoded([sources, draft, prior_findings])))
-        for original in surrounding:
-            key = segment_source_key(original)
-            if key not in used:
-                cost = reviewer.count_tokens(encoded(source_view(original)))
-                if cost <= room:
-                    sources.append(original)
-                    used.add(key)
-                    extra_keys.append(key)
-                    room -= cost
+        _extend_repair_sources(reviewer, draft, sources, surrounding, prior_findings, extra_keys)
     while True:
         context = repair_context()
         if (reader_runtime is not None

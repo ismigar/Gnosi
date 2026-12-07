@@ -198,6 +198,51 @@ def _index_snapshot(brain_table_id: str, hydrate_ids: set[str] | None = None) ->
     return known, unknown
 
 
+def _replace_index_entry(entries: list[dict[str, object]], written: dict[str, object]) -> None:
+    entries[:] = [item for item in entries if item["id"] != written["id"]]
+    entries.append(written)
+
+
+def _refresh_dimensions(
+    brain: str, groups: dict[str, set[str]], props: dict[str, dict[str, object]],
+    readings: list[object], permanents: list[object], config: dict[str, object],
+    deps: llm_wiki_index_rendering.RenderingDependencies, unknown: dict[str, dict[str, object]],
+    dimension_links: list[dict[str, object]], *, membership_incomplete: bool,
+) -> tuple[int, int]:
+    dimension_count = pending = 0
+    # Use the complete known membership of each affected value, never just
+    # this book's notes. Preserve old links if membership is uncertain.
+    for field, keys in groups.items():
+        if not (prop := props.get(field)):
+            continue
+        uncertain = {
+            key for value in unknown.values()
+            for key in llm_wiki_index_rendering.dimension_keys(value, prop)
+        }
+        for value_key in keys:
+            if value_key in uncertain or membership_incomplete:
+                pending += 1
+                continue
+            try:
+                written_items = llm_wiki_index_rendering.rebuild_dimension_indexes(
+                    brain, prop, readings, permanents, config, dependencies=deps, only_keys={value_key},
+                )
+                if not written_items:
+                    selector = {"llm_wiki_dimension_field_id": field, "llm_wiki_dimension_value_key": value_key}
+                    old = indexes._find_managed_page(brain, indexes.ROLE_DIMENSION_INDEX, selector=selector)
+                    if old:
+                        written_items = [indexes._upsert_managed_page(
+                            brain, indexes._title(old), indexes.ROLE_DIMENSION_INDEX, f"dimension:{field}:{value_key}",
+                            "—", selector=selector,
+                        )]
+                for written in written_items:
+                    _replace_index_entry(dimension_links, written)
+                dimension_count += len(written_items)
+            except MetadataUnavailable:
+                pending += 1
+    return dimension_count, pending
+
+
 def _refresh_index_scope(
     config: dict[str, object], entry: dict[str, object], *, allow_cloud: bool,
 ) -> tuple[dict[str, object], set[str]]:
@@ -243,7 +288,7 @@ def _refresh_index_scope(
     local_token = indexes._INDEX_LOCAL.set(not allow_cloud)
     unknown_token = indexes._INDEX_UNKNOWN.set(uncertain_indexes)
     pending = 0
-    resource_count = dimension_count = 0
+    resource_count = 0
     blocked_ids = changed - by_id.keys()
     try:
         records = []
@@ -267,10 +312,6 @@ def _refresh_index_scope(
         def index_entry(page: object) -> dict[str, object]:
             return {"id": indexes._page_id(page), "title": indexes._title(page)}
 
-        def replace_entry(entries: list[dict[str, object]], written: dict[str, object]) -> None:
-            entries[:] = [item for item in entries if item["id"] != written["id"]]
-            entries.append(written)
-
         resource_links = [index_entry(page) for page in resource_pages]
         dimension_links = [index_entry(page) for page in dimension_pages]
         if missing_resource:
@@ -281,41 +322,16 @@ def _refresh_index_scope(
                 written = llm_wiki_index_rendering.upsert_resource_index(
                     brain, source, resource, related, source_config, config, props, dependencies=deps,
                 )
-                replace_entry(resource_links, written)
+                _replace_index_entry(resource_links, written)
                 resource_count = 1
             except MetadataUnavailable:
                 pending += 1
 
-        # Use the complete known membership of each affected value, never just
-        # this book's notes. Preserve old links if membership is uncertain.
-        for field, keys in groups.items():
-            if not (prop := props.get(field)):
-                continue
-            uncertain = {
-                key for value in unknown.values()
-                for key in llm_wiki_index_rendering.dimension_keys(value, prop)
-            }
-            for value_key in keys:
-                if value_key in uncertain or missing_resource or uncertain_membership:
-                    pending += 1
-                    continue
-                try:
-                    written_items = llm_wiki_index_rendering.rebuild_dimension_indexes(
-                        brain, prop, readings, permanents, config, dependencies=deps, only_keys={value_key},
-                    )
-                    if not written_items:
-                        selector = {"llm_wiki_dimension_field_id": field, "llm_wiki_dimension_value_key": value_key}
-                        old = indexes._find_managed_page(brain, indexes.ROLE_DIMENSION_INDEX, selector=selector)
-                        if old:
-                            written_items = [indexes._upsert_managed_page(
-                                brain, indexes._title(old), indexes.ROLE_DIMENSION_INDEX, f"dimension:{field}:{value_key}",
-                                "—", selector=selector,
-                            )]
-                    for written in written_items:
-                        replace_entry(dimension_links, written)
-                    dimension_count += len(written_items)
-                except MetadataUnavailable:
-                    pending += 1
+        dimension_count, pending_dimensions = _refresh_dimensions(
+            brain, groups, props, readings, permanents, config, deps, unknown, dimension_links,
+            membership_incomplete=bool(missing_resource) or uncertain_membership,
+        )
+        pending += pending_dimensions
         if uncertain_indexes:
             pending += 1
         else:

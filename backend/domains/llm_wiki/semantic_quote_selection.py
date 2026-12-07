@@ -263,6 +263,45 @@ def number_proposal_evidence(payload: dict[str, Any], schema: dict[str, Any], pr
                 " the primary assessment anchor supports the complete reason.")
 
 
+def _include_primary_continuations(
+    payload: dict[str, Any], primary_sources: list[int], primary_ids: list[list[int]], quote_ids: list[list[int]],
+) -> list[list[int]]:
+    own_primary_ids: list[list[int]] = []
+    relations = [*payload.get("pdf_page_pairs", []), *payload.get("source_continuity_pairs", [])]
+    if relations:
+        own_primary_ids = [list(identifiers) for identifiers in primary_ids]
+        for i, (entry, primary) in enumerate(zip(payload["notes"], primary_sources, strict=True)):
+            # Primary can be several literal pieces of one source connection.
+            # A continuation is never a substitute for the note's own anchor.
+            continuations = list(dict.fromkeys(right for left, right in relations
+                                               if primary == left and left != right))
+            if continuations and own_primary_ids[i]:
+                entry["linked_citation_sources"] = continuations
+                primary_ids[i] = list(dict.fromkeys(
+                    [*own_primary_ids[i], *(number for source in continuations for number in quote_ids[source - 1])]))
+        payload["instruction"] = str(payload.get("instruction", "")) + (
+            " A note's linked_citation_sources identify the next part of its verified source span."
+            " A citation that crosses a break can select literal IDs from both parts in primary_quote_ids."
+            " Keep at least one exact anchor from the note's own original."
+            " Gnosi preserves the separate locations; never demand a synthetic single quotation."
+            " If both parts are cited, do not report the physical break as missing evidence.")
+    return own_primary_ids
+
+
+def _compact_draft_quotes(payload: dict[str, Any], quotes: dict[int, str]) -> None:
+    original_notes = [entry["note"] for entry in payload["notes"]]
+    compact_notes = [reference_draft_quotes(note, quotes) for note in original_notes]
+    reference_instruction = (
+        " A draft note's quote_ids reference its existing literal quotations in source_quotes,"
+        " in their original order. Read those complete spans when reviewing the draft."
+        " They are the same quotations, not an abbreviated replacement for the original evidence."
+    )
+    if len(encoded(compact_notes).encode()) + len(reference_instruction.encode()) < len(encoded(original_notes).encode()):
+        for entry, note in zip(payload["notes"], compact_notes, strict=True):
+            entry["note"] = note
+        payload["instruction"] = str(payload.get("instruction", "")) + reference_instruction
+
+
 def quote_selection(request: dict[str, Any], *, number_audit_evidence: bool = True) -> QuoteSelection | None:
     """Keep reader checkpoints literal; only the model-facing transport changes."""
     # A reviewer replacing one rejected interpretation uses the same immutable
@@ -313,35 +352,8 @@ def quote_selection(request: dict[str, Any], *, number_audit_evidence: bool = Tr
         primary_ids[0] = list(dict.fromkeys([*primary_ids[0], *quote_ids[body_source - 1]]))
     own_primary_ids: list[list[int]] = []
     if phase == "verify":
-        relations = [*payload.get("pdf_page_pairs", []), *payload.get("source_continuity_pairs", [])]
-        if relations:
-            own_primary_ids = [list(identifiers) for identifiers in primary_ids]
-            for i, (entry, primary) in enumerate(zip(payload["notes"], primary_sources, strict=True)):
-                # Primary can be several literal pieces of one source connection.
-                # A continuation is never a substitute for the note's own anchor.
-                continuations = list(dict.fromkeys(right for left, right in relations
-                                                   if primary == left and left != right))
-                if continuations and own_primary_ids[i]:
-                    entry["linked_citation_sources"] = continuations
-                    primary_ids[i] = list(dict.fromkeys(
-                        [*own_primary_ids[i], *(number for source in continuations for number in quote_ids[source - 1])]))
-            payload["instruction"] = str(payload.get("instruction", "")) + (
-                " A note's linked_citation_sources identify the next part of its verified source span."
-                " A citation that crosses a break can select literal IDs from both parts in primary_quote_ids."
-                " Keep at least one exact anchor from the note's own original."
-                " Gnosi preserves the separate locations; never demand a synthetic single quotation."
-                " If both parts are cited, do not report the physical break as missing evidence.")
-        original_notes = [entry["note"] for entry in payload["notes"]]
-        compact_notes = [reference_draft_quotes(note, quotes) for note in original_notes]
-        reference_instruction = (
-            " A draft note's quote_ids reference its existing literal quotations in source_quotes,"
-            " in their original order. Read those complete spans when reviewing the draft."
-            " They are the same quotations, not an abbreviated replacement for the original evidence."
-        )
-        if len(encoded(compact_notes).encode()) + len(reference_instruction.encode()) < len(encoded(original_notes).encode()):
-            for entry, note in zip(payload["notes"], compact_notes, strict=True):
-                entry["note"] = note
-            payload["instruction"] = str(payload.get("instruction", "")) + reference_instruction
+        own_primary_ids = _include_primary_continuations(payload, primary_sources, primary_ids, quote_ids)
+        _compact_draft_quotes(payload, quotes)
     schema = selection_contract(payload["output_schema"], str(phase), primary_ids, len(quotes))
     number_proposal_evidence(payload, schema, primary_ids, len(quotes))
     payload["output_schema"] = schema

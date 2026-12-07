@@ -12,6 +12,7 @@ from backend.domains.llm_wiki.reading_quality import REVALIDATABLE_REVIEW_VERSIO
 
 
 if TYPE_CHECKING:
+    from backend.domains.llm_wiki.contextual_reading import ContextualReader
     from backend.domains.llm_wiki.semantic_reading import SemanticReader
 
 
@@ -23,6 +24,34 @@ def citation_findings(engine: SemanticReader, entries: list[dict[str, object]], 
     for entry, findings in zip(entries, groups, strict=True):
         entry["validation_issues"] = [*cast(list[str], entry["validation_issues"]), *findings]
     return {i for i, group in enumerate(groups) if group} if getattr(engine.deps, "reviewer", None) else set()
+
+
+def _finalize_review_plans(
+    reviewed: list[tuple[dict[str, object], dict[str, object]]], reader: ContextualReader,
+) -> None:
+    for chunk, plan in reviewed:
+        omitted = [n for n in records(plan.get("notes")) if "_review_omission" in n]
+        plan["notes"] = [n for n in records(plan.get("notes")) if "_review_omission" not in n]
+        plan["review_omissions"] = [{"title": n["title"], "segment_id": n["source_segment_id"],
+                                    "reason": n["_review_omission"]} for n in omitted]
+        retained = {n["source_segment_id"] for n in records(plan["notes"])}
+        coverage = records(plan["coverage"])
+        for row in coverage:
+            reasons = [str(n["_review_omission"]) for n in omitted if n["source_segment_id"] == row["segment_id"]]
+            if reasons and row["segment_id"] not in retained:
+                row["reason"] = "Excluded during review: " + "; ".join(dict.fromkeys(reasons))
+            validate_boundary_coverage(row.get('reason', ''))
+            limitations = row.get("source_limitations")
+            if isinstance(limitations, list):
+                reader.warnings.extend(text for text in limitations if isinstance(text, str) and text not in reader.warnings)
+        plan["coverage"] = coverage
+        from backend.domains.llm_wiki.reading_contracts import validate_notes
+        from backend.domains.llm_wiki.reading_action_contracts import validate_note_dimensions
+        validate_notes(plan, records(chunk.get("segments")), records(plan.get("evidence_segments")))
+        validate_note_dimensions(plan, reader.dimensions)
+        warnings = plan.get("warnings", [])
+        if isinstance(warnings, list):
+            reader.warnings.extend(str(w) for w in warnings if isinstance(w, str))
 
 
 def review_plans(engine: SemanticReader, global_map: str, notes_map: str, *,
@@ -83,27 +112,5 @@ def review_plans(engine: SemanticReader, global_map: str, notes_map: str, *,
         from backend.domains.llm_wiki.offline_review import keep_bound_pending_notes
 
         keep_bound_pending_notes(reviewed, reader)
-    for chunk, plan in reviewed:
-        omitted = [n for n in records(plan.get("notes")) if "_review_omission" in n]
-        plan["notes"] = [n for n in records(plan.get("notes")) if "_review_omission" not in n]
-        plan["review_omissions"] = [{"title": n["title"], "segment_id": n["source_segment_id"],
-                                    "reason": n["_review_omission"]} for n in omitted]
-        retained = {n["source_segment_id"] for n in records(plan["notes"])}
-        coverage = records(plan["coverage"])
-        for row in coverage:
-            reasons = [str(n["_review_omission"]) for n in omitted if n["source_segment_id"] == row["segment_id"]]
-            if reasons and row["segment_id"] not in retained:
-                row["reason"] = "Excluded during review: " + "; ".join(dict.fromkeys(reasons))
-            validate_boundary_coverage(row.get('reason', ''))
-            limitations = row.get("source_limitations")
-            if isinstance(limitations, list):
-                reader.warnings.extend(text for text in limitations if isinstance(text, str) and text not in reader.warnings)
-        plan["coverage"] = coverage
-        from backend.domains.llm_wiki.reading_contracts import validate_notes
-        from backend.domains.llm_wiki.reading_action_contracts import validate_note_dimensions
-        validate_notes(plan, records(chunk.get("segments")), records(plan.get("evidence_segments")))
-        validate_note_dimensions(plan, reader.dimensions)
-        warnings = plan.get("warnings", [])
-        if isinstance(warnings, list):
-            reader.warnings.extend(str(w) for w in warnings if isinstance(w, str))
+    _finalize_review_plans(reviewed, reader)
     return reviewed

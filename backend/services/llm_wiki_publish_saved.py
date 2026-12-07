@@ -59,6 +59,80 @@ def _restore_knowledge_shifted_reviews(
     return True
 
 
+def _replay_saved_audits(
+    sreader: SemanticReader, reviewed: list[tuple[dict[str, object], dict[str, object]]],
+    origins: list[dict[str, object]], saved_audits: dict[str, object], pending_audits: dict[str, object],
+    *, with_warnings: bool,
+) -> None:
+    from backend.services import llm_wiki_pdf_annotations
+
+    creader = sreader.reader
+    cases = review_passages(sreader, reviewed)
+    doc_nums = {
+        str(s["id"]): num
+        for num, origin in enumerate(origins, start=1)
+        for s in records(origin.get("segments"))
+    }
+    def flag(case: ReviewPassage, reason: str) -> None:
+        for note in records(case.plan.get("notes")):
+            if note.get("source_segment_id") == case.primary["id"]:
+                note.update(review_status="pending", review_reason=reason[:400], review_stage="independent")
+
+    for case in cases:
+        current = [note for note in records(case.plan.get("notes"))
+                   if note.get("source_segment_id") == case.primary["id"]]
+        if with_warnings and any(note.get("review_status") == "pending" for note in current):
+            continue  # Do not let an old audit certify an unaccepted draft.
+        prior = record(pending_audits.get(case.occurrence) or pending_audits.get(passage_key(case.primary)))
+        if with_warnings and prior:
+            findings = saved_findings(prior)
+            flag(case, findings[0] if findings else "Independent source review is incomplete.")
+            continue
+        saved = record(saved_audits.get(case.receipt, saved_audits.get(passage_key(case.primary), {})))
+        answer = saved.get("answer")
+        if not isinstance(answer, dict):
+            continue
+        if not with_warnings:
+            _finding(creader, case, answer, doc_nums)
+            continue
+        if answer.get("unresolved_issues") or answer.get("warnings"):
+            flag(case, "The saved independent review contains an unresolved source finding.")
+            continue
+        checked = deepcopy(case.plan)
+        try:
+            _finding(creader, replace(case, plan=checked, drafts=current), answer, doc_nums)
+            accepted = records(checked.get("notes"))
+            if any(llm_wiki_pdf_annotations.reading_citation_issues(accepted, origins)):
+                raise ValueError("An audited quotation is no longer verifiable")
+        except (ValueError, KeyError, TypeError, RuntimeError):
+            flag(case, "The saved independent review could not be revalidated.")
+            continue
+        case.plan.update(checked)
+
+
+def _mark_warning_publication(
+    reviewed: list[tuple[dict[str, object], dict[str, object]]], notes: list[dict[str, object]],
+    warnings: list[str], language: str,
+) -> dict[str, object]:
+    from backend.services import llm_wiki_config
+
+    omitted = sum(int(str(plan.get("offline_omitted_notes") or 0)) for _, plan in reviewed)
+    omitted += max(0, sum(len(records(plan.get("notes"))) for _, plan in reviewed) - len(notes))
+    pending = sum(note.get("review_status") == "pending" for note in notes)
+    if not notes:
+        raise RuntimeError("No saved notes have defensible source citations for offline publication")
+    warning_language = (language if language != "the main language detected in the source"
+                        else str(llm_wiki_config.load_config().get("ui_locale") or "en"))
+    for note in notes:
+        note["review_language"] = warning_language
+        if note.get("review_status") != "pending":
+            note["review_status"] = "joint_validated"
+    warnings.append(f"Published by operator before joint review was complete: {pending} note(s) marked pending.")
+    if omitted:
+        warnings.append(f"Not published: {omitted} note(s) lacked defensible source citations or otherwise failed offline validation.")
+    return {"published_with_warnings": True, "pending_notes": pending, "omitted_notes": omitted}
+
+
 def _build_offline_plan(
     *,
     origins: list[dict[str, object]],
@@ -153,51 +227,11 @@ def _build_offline_plan(
     saved_audits = record(sreader.state.get("independent_reviews"))
     pending_audits = record(sreader.state.get("pending_audits"))
     if saved_audits or (with_warnings and pending_audits):
-        cases = review_passages(sreader, reviewed)
-        doc_nums = {
-            str(s["id"]): num
-            for num, origin in enumerate(origins, start=1)
-            for s in records(origin.get("segments"))
-        }
-        def flag(case: ReviewPassage, reason: str) -> None:
-            for note in records(case.plan.get("notes")):
-                if note.get("source_segment_id") == case.primary["id"]:
-                    note.update(review_status="pending", review_reason=reason[:400], review_stage="independent")
-
-        for case in cases:
-            current = [note for note in records(case.plan.get("notes"))
-                       if note.get("source_segment_id") == case.primary["id"]]
-            if with_warnings and any(note.get("review_status") == "pending" for note in current):
-                continue  # Do not let an old audit certify an unaccepted draft.
-            prior = record(pending_audits.get(case.occurrence) or pending_audits.get(passage_key(case.primary)))
-            if with_warnings and prior:
-                findings = saved_findings(prior)
-                flag(case, findings[0] if findings else "Independent source review is incomplete.")
-                continue
-            saved = record(saved_audits.get(case.receipt, saved_audits.get(passage_key(case.primary), {})))
-            answer = saved.get("answer")
-            if not isinstance(answer, dict):
-                continue
-            if not with_warnings:
-                _finding(creader, case, answer, doc_nums)
-                continue
-            if answer.get("unresolved_issues") or answer.get("warnings"):
-                flag(case, "The saved independent review contains an unresolved source finding.")
-                continue
-            checked = deepcopy(case.plan)
-            try:
-                _finding(creader, replace(case, plan=checked, drafts=current), answer, doc_nums)
-                accepted = records(checked.get("notes"))
-                if any(llm_wiki_pdf_annotations.reading_citation_issues(accepted, origins)):
-                    raise ValueError("An audited quotation is no longer verifiable")
-            except (ValueError, KeyError, TypeError, RuntimeError):
-                flag(case, "The saved independent review could not be revalidated.")
-                continue
-            case.plan.update(checked)
+        _replay_saved_audits(sreader, reviewed, origins, saved_audits, pending_audits, with_warnings=with_warnings)
     if with_warnings and (pending_audits or saved_audits):
         from backend.domains.llm_wiki.offline_review import keep_bound_pending_notes
         keep_bound_pending_notes(reviewed, creader)
-    skipped = len(pending_audits) if isinstance(pending_audits, dict) else 0
+    skipped = len(pending_audits)
     if with_warnings:
         # Keep verified support from adjacent chunks/pages available to the
         # reducer; the underlying origin snapshot is still checked there.
@@ -208,21 +242,7 @@ def _build_offline_plan(
     warnings = [*sreader.reader.warnings, *reduce_warnings]
     publication: dict[str, object] = {}
     if with_warnings:
-        omitted = sum(int(str(plan.get("offline_omitted_notes") or 0)) for _, plan in reviewed)
-        omitted += max(0, sum(len(records(plan.get("notes"))) for _, plan in reviewed) - len(notes))
-        pending = sum(note.get("review_status") == "pending" for note in notes)
-        if not notes:
-            raise RuntimeError("No saved notes have defensible source citations for offline publication")
-        warning_language = (language if language != "the main language detected in the source"
-                            else str(llm_wiki_config.load_config().get("ui_locale") or "en"))
-        for note in notes:
-            note["review_language"] = warning_language
-            if note.get("review_status") != "pending":
-                note["review_status"] = "joint_validated"
-        warnings.append(f"Published by operator before joint review was complete: {pending} note(s) marked pending.")
-        if omitted:
-            warnings.append(f"Not published: {omitted} note(s) lacked defensible source citations or otherwise failed offline validation.")
-        publication.update(published_with_warnings=True, pending_notes=pending, omitted_notes=omitted)
+        publication = _mark_warning_publication(reviewed, notes, warnings, language)
     if skipped:
         warnings.append(
             f"Published from saved review with {skipped} pending independent-audit passage(s) skipped by operator."

@@ -211,18 +211,7 @@ def apply_plan(
     notes = [dict(note) for note in notes if isinstance(note, dict)]
     if plan.get("reviewed") is True:
         notes = [{**note, "review_status": "validated"} for note in notes]
-    section_prop = next((prop for prop in props_by_id.values()
-                         if _mapping(prop.get("config")).get("source_sections")), None)
-    if section_prop is not None:
-        from backend.domains.llm_wiki.source_sections import persist_sections
-        raw_structure = plan.get("source_structure")
-        structure = [row for row in raw_structure if isinstance(row, dict)] if isinstance(raw_structure, list) else []
-        sections = persist_sections([*structure, *notes], section_prop, brain_table_id, source_table_id,
-                                    source_page_id, source_title, dependencies)
-        for note in notes:
-            ids = sections.get(str(note.get("managed_key") or ""), [])
-            note["source_section_id"] = ids[-1] if ids else ""
-            note["source_section_ancestor_ids"] = ids[:-1]
+    _bind_note_sections(plan, notes, context)
     progress = 75
     for position, note in enumerate(notes, 1):
         outcome = _apply_note(note, context, active_keys)
@@ -248,6 +237,23 @@ def apply_plan(
             "index_resource_ids": sorted(resource_ids | set(created_ids) | set(updated_ids)),
             "index_prior_groups": {key: sorted(values) for key, values in prior_groups.items() if values},
             **({"pending_review_titles": pending_review_titles} if plan.get("published_with_warnings") is True else {})}
+
+
+def _bind_note_sections(
+    plan: dict[str, object], notes: list[dict[str, object]], context: _WriteContext,
+) -> None:
+    section_prop = next((prop for prop in context.props_by_id.values()
+                         if _mapping(prop.get("config")).get("source_sections")), None)
+    if section_prop is not None:
+        from backend.domains.llm_wiki.source_sections import persist_sections
+        raw_structure = plan.get("source_structure")
+        structure = [row for row in raw_structure if isinstance(row, dict)] if isinstance(raw_structure, list) else []
+        sections = persist_sections([*structure, *notes], section_prop, context.brain_table_id, context.source_table_id,
+                                    context.source_page_id, context.source_title, context.dependencies)
+        for note in notes:
+            ids = sections.get(str(note.get("managed_key") or ""), [])
+            note["source_section_id"] = ids[-1] if ids else ""
+            note["source_section_ancestor_ids"] = ids[:-1]
 
 
 def _apply_note(

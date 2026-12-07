@@ -462,6 +462,29 @@ def restore_review_result(engine: SemanticReader, batch: ReviewBatch) -> tuple[R
     return batch, validated
 
 
+def _pending_batch_notes(engine: SemanticReader, batch: ReviewBatch) -> list[dict[str, object]]:
+    row = engine.state.get("pending_review_groups", {}).get(batch.key, {})
+    findings = record(row.get("prior_finding_offsets"))
+    notes: list[dict[str, object]] = []
+    for index, (_, _, draft, _, _) in enumerate(batch.targets, start=batch.offset):
+        detail = [text for text, offsets in findings.items()
+                  if isinstance(offsets, list) and index in offsets and isinstance(text, str)]
+        reason = " ".join((detail[0] if detail else "").split())[:400]
+        notes.append({**draft, "review_status": "pending", "review_reason": reason})
+    return notes
+
+
+def _finish_review_queue(engine: SemanticReader, deferred: set[str]) -> None:
+    pending = engine.state.get("pending_review_groups", {})
+    # A changed batch size can replace old ranges with fully verified new
+    # ones. Prune old findings only after traversing all current targets.
+    engine.state["pending_review_groups"] = {k: v for k, v in pending.items() if k in deferred}
+    if pending or deferred:
+        engine.save()
+    if deferred:
+        raise PendingPassagesRemaining(engine.pending_count())
+
+
 def review_batches(engine: SemanticReader, entries: list[dict[str, object]], destinations: list[Target],
                    global_map: str, notes_map: str, pdf_repairs: set[int], *,
                    checkpoints_only: bool = False, layout_pages: dict[int, tuple[str, int]] | None = None,
@@ -508,23 +531,9 @@ def review_batches(engine: SemanticReader, entries: list[dict[str, object]], des
             if revalidate_saved_batch(engine, batch) is None:
                 yield restore_review_result(engine, batch)
                 continue
-            row = engine.state.get("pending_review_groups", {}).get(batch.key, {})
-            findings = record(row.get("prior_finding_offsets"))
-            notes = []
-            for index, (_, _, draft, _, _) in enumerate(batch.targets, start=batch.offset):
-                detail = [text for text, offsets in findings.items()
-                          if isinstance(offsets, list) and index in offsets and isinstance(text, str)]
-                reason = " ".join((detail[0] if detail else "").split())[:400]
-                notes.append({**draft, "review_status": "pending", "review_reason": reason})
+            notes = _pending_batch_notes(engine, batch)
             yield batch, notes
             continue
         yield restore_review_result(engine, batch)
     if not checkpoints_only:
-        pending = engine.state.get("pending_review_groups", {})
-        # A changed batch size can replace old ranges with fully verified new
-        # ones. Prune old findings only after traversing all current targets.
-        engine.state["pending_review_groups"] = {k: v for k, v in pending.items() if k in deferred}
-        if pending or deferred:
-            engine.save()
-        if deferred:
-            raise PendingPassagesRemaining(engine.pending_count())
+        _finish_review_queue(engine, deferred)
