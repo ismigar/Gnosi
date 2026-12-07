@@ -152,4 +152,4 @@ Las herramientas de agente y las acciones de aplicación clasifican efectos como
 
 ## Estado de las operaciones en curso
 
-Si no se sabe cuánto falta, muestra `LoadingIndicator`: un indicador circular giratorio con un texto localizado. En controles compactos, `BusySpinner` puede acompañar el texto existente. Reserva `ProgressBar` para porcentajes reales, no para valores desconocidos. Respeta las preferencias de movimiento reducido.
+Si no se sabe cuánto falta, muestra `LoadingIndicator` en `frontend/src/shared/ui/loading/ActivityIndicator.tsx`: un indicador circular giratorio con un texto localizado. En controles compactos, `BusySpinner` puede acompañar el texto existente. Reserva `ProgressBar` para porcentajes reales, no para valores desconocidos. Respeta las preferencias de movimiento reducido.

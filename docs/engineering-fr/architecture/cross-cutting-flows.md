@@ -151,4 +151,4 @@ Les outils de l'agent et les actions de l'application classent les effets : lect
 
 ## Indication du travail en cours
 
-Si la progression ne peut pas être mesurée, utiliser `LoadingIndicator` : un anneau tournant avec un libellé traduit. Dans les contrôles compacts, `BusySpinner` peut accompagner le libellé existant. Réserver `ProgressBar` aux pourcentages mesurés. Respecter les préférences de réduction des animations.
+Si la progression ne peut pas être mesurée, utiliser `LoadingIndicator` dans `frontend/src/shared/ui/loading/ActivityIndicator.tsx` : un anneau tournant avec un libellé traduit. Dans les contrôles compacts, `BusySpinner` peut accompagner le libellé existant. Réserver `ProgressBar` aux pourcentages mesurés. Respecter les préférences de réduction des animations.

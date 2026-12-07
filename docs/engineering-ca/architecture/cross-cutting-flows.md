@@ -177,4 +177,4 @@ l'acció del backend.
 
 ## Estat de les operacions en curs
 
-Si no se sap quant falta, mostra `LoadingIndicator`: un donut giratori amb un missatge localitzat. En controls compactes, `BusySpinner` pot acompanyar el text existent. Reserva `ProgressBar` per a un percentatge real, no per a valors desconeguts. Respecta les preferències de moviment reduït.
+Si no se sap quant falta, mostra `LoadingIndicator` a `frontend/src/shared/ui/loading/ActivityIndicator.tsx`: un donut giratori amb un missatge localitzat. En controls compactes, `BusySpinner` pot acompanyar el text existent. Reserva `ProgressBar` per a un percentatge real, no per a valors desconeguts. Respecta les preferències de moviment reduït.
