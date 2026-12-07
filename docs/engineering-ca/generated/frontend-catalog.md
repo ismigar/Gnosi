@@ -51,16 +51,16 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 
 | Grup | Fitxers | Línies | Referències literals a l’API |
 | --- | ---: | ---: | ---: |
-| `app` | 22 | 2491 | 0 |
-| `features` | 1361 | 143429 | 56 |
+| `app` | 22 | 2461 | 0 |
+| `features` | 1361 | 143398 | 56 |
 | `generated` | 3 | 60441 | 625 |
-| `shared` | 369 | 38887 | 534 |
+| `shared` | 369 | 38879 | 534 |
 
 ## app
 
 | Font | Línies | Indicis d’exportació | Rutes literals de l’API |
 | --- | ---: | --- | --- |
-| [`frontend/src/app/App.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/App.tsx) | 287 | `App`, `function` | — |
+| [`frontend/src/app/App.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/App.tsx) | 276 | `App`, `function` | — |
 | [`frontend/src/app/AppProviders.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/AppProviders.tsx) | 22 | `AppProviders` | — |
 | [`frontend/src/app/HomePage.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/HomePage.tsx) | 44 | `HomePage` | — |
 | [`frontend/src/app/bootstrap.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/bootstrap.tsx) | 35 | `bootstrap` | — |
@@ -79,7 +79,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/app/outline/pageOutlineModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/outline/pageOutlineModel.ts) | 84 | `collectOutlineHeadings`, `hasScrollableAncestor`, `isOutlineRoute`, `outlineHeadingId`, `outlineHeadingText` | — |
 | [`frontend/src/app/routeAnnouncement.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/routeAnnouncement.ts) | 24 | `routeAnnouncementLabel` | — |
 | [`frontend/src/app/routePreload.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/routePreload.ts) | 41 | `applicationRouteLoaders`, `preloadApplicationRoute` | — |
-| [`frontend/src/app/routes.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/routes.tsx) | 162 | `ApplicationRoutes`, `SharedRoutes` | — |
+| [`frontend/src/app/routes.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/routes.tsx) | 143 | `ApplicationRoutes`, `SharedRoutes` | — |
 | [`frontend/src/app/startup.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/startup.ts) | 51 | `prepareStartup`, `startApplication` | — |
 | [`frontend/src/app/vite-env.d.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/vite-env.d.ts) | 16 | — | — |
 
@@ -94,7 +94,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/agent/chat/ChatHeader.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/ChatHeader.tsx) | 132 | `ChatHeader` | — |
 | [`frontend/src/features/agent/chat/ChatIcon.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/ChatIcon.tsx) | 19 | `ChatIcon` | — |
 | [`frontend/src/features/agent/chat/ChatMessageRow.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/ChatMessageRow.tsx) | 234 | `ChatMessageRow` | — |
-| [`frontend/src/features/agent/chat/ChatPanelView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/ChatPanelView.tsx) | 203 | `ChatPanelView` | — |
+| [`frontend/src/features/agent/chat/ChatPanelView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/ChatPanelView.tsx) | 204 | `ChatPanelView` | — |
 | [`frontend/src/features/agent/chat/ChatSessionList.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/ChatSessionList.tsx) | 55 | `ChatSessionList` | — |
 | [`frontend/src/features/agent/chat/ConfirmationReview.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/ConfirmationReview.tsx) | 75 | `ConfirmationReview` | — |
 | [`frontend/src/features/agent/chat/MemorySources.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/MemorySources.tsx) | 30 | `MemorySources` | — |
@@ -175,8 +175,8 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/agent-context/agent-context/useAgentContextCatalog.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent-context/agent-context/useAgentContextCatalog.ts) | 30 | `useAgentContextCatalog` | — |
 | [`frontend/src/features/agent-context/agent-context/useContextResource.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent-context/agent-context/useContextResource.ts) | 46 | `useContextKey`, `useContextResource` | — |
 | [`frontend/src/features/agent-context/model/vaultAgentContext.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent-context/model/vaultAgentContext.ts) | 115 | `vaultAgentContextRefs`, `vaultPageViewIds` | — |
-| [`frontend/src/features/agent-learning/ConversationLearning.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent-learning/ConversationLearning.tsx) | 66 | `ConversationLearning` | — |
-| [`frontend/src/features/agent-learning/LearnedSkillEditor.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent-learning/LearnedSkillEditor.tsx) | 95 | `LearnedSkillEditor` | — |
+| [`frontend/src/features/agent-learning/ConversationLearning.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent-learning/ConversationLearning.tsx) | 67 | `ConversationLearning` | — |
+| [`frontend/src/features/agent-learning/LearnedSkillEditor.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent-learning/LearnedSkillEditor.tsx) | 96 | `LearnedSkillEditor` | — |
 | [`frontend/src/features/agent-learning/LearningProjectPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent-learning/LearningProjectPanel.tsx) | 107 | `LearningProjectPanel` | — |
 | [`frontend/src/features/agent-learning/MemoryEditor.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent-learning/MemoryEditor.tsx) | 68 | `MemoryEditor` | — |
 | [`frontend/src/features/agent-learning/MemorySettings.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent-learning/MemorySettings.tsx) | 125 | `MemoryList`, `MemorySettings` | — |
@@ -221,7 +221,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/calendar/components/calendar-sidebar-right/EventDates.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/calendar/components/calendar-sidebar-right/EventDates.tsx) | 92 | `EventDates` | — |
 | [`frontend/src/features/calendar/components/calendar-sidebar-right/EventDescription.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/calendar/components/calendar-sidebar-right/EventDescription.tsx) | 21 | `EventDescription` | — |
 | [`frontend/src/features/calendar/components/calendar-sidebar-right/EventDetails.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/calendar/components/calendar-sidebar-right/EventDetails.tsx) | 32 | `EventDetails` | — |
-| [`frontend/src/features/calendar/components/calendar-sidebar-right/EventForm.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/calendar/components/calendar-sidebar-right/EventForm.tsx) | 96 | `EventForm` | — |
+| [`frontend/src/features/calendar/components/calendar-sidebar-right/EventForm.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/calendar/components/calendar-sidebar-right/EventForm.tsx) | 97 | `EventForm` | — |
 | [`frontend/src/features/calendar/components/calendar-sidebar-right/EventLocation.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/calendar/components/calendar-sidebar-right/EventLocation.tsx) | 80 | `EventLocation` | — |
 | [`frontend/src/features/calendar/components/calendar-sidebar-right/EventRecurrence.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/calendar/components/calendar-sidebar-right/EventRecurrence.tsx) | 123 | `EventRecurrence` | — |
 | [`frontend/src/features/calendar/components/calendar-sidebar-right/calendarBoundary.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/calendar/components/calendar-sidebar-right/calendarBoundary.ts) | 54 | `attendeeList`, `calendarEntry`, `eventMetadata`, `exdatesFor`, `record`, `stringList`, `textValue` | — |
@@ -283,14 +283,14 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/control-center/dashboard/ConfirmationDialogs.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/control-center/dashboard/ConfirmationDialogs.tsx) | 49 | `ConfirmationDialogs` | — |
 | [`frontend/src/features/control-center/dashboard/DashboardPaginationControls.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/control-center/dashboard/DashboardPaginationControls.tsx) | 96 | `DashboardPaginationControls` | — |
 | [`frontend/src/features/control-center/dashboard/DirectiveEditor.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/control-center/dashboard/DirectiveEditor.tsx) | 55 | `DirectiveEditor` | — |
-| [`frontend/src/features/control-center/dashboard/DirectivesDialog.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/control-center/dashboard/DirectivesDialog.tsx) | 89 | `DirectivesDialog` | — |
+| [`frontend/src/features/control-center/dashboard/DirectivesDialog.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/control-center/dashboard/DirectivesDialog.tsx) | 88 | `DirectivesDialog` | — |
 | [`frontend/src/features/control-center/dashboard/HistoryPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/control-center/dashboard/HistoryPanel.tsx) | 144 | `HistoryPanel` | — |
 | [`frontend/src/features/control-center/dashboard/MembersPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/control-center/dashboard/MembersPanel.tsx) | 97 | `MembersPanel` | — |
 | [`frontend/src/features/control-center/dashboard/PermissionsDialog.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/control-center/dashboard/PermissionsDialog.tsx) | 149 | `PermissionsDialog` | — |
 | [`frontend/src/features/control-center/dashboard/SchedulerPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/control-center/dashboard/SchedulerPanel.tsx) | 112 | `SchedulerPanel` | — |
 | [`frontend/src/features/control-center/dashboard/SystemLogsPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/control-center/dashboard/SystemLogsPanel.tsx) | 20 | `SystemLogsPanel` | — |
 | [`frontend/src/features/control-center/dashboard/ToolsDialog.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/control-center/dashboard/ToolsDialog.tsx) | 118 | `ToolsDialog` | — |
-| [`frontend/src/features/control-center/dashboard/TrapsDialog.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/control-center/dashboard/TrapsDialog.tsx) | 98 | `TrapsDialog` | — |
+| [`frontend/src/features/control-center/dashboard/TrapsDialog.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/control-center/dashboard/TrapsDialog.tsx) | 97 | `TrapsDialog` | — |
 | [`frontend/src/features/control-center/dashboard/model.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/control-center/dashboard/model.ts) | 39 | `ROLE_CAPABILITIES`, `formatFrequency`, `normalizeMember` | — |
 | [`frontend/src/features/control-center/dashboard/useDashboard.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/control-center/dashboard/useDashboard.ts) | 131 | `useDashboard` | `/api/workspaces` |
 | [`frontend/src/features/control-center/dashboard/useDashboardKeyboard.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/control-center/dashboard/useDashboardKeyboard.ts) | 30 | `useDashboardKeyboard` | — |
@@ -312,7 +312,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/forms/submissionIdentity.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/forms/submissionIdentity.ts) | 42 | `clearPendingSubmission`, `createSubmissionIdentity`, `isEmptyAnswer`, `readPendingSubmission`, `savePendingSubmission` | — |
 | [`frontend/src/features/genograms/GenogramView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/genograms/GenogramView.tsx) | 140 | `GenogramView`, `function` | — |
 | [`frontend/src/features/genograms/GenogramsConfig.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/genograms/GenogramsConfig.tsx) | 82 | `GenogramsConfig`, `function` | — |
-| [`frontend/src/features/genograms/RecordEditor.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/genograms/RecordEditor.tsx) | 95 | `RecordEditor` | — |
+| [`frontend/src/features/genograms/RecordEditor.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/genograms/RecordEditor.tsx) | 96 | `RecordEditor` | — |
 | [`frontend/src/features/genograms/errors.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/genograms/errors.ts) | 15 | `errorMessage` | — |
 | [`frontend/src/features/genograms/export.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/genograms/export.ts) | 64 | `cleanSVG`, `exportGenogram` | — |
 | [`frontend/src/features/genograms/index.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/genograms/index.ts) | 4 | `loadGenogramView`, `loadGenogramsConfig` | — |
@@ -332,14 +332,14 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/graph/page/GraphSidebarView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/graph/page/GraphSidebarView.tsx) | 113 | `GraphSidebarView` | — |
 | [`frontend/src/features/graph/page/graphPageModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/graph/page/graphPageModel.ts) | 445 | `buildFilterGraph`, `deriveFieldValues`, `deriveFolderNames`, `deriveGraphSources`, `deriveIdLabels`, `deriveMediaTags`, `deriveTimelineRange`, `displayGraphFieldValue`, `findShortestPath`, `graphNodeAttributes`, `graphSettingsFromDocument`, `seedGraphConfigurationDocument` | — |
 | [`frontend/src/features/graph/page/graphTogglePersistence.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/graph/page/graphTogglePersistence.ts) | 121 | `createGraphTogglePersistence` | — |
-| [`frontend/src/features/graph/page/useGraphPageController.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/graph/page/useGraphPageController.ts) | 496 | `useGraphPageController` | — |
+| [`frontend/src/features/graph/page/useGraphPageController.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/graph/page/useGraphPageController.ts) | 495 | `useGraphPageController` | — |
 | [`frontend/src/features/graph/page/useGraphServerData.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/graph/page/useGraphServerData.ts) | 68 | `graphServerQueryKeys`, `useGraphServerData` | — |
 | [`frontend/src/features/graph/panels/ConnectionList.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/graph/panels/ConnectionList.tsx) | 116 | `ConnectionList` | — |
 | [`frontend/src/features/graph/panels/Controls.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/graph/panels/Controls.tsx) | 98 | `Controls` | — |
 | [`frontend/src/features/graph/panels/ForcesSection.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/graph/panels/ForcesSection.tsx) | 174 | `ForcesSection` | — |
 | [`frontend/src/features/graph/panels/GraphToggleRow.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/graph/panels/GraphToggleRow.tsx) | 19 | `GraphToggleRow` | — |
 | [`frontend/src/features/graph/panels/Legend.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/graph/panels/Legend.tsx) | 92 | `Legend` | — |
-| [`frontend/src/features/graph/panels/NodeDetailsPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/graph/panels/NodeDetailsPanel.tsx) | 271 | `NodeDetailsPanel` | — |
+| [`frontend/src/features/graph/panels/NodeDetailsPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/graph/panels/NodeDetailsPanel.tsx) | 272 | `NodeDetailsPanel` | — |
 | [`frontend/src/features/graph/panels/Sidebar.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/graph/panels/Sidebar.tsx) | 252 | `Sidebar` | — |
 | [`frontend/src/features/graph/panels/VisualizationSection.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/graph/panels/VisualizationSection.tsx) | 121 | `VisualizationSection` | — |
 | [`frontend/src/features/home-canvas/HomeBlockCard.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/home-canvas/HomeBlockCard.tsx) | 80 | `HomeBlockCard` | — |
@@ -356,7 +356,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/home-canvas/knowledge/BoardBlock.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/home-canvas/knowledge/BoardBlock.tsx) | 98 | `BoardBlock` | — |
 | [`frontend/src/features/home-canvas/knowledge/GraphBlock.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/home-canvas/knowledge/GraphBlock.tsx) | 66 | `GraphBlock` | — |
 | [`frontend/src/features/home-canvas/knowledge/KnowledgeBlocks.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/home-canvas/knowledge/KnowledgeBlocks.tsx) | 34 | `KnowledgeBlocks`, `function` | — |
-| [`frontend/src/features/home-canvas/knowledge/KnowledgeFields.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/home-canvas/knowledge/KnowledgeFields.tsx) | 40 | `KnowledgePicker`, `KnowledgeStatus` | — |
+| [`frontend/src/features/home-canvas/knowledge/KnowledgeFields.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/home-canvas/knowledge/KnowledgeFields.tsx) | 42 | `KnowledgePicker`, `KnowledgeStatus` | — |
 | [`frontend/src/features/home-canvas/knowledge/dashboardModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/home-canvas/knowledge/dashboardModel.ts) | 120 | `dashboardLayout` | — |
 | [`frontend/src/features/home-canvas/knowledge/graphModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/home-canvas/knowledge/graphModel.ts) | 33 | `graphNeighbors`, `latestDatedNote` | — |
 | [`frontend/src/features/home-canvas/knowledge/knowledgeQueries.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/home-canvas/knowledge/knowledgeQueries.ts) | 50 | `readDashboard`, `useKnowledgeCatalog`, `useKnowledgeQuery` | — |
@@ -379,7 +379,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/literature/records/metadata-lookup/metadataLookupModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/metadata-lookup/metadataLookupModel.ts) | 166 | `SOURCE_LABELS`, `groupMetadataEntries`, `initialFieldSelection`, `metadataDisplayText`, `metadataScalarText`, `metadataValueIsEmpty`, `normalizeLookupResult`, `resolveZoteroType`, `selectedMetadataPatch`, `zoteroTypeLabel` | — |
 | [`frontend/src/features/literature/records/metadata-lookup/useMetadataLookup.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/metadata-lookup/useMetadataLookup.ts) | 314 | `useMetadataLookup` | — |
 | [`frontend/src/features/literature/records/process-resource/ProcessResourceModalView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/process-resource/ProcessResourceModalView.tsx) | 310 | `ProcessResourceModalView` | — |
-| [`frontend/src/features/literature/records/process-resource/ProcessResourcePreflight.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/process-resource/ProcessResourcePreflight.tsx) | 343 | `ProcessResourcePreflight` | — |
+| [`frontend/src/features/literature/records/process-resource/ProcessResourcePreflight.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/process-resource/ProcessResourcePreflight.tsx) | 344 | `ProcessResourcePreflight` | — |
 | [`frontend/src/features/literature/records/process-resource/ProcessResourceResult.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/process-resource/ProcessResourceResult.tsx) | 64 | `ProcessResourceResult` | — |
 | [`frontend/src/features/literature/records/process-resource/ResourceProcessingMonitor.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/process-resource/ResourceProcessingMonitor.tsx) | 79 | `ResourceProcessingMonitor` | — |
 | [`frontend/src/features/literature/records/process-resource/processResourceModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/process-resource/processResourceModel.ts) | 129 | `DEFAULT_SPENDING_LIMIT_USD`, `NO_BRAIN_TABLE_ERROR`, `PHASE_LABELS`, `POLL_INTERVAL_MS`, `countTouchedPages`, `getPollingIdentifier`, `getProcessPhase`, `getProgressPercent`, `getStartErrorMessage`, `getTerminalProcessState`, `isProviderRateLimit`, `remainingBookBudget` | — |
@@ -549,7 +549,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/notebooks/index.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/index.ts) | 5 | `NotebookCreateDialog`, `NotebooksPage` | — |
 | [`frontend/src/features/notebooks/model/notebookTableActions.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/model/notebookTableActions.ts) | 8 | `canCreateNotebookFromTable` | — |
 | [`frontend/src/features/notion-import/NotionImportSettings.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notion-import/NotionImportSettings.tsx) | 157 | `NotionImportSettings`, `function` | — |
-| [`frontend/src/features/notion-import/notion-import/NotionClonePanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notion-import/notion-import/NotionClonePanel.tsx) | 201 | `NotionClonePanel` | `/api/notion-oauth/login` |
+| [`frontend/src/features/notion-import/notion-import/NotionClonePanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notion-import/notion-import/NotionClonePanel.tsx) | 177 | `NotionClonePanel` | `/api/notion-oauth/login` |
 | [`frontend/src/features/notion-import/notion-import/NotionConnectionPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notion-import/notion-import/NotionConnectionPanel.tsx) | 168 | `NotionConnectionPanel` | — |
 | [`frontend/src/features/notion-import/notion-import/NotionDatabasePanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notion-import/notion-import/NotionDatabasePanel.tsx) | 303 | `NotionDatabasePanel` | — |
 | [`frontend/src/features/notion-import/notion-import/NotionResultPanels.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notion-import/notion-import/NotionResultPanels.tsx) | 113 | `NotionResultPanels` | — |
@@ -568,14 +568,14 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/plugin-management/index.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/plugin-management/index.ts) | 6 | — | — |
 | [`frontend/src/features/plugin-management/plugins-settings/DailyNotesConfig.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/plugin-management/plugins-settings/DailyNotesConfig.tsx) | 127 | `DailyNotesConfig` | — |
 | [`frontend/src/features/plugin-management/plugins-settings/LlmWikiAgentSettings.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/plugin-management/plugins-settings/LlmWikiAgentSettings.tsx) | 17 | `LlmWikiAgentSettings` | — |
-| [`frontend/src/features/plugin-management/plugins-settings/LlmWikiConfig.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/plugin-management/plugins-settings/LlmWikiConfig.tsx) | 156 | `LlmWikiConfig` | — |
+| [`frontend/src/features/plugin-management/plugins-settings/LlmWikiConfig.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/plugin-management/plugins-settings/LlmWikiConfig.tsx) | 157 | `LlmWikiConfig` | — |
 | [`frontend/src/features/plugin-management/plugins-settings/LlmWikiFieldAssignments.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/plugin-management/plugins-settings/LlmWikiFieldAssignments.tsx) | 119 | `LlmWikiFieldAssignments` | — |
 | [`frontend/src/features/plugin-management/plugins-settings/LlmWikiSourceCard.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/plugin-management/plugins-settings/LlmWikiSourceCard.tsx) | 101 | `LlmWikiSourceCard` | — |
 | [`frontend/src/features/plugin-management/plugins-settings/PlanningAssignments.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/plugin-management/plugins-settings/PlanningAssignments.tsx) | 89 | `PlanningAssignments` | — |
 | [`frontend/src/features/plugin-management/plugins-settings/PlanningCalendarsResources.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/plugin-management/plugins-settings/PlanningCalendarsResources.tsx) | 110 | `PlanningCalendarsResources` | — |
 | [`frontend/src/features/plugin-management/plugins-settings/PluginCatalogGallery.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/plugin-management/plugins-settings/PluginCatalogGallery.tsx) | 68 | `PluginCatalogGallery` | — |
 | [`frontend/src/features/plugin-management/plugins-settings/PluginRegistryTrust.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/plugin-management/plugins-settings/PluginRegistryTrust.tsx) | 46 | `PluginRegistryTrust` | — |
-| [`frontend/src/features/plugin-management/plugins-settings/PluginUpdates.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/plugin-management/plugins-settings/PluginUpdates.tsx) | 48 | `PluginUpdates` | — |
+| [`frontend/src/features/plugin-management/plugins-settings/PluginUpdates.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/plugin-management/plugins-settings/PluginUpdates.tsx) | 49 | `PluginUpdates` | — |
 | [`frontend/src/features/plugin-management/plugins-settings/PluginsSettingsView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/plugin-management/plugins-settings/PluginsSettingsView.tsx) | 245 | `PluginsSettingsView` | — |
 | [`frontend/src/features/plugin-management/plugins-settings/ProjectPlanningBasics.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/plugin-management/plugins-settings/ProjectPlanningBasics.tsx) | 201 | `ProjectPlanningBasics` | — |
 | [`frontend/src/features/plugin-management/plugins-settings/ProjectPlanningConfig.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/plugin-management/plugins-settings/ProjectPlanningConfig.tsx) | 21 | `ProjectPlanningConfig` | — |
@@ -600,7 +600,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/reader/feed-manager/feed-manager/useFeedManagerController.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/reader/feed-manager/feed-manager/useFeedManagerController.ts) | 235 | `useFeedManagerController` | — |
 | [`frontend/src/features/reader/index.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/reader/index.ts) | 3 | `ReaderDashboard` | — |
 | [`frontend/src/features/reader/page/ReaderArticleContent.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/reader/page/ReaderArticleContent.tsx) | 186 | `ReaderArticleContent` | — |
-| [`frontend/src/features/reader/page/ReaderArticleList.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/reader/page/ReaderArticleList.tsx) | 115 | `ReaderArticleList` | — |
+| [`frontend/src/features/reader/page/ReaderArticleList.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/reader/page/ReaderArticleList.tsx) | 116 | `ReaderArticleList` | — |
 | [`frontend/src/features/reader/page/ReaderChannels.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/reader/page/ReaderChannels.tsx) | 142 | `ReaderChannels` | — |
 | [`frontend/src/features/reader/page/ReaderResourceButton.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/reader/page/ReaderResourceButton.tsx) | 69 | `ReaderResourceButton` | — |
 | [`frontend/src/features/reader/page/readerDashboardModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/reader/page/readerDashboardModel.ts) | 116 | `groupReaderArticles`, `groupReaderSources`, `readerArticleMeta`, `readerCountsBySource`, `readerFaviconUrl` | — |
@@ -622,7 +622,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/settings/AI/AISkillCard.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/AISkillCard.tsx) | 187 | `SkillCard` | — |
 | [`frontend/src/features/settings/AI/AISkillEditor.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/AISkillEditor.tsx) | 246 | `SkillEditor` | — |
 | [`frontend/src/features/settings/AI/AISkillUsage.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/AISkillUsage.tsx) | 72 | `SkillUsage` | — |
-| [`frontend/src/features/settings/AI/AISkillsSettingsPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/AISkillsSettingsPanel.tsx) | 371 | `SkillsSettingsPanel` | — |
+| [`frontend/src/features/settings/AI/AISkillsSettingsPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/AISkillsSettingsPanel.tsx) | 369 | `SkillsSettingsPanel` | — |
 | [`frontend/src/features/settings/AI/AIToolPicker.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/AIToolPicker.tsx) | 64 | `ToolPicker` | — |
 | [`frontend/src/features/settings/AI/AIToolsSettingsPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/AIToolsSettingsPanel.tsx) | 178 | `ToolsSettingsPanel` | — |
 | [`frontend/src/features/settings/AI/ActivityHistory.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/ActivityHistory.tsx) | 133 | `ActivityHistory` | — |
@@ -656,7 +656,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/settings/AIConsumptionDashboard.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AIConsumptionDashboard.tsx) | 115 | `AIConsumptionDashboard` | — |
 | [`frontend/src/features/settings/AIModelComparisonModal.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AIModelComparisonModal.tsx) | 295 | `AIModelComparisonModal` | — |
 | [`frontend/src/features/settings/AIUsageHistoryModal.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AIUsageHistoryModal.tsx) | 109 | `AIUsageHistoryModal` | — |
-| [`frontend/src/features/settings/AIUsageHistoryView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AIUsageHistoryView.tsx) | 292 | `AIUsageHistoryView` | — |
+| [`frontend/src/features/settings/AIUsageHistoryView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AIUsageHistoryView.tsx) | 291 | `AIUsageHistoryView` | — |
 | [`frontend/src/features/settings/AppSidebarSettings.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AppSidebarSettings.tsx) | 136 | `AppSidebarSettings` | — |
 | [`frontend/src/features/settings/ComparisonLabel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/ComparisonLabel.tsx) | 6 | `ComparisonLabel` | — |
 | [`frontend/src/features/settings/GlobalSettingsModal.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/GlobalSettingsModal.tsx) | 12 | `GlobalSettingsModal` | — |
@@ -695,7 +695,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/settings/global-settings/HotkeysPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/global-settings/HotkeysPanel.tsx) | 51 | `HotkeysPanel` | — |
 | [`frontend/src/features/settings/global-settings/JevConnection.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/global-settings/JevConnection.tsx) | 52 | `JevConnection` | — |
 | [`frontend/src/features/settings/global-settings/LanguagePanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/global-settings/LanguagePanel.tsx) | 55 | `LanguagePanel` | — |
-| [`frontend/src/features/settings/global-settings/MailAccountForm.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/global-settings/MailAccountForm.tsx) | 199 | `MailAccountForm` | — |
+| [`frontend/src/features/settings/global-settings/MailAccountForm.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/global-settings/MailAccountForm.tsx) | 200 | `MailAccountForm` | — |
 | [`frontend/src/features/settings/global-settings/ModelBudget.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/global-settings/ModelBudget.tsx) | 112 | `ModelBudget` | — |
 | [`frontend/src/features/settings/global-settings/ModelConsumption.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/global-settings/ModelConsumption.tsx) | 10 | `ModelConsumption` | — |
 | [`frontend/src/features/settings/global-settings/PasswordInput.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/global-settings/PasswordInput.tsx) | 44 | `PasswordInput` | — |
@@ -727,7 +727,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/settings/global-settings/usePluginAISettingsNavigation.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/global-settings/usePluginAISettingsNavigation.ts) | 39 | `usePluginAISettingsNavigation` | — |
 | [`frontend/src/features/settings/global-settings/useSettingsAccounts.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/global-settings/useSettingsAccounts.ts) | 148 | `useSettingsAccounts` | — |
 | [`frontend/src/features/settings/global-settings/useSettingsCollections.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/global-settings/useSettingsCollections.ts) | 111 | `useSettingsCollections` | — |
-| [`frontend/src/features/settings/global-settings/useSettingsGraph.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/global-settings/useSettingsGraph.tsx) | 176 | `useSettingsGraph` | — |
+| [`frontend/src/features/settings/global-settings/useSettingsGraph.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/global-settings/useSettingsGraph.tsx) | 177 | `useSettingsGraph` | — |
 | [`frontend/src/features/settings/global-settings/useSettingsLifecycle.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/global-settings/useSettingsLifecycle.ts) | 189 | `useSettingsLifecycle` | — |
 | [`frontend/src/features/settings/global-settings/useSettingsLoaders.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/global-settings/useSettingsLoaders.ts) | 92 | `useSettingsLoaders` | — |
 | [`frontend/src/features/settings/global-settings/useSettingsMailEffects.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/global-settings/useSettingsMailEffects.ts) | 139 | `useSettingsMailEffects` | — |
@@ -775,7 +775,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/sharing/publishing/PublishedMarkdown.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/sharing/publishing/PublishedMarkdown.tsx) | 62 | `PublishedMarkdown` | — |
 | [`frontend/src/features/sharing/publishing/PublishedSite.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/sharing/publishing/PublishedSite.tsx) | 76 | `PublishedSite`, `function` | — |
 | [`frontend/src/features/sharing/publishing/PublishingManager.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/sharing/publishing/PublishingManager.tsx) | 181 | `PublishingManager`, `function` | — |
-| [`frontend/src/features/sharing/publishing/WebPublishingManager.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/sharing/publishing/WebPublishingManager.tsx) | 163 | `WebPublishingManager`, `function` | — |
+| [`frontend/src/features/sharing/publishing/WebPublishingManager.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/sharing/publishing/WebPublishingManager.tsx) | 164 | `WebPublishingManager`, `function` | — |
 | [`frontend/src/features/sharing/publishing/publicBootstrap.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/sharing/publishing/publicBootstrap.tsx) | 12 | `bootstrapPublication` | — |
 | [`frontend/src/features/sharing/publishing/publicEntry.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/sharing/publishing/publicEntry.ts) | 12 | `isPublicationPath`, `publicationToken`, `publicationUrl` | — |
 | [`frontend/src/features/sharing/publishing/publicMarkdownLinks.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/sharing/publishing/publicMarkdownLinks.ts) | 26 | `headingId`, `publishedLink` | — |
@@ -807,7 +807,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/vault/comments/page-comments/PageCommentCard.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/comments/page-comments/PageCommentCard.tsx) | 128 | `PageCommentCard` | — |
 | [`frontend/src/features/vault/comments/page-comments/PageCommentsComponent.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/comments/page-comments/PageCommentsComponent.tsx) | 54 | `PageCommentsComponent` | — |
 | [`frontend/src/features/vault/comments/page-comments/PageCommentsComposer.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/comments/page-comments/PageCommentsComposer.tsx) | 69 | `PageCommentsComposer` | — |
-| [`frontend/src/features/vault/comments/page-comments/PageCommentsPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/comments/page-comments/PageCommentsPanel.tsx) | 97 | `PageCommentsPanel` | — |
+| [`frontend/src/features/vault/comments/page-comments/PageCommentsPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/comments/page-comments/PageCommentsPanel.tsx) | 96 | `PageCommentsPanel` | — |
 | [`frontend/src/features/vault/comments/page-comments/model.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/comments/page-comments/model.ts) | 33 | `formatCommentDate`, `isCommentMutationForbidden` | — |
 | [`frontend/src/features/vault/comments/page-comments/storage.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/comments/page-comments/storage.ts) | 18 | `commentAuthorStorageKey`, `currentCommentAuthor` | — |
 | [`frontend/src/features/vault/comments/page-comments/types.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/comments/page-comments/types.ts) | 38 | — | — |
@@ -997,7 +997,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/vault/editor/block-editor/page-editor/PageEditorView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/page-editor/PageEditorView.tsx) | 33 | `PageEditorView` | — |
 | [`frontend/src/features/vault/editor/block-editor/page-editor/PageFieldsManager.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/page-editor/PageFieldsManager.tsx) | 55 | `PageFieldsManager` | — |
 | [`frontend/src/features/vault/editor/block-editor/page-editor/PageHero.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/page-editor/PageHero.tsx) | 89 | `PageHero` | — |
-| [`frontend/src/features/vault/editor/block-editor/page-editor/PageLinksPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/page-editor/PageLinksPanel.tsx) | 224 | `PageLinksPanel` | — |
+| [`frontend/src/features/vault/editor/block-editor/page-editor/PageLinksPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/page-editor/PageLinksPanel.tsx) | 222 | `PageLinksPanel` | — |
 | [`frontend/src/features/vault/editor/block-editor/page-editor/PageModals.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/page-editor/PageModals.tsx) | 102 | `PageModals` | — |
 | [`frontend/src/features/vault/editor/block-editor/page-editor/PagePropertiesPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/page-editor/PagePropertiesPanel.tsx) | 168 | `PagePropertiesPanel` | — |
 | [`frontend/src/features/vault/editor/block-editor/page-editor/PageSpellLanguage.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/page-editor/PageSpellLanguage.tsx) | 28 | `PageSpellLanguage` | — |
@@ -1078,11 +1078,11 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/vault/editor/metadataVisibilityUtils.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/metadataVisibilityUtils.ts) | 33 | `isManagedInternalMetadataKey`, `shouldShowKnowledgePanels` | — |
 | [`frontend/src/features/vault/editor/page-actions-bar/pageActionsBarModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/page-actions-bar/pageActionsBarModel.ts) | 265 | `buildPageActionItems`, `inlinePageActionBudget`, `pageActionButtonClass`, `pageActionIconFill`, `partitionPageActions` | — |
 | [`frontend/src/features/vault/editor/page-history/PageHistoryPreview.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/page-history/PageHistoryPreview.tsx) | 77 | `PageHistoryPreview` | — |
-| [`frontend/src/features/vault/editor/page-history/PageHistoryVersions.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/page-history/PageHistoryVersions.tsx) | 80 | `PageHistoryVersions` | — |
+| [`frontend/src/features/vault/editor/page-history/PageHistoryVersions.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/page-history/PageHistoryVersions.tsx) | 79 | `PageHistoryVersions` | — |
 | [`frontend/src/features/vault/editor/page-history/pageHistoryModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/page-history/pageHistoryModel.ts) | 64 | `nextOlderHistoryVersion`, `pageHistoryDiffLines`, `pageHistoryDiffSummary` | — |
 | [`frontend/src/features/vault/editor/pageLinksGraphModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/pageLinksGraphModel.ts) | 132 | `buildPageLinksGraphModel`, `truncateGraphLabel` | — |
 | [`frontend/src/features/vault/editor/patchEditedPage.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/patchEditedPage.ts) | 7 | `patchEditedPage` | — |
-| [`frontend/src/features/vault/editor/rich-link/RichLinkPanels.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/rich-link/RichLinkPanels.tsx) | 352 | `RichLinkEmbedPanel`, `RichLinkLocalPanel`, `RichLinkUrlPanel` | — |
+| [`frontend/src/features/vault/editor/rich-link/RichLinkPanels.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/rich-link/RichLinkPanels.tsx) | 353 | `RichLinkEmbedPanel`, `RichLinkLocalPanel`, `RichLinkUrlPanel` | — |
 | [`frontend/src/features/vault/editor/rich-link/richLinkModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/rich-link/richLinkModel.ts) | 63 | `RICH_LINK_TAB_ORDER`, `basenameOf`, `detectEmbedKind`, `embedKindForFile`, `toFileUrl` | — |
 | [`frontend/src/features/vault/editor/rich-link/richLinkStyles.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/rich-link/richLinkStyles.ts) | 53 | `BUTTON_STYLE`, `INPUT_STYLE`, `LABEL_STYLE`, `toggleSegmentStyle` | — |
 | [`frontend/src/features/vault/editor/rich-link/useRichLinkInsert.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/rich-link/useRichLinkInsert.ts) | 194 | `useRichLinkInsert` | — |
@@ -1101,7 +1101,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/vault/navigation/VaultDocumentTabs.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/navigation/VaultDocumentTabs.tsx) | 223 | `VaultDocumentTabs` | — |
 | [`frontend/src/features/vault/navigation/VaultShell.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/navigation/VaultShell.tsx) | 264 | `VaultShell` | — |
 | [`frontend/src/features/vault/navigation/VaultSidebar.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/navigation/VaultSidebar.tsx) | 24 | `VaultSidebar` | — |
-| [`frontend/src/features/vault/navigation/VaultTagsView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/navigation/VaultTagsView.tsx) | 168 | `VaultTagsView` | — |
+| [`frontend/src/features/vault/navigation/VaultTagsView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/navigation/VaultTagsView.tsx) | 167 | `VaultTagsView` | — |
 | [`frontend/src/features/vault/navigation/VaultTrashView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/navigation/VaultTrashView.tsx) | 349 | `VaultTrashView` | — |
 | [`frontend/src/features/vault/navigation/WorkspacesModal.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/navigation/WorkspacesModal.tsx) | 125 | `WorkspacesModal`, `function` | — |
 | [`frontend/src/features/vault/navigation/vault-document-tabs/QuickOpenPopover.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/navigation/vault-document-tabs/QuickOpenPopover.tsx) | 153 | `QuickOpenPopover` | — |
@@ -1202,7 +1202,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/vault/view-config/page-view-modal/ViewColumns.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/view-config/page-view-modal/ViewColumns.tsx) | 144 | `ViewColumns` | — |
 | [`frontend/src/features/vault/view-config/page-view-modal/ViewConfirmations.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/view-config/page-view-modal/ViewConfirmations.tsx) | 35 | `ViewConfirmations` | — |
 | [`frontend/src/features/vault/view-config/page-view-modal/ViewDateOptions.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/view-config/page-view-modal/ViewDateOptions.tsx) | 107 | `ViewDateOptions` | — |
-| [`frontend/src/features/vault/view-config/page-view-modal/ViewDialog.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/view-config/page-view-modal/ViewDialog.tsx) | 141 | `ViewDialog` | — |
+| [`frontend/src/features/vault/view-config/page-view-modal/ViewDialog.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/view-config/page-view-modal/ViewDialog.tsx) | 142 | `ViewDialog` | — |
 | [`frontend/src/features/vault/view-config/page-view-modal/ViewExistingPicker.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/view-config/page-view-modal/ViewExistingPicker.tsx) | 76 | `ViewExistingPicker` | — |
 | [`frontend/src/features/vault/view-config/page-view-modal/ViewFilters.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/view-config/page-view-modal/ViewFilters.tsx) | 43 | `ViewFilters` | — |
 | [`frontend/src/features/vault/view-config/page-view-modal/ViewFooter.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/view-config/page-view-modal/ViewFooter.tsx) | 47 | `ViewFooter` | — |
@@ -1241,7 +1241,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/vault/view-config/page-view-modal/useViewSession.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/view-config/page-view-modal/useViewSession.ts) | 37 | `useViewSession`, `viewSelectionKey` | — |
 | [`frontend/src/features/vault/view-config/page-view-modal/useViewSnapshot.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/view-config/page-view-modal/useViewSnapshot.ts) | 101 | `useViewSnapshot` | — |
 | [`frontend/src/features/vault/view-config/page-view-modal/useViewState.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/view-config/page-view-modal/useViewState.ts) | 135 | `useViewState` | — |
-| [`frontend/src/features/vault/views/DbViewEmbed.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/views/DbViewEmbed.tsx) | 56 | `DbViewEmbed` | — |
+| [`frontend/src/features/vault/views/DbViewEmbed.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/views/DbViewEmbed.tsx) | 43 | `DbViewEmbed` | — |
 | [`frontend/src/features/vault/views/ExposedFilters.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/views/ExposedFilters.tsx) | 64 | `ExposedFilters` | — |
 | [`frontend/src/features/vault/views/GalleryCardPreview.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/views/GalleryCardPreview.tsx) | 159 | `GalleryContentPreview`, `GalleryOpenButton` | — |
 | [`frontend/src/features/vault/views/RecordSubitemProvider.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/views/RecordSubitemProvider.tsx) | 54 | `RecordSubitemProvider` | — |
@@ -1420,7 +1420,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/websites/PublishingPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/websites/PublishingPanel.tsx) | 25 | `PublishingPanel` | — |
 | [`frontend/src/features/websites/RecordWebsitePublicationDialog.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/websites/RecordWebsitePublicationDialog.tsx) | 104 | `RecordWebsitePublicationDialog` | — |
 | [`frontend/src/features/websites/RegionsEditor.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/websites/RegionsEditor.tsx) | 20 | `RegionsEditor` | — |
-| [`frontend/src/features/websites/RemoteFontPicker.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/websites/RemoteFontPicker.tsx) | 54 | `RemoteFontPicker` | — |
+| [`frontend/src/features/websites/RemoteFontPicker.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/websites/RemoteFontPicker.tsx) | 55 | `RemoteFontPicker` | — |
 | [`frontend/src/features/websites/SocialLinksEditor.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/websites/SocialLinksEditor.tsx) | 26 | `SocialLinksEditor` | — |
 | [`frontend/src/features/websites/SourcesEditor.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/websites/SourcesEditor.tsx) | 40 | `SourcesEditor` | — |
 | [`frontend/src/features/websites/StatisticsPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/websites/StatisticsPanel.tsx) | 50 | `StatisticsPanel` | — |
@@ -1445,7 +1445,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/websites/websiteAssetContext.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/websites/websiteAssetContext.ts) | 7 | `WebsiteAssetContext`, `useWebsiteAssets` | — |
 | [`frontend/src/features/workspaces/Navigation/WorkspaceSwitcher.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/workspaces/Navigation/WorkspaceSwitcher.tsx) | 130 | `WorkspaceSwitcher` | — |
 | [`frontend/src/features/workspaces/Workspace/WorkspaceInviteForm.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/workspaces/Workspace/WorkspaceInviteForm.tsx) | 71 | `WorkspaceInviteForm` | — |
-| [`frontend/src/features/workspaces/Workspace/WorkspaceMembersPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/workspaces/Workspace/WorkspaceMembersPanel.tsx) | 377 | `WorkspaceMembersPanel` | — |
+| [`frontend/src/features/workspaces/Workspace/WorkspaceMembersPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/workspaces/Workspace/WorkspaceMembersPanel.tsx) | 376 | `WorkspaceMembersPanel` | — |
 | [`frontend/src/features/workspaces/Workspace/WorkspaceVaultAccessPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/workspaces/Workspace/WorkspaceVaultAccessPanel.tsx) | 84 | `WorkspaceVaultAccessPanel` | — |
 | [`frontend/src/features/workspaces/Workspace/workspaceMemberModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/workspaces/Workspace/workspaceMemberModel.ts) | 12 | `isWorkspaceRole` | — |
 
@@ -1720,7 +1720,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/shared/platform/download.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/platform/download.ts) | 15 | `downloadBlob` | — |
 | [`frontend/src/shared/platform/electron.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/platform/electron.ts) | 58 | `ensureBackendOrigin`, `getBackendOrigin`, `isElectron` | — |
 | [`frontend/src/shared/plugins/PluginGate.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/plugins/PluginGate.tsx) | 72 | `PluginRoute`, `PluginSurface` | — |
-| [`frontend/src/shared/plugins/PluginLoadingState.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/plugins/PluginLoadingState.tsx) | 47 | `PluginLoadingState` | — |
+| [`frontend/src/shared/plugins/PluginLoadingState.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/plugins/PluginLoadingState.tsx) | 40 | `PluginLoadingState` | — |
 | [`frontend/src/shared/plugins/editor-bridge.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/plugins/editor-bridge.ts) | 81 | `getPluginEditorSelection`, `registerPluginSourceEditor`, `replacePluginEditorSelection` | — |
 | [`frontend/src/shared/plugins/frame-lifecycle.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/plugins/frame-lifecycle.ts) | 55 | `mountPluginPanel`, `movePluginFrame`, `renderMountedPanel` | — |
 | [`frontend/src/shared/plugins/host-methods.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/plugins/host-methods.ts) | 119 | `HOST_METHODS` | — |
@@ -1738,7 +1738,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/shared/record-views/vault-timeline/TimelineBar.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/record-views/vault-timeline/TimelineBar.tsx) | 68 | `TimelineBar` | — |
 | [`frontend/src/shared/record-views/vault-timeline/TimelineDependencies.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/record-views/vault-timeline/TimelineDependencies.tsx) | 77 | `TIMELINE_ROW_HEIGHT`, `TimelineDependencies` | — |
 | [`frontend/src/shared/record-views/vault-timeline/TimelineRowActions.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/record-views/vault-timeline/TimelineRowActions.tsx) | 28 | `TimelineRowActions` | — |
-| [`frontend/src/shared/record-views/vault-timeline/VaultTimelineControls.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/record-views/vault-timeline/VaultTimelineControls.tsx) | 167 | `VaultTimelineControls` | — |
+| [`frontend/src/shared/record-views/vault-timeline/VaultTimelineControls.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/record-views/vault-timeline/VaultTimelineControls.tsx) | 168 | `VaultTimelineControls` | — |
 | [`frontend/src/shared/record-views/vault-timeline/VaultTimelineFooter.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/record-views/vault-timeline/VaultTimelineFooter.tsx) | 48 | `VaultTimelineFooter` | — |
 | [`frontend/src/shared/record-views/vault-timeline/VaultTimelineGrid.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/record-views/vault-timeline/VaultTimelineGrid.tsx) | 156 | `VaultTimelineGrid` | — |
 | [`frontend/src/shared/record-views/vault-timeline/schedulingModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/record-views/vault-timeline/schedulingModel.ts) | 126 | `buildDateMetadata`, `dateValue` | — |
@@ -1807,8 +1807,8 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/shared/ui/filesystem-picker/filesystem-picker/useFilesystemPicker.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/ui/filesystem-picker/filesystem-picker/useFilesystemPicker.ts) | 444 | `useFilesystemPicker` | — |
 | [`frontend/src/shared/ui/layout/AppHeader.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/ui/layout/AppHeader.tsx) | 52 | `AppHeader` | — |
 | [`frontend/src/shared/ui/layout/Layout.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/ui/layout/Layout.tsx) | 189 | `Layout` | — |
-| [`frontend/src/shared/ui/loading/ActivityIndicator.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/ui/loading/ActivityIndicator.tsx) | 39 | `BusySpinner`, `LoadingIndicator`, `ProgressBar` | — |
-| [`frontend/src/shared/ui/loading/GraphLoadingState.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/ui/loading/GraphLoadingState.tsx) | 19 | `GraphLoadingState` | — |
+| [`frontend/src/shared/ui/loading/ActivityIndicator.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/ui/loading/ActivityIndicator.tsx) | 49 | `BusySpinner`, `LoadingIndicator`, `PageLoadingState`, `ProgressBar` | — |
+| [`frontend/src/shared/ui/loading/GraphLoadingState.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/ui/loading/GraphLoadingState.tsx) | 7 | `GraphLoadingState` | — |
 | [`frontend/src/shared/ui/loading/ScheduledFileStatus.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/ui/loading/ScheduledFileStatus.tsx) | 28 | `ScheduledFileStatus` | — |
 | [`frontend/src/shared/ui/modalLayers.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/ui/modalLayers.ts) | 28 | `ModalLayerContext`, `modalPopoverStyles`, `modalZIndex`, `nestedModalLayer` | — |
 | [`frontend/src/shared/ui/navigation/panelKeyboardNavigation.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/ui/navigation/panelKeyboardNavigation.ts) | 21 | `getPanelScrollTarget` | — |
