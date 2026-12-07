@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../../shared/ui/loading/ActivityIndicator';
 import { DatabaseBranch } from './DatabaseBranch';
 import { SectionHeader } from './NavigationRows';
 import type { SidebarController } from './useSidebarController';
@@ -24,7 +25,7 @@ export function DatabaseSection({ view }: { view: SidebarController; }) {
                 )}
                 {isRegistryLoading && (
                     <div className="px-4 py-2 text-[11px] text-[var(--text-secondary)]/60 italic">
-                        {t('sidebar.loading_databases')}
+                        <LoadingIndicator>{t('sidebar.loading_databases')}</LoadingIndicator>
                     </div>
                 )}
                 {!isRegistryLoading && databases.length === 0 && (

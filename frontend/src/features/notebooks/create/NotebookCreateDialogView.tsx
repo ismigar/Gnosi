@@ -1,3 +1,7 @@
+// The dialog also opens from outside the lazy Notebooks page.
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
+import '../NotebooksPage.css';
+
 import { ModalPortal } from '../../../shared/ui/ModalPortal';
 import {
     type RefObject,
@@ -213,7 +217,7 @@ export default function NotebookCreateDialogView({
                         <div className="notebook-resource-picker__list">
                             {loadingResources && (
                                 <div className="notebook-empty">
-                                    {t('common.loading', 'Loading...')}
+                                    <LoadingIndicator>{t('common.loading', 'Loading...')}</LoadingIndicator>
                                 </div>
                             )}
                             {!loadingResources && resources.map((resource) => {

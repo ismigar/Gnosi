@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -56,7 +57,7 @@ function PublicFormView({ token }: { token: string }) {
   }
   return <main className="min-h-screen bg-[var(--bg-secondary)] px-4 py-10 text-[var(--text-primary)]">
     <div className="mx-auto max-w-2xl rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-primary)] p-6 sm:p-8">
-      {loading ? <p role="status">{t('common.loading', 'Loading...')}</p> : submitted ? <div role="status">
+      {loading ? <p role="status"><LoadingIndicator announce={false}>{t('common.loading', 'Loading...')}</LoadingIndicator></p> : submitted ? <div role="status">
         <h1 className="text-2xl font-semibold">{t('forms.received_title', 'Response received')}</h1>
         <p className="mt-3">{t('forms.received', 'Thank you. Your response has been saved.')}</p>
       </div> : form ? <form className="space-y-6" onSubmit={event => { void submit(event); }}>

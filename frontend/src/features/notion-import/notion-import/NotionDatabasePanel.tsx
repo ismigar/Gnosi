@@ -1,4 +1,5 @@
-import { Loader, RotateCw, Settings } from 'lucide-react';
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
+import { RotateCw, Settings } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { INPUT_STYLE, MUTED_TEXT_STYLE } from './notionImportStyles';
@@ -99,7 +100,7 @@ export function NotionDatabasePanel({
                             type="button"
                         >
                             {state.busy === `schema:${database.id}`
-                                ? <Loader className="animate-spin" size={14} />
+                                ? <BusySpinner size={14} />
                                 : <Settings size={14} />}
                         </button>
                     </div>
@@ -124,7 +125,7 @@ export function NotionDatabasePanel({
                 {t('settings.notion.loose_pages_toggle_label', {
                     defaultValue: 'Include loose pages (not in any DB)',
                 })}
-                {state.busy === 'loose' ? <Loader className="animate-spin" size={13} /> : null}
+                {state.busy === 'loose' ? <BusySpinner size={13} /> : null}
             </label>
             <LoosePagesPanel viewModel={viewModel} />
             <DestinationVaultPanel viewModel={viewModel} />
@@ -181,10 +182,7 @@ function LoosePagesPanel({ viewModel }: { readonly viewModel: NotionImportViewMo
                         style={{ background: 'none', border: 'none', cursor: 'pointer' }}
                         type="button"
                     >
-                        <RotateCw
-                            className={state.busy === 'loose' ? 'animate-spin' : undefined}
-                            size={13}
-                        />
+                        {state.busy === 'loose' ? <BusySpinner size={13} /> : <RotateCw size={13} aria-hidden="true" />}
                     </button>
                     <SelectionButton
                         allSelected={allSelected}

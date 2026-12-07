@@ -1,3 +1,4 @@
+import { BusySpinner } from '../../shared/ui/loading/ActivityIndicator';
 import { ModalPortal } from '../../shared/ui/ModalPortal';
 import {
     useEffect,
@@ -15,8 +16,7 @@ import { RefreshButton } from '../../shared/ui/actions/RefreshButton';
 import { GnosiToggle } from '../../shared/ui/settings/SettingsPrimitives';
 import { VaultTemplatePrivacyPreview } from './VaultTemplatePrivacyPreview';
 import {
-    AlertTriangle, CheckCircle2, Download, FileArchive, Loader,
-    PackagePlus, Send, ShieldCheck, Store, X,
+    AlertTriangle, CheckCircle2, Download, FileArchive, PackagePlus, Send, ShieldCheck, Store, X,
 } from 'lucide-react';
 import { useModalKeyboard } from '../../shared/hooks/useModalKeyboard';
 import {
@@ -323,7 +323,7 @@ export default function VaultTemplateMarketplace({
                                 <button type="button" className="btn-gnosi btn-gnosi-primary" onClick={() => {
                                     void createFromTemplate();
                                 }} disabled={!newName.trim() || busy === 'create'}>
-                                    {busy === 'create' ? <Loader size={14} className="animate-spin" /> : <PackagePlus size={14} />} {t('vault_templates.create')}
+                                    {busy === 'create' ? <BusySpinner size={14} /> : <PackagePlus size={14} />} {t('vault_templates.create')}
                                 </button>
                             </div>
                             </div>
@@ -360,7 +360,7 @@ export default function VaultTemplateMarketplace({
 
                                 <div style={{ marginTop: 16, padding: 12, border: '1px solid var(--settings-border)', borderRadius: 10 }}>
                                     <div className="template-section-heading"><strong>{t('vault_templates.privacy_preview')}</strong><RefreshButton disabled={Boolean(busy)} onClick={() => { setPreview(null); setError(''); update('acknowledgeFindings', false); setPreviewRevision((value) => value + 1); }} /></div>
-                                    {busy === 'preview' && <Loader size={16} className="animate-spin" />}
+                                    {busy === 'preview' && <BusySpinner size={16} />}
                                     {preview && (
                                         <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 13, color: 'var(--text-secondary)' }}>
                                             <span>{t('vault_templates.included_count', { count: preview.included.length })}</span>
@@ -381,12 +381,12 @@ export default function VaultTemplateMarketplace({
                                     <button type="button" className="btn-gnosi btn-gnosi-secondary" onClick={() => {
                                         void exportTemplate();
                                     }} disabled={!preview || Boolean(busy) || findingsBlocked}>
-                                        {busy === 'export' ? <Loader size={14} className="animate-spin" /> : <Download size={14} />} {t('vault_templates.download_package')}
+                                        {busy === 'export' ? <BusySpinner size={14} /> : <Download size={14} />} {t('vault_templates.download_package')}
                                     </button>
                                     <button type="button" className="btn-gnosi btn-gnosi-primary" onClick={() => {
                                         void submitTemplate();
                                     }} disabled={!preview || Boolean(busy) || findingsBlocked || !submissionConfigured} title={!submissionConfigured ? t('vault_templates.submission_not_configured') : ''}>
-                                        {busy === 'submit' ? <Loader size={14} className="animate-spin" /> : <Send size={14} />} {t('vault_templates.submit')}
+                                        {busy === 'submit' ? <BusySpinner size={14} /> : <Send size={14} />} {t('vault_templates.submit')}
                                     </button>
                                 </div>
                             </>

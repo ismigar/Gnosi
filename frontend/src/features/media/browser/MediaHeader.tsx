@@ -1,4 +1,5 @@
-import {Image as ImageIcon, Search, Grid, List as ListIcon, Plus, Loader2, PanelLeft} from 'lucide-react';
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
+import {Image as ImageIcon, Search, Grid, List as ListIcon, Plus, PanelLeft} from 'lucide-react';
 import {AppHeader} from '../../../shared/ui/layout/AppHeader';
 import {ROOT_META} from './constants';
 import type {MediaCenterState} from './useMediaCenter';
@@ -55,7 +56,7 @@ return <><AppHeader
 
           {(activeRoot === 'images' || activeRoot === 'assets') && (
             <label className={`flex items-center gap-2 px-4 py-2 bg-[var(--gnosi-action-bg)] text-white rounded-lg transition-all shadow-lg ${isUploading ? 'opacity-70 cursor-wait pointer-events-none' : 'cursor-pointer active:scale-95'}`}>
-              {isUploading ? <Loader2 size={18} className="animate-spin" /> : <Plus size={18} />}
+              {isUploading ? <BusySpinner size={18} /> : <Plus size={18} />}
               <span className="text-sm font-medium">{isUploading ? t('media.uploading_short') : t('media.upload_button')}</span>
               <input type="file" className="hidden" onChange={(event) => { void handleUpload(event); }} disabled={isUploading} />
             </label>

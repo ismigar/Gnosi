@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../ui/loading/ActivityIndicator';
 import { useId, useMemo, useState } from 'react';
 import { Check, LayoutDashboard, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -63,7 +64,7 @@ export function BookmarkPagePicker({ pages, selectedId, selectedLabel, onlyDashb
       </button>)}
       {!visible.length && !search.loading ? <p className="px-3 py-3 text-sm text-[var(--text-secondary)]">{onlyDashboards ? t('bookmarks.no_dashboards', 'No dashboards found. Try another name.') : t('bookmarks.no_notes', 'No notes found. Try another title.')}</p> : null}
     </div>
-    {search.loading ? <p role="status" className="text-xs text-[var(--text-secondary)]">{t('bookmarks.searching', 'Searching the Vault…')}</p> : null}
+    {search.loading ? <p role="status" className="text-xs text-[var(--text-secondary)]"><LoadingIndicator announce={false}>{t('bookmarks.searching', 'Searching the Vault…')}</LoadingIndicator></p> : null}
     {search.error ? <p role="alert" className="text-xs text-[var(--gnosi-danger)]">{t('bookmarks.note_search_failed', 'The full Vault search failed. Loaded notes are still available.')} <button type="button" className="underline" onClick={search.retry}>{t('common.retry', 'Retry')}</button></p> : null}
     {visible.length < results.length || search.results.length < search.total ? <button type="button" className="text-sm text-[var(--gnosi-primary)]" disabled={search.loading} onClick={() => { setLimit(limit + 20); if (limit + 20 > results.length) search.loadMore(); }}>{t('globalsearch.load_more', 'More results')}</button> : null}
   </div>;

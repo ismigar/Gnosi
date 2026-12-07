@@ -1,3 +1,4 @@
+import { BusySpinner } from '../../shared/ui/loading/ActivityIndicator';
 import { comparisonRouteCapabilities, knownContext } from './model-comparison/modelRouteCapabilities';
 import { comparisonRouteCosts } from './model-comparison/modelRouteCosts';
 import { ModelPriceOffer } from './model-comparison/ModelPriceOffer';
@@ -6,7 +7,7 @@ import { modelParameterDisclosure, modelParameterMetadata } from './model-compar
 import { Fragment, type ReactNode } from 'react';
 import { ComparisonDetails } from './model-comparison/ComparisonDetails';
 import { ModelOfferList } from './model-comparison/ModelOfferList';
-import { Loader2 } from 'lucide-react';
+
 import { useTranslation } from 'react-i18next';
 
 import { matchingRegistryIndexes } from './model-comparison/modelComparisonRegistry';
@@ -216,7 +217,7 @@ export function ModelComparisonRow({
                             type="button"
                         >
                             {isBusy ? (
-                                <Loader2 className="animate-spin" size={15} />
+                                <BusySpinner size={15} />
                             ) : <span />}
                         </button>
                         <small title={routeLabel}>

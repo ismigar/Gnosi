@@ -1,4 +1,5 @@
-import { MapPin, Loader2, Check } from 'lucide-react';
+import { BusySpinner } from '../../../../shared/ui/loading/ActivityIndicator';
+import { MapPin, Check } from 'lucide-react';
 import type { EventFormController } from './useEventForm';
 export function EventLocation({controller}: {controller: EventFormController}) {
  const { location, locationLat, locationLon, locationSuggestions, setLocationSuggestions, locationLoading, locationHighlight, setLocationHighlight, locationBlurTimeoutRef, handleLocationChange, selectLocationSuggestion, handleLocationKeyDown, t, inputClass, labelClass} = controller;
@@ -28,7 +29,7 @@ export function EventLocation({controller}: {controller: EventFormController}) {
                             title={location || undefined}
                         />
                         {locationLoading ? (
-                            <Loader2 size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 animate-spin text-[var(--text-tertiary)]" />
+                            <BusySpinner size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]" />
                         ) : locationLat != null ? (
                             <span
                                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--status-success,#22c55e)]"

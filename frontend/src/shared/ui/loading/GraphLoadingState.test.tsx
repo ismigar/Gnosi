@@ -42,17 +42,11 @@ afterEach(() => {
 });
 
 describe('GraphLoadingState', () => {
-    it('uses an indeterminate progress bar while the route chunk loads', () => {
+    it('uses a rotating ring with text when progress is unknown', () => {
         const container = render(<GraphLoadingState />);
-        const progressbar = container.querySelector('[role="progressbar"]');
-        const progressFill = progressbar?.firstElementChild;
-        if (!(progressFill instanceof HTMLElement)) {
-            throw new Error('Expected progress fill element');
-        }
-
-        expect(container.textContent).toContain('Loading...');
-        expect(progressbar?.getAttribute('aria-valuenow')).toBeNull();
-        expect(progressFill.style.width).toBe('35%');
+        expect(container.querySelector('[role="progressbar"]')).toBeNull();
+        expect(container.querySelector('[role="status"]')?.textContent).toBe('Loading…');
+        expect(container.querySelector('.gnosi-busy-spinner')?.getAttribute('aria-hidden')).toBe('true');
     });
 
     it('exposes normalized progress while graph data loads', () => {

@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { Suspense, lazy } from 'react';
 import { useCloseActiveSurface } from '../../../shared/platform/close-active-surface';
 import { DocumentPanes } from './DocumentPanes';
@@ -13,7 +14,7 @@ const VaultTagsView = lazy(() => import('../navigation/VaultTagsView').then(modu
 const TldrawEditor = lazy(() => import('../drawings/TldrawEditor'));
 
 function ContentFallback({ label }: { readonly label: string }) {
-  return <div className="flex-1 flex items-center justify-center text-sm text-[var(--text-secondary)] animate-pulse">{label}</div>;
+  return <div className="flex-1 flex items-center justify-center text-sm text-[var(--text-secondary)]"><LoadingIndicator>{label}</LoadingIndicator></div>;
 }
 export function DashboardContent(dashboard: DashboardController) {
   const context = dashboard;
@@ -83,7 +84,7 @@ export function DashboardContent(dashboard: DashboardController) {
       <DocumentPanes dashboard={dashboard} />
       <InlineTablePane dashboard={dashboard} />
       {viewMode === 'editor' && activeTabId ? null : viewMode === 'drawing' ? (<div className="flex-1 flex flex-col overflow-hidden min-w-0 bg-[var(--bg-primary)]">
-        {activeTabId ? (<Suspense fallback={<div className="flex-1 flex items-center justify-center text-sm text-[var(--text-secondary)] animate-pulse">{t('editor.loading_drawing_editor')}</div>}>
+        {activeTabId ? (<Suspense fallback={<div className="flex-1 flex items-center justify-center text-sm text-[var(--text-secondary)]"><LoadingIndicator>{t('editor.loading_drawing_editor')}</LoadingIndicator></div>}>
           <TldrawEditor
             key={activeTabId}
             drawingId={activeTabId}

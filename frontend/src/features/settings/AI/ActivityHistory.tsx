@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import './ActivityHistory.css';
 import { AgentExecutionHistory } from './AgentExecutionHistory';
 import { subscribeWindowEvent, subscribeDocumentEvent } from '../../../shared/platform/browser-events';
@@ -95,7 +96,7 @@ export function ActivityHistory({ canEdit, aiEnabled, resources, agents, systemH
                 <p className="ai-resource-muted">{t('activity.loaded_history_help')}</p>
                 <CatalogError error={error || resources.error || ''} onRetry={async () => { setVersion(value => value + 1); await resources.reload(); }} />
                 {resources.resourceErrors.jobs && <CatalogError error={resources.resourceErrors.jobs} onRetry={resources.reload} />}
-                {loading && <p role="status">{t('common.loading')}</p>}
+                {loading && <p role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></p>}
                 <div className="ai-resource-list">{filtered.map(item => <article className="ai-resource-card" key={item.id}>
                     <div className="ai-resource-card__main"><span className="ai-resource-card__copy"><strong>{item.name}</strong><span>{t(`activity.${item.origin}`)} · {operationStatusLabel(t, item.status)}</span><span className="ai-resource-card__meta">{item.time > 0 && new Date(item.time).toLocaleString(i18n.resolvedLanguage)}{item.agent && ` · ${agents.find(value => value.id === item.agent)?.name || item.agent}`}</span></span></div>
                     <details className="ai-resource-details"><summary>{t('activity.result_details')}</summary>

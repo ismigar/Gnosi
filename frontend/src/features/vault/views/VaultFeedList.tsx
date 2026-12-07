@@ -1,4 +1,5 @@
-import { Loader2 } from 'lucide-react';
+
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -114,7 +115,7 @@ export function VaultFeedList({
           ref={sentinelRef}
           className="flex items-center justify-center py-4 text-[var(--text-tertiary)]"
         >
-          <Loader2 size={18} className="animate-spin" />
+          <BusySpinner size={18} />
         </div>
       )}
     </div>

@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../ui/loading/ActivityIndicator';
 import { ModalPortal } from '../ui/ModalPortal';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, Star, X } from 'lucide-react';
@@ -407,7 +408,7 @@ function OpenGlobalSearchModal({
               <button type="button" onClick={search.retry} className="mt-2 text-[var(--gnosi-primary)]">{t('common.retry', 'Retry')}</button>
             </div>
           ) : search.loading && filteredNotes.length === 0 ? (
-            <p role="status" className="px-6 py-8 text-sm text-[var(--text-secondary)]">{t('globalsearch.searching', 'Searching notes…')}</p>
+            <p role="status" className="px-6 py-8 text-sm text-[var(--text-secondary)]"><LoadingIndicator announce={false}>{t('globalsearch.searching', 'Searching notes…')}</LoadingIndicator></p>
           ) : filteredNotes.length === 0 ? (
             <div className="px-6 py-12 text-center text-[var(--text-secondary)] text-sm">
               {t(

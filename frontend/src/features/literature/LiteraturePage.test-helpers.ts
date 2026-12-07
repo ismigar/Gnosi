@@ -34,7 +34,7 @@ export const work: LiteratureWork = {
     identifiers: { doi: '10.1000/evidence', isbn13: [] },
     in_resources: false,
     language: 'en',
-    locations: [{ is_oa: true, license: 'CC BY', url: 'https://example.org/article' }],
+    locations: [{ is_oa: true, license: 'CC BY', url: 'https://example.org/article', pdf_url: 'https://example.org/article.pdf' }],
     metrics: { citations: { crossref: 4, openaire: 3 } },
     open_access: { is_oa: true },
     possible_duplicates: [],

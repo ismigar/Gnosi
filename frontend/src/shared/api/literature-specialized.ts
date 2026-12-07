@@ -32,3 +32,19 @@ export async function downloadLiteratureReview(
     contentDisposition: response.headers.get('content-disposition') ?? '',
   };
 }
+
+export async function downloadLiteratureResultPdf(
+  searchId: string,
+  workId: string,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  const response = await downloadFetch(
+    `/api/vault/literature/searches/${encodeURIComponent(searchId)}/results/${encodeURIComponent(workId)}/pdf`,
+    { method: 'GET', signal },
+  );
+  if (!response.ok) throw new GnosiApiError(response, await errorPayload(response));
+  if (response.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/pdf') {
+    throw new TypeError('The literature download did not return a PDF');
+  }
+  return response.blob();
+}

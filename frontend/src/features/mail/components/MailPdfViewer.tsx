@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -193,7 +194,7 @@ export function MailPdfViewer({ url }: MailPdfViewerProps) {
         <Document
           file={url}
           onLoadSuccess={(document: PDFDocumentProxy) => { setNumPages(document.numPages); }}
-          loading={<div className="flex items-center justify-center py-16"><div className="h-6 w-6 animate-spin rounded-full border-2 border-white/40 border-t-white" /></div>}
+          loading={<div className="flex items-center justify-center py-16"><LoadingIndicator>{t('common.loading')}</LoadingIndicator></div>}
           error={<div className="p-8 text-center text-sm text-red-400">{t('mail.pdf_load_error', "Couldn't load the PDF")}</div>}
         >
           {Array.from({ length: numPages }, (_, index) => (

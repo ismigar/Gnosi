@@ -1,10 +1,11 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { SkillMarkdown } from './SkillMarkdown';
 import { SkillPackageTools } from '../../agent-learning';
 import { useMemo, useRef, useState } from 'react';
 import {
     AlertTriangle,
     ChevronDown,
-    Loader2,
+
     Plus,
     ShieldAlert,
 } from 'lucide-react';
@@ -319,7 +320,7 @@ export function SkillsSettingsPanel({
 
             {resources.loading && resources.skills.length === 0 ? (
                 <EmptyState>
-                    <Loader2 className="animate-spin" size={18} />
+                    <BusySpinner size={18} />
                     {' '}
                     {t('common.loading')}
                 </EmptyState>

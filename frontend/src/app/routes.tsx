@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../shared/ui/loading/ActivityIndicator';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -97,7 +98,7 @@ function RouteFallback() {
         <span className="gnosi-skeleton gnosi-route-skeleton__panel" />
         <span className="gnosi-skeleton gnosi-route-skeleton__content" />
       </div>
-      <span className="sr-only">{t('common.loading', "Loading...")}</span>
+      <LoadingIndicator announce={false} className="self-center py-3 text-sm text-[var(--text-secondary)]">{t('common.loading')}</LoadingIndicator>
     </div>
   );
 }

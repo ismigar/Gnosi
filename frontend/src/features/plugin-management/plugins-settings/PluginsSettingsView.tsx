@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { loadGenogramsConfig } from '../../genograms';
 import {
     BookOpen, BrainCircuit, Calendar, CalendarDays, CalendarRange, Clock3,
@@ -167,7 +168,7 @@ export function PluginsSettingsView({
     const Configuration = CONFIGS[configurationPluginId ?? ''];
     if (configuredPlugin && Configuration) return (
         <Section title={pluginName(configuredPlugin)} icon={ICONS[configuredPlugin.icon] ?? Puzzle}>
-            <Suspense fallback={<div role="status">{t('common.loading')}</div>}>
+            <Suspense fallback={<div role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></div>}>
                 <Configuration key={configuredPlugin.id} onOpenAISettings={onOpenAISettings} />
             </Suspense>
         </Section>
@@ -218,7 +219,7 @@ export function PluginsSettingsView({
                                             <span style={{ background: '#fff', borderRadius: '50%', boxShadow: '0 1px 2px rgba(0,0,0,0.2)', height: 20, left: enabled ? 20 : 2, position: 'absolute', top: 2, transition: 'left 0.15s', width: 20 }} />
                                         </button>
                                     </div>
-                                    {enabled && openedPluginIds.has(plugin.id) && InlineConfiguration && <div hidden={expandedPluginId !== plugin.id}><Suspense fallback={<div role="status">{t('common.loading')}</div>}>
+                                    {enabled && openedPluginIds.has(plugin.id) && InlineConfiguration && <div hidden={expandedPluginId !== plugin.id}><Suspense fallback={<div role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></div>}>
                                         <InlineConfiguration key={plugin.id} onOpenAISettings={onOpenAISettings} />
                                     </Suspense></div>}
                                 </div>

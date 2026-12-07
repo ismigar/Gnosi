@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { subscribeWindowEvent, subscribeDocumentEvent } from '../../../shared/platform/browser-events';
 import { RefreshButton } from '../../../shared/ui/actions/RefreshButton';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -75,7 +76,7 @@ export function AIActivityPanel({ tab, aiEnabled, automationsEnabled, canEdit, s
             {kind === 'system' ? (automationsEnabled ? systemPanel : <p>{t('activity.plugins_required')}</p>) : <>
                 {!available ? <p>{t('activity.plugins_required')}</p> : <>
                     <CatalogError error={resources.error || resources.resourceErrors.automations || configError} onRetry={async () => { setConfigVersion(value => value + 1); await resources.reload(); }} />
-                    {resources.loading && <p role="status">{t('common.loading')}</p>}
+                    {resources.loading && <p role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></p>}
                     {!resources.error && !resources.resourceErrors.automations && !configError && <AutomationsSettingsPanel key={vaultId} selectedAutomationId={params.get('automation') || undefined} resources={automationResources(resources)} agents={agents} principalAgentId={principalAgentId} canEdit={canEdit} onViewRuns={openRuns} />}
                 </>}
             </>}
@@ -85,7 +86,7 @@ export function AIActivityPanel({ tab, aiEnabled, automationsEnabled, canEdit, s
             {aiEnabled && <div className="flex justify-end"><RefreshButton disabled={resources.loading} onClick={() => { void refreshApprovals(); }} /></div>}
             {!aiEnabled ? <p>{t('activity.ai_required')}</p> : <>
                 <CatalogError error={resources.error || resources.resourceErrors.approvals || ''} onRetry={resources.reload} />
-                {resources.loading ? <p role="status">{t('common.loading')}</p> : !resources.error && !resources.resourceErrors.approvals && <OperationsHistoryPanel resources={operationResources(resources)} agents={agents} section="approvals" />}
+                {resources.loading ? <p role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></p> : !resources.error && !resources.resourceErrors.approvals && <OperationsHistoryPanel resources={operationResources(resources)} agents={agents} section="approvals" />}
             </>}
         </>}
     </div>;

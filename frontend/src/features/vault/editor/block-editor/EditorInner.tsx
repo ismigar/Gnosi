@@ -1,6 +1,7 @@
+import { BusySpinner } from '../../../../shared/ui/loading/ActivityIndicator';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Loader2 } from 'lucide-react';
+
 import { fetchContacts } from '../../../../shared/api/contacts';
 import { useEditorRuntime } from './useEditorRuntime';
 import { useEditorPersistence } from './useEditorPersistence';
@@ -57,7 +58,7 @@ export function EditorInner(props: PageEditorBodyProps) {
     };
     // Unknown input must not expose an empty editable document that could be autosaved.
     if (loadError) throw loadError;
-    if (isParsing || !editorReady) return <div className="flex items-center justify-center h-[500px] text-[var(--text-tertiary)]/60"><Loader2 className="animate-spin mr-2" size={20} /> {t('editor.loading_editor')}</div>;
+    if (isParsing || !editorReady) return <div className="flex items-center justify-center h-[500px] text-[var(--text-tertiary)]/60"><BusySpinner className="mr-2" size={20} /> {t('editor.loading_editor')}</div>;
     return <EditorView {...props} {...insert} {...links} {...icons} {...commands} {...generated}
         editor={editor} t={t} tableId={tableId} editorWrapperRef={editorWrapperRef} providerValue={providerValue}
         normalizedLinkableNotes={normalizedLinkableNotes} allTables={readMenuTables(props.contextValue.allTables)}

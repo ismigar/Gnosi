@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import {
     useCallback,
     useEffect,
@@ -170,7 +171,7 @@ function OpenCitePicker({
                 <div className="max-h-[60vh] overflow-y-auto" ref={listRef}>
                     {loading && items.length === 0 ? (
                         <div className="px-4 py-6 text-center text-sm text-[var(--text-tertiary)]">
-                            {t('cite_picker.loading', { defaultValue: 'Searching…' })}
+                            <LoadingIndicator>{t('cite_picker.loading', { defaultValue: 'Searching…' })}</LoadingIndicator>
                         </div>
                     ) : null}
                     {!loading && items.length === 0 ? (

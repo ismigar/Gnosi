@@ -1,7 +1,8 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { ModalPortal } from '../../../shared/ui/ModalPortal';
 import { useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { ClipboardCheck, Loader2, X } from 'lucide-react';
+import { ClipboardCheck, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { PluginLlmWikiMaintenanceResponse } from '../../../shared/api/plugins';
@@ -36,7 +37,7 @@ export function BrainReviewDialog({ busy, semantic, error, lint, onClose, onRetr
             </div>
             <div className="p-5 text-sm text-[var(--text-secondary)] space-y-3">
                 {busy && <div role="status" className="flex items-center gap-2">
-                    <Loader2 size={16} className="animate-spin" />
+                    <BusySpinner size={16} />
                     {t(semantic ? 'settings.plugins.llm_wiki_semantic_running' : 'settings.plugins.llm_wiki_lint_running')}
                 </div>}
                 {error && <div role="alert" className="space-y-3">

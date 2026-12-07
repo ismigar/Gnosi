@@ -5,7 +5,6 @@ import {
   cancelLiteratureSearch,
   captureLiteratureWork,
   createLiteratureSearch,
-  fetchLiteratureSearches,
   importLiteratureWorks,
   runLiteratureAi,
   type LiteratureJson,
@@ -25,7 +24,11 @@ import {
   searchWorks,
   TERMINAL_SEARCH_STATES,
 } from './literatureModel';
+import { downloadLiteratureResultPdf } from '../../../shared/api/literature-specialized';
+import { attachLiteraturePdf, LiteraturePdfError, literaturePdfFilename, reportedPdfUrl } from './literaturePdf';
 import { useLiveSearchProgress } from './useLiveSearchProgress';
+import { useSearchHistory } from './useSearchHistory';
+import { notebookResourceIds } from './notebookSearchHandoff';
 import type {
   LiteratureAiResultView,
   LiteratureFilters,
@@ -68,8 +71,8 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
   const [filters, setFilters] = useState<LiteratureFilters>(EMPTY_FILTERS);
   const [selectedSources, setSelectedSources] = useState<ReadonlySet<string>>(new Set());
   const [searchResult, setSearchResult] = useState<LiteratureSearchView | null>(null);
-  const [searchHistory, setSearchHistory] = useState<readonly LiteratureSearchView[]>([]);
   const [showHistory, setShowHistory] = useState(false);
+  const { searchHistory, historyStatus, loadSearchHistory } = useSearchHistory(showHistory);
   const [resultOffset, setResultOffset] = useState(0);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const [selectedWorkMap, setSelectedWorkMap] = useState<ReadonlyMap<string, LiteratureWorkView>>(
@@ -77,6 +80,8 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
   );
   const [preview, setPreview] = useState<LiteratureWorkView | null>(null);
   const [busy, setBusy] = useState('');
+  const [attachingPdfId, setAttachingPdfId] = useState<string>();
+  const attachingPdf = useRef(false);
   const [error, setError] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [aiProposal, setAiProposal] = useState<LiteratureAiResultView | null>(null);
@@ -107,18 +112,9 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
     }
   }, [t]);
 
-  const loadSearchHistory = useCallback(async () => {
-    try {
-      setSearchHistory((await fetchLiteratureSearches(50)).map(asSearch));
-    } catch {
-      return;
-    }
-  }, []);
-
   useEffect(() => {
     void Promise.resolve().then(loadConfiguration);
-    void Promise.resolve().then(loadSearchHistory);
-  }, [loadConfiguration, loadSearchHistory]);
+  }, [loadConfiguration]);
 
   const {
     followSearch,
@@ -307,18 +303,24 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
   const importWorks = async (
     works: readonly LiteratureWorkView[],
     sendToNotebook = false,
+    withoutPdf = false,
   ): Promise<void> => {
     if (!works.length) return;
     setBusy(sendToNotebook ? 'notebook' : 'import');
     try {
+      if (sendToNotebook) {
+        setError('');
+        const { resourceIds, ranImport } = await notebookResourceIds(works);
+        if (resourceIds.length) emitAppEvent('gnosi:create-notebook', { resourceIds });
+        else setError(t('literature.import.error'));
+        if (ranImport && searchResult?.id) void refreshSearch(searchResult.id);
+        return;
+      }
       const result = await importLiteratureWorks([...works]);
-      toast.success(t('literature.import.success', {
+      toast.success(withoutPdf ? t('literature.result.pdf_reference_only') : t('literature.import.success', {
         existing: result.existing_count,
         imported: result.imported_count,
       }));
-      if (sendToNotebook && result.resource_ids.length) {
-        emitAppEvent('gnosi:create-notebook', { resourceIds: result.resource_ids });
-      }
       const membership = [...result.imported, ...result.existing]
         .find((item) => item.work_id === manualWork?.id);
       if (membership) {
@@ -341,10 +343,54 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
     }
   };
 
+  const addSearchResult = async (work: LiteratureWorkView): Promise<void> => {
+    const searchId = searchResult?.id;
+    if (!searchId || !reportedPdfUrl(work)) {
+      if (!work.in_resources) await importWorks([work], false, Boolean(searchId));
+      return;
+    }
+    if (attachingPdf.current) return;
+    attachingPdf.current = true;
+    setAttachingPdfId(work.id);
+    try {
+      const result = await attachLiteraturePdf(work, async () => {
+        try {
+          const blob = await downloadLiteratureResultPdf(searchId, work.id);
+          return new File([blob], literaturePdfFilename(work.title), { type: 'application/pdf' });
+        } catch {
+          throw new LiteraturePdfError('unavailable');
+        }
+      });
+      const membership = { in_resources: true, resource_id: result.id };
+      setPreview((current) => current?.id === work.id ? { ...current, ...membership } : current);
+      setSearchResult((current) => current?.results ? {
+        ...current,
+        results: current.results.map((item) => item.id === work.id ? { ...item, ...membership } : item),
+      } : current);
+      toast.success(t(result.alreadyAttached ? 'literature.result.pdf_already_attached' : 'literature.result.pdf_attached'));
+    } catch (error) {
+      if (error instanceof LiteraturePdfError && error.code === 'unavailable' && !work.in_resources) {
+        await importWorks([work], false, true);
+      } else {
+        toast.error(error instanceof LiteraturePdfError
+          ? t(`literature.result.pdf_error_${error.code}`)
+          : t('literature.result.pdf_error'));
+      }
+    } finally {
+      attachingPdf.current = false;
+      setAttachingPdfId(undefined);
+    }
+  };
+
   const selectedWorks = useMemo(
     () => Array.from(selectedWorkMap.values()),
     [selectedWorkMap],
   );
+
+  const clearSelection = (): void => {
+    setSelectedIds(new Set());
+    setSelectedWorkMap(new Map());
+  };
 
   const toggleWork = useCallback((work: LiteratureWorkView, checked: boolean) => {
     setSelectedIds((current) => {
@@ -384,7 +430,9 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
 
   return {
     actions: {
+      addSearchResult,
       cancelSearch,
+      clearSelection,
       captureManualWork,
       changeAiAgent,
       changePage,
@@ -404,6 +452,7 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
     state: {
       aiAgentId,
       aiProposal,
+      attachingPdfId,
       busy,
       configuration,
       error,
@@ -416,7 +465,7 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
       rerankAudit,
       resultOffset,
       results,
-      searchHistory,
+      searchHistory, historyStatus,
       searchResult,
       selectedIds,
       selectedSources,

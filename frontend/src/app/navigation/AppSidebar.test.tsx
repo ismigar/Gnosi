@@ -259,7 +259,7 @@ describe('AppSidebar adaptive navigation', () => {
         expect(container.querySelector('[aria-label="More applications"]')).toBeNull();
     });
 
-    it('keeps enabled Websites immediately before hidden applications with old pin preferences', async () => {
+    it('keeps enabled Websites in quick access when old pin preferences omit it', async () => {
         pluginState.enabled.add('web-publishing');
         pluginState.settings = { pinnedRoutes: ['/vault'] };
         const container = document.createElement('div'); document.body.appendChild(container);
@@ -267,20 +267,21 @@ describe('AppSidebar adaptive navigation', () => {
         await renderSidebar(root);
         const rail = container.querySelector('.app-sidebar__nav');
         const trigger = container.querySelector<HTMLButtonElement>('[aria-label="More applications"]');
-        expect(rail?.querySelectorAll('[href="/@principal/websites"]')).toHaveLength(1);
-        expect(trigger?.previousElementSibling?.getAttribute('href')).toBe('/@principal/websites');
+        expect(rail?.querySelectorAll('[href="/@principal/websites"]')).toHaveLength(0);
+        expect(trigger?.previousElementSibling?.getAttribute('href')).toBe('/@principal/knowledge');
         act(() => { trigger?.click(); });
-        expect(container.querySelector('[role="menu"] [href="/@principal/websites"]')).toBeNull();
+        expect(container.querySelector('[role="menu"] [href="/@principal/websites"]')).not.toBeNull();
         expect(container.querySelector('[role="menu"] [href="/@principal/graph"]')).not.toBeNull();
     });
 
-    it('shows Websites without an empty hidden-applications button', async () => {
+    it('honors the saved Websites position without duplication or an empty quick-access button', async () => {
         pluginState.enabled.add('web-publishing');
-        pluginState.settings = { pinnedRoutes: ['/vault', '/graph'] };
+        pluginState.settings = { pinnedRoutes: ['/vault', '/websites', '/graph'] };
         const container = document.createElement('div'); document.body.appendChild(container);
         const root = createRoot(container); mountedRoots.push({ root, container });
         await renderSidebar(root);
-        expect(container.querySelector('.app-sidebar__nav')?.lastElementChild?.getAttribute('href')).toBe('/@principal/websites');
+        expect(Array.from(container.querySelectorAll('.app-sidebar__nav a')).map(link => link.getAttribute('href')))
+            .toEqual(['/@principal/knowledge', '/@principal/websites', '/@principal/graph']);
         expect(container.querySelector('[aria-label="More applications"]')).toBeNull();
     });
 });

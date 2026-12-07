@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -96,7 +97,7 @@ function BookingContent({ token }: { token: string }) {
   return <main className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)] p-6">
     <section className="max-w-xl mx-auto space-y-5 rounded-xl border border-[var(--border-primary)] p-6">
       <div className="flex items-center justify-between gap-3"><h1 className="text-2xl font-semibold">{info?.title ?? t('booking.publicHeading', 'Book a time')}</h1>{info && !locked && <RefreshButton loading={loading} onClick={refreshSlots} />}</div>
-      {loading && <p role="status">{t('booking.loading', 'Checking availability…')}</p>}
+      {loading && <p role="status"><LoadingIndicator announce={false}>{t('booking.loading', 'Checking availability…')}</LoadingIndicator></p>}
       {error && <p role="alert" className="text-sm">{error}</p>}
       {reservation ? <div role="status" className="space-y-3">
         <p className="font-medium">{reservation.status === 'confirmed' ? t('booking.confirmed', 'Your reservation is confirmed.') : reservation.status === 'pending' ? t('booking.pending', 'Your request is recorded but calendar confirmation is pending. This time remains reserved; please contact the organizer before making another booking.') : t('booking.failed', 'The calendar rejected the reservation. Please contact the organizer.')}</p>

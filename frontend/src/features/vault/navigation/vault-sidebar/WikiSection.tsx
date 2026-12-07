@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../../shared/ui/loading/ActivityIndicator';
 import { ChevronDown, ChevronRight, Lock, Plus, Unlock } from 'lucide-react';
 import { PageTreeItem } from './PageTreeItem';
 import type { SidebarController } from './useSidebarController';
@@ -42,7 +43,7 @@ export function WikiSection({ view }: { view: SidebarController; }) {
                 className="vault-sidebar__navigation-list px-2"
             >
                 {isRegistryLoading ? (
-                    <div className="px-3 py-2 text-xs text-[var(--text-secondary)]/60">{t('common.loading')}</div>
+                    <div className="px-3 py-2 text-xs text-[var(--text-secondary)]/60"><LoadingIndicator>{t('common.loading')}</LoadingIndicator></div>
                 ) : rootPages.length === 0 ? (
                     <div className="px-3 py-2 text-xs text-[var(--text-secondary)]/60">{t('sidebar.no_wiki_pages')}</div>
                 ) : (

@@ -148,3 +148,7 @@ Les dialogues bloquants utilisent `ModalPortal` dans le corps du document, hors 
 ## Politique des effets externes
 
 Les outils de l'agent et les actions de l'application classent les effets : lecture, écriture, communication externe ou modification destructive. Les contrôles de rôle, services à périmètre limité, enregistrements de confirmation et opérations récupérables s'appliquent selon l'effet. La confirmation du client ne suffit pas à autoriser l'action dans le backend.
+
+## Indication du travail en cours
+
+Si la progression ne peut pas être mesurée, utiliser `LoadingIndicator` dans `frontend/src/shared/ui/loading/ActivityIndicator.tsx` : un anneau tournant avec un libellé traduit. Dans les contrôles compacts, `BusySpinner` peut accompagner le libellé existant. Réserver `ProgressBar` aux pourcentages mesurés. Respecter les préférences de réduction des animations.

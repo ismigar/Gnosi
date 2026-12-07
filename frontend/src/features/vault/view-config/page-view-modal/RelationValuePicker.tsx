@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../../shared/ui/loading/ActivityIndicator';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createPanePortal as createPortal } from '../../../../shared/ui/createPanePortal';
@@ -88,7 +89,7 @@ export function RelationValuePicker({ value, onChange, options, loading, thisLab
                         placeholder={t('view.search_placeholder', "Search…")}
                         className="w-full text-xs border-b border-[var(--border-primary)] px-2 py-1.5 bg-[var(--bg-primary)] text-[var(--text-primary)] sticky top-0"
                     />
-                    {loading && <div className="px-2 py-1.5 text-xs text-[var(--text-tertiary)] italic">{t('common.loading', "Loading...")}</div>}
+                    {loading && <div className="px-2 py-1.5 text-xs text-[var(--text-tertiary)] italic"><LoadingIndicator>{t('common.loading', "Loading...")}</LoadingIndicator></div>}
                     {!loading && filtered.map((o, i) => (
                         <div
                             key={o.value}

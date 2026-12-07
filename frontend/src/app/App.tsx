@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../shared/ui/loading/ActivityIndicator';
 import { ApplicationRoutes, SharedRoutes } from './routes';
 import { routeAnnouncementLabel } from './routeAnnouncement';
 import { isPublicTokenPath } from '../shared/routing/publicRoutes';
@@ -192,7 +193,7 @@ function ApplicationShell() {
 
     return (
       <div className="flex h-screen items-center justify-center bg-[var(--bg-secondary)] text-[var(--text-secondary)]">
-        <div className="animate-pulse text-sm">{t('common.loading', "Loading...")}</div>
+        <div className="text-sm"><LoadingIndicator>{t('common.loading', "Loading...")}</LoadingIndicator></div>
       </div>
     );
   }

@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { useEffect, useState, useSyncExternalStore, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import Markdown from 'react-markdown';
@@ -69,7 +70,7 @@ export function OfflineApp({ controller: provided }: { readonly controller?: Off
                 : t('offline.workerUnavailable', 'Offline startup is unavailable here. Use the built web app over HTTPS or localhost, and open it online once.')}</p>
         {state.error && <p role="alert" className="offline-error">{t(errorKeys[state.error])}</p>}
         {state.notice && <p role="status">{t(`offline.notice.${state.notice}`)}</p>}
-        {!state.initialized ? <p role="status">{t('common.loading', 'Loading…')}</p>
+        {!state.initialized ? <p role="status"><LoadingIndicator announce={false}>{t('common.loading', 'Loading…')}</LoadingIndicator></p>
             : state.collection ? <UnlockedNotes controller={controller} state={state} />
                 : <LockedCollection controller={controller} state={state} />}
     </main>;

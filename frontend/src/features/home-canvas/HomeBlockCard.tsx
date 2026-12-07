@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { Component, lazy, Suspense, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpRight, GripVertical, X } from 'lucide-react';
 import { useSortable } from '@dnd-kit/sortable';
@@ -50,7 +51,7 @@ export function HomeBlockCard({ block, editing, definition, onConfigure, onWidth
         </header>
         <div className="home-block__body">
             <BlockBoundary label={t('home_canvas.block_error')} retry={t('home_canvas.retry')}>
-                <Suspense fallback={<p className="home-block__state" role="status">{t('common.loading')}</p>}>
+                <Suspense fallback={<p className="home-block__state" role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></p>}>
                     <Body block={block} editing={editing} onConfigure={onConfigure} />
                 </Suspense>
             </BlockBoundary>

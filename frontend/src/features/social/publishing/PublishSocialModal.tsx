@@ -1,6 +1,7 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { ModalPortal } from '../../../shared/ui/ModalPortal';
 import { useRef } from 'react';
-import { ArrowLeft, Loader2, Send, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, Send, Sparkles, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { useModalKeyboard } from '../../../shared/hooks/useModalKeyboard';
@@ -106,7 +107,7 @@ function PublishSocialDialog({
                         type="button"
                     >
                         {state.composing
-                            ? <Loader2 className="animate-spin" size={14} />
+                            ? <BusySpinner size={14} />
                             : <Sparkles size={14} />}
                         {t('social.generate', 'Generate with AI')}
                     </button>
@@ -129,7 +130,7 @@ function PublishSocialDialog({
                         type="button"
                     >
                         {state.publishing
-                            ? <Loader2 className="animate-spin" size={14} />
+                            ? <BusySpinner size={14} />
                             : <Send size={14} />}
                         {state.scheduleOpen
                             ? t('social.schedule_submit', 'Schedule')

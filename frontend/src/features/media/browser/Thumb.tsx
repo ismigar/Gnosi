@@ -1,8 +1,9 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import {memo, type RefObject} from 'react';
 import {useTranslation} from 'react-i18next';
 import {NON_IMAGE_THUMB} from './constants';
 import type {MediaLayout} from './model';
-import {CloudOff, Loader2} from 'lucide-react';
+import {CloudOff} from 'lucide-react';
 import {useImageRecovery} from './useImageRecovery';
 import {useThumbnailVisibility} from './useThumbnailVisibility';
 export const Thumb = memo(function Thumb({ src, alt, viewMode, kind, scrollRoot }: {src: string; alt: string; viewMode: MediaLayout; kind: string; scrollRoot?: RefObject<Element | null>}) {
@@ -61,7 +62,7 @@ function ImageThumb({src, alt, wrapperClass, scrollRoot}: {src: string; alt: str
       />}
       {recovery.phase === 'pending' && (
         <div role="status" className="absolute inset-0 bg-slate-800 text-slate-300 flex flex-col items-center justify-center gap-2 p-2">
-          <Loader2 size={24} className="animate-spin"/>
+          <BusySpinner size={24}/>
           <span className="text-xs">{t('media.loading')}</span>
         </div>
       )}

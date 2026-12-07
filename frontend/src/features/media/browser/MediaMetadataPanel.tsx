@@ -1,5 +1,6 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { SavedFeedback } from '../../../shared/editor/SavedFeedback';
-import {ExternalLink, MapPin, Calendar, Tag, FileText, X, FolderOpen, Check, Loader2, AlertCircle} from 'lucide-react';
+import {ExternalLink, MapPin, Calendar, Tag, FileText, X, FolderOpen, Check, AlertCircle} from 'lucide-react';
 import toast from '../../../shared/notifications/toast';
 import type {MediaCenterState} from './useMediaCenter';
 export function MediaMetadataPanel({state}: {state: MediaCenterState}) {
@@ -99,7 +100,7 @@ return <>{!isFullscreen && !slideshowActive && (
                     <div className="flex-1 text-right text-[10px] font-medium" aria-live="polite">
                       {saveStatus === 'saving' && (
                         <span className="text-[var(--text-tertiary)] inline-flex items-center gap-1.5">
-                          <Loader2 size={12} className="animate-spin" /> {t('media.saving')}
+                          <BusySpinner size={12} /> {t('media.saving')}
                         </span>
                       )}
                       {saveStatus === 'saved' && (

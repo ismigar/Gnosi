@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { useEffect, useMemo, useState } from 'react';
 import { Download, BarChart3 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -88,7 +89,7 @@ export function AIConsumptionDashboard({ context }: { readonly context: Settings
         <div className="consumption-filters">{DIMENSIONS.map(dimension => <label key={dimension}>{t(`settings.ai.consumption.group_${dimension}`)}<select className="gnosi-input" value={filters[dimension] || ''} onChange={event => { changeFilter(dimension, event.target.value); }}><option value="">{t('settings.ai.consumption.all')}</option>{data?.options[dimension]?.map(option => <option key={option.value} value={option.value}>{label(option.label)}</option>)}</select></label>)}</div>
         {!validInterval && <p role="alert">{t('settings.ai.consumption.invalid_dates')}</p>}
         {error && <p role="alert" className="consumption-notice">{t('settings.ai.consumption.load_error')}</p>}
-        {!data && loading && <p role="status">{t('common.loading')}</p>}
+        {!data && loading && <p role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></p>}
         {data && <>
             <p className="consumption-meta">{data.start} — {data.end} · {data.currency.code} · {timezone}</p>
             {(data.summary.unknown_cost_calls > 0 || data.summary.unknown_usage_calls > 0) && <p className="consumption-notice">{t('settings.ai.consumption.incomplete', { count: Math.max(data.summary.unknown_cost_calls, data.summary.unknown_usage_calls) })}</p>}

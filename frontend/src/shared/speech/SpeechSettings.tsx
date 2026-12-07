@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../ui/loading/ActivityIndicator';
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -16,7 +17,7 @@ export function SpeechSettings({ editable = false, previewDisabled = false }: { 
   const vault = useActiveVaultId();
   const queryKey = ['speech-settings', vault];
   const configuration = useQuery({ queryKey, queryFn: ({ signal }) => fetchSpeechSettings(signal), staleTime: 10000 });
-  if (configuration.isPending) return <p role="status">{t('speech.loading')}</p>;
+  if (configuration.isPending) return <p role="status"><LoadingIndicator announce={false}>{t('speech.loading')}</LoadingIndicator></p>;
   if (configuration.isError) return <p role="alert">{t('speech.settings_failed')}</p>;
   return <SpeechSettingsForm key={`${vault}:${JSON.stringify(configuration.data.settings)}`}
     vault={vault} data={configuration.data} editable={editable} previewDisabled={previewDisabled} />;

@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { FileText, Tag } from 'lucide-react';
 
 import { TagPill } from './MailTagPicker';
@@ -60,8 +61,7 @@ export function MailViewerContent({ controller }: { readonly controller: MailVie
 export function MailViewerLoading({ controller }: { readonly controller: MailViewerController }) {
   return (
     <div className="flex-1 flex flex-col items-center justify-center bg-[var(--bg-primary)]">
-      <div className="w-12 h-12 border-4 border-[var(--gnosi-blue)] border-t-transparent rounded-full animate-spin mb-4" />
-      <p className="text-[var(--text-secondary)] font-medium">{controller.t('mail.loading')}</p>
+      <LoadingIndicator className="text-[var(--text-secondary)] font-medium">{controller.t('mail.loading')}</LoadingIndicator>
     </div>
   );
 }

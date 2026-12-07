@@ -1,6 +1,7 @@
 import ConfirmModal from '../../../shared/ui/dialogs/ConfirmModal';
 import { MailListBody } from './mail-list/MailListBody';
 import { MailListHeader } from './mail-list/MailListHeader';
+import { MailSelectionActions } from './mail-list/MailSelectionActions';
 import { MailListMenus } from './mail-list/MailListMenus';
 import type { MailListProps } from './mail-list/mailListTypes';
 import { useMailListController } from './mail-list/useMailListController';
@@ -17,7 +18,6 @@ export default function MailList(props: MailListProps) {
     <>
       <div className="flex-1 flex flex-col h-full bg-[var(--bg-primary)] overflow-hidden">
         <MailListHeader
-          account={props.account}
           activeView={props.activeView}
           controller={controller}
           folder={props.folder}
@@ -32,6 +32,7 @@ export default function MailList(props: MailListProps) {
           selectedMailIdentity={props.selectedMailIdentity}
           sentinelElementRef={setSentinelElement}
         />
+        <MailSelectionActions account={props.account} controller={controller} />
         <MailListMenus controller={controller} />
       </div>
       {messagePreview.preview}

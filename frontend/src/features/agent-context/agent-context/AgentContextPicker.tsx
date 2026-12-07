@@ -1,3 +1,4 @@
+import { BusySpinner, LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { useMemo, useRef, useState, type ChangeEvent, type CSSProperties } from 'react';
 import {
     Blocks,
@@ -6,7 +7,7 @@ import {
     Globe,
     Landmark,
     Layers,
-    Loader2,
+
     Paperclip,
     Plus,
 } from 'lucide-react';
@@ -104,7 +105,7 @@ export function AgentContextPicker({
                     type="button"
                 >
                     {uploading
-                        ? <Loader2 className="spin" size={14} />
+                        ? <BusySpinner size={14} />
                         : <Paperclip size={14} />}
                     {t('settings.ai.context_add_file', 'File')}
                 </button>
@@ -248,7 +249,7 @@ export function AgentContextPicker({
                                 fontSize: '0.82rem',
                                 padding: '10px',
                             }}>
-                                {t('common.loading', 'Loading...')}
+                                <LoadingIndicator>{t('common.loading', 'Loading...')}</LoadingIndicator>
                             </span>
                         ) : null}
                         {visibleOptions?.length === 0 && !(picking === 'internal' && vaultAvailable && (!query.trim() || 'vault'.includes(foldAccents(query.trim())))) ? (

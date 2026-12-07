@@ -1,6 +1,7 @@
+import { BusySpinner } from '../../../../shared/ui/loading/ActivityIndicator';
 import type { RecordWebsiteDestination } from '../../../../shared/api/sites';
 import type { TFunction } from 'i18next';
-import { BrainCircuit, Languages, Loader2, Send, Sparkles, Zap } from 'lucide-react';
+import { BrainCircuit, Languages, Send, Sparkles, Zap } from 'lucide-react';
 import { checkActionRequires } from '../../../../shared/records/model/optionCatalogUtils';
 import { getSchemaFieldNames } from '../../../../shared/records/model/schemaUtils';
 import { normalizeTableFunctionalities, isRetiredTableAction } from '../../properties/tableFunctionalityUtils';
@@ -57,7 +58,7 @@ export function buildRecordActions(input: RecordActionsInput): PageActionItem[] 
     const disabled = !gate.ok || running || executing;
     actions.push({
       key: functionality ? `functionality:${functionality.id}` : action,
-      Icon: running || executing ? Loader2 : action === 'translate_row' ? Languages : action === 'publish_social' ? Send : action === 'process_resource' ? BrainCircuit : action === 'ai_prompt' ? Sparkles : Zap,
+      Icon: running || executing ? BusySpinner : action === 'translate_row' ? Languages : action === 'publish_social' ? Send : action === 'process_resource' ? BrainCircuit : action === 'ai_prompt' ? Sparkles : Zap,
       label: running ? t('table.process_resource_running', 'Processing…') : label,
       disabled, disabledReason: gate.ok ? undefined : gate.reason ?? undefined,
       overflowOnly: true,

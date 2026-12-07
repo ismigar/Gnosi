@@ -1,7 +1,8 @@
+import { BusySpinner, ProgressBar } from '../../../../shared/ui/loading/ActivityIndicator';
 import {
     EyeOff,
     KeyRound,
-    Loader2,
+
     Pencil,
     Play,
     Plus,
@@ -83,7 +84,7 @@ export function ResourcesSourcesSection({ controller }: ResourcesSourcesSectionP
                                     <strong>{source.name}</strong>
                                     <span className={`resources-plugin-config__status ${source.available ? 'is-ready' : ''} ${isSyncing ? 'is-syncing' : ''}`}>
                                         {isSyncing && (
-                                            <Loader2 size={11} className="resources-plugin-config__spin" />
+                                            <BusySpinner size={11} />
                                         )}
                                         {statusLabel(source, t)}
                                     </span>
@@ -106,19 +107,11 @@ export function ResourcesSourcesSection({ controller }: ResourcesSourcesSectionP
                                         {progressPercent !== null && ` (${progressPercent.toString()}%)`}
                                     </small>
                                 )}
-                                {isSyncing && progressPercent !== null && (
-                                    <div
-                                        className="resources-plugin-config__progress-track"
-                                        role="progressbar"
-                                        aria-valuenow={progressPercent}
-                                        aria-valuemin={0}
-                                        aria-valuemax={100}
-                                    >
-                                        <div
-                                            className="resources-plugin-config__progress-fill"
-                                            style={{ width: `${progressPercent.toString()}%` }}
-                                        />
-                                    </div>
+                                {isSyncing && source.sync && progressPercent !== null && (
+                                    <ProgressBar value={progressPercent} label={t('literature.settings.sync_progress', {
+                                        state: t(`literature.settings.sync_state_${state}`, state), received: source.sync.received_count ?? 0,
+                                        indexed: indexedCount, deleted: source.sync.deleted_count ?? 0,
+                                    })} />
                                 )}
                                 {lastSuccessfulDatestamp && (
                                     <small>

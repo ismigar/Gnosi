@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { RecordSubitemProvider } from './RecordSubitemProvider';
 import { RecordViewFrame } from './RecordViewFrame';
 import type { TableNavApi } from './vault-table/types';
@@ -189,7 +190,7 @@ export function VaultViewBody({
 
     let body: ReactNode;
     if (t === 'genogram') {
-        body = <PluginRoute pluginId="genograms"><Suspense fallback={<p role="status">{translate('common.loading')}</p>}><GenogramView view={activeView} eligibleIds={viewFilteredNotes.map(note => note.id)} rowsVersion={notes} search={searchTerm} onUpdateView={onUpdateView} onNoteSelect={onNoteSelect} onChanged={onCellSaved} /></Suspense></PluginRoute>;
+        body = <PluginRoute pluginId="genograms"><Suspense fallback={<p role="status"><LoadingIndicator announce={false}>{translate('common.loading')}</LoadingIndicator></p>}><GenogramView view={activeView} eligibleIds={viewFilteredNotes.map(note => note.id)} rowsVersion={notes} search={searchTerm} onUpdateView={onUpdateView} onNoteSelect={onNoteSelect} onChanged={onCellSaved} /></Suspense></PluginRoute>;
     } else if (t === 'board') {
         // `onUpdateNote` enables drag & drop of cards between columns
         // (writes the record's grouping field on drop).

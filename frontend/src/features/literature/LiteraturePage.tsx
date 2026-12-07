@@ -69,9 +69,10 @@ export default function LiteraturePage() {
         <PrincipalAgentReference operation="literature" compact />
       </AppHeader>
       <div className="literature-page__scroll" ref={scrollContainerRef}>
-        <div className="literature-page__content">
+        <div className="literature-page__content has-[[data-selection-actions]]:!pb-40 md:has-[[data-selection-actions]]:!pb-28">
           {state.tab === 'reviews' ? (
             <ReviewWorkspace
+              onClearSearchSelection={controller.actions.clearSelection}
               currentSearch={state.searchResult}
               selectedWorks={state.selectedWorks}
               t={t}

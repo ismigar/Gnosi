@@ -1,4 +1,5 @@
-import {Image as ImageIcon, ChevronDown, Folder, Loader2} from 'lucide-react';
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
+import {Image as ImageIcon, ChevronDown, Folder} from 'lucide-react';
 import {motion} from 'framer-motion';
 import {useRef} from 'react';
 import {normalizeUrl} from './model';
@@ -16,7 +17,7 @@ const loadMore = hasMore && (
                     className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)] transition-all disabled:opacity-50 disabled:cursor-wait"
                   >
                     {loading
-                      ? <Loader2 size={16} className="animate-spin" />
+                      ? <BusySpinner size={16} />
                       : <ChevronDown size={16} />}
                     {loading ? t('media.loading') : t('media.load_more')}
                   </button>

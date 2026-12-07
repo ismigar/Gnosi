@@ -1,9 +1,10 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
   Calendar as CalendarIcon,
-  Loader2,
+
   Send,
   X,
 } from 'lucide-react';
@@ -239,7 +240,7 @@ export default function Composer() {
           className="bg-[var(--gnosi-blue)] hover:opacity-90 disabled:bg-[var(--bg-tertiary)] disabled:text-[var(--text-secondary)] text-white px-6 py-2 rounded-lg font-medium transition-all shadow-lg flex items-center gap-2 transform hover:scale-105 active:scale-95 duration-200"
         >
           {isPosting
-            ? <Loader2 size={18} className="animate-spin" />
+            ? <BusySpinner size={18} />
             : scheduledTime
               ? <CalendarIcon size={18} />
               : <Send size={18} />}

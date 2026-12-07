@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { changeActivityJob, readActivityJobResult } from '../../../shared/api/ai-activity';
@@ -24,7 +25,7 @@ export function ActivityJobResult({ jobId, status, canEdit, onChanged }: {
             {canEdit && ['running', 'queued', 'pending'].includes(status) && <button type="button" disabled={busy} onClick={() => { void act('cancel'); }}>{t('common.cancel')}</button>}
             {canEdit && ['paused', 'failed', 'cancelled', 'canceled'].includes(status) && <button type="button" disabled={busy} onClick={() => { void act('resume'); }}>{t('activity.resume')}</button>}
         </div>
-        {busy && <p role="status">{t('common.loading')}</p>}
+        {busy && <p role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></p>}
         {error && <p role="alert">{error}</p>}
         {result !== undefined && <pre>{typeof result === 'string' ? result : JSON.stringify(result, null, 2)}</pre>}
     </div>;

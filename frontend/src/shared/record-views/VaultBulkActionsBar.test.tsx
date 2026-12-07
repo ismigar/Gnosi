@@ -66,7 +66,7 @@ describe('VaultBulkActionsBar', () => {
             onClearSelection={vi.fn()}
             selectedIds={new Set()}
         />);
-        expect(document.body.querySelector('.fixed.bottom-4')).toBeNull();
+        expect(document.body.querySelector('[data-selection-actions]')).toBeNull();
     });
 
     it('runs select-all, delete, and deselect actions', () => {

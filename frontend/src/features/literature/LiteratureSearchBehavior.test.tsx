@@ -9,10 +9,15 @@ import {
     fetchLiteratureSearch,
     fetchLiteratureSearches,
 } from '../../shared/api/literature';
+import { downloadLiteratureResultPdf } from '../../shared/api/literature-specialized';
+import { attachLiteraturePdf } from './workspace/literaturePdf';
 import { fetchLiteratureConfiguration } from '../../shared/api/literature-resources';
 import { TestApiProvider } from '../../../tests/TestApiProvider';
 
 import LiteraturePage from './LiteraturePage';
+import { getActiveVaultId } from '../../shared/api/vault-context';
+import { removeStorage } from '../../shared/platform/browser-storage';
+import { searchHistoryStorageKey } from './workspace/searchHistoryArchive';
 import {
     buttonContaining,
     configurationFixture,
@@ -64,6 +69,11 @@ vi.mock('../../shared/api/configuration', () => ({
 }));
 vi.mock('../../shared/api/literature-specialized', () => ({
     downloadLiteratureReview: vi.fn(),
+    downloadLiteratureResultPdf: vi.fn(),
+}));
+vi.mock('./workspace/literaturePdf', async (importOriginal) => ({
+    ...await importOriginal<typeof import('./workspace/literaturePdf')>(),
+    attachLiteraturePdf: vi.fn(),
 }));
 vi.mock('../../shared/api/specialized-transports', () => streamMocks);
 vi.mock('../../shared/plugins/usePlugins', () => ({
@@ -148,7 +158,48 @@ async function renderPage(): Promise<void> {
     });
 }
 
-describe('LiteraturePage search refresh and history behavior', () => {
+describe('LiteraturePage search results, refresh and history behavior', () => {
+    it('downloads and attaches the reported PDF when adding a result to Resources', async () => {
+        await renderPage();
+        const page = requiredContainer();
+        await typeInto(requiredInput(page, 'input[aria-label="literature.search.query"]'), 'evidence');
+        await submit(requiredForm(page));
+        const pdf = new Blob(['%PDF-1.7'], { type: 'application/pdf' });
+        vi.mocked(downloadLiteratureResultPdf).mockResolvedValueOnce(pdf);
+        vi.mocked(attachLiteraturePdf).mockImplementationOnce(async (_work, loadFile) => {
+            const downloaded = await loadFile();
+            expect(downloaded.name).toBe('Federated evidence synthesis.pdf');
+            expect(downloaded.type).toBe('application/pdf');
+            return { id: 'resource-1', alreadyAttached: false };
+        });
+        await click(buttonContaining(page, 'literature.result.add'));
+        expect(downloadLiteratureResultPdf).toHaveBeenCalledWith(search.id, work.id);
+        expect(attachLiteraturePdf).toHaveBeenCalledWith(work, expect.any(Function));
+    });
+
+    it('uses the bottom selection actions and clears the result checkbox', async () => {
+        await renderPage();
+        const page = requiredContainer();
+        await typeInto(requiredInput(page, 'input[aria-label="literature.search.query"]'), 'selected evidence');
+        await submit(requiredForm(page));
+        const checkbox = requiredInput(page, '.literature-result input[type="checkbox"]');
+        expect(page.querySelector('[data-selection-actions]')).toBeNull();
+
+        await click(checkbox);
+        const bar = page.querySelector<HTMLElement>('[data-selection-actions]');
+        if (!bar) throw new Error('Selection toolbar is missing.');
+        expect(bar.textContent).toContain('literature.bulk.add_resources');
+        expect(bar.textContent).toContain('literature.bulk.send_notebook');
+        expect(bar.textContent).toContain('literature.bulk.add_review');
+        expect(checkbox.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+        const clear = bar.querySelector<HTMLButtonElement>('button[aria-label="bulk_actions.deselect_title"]');
+        if (!clear) throw new Error('Clear selection action is missing.');
+        await click(clear);
+        expect(checkbox.checked).toBe(false);
+        expect(page.querySelector('[data-selection-actions]')).toBeNull();
+    });
+
     it('surfaces search refresh errors and stops streaming after repeated failures', async () => {
         const streams: FakeEventStream[] = [];
         streamMocks.openEventStream.mockImplementation((url) => {
@@ -315,7 +366,88 @@ describe('LiteraturePage search refresh and history behavior', () => {
         expect(mockedFetchLiteratureSearch.mock.calls.filter(([id]) => id === 'search-b')).toHaveLength(3);
     });
 
-    it('closes the history panel and loads results when clicking a saved search', async () => {
+    it('archives one or all finished searches and restores them after reopening the panel', async () => {
+        const key = searchHistoryStorageKey(getActiveVaultId(), null);
+        removeStorage(key);
+        try {
+            await renderPage();
+            mockedFetchLiteratureSearches.mockResolvedValue([
+                { id: 'one', query: 'First finished search', result_count: 2, state: 'completed' },
+                { id: 'two', query: 'Second finished search', result_count: 0, state: 'failed' },
+                { id: 'active', query: 'Running search', result_count: 2, state: 'running' },
+                { id: 'queued', query: 'Queued search', result_count: 0, state: 'queued' },
+            ]);
+            const page = requiredContainer();
+            const historyButton = buttonContaining(page, 'literature.search.history');
+            const history = () => {
+                const panel = page.querySelector<HTMLElement>('.literature-search-history');
+                if (!panel) throw new Error('History panel not found.');
+                return panel;
+            };
+            const historyAction = (key: string) => {
+                const action = history().querySelector<HTMLButtonElement>(`[aria-label="literature.search.${key}"]`);
+                if (!action) throw new Error(`History action not found: ${key}`);
+                return action;
+            };
+
+            await click(historyButton);
+            await click(historyAction('refresh_history'));
+            expect(history().querySelectorAll('[aria-label="literature.search.archive_one"]')).toHaveLength(2);
+            await click(historyAction('archive_one'));
+            expect(history().textContent).not.toContain('First finished search');
+            expect(history().textContent).toContain('Second finished search');
+            await click(buttonContaining(history(), 'literature.search.archive_all'));
+            expect(history().textContent).not.toContain('Second finished search');
+            expect(history().textContent).toContain('Running search');
+            expect(history().textContent).toContain('Queued search');
+
+            await click(historyButton);
+            await click(historyButton);
+            expect(history().textContent).not.toContain('First finished search');
+            await click(buttonContaining(history(), 'literature.search.archive_show'));
+            expect(history().textContent).toContain('First finished search');
+            expect(history().textContent).toContain('Second finished search');
+            expect(history().textContent).not.toContain('Running search');
+            await click(historyAction('archive_restore_one'));
+            expect(history().textContent).not.toContain('First finished search');
+            await click(buttonContaining(history(), 'literature.search.archive_restore_all'));
+            expect(history().textContent).toContain('literature.search.archive_empty');
+            await click(buttonContaining(history(), 'literature.search.archive_back'));
+            expect(history().textContent).toContain('First finished search');
+            expect(history().textContent).toContain('Second finished search');
+            expect(history().textContent).toContain('Running search');
+            expect(mockedFetchLiteratureSearch).not.toHaveBeenCalled();
+        } finally {
+            removeStorage(key);
+        }
+    });
+
+    it('distinguishes initial loading, a failed request and a confirmed empty history', async () => {
+        await renderPage();
+        let rejectHistory: (() => void) | undefined;
+        mockedFetchLiteratureSearches.mockImplementationOnce(() => new Promise((_resolve, reject) => {
+            rejectHistory = () => { reject(new Error('Unavailable')); };
+        }));
+        const page = requiredContainer();
+        expect(mockedFetchLiteratureSearches).not.toHaveBeenCalled();
+        await click(buttonContaining(page, 'literature.search.history'));
+        const panel = page.querySelector('.literature-search-history');
+        if (!panel) throw new Error('Search history panel is missing.');
+        expect(panel.textContent).toContain('literature.search.loading_history');
+        expect(panel.textContent).not.toContain('literature.search.no_history');
+        const refresh = panel.querySelector<HTMLButtonElement>('[aria-label="literature.search.refresh_history"]');
+        if (!refresh) throw new Error('Refresh history button is missing.');
+        expect(refresh.disabled).toBe(true);
+        await act(async () => { rejectHistory?.(); await Promise.resolve(); });
+        expect(panel.textContent).toContain('literature.search.history_load_error');
+        expect(panel.textContent).not.toContain('literature.search.no_history');
+        await click(refresh);
+        expect(panel.textContent).toContain('literature.search.no_history');
+        expect(panel.textContent).not.toContain('literature.search.loading_history');
+        expect(mockedFetchLiteratureSearches).toHaveBeenCalledTimes(2);
+    });
+
+    it('shows immediate opening status and loads saved results without repeating the search', async () => {
         await renderPage();
         mockedFetchLiteratureSearches.mockResolvedValue([
             {
@@ -325,7 +457,7 @@ describe('LiteraturePage search refresh and history behavior', () => {
                 state: 'completed',
             },
         ]);
-        mockedFetchLiteratureSearch.mockResolvedValue({
+        const savedResult = {
             counts: { unique_works: 1 },
             id: 'saved-history-1',
             query: 'historia',
@@ -334,7 +466,9 @@ describe('LiteraturePage search refresh and history behavior', () => {
             source_ids: ['crossref'],
             source_status: { crossref: { count: 1, state: 'completed' } },
             state: 'completed',
-        });
+        };
+        let resolveSaved: ((value: typeof savedResult) => void) | undefined;
+        mockedFetchLiteratureSearch.mockImplementationOnce(() => new Promise(resolve => { resolveSaved = resolve; }));
         const page = requiredContainer();
         await click(buttonContaining(page, 'literature.search.history'));
         const refreshHistory = page.querySelector<HTMLButtonElement>(
@@ -343,8 +477,17 @@ describe('LiteraturePage search refresh and history behavior', () => {
         if (!refreshHistory) throw new Error('Refresh history button is missing.');
         await click(refreshHistory);
         expect(page.querySelector('.literature-search-history')).not.toBeNull();
-        await click(buttonContaining(page, 'historia'));
+        const savedButton = buttonContaining(page, 'historia');
+        await click(savedButton);
+        expect(savedButton.getAttribute('aria-busy')).toBe('true');
+        expect(savedButton.textContent).toContain('literature.search.opening_history');
+        expect(page.querySelector('.literature-search-history [role="status"]')?.textContent)
+            .toBe('literature.search.opening_history');
+        await click(savedButton);
+        expect(mockedFetchLiteratureSearch).toHaveBeenCalledTimes(1);
         expect(mockedFetchLiteratureSearch).toHaveBeenCalledWith('saved-history-1', 0, 50);
+        expect(mockedCreateLiteratureSearch).not.toHaveBeenCalled();
+        await act(async () => { resolveSaved?.(savedResult); await Promise.resolve(); });
         expect(page.querySelector('.literature-search-history')).toBeNull();
         expect(page.textContent).toContain('DOI 10.1000/evidence');
     });

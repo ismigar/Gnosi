@@ -1,3 +1,4 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { ModalPortal } from '../../../shared/ui/ModalPortal';
 import {
     useEffect,
@@ -6,7 +7,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { BrainCircuit, Loader2, Trash2, X } from 'lucide-react';
+import { BrainCircuit, Trash2, X } from 'lucide-react';
 import { toast } from '../../../shared/notifications/toast';
 import { useModalKeyboard } from '../../../shared/hooks/useModalKeyboard';
 import { browserDocumentBody } from '../../../shared/platform/browser-events';
@@ -169,7 +170,7 @@ export function BrainInbox({ onAccepted, open: controlledOpen, onOpenChange }: B
                             </p>
                             {displayLoading && (
                                 <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
-                                    <Loader2 size={14} className="animate-spin" />
+                                    <BusySpinner size={14} />
                                     {tb('loading', "Loading connections…")}
                                 </div>
                             )}
@@ -202,7 +203,7 @@ export function BrainInbox({ onAccepted, open: controlledOpen, onOpenChange }: B
                                             className="flex items-center gap-1 rounded-md border border-red-500/30 px-2.5 py-1.5 text-xs font-semibold text-red-500 hover:bg-red-500/10 disabled:opacity-50"
                                         >
                                             {busy === suggestion.id
-                                                ? <Loader2 size={13} className="animate-spin" />
+                                                ? <BusySpinner size={13} />
                                                 : <Trash2 size={13} />}
                                             {tb('dismiss', "Dismiss")}
                                         </button>

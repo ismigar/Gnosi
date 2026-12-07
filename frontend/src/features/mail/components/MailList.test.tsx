@@ -188,7 +188,7 @@ describe('MailList data loading', () => {
     expect(harness.container.textContent).toContain('Subject available');
     expect(
       harness.button('common.refresh').querySelector('svg')?.getAttribute('class'),
-    ).toContain('animate-spin');
+    ).toContain('gnosi-busy-spinner');
     expect(
       harness.container.querySelector('[data-mail-partial-status]'),
     ).toBeNull();

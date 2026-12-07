@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { NewsletterDraft, NewsletterQueue, NewsletterReview, NewsletterState, ServiceResponse, SiteConfig } from '../../shared/api/sites';
@@ -96,7 +97,7 @@ export function NewsletterComposer({ site, actions, onQueued, register, autosave
   const canReview = Boolean(draft?.subject.trim() && (draft.mode === 'manual' ? draft.body_html.trim() : paths.length && !invalid && loaded?.fingerprint));
   return <><Card title={t('websites.campaignDraft')} actions={<RefreshButton loading={loading} disabled={busy || autosave.dirty} onClick={() => { generation.current++; setPreview(null); setLoading(true); setRefresh(value => value + 1); }} />}>
     <p className="websites-notice">{t(production ? 'websites.productionDelivery' : 'websites.testOnly')}</p>
-    {loading && <p role="status">{t('websites.loading')}</p>}
+    {loading && <p role="status"><LoadingIndicator announce={false}>{t('websites.loading')}</LoadingIndicator></p>}
     {draft && <fieldset disabled={loading} inert={loading} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}><div className="websites-grid websites-spacer">
       <Field label={t('websites.subject')}><Input value={draft.subject} maxLength={300} onChange={event => { update({ subject: event.target.value }); }} /></Field>
       <Field label={t('websites.language')}><Select value={draft.language} onChange={event => { update({ language: event.target.value }); }}>{(site.languages ?? []).map(value => <option key={value} value={value}>{value.split('-')[0]?.toUpperCase()}</option>)}</Select></Field>

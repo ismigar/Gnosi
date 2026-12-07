@@ -1,6 +1,7 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { ModalPortal } from '../../../shared/ui/ModalPortal';
 import { useMemo, useRef, useState } from 'react';
-import { Languages, Loader2, X } from 'lucide-react';
+import { Languages, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { useModalKeyboard } from '../../../shared/hooks/useModalKeyboard';
@@ -207,7 +208,7 @@ function TranslateLanguagesModalContent({
                     onClick={handleSubmit}
                     type="button"
                 >
-                    {submitting ? <Loader2 className="animate-spin" size={14} /> : null}
+                    {submitting ? <BusySpinner size={14} /> : null}
                     {t('translate.submit', 'Translate')}
                 </button>
             </div>

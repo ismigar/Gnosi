@@ -1,4 +1,5 @@
-import { Check, Loader } from 'lucide-react';
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
+import { Check } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { SMALL_BUTTON_STYLE } from './notionImportStyles';
@@ -58,7 +59,7 @@ function CloneReport({ viewModel }: { readonly viewModel: NotionImportViewModel 
             type="button"
         >
             {state.busy === 'verify'
-                ? <Loader className="animate-spin" size={14} />
+                ? <BusySpinner size={14} />
                 : <Check size={14} />}
             {t('settings.notion.verify_button', { defaultValue: 'Verify the clone' })}
         </button>

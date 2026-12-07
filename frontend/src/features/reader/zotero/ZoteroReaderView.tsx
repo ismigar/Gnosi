@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { useMemo } from 'react';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -101,7 +102,7 @@ export function ZoteroReaderTab({
         </div>
         {!readerReady && !error ? (
           <span className="text-white/40 text-[11px] ml-2 italic">
-            {t('pdf.loading', { defaultValue: 'Loading…' })}
+            <LoadingIndicator>{t('pdf.loading', { defaultValue: 'Loading…' })}</LoadingIndicator>
           </span>
         ) : null}
         <button

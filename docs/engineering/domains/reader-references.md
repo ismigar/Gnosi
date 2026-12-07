@@ -263,9 +263,14 @@ and normalized title plus year plus first-author surname. A fuzzy title match is
 only a warning. Merged works retain every source occurrence, open location,
 provider-specific citation count, field provenance, and conflicting variant.
 
-Preview is read-only. Full-text attachment is a separate manual action and is
-offered only for a verified open location. Import maps the merged work through
-the shared Zotero-compatible Resources mapper and repeats identity matching
+Preview is read-only and links to a direct PDF when the provider reports an
+open location. Adding an individual search result to Resources requests only the
+PDF URL recorded for that saved result, validates public HTTPS destinations with
+DNS-pinned TLS, and enforces a size limit and PDF signature. It applies the
+configured file name and storage and preserves existing attachments. When no
+direct PDF can be downloaded, the reference can still be saved by itself.
+Import maps the merged work through the shared Zotero-compatible Resources
+mapper and repeats identity matching
 inside an atomic lock. When a matching Resources record exists, the API returns
 that record instead of creating a duplicate.
 

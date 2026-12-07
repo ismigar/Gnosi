@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../ui/loading/ActivityIndicator';
 import {useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import type {PluginsState} from './usePlugins';
@@ -39,7 +40,7 @@ export function PluginLoadingState({state, fullPage = false}: Props) {
                     </button>
                 </div>
             ) : (
-                <span className="animate-pulse text-sm">{t('common.loading', 'Loading...')}</span>
+                <span className="text-sm"><LoadingIndicator>{t('common.loading', 'Loading...')}</LoadingIndicator></span>
             )}
         </div>
     );

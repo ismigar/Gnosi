@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import {Users, X, Bug, FileText, Layers, Database, Check} from 'lucide-react';
 import {ROLE_CAPABILITIES} from './model';
 import type {DashboardState} from './useDashboard';
@@ -97,7 +98,7 @@ return <>{isPermissionsModalOpen && selectedMember && (
                                 <p className="text-xs text-[var(--text-secondary)] mb-4 italic">{t('dashboard.limit_access_desc')}</p>
 
                                 {vaultAccessLoading ? (
-                                    <div className="text-[var(--text-secondary)] text-xs animate-pulse">{t('dashboard.loading_access')}</div>
+                                    <div className="text-[var(--text-secondary)] text-xs"><LoadingIndicator>{t('dashboard.loading_access')}</LoadingIndicator></div>
                                 ) : allVaults.length === 0 ? (
                                     <p className="text-xs text-[var(--text-secondary)]">{t('dashboard.no_vaults')}</p>
                                 ) : (

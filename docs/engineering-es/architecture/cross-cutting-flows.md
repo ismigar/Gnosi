@@ -149,3 +149,7 @@ Los diálogos bloqueantes utilizan `ModalPortal` en el cuerpo del documento, fue
 ## Política de efectos externos
 
 Las herramientas de agente y las acciones de aplicación clasifican efectos como leer, escribir, comunicación externa o cambio destructivo. Las comprobaciones de roles, servicios con alcance, registros de confirmación y operaciones recuperables se aplican de acuerdo con el efecto. La confirmación del cliente por sí sola no autoriza la acción backend.
+
+## Estado de las operaciones en curso
+
+Si no se sabe cuánto falta, muestra `LoadingIndicator` en `frontend/src/shared/ui/loading/ActivityIndicator.tsx`: un indicador circular giratorio con un texto localizado. En controles compactos, `BusySpinner` puede acompañar el texto existente. Reserva `ProgressBar` para porcentajes reales, no para valores desconocidos. Respeta las preferencias de movimiento reducido.

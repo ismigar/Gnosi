@@ -1,6 +1,7 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link2, Loader2, ExternalLink } from 'lucide-react';
+import { Link2, ExternalLink } from 'lucide-react';
 import { fetchLinkPreview, type LinkPreview } from '../../../shared/api/links';
 
 /**
@@ -88,7 +89,7 @@ export default function LinkCardBlock({ block }: LinkCardBlockProps) {
                 <div className="min-w-0 flex-1 p-3">
                     {loading ? (
                         <div className="flex items-center gap-2 text-sm text-[var(--text-tertiary)]">
-                            <Loader2 size={14} className="animate-spin" /> {t('link_card.loading', "Loading preview…")}
+                            <BusySpinner size={14} /> {t('link_card.loading', "Loading preview…")}
                         </div>
                     ) : (
                         <>

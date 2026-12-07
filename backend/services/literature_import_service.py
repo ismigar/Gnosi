@@ -4,12 +4,14 @@ from __future__ import annotations
 import json
 import threading
 from pathlib import Path
-from typing import Any, Awaitable, Callable, Iterable, cast
+from typing import TYPE_CHECKING, Any, Awaitable, Callable, Iterable, cast
 
 from fastapi import BackgroundTasks, HTTPException
 
-from backend.utils.metadata_io import MetadataUnavailable, read_vault_text
-from backend.domains.vault.registry.records import RecordReader
+from backend.utils.metadata_io import MetadataUnavailable, is_native_vault_file, read_vault_text
+from backend.domains.vault.registry.records import RecordReader, is_record
+from backend.platform.files import get_files_provider
+from backend.platform.files.coordinated import is_cloud_placeholder
 from backend.services.context_vars import active_vault_path, get_primary_vault_path
 from backend.services.literature_models import (
     canonical_work,
@@ -26,6 +28,10 @@ from backend.services.reference_metadata import bibliographic_values
 from backend.services.reference_dates import date_text, issued_date
 from backend.services.reference_names import author_names, to_csl_names
 from backend.services.workspace_service import WorkspaceContext
+
+
+if TYPE_CHECKING:
+    from backend.domains.vault.pages.index_service import PageCacheEntry
 
 
 _IMPORT_LOCK = threading.RLock()
@@ -195,6 +201,21 @@ def _resource_key(metadata: RecordReader) -> str:
     return f"tay:{title}|{year}|{family}" if title and year.isdigit() and family else ""
 
 
+def _available_resource_entries(folder: Path) -> dict[str, PageCacheEntry]:
+    """Use canonical cached metadata without starting a vault-wide scan."""
+    from backend.domains.vault.pages.index_service import get_available_page_entries
+
+    root = active_vault_path.get()
+    if root is None or not folder.is_relative_to(root):
+        return {}
+    return {
+        raw: row
+        for row in get_available_page_entries(root) or ()
+        if isinstance(raw := row.get("path"), str) and Path(raw).parent == folder
+        and not (row.get("_cloud_pending") or row.get("_navigation_pending") or row.get("_parse_failed"))
+    }
+
+
 def _existing_resources(table_id: str, *, best_effort: bool = False) -> dict[str, dict[str, Any]]:
     from backend.api.vault_routes import _resolve_table_folder_from_metadata, parse_frontmatter
 
@@ -207,6 +228,10 @@ def _existing_resources(table_id: str, *, best_effort: bool = False) -> dict[str
         previous_bucket = dict(_RESOURCE_FILE_CACHE.get(cache_bucket_key) or {})
 
     next_bucket: dict[str, tuple[int, int, int, str, dict[str, Any] | None]] = {}
+    indexed: dict[str, PageCacheEntry] | None = None
+    provider = get_files_provider() if best_effort else None
+    legacy_provider = (provider if provider and provider.name != "local"
+                       and getattr(provider, "warmup_mode", None) != "coordinated" else None)
     for path in folder.glob("*.md"):
         path_key = str(path)
         try:
@@ -220,6 +245,28 @@ def _existing_resources(table_id: str, *, best_effort: bool = False) -> dict[str
             key, entry = cached[3], cached[4]
             if key and entry is not None:
                 existing[key] = entry
+            continue
+        # Browsing only needs a best-effort annotation, not an import-time
+        # deduplication decision. A cold File Provider scan would otherwise
+        # serialize a coordinated snapshot per unrelated Resources document.
+        if best_effort and (
+            is_cloud_placeholder(path, info) or is_native_vault_file(path, info, provider=provider)
+            or (legacy_provider is not None and legacy_provider.is_online_only(path, info))
+        ):
+            if indexed is None:
+                indexed = _available_resource_entries(folder)
+            row = indexed.get(path_key)
+            if row and row.get("mtime_ns") == info.st_mtime_ns and row.get("size") == info.st_size:
+                indexed_metadata = row.get("metadata")
+                if is_record(indexed_metadata) and indexed_metadata.get("id"):
+                    key = str(indexed_metadata.get("Literature Work Key") or _resource_key(indexed_metadata))
+                    if key:
+                        existing[key] = {
+                            "id": indexed_metadata.get("id"),
+                            "title": indexed_metadata.get("title") or indexed_metadata.get("Title"),
+                            "metadata": indexed_metadata,
+                        }
+            # Never put index-derived values in the cache used by strict import.
             continue
         try:
             metadata, _ = parse_frontmatter(read_vault_text(path, encoding="utf-8"), path)

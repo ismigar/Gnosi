@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../../shared/ui/loading/ActivityIndicator';
 import { CheckCircle2, CircleAlert, Database, KeyRound, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -42,7 +43,7 @@ export function ResourcesPluginConfigView({
     if (loading && configuration.sources.length === 0) {
         return (
             <div className="resources-plugin-config" role="status">
-                {t('common.loading')}
+                <LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator>
             </div>
         );
     }

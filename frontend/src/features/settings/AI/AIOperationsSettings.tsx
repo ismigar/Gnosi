@@ -1,8 +1,9 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { PrincipalAgentReference } from '../../../shared/ui/settings/PrincipalAgentReference';
 import { principalAssistant } from '../../../shared/ai/assistantProfiles';
 import { GnosiToggle } from '../../../shared/ui/settings/SettingsPrimitives';
 import { useState } from 'react';
-import { AlertTriangle, Check, Clock3, Loader2, Play, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, Check, Clock3, Play, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { logError } from '../../../shared/notifications/notifyError';
@@ -325,7 +326,7 @@ export const AutomationsSettingsPanel = ({
                                 void save();
                             }}
                         >
-                            {saving ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} {t('common.save')}
+                            {saving ? <BusySpinner size={16} /> : <Check size={16} />} {t('common.save')}
                         </button>
                     </div>
                 </div>
@@ -364,7 +365,7 @@ export const AutomationsSettingsPanel = ({
                                 }}
                                 disabled={!canEdit || runningId === automation.id}
                             >
-                                {runningId === automation.id ? <Loader2 size={15} className="animate-spin" /> : <Play size={15} />} {t('settings.ai.operations.run_now')}
+                                {runningId === automation.id ? <BusySpinner size={15} /> : <Play size={15} />} {t('settings.ai.operations.run_now')}
                             </button>
                             <button
                                 type="button"

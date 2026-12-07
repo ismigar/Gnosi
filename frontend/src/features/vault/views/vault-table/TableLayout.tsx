@@ -5,6 +5,7 @@ import { DndContext, closestCenter } from '@dnd-kit/core';
 import { SortableContext, horizontalListSortingStrategy } from '@dnd-kit/sortable';
 import { NotebookTabs } from 'lucide-react';
 import { VaultBulkActionsBar } from '../../../../shared/record-views/VaultBulkActionsBar';
+import { SelectionActionButton } from '../../../../shared/ui/actions/SelectionActionsBar';
 import { FileDeleteDialog } from './FileDeleteDialog';
 import { InfiniteLoadSentinel } from './InfiniteLoadSentinel';
 import { TableActionDialogs } from './TableActionDialogs';
@@ -58,15 +59,14 @@ export function TableLayout({ model }: { model: TableController; }) {
             templates={templates}
             onApplyTemplate={onApplyTemplate ? handleApplyTemplate : null}
             extraActions={onCreateNotebook ? (
-              <button
+              <SelectionActionButton
                 type="button"
                 onClick={() => { onCreateNotebook(new Set(selectedIds)); }}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)] transition-colors"
                 title={t('notebooks.create_from_selection', 'Create notebook from selection')}
               >
                 <NotebookTabs size={13} />
                 {t('notebooks.create_action', 'Create notebook')}
-              </button>
+              </SelectionActionButton>
             ) : null}
           />
         )}

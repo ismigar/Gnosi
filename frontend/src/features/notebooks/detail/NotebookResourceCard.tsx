@@ -1,3 +1,4 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { useTranslation } from 'react-i18next';
 import type { NotebookController } from './useNotebookController';
 import { BookOpen, Globe2, RefreshCw, X } from 'lucide-react';
@@ -61,7 +62,7 @@ export default function NotebookResourceCard({ resource, currentGroupId, control
                                     onClick={() => { void retryResource(resource.resource_id); }}
                                     aria-label={t('notebooks.retry_resource', 'Retry Resource')}
                                 >
-                                    <RefreshCw size={13} className={retryingId === resource.resource_id ? 'animate-spin' : ''} />
+                                    {retryingId === resource.resource_id ? <BusySpinner size={13} /> : <RefreshCw size={13} aria-hidden="true" />}
                                 </button>
                             )}
                             <button

@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { ModalPortal } from '../../shared/ui/ModalPortal';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -69,7 +70,7 @@ export default function FormsManager({ tableId, tableName, onClose }: Props) {
           </div>}
         </div>;
       })}</div>
-      {loading ? <p role="status">{t('common.loading', 'Loading...')}</p> : candidates.length > 0 && <FormEditor key={tableId} tableId={tableId} tableName={tableName} candidates={candidates} onPublished={form => {
+      {loading ? <p role="status"><LoadingIndicator announce={false}>{t('common.loading', 'Loading...')}</LoadingIndicator></p> : candidates.length > 0 && <FormEditor key={tableId} tableId={tableId} tableName={tableName} candidates={candidates} onPublished={form => {
         setForms(previous => [form, ...previous]); setNotice(t('forms.published', 'The form is ready. Copy its link to collect responses.'));
       }} />}
     </div>

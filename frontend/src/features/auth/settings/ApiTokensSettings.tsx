@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation, Trans } from 'react-i18next';
 import { KeyRound, Plus, Trash2, Copy, Check } from 'lucide-react';
@@ -115,7 +116,7 @@ export default function ApiTokensSettings() {
 
             {/* List */}
             {loading ? (
-                <div className="py-6 text-center text-sm text-[var(--text-tertiary)]">{t('common.loading', "Loading...")}</div>
+                <div className="py-6 text-center text-sm text-[var(--text-tertiary)]"><LoadingIndicator>{t('common.loading', "Loading...")}</LoadingIndicator></div>
             ) : tokens.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-[var(--border-primary)] py-8 text-center text-sm text-[var(--text-tertiary)]">{t('api_tokens.empty_state', "No active tokens.")}</div>
             ) : (
