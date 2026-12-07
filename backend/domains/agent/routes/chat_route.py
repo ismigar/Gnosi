@@ -386,8 +386,18 @@ async def chat_endpoint(
             turn_context_refs = merge_context_refs(project_refs, turn_context_refs)
         if notebook_turn:
             turn_context_refs = notebook_turn["contexts"]
+        authorized_tool_names = _explicit_brain_write_tool_names(
+            chat_req.message,
+            chat_req.mentions,
+        )
+        notebook_overview = []
+        if notebook_turn and not command_selected and not authorized_tool_names:
+            from backend.domains.agent.notebook_quick import collect_overview
+            notebook_overview = await preparation_worker(
+                "vault_context", collect_overview, chat_req.message, turn_context_refs,
+            )
         workflow_options: dict[str, Any] = {
-            **({"direct_agent": True} if command_selected else {}),
+            **({"direct_agent": True} if command_selected or notebook_overview else {}),
             **({"memory_project_id": learning_project_id} if learning_project_id else {}),
         }
         _require_active_turn(cancel_token)
@@ -412,10 +422,6 @@ async def chat_endpoint(
         workflow_ready_at = time.monotonic()
         setup_breakdown_ms = preparation.finish(workflow_ready_at)
 
-        authorized_tool_names = _explicit_brain_write_tool_names(
-            chat_req.message,
-            chat_req.mentions,
-        )
         authorized_tool_names.update(
             (llm_selection or {}).get("turn_grant_tool_names") or [],
         )
@@ -477,6 +483,8 @@ async def chat_endpoint(
         )
         # Each turn replaces this value, including a contextual follow-up on the same checkpoint.
         inputs["supplied_operation"] = supplied
+        inputs["notebook_overview"] = bool(notebook_overview)
+        inputs["messages"].extend(notebook_overview)
         from backend.services.agent_team_contracts import is_greeting
         if plain_input and is_greeting(original_message):
             inputs["messages"][0].additional_kwargs["gnosi_plain_greeting"] = True

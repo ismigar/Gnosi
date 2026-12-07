@@ -175,6 +175,8 @@ class AgentWorkflowNodes:
             return {"next": "FINISH"}
         messages = state["messages"]
         latest_user = self._latest_user(messages)
+        if state.get("notebook_overview"):
+            return {"next": "Brain"}
         if request_disallows_tools(latest_user):
             return {"next": "General"}
         if frozen_resources.get():
@@ -722,9 +724,13 @@ class AgentWorkflowNodes:
         deterministic = self._deterministic_brain_result(turn, progress)
         if deterministic is not None:
             return deterministic
-        controlled = self._apply_brain_control(turn, progress)
-        if controlled is not None:
-            return controlled
+        if state.get("notebook_overview") and turn.context_route.has_notebook and not turn.authorized_names:
+            from backend.domains.agent.notebook_quick import SYNTHESIS_INSTRUCTION
+            self._force_synthesis(turn, SYNTHESIS_INSTRUCTION)
+        else:
+            controlled = self._apply_brain_control(turn, progress)
+            if controlled is not None:
+                return controlled
         try:
             response = _invoke_agent_model(
                 turn.selected_llm,
