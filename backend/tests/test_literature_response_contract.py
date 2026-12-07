@@ -7,12 +7,12 @@ from pathlib import Path
 from typing import get_type_hints
 
 import pytest
-from fastapi import Response
+from fastapi import FastAPI, Response
 from fastapi.openapi.utils import get_openapi
 from fastapi.routing import APIRoute
 from pydantic import BaseModel
 
-from backend.api import literature_routes
+from backend.api import literature_pdf_routes, literature_routes
 from backend.domains.literature import schemas
 from backend.domains.vault.citations.references_api import ReferenceTableResponse
 from backend.services import (
@@ -112,9 +112,11 @@ NON_JSON_ROUTES = {
 
 
 def _routes() -> dict[tuple[str, str], APIRoute]:
+    root = literature_routes.router
     return {
-        (route.path, method): route
-        for route in literature_routes.router.routes
+        (prefix + route.path, method): route
+        for prefix, router in (("", root), (root.prefix, literature_pdf_routes.router))
+        for route in router.routes
         if isinstance(route, APIRoute)
         for method in route.methods or set()
     }
@@ -139,10 +141,17 @@ def test_literature_export_remains_an_explicit_binary_boundary() -> None:
 
 
 def test_literature_pdf_remains_an_explicit_binary_boundary() -> None:
-    route = _routes()[("/api/vault/literature/searches/{search_id}/results/{result_id}/pdf", "GET")]
+    path = "/api/vault/literature/searches/{search_id}/results/{result_id}/pdf"
+    route = _routes()[(path, "GET")]
     assert route.response_model is None
     assert route.response_class is Response
-    assert "application/pdf" in route.responses[200]["content"]
+
+    # FastAPI preserves the included router as a separate node. Verify the
+    # published API too, so checking the leaf cannot hide an unmounted route.
+    app = FastAPI()
+    app.include_router(literature_routes.router)
+    response = app.openapi()["paths"][path]["get"]["responses"]["200"]
+    assert response["content"] == {"application/pdf": {"schema": {"type": "string", "format": "binary"}}}
 
 
 def test_literature_sse_remains_an_explicit_streaming_boundary() -> None:
