@@ -190,7 +190,7 @@ export function createTestMount() {
     let container: HTMLDivElement | null = null;
     let root: Root | null = null;
     return {
-        requiredContainer(this: void): HTMLDivElement {
+        requiredContainer: (): HTMLDivElement => {
             if (!container) throw new Error('Literature page container is missing.');
             return container;
         },
