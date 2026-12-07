@@ -11,8 +11,8 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | Runner | Files | Test signals |
 | --- | ---: | ---: |
 | Playwright | 41 | 132 |
-| Vitest | 803 | 3733 |
-| pytest | 891 | 6947 |
+| Vitest | 803 | 3736 |
+| pytest | 891 | 6949 |
 
 ## Files
 
@@ -210,7 +210,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | Vitest | [`frontend/src/features/literature/settings/ResourcesPluginConfig.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/settings/ResourcesPluginConfig.test.tsx) | 6 | call-pattern estimate |
 | Vitest | [`frontend/src/features/literature/workspace/literatureModel.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/literatureModel.test.ts) | 3 | call-pattern estimate |
 | Vitest | [`frontend/src/features/literature/workspace/literaturePdf.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/literaturePdf.test.ts) | 6 | call-pattern estimate |
-| Vitest | [`frontend/src/features/literature/workspace/notebookSearchHandoff.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/notebookSearchHandoff.test.ts) | 5 | call-pattern estimate |
+| Vitest | [`frontend/src/features/literature/workspace/notebookSearchHandoff.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/notebookSearchHandoff.test.ts) | 6 | call-pattern estimate |
 | Vitest | [`frontend/src/features/literature/workspace/searchHistoryArchive.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/searchHistoryArchive.test.ts) | 2 | call-pattern estimate |
 | Vitest | [`frontend/src/features/mail/MailPage.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/MailPage.test.tsx) | 6 | call-pattern estimate |
 | Vitest | [`frontend/src/features/mail/components/MailAddressInput.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/components/MailAddressInput.test.tsx) | 2 | call-pattern estimate |
@@ -259,7 +259,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | Vitest | [`frontend/src/features/meetings/public-entry.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/meetings/public-entry.test.ts) | 1 | call-pattern estimate |
 | Vitest | [`frontend/src/features/meetings/useMeetingRecorder.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/meetings/useMeetingRecorder.test.tsx) | 7 | call-pattern estimate |
 | Vitest | [`frontend/src/features/notebooks/NotebooksPage.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/NotebooksPage.test.tsx) | 5 | call-pattern estimate |
-| Vitest | [`frontend/src/features/notebooks/create/NotebookCreateDialog.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/create/NotebookCreateDialog.test.tsx) | 6 | call-pattern estimate |
+| Vitest | [`frontend/src/features/notebooks/create/NotebookCreateDialog.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/create/NotebookCreateDialog.test.tsx) | 8 | call-pattern estimate |
 | Vitest | [`frontend/src/features/notebooks/create/notebookResourceCatalog.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/create/notebookResourceCatalog.test.ts) | 2 | call-pattern estimate |
 | Vitest | [`frontend/src/features/notebooks/detail/NotebookDetail.behavior.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/detail/NotebookDetail.behavior.test.tsx) | 14 | call-pattern estimate |
 | Vitest | [`frontend/src/features/notebooks/detail/NotebookLibrary.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/detail/NotebookLibrary.test.tsx) | 1 | call-pattern estimate |
@@ -1268,7 +1268,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | pytest | [`backend/tests/test_note_composer.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_note_composer.py) | 27 | Python AST |
 | pytest | [`backend/tests/test_notebook_agent_context.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_notebook_agent_context.py) | 5 | Python AST |
 | pytest | [`backend/tests/test_notebook_api_contract.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_notebook_api_contract.py) | 5 | Python AST |
-| pytest | [`backend/tests/test_notebook_quick_overview.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_notebook_quick_overview.py) | 5 | Python AST |
+| pytest | [`backend/tests/test_notebook_quick_overview.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_notebook_quick_overview.py) | 7 | Python AST |
 | pytest | [`backend/tests/test_notebook_recommendation_limits.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_notebook_recommendation_limits.py) | 1 | Python AST |
 | pytest | [`backend/tests/test_notebook_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_notebook_service.py) | 25 | Python AST |
 | pytest | [`backend/tests/test_notion_attachments.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_notion_attachments.py) | 11 | Python AST |

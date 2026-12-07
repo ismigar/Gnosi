@@ -39,6 +39,7 @@ interface ResourceData {
 
 export interface NotebookCreateDialogProps {
     readonly initialResourceIds?: readonly string[];
+    readonly prepareSources?: () => Promise<void>;
     readonly isOpen: boolean;
     readonly onClose?: () => void;
     readonly onCreated?: (notebook: NotebookDetail) => void;
@@ -97,6 +98,7 @@ function errorMessage(error: unknown): string {
 function OpenNotebookCreateDialog({
     defaultTitle,
     initialResourceIds = EMPTY_RESOURCE_IDS,
+    prepareSources,
     onClose,
     onCreated,
 }: OpenDialogProps) {
@@ -117,6 +119,23 @@ function OpenNotebookCreateDialog({
     const [loadingResources, setLoadingResources] = useState(false);
     const [creating, setCreating] = useState(false);
     const dialogRef = useRef<HTMLFormElement>(null);
+    const [prepared, setPrepared] = useState<{
+        operation: NonNullable<NotebookCreateDialogProps['prepareSources']>;
+        state: 'ready' | 'failed';
+    }>();
+    const preparation = prepareSources
+        ? prepared?.operation === prepareSources ? prepared.state : 'pending'
+        : 'ready';
+
+    useEffect(() => {
+        if (!prepareSources) return;
+        let active = true;
+        void prepareSources().then(
+            () => { if (active) setPrepared({ operation: prepareSources, state: 'ready' }); },
+            () => { if (active) setPrepared({ operation: prepareSources, state: 'failed' }); },
+        );
+        return () => { active = false; };
+    }, [prepareSources]);
 
     useModalKeyboard({
         isOpen: true,
@@ -164,7 +183,7 @@ function OpenNotebookCreateDialog({
             window.clearTimeout(timer);
             controller.abort();
         };
-    }, [filters, query, resourceData.page, t]);
+    }, [filters, query, resourceData.page, preparation, t]);
 
     const resourcePageCount = Math.max(
         1,
@@ -191,9 +210,10 @@ function OpenNotebookCreateDialog({
         event: SyntheticEvent<HTMLFormElement, SubmitEvent>,
     ): Promise<void> => {
         event.preventDefault();
-        if (selectedIds.size === 0 || creating) return;
+        if (selectedIds.size === 0 || creating || preparation !== 'ready') return;
         setCreating(true);
         try {
+            await prepareSources?.();
             const notebook = await createNotebook({
                 title: title.trim() || defaultTitle,
                 visibility,
@@ -224,6 +244,7 @@ function OpenNotebookCreateDialog({
             filters={filters}
             hiddenWithoutSources={resourceData.hidden_without_sources}
             loadingResources={loadingResources}
+            preparation={preparation}
             onClose={onClose}
             onConversationModeChange={(value) => {
                 setConversationMode(value);
@@ -262,6 +283,7 @@ function OpenNotebookCreateDialog({
 
 export default function NotebookCreateDialog({
     initialResourceIds = EMPTY_RESOURCE_IDS,
+    prepareSources,
     isOpen,
     onClose,
     onCreated,
@@ -279,6 +301,7 @@ export default function NotebookCreateDialog({
             key={`${initialKey}:${defaultTitle}`}
             defaultTitle={defaultTitle}
             initialResourceIds={initialResourceIds}
+            prepareSources={prepareSources}
             onClose={onClose}
             onCreated={onCreated}
         />

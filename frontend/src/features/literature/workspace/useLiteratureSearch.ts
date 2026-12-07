@@ -310,9 +310,16 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
     try {
       if (sendToNotebook) {
         setError('');
-        const { resourceIds, ranImport, failedPdfs } = await notebookResourceIds(works, searchResult?.id);
-        if (failedPdfs) toast.error(t('literature.result.notebook_pdf_partial', { count: failedPdfs }));
-        if (resourceIds.length) emitAppEvent('gnosi:create-notebook', { resourceIds });
+        const { resourceIds, ranImport, preparePdfs } = await notebookResourceIds(works, searchResult?.id);
+        let reportedFailure = false;
+        const prepareSources = preparePdfs ? async () => {
+          const failedPdfs = await preparePdfs();
+          if (!reportedFailure && failedPdfs) {
+            reportedFailure = true;
+            toast.error(t('literature.result.notebook_pdf_partial', { count: failedPdfs }));
+          }
+        } : undefined;
+        if (resourceIds.length) emitAppEvent('gnosi:create-notebook', { resourceIds, prepareSources });
         else setError(t('literature.import.error'));
         if (ranImport && searchResult?.id) void refreshSearch(searchResult.id);
         return;

@@ -145,3 +145,56 @@ def test_fast_graph_calls_model_once_and_validates_real_chunk_citations(pinned_s
     assert meta["gnosi_citations"]["status"] == "complete"
     assert all(src["href"].startswith("gnosi-cite:") for src in meta["gnosi_citations"]["sources"])
     assert len(meta["gnosi_citations"]["sources"]) == 2
+
+
+
+def test_whole_overview_reports_unavailable_sources_even_if_model_ignores_gap(monkeypatch):
+    from backend.domains.agent.turn_evidence import verify_response
+    from backend.domains.agent.turn_planning import build_turn_plan
+
+    whole = [{**REFS[0], "scope": {"revision": 7, "selection": "all"}}]
+
+    def inspect(nb, *, revision, source_ids):
+        assert (nb, revision, source_ids) == ("nb", 7, None)
+        return {"sources": [
+            {"source_id": "unavailable", "kind": "error", "status": "error"},
+            {"source_id": "one", "kind": "pdf", "status": "available"},
+            {"source_id": "two", "kind": "pdf", "status": "available"},
+        ]}
+
+    def search(_nb, _query, **options):
+        (source,) = options["source_ids"]
+        assert source in {"one", "two"}
+        return {"results": [_passage(source)]}
+
+    monkeypatch.setattr(notebook_service, "inspect_notebook", inspect)
+    monkeypatch.setattr(notebook_service, "search_notebook", search)
+    call, tool = notebook_quick.collect_overview(QUESTION, whole)
+    assert _tool_payload(tool)["overview_unavailable_source_count"] == 1
+    plan = build_turn_plan(
+        QUESTION, mode="analysis", context_refs=whole,
+        required_tool_name="search_notebook_context",
+        tool_metadata=[{"name": "search_notebook_context", "effects": ["read"]}],
+    )
+    plan["language"] = "ca"
+    verified = verify_response(
+        AIMessage(content="Primer argument. [[cite:chunk-one]]\nSegon argument. [[cite:chunk-two]]"),
+        messages=[HumanMessage(content=QUESTION), call, tool],
+        plan=plan,
+    )
+    assert "**Abast parcial:**" in verified.content
+    assert "(1 no disponibles)" in verified.content
+    assert verified.additional_kwargs["gnosi_verification"]["status"] == "limited"
+    assert "notebook_sources_unavailable" in verified.additional_kwargs["gnosi_verification"]["limitations"]
+    cites = verified.additional_kwargs["gnosi_citations"]
+    assert cites["status"] == "complete"
+    assert len(cites["sources"]) == 2
+
+
+def test_explicit_overview_does_not_count_errors_outside_its_scope(pinned_sources, monkeypatch):
+    monkeypatch.setattr(
+        notebook_service, "search_notebook",
+        lambda _nb, _query, **options: {"results": [_passage(options["source_ids"][0])]},
+    )
+    _, tool = notebook_quick.collect_overview(QUESTION, REFS)
+    assert "overview_unavailable_source_count" not in _tool_payload(tool)

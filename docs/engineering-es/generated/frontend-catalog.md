@@ -51,16 +51,16 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 
 | Grupo | Archivos | Líneas | Referencias literales a la API |
 | --- | ---: | ---: | ---: |
-| `app` | 22 | 2461 | 0 |
-| `features` | 1361 | 143398 | 56 |
+| `app` | 22 | 2463 | 0 |
+| `features` | 1361 | 143471 | 56 |
 | `generated` | 3 | 60441 | 625 |
-| `shared` | 369 | 38879 | 534 |
+| `shared` | 369 | 38882 | 534 |
 
 ## app
 
 | Fuente | Líneas | Indicios de exportación | Rutas literales de la API |
 | --- | ---: | --- | --- |
-| [`frontend/src/app/App.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/App.tsx) | 276 | `App`, `function` | — |
+| [`frontend/src/app/App.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/App.tsx) | 278 | `App`, `function` | — |
 | [`frontend/src/app/AppProviders.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/AppProviders.tsx) | 22 | `AppProviders` | — |
 | [`frontend/src/app/HomePage.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/HomePage.tsx) | 44 | `HomePage` | — |
 | [`frontend/src/app/bootstrap.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/app/bootstrap.tsx) | 35 | `bootstrap` | — |
@@ -410,11 +410,11 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/literature/workspace/literatureModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/literatureModel.ts) | 107 | `EMPTY_FILTERS`, `LANGUAGE_OPTIONS`, `SEARCH_EVENTS`, `SEARCH_PAGE_SIZE`, `TERMINAL_SEARCH_STATES`, `aiText`, `authorLine`, `filtersFromSearch`, `rankWorks`, `searchWorks` | — |
 | [`frontend/src/features/literature/workspace/literaturePdf.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/literaturePdf.ts) | 168 | `LiteraturePdfError`, `assertLiteraturePdfScope`, `attachLiteraturePdf`, `literaturePdfFilename`, `reportedPdfUrl` | — |
 | [`frontend/src/features/literature/workspace/literatureTypes.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/literatureTypes.ts) | 256 | `agentsFromConfiguration`, `asAiResult`, `asReview`, `asReviewDetail`, `asSearch`, `asWork`, `isRecord` | — |
-| [`frontend/src/features/literature/workspace/notebookSearchHandoff.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/notebookSearchHandoff.ts) | 51 | `notebookResourceIds` | — |
+| [`frontend/src/features/literature/workspace/notebookSearchHandoff.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/notebookSearchHandoff.ts) | 86 | `notebookResourceIds` | — |
 | [`frontend/src/features/literature/workspace/savedLiteraturePdf.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/savedLiteraturePdf.ts) | 15 | `attachSavedLiteraturePdf` | — |
 | [`frontend/src/features/literature/workspace/searchHistoryArchive.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/searchHistoryArchive.ts) | 60 | `searchHistoryStorageKey`, `splitSearchHistory`, `updateSearchHistoryArchive` | — |
 | [`frontend/src/features/literature/workspace/useLiteratureReview.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/useLiteratureReview.ts) | 498 | `useLiteratureReview` | — |
-| [`frontend/src/features/literature/workspace/useLiteratureSearch.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/useLiteratureSearch.ts) | 488 | `useLiteratureSearch` | — |
+| [`frontend/src/features/literature/workspace/useLiteratureSearch.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/useLiteratureSearch.ts) | 495 | `useLiteratureSearch` | — |
 | [`frontend/src/features/literature/workspace/useLiveSearchProgress.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/useLiveSearchProgress.ts) | 174 | `useLiveSearchProgress` | — |
 | [`frontend/src/features/literature/workspace/useSearchHistory.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/useSearchHistory.ts) | 27 | `useSearchHistory` | — |
 | [`frontend/src/features/mail/MailPage.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/MailPage.tsx) | 22 | `MailPage`, `function` | — |
@@ -522,8 +522,8 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/meetings/index.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/meetings/index.ts) | 4 | `MeetingRecorder`, `MeetingReminderWatcher` | — |
 | [`frontend/src/features/meetings/useMeetingRecorder.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/meetings/useMeetingRecorder.ts) | 406 | `useMeetingRecorder` | — |
 | [`frontend/src/features/notebooks/NotebooksPage.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/NotebooksPage.tsx) | 29 | `NotebooksPage`, `function` | — |
-| [`frontend/src/features/notebooks/create/NotebookCreateDialog.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/create/NotebookCreateDialog.tsx) | 286 | `NotebookCreateDialog`, `function` | — |
-| [`frontend/src/features/notebooks/create/NotebookCreateDialogView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/create/NotebookCreateDialogView.tsx) | 315 | `NotebookCreateDialogView`, `function` | — |
+| [`frontend/src/features/notebooks/create/NotebookCreateDialog.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/create/NotebookCreateDialog.tsx) | 309 | `NotebookCreateDialog`, `function` | — |
+| [`frontend/src/features/notebooks/create/NotebookCreateDialogView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/create/NotebookCreateDialogView.tsx) | 323 | `NotebookCreateDialogView`, `function` | — |
 | [`frontend/src/features/notebooks/create/NotebookResourceFilters.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/create/NotebookResourceFilters.tsx) | 101 | `NotebookResourceFilters`, `function` | — |
 | [`frontend/src/features/notebooks/create/notebookResourceCatalog.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/create/notebookResourceCatalog.ts) | 75 | `EMPTY_RESOURCE_FACETS`, `EMPTY_RESOURCE_FILTERS`, `normalizeResourceFacets`, `notebookResourceCatalogUrl` | — |
 | [`frontend/src/features/notebooks/detail/AddResourcesDialog.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/detail/AddResourcesDialog.tsx) | 140 | `AddResourcesDialog`, `function` | — |
@@ -1711,7 +1711,7 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/shared/page-search/global-search-modal/GlobalSearchResults.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/page-search/global-search-modal/GlobalSearchResults.tsx) | 105 | `GlobalSearchResults` | — |
 | [`frontend/src/shared/page-search/globalSearchUtils.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/page-search/globalSearchUtils.ts) | 320 | `buildTagFieldsByTable`, `findSearchTagsField`, `getSearchNoteTags`, `isGlobalSearchShortcut`, `matchesGlobalSearchNote`, `mergeGlobalSearchNotes`, `parseGlobalSearchQuery`, `searchGlobalNotes`, `splitSearchTags` | — |
 | [`frontend/src/shared/page-search/useVaultContentSearch.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/page-search/useVaultContentSearch.ts) | 99 | `useVaultContentSearch` | — |
-| [`frontend/src/shared/platform/app-events.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/platform/app-events.ts) | 191 | `emitAppEvent`, `emitCancelableAppEvent`, `isAppEvent`, `subscribeAppEvent`, `subscribeAppSignal` | — |
+| [`frontend/src/shared/platform/app-events.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/platform/app-events.ts) | 194 | `emitAppEvent`, `emitCancelableAppEvent`, `isAppEvent`, `subscribeAppEvent`, `subscribeAppSignal` | — |
 | [`frontend/src/shared/platform/browser-events.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/platform/browser-events.ts) | 147 | `browserDocumentBody`, `browserHasTouchPoints`, `browserViewportSize`, `currentBrowserOrigin`, `dispatchWindowEvent`, `eventTargetClosest`, `eventTargetIsWithin`, `observeElementResize`, `openBrowserWindow`, `postWindowMessage`, `reloadBrowserPage`, `subscribeDocumentEvent`, `subscribeElementEvent`, `subscribeKeyboardScrollFallback`, `subscribeWindowEvent` | — |
 | [`frontend/src/shared/platform/browser-storage.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/platform/browser-storage.ts) | 154 | `defineStorageKey`, `jsonStorageCodec`, `listStorageKeyNames`, `readStorage`, `readStorageResult`, `removeStorage`, `storageEventIsFrom`, `stringStorageCodec`, `writeStorage` | — |
 | [`frontend/src/shared/platform/clipboard.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/platform/clipboard.ts) | 9 | `writeClipboardText` | — |

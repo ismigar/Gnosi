@@ -36,6 +36,7 @@ import { usePlugins } from '../shared/plugins/usePlugins';
 import { PluginLoadingState } from '../shared/plugins/PluginLoadingState';
 import {
   subscribeAppEvent,
+  type AppEventMap,
   type ModuleContextRef,
 } from '../shared/platform/app-events';
 import { subscribeWindowEvent } from '../shared/platform/browser-events';
@@ -96,7 +97,7 @@ function ApplicationShell() {
   const { user, gnosiMode, requireAuth, loading, sessionRecovery } = useAuth();
   const pluginState = usePlugins();
   const [moduleContextOverride, setModuleContextOverride] = useState<ModuleContextOverride | null>(null);
-  const [bulkNotebookResources, setBulkNotebookResources] = useState<readonly string[] | null>(null);
+  const [bulkNotebookResources, setBulkNotebookResources] = useState<AppEventMap['gnosi:create-notebook'] | null>(null);
   const [vaultRevision, setVaultRevision] = useState(0);
   const mainContentRef = useRef<HTMLElement | null>(null);
   useAppKeyboardScroll(mainContentRef, location.key);
@@ -179,8 +180,8 @@ function ApplicationShell() {
   }, [location.key]);
 
   useEffect(() => {
-    return subscribeAppEvent('gnosi:create-notebook', ({ resourceIds }) => {
-      if (resourceIds.length) setBulkNotebookResources(resourceIds);
+    return subscribeAppEvent('gnosi:create-notebook', (selection) => {
+      if (selection.resourceIds.length) setBulkNotebookResources(selection);
     });
   }, []);
 
@@ -250,7 +251,8 @@ function ApplicationShell() {
             <NotebookCreateDialog
               key={`notebook-dialog-${String(vaultRevision)}`}
               isOpen
-              initialResourceIds={bulkNotebookResources}
+              initialResourceIds={bulkNotebookResources.resourceIds}
+              prepareSources={bulkNotebookResources.prepareSources}
               onClose={() => { setBulkNotebookResources(null); }}
               onCreated={(notebook) => { void navigate(vaultPath('notebooks', notebook.id)); }}
             />

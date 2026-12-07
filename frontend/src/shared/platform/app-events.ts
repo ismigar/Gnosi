@@ -86,7 +86,10 @@ export interface AppEventMap {
   readonly 'gnosi:appearance-changed': null;
   readonly 'gnosi-mail-dark-body-changed': null;
   readonly 'gnosi:config-changed': null;
-  readonly 'gnosi:create-notebook': { readonly resourceIds: readonly string[] };
+  readonly 'gnosi:create-notebook': {
+    readonly resourceIds: readonly string[];
+    readonly prepareSources?: () => Promise<void>;
+  };
   readonly 'gnosi:ai-correct-page': null;
   readonly 'gnosi:floating-dock-change': { readonly isOpen: boolean };
   readonly 'gnosi:floating-panel-open': { readonly panelId: string };
