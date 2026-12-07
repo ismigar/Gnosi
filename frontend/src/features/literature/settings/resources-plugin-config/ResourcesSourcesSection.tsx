@@ -107,7 +107,7 @@ export function ResourcesSourcesSection({ controller }: ResourcesSourcesSectionP
                                         {progressPercent !== null && ` (${progressPercent.toString()}%)`}
                                     </small>
                                 )}
-                                {isSyncing && progressPercent !== null && (
+                                {isSyncing && source.sync && progressPercent !== null && (
                                     <ProgressBar value={progressPercent} label={t('literature.settings.sync_progress', {
                                         state: t(`literature.settings.sync_state_${state}`, state), received: source.sync.received_count ?? 0,
                                         indexed: indexedCount, deleted: source.sync.deleted_count ?? 0,
