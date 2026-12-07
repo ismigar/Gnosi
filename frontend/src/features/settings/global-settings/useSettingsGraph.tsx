@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { Calendar } from 'lucide-react';
 import { FileText } from 'lucide-react';
 import { Image } from 'lucide-react';
@@ -139,7 +140,7 @@ export function useSettingsGraph(state: Input) {
       const opts = getFieldOptions(tableId, fieldName);
       if (opts.length === 0) {
         if (graphNodesLoading) {
-          return <span style={{ ...baseStyle, color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center' }}>{t('common.loading', 'Carregant…')}</span>;
+          return <span style={{ ...baseStyle, color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center' }}><LoadingIndicator>{t('common.loading', 'Carregant…')}</LoadingIndicator></span>;
         }
         // Without known values: free text so the user can set one.
         return <input type="text" className="gnosi-input" style={baseStyle} placeholder={placeholder} value={defaultVal} onChange={e => { setVal(e.target.value); }} />;

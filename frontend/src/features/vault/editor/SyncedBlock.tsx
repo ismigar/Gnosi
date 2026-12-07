@@ -1,4 +1,4 @@
-import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
+import { BusySpinner, LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshCw, Pencil, Check } from 'lucide-react';
@@ -162,7 +162,7 @@ export default function SyncedBlock({ block }: SyncedBlockProps) {
                 )}
             </div>
             {loading ? (
-                <div className="py-2 text-sm text-[var(--text-tertiary)]">{t('common.loading', "Loading...")}</div>
+                <div className="py-2 text-sm text-[var(--text-tertiary)]"><LoadingIndicator>{t('common.loading', "Loading...")}</LoadingIndicator></div>
             ) : editing ? (
                 <textarea
                     value={draft}

@@ -197,7 +197,6 @@ export function useGraphPageController() {
   const availableTables = tablesQuery.data ?? EMPTY_TABLES;
   const idTitleMap = globalIndexQuery.data ?? EMPTY_GLOBAL_INDEX;
   const loading = graphQuery.isPending || refreshing;
-  const loadingProgress = graphQuery.isPending ? 15 : 100;
 
   const fetchGraphData = useCallback(async (isBackground = false): Promise<void> => {
     if (!isBackground) setRefreshing(true);
@@ -471,7 +470,7 @@ export function useGraphPageController() {
       gravity, gravityUI, handleSearchSubmit, hasClusterData,
       hasSemanticData: hasSemanticSuggestions(graphData?.edges), hideIsolated,
       isDarkMode, isPathfindingMode, labelThreshold, linLogMode, loading,
-      loadingProgress, mediaTagsList, nodeSize, onlyIsolated,
+      mediaTagsList, nodeSize, onlyIsolated,
       outboundAttractionDistribution, pathResult, pathSource, pathTarget,
       rendererInstance, repulsion, repulsionUI, searchTerm, selectedNode,
       setActiveMediaTags, setActiveTableFilters, setColorMode, setDepth,

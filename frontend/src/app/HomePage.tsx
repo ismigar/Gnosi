@@ -1,4 +1,4 @@
-import { LoadingIndicator } from '../shared/ui/loading/ActivityIndicator';
+import { PageLoadingState } from '../shared/ui/loading/ActivityIndicator';
 import { lazy, Suspense } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -28,7 +28,7 @@ function HomePage() {
             return knowledgeDocumentPath(id, record);
         },
     });
-    const loading = <p className="home-page__notice" role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></p>;
+    const loading = <PageLoadingState>{t('common.loading')}</PageLoadingState>;
     if (!scope.vaultId) return <p className="home-page__notice">{t('home_canvas.choose_vault')}</p>;
     if (query.isPending || (followPage && page.isFetching)) return loading;
     if (followPage && !page.isError && page.data) return <Navigate to={page.data} replace />;

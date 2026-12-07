@@ -1,6 +1,5 @@
 import { MemoryRouter } from 'react-router-dom';
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -15,11 +14,15 @@ import { fetchLiteratureConfiguration } from '../../shared/api/literature-resour
 import { TestApiProvider } from '../../../tests/TestApiProvider';
 
 import LiteraturePage from './LiteraturePage';
+import { subscribeAppEvent, type AppEventMap } from '../../shared/platform/app-events';
 import { getActiveVaultId } from '../../shared/api/vault-context';
 import { removeStorage } from '../../shared/platform/browser-storage';
 import { searchHistoryStorageKey } from './workspace/searchHistoryArchive';
 import {
     buttonContaining,
+    click,
+    createTestMount,
+    submit,
     configurationFixture,
     FakeEventStream,
     requiredForm,
@@ -93,44 +96,17 @@ const mockedFetchLiteratureReviews = vi.mocked(fetchLiteratureReviews);
 const mockedFetchLiteratureSearch = vi.mocked(fetchLiteratureSearch);
 const mockedFetchLiteratureSearches = vi.mocked(fetchLiteratureSearches);
 
-let container: HTMLDivElement | null = null;
-let root: Root | null = null;
+const testMount = createTestMount();
+const requiredContainer = testMount.requiredContainer;
 
 beforeAll(() => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
 afterEach(async () => {
-    if (root) {
-        await act(async () => {
-            root?.unmount();
-            await Promise.resolve();
-        });
-    }
-    container?.remove();
-    root = null;
-    container = null;
+    await testMount.unmount();
     vi.clearAllMocks();
 });
-
-function requiredContainer(): HTMLDivElement {
-    if (!container) throw new Error('Literature page container is missing.');
-    return container;
-}
-
-async function click(element: HTMLElement): Promise<void> {
-    await act(async () => {
-        element.click();
-        await Promise.resolve();
-    });
-}
-
-async function submit(form: HTMLFormElement): Promise<void> {
-    await act(async () => {
-        form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-        await Promise.resolve();
-    });
-}
 
 async function renderPage(): Promise<void> {
     streamMocks.supportsEventStreams.mockReturnValue(true);
@@ -140,22 +116,11 @@ async function renderPage(): Promise<void> {
     mockedFetchLiteratureSearch.mockResolvedValue(search);
     mockedCreateLiteratureSearch.mockResolvedValue(search);
 
-    const mountedContainer = document.createElement('div');
-    document.body.appendChild(mountedContainer);
-    const mountedRoot = createRoot(mountedContainer);
-    container = mountedContainer;
-    root = mountedRoot;
-    await act(async () => {
-        mountedRoot.render(
-            <TestApiProvider>
-                <MemoryRouter><LiteraturePage /></MemoryRouter>
-            </TestApiProvider>,
-        );
-        await Promise.resolve();
-    });
-    await act(async () => {
-        await Promise.resolve();
-    });
+    await testMount.render(
+        <TestApiProvider>
+            <MemoryRouter><LiteraturePage /></MemoryRouter>
+        </TestApiProvider>,
+    );
 }
 
 describe('LiteraturePage search results, refresh and history behavior', () => {
@@ -175,6 +140,40 @@ describe('LiteraturePage search results, refresh and history behavior', () => {
         await click(buttonContaining(page, 'literature.result.add'));
         expect(downloadLiteratureResultPdf).toHaveBeenCalledWith(search.id, work.id);
         expect(attachLiteraturePdf).toHaveBeenCalledWith(work, expect.any(Function));
+    });
+
+    it('opens the notebook picker before starting to attach the saved-work PDF', async () => {
+        await renderPage();
+        const linkedWork = { ...work, in_resources: true, resource_id: 'resource-1' };
+        const response = { ...search, results: [linkedWork] };
+        mockedCreateLiteratureSearch.mockResolvedValue(response);
+        mockedFetchLiteratureSearch.mockResolvedValue(response);
+        const page = requiredContainer();
+        const listener = vi.fn<(detail: AppEventMap['gnosi:create-notebook']) => void>();
+        const stop = subscribeAppEvent('gnosi:create-notebook', listener);
+        try {
+            await typeInto(requiredInput(page, 'input[aria-label="literature.search.query"]'), 'notebook evidence');
+            await submit(requiredForm(page));
+            const pdf = new Blob(['%PDF-1.7'], { type: 'application/pdf' });
+            vi.mocked(downloadLiteratureResultPdf).mockResolvedValueOnce(pdf);
+            vi.mocked(attachLiteraturePdf).mockImplementationOnce(async (_source, loadFile) => {
+                expect(listener).toHaveBeenCalledOnce();
+                expect((await loadFile()).name).toBe('Federated evidence synthesis.pdf');
+                return { id: 'resource-1', alreadyAttached: false };
+            });
+            await click(requiredInput(page, '.literature-result input[type="checkbox"]'));
+            await click(buttonContaining(page, 'literature.bulk.send_notebook'));
+            expect(attachLiteraturePdf).not.toHaveBeenCalled();
+            const selection = listener.mock.calls[0]?.[0];
+            expect(selection?.resourceIds).toEqual(['resource-1']);
+            await selection?.prepareSources?.();
+            expect(attachLiteraturePdf).toHaveBeenCalledWith(
+                expect.objectContaining({ id: work.id, resource_id: 'resource-1' }), expect.any(Function),
+            );
+            expect(downloadLiteratureResultPdf).toHaveBeenCalledWith(search.id, work.id);
+        } finally {
+            stop();
+        }
     });
 
     it('uses the bottom selection actions and clears the result checkbox', async () => {

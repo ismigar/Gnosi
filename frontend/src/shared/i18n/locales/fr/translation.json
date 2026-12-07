@@ -6031,7 +6031,7 @@
     },
     "node_panel": {
       "close": "Fermer les détails",
-      "loading": "Chargement... ⏳",
+      "loading": "Chargement…",
       "updated": "Mis à jour : {{date}}",
       "loading_content": "Fin du chargement du contenu...",
       "no_content": "Aucun contenu..."
@@ -6258,11 +6258,6 @@
         "count_many": "{{count}} résultats"
       },
       "notebooks": {
-    "recommendations_title": "Articles associés",
-    "recommendations_scope": "Recherchez les références et les articles citants à partir des identifiants de cinq ressources du carnet au maximum.",
-    "recommendations_find": "Rechercher des articles associés",
-    "recommendations_empty": "Aucun nouvel article trouvé.",
-    "recommendations_error": "La recherche d’articles associés a échoué.",
         "title": "Carnets récents",
         "empty": "Vous n’avez pas encore de carnet dans cet espace de travail.",
         "count_one": "{{count}} source",
@@ -7419,6 +7414,19 @@
     "restart": "Redémarrer et installer"
   },
   "notebooks": {
+    "recommendations_title": "Articles associés",
+    "recommendations_scope": "Recherchez les références et les articles citants à partir des identifiants de cinq ressources du carnet au maximum.",
+    "recommendations_find": "Rechercher des articles associés",
+    "recommendations_empty": "Aucun nouvel article trouvé.",
+    "recommendations_error": "La recherche d’articles associés a échoué.",
+    "recommendations_searching": "Recherche d’articles associés",
+    "recommendations_retry": "Réessayer",
+    "recommendations_rate_limited": "Le service de recommandations a reçu trop de demandes. Réessayez plus tard.",
+    "recommendations_rate_limited_wait_one": "Le service de recommandations a reçu trop de demandes. Attendez {{count}} seconde avant de réessayer.",
+    "recommendations_rate_limited_wait_other": "Le service de recommandations a reçu trop de demandes. Attendez {{count}} secondes avant de réessayer.",
+    "recommendations_unavailable": "Le service de recommandations est momentanément indisponible. Réessayez plus tard.",
+    "recommendations_import_error": "Impossible d’ajouter l’article au carnet.",
+    "recommendations_rate_limited_wait_many": "Le service de recommandations a reçu trop de demandes. Attendez {{count}} secondes avant de réessayer.",
     "title": "Carnets",
     "eyebrow": "Connaissances fondées",
     "subtitle": "Conversez avec les pièces jointes et les URL de vos Ressources.",
@@ -8017,6 +8025,7 @@
       "pdf_error_invalid": "Choisissez un fichier PDF valide.",
       "pdf_error_size": "Le PDF ne doit pas dépasser 50 Mo.",
       "pdf_error_target": "Impossible de joindre un fichier à cette table. Vérifiez que vous êtes dans le coffre de Ressources et que la table possède un champ de fichiers configuré pour le téléversement.",
+      "notebook_pdf_partial": "Certains PDF n’ont pas pu être joints ({{count}}). Les ressources conservent leurs liens d’origine.",
       "pdf_reference_only": "La référence a été enregistrée sans PDF : la source n’a pas fourni de fichier téléchargeable.",
       "pdf_error_unavailable": "Le PDF n’a pas pu être téléchargé depuis la source.",
       "pdf_already_attached": "La ressource possède déjà un PDF joint.",

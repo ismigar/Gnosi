@@ -1,4 +1,4 @@
-import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
+import { BusySpinner, LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { sortPluginsByName } from './pluginSettingsModel';
 import { Download, Puzzle, Send, ShieldCheck, Trash2 } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
@@ -32,7 +32,7 @@ export function ThirdPartyInstalled({ controller, filter }: ThirdPartyInstalledP
             </p>
             {controller.error && <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8, color: '#dc2626', fontSize: 12, marginBottom: 10, padding: '8px 10px' }}>{controller.error}</div>}
             {controller.notice && <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 8, color: '#15803d', fontSize: 12, marginBottom: 10, padding: '8px 10px' }}>{controller.notice}</div>}
-            {controller.loading && <div style={{ color: 'var(--text-tertiary, #94a3b8)', fontSize: 13 }}>{tp('loading')}</div>}
+            {controller.loading && <div style={{ color: 'var(--text-tertiary, #94a3b8)', fontSize: 13 }}><LoadingIndicator>{tp('loading')}</LoadingIndicator></div>}
             {!controller.loading && visible.length === 0 && (
                 <div style={{ border: '1px dashed var(--border-primary, #e2e8f0)', borderRadius: 10, color: 'var(--text-tertiary, #94a3b8)', fontSize: 13, padding: '12px 14px' }}>{tp('installed_filter_empty')}</div>
             )}

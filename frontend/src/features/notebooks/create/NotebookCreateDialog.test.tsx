@@ -255,6 +255,51 @@ describe('NotebookCreateDialog', () => {
         expect(onCreated).toHaveBeenCalledWith(notebook);
     });
 
+    it('opens the picker and blocks even a native form submit while attachments are pending', async () => {
+        const fetchMock = installFetchMock((input, init) => {
+            const request = asRequest(input, init);
+            if (request.method === 'POST') return Promise.resolve(jsonResponse({ id: 'notebook' }, 201));
+            return Promise.resolve(jsonResponse({ items: [], total: 0, page: 1, page_size: 50 }));
+        });
+        let finish: (() => void) | undefined;
+        const preparation = new Promise<void>(resolve => { finish = resolve; });
+        const prepareSources = vi.fn(() => preparation);
+        const dialog = await renderDialog({
+            isOpen: true,
+            initialResourceIds: ['resource-1'],
+            prepareSources,
+        });
+        expect(dialog.querySelector<HTMLInputElement>('input[data-autofocus]')?.disabled).toBe(false);
+        expect(dialog.textContent).toContain('Preparing resources for the notebook');
+        expect(findButton(dialog, 'Create notebook').disabled).toBe(true);
+        await act(async () => {
+            dialog.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+            await Promise.resolve();
+        });
+        expect(fetchMock.mock.calls.some(([input, init]) => asRequest(input, init).method === 'POST')).toBe(false);
+        await act(async () => { finish?.(); await preparation; });
+        expect(findButton(dialog, 'Create notebook').disabled).toBe(false);
+        await act(async () => { findButton(dialog, 'Create notebook').click(); await Promise.resolve(); });
+        await expect(requestBody(findRequest(fetchMock, 'POST'))).resolves.toMatchObject({ resource_ids: ['resource-1'] });
+        expect(prepareSources).toHaveBeenCalledTimes(2); // Recheck the candidate vault immediately before creating.
+    });
+
+    it('does not submit in a changed vault after preparation previously succeeded', async () => {
+        const fetchMock = installResolvedFetch({ items: [], total: 0, page: 1, page_size: 50 });
+        const prepareSources = vi.fn<() => Promise<void>>()
+            .mockResolvedValueOnce(undefined)
+            .mockRejectedValueOnce(new Error('Different vault'));
+        const dialog = await renderDialog({
+            isOpen: true,
+            initialResourceIds: ['resource-1'],
+            prepareSources,
+        });
+        expect(findButton(dialog, 'Create notebook').disabled).toBe(false);
+        await act(async () => { findButton(dialog, 'Create notebook').click(); await Promise.resolve(); });
+        expect(prepareSources).toHaveBeenCalledTimes(2);
+        expect(fetchMock.mock.calls.some(([input, init]) => asRequest(input, init).method === 'POST')).toBe(false);
+    });
+
     it('keeps a manually selected Resource when no initial selection is provided', async () => {
         const fetchMock = installFetchMock((input, init) => {
             const request = asRequest(input, init);

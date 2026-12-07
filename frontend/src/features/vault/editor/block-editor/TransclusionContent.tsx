@@ -109,7 +109,7 @@ export function TransclusionContent({ page, section, context, requestContext }: 
             <BlockNoteView editor={editor} editable={editable} theme={effectiveTheme} />
         </div>
         <div className="text-xs text-[var(--text-tertiary)] mt-2" role="status" aria-live="polite">
-            {status === 'saving' && t('editor.saving')}
+            {status === 'saving' && <LoadingIndicator announce={false}>{t('editor.saving')}</LoadingIndicator>}
             {status === 'saved' && <SavedFeedback>{t('editor.saved')}</SavedFeedback>}
             {status === 'conflict' && t('editor.transclusion_conflict')}
             {status === 'error' && <button type="button" onClick={() => { state.current.blocked = false; void flush(); }}>{t('common.retry')}</button>}

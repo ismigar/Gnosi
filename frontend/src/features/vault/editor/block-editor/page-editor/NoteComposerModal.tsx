@@ -139,7 +139,7 @@ export function NoteComposerModal({ sourceId, idToTitle, flush, onFlushed, onClo
       <div className="flex justify-end gap-2 border-t border-[var(--border-primary)] p-4">
         <button type="button" className={buttonClass} disabled={busy} onClick={onClose}>{t('common.cancel', 'Cancel')}</button>
         <button type="button" className={buttonClass} disabled={busy || !valid} onClick={() => { void prepare(); }}>{t('composer.preview', 'Preview changes')}</button>
-        <button type="button" className={`${buttonClass} bg-[var(--gnosi-blue)] text-white`} disabled={busy || !preview} onClick={() => { void apply(); }}>{busy ? t('common.loading', 'Loading…') : t('composer.apply', 'Apply reviewed changes')}</button>
+        <button type="button" className={`${buttonClass} bg-[var(--gnosi-blue)] text-white`} disabled={busy || !preview} onClick={() => { void apply(); }}>{busy ? <LoadingIndicator announce={false}>{t('common.loading', 'Loading…')}</LoadingIndicator> : t('composer.apply', 'Apply reviewed changes')}</button>
       </div>
     </div>
   </div></ModalPortal>, document.body);

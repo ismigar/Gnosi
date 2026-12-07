@@ -1,10 +1,12 @@
 """Atomic AcademicWork import into the designated Resources table."""
 from __future__ import annotations
 
+import asyncio
 import json
 import threading
+from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Awaitable, Callable, Iterable, cast
+from typing import TYPE_CHECKING, Any, AsyncIterator, Awaitable, Callable, Iterable, cast
 
 from fastapi import BackgroundTasks, HTTPException
 
@@ -34,7 +36,7 @@ if TYPE_CHECKING:
     from backend.domains.vault.pages.index_service import PageCacheEntry
 
 
-_IMPORT_LOCK = threading.RLock()
+_IMPORT_LOCK = threading.Lock()
 _RESOURCE_CACHE_LOCK = threading.RLock()
 # Maps (folder_path, id(parse_frontmatter)) -> {file_path: (mtime_ns, size, ctime_ns, key, entry)}
 _RESOURCE_FILE_CACHE: dict[
@@ -295,6 +297,18 @@ def _existing_resources(table_id: str, *, best_effort: bool = False) -> dict[str
     return existing
 
 
+@asynccontextmanager
+async def _serialized_import() -> AsyncIterator[None]:
+    # A threading.RLock is reentrant for all coroutines on the ASGI thread.
+    # Do not let a second request scan for duplicates while the first saves.
+    while not _IMPORT_LOCK.acquire(blocking=False):
+        await asyncio.sleep(0.025)
+    try:
+        yield
+    finally:
+        _IMPORT_LOCK.release()
+
+
 async def import_works(
     works: Iterable[dict[str, Any]], background_tasks: BackgroundTasks,
     context: WorkspaceContext, *, notebook_id: str = "", notebook_title: str = "",
@@ -317,7 +331,7 @@ async def import_works(
     primary = get_primary_vault_path() or Path(context.vault_path)
     token = active_vault_path.set(primary)
     try:
-        table_id = str(get_reference_table_id() or "")
+        table_id = str(await asyncio.to_thread(get_reference_table_id) or "")
         if not table_id:
             raise HTTPException(status_code=409, detail="Configure a Resources table before importing literature.")
         if notebook_id:
@@ -326,12 +340,14 @@ async def import_works(
             target_notebook = authorize(notebook_id, context, action="manage")
             if str(target_notebook["source_table_id"]) != table_id:
                 raise HTTPException(409, "This notebook belongs to a previous Resources table.")
-        ensure_schema(table_id)
         imported: list[dict[str, Any]] = []
         existing_rows: list[dict[str, Any]] = []
         resource_ids: list[str] = []
-        with _IMPORT_LOCK:
-            existing = _existing_resources(table_id)
+        async with _serialized_import():
+            # Native File Provider snapshots must be awaited off the ASGI loop.
+            # Keep strict deduplication: unavailable metadata is not evidence of absence.
+            existing = await asyncio.to_thread(_existing_resources, table_id)
+            await asyncio.to_thread(ensure_schema, table_id)
             for work in selected:
                 key = deterministic_key(work)
                 if key and key in existing:

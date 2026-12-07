@@ -1,4 +1,4 @@
-import { BusySpinner } from '../../../../shared/ui/loading/ActivityIndicator';
+import { LoadingIndicator } from '../../../../shared/ui/loading/ActivityIndicator';
 import type { KeyboardEvent } from 'react';
 import { Clock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -39,8 +39,7 @@ export function PageHistoryVersions({
         </div>
         <div className="custom-scrollbar flex-1 overflow-y-auto">
             {loading ? <div className="flex flex-col items-center justify-center p-12 text-[var(--text-tertiary)]">
-                <BusySpinner className="mb-4" size={32} />
-                <p className="text-sm">{t('vault.history.loading')}</p>
+                <p className="text-sm"><LoadingIndicator>{t('vault.history.loading')}</LoadingIndicator></p>
             </div> : history.length === 0 ? <div className="flex flex-col items-center justify-center p-12 text-center">
                 <Clock className="mb-4 text-[var(--bg-tertiary)]" size={40} strokeWidth={1} />
                 <p className="text-sm text-[var(--text-tertiary)]">{t('vault.history.empty')}</p>

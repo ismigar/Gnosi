@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { ModalPortal } from '../../../shared/ui/ModalPortal';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
@@ -131,7 +132,7 @@ function Session({ context, invalidate, onClose, onBack }: Props & { context: Re
             <div className="custom-scrollbar space-y-4 overflow-auto p-5">
                 <p className="text-sm text-[var(--text-secondary)]">{t('webPublishing.staging')}</p>
                 {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
-                {phase && <p role="status">{phase === 'web' ? t('webPublishing.loadingWeb') : t('webPublishing.loadingNewsletter')}</p>}
+                {phase && <LoadingIndicator>{t(phase === 'web' ? 'webPublishing.loadingWeb' : 'webPublishing.loadingNewsletter')}</LoadingIndicator>}
                 {status && !status.configured && <p>{t('webPublishing.unconfigured')}</p>}
                 {status?.configured && <>
                     {status.staging_url && <a className="text-[var(--gnosi-blue)]" target="_blank" rel="noopener noreferrer" href={status.staging_url}>{t('webPublishing.open')}</a>}

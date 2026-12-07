@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../../shared/ui/loading/ActivityIndicator';
 import { ModalPortal } from '../../../../shared/ui/ModalPortal';
 import { X, Eye } from 'lucide-react';
 import { TABS } from './constants';
@@ -46,7 +47,7 @@ export function ViewDialog({ panelRef, view }: { panelRef: RefObject<HTMLDivElem
 
             {viewLoadStatus !== 'ready' ? <div className="p-5 space-y-3" role="status">
                 <p className="text-sm text-[var(--text-secondary)]">{viewLoadStatus === 'loading'
-                    ? t('view.loading_view', 'Loading view settings…')
+                    ? <LoadingIndicator announce={false}>{t('view.loading_view', 'Loading view settings…')}</LoadingIndicator>
                     : t('view.load_settings_error', "Couldn't load this view's settings. Try again.")}</p>
                 {viewLoadStatus === 'error' && <button type="button" className="btn-gnosi btn-gnosi-secondary"
                     onClick={() => { setViewLoadRetryKey(key => key + 1); }}>

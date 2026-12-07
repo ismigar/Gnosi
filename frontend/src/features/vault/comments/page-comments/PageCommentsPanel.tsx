@@ -1,4 +1,4 @@
-import { BusySpinner } from '../../../../shared/ui/loading/ActivityIndicator';
+import { LoadingIndicator } from '../../../../shared/ui/loading/ActivityIndicator';
 import { ModalPortal } from '../../../../shared/ui/ModalPortal';
 import { MessageSquare, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -56,8 +56,7 @@ export function PageCommentsPanel({
                 <div className="flex-1 overflow-y-auto custom-scrollbar px-4 py-4 space-y-3">
                     {controller.loading ? (
                         <div className="flex items-center justify-center py-12 text-[var(--text-tertiary)]">
-                            <BusySpinner className="mr-2" size={18} />
-                            {t('common.loading', 'Loading...')}
+                            <LoadingIndicator>{t('common.loading', 'Loading...')}</LoadingIndicator>
                         </div>
                     ) : controller.comments.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-12 text-[var(--text-tertiary)]">

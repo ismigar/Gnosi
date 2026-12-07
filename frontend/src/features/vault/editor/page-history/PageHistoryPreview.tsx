@@ -1,4 +1,4 @@
-import { BusySpinner } from '../../../../shared/ui/loading/ActivityIndicator';
+import { BusySpinner, LoadingIndicator } from '../../../../shared/ui/loading/ActivityIndicator';
 import { FileText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -24,7 +24,7 @@ export function PageHistoryPreview({
     if (loading) return <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[var(--bg-primary)]/80">
         <BusySpinner className="mb-4 text-[var(--gnosi-primary)]" size={40} />
         <p className="text-sm font-medium text-[var(--text-secondary)]">
-            {t('vault.history.preview_loading')}
+            <LoadingIndicator>{t('vault.history.preview_loading')}</LoadingIndicator>
         </p>
     </div>;
     if (!content || !version) return <div className="flex flex-1 flex-col items-center justify-center p-12 text-center">

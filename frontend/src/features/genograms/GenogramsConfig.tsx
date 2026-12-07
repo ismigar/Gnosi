@@ -40,7 +40,7 @@ function VaultSetup({ vaultId, vaultName, workspaceId }: { vaultId: string; vaul
     },
   });
 
-  if (status.isPending) return <p role="status">{t('genograms.checking_tables')}</p>;
+  if (status.isPending) return <p role="status"><LoadingIndicator>{t('genograms.checking_tables')}</LoadingIndicator></p>;
   if (status.isError) return <>
     <p role="alert">{t('genograms.status_error')}</p>
     <button type="button" className="btn-gnosi btn-gnosi-secondary" onClick={() => { void status.refetch(); }}>{t('common.retry')}</button>
@@ -51,7 +51,7 @@ function VaultSetup({ vaultId, vaultName, workspaceId }: { vaultId: string; vaul
   </p>;
   return <>
     <button type="button" className="btn-gnosi btn-gnosi-primary" disabled={prepare.isPending || !isEnabled('genograms')} onClick={() => { prepare.mutate(); }}>
-      {t(prepare.isPending ? 'common.loading' : 'genograms.prepare')}
+      {prepare.isPending ? <LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator> : t('genograms.prepare')}
     </button>
     {prepare.isError && <p role="alert">{errorMessage(prepare.error, t)}</p>}
   </>;

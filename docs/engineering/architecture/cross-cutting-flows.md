@@ -136,6 +136,15 @@ not just raw environment values.
 Logs are developer-facing and written in English. They must not contain
 credentials, unredacted provider responses, or full sensitive user content.
 
+## Loading feedback
+
+Use the shared `PageLoadingState` to center an unknown wait in a whole page or
+during startup. For a smaller panel or action, place `LoadingIndicator` next
+to the affected control or content. Both use a rotating ring with a short
+status label; respect the reduced-motion preference. Use `ProgressBar` only
+when actual units or bytes supply a percentage. Do not invent percentages or
+use a second animation to show the same wait.
+
 ## Internationalization
 
 User-visible frontend strings pass through `react-i18next` and exist in all

@@ -6031,7 +6031,7 @@
     },
     "node_panel": {
       "close": "Tancar detalls",
-      "loading": "Carregant... ⏳",
+      "loading": "Carregant…",
       "updated": "Actualitzat: {{date}}",
       "loading_content": "Acabant de carregar contingut...",
       "no_content": "Sense contingut..."
@@ -6258,11 +6258,6 @@
         "count_many": "{{count}} resultats"
       },
       "notebooks": {
-    "recommendations_title": "Articles relacionats",
-    "recommendations_scope": "Cerca referències citades i articles citants a partir dels identificadors acadèmics de fins a cinc recursos del quadern.",
-    "recommendations_find": "Cerca articles relacionats",
-    "recommendations_empty": "No s’han trobat articles nous.",
-    "recommendations_error": "No s’han pogut cercar articles relacionats.",
         "title": "Quaderns recents",
         "empty": "Encara no tens cap quadern en aquest espai de treball.",
         "count_one": "{{count}} font",
@@ -7419,6 +7414,19 @@
     "restart": "Reinicia i instal·la"
   },
   "notebooks": {
+    "recommendations_title": "Articles relacionats",
+    "recommendations_scope": "Cerca referències citades i articles citants a partir dels identificadors acadèmics de fins a cinc recursos del quadern.",
+    "recommendations_find": "Cerca articles relacionats",
+    "recommendations_empty": "No s’han trobat articles nous.",
+    "recommendations_error": "No s’han pogut cercar articles relacionats.",
+    "recommendations_searching": "Cercant articles relacionats",
+    "recommendations_retry": "Torna-ho a provar",
+    "recommendations_rate_limited": "El servei de recomanacions ha rebut massa consultes. Torna-ho a provar més tard.",
+    "recommendations_rate_limited_wait_one": "El servei de recomanacions ha rebut massa consultes. Espera {{count}} segon abans de tornar-ho a provar.",
+    "recommendations_rate_limited_wait_other": "El servei de recomanacions ha rebut massa consultes. Espera {{count}} segons abans de tornar-ho a provar.",
+    "recommendations_unavailable": "El servei de recomanacions no està disponible ara mateix. Torna-ho a provar més tard.",
+    "recommendations_import_error": "No s’ha pogut afegir l’article al quadern.",
+    "recommendations_rate_limited_wait_many": "El servei de recomanacions ha rebut massa consultes. Espera {{count}} segons abans de tornar-ho a provar.",
     "title": "Quaderns",
     "eyebrow": "Coneixement fonamentat",
     "subtitle": "Conversa amb els adjunts i les URL dels teus Recursos.",
@@ -8017,6 +8025,7 @@
       "pdf_error_invalid": "Tria un fitxer PDF vàlid.",
       "pdf_error_size": "El PDF no pot superar els 50 MB.",
       "pdf_error_target": "No es pot adjuntar en aquesta taula. Comprova que ets al vault de Recursos i que té un camp de fitxers amb pujada.",
+      "notebook_pdf_partial": "No s’han pogut adjuntar tots els PDFs ({{count}}). Els recursos continuen disponibles amb els enllaços originals.",
       "pdf_reference_only": "La referència s’ha desat sense PDF: la font no n’ha proporcionat cap de descarregable.",
       "pdf_error_unavailable": "No s’ha pogut descarregar el PDF de la font.",
       "pdf_already_attached": "El recurs ja té un PDF adjunt.",

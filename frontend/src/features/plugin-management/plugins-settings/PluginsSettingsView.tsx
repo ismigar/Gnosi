@@ -159,7 +159,7 @@ export function PluginsSettingsView({
         <div role={loadError ? 'alert' : 'status'}>
             {loadError
                 ? t('settings.plugins.llm_wiki_load_error', { defaultValue: 'The configuration could not be loaded. Please retry.' })
-                : t('common.loading', { defaultValue: 'Loading...' })}
+                : <LoadingIndicator announce={false}>{t('common.loading', { defaultValue: 'Loading...' })}</LoadingIndicator>}
             {loadError && <button type="button" onClick={() => { void reload(); }}>{t('common.retry', { defaultValue: 'Retry' })}</button>}
         </div>
     );

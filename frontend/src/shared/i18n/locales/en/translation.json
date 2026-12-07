@@ -5484,7 +5484,7 @@
     },
     "node_panel": {
       "close": "Close details",
-      "loading": "Loading... ⏳",
+      "loading": "Loading…",
       "updated": "Updated: {{date}}",
       "loading_content": "Finishing loading content...",
       "no_content": "No content..."
@@ -5709,11 +5709,6 @@
         "count_other": "{{count}} results"
       },
       "notebooks": {
-    "recommendations_title": "Related papers",
-    "recommendations_scope": "Find references and citing papers using scholarly identifiers from up to five resources in this notebook.",
-    "recommendations_find": "Find related papers",
-    "recommendations_empty": "No new papers found.",
-    "recommendations_error": "Could not find related papers.",
         "title": "Recent notebooks",
         "empty": "You do not have any notebooks in this workspace yet.",
         "count_one": "{{count}} source",
@@ -7360,6 +7355,18 @@
     "restart": "Restart and install"
   },
   "notebooks": {
+    "recommendations_title": "Related papers",
+    "recommendations_scope": "Find references and citing papers using scholarly identifiers from up to five resources in this notebook.",
+    "recommendations_find": "Find related papers",
+    "recommendations_empty": "No new papers found.",
+    "recommendations_error": "Could not find related papers.",
+    "recommendations_searching": "Finding related papers",
+    "recommendations_retry": "Try again",
+    "recommendations_rate_limited": "The recommendation service has received too many requests. Try again later.",
+    "recommendations_rate_limited_wait_one": "The recommendation service has received too many requests. Wait {{count}} second before trying again.",
+    "recommendations_rate_limited_wait_other": "The recommendation service has received too many requests. Wait {{count}} seconds before trying again.",
+    "recommendations_unavailable": "The recommendation service is unavailable right now. Try again later.",
+    "recommendations_import_error": "Could not add the paper to the notebook.",
     "title": "Notebooks",
     "eyebrow": "Grounded knowledge",
     "subtitle": "Converse with the attachments and URLs in your Resources.",
@@ -7956,6 +7963,7 @@
       "pdf_error_invalid": "Choose a valid PDF file.",
       "pdf_error_size": "The PDF must be 50 MB or smaller.",
       "pdf_error_target": "Cannot attach to this table. Check that you are in the Resources vault and that the table has a file field configured for uploads.",
+      "notebook_pdf_partial": "Some PDFs could not be attached ({{count}}). The resources still have their original links.",
       "pdf_reference_only": "The reference was saved without a PDF: the source did not provide a downloadable file.",
       "pdf_error_unavailable": "The PDF could not be downloaded from the source.",
       "pdf_already_attached": "The resource already has an attached PDF.",

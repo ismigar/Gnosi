@@ -69,7 +69,7 @@ function PublicFormView({ token }: { token: string }) {
         <div className="hidden" aria-hidden="true"><label>{t('forms.leave_empty', 'Leave this field empty')}<input className={formInputClass} name="website" tabIndex={-1} autoComplete="off" value={website} onChange={event => { setWebsite(event.target.value); }} /></label></div>
         {error && <p role="alert" className="text-[var(--status-error)]">{error}</p>}
         <button type="submit" disabled={busy} className="btn btn-gnosi-primary">
-          {busy ? t('forms.submitting', 'Sending...') : locked ? t('forms.retry', 'Check submission') : t('forms.submit', 'Send response')}
+          {busy ? <LoadingIndicator announce={false}>{t('forms.submitting', 'Sending...')}</LoadingIndicator> : locked ? t('forms.retry', 'Check submission') : t('forms.submit', 'Send response')}
         </button>
       </form> : <p role="alert">{error}</p>}
     </div>

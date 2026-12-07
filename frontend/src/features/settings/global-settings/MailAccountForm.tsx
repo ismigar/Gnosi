@@ -1,3 +1,4 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { errorDetail } from './settingsDocuments';
 import { AliasEditor } from './AliasEditor';
 import { Check } from 'lucide-react';
@@ -188,7 +189,7 @@ export function MailAccountForm({ context }: Props) {
         style={{ padding: '12px 24px', fontSize: '0.9rem', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '8px' }}
         disabled={mailTestStatus === 'testing'}
       >
-        {mailTestStatus === 'testing' && <RefreshCw size={15} style={{ animation: 'spin 1s linear infinite' }} />}
+        {mailTestStatus === 'testing' && <BusySpinner size={15} />}
         {mailTestStatus === 'ok' && <Check size={15} />}
         {editingAccountId
           ? (mailTestStatus === 'ok' ? tn('accounts.connection_ok') : mailTestStatus === 'error' ? tn('accounts.connection_error') : tn('accounts.test_connection'))

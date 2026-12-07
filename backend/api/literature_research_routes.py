@@ -2,7 +2,7 @@
 
 import json
 
-from fastapi import APIRouter, BackgroundTasks, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 
 from backend.domains.literature.schemas import (
     DeepReviewRequest, EvidenceCellRequest, EvidenceColumnsRequest,
@@ -23,9 +23,23 @@ def register_research_routes(router: APIRouter) -> None:
         notebook_id: str,
         context: WorkspaceContext = Depends(require_role("editor")),
     ) -> LiteratureRecommendationsResponse:
+        from backend.domains.literature.connectors.transport import ConnectorError
         from backend.domains.literature.recommendations import recommend
 
-        return LiteratureRecommendationsResponse.model_validate(await recommend(notebook_id, context))
+        try:
+            result = await recommend(notebook_id, context)
+        except HTTPException as error:
+            provider_error = error.__cause__
+            if not isinstance(provider_error, ConnectorError) or provider_error.status_code != 429:
+                raise
+            delay = provider_error.retry_after
+            detail: dict[str, int | str] = {"code": "notebook_recommendations_rate_limited"}
+            headers = None
+            if delay is not None and delay > 0:
+                detail["retry_after_seconds"] = delay
+                headers = {"Retry-After": str(delay)}
+            raise HTTPException(429, detail=detail, headers=headers) from error
+        return LiteratureRecommendationsResponse.model_validate(result)
 
 
     @router.post(

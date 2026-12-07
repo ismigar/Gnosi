@@ -29,6 +29,21 @@ tests:
 
 # Carnets fondés sur les sources
 
+## Résultats de recherche et conversation
+
+L’envoi d’un résultat enregistré ouvre le dialogue du carnet dès que les ressources
+sont identifiées. Les PDF disponibles sont préparés en parallèle pendant que le
+dialogue est ouvert ; la création attend la fin de cette étape. L’importation vérifie
+les doublons sans bloquer les autres requêtes pendant l’accès aux fichiers dans le cloud.
+
+Pour un résumé ou une thèse principale portant sur un à quatre PDF sélectionnés,
+une seule synthèse sur des extraits indexés peut suffire. Les citations restent
+vérifiées. Les autres questions ou les preuves insuffisantes suivent le
+traitement habituel. Le résumé rapide d’un carnet entier signale une couverture
+partielle si certaines sources sont indisponibles. Les recommandations distinguent les limites du fournisseur
+de l’absence de résultats. Effacer une conversation efface aussi sa copie
+locale, sans modifier les sources ni les autres conversations.
+
 ## Responsabilité
 
 `backend/domains/notebooks/` gère désormais le dépôt, le catalogue, les sources,

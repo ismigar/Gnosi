@@ -272,6 +272,13 @@ def verify_response(
             status = "limited"
         limitations.append("conflicting_source_facts")
         text = f"{text.rstrip()}\n\n{conflict_notice(language, conflict_count)}"
+    from backend.domains.agent.notebook_quick import overview_coverage_notice
+
+    if notice := overview_coverage_notice(language, tools, payloads):
+        if status == "passed":
+            status = "limited"
+        limitations.append("notebook_sources_unavailable")
+        text = f"{text.rstrip()}\n\n{notice}"
     explanation: dict[str, Any] = {
         "mode": str(plan.get("mode") or "conversation"),
         "route": str(plan.get("route") or "General"),

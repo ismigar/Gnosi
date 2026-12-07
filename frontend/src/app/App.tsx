@@ -1,4 +1,4 @@
-import { LoadingIndicator } from '../shared/ui/loading/ActivityIndicator';
+import { LoadingIndicator, PageLoadingState } from '../shared/ui/loading/ActivityIndicator';
 import { ApplicationRoutes, SharedRoutes } from './routes';
 import { routeAnnouncementLabel } from './routeAnnouncement';
 import { isPublicTokenPath } from '../shared/routing/publicRoutes';
@@ -29,7 +29,6 @@ import { useFocusModality } from '../shared/hooks/useFocusModality';
 import { useAppKeyboardScroll } from '../shared/hooks/useAppKeyboardScroll';
 import { useAuth, type AuthContextValue } from '../shared/auth/auth-context';
 import { LoginPage } from '../features/auth';
-import { GraphLoadingState } from '../shared/ui/loading/GraphLoadingState';
 import { DesktopUpdateNotice } from './desktop/DesktopUpdateNotice';
 import { vaultAgentContextRefs } from '../features/agent-context/model/vaultAgentContext';
 import { PluginSurface } from '../shared/plugins/PluginGate';
@@ -37,6 +36,7 @@ import { usePlugins } from '../shared/plugins/usePlugins';
 import { PluginLoadingState } from '../shared/plugins/PluginLoadingState';
 import {
   subscribeAppEvent,
+  type AppEventMap,
   type ModuleContextRef,
 } from '../shared/platform/app-events';
 import { subscribeWindowEvent } from '../shared/platform/browser-events';
@@ -80,7 +80,7 @@ function SessionRecoveryScreen({ recovery }: {
         {failed && <p role="alert">{t('auth.session_recovery_error', 'The session could not be cleared. Please try again.')}</p>}
         <button type="button" className="btn-gnosi btn-gnosi-primary"
           disabled={retrying} aria-busy={retrying} onClick={() => { void recover(); }}>
-          {retrying ? t('common.loading', 'Loading...') : t('auth.session_recovery_action', 'Clear session and retry')}
+          {retrying ? <LoadingIndicator announce={false}>{t('common.loading', 'Loading...')}</LoadingIndicator> : t('auth.session_recovery_action', 'Clear session and retry')}
         </button>
       </section>
     </div>
@@ -97,7 +97,7 @@ function ApplicationShell() {
   const { user, gnosiMode, requireAuth, loading, sessionRecovery } = useAuth();
   const pluginState = usePlugins();
   const [moduleContextOverride, setModuleContextOverride] = useState<ModuleContextOverride | null>(null);
-  const [bulkNotebookResources, setBulkNotebookResources] = useState<readonly string[] | null>(null);
+  const [bulkNotebookResources, setBulkNotebookResources] = useState<AppEventMap['gnosi:create-notebook'] | null>(null);
   const [vaultRevision, setVaultRevision] = useState(0);
   const mainContentRef = useRef<HTMLElement | null>(null);
   useAppKeyboardScroll(mainContentRef, location.key);
@@ -180,23 +180,13 @@ function ApplicationShell() {
   }, [location.key]);
 
   useEffect(() => {
-    return subscribeAppEvent('gnosi:create-notebook', ({ resourceIds }) => {
-      if (resourceIds.length) setBulkNotebookResources(resourceIds);
+    return subscribeAppEvent('gnosi:create-notebook', (selection) => {
+      if (selection.resourceIds.length) setBulkNotebookResources(selection);
     });
   }, []);
 
   // Bootstrap: we wait to know the mode and whether there's a session before deciding.
-  if (loading) {
-    if (vaultAppFromPath(location.pathname) === 'graph') {
-      return <GraphLoadingState />;
-    }
-
-    return (
-      <div className="flex h-screen items-center justify-center bg-[var(--bg-secondary)] text-[var(--text-secondary)]">
-        <div className="text-sm"><LoadingIndicator>{t('common.loading', "Loading...")}</LoadingIndicator></div>
-      </div>
-    );
-  }
+  if (loading) return <PageLoadingState viewport>{t('common.loading')}</PageLoadingState>;
 
   if (sessionRecovery) return <SessionRecoveryScreen recovery={sessionRecovery} />;
 
@@ -261,7 +251,8 @@ function ApplicationShell() {
             <NotebookCreateDialog
               key={`notebook-dialog-${String(vaultRevision)}`}
               isOpen
-              initialResourceIds={bulkNotebookResources}
+              initialResourceIds={bulkNotebookResources.resourceIds}
+              prepareSources={bulkNotebookResources.prepareSources}
               onClose={() => { setBulkNotebookResources(null); }}
               onCreated={(notebook) => { void navigate(vaultPath('notebooks', notebook.id)); }}
             />

@@ -59,6 +59,7 @@ from backend.services.agent_cancellation import AgentTurnCancelled
 from backend.services.agent_chat_timing import root_reply_timings
 from backend.domains.agent.team_help import HELP_NAME, HELP_TOOL, TeamHelp, requested_help, can_request_help
 from backend.domains.agent.supplied_tasks import current_supplied_operation
+from backend.domains.agent.workflow_turn_types import BrainProgress, BrainTurn, ContextRoute
 
 SYNTHESIS_CONTEXT_TOOLS = {
     "inventory_context",
@@ -71,53 +72,6 @@ SYNTHESIS_CONTEXT_TOOLS = {
     "read_notebook_context_evidence",
     "read_notebook_context_analysis",
 }
-
-
-@dataclass(frozen=True)
-class ContextRoute:
-    """Required context read selected deterministically for one turn."""
-
-    required_tool: str = ""
-    reader: bool = False
-    reader_message: str = ""
-    inventory_arguments: dict[str, Any] | None = None
-    has_notebook: bool = False
-    has_vault: bool = False
-
-
-@dataclass
-class BrainTurn:
-    """Mutable request-scoped preparation for one Brain model invocation."""
-
-    state: AgentState
-    messages: Any
-    latest_user: str
-    request_mode: str
-    authorized_names: set[str]
-    context_route: ContextRoute
-    turn_plan: dict[str, Any]
-    tools: list[Any]
-    bound_tool_names: set[str]
-    selected_llm: Any
-    system_prompt: str = ""
-
-
-@dataclass(frozen=True)
-class BrainProgress:
-    """Observed tool/model progress and planner budget state."""
-
-    latest_context_tool: str
-    personal_resources_requested: bool
-    personal_resources_result: str
-    personal_resources_message: Any
-    inventory_message: Any
-    reader_job_message: Any
-    repeated_tool_name: str
-    tool_budget_reached: bool
-    read_budget_reached: bool
-    model_budget_reached: bool
-    soft_deadline_reached: bool
-    remaining_steps: int
 
 
 @dataclass
@@ -175,6 +129,8 @@ class AgentWorkflowNodes:
             return {"next": "FINISH"}
         messages = state["messages"]
         latest_user = self._latest_user(messages)
+        if state.get("notebook_overview"):
+            return {"next": "Brain"}
         if request_disallows_tools(latest_user):
             return {"next": "General"}
         if frozen_resources.get():
@@ -722,9 +678,13 @@ class AgentWorkflowNodes:
         deterministic = self._deterministic_brain_result(turn, progress)
         if deterministic is not None:
             return deterministic
-        controlled = self._apply_brain_control(turn, progress)
-        if controlled is not None:
-            return controlled
+        if state.get("notebook_overview") and turn.context_route.has_notebook and not turn.authorized_names:
+            from backend.domains.agent.notebook_quick import SYNTHESIS_INSTRUCTION
+            self._force_synthesis(turn, SYNTHESIS_INSTRUCTION)
+        else:
+            controlled = self._apply_brain_control(turn, progress)
+            if controlled is not None:
+                return controlled
         try:
             response = _invoke_agent_model(
                 turn.selected_llm,

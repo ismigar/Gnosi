@@ -1,4 +1,4 @@
-import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UserPlus, Trash2, Shield } from 'lucide-react';
@@ -260,8 +260,7 @@ export function WorkspaceMembersPanel({
 
             {loading ? (
                 <div className="flex items-center justify-center py-6 text-[var(--text-tertiary)]">
-                    <BusySpinner size={14} className="mr-2" />
-                    {t('common.loading', { defaultValue: "Loading..." })}
+                    <LoadingIndicator>{t('common.loading', { defaultValue: "Loading..." })}</LoadingIndicator>
                 </div>
             ) : (
                 <div className="rounded-md border border-[var(--border-primary)] overflow-hidden">

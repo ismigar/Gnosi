@@ -125,6 +125,15 @@ Los módulos del backend utilizan el sistema estándar de logging. Los LaunchAge
 
 Los logs están dirigidos a desarrolladores y se escriben en inglés. No deben contener credenciales, respuestas de proveedores sin ocultar los datos sensibles ni contenido sensible completo del usuario.
 
+## Indicadores de carga
+
+Usad `PageLoadingState` para centrar una espera de duración desconocida en toda
+una pantalla o durante el arranque. En un panel o una acción, colocad
+`LoadingIndicator` junto al control o contenido afectado. Ambos usan un
+anillo giratorio y un mensaje breve; respetad el movimiento reducido. Usad
+`ProgressBar` solo con un porcentaje calculado a partir de unidades o bytes
+reales. No inventéis porcentajes ni añadáis otra animación para la misma espera.
+
 ## Internacionalización
 
 Las cadenas del frontend visibles para el usuario pasan por `react-i18next` y existen en los cuatro catálogos de idioma: catalán, inglés, español y francés. Los comentarios de código, docstrings, logs para desarrolladores, documentación técnica pública e identificadores se escriben en inglés, salvo los identificadores o valores de compatibilidad que ya estén persistidos.

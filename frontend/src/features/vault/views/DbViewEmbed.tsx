@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { AlertCircle } from 'lucide-react';
 import { ExposedFilters } from './ExposedFilters';
 import { searchesWholeTable } from '../../../shared/records/hooks/useViewSearch';
@@ -13,25 +14,11 @@ export function DbViewEmbed(props: DbViewEmbedProps) {
     const model = useEmbedController(props);
     const { embedContainerRef, isInEditor, handleShellKeyDown, registerNavApi, focusShell } = useEmbedNavigation(model);
     const publishAgentContext = useEmbedAgentContext(model);
-    const { loading, error, viewType, t } = model;
+    const { loading, error, t } = model;
     if (loading) {
-        return (
-            <div className={`vault-view-skeleton vault-view-skeleton--${viewType} my-4`} role="status" aria-label={t('views_header.loading_view', "Loading view...")}>
-                <div className="vault-view-skeleton__toolbar">
-                    <span className="vault-skeleton-block w-24" />
-                    <span className="vault-skeleton-block w-32" />
-                </div>
-                <div className="vault-view-skeleton__cards" aria-hidden="true">
-                    {[0, 1, 2].map((item) => (
-                        <div key={item} className="vault-view-skeleton__card">
-                            <span className="vault-skeleton-block w-2/3" />
-                            <span className="vault-skeleton-block w-1/3" />
-                            <span className="vault-skeleton-block w-full" />
-                        </div>
-                    ))}
-                </div>
-            </div>
-        );
+        return <div className="my-4 flex min-h-24 items-center justify-center">
+            <LoadingIndicator>{t('views_header.loading_view', 'Loading view…')}</LoadingIndicator>
+        </div>;
     }
 
     if (error) {
