@@ -1,3 +1,4 @@
+import { deduplicateCatalogPages } from './externalCatalogState';
 import { text, stringValue } from './readers';
 import { useCallback } from 'react';
 import { buildSchemaFromTableProperties } from '../../../shared/records/model/schemaUtils';
@@ -91,17 +92,7 @@ export function useRecordCatalog(context: Context) {
         return visibleTableRecordsById[tableId] || getVisibleTableRecords(pages, tableId);
     }, [getVisibleTableRecords, pages, visibleTableRecordsById]);
     const syncPagesState = useCallback((nextPages: readonly Page[]) => {
-        // Defensive deduplication to prevent React key collisions if backend serves duplicates
-        const uniquePagesMap = new Map<string, Page>();
-        nextPages.forEach(p => {
-            if (!p.id)
-                return;
-            const existing = uniquePagesMap.get(p.id);
-            if (!existing || (p.last_modified || '') > (existing.last_modified || '')) {
-                uniquePagesMap.set(p.id, p);
-            }
-        });
-        const dedupedPages = Array.from(uniquePagesMap.values());
+        const dedupedPages = deduplicateCatalogPages(nextPages);
         pagesRef.current = dedupedPages;
         setPages(dedupedPages);
         if (activeTableId) {

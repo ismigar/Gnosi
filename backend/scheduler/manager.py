@@ -684,7 +684,7 @@ class SchedulerManager:
     def _task_llm_wiki_maintenance(self) -> dict[str, Any]:
         """Rebuild managed Brain indexes without invoking an LLM."""
         from backend.api.vault_routes import _llm_wiki_enabled, _load_plugins_state
-        from backend.services import llm_wiki_config, llm_wiki_indices, llm_wiki_lint
+        from backend.services import llm_wiki_config, llm_wiki_index_jobs, llm_wiki_indices, llm_wiki_lint
 
         is_enabled = _llm_wiki_enabled
         load_plugins_state = _load_plugins_state
@@ -694,6 +694,9 @@ class SchedulerManager:
         brain_table_id = str(config.get("brain_table_id") or "")
         if not brain_table_id:
             return {"skipped": True, "reason": "brain_not_configured"}
+        pending_retry = llm_wiki_index_jobs.retry_pending_indexes(brain_table_id, config)
+        if pending_retry is not None:
+            return {"indexes": pending_retry, "lint": {"note_count": 0, "counts": {}, "index_retry_only": True}}
         source_ids = [
             str(get_value(item, "table_id") or "")
             for item in iterable_values(config.get("source_tables") or [])

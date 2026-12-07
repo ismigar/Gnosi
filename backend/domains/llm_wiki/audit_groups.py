@@ -48,7 +48,9 @@ class ReviewPassage:
 
 
 def review_passages(engine: SemanticReader, reviewed: list[tuple[dict[str, object], dict[str, object]]]) -> list[ReviewPassage]:
-    selected = selected_passages(engine.reader.chunks, engine.state)
+    selected = selected_passages(
+        engine.reader.chunks, engine.state, getattr(engine.reader, "granularity", "balanced"),
+    )
     pending = engine.state.get("pending_audits", {})
     neighbours = adjacent_originals(engine.reader.chunks)
     counts = Counter(passage_key(s) for chunk, _ in reviewed for s in records(chunk["segments"]))

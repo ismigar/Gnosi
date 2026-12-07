@@ -108,6 +108,11 @@ class ContextualReader:
         return page_edges(self.chunks, margins=self.pdf_running_margins, body_slices=self.pdf_body_slices)
 
     @cached_property
+    def next_pdf_body_passages(self) -> dict[str, dict[str, object]]:
+        from backend.domains.llm_wiki.pdf_page_context import next_pdf_body_passages
+        return next_pdf_body_passages(self.chunks, self.pdf_running_margins, self.pdf_body_slices)
+
+    @cached_property
     def legacy_pdf_edges(self) -> dict[str, list[PageEdge]]:
         from backend.domains.llm_wiki.pdf_page_context import page_edges
         return page_edges(self.chunks, margins=set())
@@ -246,7 +251,22 @@ class ContextualReader:
                     body = self.pdf_body_slices.get(segment_source_key(quote_evidence[0]))
                     if body is not None and body in page_context.additions:
                         request["pdf_primary_body_position"] = quote_evidence.index(body) + 1
+        if phase == "interpret" and "instruction" in request:
+            request["instruction"] = str(request["instruction"]) + (
+                " Attribute numerical, causal, empirical and named-study claims to the reported speaker."
+                " Preserve caveats in each note, not only in a book-wide disclaimer. Separate the source's"
+                " author from an institution or study the author cites. Do not overstate claims in titles."
+                " Keep separately locatable parts of one continuation as exact quotations, never a joined invented literal.")
         if phase == "verify" and "instruction" in request:
+            from backend.domains.llm_wiki.semantic_attribution import source_report_instructions
+
+            request["instruction"] = str(request["instruction"]) + source_report_instructions(informational=True)
+            if request.get("pdf_page_pairs") or request.get("source_continuity_pairs"):
+                request["instruction"] = str(request["instruction"]) + (
+                    " A proven continuation with an unchanged claim can resolve a citation-only finding:"
+                    " retain both exact boundary quotations or add the missing one without dropping other evidence."
+                    " For its proof, give either already bound boundary quotation as evidence_quote. Do not"
+                    " rewrite the whole note solely to avoid a document boundary. This does not resolve other defects.")
             request["instruction"] = str(request["instruction"]) + (
                 " Prefix a finding limited to a specific note with its one-based label, such as note_2:. "
                 "For a finding affecting the whole batch, state the shared issue without a note label.")
@@ -315,6 +335,17 @@ class ContextualReader:
         )
         recovered = self._restore_checkpoint((key, context_key, legacy_context_key, legacy_key), identity, request,
                                              validate, checkpoint_scope, restore_legacy, checkpoint_jobs)
+        if recovered is None and phase == "verify" and not request.get("layout_evidence"):
+            from backend.domains.llm_wiki.semantic_attribution import legacy_verify_request
+
+            legacy = legacy_verify_request(request)
+            if legacy != request:
+                legacy_identity = fingerprint([
+                    executor.identity if executor else self.dependencies.execution_revision,
+                    [origin.get("content_hash") for origin in self.origins], encoded(legacy),
+                ])
+                recovered = self._restore_checkpoint((key, context_key, legacy_context_key, legacy_key), legacy_identity,
+                                                     legacy, validate, checkpoint_scope, restore_legacy, checkpoint_jobs)
         if recovered is not None:
             return recovered
         recover_paid = getattr(executor, "recover_audit", None) if checkpoint_only and recover_governed else None

@@ -869,6 +869,20 @@ incluidas las tablas dentro de páginas. Ofrece la revisión determinista con
 el resumen en la misma vista y propuestas de conexión con IA que actualizan
 y abren la bandeja existente. El mantenimiento ya no aparece en los ajustes.
 
+Tras la publicación, la búsqueda del Cerebro incorpora las notas escritas y
+Gnosi actualiza los índices del recurso y de las dimensiones afectadas sin
+releer las demás notas. Si un archivo necesario no está disponible o hay una
+revisión completa en curso, las actualizaciones pendientes se guardan
+localmente sin dar por fallida la publicación. Una actualización parcial
+conserva las entradas de búsqueda anteriores que no se han podido comprobar.
+**Herramientas del Cerebro → Revisar Cerebro** y el mantenimiento programado
+reintentan primero los índices pendientes, sin volver a publicar las notas ni
+solicitar una revisión con IA.
+
+Al editar una nota de lectura se conserva su apartado sin volver a buscarlo.
+Si el apartado no está disponible temporalmente, el guardado automático no se
+bloquea. Para asignar otro apartado, este debe pertenecer a la misma fuente.
+
 `backend/domains/configuration/llm_wiki.py` valida la tabla Brain, las tablas de
 origen, las dimensiones categóricas, los campos de archivo o URL, los valores
 fijos y los destinos de relaciones antes de modificar el esquema. Después crea

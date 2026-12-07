@@ -1,5 +1,6 @@
 import React, { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { createInstance } from 'i18next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -13,7 +14,8 @@ import {
 } from '../../../shared/api/resource-processing';
 import { ProcessResourceModal } from './ProcessResourceModal';
 import { toast } from '../../../shared/notifications/toast';
-import { getResourceProcessingTasks, resetResourceProcessingTasks } from './process-resource/resourceProcessingTasks';
+import { defineStorageKey, listStorageKeyNames, removeStorage, stringStorageCodec } from '../../../shared/platform/browser-storage';
+import { getResourceProcessingTasks, resetResourceProcessingTasks, restoreResourceProcessingTask } from './process-resource/resourceProcessingTasks';
 
 
 vi.mock('../../../shared/i18n/useLocaleSettings', () => ({ useLocaleSettings: () => ({ numberLocale: 'en-US' }) }));
@@ -99,6 +101,9 @@ let root: Root;
 
 beforeEach(() => {
     vi.useFakeTimers();
+    for (const name of listStorageKeyNames('local', 'gnosi-resource-processing-dismissed:')) {
+        removeStorage(defineStorageKey(name, stringStorageCodec));
+    }
     resetResourceProcessingTasks();
     vi.resetAllMocks();
     container = document.createElement('div');
@@ -269,6 +274,41 @@ describe('resource processing corner monitor', () => {
 
 
 describe('existing backend resource jobs', () => {
+    it('does not reopen an acknowledged warning when revisiting a resource, but keeps its details and shows a new job', async () => {
+        const input = { noteId: 'note-1', sourceTableId: 'resources', title: 'Book' };
+        const interrupted = { ...runningJob, phase: 'partial', running: false, error: 'Connection error.' };
+        const i18n = createInstance();
+        await i18n.init({ lng: 'en', resources: { en: { translation: {} } } });
+        const restore = (job: ResourceProcessingJob) => {
+            act(() => { restoreResourceProcessingTask({ ...input, background: true }, job, i18n.t); });
+        };
+        const card = () => container.querySelector('.resource-processing-card');
+        await render(<ResourceProcessingMonitor />);
+        restore(interrupted);
+        const dismiss = card()?.querySelector<HTMLButtonElement>('.gnosi-close-btn');
+        expect(dismiss).not.toBeNull();
+        act(() => { dismiss?.click(); });
+        expect(card()).toBeNull();
+
+        restore(interrupted);
+        expect(card()).toBeNull();
+        await render(<div />);
+        await render(<ResourceProcessingMonitor />);
+        restore(interrupted);
+        expect(card()).toBeNull();
+
+        vi.mocked(findResumableResourceProcessing).mockResolvedValue(interrupted);
+        await render(<><ResourceProcessingMonitor /><ProcessResourceModal isOpen {...input} onClose={vi.fn()} /></>);
+        await flushProcessing();
+        expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Connection error.');
+        await render(<ResourceProcessingMonitor />);
+        expect(card()).toBeNull();
+
+        restore({ ...interrupted, job_id: 'job-2' });
+        expect(card()?.textContent).toContain('Processing needs attention');
+        expect(startResourceProcessing).not.toHaveBeenCalled();
+    });
+
     it('shows an already running job on opening without starting or estimating another', async () => {
         vi.mocked(findResumableResourceProcessing).mockResolvedValue(runningJob);
         await render(<ProcessingScreen />);
@@ -327,6 +367,77 @@ describe('existing backend resource jobs', () => {
         act(() => { buttonWithText('Publish now (no AI)').click(); });
         await flushProcessing();
         expect(publishSavedResourceProcessing).toHaveBeenCalledWith({ resource_id: 'note-1', source_table_id: 'resources' });
+    });
+
+    it('confirms warning publication separately when reopened from the monitor', async () => {
+        const defaults = await vi.mocked(estimateResourceProcessing)({});
+        const estimate = { ...defaults, saved_chunks: 8, remaining_chunks: 0, can_publish_with_warnings: true, review_checkpoint_job_id: 'partial-1' };
+        vi.mocked(estimateResourceProcessing).mockResolvedValue(estimate);
+        const published = { ...doneJob, published_with_warnings: true, pending_notes: 3, omitted_notes: 2 };
+        vi.mocked(publishSavedResourceProcessing).mockImplementation(() => {
+            vi.mocked(findResumableResourceProcessing).mockResolvedValue(published);
+            return Promise.resolve({ ...started, job: published });
+        });
+        await render(<ProcessingScreen />);
+        act(() => { buttonWithText('Process').click(); });
+        await flushProcessing();
+        closeDialog();
+        const interrupted = { ...runningJob, phase: 'partial' as const, running: false, error: 'reading_passages_pending: 2' };
+        vi.mocked(fetchResourceProcessingStatus).mockResolvedValueOnce(interrupted);
+        await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+        vi.mocked(findResumableResourceProcessing).mockResolvedValue(interrupted);
+        act(() => { container.querySelector<HTMLButtonElement>('.resource-processing-card-open')?.click(); });
+        await flushProcessing();
+        act(() => { buttonWithText('Publish with warnings').click(); });
+        expect(publishSavedResourceProcessing).not.toHaveBeenCalled();
+        const confirm = [...document.body.querySelectorAll<HTMLElement>('[role="dialog"]')]
+            .find(candidate => candidate.textContent.includes('Publish notes pending verification?'));
+        const submit = [...(confirm?.querySelectorAll('button') ?? [])]
+            .find(button => button.textContent.trim() === 'Publish with warnings');
+        expect(submit).toBeDefined();
+        act(() => { submit?.click(); });
+        await flushProcessing();
+        expect(publishSavedResourceProcessing).toHaveBeenCalledExactlyOnceWith({
+            resource_id: 'note-1', source_table_id: 'resources', allow_unverified: true, review_checkpoint_job_id: 'partial-1',
+        });
+        expect(startResourceProcessing).toHaveBeenCalledTimes(1); // Initial process only.
+        const dialog = document.body.querySelector('[role="dialog"]');
+        expect(dialog?.textContent).toContain('Published with warnings');
+        expect(dialog?.textContent).toContain('Notes pending verification: 3');
+        expect(dialog?.textContent).toContain('Notes not published: 2');
+        expect(dialog?.textContent).not.toContain('Resource processed');
+        expect(dialog?.textContent).not.toContain('Publish with warnings');
+        expect(container.querySelector('.resource-processing-monitor')?.textContent).toContain('Published with warnings');
+        expect(toast.success).not.toHaveBeenCalled();
+    });
+
+    it('reopens a result published with warnings and only resumes compatible saved review explicitly', async () => {
+        const defaults = await vi.mocked(estimateResourceProcessing)({});
+        const published = { ...doneJob, published_with_warnings: true, pending_notes: 3, omitted_notes: 2 };
+        vi.mocked(findResumableResourceProcessing).mockResolvedValue(published);
+        vi.mocked(estimateResourceProcessing).mockResolvedValue({ ...defaults, saved_chunks: 0, remaining_chunks: 8 });
+        const onProcessed = vi.fn();
+        const process = <ProcessResourceModal isOpen force noteId="note-1" title="Book" sourceTableId="resources" onClose={vi.fn()} onProcessed={onProcessed} />;
+        await render(process);
+        await flushProcessing();
+        expect(buttonWithText('Resume verification').disabled).toBe(true);
+        expect(document.body.textContent).toContain('Published with warnings');
+        expect(startResourceProcessing).not.toHaveBeenCalled();
+        expect(publishSavedResourceProcessing).not.toHaveBeenCalled();
+        expect(onProcessed).not.toHaveBeenCalled();
+
+        // Simulate reopening after the saved fragments become available again.
+        vi.mocked(estimateResourceProcessing).mockResolvedValue({ ...defaults, saved_chunks: 8, remaining_chunks: 0 });
+        await render(<></>);
+        await render(process);
+        await flushProcessing();
+        expect(buttonWithText('Resume verification').disabled).toBe(false);
+        act(() => { buttonWithText('Resume verification').click(); });
+        await flushProcessing();
+        expect(startResourceProcessing).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+            resource_id: 'note-1', source_table_id: 'resources', force: false,
+        }));
+        expect(publishSavedResourceProcessing).not.toHaveBeenCalled();
     });
 
     it('does not register a late discovery after the dialog closes', async () => {

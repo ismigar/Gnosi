@@ -37,8 +37,6 @@ export function ProcessResourceModal(
             estimateError={processState.estimateError}
             budgetLimit={processState.budgetLimit}
             onBudgetLimit={processState.setBudgetLimit}
-            batchSize={processState.batchSize}
-            onBatchSize={processState.setBatchSize}
             granularity={processState.granularity}
             onGranularity={processState.setGranularity}
             extendingBudget={processState.extendingBudget}
@@ -51,6 +49,8 @@ export function ProcessResourceModal(
             onPublishSaved={() => {
                 void processState.publishSaved();
             }}
+            canPublishWithWarnings={processState.canPublishWithWarnings}
+            onPublishWithWarnings={processState.publishWithWarnings}
             error={processState.error}
             force={processState.force}
             fresh={processState.fresh}

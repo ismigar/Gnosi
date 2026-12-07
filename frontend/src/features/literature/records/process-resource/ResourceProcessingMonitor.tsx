@@ -17,10 +17,10 @@ function ProcessingDetails({ task, onClose }: { readonly task: ResourceProcessin
         budgetLimit={controller.budgetLimit} onBudgetLimit={controller.setBudgetLimit}
         extendingBudget={controller.extendingBudget} extendBudgetError={controller.extendBudgetError}
         onExtendBudget={(additionalUsd) => { void controller.extendBudget(additionalUsd); }}
-        batchSize={controller.batchSize} onBatchSize={controller.setBatchSize}
         granularity={controller.granularity} onGranularity={controller.setGranularity}
         canStart={controller.canStart}
         canPublishSaved={controller.canPublishSaved} onPublishSaved={() => { void controller.publishSaved(); }}
+        canPublishWithWarnings={controller.canPublishWithWarnings} onPublishWithWarnings={controller.publishWithWarnings}
         error={task.error} force={controller.force} fresh={controller.fresh} onReprocess={controller.reprocess} job={task.job} modalRef={modalRef}
         onCancel={onClose} onDismiss={onClose} onStart={() => { void controller.start(); }}
         state={task.state} title={task.title} />;
@@ -31,10 +31,12 @@ function ProcessingCard({ task, onOpen }: { readonly task: ResourceProcessingTas
     const phase = getProcessPhase(task.job);
     const progress = getProgressPercent(task.job);
     const running = task.state === 'running';
-    const needsReview = (task.job?.warnings?.length ?? 0) > 0;
+    const publishedWithWarnings = task.state === 'done' && task.job?.published_with_warnings === true;
+    const needsReview = publishedWithWarnings || (task.job?.warnings?.length ?? 0) > 0;
     const Icon = running ? Loader2 : task.state === 'done' && !needsReview ? CheckCircle2 : AlertTriangle;
     const status = running ? t(`llm_wiki.phase_${phase.key}`, phase.defaultLabel)
-        : task.state === 'done' ? needsReview ? t('llm_wiki.done_with_warnings', 'Saved with observations to review') : t('llm_wiki.done_title', 'Resource processed')
+        : publishedWithWarnings ? t('llm_wiki.published_with_warnings_title', 'Published with warnings')
+            : task.state === 'done' ? needsReview ? t('llm_wiki.done_with_warnings', 'Saved with observations to review') : t('llm_wiki.done_title', 'Resource processed')
             : t('llm_wiki.background_error', 'Processing needs attention');
     return <article className="resource-processing-card">
         <button type="button" className="resource-processing-card-open" onClick={onOpen}
@@ -56,7 +58,7 @@ function ProcessingCard({ task, onOpen }: { readonly task: ResourceProcessingTas
             </span>
             <Maximize2 size={14} aria-hidden="true" />
         </button>
-        {!running && <button type="button" className="gnosi-close-btn" onClick={() => { dismissResourceProcessingTask(task.id); }}
+        {!running && <button type="button" className="gnosi-close-btn" onClick={() => { dismissResourceProcessingTask(task.id, true); }}
             aria-label={t('llm_wiki.background_dismiss', { defaultValue: 'Dismiss processing result: {{title}}', title: task.title || t('llm_wiki.modal_title') })}><X /></button>}
     </article>;
 }

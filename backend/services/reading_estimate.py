@@ -22,8 +22,9 @@ from backend.domains.llm_wiki.reading_identity import job_identity, reading_iden
 def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_root: Path,
              source_table: dict[str, object], source_config: dict[str, object],
              brain_table_id: str, *, force: bool = False, batch_size: int = 4, granularity: str = "balanced", source_title: str = "", language: str = "") -> dict[str, Any]:
-    from backend.domains.llm_wiki.reading_granularity import normalize_granularity
+    from backend.domains.llm_wiki.reading_granularity import granularity_estimate_factors, normalize_granularity
     granularity = normalize_granularity(granularity)
+    factors = granularity_estimate_factors(granularity)
     runtime = prepare_reading_runtime(vault_root)
     origins, warnings = llm_wiki_extractors.extract_resource_sources(metadata, body, vault_root, source_table, source_config)
     if not origins:
@@ -48,7 +49,8 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
     semantic_cost = {}
     if semantic:
         from backend.services.reading_semantic_estimate import phase_estimate
-        semantic_cost = phase_estimate(runtime, chunks, remaining, dimensions, saved, batch_size, price_count=count)
+        semantic_cost = phase_estimate(runtime, chunks, remaining, dimensions, saved, batch_size,
+                                       price_count=count, granularity=granularity)
         calls = semantic_cost["planned_calls"]
         restore_calls = 0
         input_bound = semantic_cost["input_token_bound"]
@@ -72,7 +74,7 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
         passages = sum(count(encoded(group)) for group in groups)
         restore_input = count(encoded(saved.get("plans", {}))) if restore_calls else 0
         input_bound = 2*passages + repeated + 2*restore_input
-        output_assumed = sum(count(encoded(chunk)) for chunk in remaining)//2 + 512*calls
+        output_assumed = int(sum(count(encoded(chunk)) for chunk in remaining) * factors.note_ratio) + 512*calls
         output_bound = 16384*calls
     rates = _rates(runtime)
     low, high, flex = _quote(runtime, rates, semantic, input_bound, output_assumed, output_bound, semantic_cost)
@@ -85,11 +87,12 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
         from backend.domains.llm_wiki.review_draft_batches import additional_review_calls, check_draft_capacity
         check_draft_capacity(reviewer, chunks, saved.get("plans", {}), dimensions, source_title, language)
         review_rates = _rates(reviewer)
-        sampled, sample_count, targeted = independent_work(chunks, saved, reviewer.identity)
+        sampled, sample_count, targeted = independent_work(chunks, saved, reviewer.identity, granularity=granularity)
         # Forecast one extra flagged passage per remaining extraction batch. Allow
         # every remaining passage and additional map reductions in the upper projection.
         remaining_segments = sum(len(records(c.get("segments"))) for c in remaining)
-        possible_flags = min(semantic_cost["phase_calls"]["interpretation"], remaining_segments)
+        raw_flags = min(semantic_cost["phase_calls"]["interpretation"], remaining_segments)
+        possible_flags = min(remaining_segments, math.ceil(raw_flags * factors.review_flag_factor)) if raw_flags else 0
         passages = sum(len(records(c.get("segments"))) for c in chunks)
         completed = saved.get("independent_revision") == reviewer.identity and saved.get("independent_synthesis")
         extra_batches = additional_review_calls(reviewer, chunks, saved.get("plans", {}), sampled, dimensions, source_title, language)
@@ -99,7 +102,8 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
                               // max(1, sum(len(records(c.get("segments"))) for c in chunks)))
         input_per_call = review_count(reviewer.instructions) + 6 * typical_passage + 4096
         review_calls, review_input, review_output, review_bound = independent_estimate(
-            reviewer, review_count, expected_passages, targeted, extra_batches, int(not completed), typical_passage)
+            reviewer, review_count, expected_passages, targeted, extra_batches, int(not completed), typical_passage,
+            granularity=granularity)
         possible_reviews = min(passages, sample_count + remaining_segments)
         extra_calls = max(0, possible_reviews + extra_batches + int(not completed) - review_calls)
         if possible_reviews > 1:
@@ -117,15 +121,24 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
         output_assumed += review_output
         output_bound += review_bound
         semantic_cost["phase_calls"]["independent_review"] = review_calls
+        review_agent_id, review_agent_name, review_agent_managed_by = _agent_identity(reviewer)
         review_fields = {"review_provider": reviewer.provider, "review_model": reviewer.model,
+            "review_agent_id": review_agent_id, "review_agent_name": review_agent_name,
+            "review_agent_managed_by": review_agent_managed_by,
             "review_cost_in_per_million_usd": review_rates["cost_in"] if review_rates else None,
             "review_cost_out_per_million_usd": review_rates["cost_out"] if review_rates else None}
         identity = job_identity(identity, reviewer.identity)
     budget = None
     if previous.get("job_id") or previous.get("budget_id"):
         budget = reading_budget.book_status(str(previous.get("budget_id") or ""), vault_root, str(source_table.get("id") or ""), resource_id)
+    agent_id, agent_name, agent_managed_by = _agent_identity(runtime)
+    review_checkpoint_job_id = str(previous.get("job_id") or "").strip()
+    can_publish_with_warnings = bool(review_checkpoint_job_id and previous.get("published_with_warnings") is not True
+                                     and not any(origin.get("kind") in {"audio", "video"} for origin in origins)
+                                     and _can_publish_with_warnings(semantic, remaining, saved))
     return {**semantic_cost, **review_fields, "_reading_identity": identity, "estimate_id": fingerprint([identity, source_title, language, rates, batch_size, len(saved.get("plans", {})), previous_plans, token_method, input_bound, output_assumed, high, flex, *([granularity] if granularity != "balanced" else [])]),
             "granularity": granularity,
+            "agent_id": agent_id, "agent_name": agent_name, "agent_managed_by": agent_managed_by,
             "provider": runtime.provider, "model": runtime.model, "currency": "USD", "priced": priced,
             "processing_tier": "flex" if flex else "default",
             "display_currency": currency_context(),
@@ -137,7 +150,22 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
             "source_token_bound": source_tokens, "token_count_method": token_method, "input_token_bound": input_bound,
             "output_tokens_assumed": output_assumed, "output_token_bound": output_bound,
             "cost_usd": low, "cost_with_repairs_usd": high, "budget": budget, "warnings": warnings,
-            "can_publish_saved_review": _can_publish_saved(semantic, remaining, saved)}
+            "can_publish_saved_review": _can_publish_saved(semantic, remaining, saved),
+            "can_publish_with_warnings": can_publish_with_warnings,
+            "review_checkpoint_job_id": review_checkpoint_job_id if can_publish_with_warnings else None}
+
+
+def _agent_identity(runtime: Any) -> tuple[str | None, str | None, str | None]:
+    snapshot = getattr(runtime, "snapshot", None)
+    profile = getattr(snapshot, "profile", None)
+    profile_dict = profile if isinstance(profile, dict) else {}
+    raw_id = getattr(runtime, "agent_id", None) or getattr(snapshot, "agent_id", None) or profile_dict.get("id")
+    agent_id = str(raw_id).strip() if isinstance(raw_id, str) and raw_id.strip() else None
+    raw_name = profile_dict.get("name")
+    agent_name = str(raw_name).strip() if isinstance(raw_name, str) and raw_name.strip() else None
+    raw_managed = profile_dict.get("managed_by")
+    managed_by = str(raw_managed).strip() if isinstance(raw_managed, str) and raw_managed.strip() else None
+    return agent_id, agent_name, managed_by
 
 
 def _can_publish_saved(semantic: bool, remaining: list[dict[str, object]], saved: dict[str, Any]) -> bool:
@@ -153,6 +181,15 @@ def _can_publish_saved(semantic: bool, remaining: list[dict[str, object]], saved
         and (saved.get("pending_audits") or saved.get("independent_revision"))
     )
 
+
+
+def _can_publish_with_warnings(semantic: bool, remaining: list[dict[str, object]], saved: dict[str, Any]) -> bool:
+    # _saved_state has already checked source, engine, depth and runtime identity.
+    plans = saved.get("plans")
+    return bool(semantic and not remaining and isinstance(plans, dict) and plans
+                and any(records(plan.get("notes")) for plan in plans.values() if isinstance(plan, dict))
+                and not saved.get("review_drafts") and not saved.get("extraction_requests")
+                and saved.get("global_map") and saved.get("notes_map") and saved.get("pending_review_groups"))
 
 
 def _rates(runtime: Any) -> dict[str, Any] | None:
@@ -202,7 +239,8 @@ def _saved_state(previous: dict[str, Any], identity: str, semantic: bool, force:
                  legacy_revision: Callable[[str], str] | None = None) -> tuple[dict[str, Any], int]:
     saved: dict[str, Any] = {}
     previous_plans = 0
-    if not force and previous.get("phase") in {llm_wiki.PHASE_PARTIAL, llm_wiki.PHASE_ERROR}:
+    if not force and (previous.get("phase") in {llm_wiki.PHASE_PARTIAL, llm_wiki.PHASE_ERROR}
+                      or previous.get("published_with_warnings") is True):
         for job_id in llm_wiki_storage.resume_checkpoint_jobs(str(previous.get("job_id") or "")):
             legacy = llm_wiki_storage.load_checkpoint(job_id, "agent-state")
             if semantic and isinstance(legacy, dict) and isinstance(legacy.get("plans"), dict):

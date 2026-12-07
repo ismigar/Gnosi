@@ -7,7 +7,8 @@ from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Protocol
+import re
+from typing import NotRequired, Protocol, TypedDict
 
 from backend.domains.llm_wiki.brain_fields import role_value
 from backend.domains.llm_wiki.field_catalogs import catalog_value
@@ -118,6 +119,16 @@ class _WriteContext:
     dependencies: WritingDependencies
 
 
+class AppliedNotes(TypedDict):
+    created: list[str]
+    created_ids: list[str]
+    updated: list[str]
+    index_changed_ids: NotRequired[list[str]]
+    index_resource_ids: NotRequired[list[str]]
+    index_prior_groups: NotRequired[dict[str, list[str]]]
+    pending_review_titles: NotRequired[list[str]]
+
+
 def apply_plan(
     plan: dict[str, object],
     source_page_id: str,
@@ -131,7 +142,7 @@ def apply_plan(
     dependencies: WritingDependencies,
     on_progress: Callable[[int], None] | None = None,
     check_write: Callable[[], None] | None = None,
-) -> dict[str, list[str]]:
+) -> AppliedNotes:
     """Apply validated reading notes idempotently using stable managed keys."""
     if check_write is not None:
         check_write()
@@ -177,29 +188,41 @@ def apply_plan(
     created: list[str] = []
     created_ids: list[str] = []
     updated: list[str] = []
+    updated_ids: list[str] = []
+    prior_groups: dict[str, set[str]] = {
+        str(field_id): set()
+        for field_id in iterable_values(resolved_config.get("index_field_ids") or [])
+        if str(field_id) in props_by_id
+    }
+    resource_ids: set[str] = set()
+    from backend.domains.llm_wiki.index_rendering import dimension_keys
+    for page in [*existing.managed_for_resource, *(page for candidates in existing.legacy_by_position.values() for page in candidates)]:
+        meta = dependencies.page_metadata(page)
+        identifier = _index_page_id(page, meta)
+        if not identifier or meta.get("llm_wiki_role") or meta.get("llm_wiki_stale"):
+            continue
+        resource_ids.add(identifier)
+        for field_id, keys in prior_groups.items():
+            keys.update(dimension_keys(meta, props_by_id[field_id]))
     active_keys: set[str] = set()
+    pending_review_titles: list[str] = []
     raw_notes = plan.get("notes")
     notes = raw_notes if isinstance(raw_notes, list) else []
     notes = [dict(note) for note in notes if isinstance(note, dict)]
-    section_prop = next((prop for prop in props_by_id.values()
-                         if _mapping(prop.get("config")).get("source_sections")), None)
-    if section_prop is not None:
-        from backend.domains.llm_wiki.source_sections import persist_sections
-        raw_structure = plan.get("source_structure")
-        structure = [row for row in raw_structure if isinstance(row, dict)] if isinstance(raw_structure, list) else []
-        sections = persist_sections([*structure, *notes], section_prop, brain_table_id, source_table_id,
-                                    source_page_id, source_title, dependencies)
-        for note in notes:
-            ids = sections.get(str(note.get("managed_key") or ""), [])
-            note["source_section_id"] = ids[-1] if ids else ""
-            note["source_section_ancestor_ids"] = ids[:-1]
+    if plan.get("reviewed") is True:
+        notes = [{**note, "review_status": "validated"} for note in notes]
+    _bind_note_sections(plan, notes, context)
     progress = 75
     for position, note in enumerate(notes, 1):
         outcome = _apply_note(note, context, active_keys)
         if outcome is not None:
             action, title, identifier = outcome
+            if note.get("review_status") == "pending":
+                pending_review_titles.append(title)
             if action == "updated":
                 updated.append(title)
+                if identifier:
+                    updated_ids.append(identifier)
             else:
                 created.append(title)
                 created_ids.append(identifier)
@@ -207,8 +230,36 @@ def apply_plan(
         if on_progress is not None and next_progress > progress:
             on_progress(next_progress)
             progress = next_progress
-    _mark_stale_notes(context, active_keys)
-    return {"created": created, "created_ids": created_ids, "updated": updated}
+    if plan.get("published_with_warnings") is not True:
+        updated_ids.extend(_mark_stale_notes(context, active_keys))
+    result: AppliedNotes = {
+        "created": created,
+        "created_ids": created_ids,
+        "updated": updated,
+        "index_changed_ids": sorted(set(created_ids + updated_ids)),
+        "index_resource_ids": sorted(resource_ids | set(created_ids) | set(updated_ids)),
+        "index_prior_groups": {key: sorted(values) for key, values in prior_groups.items() if values},
+    }
+    if plan.get("published_with_warnings") is True:
+        result["pending_review_titles"] = pending_review_titles
+    return result
+
+
+def _bind_note_sections(
+    plan: dict[str, object], notes: list[dict[str, object]], context: _WriteContext,
+) -> None:
+    section_prop = next((prop for prop in context.props_by_id.values()
+                         if _mapping(prop.get("config")).get("source_sections")), None)
+    if section_prop is not None:
+        from backend.domains.llm_wiki.source_sections import persist_sections
+        raw_structure = plan.get("source_structure")
+        structure = [row for row in raw_structure if isinstance(row, dict)] if isinstance(raw_structure, list) else []
+        sections = persist_sections([*structure, *notes], section_prop, context.brain_table_id, context.source_table_id,
+                                    context.source_page_id, context.source_title, context.dependencies)
+        for note in notes:
+            ids = sections.get(str(note.get("managed_key") or ""), [])
+            note["source_section_id"] = ids[-1] if ids else ""
+            note["source_section_ancestor_ids"] = ids[:-1]
 
 
 def _apply_note(
@@ -216,7 +267,10 @@ def _apply_note(
     context: _WriteContext,
     active_keys: set[str],
 ) -> tuple[str, str, str] | None:
+    placeholder = note.get("review_placeholder") is True
     title = str(note.get("title") or "").strip()
+    if placeholder:
+        title = f"{_pending_excerpt_text(note)[0]} · {note.get('position') or title}"
     managed_key = str(note.get("managed_key") or "").strip()
     if not title or not managed_key:
         return None
@@ -224,7 +278,7 @@ def _apply_note(
     idea = classification_property({"properties": list(context.props_by_id.values())}, context.config)
     if idea and str(idea["id"]) not in _mapping(note.get("dimensions")) and str(idea["id"]) not in context.source_dimensions:
         legacy = legacy_classification(note, idea)
-        if legacy is None:
+        if legacy is None and not placeholder:
             raise ValueError("Missing idea classification; complete the saved reading plan before writing")
         note["dimensions"] = {**_mapping(note.get("dimensions")), str(idea["id"]): legacy}
     metadata = _build_note_metadata(note, title, managed_key, context)
@@ -239,7 +293,7 @@ def _apply_note(
         },
         {key: prop for key, prop in context.props_by_id.items() if not processing_owned(prop)},
     )
-    if idea:
+    if idea and not placeholder:
         metadata["llm_wiki_idea_classification"] = provenance(
             str(idea["id"]), metadata.get(str(idea["name"])),
             str(note.get("classification_reason") or "Explicit configured or legacy classification"),
@@ -261,8 +315,14 @@ def _apply_note(
         context.source_page_id,
         context.source_table_id,
     )
-    managed_body = (str(note.get("body_md") or "").strip() + citations).strip()
+    body_text = _pending_excerpt_text(note)[1] if placeholder else str(note.get("body_md") or "").strip()
+    managed_body = (_pending_review_notice(note) + body_text + citations).strip()
     page = _existing_page(note, managed_key, context.existing)
+    if (page is not None and note.get("review_status") == "pending"
+            and context.dependencies.page_metadata(page).get("llm_wiki_review_status") in {"validated", "joint_validated"}):
+        # A later explicit partial publication cannot replace a known verified
+        # managed note with its earlier draft.
+        return None
     if page is not None and _update_existing_page(
         page,
         metadata,
@@ -270,7 +330,7 @@ def _apply_note(
         managed_body,
         context.dependencies,
     ):
-        return "updated", title, ""
+        return "updated", title, _index_page_id(page, context.dependencies.page_metadata(page))
     identifier = context.dependencies.uuid_factory()
     metadata["id"] = identifier
     table: RegistryData = {"properties": list(context.props_by_id.values())}
@@ -285,6 +345,61 @@ def _apply_note(
         lambda: context.dependencies.replace_note_block("", managed_key, managed_body),
     )
     return "created", title, identifier
+
+
+_PENDING_REVIEW_TEXT = {
+    "ca": ("Pendent de revisió", "La revisió conjunta no s’ha completat per a aquesta nota.",
+           "S’han retirat les cites que no s’han pogut verificar."),
+    "es": ("Pendiente de revisión", "La revisión conjunta no se ha completado para esta nota.",
+           "Se han retirado las citas que no se han podido verificar."),
+    "fr": ("En attente de révision", "La révision d’ensemble de cette note n’est pas terminée.",
+           "Les citations non vérifiables ont été retirées."),
+    "en": ("Review pending", "The joint review of this note is not complete.",
+           "Citations that could not be verified have been removed."),
+}
+
+
+def _pending_language(note: dict[str, object]) -> str:
+    language = str(note.get("review_language") or "").casefold().strip()
+    lang = {"català": "ca", "catalan": "ca", "español": "es", "castellano": "es", "spanish": "es",
+            "français": "fr", "french": "fr", "english": "en"}.get(language, language.split("-", 1)[0])
+    return lang if lang in _PENDING_REVIEW_TEXT else "en"
+
+
+def _pending_review_labels(note: dict[str, object]) -> tuple[str, str, str]:
+    return _PENDING_REVIEW_TEXT[_pending_language(note)]
+
+
+def _pending_excerpt_text(note: dict[str, object]) -> tuple[str, str]:
+    return {
+        "ca": ("Fragment de la font", "L’esborrany necessita correccions. Consulta el fragment original verificat."),
+        "es": ("Fragmento de la fuente", "El borrador necesita correcciones. Consulta el fragmento original verificado."),
+        "fr": ("Extrait de la source", "Le brouillon doit être corrigé. Consultez l’extrait original vérifié."),
+        "en": ("Source excerpt", "The draft needs corrections. See the verified original excerpt."),
+    }[_pending_language(note)]
+
+
+def _pending_review_reason(note: dict[str, object]) -> str:
+    _, generic, removed = _pending_review_labels(note)
+    if note.get("review_stage") == "independent":
+        generic = {
+            _PENDING_REVIEW_TEXT["ca"][1]: "La revisió independent no s’ha completat per a aquesta nota.",
+            _PENDING_REVIEW_TEXT["es"][1]: "La revisión independiente no se ha completado para esta nota.",
+            _PENDING_REVIEW_TEXT["fr"][1]: "La révision indépendante de cette note n’est pas terminée.",
+            _PENDING_REVIEW_TEXT["en"][1]: "The independent review of this note is not complete.",
+        }[generic]
+    detail = re.sub(r"^(?:note|nota)[_ ]\d+\s*:\s*", "", " ".join(str(note.get("review_reason") or "").split()),
+                    flags=re.IGNORECASE)[:400]
+    withheld = _pending_excerpt_text(note)[1] if note.get("review_placeholder") else ""
+    return " ".join(text for text in (generic, detail, removed if note.get("review_citations_removed") else "", withheld) if text)
+
+
+def _pending_review_notice(note: dict[str, object]) -> str:
+    if note.get("review_status") != "pending":
+        return ""
+    label, _, _ = _pending_review_labels(note)
+    reason = re.sub(r"([\\`*_{}\[\]<>|~])", r"\\\1", _pending_review_reason({**note, "review_placeholder": False}))
+    return f"> **{label}.** {reason}\n\n"
 
 
 def _build_note_metadata(
@@ -318,6 +433,10 @@ def _build_note_metadata(
             context.relation_name: [f"[[{context.source_title}|{context.source_page_id}]]"],
         }
     )
+    if note.get("review_status") in {"pending", "validated", "joint_validated"}:
+        metadata["llm_wiki_review_status"] = note["review_status"]
+    if note.get("review_status") == "pending":
+        metadata["llm_wiki_review_reason"] = _pending_review_reason(note)
     _replace_role_metadata(metadata, note, position, context)
     tags_id = str(_mapping(context.config.get("brain_roles")).get("tags") or "")
     if context.explicit_assignments and tags_id not in context.assignment_ids:
@@ -446,6 +565,9 @@ def _update_existing_page(
         str(getattr(page, "id", "") or old_metadata.get("id") or ""),
     )
     _preserve_user_fields(old_metadata, metadata, dependencies)
+    for field in ("llm_wiki_review_status", "llm_wiki_review_reason"):
+        if field not in metadata:
+            old_metadata.pop(field, None)
     old_metadata.update(metadata)
     _stamp_existing_dates(old_metadata, path, dependencies)
     dependencies.write_managed_page(
@@ -494,7 +616,12 @@ def _stamp_existing_dates(
     )
 
 
-def _mark_stale_notes(context: _WriteContext, active_keys: set[str]) -> None:
+def _index_page_id(page: object, metadata: PageMetadata) -> str:
+    return str((page.get("id") if is_record(page) else getattr(page, "id", None)) or metadata.get("id") or "")
+
+
+def _mark_stale_notes(context: _WriteContext, active_keys: set[str]) -> list[str]:
+    stale_ids: list[str] = []
     for page in context.existing.managed_for_resource:
         metadata = context.dependencies.page_metadata(page)
         key = str(metadata.get("llm_wiki_key") or "")
@@ -515,6 +642,10 @@ def _mark_stale_notes(context: _WriteContext, active_keys: set[str]) -> None:
         old_metadata["llm_wiki_stale"] = True
         _stamp_existing_dates(old_metadata, path, context.dependencies)
         context.dependencies.write_managed_page(path, old_metadata, old_body)
+        identifier = _index_page_id(page, old_metadata)
+        if identifier:
+            stale_ids.append(identifier)
+    return stale_ids
 
 
 def _properties_by_id(table: RegistryData) -> dict[str, RegistryData]:

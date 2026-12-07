@@ -879,6 +879,21 @@ déterministe avec un rapport dans la même vue et des propositions de connexion
 par IA qui actualisent et ouvrent la boîte existante. La maintenance ne figure
 plus dans les paramètres du plugin.
 
+Après la publication, la recherche du Cerveau intègre les notes écrites et
+Gnosi met à jour les index de la ressource et des dimensions concernées sans
+relire les autres notes. Si un fichier nécessaire est indisponible ou qu’une
+vérification globale est en cours, les mises à jour en attente sont
+enregistrées localement sans faire échouer la publication. Une mise à jour
+partielle conserve les anciennes entrées de recherche qui n’ont pas pu être
+vérifiées. **Outils du Cerveau → Vérifier le Cerveau** et la maintenance
+planifiée relancent d’abord les index en attente, sans republier les notes ni
+demander de vérification par IA.
+
+Modifier une note de lecture conserve sa section actuelle sans la rechercher à
+nouveau. Une section temporairement indisponible ne bloque donc pas
+l’enregistrement automatique. Pour choisir une autre section, celle-ci doit
+appartenir à la même source.
+
 `backend/domains/configuration/llm_wiki.py` valide la table Brain, les tables
 sources, les dimensions catégorielles, les champs de fichier et d'URL, les valeurs
 fixes et les cibles des relations avant toute mutation du schéma. Il met ensuite

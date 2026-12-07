@@ -185,7 +185,7 @@ def test_build_offline_plan_applies_saved_audits_and_never_calls_ai(monkeypatch:
     }
 
     class FakeContextualReader:
-        def __init__(self, deps: object, *args: object) -> None:
+        def __init__(self, deps: object, *args: object, **kwargs: object) -> None:
             self.deps = deps
             self.chunks = chunks
             self.origins = [origin]

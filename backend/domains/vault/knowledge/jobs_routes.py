@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING, Literal, Never
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
-from backend.services.reading_budget import BOOK_LIMIT_USD
 from backend.domains.configuration.ai.contracts import CurrencyInfoResponse
 from backend.domains.llm_wiki.lint_contracts import LintReport
 from backend.domains.llm_wiki.reading_granularity import ReadingGranularity
@@ -56,7 +55,7 @@ class LlmWikiProcessRequest(BaseModel):
     source_table_id: str = ""
     force: bool = False
     language: str = ""
-    max_cost_usd: float = Field(default=BOOK_LIMIT_USD, gt=0, allow_inf_nan=False)
+    max_cost_usd: float = Field(default=5.0, gt=0, allow_inf_nan=False)
     batch_size: int = Field(default=4, ge=1, le=4)
     granularity: ReadingGranularity = "balanced"
     estimate_id: str = ""
@@ -75,6 +74,8 @@ class LlmWikiPublishSavedRequest(BaseModel):
     item_id: str = ""
     source_table_id: str = ""
     language: str = ""
+    allow_unverified: bool = Field(default=False, strict=True)
+    review_checkpoint_job_id: str | None = None
 
 
 class LlmWikiBudgetResponse(BaseModel):
@@ -88,6 +89,12 @@ class LlmWikiBudgetResponse(BaseModel):
 
 
 class LlmWikiEstimateResponse(BaseModel):
+    agent_id: str | None = None
+    agent_name: str | None = None
+    agent_managed_by: str | None = None
+    review_agent_id: str | None = None
+    review_agent_name: str | None = None
+    review_agent_managed_by: str | None = None
     review_provider: str | None = None
     review_model: str | None = None
     review_cost_in_per_million_usd: float | None = None
@@ -112,6 +119,8 @@ class LlmWikiEstimateResponse(BaseModel):
     source_token_bound: int
     token_count_method: str | None = None
     can_publish_saved_review: bool | None = None
+    can_publish_with_warnings: bool | None = None
+    review_checkpoint_job_id: str | None = None
     input_token_bound: int
     output_tokens_assumed: int
     output_token_bound: int
@@ -137,6 +146,9 @@ class LlmWikiJobResponse(BaseModel):
     chunks_total: int | None = None
     chunks_done: int | None = None
     pending_passages: int | None = None
+    published_with_warnings: bool | None = None
+    pending_notes: int | None = None
+    omitted_notes: int | None = None
     pages_touched: int | None = None
     created: list[str] | None = None
     updated: list[str] | None = None
@@ -778,6 +790,8 @@ async def llm_wiki_publish_saved(
             payload.resource_id or payload.item_id,
             source_table_id=payload.source_table_id,
             language=payload.language,
+            allow_unverified=payload.allow_unverified,
+            review_checkpoint_job_id=payload.review_checkpoint_job_id,
         )
     except LlmWikiActionError as exc:
         raise _legacy.HTTPException(status_code=exc.status_code, detail=exc.detail) from exc

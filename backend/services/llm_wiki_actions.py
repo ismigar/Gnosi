@@ -13,9 +13,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Protocol, cast
 
-from backend.services.reading_budget import BOOK_LIMIT_USD
 from backend.domains.vault.registry.records import is_record
-from backend.utils.open_values import get_value, iterable_values
+from backend.utils.open_values import get_value, integer_value, iterable_values
 from backend.utils.metadata_io import MetadataUnavailable, read_metadata_text
 
 
@@ -92,7 +91,7 @@ def start_source_process(
     source_table_id: str = "",
     force: bool = False,
     language: str = "",
-    max_cost_usd: float = BOOK_LIMIT_USD,
+    max_cost_usd: float = 5.0,
     batch_size: int = 4,
     granularity: str = "balanced",
     estimate_id: str = "",
@@ -237,6 +236,7 @@ def run_maintenance(*, semantic: bool = False) -> Dict[str, object]:
     from backend.services import (
         llm_wiki_config,
         llm_wiki_indices,
+        llm_wiki_index_jobs,
         llm_wiki_lint,
         llm_wiki_suggestions,
     )
@@ -245,6 +245,15 @@ def run_maintenance(*, semantic: bool = False) -> Dict[str, object]:
     brain_table_id = str(config.get("brain_table_id") or "")
     if not brain_table_id:
         raise LlmWikiActionError(400, "No Brain table is configured")
+    pending_retry = None if semantic else llm_wiki_index_jobs.retry_pending_indexes(brain_table_id, config)
+    if pending_retry is not None:
+        return {
+            "indexes": pending_retry,
+            "lint": {"note_count": 0, "counts": {}, "index_retry_only": True,
+                     "index_pending": sum(integer_value(pending_retry.get(key) or 0) for key in ("pending_notes", "pending_indexes"))},
+            "suggestions_queued": 0,
+            "suggestions_pending": len(llm_wiki_suggestions.load_queue()),
+        }
     index_report = llm_wiki_indices.rebuild_indexes(brain_table_id, config)
     source_ids = [
         str(get_value(item, "table_id") or "")

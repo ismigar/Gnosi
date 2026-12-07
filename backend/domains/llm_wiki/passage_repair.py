@@ -192,9 +192,28 @@ def _validate_evidence_preservation(
     previous: list[dict[str, object] | None],
     recovered: list[dict[str, object]],
     originals: list[dict[str, object]],
+    running_margins: set[str] | None = None,
 ) -> None:
-    if not visual_attached:
-        validate_preserved_evidence(notes, previous, recovered, originals)
+    if visual_attached:
+        return
+    if running_margins:
+        def body_evidence(note: dict[str, object] | None) -> dict[str, object] | None:
+            if note is None:
+                return None
+            citations = []
+            for citation in records(note.get("citations")):
+                quote = str(citation["quote"])
+                sources = [source for source in originals
+                           if source["id"] == citation["segment_id"] and quote in str(source["text"])]
+                # Only release citations bound exclusively to an identified
+                # running margin. Unknown bindings and body slices remain protected.
+                if not sources or any(segment_source_key(src) not in running_margins for src in sources):
+                    citations.append(citation)
+            return {**note, "citations": citations}
+
+        previous = [body_evidence(note) for note in previous]
+        recovered = [body for note in recovered if (body := body_evidence(note)) is not None]
+    validate_preserved_evidence(notes, previous, recovered, originals)
 
 
 def _reusable_assessment_proposal(
@@ -243,7 +262,7 @@ def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: d
         passage, original_positions = amended_passage(answer, retained, primary)
         notes = audited_draft_notes(reader, reviewer, primary, passage, originals)
         previous = [supported_notes[i] if i is not None else None for i in original_positions]
-        _validate_evidence_preservation(visual_attached, notes, previous, recovered, originals)
+        _validate_evidence_preservation(visual_attached, notes, previous, recovered, originals, reader.pdf_running_margins)
         mapped = [retained_positions[i] if i is not None else None for i in original_positions]
         if assessment:
             passage = {**passage, "_coverage_citations": coverage_citations(answer, primary, originals)}
@@ -378,6 +397,24 @@ def prepare_draft_review(reader: ContextualReader, reviewer: ReviewRuntime, chun
                        set(completed), rejected)
 
 
+def _extend_repair_sources(
+    reviewer: ReviewRuntime, draft: dict[str, object], sources: list[dict[str, object]],
+    surrounding: list[dict[str, object]], findings: tuple[str, ...], extra_keys: list[str],
+) -> None:
+    used = {segment_source_key(s) for s in sources}
+    room = min(reviewer.input_budget // 10, reviewer.input_budget // 2 -
+               reviewer.count_tokens(encoded([sources, draft, findings])))
+    for original in surrounding:
+        key = segment_source_key(original)
+        if key not in used:
+            cost = reviewer.count_tokens(encoded(source_view(original)))
+            if cost <= room:
+                sources.append(original)
+                used.add(key)
+                extra_keys.append(key)
+                room -= cost
+
+
 def resolve_rejection(reader: ContextualReader, reviewer: ReviewRuntime, review: DraftReview, position: int,
                       neighbours: dict[str, list[dict[str, object]]], evidence: list[dict[str, object]],
                       checkpoint_jobs: tuple[str, ...], prior_issue: str, prior_findings: tuple[str, ...] | None = None,
@@ -387,6 +424,12 @@ def resolve_rejection(reader: ContextualReader, reviewer: ReviewRuntime, review:
     source, draft = review.primary[position], review.passages[position]
     sources = repair_sources(source, draft, neighbours[passage_key(source)], evidence)
     cited = repair_sources(source, draft, [], sources)
+
+    def repair_context() -> PageContext:
+        return page_context(reader.pdf_edges, sources, cited, body_slices=reader.pdf_body_slices,
+                            next_body=reader.next_pdf_body_passages if reader.pdf_edges.get(str(source["id"])) else None,
+                            continuation_from=segment_source_key(source))
+
     extra_keys = list((rejected_proposal or {}).get("repair_context", []))
     if extra_keys:
         available = {segment_source_key(s): s for s in surrounding or []}
@@ -397,27 +440,16 @@ def resolve_rejection(reader: ContextualReader, reviewer: ReviewRuntime, review:
         # A failed draft or its assessor can need a list introduction, speaker
         # or qualification several short paragraphs away. Reuse paid work first.
         try:
-            initial = page_context(reader.pdf_edges, sources, cited, body_slices=reader.pdf_body_slices)
+            initial = repair_context()
             passage = repair_passage(reader, reviewer, source, draft, sources, review.rejected[position],
                                      initial, checkpoint_jobs, prior_issue, prior_findings, rejected_proposal,
                                      checkpoint_only=True)
             return passage, [*sources, *initial.additions]
         except ReadingCheckpointUnavailable:
             pass
-        used = {segment_source_key(s) for s in sources}
-        room = min(reviewer.input_budget // 10, reviewer.input_budget // 2 -
-                   reviewer.count_tokens(encoded([sources, draft, prior_findings])))
-        for original in surrounding:
-            key = segment_source_key(original)
-            if key not in used:
-                cost = reviewer.count_tokens(encoded(source_view(original)))
-                if cost <= room:
-                    sources.append(original)
-                    used.add(key)
-                    extra_keys.append(key)
-                    room -= cost
+        _extend_repair_sources(reviewer, draft, sources, surrounding, prior_findings, extra_keys)
     while True:
-        context = page_context(reader.pdf_edges, sources, cited, body_slices=reader.pdf_body_slices)
+        context = repair_context()
         try:
             passage = repair_passage(reader, reviewer, source, draft, sources, review.rejected[position],
                                      context, checkpoint_jobs, prior_issue, prior_findings, rejected_proposal)

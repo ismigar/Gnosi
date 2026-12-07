@@ -120,6 +120,90 @@ def attach_repair_visual_page(
     return bound_reviewer, bound_payload
 
 
+_LAYOUT_REVIEW = (
+    " For pages listed in layout_evidence, distinguish visual labels from running prose. A diagram label,"
+    " chart axis, or cell is not an unfinished sentence. Use the attached page to verify visible relationships"
+    " and cite the page with literal labels when possible; never turn adjacent extracted labels into a"
+    " reconstructed verbatim sentence. If the view is unavailable, keep only what the supplied text"
+    " actually supports and leave genuinely unreadable content unresolved."
+)
+
+
+def _review_pdf_locations(
+    reader: ContextualReader, primaries: list[dict[str, object]],
+) -> dict[int, tuple[str, str, int]]:
+    from backend.domains.llm_wiki.chunking import record, records
+    from backend.domains.llm_wiki.semantic_quote_contracts import segment_source_key
+
+    if not primaries:
+        return {}
+    primary_ids = {source["id"] for source in primaries}
+    positions: dict[str, list[int]] = {}
+    for index, source in enumerate(primaries):
+        positions.setdefault(segment_source_key(source), []).append(index)
+    locations: dict[int, tuple[str, str, int]] = {}
+    ambiguous: set[int] = set()
+    for chunk in reader.chunks:
+        if str(chunk.get("kind", "")).lower() != "pdf" or not chunk.get("origin_id"):
+            continue
+        origin_id = str(chunk["origin_id"])
+        label = str(chunk.get("origin_label") or "")
+        for segment in records(chunk.get("segments")):
+            if segment.get("id") not in primary_ids:
+                continue
+            page = record(segment.get("locator")).get("page")
+            if type(page) is not int or page <= 0:
+                continue
+            for index in positions.get(segment_source_key({**segment, "origin_label": label}), []):
+                location = origin_id, label, page
+                if index in locations and locations[index] != location:
+                    ambiguous.add(index)
+                locations[index] = location
+    return {i: loc for i, loc in locations.items() if i not in ambiguous}
+
+
+def review_layout_locations(reader: ContextualReader, primaries: list[dict[str, object]]) -> dict[int, tuple[str, int]]:
+    """Locate only notes anchored on identifiable visual pages."""
+    locations = _review_pdf_locations(reader, primaries)
+    if not locations:
+        return {}
+    visual = reader.pdf_visual_pages
+    return {i: (origin, page) for i, (origin, _, page) in locations.items() if page in visual.get(origin, {})}
+
+
+def review_layout_targets(reader: ContextualReader, primaries: list[dict[str, object]]) -> set[int]:
+    return set(review_layout_locations(reader, primaries))
+
+
+def attach_review_visual_pages(
+    reviewer: Any,
+    reader: ContextualReader,
+    primaries: list[dict[str, object]],
+    payload: dict[str, object],
+) -> tuple[Any, dict[str, object]]:
+    """Bind bounded visual evidence to a review's own pages, not an adjacent document."""
+    if reviewer is None or not primaries:
+        return reviewer, payload
+    origins: dict[str, set[int]] = {}
+    labels: dict[str, str] = {}
+    for origin, label, page in _review_pdf_locations(reader, primaries).values():
+        origins.setdefault(origin, set()).add(page)
+        labels[origin] = label
+    # A single panel has one PDF page-number namespace. Never let it resolve
+    # a visually similar page in a different attachment in the same batch.
+    if len(origins) != 1:
+        return reviewer, payload
+    origin_id, primary_pages = next(iter(origins.items()))
+    visual_map = reader.pdf_visual_pages.get(origin_id, {})
+    reasons = {p: visual_map[p] for p in sorted(primary_pages) if p in visual_map}
+    if not reasons:
+        return reviewer, payload
+    pages = list(reasons)[:4]
+    enriched = {**payload, "layout_evidence": {"document": labels[origin_id], "pages": {str(p): reasons[p] for p in pages}},
+                "instruction": str(payload.get("instruction", "")) + _LAYOUT_REVIEW}
+    return with_visual_pages(reviewer, reader, origin_id, pages, enriched, phase="verify", reasons=reasons)
+
+
 def bind_image(operation: AgentOperation, envelope: Any, png: bytes | None) -> None:
     manifest = envelope.get('facsimile') if isinstance(envelope, dict) else None
     visual = envelope.get('visual_pages') if isinstance(envelope, dict) else None
@@ -127,7 +211,7 @@ def bind_image(operation: AgentOperation, envelope: Any, png: bytes | None) -> N
         return
     if isinstance(visual, dict) and manifest is None:
         phase = envelope.get('phase') if isinstance(envelope, dict) else None
-        if not png or phase not in {'interpret', 'source-repair', 'source-assessment'}:
+        if not png or phase not in {'interpret', 'source-repair', 'source-assessment', 'verify'}:
             raise ValueError('Visual page request requires the bound visual evidence')
         digest = sha256(png).hexdigest()
         if visual.get('png_sha256') != digest:

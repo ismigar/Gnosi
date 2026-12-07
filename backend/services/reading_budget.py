@@ -14,7 +14,6 @@ from backend.services import ai_usage_ledger as ledger
 from backend.services import reading_budget_grant as grants
 
 DEFAULT_LIMIT_USD = 0.50  # Separate limit for note migration.
-BOOK_LIMIT_USD = 5.0
 _current: ContextVar[str] = ContextVar("reading_budget", default="")
 _attempts: ContextVar[tuple[list[str], ...]] = ContextVar("reading_request_attempts", default=())
 
@@ -108,8 +107,8 @@ def _balance(db: Any, identifier: str, account: BookAccount | None = None) -> _B
     if account:
         identifiers.update(account.history)
     allowance = grants.allowance(db, key, identifiers) if key else None
-    if key:
-        limit = min(limit, allowance.total if allowance else Decimal(str(BOOK_LIMIT_USD)))
+    if key and allowance:
+        limit = min(limit, allowance.total)
     spent, held = _usage(db, identifiers)
     return _Balance(limit, spent, held, allowance)
 
@@ -175,7 +174,7 @@ def configure(limit: float, identifier: str = "", *, book: BookAccount | None = 
         if book:
             _attach_book(db, identifier, book)
         balance = _balance(db, identifier)
-        if book and amount > (balance.allowance.total if balance.allowance else Decimal(str(BOOK_LIMIT_USD))):
+        if book and balance.allowance and amount > balance.allowance.total:
             raise ReadingBudgetError("reading_budget_exceeds_book_limit")
         if amount < balance.spent + balance.held:
             raise ReadingBudgetError("reading_budget_below_committed_cost")

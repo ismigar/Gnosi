@@ -34,6 +34,11 @@ describe('table-specific record actions', () => {
     const input = { ...base(), processingConfigured: true, processed: 1234, job: { phase: 'error' } };
     buildRecordActions(input)[0]?.onClick?.();
     expect(input.setPendingAction).toHaveBeenLastCalledWith({ noteId: 'record', action: 'process_resource', sourceTableId: 'resources', force: false });
+    const published = { phase: 'done', published_with_warnings: true };
+    const resume = buildRecordActions({ ...input, job: published })[0];
+    expect(resume?.label).toBe('Resume verification');
+    resume?.onClick?.();
+    expect(input.setPendingAction).toHaveBeenLastCalledWith({ noteId: 'record', action: 'process_resource', sourceTableId: 'resources', force: false });
     buildRecordActions({ ...input, job: { phase: 'done' } })[0]?.onClick?.();
     expect(input.setPendingAction).toHaveBeenLastCalledWith({ noteId: 'record', action: 'process_resource', sourceTableId: 'resources', force: true });
   });
