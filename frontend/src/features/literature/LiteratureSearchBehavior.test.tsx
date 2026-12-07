@@ -1,6 +1,5 @@
 import { MemoryRouter } from 'react-router-dom';
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -21,6 +20,9 @@ import { removeStorage } from '../../shared/platform/browser-storage';
 import { searchHistoryStorageKey } from './workspace/searchHistoryArchive';
 import {
     buttonContaining,
+    click,
+    createTestMount,
+    submit,
     configurationFixture,
     FakeEventStream,
     requiredForm,
@@ -94,44 +96,17 @@ const mockedFetchLiteratureReviews = vi.mocked(fetchLiteratureReviews);
 const mockedFetchLiteratureSearch = vi.mocked(fetchLiteratureSearch);
 const mockedFetchLiteratureSearches = vi.mocked(fetchLiteratureSearches);
 
-let container: HTMLDivElement | null = null;
-let root: Root | null = null;
+const testMount = createTestMount();
+const requiredContainer = testMount.requiredContainer;
 
 beforeAll(() => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
 afterEach(async () => {
-    if (root) {
-        await act(async () => {
-            root?.unmount();
-            await Promise.resolve();
-        });
-    }
-    container?.remove();
-    root = null;
-    container = null;
+    await testMount.unmount();
     vi.clearAllMocks();
 });
-
-function requiredContainer(): HTMLDivElement {
-    if (!container) throw new Error('Literature page container is missing.');
-    return container;
-}
-
-async function click(element: HTMLElement): Promise<void> {
-    await act(async () => {
-        element.click();
-        await Promise.resolve();
-    });
-}
-
-async function submit(form: HTMLFormElement): Promise<void> {
-    await act(async () => {
-        form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-        await Promise.resolve();
-    });
-}
 
 async function renderPage(): Promise<void> {
     streamMocks.supportsEventStreams.mockReturnValue(true);
@@ -141,22 +116,11 @@ async function renderPage(): Promise<void> {
     mockedFetchLiteratureSearch.mockResolvedValue(search);
     mockedCreateLiteratureSearch.mockResolvedValue(search);
 
-    const mountedContainer = document.createElement('div');
-    document.body.appendChild(mountedContainer);
-    const mountedRoot = createRoot(mountedContainer);
-    container = mountedContainer;
-    root = mountedRoot;
-    await act(async () => {
-        mountedRoot.render(
-            <TestApiProvider>
-                <MemoryRouter><LiteraturePage /></MemoryRouter>
-            </TestApiProvider>,
-        );
-        await Promise.resolve();
-    });
-    await act(async () => {
-        await Promise.resolve();
-    });
+    await testMount.render(
+        <TestApiProvider>
+            <MemoryRouter><LiteraturePage /></MemoryRouter>
+        </TestApiProvider>,
+    );
 }
 
 describe('LiteraturePage search results, refresh and history behavior', () => {

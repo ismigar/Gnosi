@@ -5,11 +5,11 @@ import os
 import time
 import uuid
 from pathlib import Path
-from typing import Any, AsyncIterator, Dict, Optional, cast
+from typing import Any, AsyncIterator, Dict, Optional, Sequence, cast
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import BaseMessage, HumanMessage
 
 from backend.agent.context_safety import sanitize_untrusted_context
 from backend.agent.recovery import recovery_metadata
@@ -100,6 +100,19 @@ async def _resolve_notebook_turn(
         str(notebook_turn["principal"]),
         _validated_identifier(str(notebook_turn["session_id"]), "session_id"),
     )
+
+
+async def _prepare_notebook_overview(
+    message: str,
+    contexts: list[dict[str, Any]],
+    *,
+    eligible: bool,
+) -> Sequence[BaseMessage]:
+    if not eligible:
+        return []
+    from backend.domains.agent.notebook_quick import collect_overview
+
+    return await preparation_worker("vault_context", collect_overview, message, contexts)
 
 
 def _chat_user_content(
@@ -390,12 +403,11 @@ async def chat_endpoint(
             chat_req.message,
             chat_req.mentions,
         )
-        notebook_overview = []
-        if notebook_turn and not command_selected and not authorized_tool_names:
-            from backend.domains.agent.notebook_quick import collect_overview
-            notebook_overview = await preparation_worker(
-                "vault_context", collect_overview, chat_req.message, turn_context_refs,
-            )
+        notebook_overview = await _prepare_notebook_overview(
+            chat_req.message,
+            turn_context_refs,
+            eligible=bool(notebook_turn and not command_selected and not authorized_tool_names),
+        )
         workflow_options: dict[str, Any] = {
             **({"direct_agent": True} if command_selected or notebook_overview else {}),
             **({"memory_project_id": learning_project_id} if learning_project_id else {}),

@@ -52,7 +52,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | Groupe | Fichiers | Lignes | Références littérales à l’API |
 | --- | ---: | ---: | ---: |
 | `app` | 22 | 2491 | 0 |
-| `features` | 1361 | 143379 | 56 |
+| `features` | 1361 | 143429 | 56 |
 | `generated` | 3 | 60441 | 625 |
 | `shared` | 369 | 38887 | 534 |
 
@@ -361,7 +361,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/features/home-canvas/knowledge/graphModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/home-canvas/knowledge/graphModel.ts) | 33 | `graphNeighbors`, `latestDatedNote` | — |
 | [`frontend/src/features/home-canvas/knowledge/knowledgeQueries.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/home-canvas/knowledge/knowledgeQueries.ts) | 50 | `readDashboard`, `useKnowledgeCatalog`, `useKnowledgeQuery` | — |
 | [`frontend/src/features/home-canvas/model.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/home-canvas/model.ts) | 45 | `DEFAULT_BLOCKS`, `HOME_BLOCKS`, `canAddBlock`, `displayedBlocks`, `makeBlock`, `moveBlock` | — |
-| [`frontend/src/features/literature/LiteraturePage.test-helpers.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/LiteraturePage.test-helpers.ts) | 185 | `FakeEventStream`, `buttonContaining`, `configurationFixture`, `createdReview`, `emptyImport`, `labelContaining`, `requiredForm`, `requiredInput`, `requiredItem`, `requiredTextarea`, `search`, `source`, `typeInto`, `work` | — |
+| [`frontend/src/features/literature/LiteraturePage.test-helpers.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/LiteraturePage.test-helpers.ts) | 235 | `FakeEventStream`, `buttonContaining`, `click`, `configurationFixture`, `createTestMount`, `createdReview`, `emptyImport`, `labelContaining`, `requiredForm`, `requiredInput`, `requiredItem`, `requiredTextarea`, `search`, `source`, `submit`, `typeInto`, `work` | — |
 | [`frontend/src/features/literature/LiteraturePage.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/LiteraturePage.tsx) | 91 | `LiteraturePage`, `function` | — |
 | [`frontend/src/features/literature/index.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/index.ts) | 6 | `LiteraturePage` | — |
 | [`frontend/src/features/literature/isbnLookupError.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/isbnLookupError.ts) | 12 | `localizeIsbnLookupError` | — |
