@@ -12,7 +12,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | --- | ---: | ---: |
 | Playwright | 41 | 132 |
 | Vitest | 801 | 3722 |
-| pytest | 889 | 6939 |
+| pytest | 889 | 6940 |
 
 ## Files
 
@@ -1163,7 +1163,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | pytest | [`backend/tests/test_literature_live_smoke.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_live_smoke.py) | 2 | Python AST |
 | pytest | [`backend/tests/test_literature_models.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_models.py) | 10 | Python AST |
 | pytest | [`backend/tests/test_literature_research_providers.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_research_providers.py) | 5 | Python AST |
-| pytest | [`backend/tests/test_literature_resource_open_metadata.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_resource_open_metadata.py) | 7 | Python AST |
+| pytest | [`backend/tests/test_literature_resource_open_metadata.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_resource_open_metadata.py) | 8 | Python AST |
 | pytest | [`backend/tests/test_literature_response_contract.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_response_contract.py) | 8 | Python AST |
 | pytest | [`backend/tests/test_literature_result_pdf.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_result_pdf.py) | 5 | Python AST |
 | pytest | [`backend/tests/test_literature_review_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_literature_review_service.py) | 6 | Python AST |
