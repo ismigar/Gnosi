@@ -1,4 +1,4 @@
-import { LoadingIndicator } from '../shared/ui/loading/ActivityIndicator';
+import { LoadingIndicator, PageLoadingState } from '../shared/ui/loading/ActivityIndicator';
 import { ApplicationRoutes, SharedRoutes } from './routes';
 import { routeAnnouncementLabel } from './routeAnnouncement';
 import { isPublicTokenPath } from '../shared/routing/publicRoutes';
@@ -29,7 +29,6 @@ import { useFocusModality } from '../shared/hooks/useFocusModality';
 import { useAppKeyboardScroll } from '../shared/hooks/useAppKeyboardScroll';
 import { useAuth, type AuthContextValue } from '../shared/auth/auth-context';
 import { LoginPage } from '../features/auth';
-import { GraphLoadingState } from '../shared/ui/loading/GraphLoadingState';
 import { DesktopUpdateNotice } from './desktop/DesktopUpdateNotice';
 import { vaultAgentContextRefs } from '../features/agent-context/model/vaultAgentContext';
 import { PluginSurface } from '../shared/plugins/PluginGate';
@@ -186,17 +185,7 @@ function ApplicationShell() {
   }, []);
 
   // Bootstrap: we wait to know the mode and whether there's a session before deciding.
-  if (loading) {
-    if (vaultAppFromPath(location.pathname) === 'graph') {
-      return <GraphLoadingState />;
-    }
-
-    return (
-      <div className="flex h-screen items-center justify-center bg-[var(--bg-secondary)] text-[var(--text-secondary)]">
-        <div className="text-sm"><LoadingIndicator>{t('common.loading', "Loading...")}</LoadingIndicator></div>
-      </div>
-    );
-  }
+  if (loading) return <PageLoadingState viewport>{t('common.loading')}</PageLoadingState>;
 
   if (sessionRecovery) return <SessionRecoveryScreen recovery={sessionRecovery} />;
 

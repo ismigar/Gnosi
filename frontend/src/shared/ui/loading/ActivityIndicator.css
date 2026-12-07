@@ -1,6 +1,20 @@
 /* Ongoing work: a rotating ring if duration is unknown, a bar only for measured progress. */
 .gnosi-loading-indicator { display: inline-flex; align-items: center; gap: .45em; min-width: 0; }
 .gnosi-busy-spinner { flex: 0 0 auto; transform-origin: center; animation: gnosi-busy-spin .9s linear infinite; }
+.gnosi-loading-surface {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: min(12rem, 100dvh);
+  padding: 1rem;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  text-align: center;
+  font-size: .875rem;
+}
+.gnosi-loading-surface--viewport { min-height: 100dvh; }
 .gnosi-progress-bar {
   display: block;
   min-width: 0;

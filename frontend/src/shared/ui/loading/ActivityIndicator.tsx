@@ -25,6 +25,16 @@ export function LoadingIndicator({ children, className = '', announce = true }: 
   </span>;
 }
 
+/** Center page-sized waits in the area that is actually loading. */
+export function PageLoadingState({ children, viewport = false }: {
+  readonly children: ReactNode;
+  readonly viewport?: boolean;
+}) {
+  return <div className={viewport ? 'gnosi-loading-surface gnosi-loading-surface--viewport' : 'gnosi-loading-surface'}>
+    <LoadingIndicator>{children}</LoadingIndicator>
+  </div>;
+}
+
 export function ProgressBar({ value, label, className = '' }: {
   readonly value: number;
   readonly label: string;

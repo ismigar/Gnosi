@@ -48,6 +48,13 @@ async function waitForRoute(host: HTMLElement, expected: string) {
 }
 
 describe('the selected home screen', () => {
+    it('centers the common loader while the startup page is still loading', async () => {
+        api.fetchHome.mockReturnValue(new Promise(() => {}));
+        const host = await render('page');
+        const status = host.querySelector('.gnosi-loading-surface [role="status"]');
+        expect(status?.textContent).toBe('common.loading…');
+        expect(status?.querySelector('.gnosi-busy-spinner')).not.toBeNull();
+    });
     it('opens an existing pinned dashboard and preserves its canonical document route', async () => {
         api.fetchHome.mockResolvedValue('dashboard-id');
         api.fetchPage.mockResolvedValue({ is_dashboard: true });

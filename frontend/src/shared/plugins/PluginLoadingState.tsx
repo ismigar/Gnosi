@@ -1,4 +1,4 @@
-import { LoadingIndicator } from '../ui/loading/ActivityIndicator';
+import { LoadingIndicator, PageLoadingState } from '../ui/loading/ActivityIndicator';
 import {useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import type {PluginsState} from './usePlugins';
@@ -22,15 +22,11 @@ export function PluginLoadingState({state, fullPage = false}: Props) {
         }
     };
 
+    if (!state.loadError) return <PageLoadingState viewport={fullPage}>{t('common.loading')}</PageLoadingState>;
+
     return (
-        <div
-            className={fullPage
-                ? 'flex h-screen items-center justify-center bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
-                : 'gnosi-route-skeleton'}
-            role={state.loadError ? 'alert' : 'status'}
-            aria-live="polite"
-        >
-            {state.loadError ? (
+        <div className={fullPage ? 'gnosi-loading-surface gnosi-loading-surface--viewport' : 'gnosi-loading-surface'}
+            role="alert">
                 <div className="flex max-w-lg flex-col items-center gap-4 px-6 text-center">
                     <p>{t('settings.plugins.llm_wiki_load_error', 'The configuration could not be loaded. Please retry.')}</p>
                     <button type="button" className="btn-gnosi btn-gnosi-primary"
@@ -39,9 +35,6 @@ export function PluginLoadingState({state, fullPage = false}: Props) {
                         {retrying ? <LoadingIndicator announce={false}>{t('common.loading', 'Loading...')}</LoadingIndicator> : t('common.retry', 'Retry')}
                     </button>
                 </div>
-            ) : (
-                <span className="text-sm"><LoadingIndicator>{t('common.loading', 'Loading...')}</LoadingIndicator></span>
-            )}
         </div>
     );
 }

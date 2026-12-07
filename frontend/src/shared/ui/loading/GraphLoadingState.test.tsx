@@ -2,7 +2,7 @@ import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { ProgressBar } from './ActivityIndicator';
+import { PageLoadingState, ProgressBar } from './ActivityIndicator';
 import { GraphLoadingState } from './GraphLoadingState';
 
 vi.mock('react-i18next', () => ({
@@ -48,6 +48,16 @@ describe('GraphLoadingState', () => {
         expect(container.querySelector('[role="progressbar"]')).toBeNull();
         expect(container.querySelector('[role="status"]')?.textContent).toBe('Loading…');
         expect(container.querySelector('.gnosi-busy-spinner')?.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('centers graph and boot loading using the same surface with an optional viewport height', () => {
+        const container = render(<>
+            <GraphLoadingState />
+            <PageLoadingState viewport>Opening Gnosi</PageLoadingState>
+        </>);
+        const surfaces = container.querySelectorAll('.gnosi-loading-surface');
+        expect(surfaces).toHaveLength(2);
+        expect(surfaces[1]?.classList.contains('gnosi-loading-surface--viewport')).toBe(true);
     });
 
     it('does not expose a bar for an unavailable measurement', () => {
