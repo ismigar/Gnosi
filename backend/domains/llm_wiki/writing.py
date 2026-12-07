@@ -282,6 +282,7 @@ def _apply_note(
             raise ValueError("Missing idea classification; complete the saved reading plan before writing")
         note["dimensions"] = {**_mapping(note.get("dimensions")), str(idea["id"]): legacy}
     metadata = _build_note_metadata(note, title, managed_key, context)
+    page_name = context.role_names.get("page")
     context.dependencies.apply_dimensions(
         metadata,
         {
@@ -291,7 +292,8 @@ def _apply_note(
                 context.source_dimensions,
             ),
         },
-        {key: prop for key, prop in context.props_by_id.items() if not processing_owned(prop)},
+        {key: prop for key, prop in context.props_by_id.items()
+         if not processing_owned(prop) and prop.get("name") != page_name},
     )
     if idea and not placeholder:
         metadata["llm_wiki_idea_classification"] = provenance(
@@ -477,6 +479,10 @@ def _apply_role_values(
 ) -> None:
     if context.role_names.get("position"):
         metadata[context.role_names["position"]] = position
+    page_name = context.role_names.get("page")
+    pdf_page = note.get("source_pdf_page")
+    if page_name and page_name != context.role_names.get("position") and type(pdf_page) is int and pdf_page > 0:
+        metadata[page_name] = pdf_page
     tags_name = context.role_names.get("tags")
     tags_id = str(_mapping(context.config.get("brain_roles")).get("tags") or "")
     if tags_name and tags_id in iterable_values(context.config.get("index_field_ids") or []):
@@ -664,10 +670,13 @@ def _role_names(
     names = {
         str(role): str((props_by_id.get(str(prop_id)) or {}).get("name") or "")
         for role, prop_id in _mapping(config.get("brain_roles")).items()
+        if role != "page" or (props_by_id.get(str(prop_id)) or {}).get("type") == "number"
     }
     for prop in props_by_id.values():
         role = bindings(prop).get("llm-wiki")
-        if role and not names.get(role):
+        if role == "page" and prop.get("type") == "number":
+            names[role] = str(prop.get("name") or "")
+        elif role and role != "page" and not names.get(role):
             names[role] = str(prop.get("name") or "")
     return names
 

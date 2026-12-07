@@ -81,16 +81,22 @@ def _add_missing_properties(
     for role, name, property_type in dependencies.schema(locale):
         tokens = dependencies.role_tokens(role)
         hints = {property_id_hints[token] for token in tokens if token in property_id_hints}
+        # Page must be numeric and cannot hijack a bound Position field or
+        # an unrelated text property with the same display name.
+        available = properties if role != "page" else [
+            prop for prop in properties if prop.get("type") == property_type
+            and bindings(prop).get("llm-wiki") in (None, role)
+        ]
         candidate = next(
-            (prop for prop in properties if bindings(prop).get("llm-wiki") == role), None
+            (prop for prop in available if bindings(prop).get("llm-wiki") == role), None
         )
         candidate = candidate or next(
-            (prop for prop in properties if prop.get("id") in hints), None
+            (prop for prop in available if prop.get("id") in hints), None
         )
         candidate = candidate or next(
             (
                 prop
-                for prop in properties
+                for prop in available
                 if tokens
                 & {
                     dependencies.schema_token(value)
@@ -100,6 +106,12 @@ def _add_missing_properties(
             None,
         )
         if candidate is None:
+            if role == "page":
+                names = {str(prop.get("name") or "").casefold() for prop in properties}
+                original, suffix = name, 2
+                while name.casefold() in names:
+                    name = f"{original} ({suffix})"
+                    suffix += 1
             candidate = dependencies.new_property(role, name, property_type, table_id)
             properties.append(candidate)
             added += 1

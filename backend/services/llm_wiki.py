@@ -279,6 +279,14 @@ def _apply_plan(
         save_page_md,
     )
 
+    active_config = config if config is not None else llm_wiki_config.load_config()
+    if active_config.get("brain_table_id") == brain_table_id:
+        from backend.domains.vault.knowledge.schema_service import ensure_brain_page_schema
+
+        if check_write is not None:
+            check_write()
+        ensure_brain_page_schema(brain_table_id, str(active_config.get("ui_locale") or "en"))
+
     dependencies = llm_wiki_writing.WritingDependencies(
         get_pages_for_table=_get_pages_for_table,
         get_unique_filepath=_get_unique_filepath,

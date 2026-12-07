@@ -13,6 +13,7 @@ from backend.utils.open_values import iterable_values
 
 LEGACY_NAMES = {
     "idea_type": ("Tipus", "Idea type", "Tipus d’idea", "Tipo de idea", "Type d’idée"),
+    "page": ("Pàgina", "Page", "Página"),
     "position": ("Posició", "Position", "position", "Posición"),
 }
 
