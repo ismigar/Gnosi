@@ -1,3 +1,6 @@
+// The dialog also opens from outside the lazy Notebooks page.
+import '../NotebooksPage.css';
+
 import { ModalPortal } from '../../../shared/ui/ModalPortal';
 import {
     type RefObject,
