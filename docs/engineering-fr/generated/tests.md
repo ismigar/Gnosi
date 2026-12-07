@@ -11,7 +11,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | Exécuteur | Fichiers | Indices de tests |
 | --- | ---: | ---: |
 | Playwright | 41 | 132 |
-| Vitest | 801 | 3722 |
+| Vitest | 802 | 3724 |
 | pytest | 889 | 6940 |
 
 ## Fichiers
@@ -210,6 +210,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | Vitest | [`frontend/src/features/literature/settings/ResourcesPluginConfig.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/settings/ResourcesPluginConfig.test.tsx) | 6 | call-pattern estimate |
 | Vitest | [`frontend/src/features/literature/workspace/literatureModel.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/literatureModel.test.ts) | 3 | call-pattern estimate |
 | Vitest | [`frontend/src/features/literature/workspace/literaturePdf.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/literaturePdf.test.ts) | 6 | call-pattern estimate |
+| Vitest | [`frontend/src/features/literature/workspace/notebookSearchHandoff.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/notebookSearchHandoff.test.ts) | 2 | call-pattern estimate |
 | Vitest | [`frontend/src/features/literature/workspace/searchHistoryArchive.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/searchHistoryArchive.test.ts) | 2 | call-pattern estimate |
 | Vitest | [`frontend/src/features/mail/MailPage.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/MailPage.test.tsx) | 6 | call-pattern estimate |
 | Vitest | [`frontend/src/features/mail/components/MailAddressInput.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/components/MailAddressInput.test.tsx) | 2 | call-pattern estimate |

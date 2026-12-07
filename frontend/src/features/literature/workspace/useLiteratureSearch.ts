@@ -28,6 +28,7 @@ import { downloadLiteratureResultPdf } from '../../../shared/api/literature-spec
 import { attachLiteraturePdf, LiteraturePdfError, literaturePdfFilename, reportedPdfUrl } from './literaturePdf';
 import { useLiveSearchProgress } from './useLiveSearchProgress';
 import { useSearchHistory } from './useSearchHistory';
+import { notebookResourceIds } from './notebookSearchHandoff';
 import type {
   LiteratureAiResultView,
   LiteratureFilters,
@@ -307,14 +308,19 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
     if (!works.length) return;
     setBusy(sendToNotebook ? 'notebook' : 'import');
     try {
+      if (sendToNotebook) {
+        setError('');
+        const { resourceIds, ranImport } = await notebookResourceIds(works);
+        if (resourceIds.length) emitAppEvent('gnosi:create-notebook', { resourceIds });
+        else setError(t('literature.import.error'));
+        if (ranImport && searchResult?.id) void refreshSearch(searchResult.id);
+        return;
+      }
       const result = await importLiteratureWorks([...works]);
       toast.success(withoutPdf ? t('literature.result.pdf_reference_only') : t('literature.import.success', {
         existing: result.existing_count,
         imported: result.imported_count,
       }));
-      if (sendToNotebook && result.resource_ids.length) {
-        emitAppEvent('gnosi:create-notebook', { resourceIds: result.resource_ids });
-      }
       const membership = [...result.imported, ...result.existing]
         .find((item) => item.work_id === manualWork?.id);
       if (membership) {

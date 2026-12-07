@@ -7992,6 +7992,7 @@
     "bulk": {
       "selected": "{{count}} selected",
       "add_resources": "Add to Resources",
+      "preparing_notebook": "Preparing resources for the notebook…",
       "send_notebook": "Send to a Notebook",
       "add_review": "Add to a review"
     },

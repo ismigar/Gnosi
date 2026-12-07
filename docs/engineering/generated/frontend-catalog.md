@@ -52,7 +52,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | Group | Files | Lines | Literal API references |
 | --- | ---: | ---: | ---: |
 | `app` | 22 | 2491 | 0 |
-| `features` | 1358 | 143233 | 56 |
+| `features` | 1359 | 143252 | 56 |
 | `generated` | 3 | 60441 | 625 |
 | `shared` | 369 | 38887 | 534 |
 
@@ -404,14 +404,15 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | [`frontend/src/features/literature/workspace/SearchControls.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/SearchControls.tsx) | 262 | `AiProposal`, `LanguageFilter`, `SourcePicker` | — |
 | [`frontend/src/features/literature/workspace/SearchHistory.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/SearchHistory.tsx) | 130 | `SearchHistory` | — |
 | [`frontend/src/features/literature/workspace/SearchResults.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/SearchResults.tsx) | 262 | `ResultCard`, `WorkPreview` | — |
-| [`frontend/src/features/literature/workspace/SearchResultsArea.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/SearchResultsArea.tsx) | 177 | `SearchResultsArea` | — |
+| [`frontend/src/features/literature/workspace/SearchResultsArea.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/SearchResultsArea.tsx) | 179 | `SearchResultsArea` | — |
 | [`frontend/src/features/literature/workspace/SearchWorkspace.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/SearchWorkspace.tsx) | 325 | `SearchWorkspace` | — |
 | [`frontend/src/features/literature/workspace/literatureModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/literatureModel.ts) | 107 | `EMPTY_FILTERS`, `LANGUAGE_OPTIONS`, `SEARCH_EVENTS`, `SEARCH_PAGE_SIZE`, `TERMINAL_SEARCH_STATES`, `aiText`, `authorLine`, `filtersFromSearch`, `rankWorks`, `searchWorks` | — |
 | [`frontend/src/features/literature/workspace/literaturePdf.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/literaturePdf.ts) | 168 | `LiteraturePdfError`, `attachLiteraturePdf`, `literaturePdfFilename`, `reportedPdfUrl` | — |
 | [`frontend/src/features/literature/workspace/literatureTypes.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/literatureTypes.ts) | 256 | `agentsFromConfiguration`, `asAiResult`, `asReview`, `asReviewDetail`, `asSearch`, `asWork`, `isRecord` | — |
+| [`frontend/src/features/literature/workspace/notebookSearchHandoff.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/notebookSearchHandoff.ts) | 11 | `notebookResourceIds` | — |
 | [`frontend/src/features/literature/workspace/searchHistoryArchive.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/searchHistoryArchive.ts) | 60 | `searchHistoryStorageKey`, `splitSearchHistory`, `updateSearchHistoryArchive` | — |
 | [`frontend/src/features/literature/workspace/useLiteratureReview.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/useLiteratureReview.ts) | 498 | `useLiteratureReview` | — |
-| [`frontend/src/features/literature/workspace/useLiteratureSearch.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/useLiteratureSearch.ts) | 488 | `useLiteratureSearch` | — |
+| [`frontend/src/features/literature/workspace/useLiteratureSearch.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/useLiteratureSearch.ts) | 494 | `useLiteratureSearch` | — |
 | [`frontend/src/features/literature/workspace/useLiveSearchProgress.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/useLiveSearchProgress.ts) | 174 | `useLiveSearchProgress` | — |
 | [`frontend/src/features/literature/workspace/useSearchHistory.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/useSearchHistory.ts) | 27 | `useSearchHistory` | — |
 | [`frontend/src/features/mail/MailPage.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/MailPage.tsx) | 22 | `MailPage`, `function` | — |

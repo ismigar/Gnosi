@@ -9,6 +9,7 @@ import {
   Search,
 } from 'lucide-react';
 
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { SelectionActionButton, SelectionActionsBar } from '../../../shared/ui/actions/SelectionActionsBar';
 import { SEARCH_PAGE_SIZE } from './literatureModel';
 import { ResultCard, WorkPreview } from './SearchResults';
@@ -156,7 +157,8 @@ export function SearchResultsArea({ controller, t }: SearchResultsAreaProps) {
           onClick={() => void actions.importWorks(state.selectedWorks, true)}
           type="button"
         >
-          <NotebookTabs size={14} /> {t('literature.bulk.send_notebook')}
+          {state.busy === 'notebook' ? <LoadingIndicator>{t('literature.bulk.preparing_notebook')}</LoadingIndicator>
+            : <><NotebookTabs size={14} /> {t('literature.bulk.send_notebook')}</>}
         </SelectionActionButton>
         <SelectionActionButton
           onClick={() => { setters.setTab('reviews'); }}
