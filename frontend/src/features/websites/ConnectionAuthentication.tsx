@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TargetConnection } from '../../shared/api/sites';
@@ -24,7 +25,7 @@ export function ConnectionAuthentication({ value, disabled, canSave, update, sav
       {authentication === 'password' && <Field label={t('websites.sshPassword')} help={t(value.password_configured ? 'websites.passwordStored' : 'websites.sshPasswordHelp')}><Input type="password" value={password} disabled={disabled} onChange={event => { setPassword(event.target.value); }} autoComplete="new-password" maxLength={4096} /></Field>}
     </div>
     {authentication === 'password' && <div className="websites-actions websites-spacer"><button type="button" className="websites-button" disabled={disabled || !canSave || !password} onClick={() => { void savePassword(password).then(saved => { if (saved) setPassword(''); }); }}>{t('websites.saveConnectionPassword')}</button><button type="button" className="websites-button" disabled={disabled || !canSave || !value.password_configured} onClick={() => { void savePassword(null); }}>{t('websites.clearConnectionPassword')}</button></div>}
-    {pickingKey && <Suspense fallback={<span role="status">{t('websites.loading')}</span>}><FilesystemPickerModal isOpen={pickingKey} mode="file" initialPath={value.identity_file || '/'} onClose={() => { setPickingKey(false); }} onSelect={path => { update({ identity_file: path }); setPickingKey(false); }} /></Suspense>}
+    {pickingKey && <Suspense fallback={<span role="status"><LoadingIndicator announce={false}>{t('websites.loading')}</LoadingIndicator></span>}><FilesystemPickerModal isOpen={pickingKey} mode="file" initialPath={value.identity_file || '/'} onClose={() => { setPickingKey(false); }} onSelect={path => { update({ identity_file: path }); setPickingKey(false); }} /></Suspense>}
     <p className="websites-muted websites-spacer">{t('websites.sshRequirements')}</p>
   </section>;
 }

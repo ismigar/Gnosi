@@ -1,6 +1,7 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, ChevronLeft, ChevronRight, Globe2, LoaderCircle, Lock, MessageSquare, Plus, Search, Users } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, Globe2, Lock, MessageSquare, Plus, Search, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AppHeader } from '../../../shared/ui/layout/AppHeader';
 import { useKeyboardScroll } from '../../../shared/hooks/useKeyboardScroll';
@@ -65,7 +66,7 @@ export default function NotebookLibrary({ onCreate }: { onCreate: () => void }) 
                         <span>{t('notebooks.notebook_count', '{{count}} notebook(s)', { count: data.total || 0 })}</span>
                     </div>
 
-                    {loading && <div className="notebook-library__loading"><LoaderCircle className="animate-spin" /> {t('common.loading', 'Loading...')}</div>}
+                    {loading && <div className="notebook-library__loading"><BusySpinner /> {t('common.loading', 'Loading...')}</div>}
                     {!loading && !data.items.length && (
                         <div className="notebook-library__empty">
                             <span className="notebook-library__empty-icon"><BookOpen size={30} /></span>

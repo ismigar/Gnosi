@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { bindAgentOperation, previewAgentBehavior, type BehaviorPreview } from '../../../shared/api/ai-activity';
@@ -23,7 +24,7 @@ export function AgentBehaviorInspection({ profile, operationsOnly = false }: { p
         return () => { controller.abort(); };
     }, [serialized, vaultId, revision]);
     if (error) return <p role="alert">{error}</p>;
-    if (!value) return <p role="status">{t('common.loading')}</p>;
+    if (!value) return <p role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></p>;
     return <div className="ai-resource-list">
         <p>{t('agent_behavior.preview_help')}</p>
         {operationsOnly ? value.operations.map(operation => <article className="ai-resource-card" key={operation.operation}>

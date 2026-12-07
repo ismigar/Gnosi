@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../ui/loading/ActivityIndicator';
 import { useTranslation } from 'react-i18next';
 
 import { useVaultContentSearch } from './useVaultContentSearch';
@@ -15,7 +16,7 @@ export function EmbeddedVaultSearch({ query, onOpenPage, vaultId }: EmbeddedVaul
     <section className="my-3 rounded border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-3" aria-label={t('globalsearch.embedded', 'Search results')}>
       <code className="text-xs text-[var(--text-secondary)]">{query}</code>
       {search.error ? <p role="alert">{t(search.error === 'query' ? 'globalsearch.invalid_query' : 'globalsearch.search_failed')}</p> : null}
-      {search.loading ? <p role="status">{t('globalsearch.searching', 'Searching notes…')}</p> : null}
+      {search.loading ? <p role="status"><LoadingIndicator announce={false}>{t('globalsearch.searching', 'Searching notes…')}</LoadingIndicator></p> : null}
       <ul className="my-2 space-y-2">
         {search.results.map((hit) => (
           <li key={hit.id}>

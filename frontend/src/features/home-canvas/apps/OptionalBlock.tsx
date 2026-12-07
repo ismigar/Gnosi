@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { fetchSystemHealth } from '../../../shared/api/system';
@@ -12,7 +13,7 @@ import './preview.css';
 
 function QueryState({ failed, retry }: { readonly failed: boolean; readonly retry: () => void }) {
     const { t } = useTranslation();
-    if (!failed) return <p className="home-block__state" role="status">{t('common.loading')}</p>;
+    if (!failed) return <p className="home-block__state" role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></p>;
     return <div className="home-block__state" role="status">{t('home_canvas.block_error')} <RefreshButton onClick={retry} /></div>;
 }
 

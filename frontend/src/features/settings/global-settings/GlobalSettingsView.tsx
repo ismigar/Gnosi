@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { ModalPortal } from '../../../shared/ui/ModalPortal';
 import { detachBotModels } from '../model-comparison/detachBotModels';
 import { withBotModel } from '../model-comparison/botModelChoice';
@@ -109,7 +110,7 @@ export function GlobalSettingsView({ context }: { context: SettingsController })
               {activeTab === 'ai' && profileOrigin ? <button type="button" className="btn-gnosi btn-gnosi-secondary" style={{ marginBottom: 16 }} onClick={backToOrigin}>{t('common.back')}</button> : pluginForSettingsTab(activeTab) && (
                 <SettingsBackButton onClick={() => { setActiveTab('plugins'); setAddAccountType(null); }} />
               )}
-              <Suspense fallback={<div role="status">{t('common.loading')}</div>}>
+              <Suspense fallback={<div role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></div>}>
                 {activeTab === 'hotkeys' && <HotkeysPanel />}
                 {activeTab === 'general' && <OfflineSettingsLink />}
 
@@ -248,7 +249,7 @@ export function GlobalSettingsView({ context }: { context: SettingsController })
           </main>
         </div>
       </div>
-      <Suspense fallback={<div role="status">{t('common.loading')}</div>}>
+      <Suspense fallback={<div role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></div>}>
         {pickerOpen && <FilesystemPickerModal
           isOpen={pickerOpen}
           onClose={() => { setPickerOpen(false); }}
@@ -275,7 +276,7 @@ export function GlobalSettingsView({ context }: { context: SettingsController })
         isDestructive={true}
       />
 
-      <Suspense fallback={<div role="status">{t('common.loading')}</div>}>
+      <Suspense fallback={<div role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></div>}>
         {isModelComparisonOpen && <AIModelComparisonModal
           isOpen={isModelComparisonOpen}
           bots={draft.ai.agents} skillCatalog={context.aiResources.skills} skillCatalogStatus={context.aiResources.loading ? 'loading' : context.aiResources.error ? 'error' : 'ready'} principalId={draft.ai.active_agent_id} saveStatus={context.savingStatus}

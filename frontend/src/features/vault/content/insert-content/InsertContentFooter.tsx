@@ -1,5 +1,6 @@
+import { BusySpinner } from '../../../../shared/ui/loading/ActivityIndicator';
 import { createElement, useEffect, useRef } from 'react';
-import { AlertCircle, Loader2 } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { CONTENT_KIND_META } from './insertContentCatalog';
@@ -173,7 +174,7 @@ function FooterActions({ modal, onClose }: FooterProps) {
                 }}
                 type="button"
             >
-                {modal.state.busy ? <Loader2 size={14} className="animate-spin" /> : null}
+                {modal.state.busy ? <BusySpinner size={14} /> : null}
                 {metadataOnly
                     ? t('insert.save_meta', { defaultValue: 'Save' })
                     : t('insert.confirm', { defaultValue: 'Insert' })}
@@ -199,7 +200,7 @@ export function InsertContentFooter({ modal, onClose }: FooterProps) {
             </div>
             {showMaterializing ? (
                 <div className="flex items-center gap-1.5 text-xs text-[var(--gnosi-primary)]">
-                    <Loader2 size={12} className="animate-spin" />
+                    <BusySpinner size={12} />
                     {t('insert.materializing', {
                         defaultValue: 'Downloading the file from OneDrive if needed… (may take a while)',
                     })}

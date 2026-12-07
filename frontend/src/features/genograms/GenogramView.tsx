@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { SelectionActionButton, SelectionActionsBar } from '../../shared/ui/actions/SelectionActionsBar';
 import { RecordSubitemAction } from '../../shared/record-views/RecordSubitemAction';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
@@ -99,7 +100,7 @@ function GenogramWorkspace(props: GenogramViewProps) {
       <button onClick={() => { update({ positions: {} }); setCamera(null); }}>{t('genograms.reorganize')}</button>
     </div>
     {error && <p role="alert">{error}</p>}
-    {loading && <p role="status">{t('common.loading')}</p>}
+    {loading && <p role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></p>}
     {network && network.hidden_connections > 0 && <p className="genogram-notice">{t('genograms.hidden_connections', { count: network.hidden_connections })}</p>}
     {network && network.issues.length > 0 && <details className="genogram-notice"><summary>{t('genograms.issues', { count: network.issues.length })}</summary><ul>{network.issues.map((issue, i) => <li key={`${issue.record_id}-${String(i)}`}><button onClick={() => { const record = network.people.find(p => p.id === issue.record_id) ?? network.relations.find(r => r.id === issue.record_id); if (record) setEditor({ type: network.people.some(p => p.id === record.id) ? 'people' : 'relations', record }); }}>{network.people.find(p => p.id === issue.record_id)?.title || network.relations.find(r => r.id === issue.record_id)?.title || t('genograms.unnamed')}</button>: {t(`genograms.issues_codes.${issue.code}`)}</li>)}</ul></details>}
     {!config.root_id && <p>{t('genograms.choose_reference')}</p>}

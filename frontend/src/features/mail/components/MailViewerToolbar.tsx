@@ -1,3 +1,4 @@
+import { LoadingIndicator, BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 import {
@@ -81,7 +82,7 @@ export function MailViewerToolbar({ controller }: MailViewerToolbarProps) {
           title={controller.t('mail.smart_analysis', 'Smart analysis')}
         >
           {controller.analyzing
-            ? <span className="block w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+            ? <BusySpinner />
             : <Sparkles size={16} />}
         </ToolbarButton>
         <div className="w-px h-5 bg-[var(--border-primary)] mx-1" />
@@ -126,7 +127,7 @@ export function MailViewerToolbar({ controller }: MailViewerToolbarProps) {
             title={t('mail.move_to_folder_title', 'Move to folder')}
             type="button"
           >
-            {controller.moving ? <span className="block w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" /> : <FolderInput size={16} />}
+            {controller.moving ? <BusySpinner /> : <FolderInput size={16} />}
           </button>
           {controller.showMove && createPortal((
             <>
@@ -134,7 +135,7 @@ export function MailViewerToolbar({ controller }: MailViewerToolbarProps) {
               <div className="fixed bg-[var(--bg-primary)] border border-[var(--border-primary)] rounded-xl shadow-lg py-1 w-52 animate-in fade-in zoom-in-95 duration-150" style={{ left: controller.moveMenuPos.x, top: controller.moveMenuPos.y, zIndex: 'var(--z-popover)' }}>
                 <div className="px-3 py-1.5 text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">{t('mail.move_to_ellipsis', 'Move to...')}</div>
                 {controller.moveFolders.length === 0 ? (
-                  <div className="px-3 py-2 text-[13px] text-[var(--text-secondary)]">{t('common.loading', 'Loading...')}</div>
+                  <div className="px-3 py-2 text-[13px] text-[var(--text-secondary)]"><LoadingIndicator>{t('common.loading', 'Loading...')}</LoadingIndicator></div>
                 ) : controller.moveFolders.filter((folder) => folder.name !== controller.mailData?.imap_folder).map((folder) => (
                   <button className="w-full text-left px-3 py-2 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors flex items-center gap-2" key={folder.name} onClick={() => { void controller.moveToFolder(folder.name); }} type="button">
                     <span className="text-[var(--text-secondary)] text-[10px] font-mono uppercase opacity-60 w-14 shrink-0">{folder.type}</span>

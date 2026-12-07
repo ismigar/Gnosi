@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../ui/loading/ActivityIndicator';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchVaultPage } from '../api/vaults';
@@ -27,7 +28,7 @@ export function BookmarkSectionPicker({ pageId, value, onChange }: { readonly pa
     <div className="max-h-36 overflow-y-auto rounded-lg border border-[var(--border-primary)]" aria-label={t('bookmarks.sections', 'Headings and passages')}>
       {filtered.map(reference => <button key={reference.target} type="button" aria-pressed={reference.target === value} onClick={() => { onChange(reference.target); }}
         className={`block w-full px-3 py-2 text-left text-sm hover:bg-[var(--bg-secondary)] ${reference.target === value ? 'bg-[var(--bg-secondary)] text-[var(--gnosi-primary)]' : ''}`}>{reference.label}</button>)}
-      {state.pageId !== pageId && pageId ? <p role="status" className="p-3 text-xs">{t('bookmarks.loading_sections', 'Loading headings and passages…')}</p> : null}
+      {state.pageId !== pageId && pageId ? <p role="status" className="p-3 text-xs"><LoadingIndicator announce={false}>{t('bookmarks.loading_sections', 'Loading headings and passages…')}</LoadingIndicator></p> : null}
       {state.pageId === pageId && !filtered.length && !state.error ? <p className="p-3 text-xs text-[var(--text-secondary)]">{t('bookmarks.no_sections', 'No matching headings or marked passages in this note.')}</p> : null}
     </div>
     {state.pageId === pageId && state.error ? <p role="alert" className="text-sm text-[var(--gnosi-danger)]">{t('bookmarks.sections_failed', 'The note could not be loaded.')} <button type="button" className="underline" onClick={() => { setRevision(revision + 1); }}>{t('common.retry', 'Retry')}</button></p> : null}

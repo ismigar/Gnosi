@@ -216,7 +216,8 @@ describe('resource processing corner monitor', () => {
         act(() => { buttonWithText('Process').click(); });
         closeDialog();
         expect(container.querySelector('.resource-processing-monitor')?.textContent).toContain('A long book');
-        expect(container.querySelector('[role="progressbar"]')?.hasAttribute('aria-valuenow')).toBe(false);
+        expect(container.querySelector('[role="progressbar"]')).toBeNull();
+        expect(container.querySelector('.resource-processing-monitor .gnosi-busy-spinner')).not.toBeNull();
         resolveStart(started);
         await flushProcessing();
         expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('25');

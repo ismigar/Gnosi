@@ -1,6 +1,7 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { RefreshButton } from '../../../shared/ui/actions/RefreshButton';
 import { useEffect, useState } from 'react';
-import { Activity, Check, Loader2, Plus, Trash2 } from 'lucide-react';
+import { Activity, Check, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { logError } from '../../../shared/notifications/notifyError';
@@ -164,7 +165,7 @@ export const AIQualitySettingsPanel = ({
                         void runEvaluation();
                     }}
                 >
-                    {runningEvaluation ? <Loader2 size={16} className="animate-spin" /> : <Activity size={16} />}
+                    {runningEvaluation ? <BusySpinner size={16} /> : <Activity size={16} />}
                     {t('settings.ai.quality.run_evaluation')}
                 </button>
             </div>
@@ -229,7 +230,7 @@ export const AIQualitySettingsPanel = ({
                             void saveAssociation();
                         }}
                     >
-                        {saving ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />} {t('common.add')}
+                        {saving ? <BusySpinner size={16} /> : <Plus size={16} />} {t('common.add')}
                     </button>
                 </div>
             </div>

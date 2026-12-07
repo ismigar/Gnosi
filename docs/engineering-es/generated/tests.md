@@ -11,7 +11,7 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | Ejecutor | Archivos | Indicios de pruebas |
 | --- | ---: | ---: |
 | Playwright | 41 | 132 |
-| Vitest | 800 | 3719 |
+| Vitest | 801 | 3722 |
 | pytest | 889 | 6939 |
 
 ## Archivos
@@ -828,6 +828,7 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | Vitest | [`frontend/src/shared/ui/avatars/ContactPhotosProvider.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/ui/avatars/ContactPhotosProvider.test.tsx) | 2 | call-pattern estimate |
 | Vitest | [`frontend/src/shared/ui/dialogs/PromptModal.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/ui/dialogs/PromptModal.test.tsx) | 1 | call-pattern estimate |
 | Vitest | [`frontend/src/shared/ui/filesystem-picker/FilesystemPickerModal.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/ui/filesystem-picker/FilesystemPickerModal.test.tsx) | 6 | call-pattern estimate |
+| Vitest | [`frontend/src/shared/ui/loading/ActivityIndicator.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/ui/loading/ActivityIndicator.test.tsx) | 3 | call-pattern estimate |
 | Vitest | [`frontend/src/shared/ui/loading/GraphLoadingState.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/ui/loading/GraphLoadingState.test.tsx) | 2 | call-pattern estimate |
 | Vitest | [`frontend/src/shared/ui/navigation/panelKeyboardNavigation.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/ui/navigation/panelKeyboardNavigation.test.ts) | 3 | call-pattern estimate |
 | Vitest | [`frontend/src/shared/ui/previews/ImageHoverPreview.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/ui/previews/ImageHoverPreview.test.tsx) | 5 | call-pattern estimate |

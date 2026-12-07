@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { ChevronRight, X } from 'lucide-react';
 
 import type { MailViewerController } from './useMailViewerController';
@@ -16,7 +17,7 @@ export function MailCalendarPicker({ controller }: { readonly controller: MailVi
         </div>
         <div className="p-4 max-h-[300px] overflow-y-auto">
           {controller.availableCalendars.length === 0 ? (
-            <div className="p-8 text-center text-[var(--text-secondary)]">{t('mail.loading_calendars', 'Loading calendars...')}</div>
+            <div className="p-8 text-center text-[var(--text-secondary)]"><LoadingIndicator>{t('mail.loading_calendars', 'Loading calendars...')}</LoadingIndicator></div>
           ) : (
             <div className="space-y-1">
               {controller.availableCalendars.map((calendar) => (

@@ -1,5 +1,6 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { useCallback, useRef, useState, type ChangeEvent } from 'react';
-import { ChevronDown, Download, LibraryBig, Loader2, Upload } from 'lucide-react';
+import { ChevronDown, Download, LibraryBig, Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
@@ -115,7 +116,7 @@ export function ReferenceImportExport({
             onClick={() => { fileRef.current?.click(); }}
             type="button"
         >
-            {busy ? <Loader2 className="animate-spin" size={13} /> : <Upload size={13} />}
+            {busy ? <BusySpinner size={13} /> : <Upload size={13} />}
             {t('references_io.import', { defaultValue: 'Import' })}
         </button>
         <div className="relative">

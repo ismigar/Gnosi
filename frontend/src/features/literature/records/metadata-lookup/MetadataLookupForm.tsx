@@ -1,5 +1,6 @@
+import { BusySpinner } from '../../../../shared/ui/loading/ActivityIndicator';
 import type { RefObject } from 'react';
-import { Loader2 } from 'lucide-react';
+
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -148,7 +149,7 @@ export function MetadataLookupForm({
                             : ''}
                     type="button"
                 >
-                    {loading ? <Loader2 className="animate-spin" size={14} /> : null}
+                    {loading ? <BusySpinner size={14} /> : null}
                     {t('metadata_lookup.search', { defaultValue: 'Search' })}
                 </button>
                 <input

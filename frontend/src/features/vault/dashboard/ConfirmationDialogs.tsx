@@ -1,4 +1,5 @@
-import { Loader2 } from 'lucide-react';
+
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import ConfirmModal from '../../../shared/ui/dialogs/ConfirmModal';
 import type { DashboardController } from './useDashboardController';
 export function ConfirmationDialogs(dashboard: DashboardController) {
@@ -95,9 +96,8 @@ export function ConfirmationDialogs(dashboard: DashboardController) {
             disabled={promptModal.isLoading || !promptModal.inputValue.trim()}
             className="btn btn-gnosi-primary px-4 py-2 text-sm font-medium disabled:opacity-50 flex items-center gap-2"
           >
-            {promptModal.isLoading && <Loader2
+            {promptModal.isLoading && <BusySpinner
               size={16}
-              className="animate-spin"
             />}
             {promptModal.isRename ? t('common.rename') : t('common.create')}
           </button>

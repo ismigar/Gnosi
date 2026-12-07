@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { lazy, Suspense, useState } from 'react';
 import { DocumentPane } from './DocumentPane';
 import type { DashboardController } from './useDashboardController';
@@ -31,7 +32,7 @@ export function DocumentPanes({ dashboard }: { readonly dashboard: DashboardCont
         active={index >= 0 && id === activeTabId}
         style={{ order: index * 2, width: `${String(paneSizes[index] ?? 100 / Math.max(visible.length, 1))}%` }}
       >
-        <Suspense fallback={<div className="h-full flex items-center justify-center text-sm text-[var(--text-secondary)] animate-pulse">{t('common.loading')}</div>}>
+        <Suspense fallback={<div className="h-full flex items-center justify-center text-sm text-[var(--text-secondary)]"><LoadingIndicator>{t('common.loading')}</LoadingIndicator></div>}>
           {key.startsWith('tab:')
             ? <EditorPane dashboard={dashboard} tabId={id} />
             : <TablePane dashboard={dashboard} tableId={id} mode="split" />}

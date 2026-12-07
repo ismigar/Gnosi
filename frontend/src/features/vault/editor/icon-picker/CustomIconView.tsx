@@ -1,4 +1,5 @@
-import { Loader2, Upload, X } from 'lucide-react';
+import { BusySpinner } from '../../../../shared/ui/loading/ActivityIndicator';
+import { Upload, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ChangeEvent, RefObject } from 'react';
 
@@ -94,7 +95,7 @@ export function CustomIconView({
                     type="button"
                 >
                     {isUploading
-                        ? <Loader2 className="animate-spin text-[var(--gnosi-primary)]" size={24} />
+                        ? <BusySpinner className="text-[var(--gnosi-primary)]" size={24} />
                         : <Upload className="text-[var(--text-tertiary)]/60" size={24} />}
                     <span className="text-xs text-[var(--text-secondary)]/60">
                         {isUploading

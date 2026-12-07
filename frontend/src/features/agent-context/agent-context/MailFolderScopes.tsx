@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchMailFolders } from '../../../shared/api/mail';
@@ -23,7 +24,7 @@ function AccountFolders({ account, scope, onPatch }: {
             <RefreshButton loading={resource.loading} onClick={() => { setRevision(value => value + 1); }} />
         </div>
         {resource.error ? <p role="alert">{t('settings.ai.sources.load_error', 'Could not load options. Try again.')}</p> : null}
-        {resource.loading ? <p role="status">{t('common.loading', 'Loading...')}</p> : null}
+        {resource.loading ? <p role="status"><LoadingIndicator announce={false}>{t('common.loading', 'Loading...')}</LoadingIndicator></p> : null}
         <ScopeMultiSelect label={t('settings.ai.sources.mail_folders', 'Folders')}
             options={(resource.data?.folders ?? []).map(folder => ({ id: folder.name, name: folder.name }))}
             values={values} minimum={1} disabled={resource.loading || resource.error}

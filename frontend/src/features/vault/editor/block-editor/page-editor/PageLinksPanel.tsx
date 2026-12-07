@@ -1,8 +1,9 @@
+import { BusySpinner } from '../../../../../shared/ui/loading/ActivityIndicator';
 import { AtSign } from 'lucide-react';
 import { ChevronDown } from 'lucide-react';
 import { ChevronRight } from 'lucide-react';
 import { Link2 } from 'lucide-react';
-import { Loader2 } from 'lucide-react';
+
 import { PageLinksGraph } from '../../PageLinksGraph';
 import { Share2 } from 'lucide-react';
 import { Workflow } from 'lucide-react';
@@ -118,7 +119,7 @@ export function PageLinksPanel({ context }: { context: PageEditorController }) {
             </div>
             {incomingLinksLoading ? (
               <div className="text-xs text-[var(--text-tertiary)]/70 flex items-center gap-1.5">
-                <Loader2 size={12} className="animate-spin" />
+                <BusySpinner size={12} />
                 {t('editor.loading_backlinks')}
               </div>
             ) : incomingLinks.length === 0 ? (
@@ -182,7 +183,7 @@ export function PageLinksPanel({ context }: { context: PageEditorController }) {
 
             {unlinkedMentionsLoading ? (
               <div className="text-xs text-[var(--text-tertiary)]/70 flex items-center gap-1.5">
-                <Loader2 size={12} className="animate-spin" />
+                <BusySpinner size={12} />
                 {t('editor.searching_mentions')}
               </div>
             ) : unlinkedMentions.length === 0 ? (

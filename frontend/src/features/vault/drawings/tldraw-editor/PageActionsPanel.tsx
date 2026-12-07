@@ -1,5 +1,6 @@
+import { BusySpinner } from '../../../../shared/ui/loading/ActivityIndicator';
 import { useState } from 'react';
-import { Copy, ExternalLink, Eye, Loader2, X } from 'lucide-react';
+import { Copy, ExternalLink, Eye, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { fetchVaultPage } from '../../../../shared/api/vaults';
@@ -71,7 +72,7 @@ export function PageActionsPanel({
                     className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-600 bg-slate-50 rounded-md hover:bg-indigo-50 hover:text-indigo-600 transition-colors"
                 >
                     {loading
-                        ? <Loader2 size={14} className="animate-spin" />
+                        ? <BusySpinner size={14} />
                         : <Eye size={14} />}
                     {t('tldraw.preview')}
                 </button>

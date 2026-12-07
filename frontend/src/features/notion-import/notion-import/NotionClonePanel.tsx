@@ -1,6 +1,7 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { SelectionActionButton, SelectionActionsBar } from '../../../shared/ui/actions/SelectionActionsBar';
 import type { ReactNode } from 'react';
-import { Check, Database, Link2, Loader, X } from 'lucide-react';
+import { Check, Database, Link2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { INPUT_STYLE, SMALL_BUTTON_STYLE } from './notionImportStyles';
@@ -75,7 +76,7 @@ export function NotionClonePanel({
                             type="button"
                         >
                             {state.busy === 'delclone'
-                                ? <Loader className="animate-spin" size={15} />
+                                ? <BusySpinner size={15} />
                                 : <X size={15} />}
                             {t('settings.notion.delete_clone_button', {
                                 defaultValue: 'Delete the clone',
@@ -110,7 +111,7 @@ export function NotionClonePanel({
                         onClick={() => void actions.runClone()}
                         variant="primary"
                     >
-                        {state.busy === 'clone' ? <Loader className="animate-spin" size={15} /> : <Database size={15} />}
+                        {state.busy === 'clone' ? <BusySpinner size={15} /> : <Database size={15} />}
                         {t('notion_clone', { defaultValue: 'Clone' })}
                     </SelectionActionButton>
                 </SelectionActionsBar>
@@ -147,7 +148,7 @@ function ActionButton({
         }}
         type="button"
     >
-        {busy ? <Loader className="animate-spin" size={15} /> : icon}
+        {busy ? <BusySpinner size={15} /> : icon}
         {label}
     </button>;
 }

@@ -1,6 +1,7 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { ModalPortal } from '../../../shared/ui/ModalPortal';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { Check, Copy, Link2, Loader2, Share2, Trash2, X } from 'lucide-react';
+import { Check, Copy, Link2, Share2, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { useModalKeyboard } from '../../../shared/hooks/useModalKeyboard';
@@ -183,14 +184,14 @@ function ShareModalContent({ onClose, pageId, pageTitle, onOpenSelectedNotes }: 
                         onClick={() => { void createLink(); }}
                         type="button"
                     >
-                        {creating ? <Loader2 className="animate-spin" size={15} /> : <Link2 size={15} />}
+                        {creating ? <BusySpinner size={15} /> : <Link2 size={15} />}
                         {t('share.create', 'Create link')}
                     </button>
                 </div>
             </div>
 
             <div className="custom-scrollbar flex-1 space-y-2 overflow-y-auto px-5 py-4">
-                {loading ? <div className="flex items-center justify-center py-8 text-[var(--text-tertiary)]"><Loader2 className="mr-2 animate-spin" size={18} />{t('common.loading', 'Loading...')}</div> : null}
+                {loading ? <div className="flex items-center justify-center py-8 text-[var(--text-tertiary)]"><BusySpinner className="mr-2" size={18} />{t('common.loading', 'Loading...')}</div> : null}
                 {!loading && shares.length === 0 ? <div className="flex flex-col items-center justify-center py-8 text-[var(--text-tertiary)]"><Link2 className="mb-2 opacity-40" size={26} /><p className="text-sm">{t('share.empty', 'No public links yet')}</p></div> : null}
                 {!loading ? shares.map((share) => <div className="flex items-center gap-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)]/40 px-3 py-2" key={share.token}>
                     <Link2 className="shrink-0 text-[var(--text-tertiary)]" size={14} />

@@ -1,4 +1,5 @@
-import {Play, Clock, Loader2} from 'lucide-react';
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
+import {Play, Clock} from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import type {DashboardState} from './useDashboard';
 import {ScheduledFileStatus} from '../../../shared/ui/loading/ScheduledFileStatus';
@@ -95,7 +96,7 @@ return <>{automationsEnabled && selectedControlTab === 'schedulers' && (
                                                 className="btn-gnosi btn-gnosi-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5 ml-auto"
                                             >
                                                 {executingTasks.has(task.name) ? (
-                                                    <Loader2 size={12} className="animate-spin" />
+                                                    <BusySpinner size={12} />
                                                 ) : (
                                                     <Play size={12} />
                                                 )}

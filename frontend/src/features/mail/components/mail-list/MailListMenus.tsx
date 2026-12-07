@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../../shared/ui/loading/ActivityIndicator';
 import { Archive, Trash2 } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -41,7 +42,7 @@ export function MailListMenus({ controller }: MailListMenusProps) {
             </div>
             {controller.moveMenu.folders.length === 0 ? (
               <div className="px-3 py-2 text-[13px] text-[var(--text-secondary)]">
-                {t('common.loading')}
+                <LoadingIndicator>{t('common.loading')}</LoadingIndicator>
               </div>
             ) : controller.moveMenu.folders
               .filter((folder) => folder.name !== controller.moveMenu?.msg.imap_folder)
@@ -94,7 +95,7 @@ export function MailListMenus({ controller }: MailListMenusProps) {
             </div>
             {controller.batchMoveMenu.folders.length === 0 ? (
               <div className="px-3 py-2 text-[13px] text-[var(--text-secondary)]">
-                {t('common.loading')}
+                <LoadingIndicator>{t('common.loading')}</LoadingIndicator>
               </div>
             ) : controller.batchMoveMenu.folders.map((folder) => (
               <button

@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../../shared/ui/loading/ActivityIndicator';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { defineStorageKey, readStorage, stringStorageCodec, writeStorage } from '../../../../shared/platform/browser-storage';
@@ -26,7 +27,7 @@ function MarkdownCodeSession(props: MarkdownCodeEditorProps) {
         <div className="markdown-code-panes" data-preview={preview}>
             <MarkdownCodeTextarea value={text} {...editorProps} vimMode={vimMode} readOnly={props.readOnly} documentId={props.noteFilename} isActive={props.isActivePage} />
             {preview && <section className="markdown-code-preview" aria-label={t('editor.source_preview', 'Preview')}>
-                <Suspense fallback={<span>{t('common.loading')}</span>}><VaultMarkdown md={text} idToTitle={props.idToTitle} vaultId={props.vaultId} allowVaultQueries sourcePageId={props.noteFilename}
+                <Suspense fallback={<span><LoadingIndicator>{t('common.loading')}</LoadingIndicator></span>}><VaultMarkdown md={text} idToTitle={props.idToTitle} vaultId={props.vaultId} allowVaultQueries sourcePageId={props.noteFilename}
                     onOpenInCurrentTab={props.onOpenInCurrentTab} onOpenInNewTab={props.onOpenInNewTab} onOpenParallel={props.onOpenParallel} /></Suspense>
             </section>}
         </div>

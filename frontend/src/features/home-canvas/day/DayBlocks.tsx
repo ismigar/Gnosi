@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -63,7 +64,7 @@ function Agenda({ compact }: { readonly compact: boolean }) {
                 </Link>
             </li>)}
         </ol>}
-        {loading && <p className="home-block__state" role="status">{t('calendar.loading_events')}</p>}
+        {loading && <p className="home-block__state" role="status"><LoadingIndicator announce={false}>{t('calendar.loading_events')}</LoadingIndicator></p>}
         {error && <p className="home-block__state" role="status">{t(items.length ? 'home_canvas.day.agenda_partial' : 'home_canvas.day.agenda_error')}</p>}
         {!rows.length && !loading && !error && <p className="home-block__state">
             {t(!hasVisibleCalendars ? 'home_canvas.day.no_calendars' : items.length ? 'home_canvas.day.agenda_done' : 'home_canvas.day.agenda_empty')}
@@ -102,7 +103,7 @@ function DailyAudio() {
             {date && <p className="home-day__meta">{t('home_canvas.day.episode_date', { date })}</p>}
             <ReaderPodcastPlayer info={episode} showResume onRefresh={() => { void refreshInfo(); }} />
         </>}
-        {!episode && !running && !error && loading && <p className="home-block__state" role="status">{t('common.loading')}</p>}
+        {!episode && !running && !error && loading && <p className="home-block__state" role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></p>}
         {!episode && !running && !error && !loading && <>
             {!lastFailed && <p className="home-block__state">{t('home_canvas.day.audio_empty')}</p>}
             <Link className="home-day__link" to={vaultPath('reader')}>{t('home_canvas.day.open_reader')}</Link>

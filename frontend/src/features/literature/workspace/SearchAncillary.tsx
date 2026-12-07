@@ -1,10 +1,11 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { useContext, type RefObject } from 'react';
 import { AuthContext } from '../../../shared/auth/auth-context';
 import { useActiveVaultId } from '../../../shared/hooks/useActiveVaultId';
 import {
   Eye,
   FilePlus2,
-  LoaderCircle,
+
   Plus,
   } from 'lucide-react';
 
@@ -89,7 +90,7 @@ export function SearchAncillary({
             type="submit"
           >
             {state.busy === 'manual'
-              ? <LoaderCircle className="spin" size={14} />
+              ? <BusySpinner size={14} />
               : <Plus size={14} />}
             {' '}{t('literature.manual.preview')}
           </button>

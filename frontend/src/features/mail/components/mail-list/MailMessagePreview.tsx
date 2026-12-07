@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../../shared/ui/loading/ActivityIndicator';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -120,7 +121,7 @@ export default function MailMessagePreview({
         tabIndex={0}
         className="custom-scrollbar flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain px-4 py-3 outline-none"
       >
-        {!data && !failed && <p role="status" className="text-sm text-[var(--text-secondary)]">{t('common.loading')}</p>}
+        {!data && !failed && <p role="status" className="text-sm text-[var(--text-secondary)]"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></p>}
         {failed && <div role="status" className="text-sm text-[var(--text-secondary)]">
           <p>{t('mail.messages_temporarily_unavailable')}</p>
           <button type="button" className="mt-2 font-semibold text-[var(--gnosi-blue)]" onClick={() => {

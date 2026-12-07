@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, Clock, Trash2 } from 'lucide-react';
@@ -91,8 +92,7 @@ export default function ContentCalendar() {
         {isLoading
           ? (
               <div className="flex flex-col justify-center items-center h-full text-zinc-500 gap-4">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-                <span>{t('content_calendar.loading', 'Loading calendar...')}</span>
+                <LoadingIndicator>{t('content_calendar.loading', 'Loading calendar...')}</LoadingIndicator>
               </div>
             )
           : (

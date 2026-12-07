@@ -1,4 +1,5 @@
 
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import type {DashboardState} from './useDashboard';
 
 export function MembersPanel({state}: {state: DashboardState}) {
@@ -34,8 +35,7 @@ return <>{selectedControlTab === 'admin' && isAdmin && gnosiMode === 'org' && (
                                     {membersLoading ? (
                                         <tr>
                                             <td colSpan={5} className="px-6 py-12 text-center text-gray-500">
-                                                <i className="pi pi-spin pi-spinner text-2xl mb-4 block"></i>
-                                                {t('dashboard.loading_members')}
+                                                <LoadingIndicator>{t('dashboard.loading_members')}</LoadingIndicator>
                                             </td>
                                         </tr>
                                     ) : members.length === 0 ? (

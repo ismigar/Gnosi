@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { ModalPortal } from '../../../shared/ui/ModalPortal';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Copy, Globe, X } from 'lucide-react';
@@ -140,7 +141,7 @@ function PublishingSession({ onClose, onBack, context, invalidate }: PublishingP
                 <p className="text-sm text-[var(--text-tertiary)]">{t('publishing.omission_notice', 'Attachments, raw HTML, private embeds, and saved queries are omitted. Links between selected notes stay within this publication. Up to 100 notes and 2 MB per site.')}</p>
                 {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
                 {notice && <p role="status" className="text-sm text-[var(--gnosi-blue)]">{notice}</p>}
-                {loading ? <p role="status">{t('common.loading', 'Loading...')}</p> : <>
+                {loading ? <p role="status"><LoadingIndicator announce={false}>{t('common.loading', 'Loading...')}</LoadingIndicator></p> : <>
                     <div className="flex flex-wrap items-end gap-3">
                         <label className="min-w-48 flex-1 space-y-1 text-sm"><span>{t('publishing.title', 'Site title')}</span><input className={field} value={title} maxLength={160} disabled={busy} onChange={event => { setTitle(event.target.value); setPreview(null); }} /></label>
                         <label className="w-40 space-y-1 text-sm"><span>{t('share.expires', 'Expires (days)')}</span><input className={field} type="number" min="1" max="3650" placeholder="∞" value={days} disabled={busy} onChange={event => { setDays(event.target.value); setPreview(null); }} /></label>

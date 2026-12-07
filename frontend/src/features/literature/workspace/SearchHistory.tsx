@@ -1,5 +1,6 @@
+import { BusySpinner, LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { useRef, useState } from 'react';
-import { Archive, ArchiveRestore, LoaderCircle } from 'lucide-react';
+import { Archive, ArchiveRestore } from 'lucide-react';
 import { RefreshButton } from '../../../shared/ui/actions/RefreshButton';
 import { readStorage, readStorageResult, writeStorage } from '../../../shared/platform/browser-storage';
 import { TERMINAL_SEARCH_STATES } from './literatureModel';
@@ -88,7 +89,7 @@ export function SearchHistory({ storage, searches, status, activeId, onRefresh, 
       </header>
       <p className="sr-only" role="status">{openingId ? t('literature.search.opening_history') : ''}</p>
       {notice && <p className="literature-search-history__notice" role="status">{notice}</p>}
-      {loading && <p className="literature-search-history__notice" role="status">{t('literature.search.loading_history')}</p>}
+      {loading && <p className="literature-search-history__notice"><LoadingIndicator>{t('literature.search.loading_history')}</LoadingIndicator></p>}
       {status === 'error' && <p className="literature-search-history__notice" role="alert">{t('literature.search.history_load_error')}</p>}
       {current.length === 0 && status === 'loaded' && (
         <p className="literature-search-history__notice">
@@ -106,7 +107,7 @@ export function SearchHistory({ storage, searches, status, activeId, onRefresh, 
               <span>{item.query}</span>
               {opening ? (
                 <small className="literature-search-history__opening" aria-hidden="true">
-                  <LoaderCircle className="spin" size={13} /> {t('literature.search.opening_history')}
+                  <BusySpinner size={13} /> {t('literature.search.opening_history')}
                 </small>
               ) : (
                 <small>

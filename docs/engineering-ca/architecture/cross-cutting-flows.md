@@ -174,3 +174,7 @@ lectura, escriptura, comunicació externa o canvi destructiu. Segons l'efecte
 s'apliquen comprovacions de rol, serveis acotats, registres de confirmació i
 operacions recuperables. La confirmació del client, per si sola, no autoritza
 l'acció del backend.
+
+## Estat de les operacions en curs
+
+Si no se sap quant falta, mostra `LoadingIndicator`: un donut giratori amb un missatge localitzat. En controls compactes, `BusySpinner` pot acompanyar el text existent. Reserva `ProgressBar` per a un percentatge real, no per a valors desconeguts. Respecta les preferències de moviment reduït.

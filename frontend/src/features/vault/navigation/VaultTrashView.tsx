@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { pageReferenceTitle } from '../../../shared/records/pageReferenceTitle';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -226,7 +227,7 @@ export function VaultTrashView({ onAfterChange }: VaultTrashViewProps) {
 
                 {loading && (
                     <div className="text-center py-12 text-[var(--text-tertiary)]">
-                        {t('common.loading', 'Loading...')}
+                        <LoadingIndicator>{t('common.loading', 'Loading...')}</LoadingIndicator>
                     </div>
                 )}
                 {!loading && filtered.length === 0 && (

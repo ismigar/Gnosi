@@ -1,3 +1,4 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { detachBotModels } from '../model-comparison/detachBotModels';
 import AIModelComparisonModal from '../AIModelComparisonModal';
 import { modelDisplayName } from '../../../shared/ai/modelDisplayName';
@@ -9,7 +10,7 @@ import AgentContextSources from '../../agent-context/AgentContextSources';
 import { AgentIconSelect } from './AgentIconSelect';
 import { AgentSkillsField } from '../AI/AIResourcesSettings';
 import { FormGroup, GnosiToggle } from '../../../shared/ui/settings/SettingsPrimitives';
-import { Loader2 } from 'lucide-react';
+
 import { MODEL_FAULT_REASONS } from '../AI/modelReliability';
 import { findModelFault } from '../AI/modelReliability';
 import { useEffect, useMemo } from 'react';
@@ -297,7 +298,7 @@ export function AIAgentForm({ agent, otherCommands = [], purpose = 'profile', on
           }}
           style={{ padding: '14px 28px', borderRadius: '18px' }}
         >
-          {savingAgent && <Loader2 size={16} className="animate-spin" />}
+          {savingAgent && <BusySpinner size={16} />}
           {t(agent.id ? 'settings.ai.assistant.save_changes' : purpose === 'principal' ? 'settings.ai.assistant.configure_action' : 'settings.ai.assistant.create_profile')}
         </button>
       </div>}

@@ -1,7 +1,7 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import {
   Calendar,
   Paperclip,
-  RefreshCw,
   Send,
   Sparkles,
   Trash2,
@@ -44,7 +44,7 @@ export function MailComposerToolbar({ controller }: MailComposerToolbarProps) {
           className="flex items-center gap-2 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-primary)] px-4 py-2 text-sm font-bold text-[var(--gnosi-blue)] shadow-sm transition-all hover:bg-[var(--sidebar-item-active)]"
         >
           {aiGenerating
-            ? <RefreshCw size={16} className="animate-spin" />
+            ? <BusySpinner size={16} />
             : <Sparkles size={16} />}
           {t('mail.ai_draft')}
         </button>
@@ -141,7 +141,7 @@ export function MailComposerToolbar({ controller }: MailComposerToolbarProps) {
         className="flex items-center gap-2 rounded-2xl bg-[var(--gnosi-blue)] px-8 py-3 font-bold text-white shadow-lg transition-all hover:opacity-90 active:scale-95 disabled:opacity-50"
       >
         {sending
-          ? <RefreshCw size={18} className="animate-spin" />
+          ? <BusySpinner size={18} />
           : <Send size={18} />}
         {t('mail.send_btn')}
       </button>

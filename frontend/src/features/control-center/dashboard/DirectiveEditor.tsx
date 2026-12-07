@@ -1,4 +1,5 @@
-import {RefreshCw, Save, X, Edit2} from 'lucide-react';
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
+import {Save, X, Edit2} from 'lucide-react';
 import type {DashboardState} from './useDashboard';
 
 export function DirectiveEditor({state}: {state: DashboardState}) {
@@ -22,7 +23,7 @@ return <>{editingDirective && (
                                     disabled={isEditorSaving}
                                     className="flex items-center gap-2 px-4 py-2 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white rounded-xl transition-all shadow-lg active:scale-95 text-sm font-bold"
                                 >
-                                    {isEditorSaving ? <RefreshCw className="animate-spin" size={16} /> : <Save size={16} />}
+                                    {isEditorSaving ? <BusySpinner size={16} /> : <Save size={16} />}
                                     {t('common.save_changes')}
                                 </button>
                                 <button

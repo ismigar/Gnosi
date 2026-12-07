@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../ui/loading/ActivityIndicator';
 import { ModalPortal } from '../ui/ModalPortal';
 import { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { createPanePortal as createPortal } from '../ui/createPanePortal';
@@ -77,7 +78,7 @@ export function InstructionMarkdownEditor({ label, description, value, onChange,
             </div>
         </div>
         {description && <div className="settings-desc" id={`${id}-description`}>{description}</div>}
-        {mode === 'edit' && <Suspense fallback={<p>{t('editor.loading_editor')}</p>}>
+        {mode === 'edit' && <Suspense fallback={<p><LoadingIndicator>{t('editor.loading_editor')}</LoadingIndicator></p>}>
             <InstructionRichEditor resolveFileUrl={resolveFileUrl} persistentToolbar={persistentToolbar} label={label} value={value} onChange={onChange} disabled={disabled} maxLength={maxLength} placeholder={placeholder} />
         </Suspense>}
         <div className="instruction-markdown__source" hidden={mode !== 'source'}>

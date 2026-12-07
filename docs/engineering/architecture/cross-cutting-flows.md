@@ -172,3 +172,7 @@ Agent tools and application actions classify effects such as read, write,
 external communication, or destructive change. Role checks, scoped services,
 confirmation records, and recoverable operations are applied according to the
 effect. Client confirmation alone does not authorize the backend action.
+
+## Feedback for ongoing work
+
+Use the shared `LoadingIndicator` in `frontend/src/shared/ui/loading/ActivityIndicator.tsx` when work has no reliable denominator. It pairs a rotating ring with a localized status message; compact controls may render the decorative `BusySpinner` alongside their existing action label. Use `ProgressBar` only if a real percentage is available. Do not represent an unknown value as zero or as a partially filled bar. Keep static indicators such as scores, task completion in tables, and recording lights separate from loading feedback. The ring and bar respect reduced-motion preferences.

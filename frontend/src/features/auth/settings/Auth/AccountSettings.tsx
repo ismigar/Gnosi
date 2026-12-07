@@ -1,6 +1,7 @@
+import { BusySpinner } from '../../../../shared/ui/loading/ActivityIndicator';
 import { useState, type CSSProperties, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { KeyRound, Loader2, Save, UserCog } from 'lucide-react';
+import { KeyRound, Save, UserCog } from 'lucide-react';
 
 import { useAuth } from '../../../../shared/auth/auth-context';
 import { toast } from '../../../../shared/notifications/toast';
@@ -205,7 +206,7 @@ export default function AccountSettings() {
                             style={buttonStyle(!profileDirty || savingProfile)}
                         >
                             {savingProfile
-                                ? <Loader2 size={15} className="animate-spin" />
+                                ? <BusySpinner size={15} />
                                 : <Save size={15} />}
                             {translateAccount('save_btn', 'Save changes')}
                         </button>
@@ -274,7 +275,7 @@ export default function AccountSettings() {
                             style={buttonStyle(savingPassword)}
                         >
                             {savingPassword
-                                ? <Loader2 size={15} className="animate-spin" />
+                                ? <BusySpinner size={15} />
                                 : <KeyRound size={15} />}
                             {translateAccount('change_password_btn', 'Change password')}
                         </button>

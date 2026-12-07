@@ -1,9 +1,10 @@
+import { BusySpinner } from '../../shared/ui/loading/ActivityIndicator';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
   Check,
   FileText,
-  Loader2,
+
   Mic,
   Monitor,
   Square,
@@ -43,7 +44,7 @@ export default function MeetingRecorder() {
           {recorder.phase === 'recording'
             ? <span className="h-2.5 w-2.5 rounded-full bg-red-400 animate-pulse" />
             : recorder.phase === 'processing' || recorder.phase === 'uploading'
-              ? <Loader2 size={18} className="animate-spin" />
+              ? <BusySpinner size={18} />
               : <Mic size={18} />}
         </button>
       )}
@@ -150,7 +151,7 @@ export default function MeetingRecorder() {
 
             {(recorder.phase === 'uploading' || recorder.phase === 'processing') && (
               <div className="flex flex-col items-center gap-2 py-4 text-center">
-                <Loader2 size={22} className="animate-spin text-blue-500" />
+                <BusySpinner size={22} className="text-blue-500" />
                 <div className="text-sm">
                   {recorder.phase === 'uploading'
                     ? t('meeting.uploading')

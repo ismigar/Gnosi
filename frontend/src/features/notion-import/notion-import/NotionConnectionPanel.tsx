@@ -1,4 +1,5 @@
-import { Check, Link2, Loader, Unlink } from 'lucide-react';
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
+import { Check, Link2, Unlink } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { INPUT_STYLE, SMALL_BUTTON_STYLE } from './notionImportStyles';
@@ -115,7 +116,7 @@ export function NotionConnectionPanel({
                     type="button"
                 >
                     {state.busy === 'linked'
-                        ? <Loader className="animate-spin" size={14} />
+                        ? <BusySpinner size={14} />
                         : <Unlink size={14} />}
                     {state.busy === 'linked'
                         ? t('settings.notion.searching', { defaultValue: 'Searching…' })

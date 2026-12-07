@@ -1,10 +1,11 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { useState } from 'react';
 import {
   Bot,
   ChevronDown,
   ChevronRight,
   CircleAlert,
-  LoaderCircle,
+
   Search,
   Settings,
   X,
@@ -75,7 +76,7 @@ export function SourcePicker({
                 type="checkbox"
               />
               <span>{source.name}</span>
-              {status?.state === 'running' && <LoaderCircle className="spin" size={12} />}
+              {status?.state === 'running' && <BusySpinner size={12} />}
               {status?.state === 'completed' && <small>{status.count}</small>}
               {status?.state === 'failed' && <CircleAlert size={12} />}
             </label>

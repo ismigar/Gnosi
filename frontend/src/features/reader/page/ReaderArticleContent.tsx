@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import type { SyntheticEvent } from 'react';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -166,7 +167,7 @@ export function ReaderArticleContent({
                 <span>{t('reader_original_source')}</span><ExternalLink size={13} />
             </a>
         </div>
-        {loading ? <div role="status">{t('common.loading')}</div> : failed ? <div role="alert">
+        {loading ? <div role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></div> : failed ? <div role="alert">
             {t('reader_analysis_evidence_error')}
             <button type="button" onClick={retry}>{t('common.retry')}</button>
         </div> : isHtml ? <iframe

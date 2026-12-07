@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../../shared/ui/loading/ActivityIndicator';
 import { useTranslation } from 'react-i18next';
 
 import { MailMessageRow } from './MailMessageRow';
@@ -60,10 +61,7 @@ export function MailListBody({
       >
         {controller.loading && controller.messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-64 space-y-4">
-            <div className="w-8 h-8 border-2 border-[var(--gnosi-blue)] border-t-transparent rounded-full animate-spin" />
-            <p className="text-sm font-medium text-[var(--text-secondary)]">
-              {t('mail.syncing')}
-            </p>
+            <LoadingIndicator className="text-sm font-medium text-[var(--text-secondary)]">{t('mail.syncing')}</LoadingIndicator>
           </div>
         ) : isEmpty ? (
           <div className="p-12 text-center">
@@ -102,7 +100,7 @@ export function MailListBody({
         ))}
         <div ref={sentinelElementRef} className="py-3 flex justify-center" data-role="mail-list-sentinel">
           {controller.loadingMore && (
-            <div className="w-4 h-4 border-2 border-[var(--gnosi-blue)] border-t-transparent rounded-full animate-spin" />
+            <LoadingIndicator className="text-xs text-[var(--text-secondary)]">{t('common.loading')}</LoadingIndicator>
           )}
         </div>
       </div>

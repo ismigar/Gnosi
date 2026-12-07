@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../../shared/ui/loading/ActivityIndicator';
 import { SavedFeedback } from '../../../../shared/editor/SavedFeedback';
 import type { ModalInput } from './useViewController';
 import type { useViewStateResult } from './useViewState';
@@ -17,8 +18,7 @@ export function ViewFooter({
         <div role="status" className="text-xs flex items-center gap-1.5 min-h-[1rem]">
             {(autosaveStatus === 'pending' || autosaveStatus === 'saving' || flushing) && (
                 <span className="flex items-center gap-1.5 text-[var(--gnosi-primary)]">
-                    <span className="inline-block w-2 h-2 rounded-full bg-current animate-pulse" />
-                    {t('view.saving', "Saving…")}
+                    <LoadingIndicator announce={false}>{t('view.saving', "Saving…")}</LoadingIndicator>
                 </span>
             )}
             {autosaveStatus === 'saved' && !flushing && (

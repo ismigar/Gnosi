@@ -416,7 +416,7 @@ describe('ProcessResourceModal', () => {
         expect(document.body.textContent).toContain('Planning notes with AI');
         expect(document.body.textContent).toContain('1 pages');
         expect(document.body.textContent).toContain('follow progress in the corner');
-        const progress = document.body.querySelector<HTMLElement>('[role="progressbar"] > div');
+        const progress = document.body.querySelector<HTMLElement>('[role="progressbar"] .gnosi-progress-bar__fill');
         expect(progress?.style.width).toBe('25%');
         act(() => {
             document.body.querySelector<HTMLButtonElement>(

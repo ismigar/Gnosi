@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../../shared/ui/loading/ActivityIndicator';
 import { SavedFeedback } from '../../../../shared/editor/SavedFeedback';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useCreateBlockNote } from '@blocknote/react';
@@ -96,7 +97,7 @@ export function TransclusionContent({ page, section, context, requestContext }: 
     }, [editable, editor, ready, flush]);
 
     if (loadError) return <div role="alert">{t(section ? 'editor.section_not_found' : 'editor.preview_load_error')}</div>;
-    if (!ready) return <div>{t('editor.loading_editor')}</div>;
+    if (!ready) return <div><LoadingIndicator>{t('editor.loading_editor')}</LoadingIndicator></div>;
     return <VaultEditorContext.Provider value={context}>
         <div onKeyDown={event => {
             event.stopPropagation();

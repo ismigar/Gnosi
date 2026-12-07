@@ -1,8 +1,9 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AICorrectionEditorPort } from './spell-check-layer/correctionEditorPort';
 import { createPanePortal as createPortal } from '../../../shared/ui/createPanePortal';
 import toast from 'react-hot-toast';
-import { Sparkles, Loader2 } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmModal } from '../../../shared/ui/dialogs/ConfirmModal';
 import { correctAiContent } from '../../../shared/api/ai';
@@ -158,7 +159,7 @@ export default function AICorrectLayer<DocumentBlock, ParsedBlock>({ editor, lan
             {busy && createPortal(
                 <div style={{ position: 'fixed', bottom: 20, right: 20, zIndex: 'var(--z-notification)' }}
                     className="flex items-center gap-2 rounded-lg bg-[var(--gnosi-primary)] px-3 py-2 text-sm text-white shadow-xl">
-                    <Loader2 size={16} className="animate-spin" /> {t('ai_correct.correcting', "Correcting with AI…")}
+                    <BusySpinner size={16} /> {t('ai_correct.correcting', "Correcting with AI…")}
                 </div>, document.body)}
 
             <ConfirmModal

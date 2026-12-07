@@ -1,3 +1,4 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { ModalPortal } from '../../../shared/ui/ModalPortal';
 import {
     useCallback,
@@ -7,7 +8,7 @@ import {
     type KeyboardEvent,
 } from 'react';
 import { createPanePortal as createPortal } from '../../../shared/ui/createPanePortal';
-import { Check, Loader2, RefreshCw, Sparkles, X } from 'lucide-react';
+import { Check, RefreshCw, Sparkles, X } from 'lucide-react';
 
 import { useModalKeyboard } from '../../../shared/hooks/useModalKeyboard';
 import { toast } from '../../../shared/notifications/toast';
@@ -216,7 +217,7 @@ function OpenAIGenerateModal({ request, onClose, onInsert, t }: OpenAIGenerateMo
                     disabled={loading || (needsPrompt && !prompt.trim())}
                     className="btn-gnosi btn-gnosi-primary"
                 >
-                    {loading ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
+                    {loading ? <BusySpinner size={16} /> : <Sparkles size={16} />}
                     {loading ? tr('editor.ai_generating', 'Generating…') : tr('editor.ai_generate', 'Generate')}
                 </button> : <>
                     <button type="button" onClick={() => { void insert(); }} disabled={applying || loading} className="btn-gnosi btn-gnosi-primary">
@@ -231,7 +232,7 @@ function OpenAIGenerateModal({ request, onClose, onInsert, t }: OpenAIGenerateMo
                         disabled={loading}
                         className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-color)] px-3 py-2 text-sm text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)] disabled:opacity-50"
                     >
-                        {loading ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
+                        {loading ? <BusySpinner size={16} /> : <RefreshCw size={16} />}
                         {tr('editor.ai_retry', 'Try again')}
                     </button>
                 </>}

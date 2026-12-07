@@ -1,9 +1,10 @@
+import { BusySpinner, ProgressBar } from '../../../../shared/ui/loading/ActivityIndicator';
 import { ModalPortal } from '../../../../shared/ui/ModalPortal';
 import { useState, type RefObject } from 'react';
 import { ConfirmModal } from '../../../../shared/ui/dialogs/ConfirmModal';
 import { ProcessResourcePreflight } from './ProcessResourcePreflight';
 import { ProcessResourceResult } from './ProcessResourceResult';
-import { AlertTriangle, BrainCircuit, Loader2, X } from 'lucide-react';
+import { AlertTriangle, BrainCircuit, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { createPanePortal } from '../../../../shared/ui/createPanePortal';
 
@@ -142,10 +143,7 @@ export function ProcessResourceModalView({
 
                     {state === 'running' ? (
                         <div className="flex items-center gap-3 rounded-lg border border-[var(--border-primary)] p-3">
-                            <Loader2
-                                className="text-[var(--gnosi-primary)] animate-spin shrink-0"
-                                size={18}
-                            />
+                            {progress === null && <BusySpinner className="text-[var(--gnosi-primary)]" size={18} />}
                             <div className="min-w-0 flex-1">
                                 <div className="flex items-center justify-between gap-2 text-sm font-semibold text-[var(--text-primary)]">
                                     <span>{translate(
@@ -178,14 +176,8 @@ export function ProcessResourceModalView({
                                     </div>
                                 ) : null}
                                 {progress !== null ? (
-                                    <div className="mt-2 h-1.5 rounded-full bg-[var(--border-primary)] overflow-hidden"
-                                        role="progressbar" aria-label={translate(`phase_${phase.key}`, phase.defaultLabel)}
-                                        aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
-                                        <div
-                                            className="h-full bg-[var(--gnosi-primary)] transition-[width]"
-                                            style={{ width: `${String(progress)}%` }}
-                                        />
-                                    </div>
+                                    <ProgressBar className="mt-2" value={progress}
+                                        label={translate(`phase_${phase.key}`, phase.defaultLabel)} />
                                 ) : null}
                             </div>
                         </div>

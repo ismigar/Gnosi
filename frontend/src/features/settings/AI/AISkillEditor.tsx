@@ -1,9 +1,10 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { DraftSaveStatus } from '../../../shared/editor/DraftSaveStatus';
 import { useState } from 'react';
 import {
     AlertTriangle,
     Check,
-    Loader2,
+
     ShieldAlert,
     Sparkles,
 } from 'lucide-react';
@@ -222,7 +223,7 @@ export function SkillEditor({
                         type="button"
                     >
                         {validating
-                            ? <Loader2 className="animate-spin" size={16} />
+                            ? <BusySpinner size={16} />
                             : <ShieldAlert size={16} />}
                         {t('settings.ai.resources.validate')}
                     </button>

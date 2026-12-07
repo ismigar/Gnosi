@@ -1,3 +1,4 @@
+import { BusySpinner, LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import {
     useCallback,
     useEffect,
@@ -6,7 +7,7 @@ import {
     type KeyboardEvent,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Vault, Plus, Check, Loader, Trash2, Store, PackagePlus } from 'lucide-react';
+import { Vault, Plus, Check, Trash2, Store, PackagePlus } from 'lucide-react';
 import ConfirmModal from '../../shared/ui/dialogs/ConfirmModal';
 import VaultTemplateMarketplace from './VaultTemplateMarketplace';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -146,7 +147,7 @@ export default function VaultSwitcher() {
                                 remove(v);
                             }} disabled={busy === `del:${v.id}`} title={t('vault_switcher.delete_tooltip', "Remove this vault from the registry")}
                                 style={{ background: 'none', border: 'none', borderLeft: '1px solid var(--settings-border)', cursor: 'pointer', padding: '7px 8px', color: 'var(--text-tertiary)', display: 'flex' }}>
-                                {busy === `del:${v.id}` ? <Loader size={12} className="animate-spin" /> : <Trash2 size={12} />}
+                                {busy === `del:${v.id}` ? <BusySpinner size={12} /> : <Trash2 size={12} />}
                             </button>
                         )}
                     </div>
@@ -163,7 +164,7 @@ export default function VaultSwitcher() {
                             void create();
                         }} disabled={busy === 'create' || !newName.trim()}
                             style={{ padding: '7px 12px', borderRadius: 10, fontSize: '0.82rem' }}>
-                            {busy === 'create' ? <Loader size={13} className="animate-spin" /> : t('common.create', "Create")}
+                            {busy === 'create' ? <LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator> : t('common.create', "Create")}
                         </button>
                         <button type="button" onClick={() => { setCreating(false); setNewName(''); }} style={{ ...inp, cursor: 'pointer' }}>{t('common.cancel', "Cancel")}</button>
                     </span>

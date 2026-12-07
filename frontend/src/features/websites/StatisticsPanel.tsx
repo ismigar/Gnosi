@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BarChart3, Eye, FileText, HardDrive, MousePointerClick, Users } from 'lucide-react';
@@ -32,7 +33,7 @@ export function StatisticsPanel({ site, context, onChange }: { site: SiteConfig;
   return <div className="websites-statistics">
     <Card title={t('websites.tabs.statistics')} collapsible={false} actions={<RefreshButton loading={loading} onClick={() => { setRevision(value => value + 1); }} />}>
       <Field label={t('websites.statistics.source')} help={t('websites.statistics.sourceHelp')}><Input type="url" value={site.statistics_url ?? ''} placeholder={defaultSource} onChange={event => { onChange({ ...site, statistics_url: event.target.value }); }} /></Field>
-      {loading && <p role="status">{t('websites.statistics.loading')}</p>}
+      {loading && <p role="status"><LoadingIndicator announce={false}>{t('websites.statistics.loading')}</LoadingIndicator></p>}
       {error && <p role="alert" className="websites-error">{t('websites.statistics.error')}</p>}
       {!loading && !error && !selected && <Empty>{t('websites.statistics.empty')}</Empty>}
       {data && selected && <>

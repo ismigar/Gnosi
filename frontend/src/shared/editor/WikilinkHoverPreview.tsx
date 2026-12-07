@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../ui/loading/ActivityIndicator';
 import {
   useEffect,
   useLayoutEffect,
@@ -266,8 +267,8 @@ export function WikilinkHoverPreview({
       >
         {state.loading && (
           <div className="flex items-center gap-2 pt-4 text-sm text-slate-500">
-            <div className="w-3 h-3 border-2 border-slate-300 border-t-[var(--gnosi-primary)] rounded-full animate-spin" />
-            <span>{t('common.loading', 'Loading...')}</span>
+
+            <span><LoadingIndicator>{t('common.loading', 'Loading...')}</LoadingIndicator></span>
           </div>
         )}
         {state.error && (

@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2 } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -67,7 +68,7 @@ export default function GenogramsConfig() {
 
   return <div className="genograms-config">
     <p>{t('genograms.setup_description')}</p>
-    {catalog.isPending ? <p role="status">{t('common.loading')}</p> : catalog.isError ? <>
+    {catalog.isPending ? <p role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></p> : catalog.isError ? <>
       <p role="alert">{t('genograms.vaults_error')}</p>
       <button type="button" className="btn-gnosi btn-gnosi-secondary" onClick={() => { void catalog.refetch(); }}>{t('common.retry')}</button>
     </> : !selected ? <p role="status">{t('genograms.no_vaults')}</p> : <>

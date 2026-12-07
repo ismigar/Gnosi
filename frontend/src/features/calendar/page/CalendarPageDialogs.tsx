@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { lazy, Suspense } from 'react';
 import { CalendarContextMenu } from '../components/CalendarContextMenu';
 import { ConfirmModal } from '../../../shared/ui/dialogs/ConfirmModal';
@@ -46,7 +47,7 @@ export function CalendarPageDialogs({ controller }: {controller: CalendarPageCon
                 message={t('calendar.recurrent_modify_msg', "This is a recurring event. How do you want to apply the changes?")}
                 actionType="modify"
             />
-            {isGlobalSearchOpen && <Suspense fallback={<div role="status">{t('common.loading')}</div>}>
+            {isGlobalSearchOpen && <Suspense fallback={<div role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></div>}>
                 <GlobalSearchModal
                     isOpen={isGlobalSearchOpen}
                     onClose={() => { setIsGlobalSearchOpen(false); }}

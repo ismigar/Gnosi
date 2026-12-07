@@ -1,5 +1,6 @@
+import { BusySpinner } from '../../../../shared/ui/loading/ActivityIndicator';
 import type { KeyboardEvent } from 'react';
-import { Loader2, Send } from 'lucide-react';
+import { Send } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 
@@ -60,7 +61,7 @@ export function PageCommentsComposer({
                 type="button"
             >
                 {submitting
-                    ? <Loader2 className="animate-spin" size={16} />
+                    ? <BusySpinner size={16} />
                     : <Send size={16} />}
             </button>
         </div>

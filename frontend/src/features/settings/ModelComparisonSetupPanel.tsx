@@ -1,4 +1,5 @@
-import { CheckCircle2, Cloud, Loader2, Server } from 'lucide-react';
+import { BusySpinner } from '../../shared/ui/loading/ActivityIndicator';
+import { CheckCircle2, Cloud, Server } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { comparisonRouteKey, type ResolvedComparisonRoute } from './model-comparison/modelComparisonRegistry';
@@ -212,7 +213,7 @@ export function ModelComparisonSetupPanel({
 
             <footer>
                 <span role="status">{setup.connectionStatus === 'testing' || busyModelId === setup.model.id
-                    ? <><Loader2 className="animate-spin" size={16} /> {t('model_comparison.setup.auto_checking')}</>
+                    ? <><BusySpinner size={16} /> {t('model_comparison.setup.auto_checking')}</>
                     : route ? t('model_comparison.setup.activation_help') : ''}</span>
                 <div>
                     <button
