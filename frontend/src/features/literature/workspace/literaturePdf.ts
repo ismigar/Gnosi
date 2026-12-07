@@ -39,7 +39,7 @@ function isTableProperty(value: unknown): value is TableProperty & { name: strin
     && typeof value.name === 'string' && 'type' in value && typeof value.type === 'string';
 }
 
-function assertScope(expected: RequestContext) {
+export function assertLiteraturePdfScope(expected: RequestContext) {
   const active = currentRequestContext();
   if (expected.vaultId !== active.vaultId || expected.workspaceId !== active.workspaceId
     || expected.userId !== active.userId || expected.userEmail !== active.userEmail) {
@@ -65,7 +65,7 @@ async function assertPdf(file: File) {
 
 async function findTarget(scope: RequestContext) {
   const { table_id: tableId } = await fetchReferenceTable();
-  assertScope(scope);
+  assertLiteraturePdfScope(scope);
   if (!tableId) throw new LiteraturePdfError('target');
   const tables = await fetchVaultTables(undefined, undefined, scope);
   const target = tables.find((table) => table.id === tableId);
@@ -109,10 +109,10 @@ export async function attachLiteraturePdf(
 ): Promise<{ id: string; alreadyAttached: boolean }> {
   const scope = currentRequestContext();
   const target = await findTarget(scope);
-  assertScope(scope);
+  assertLiteraturePdfScope(scope);
   if (work.resource_id) {
     const existing = await fetchVaultPage(work.resource_id, undefined, scope);
-    assertScope(scope);
+    assertLiteraturePdfScope(scope);
     checkPageTable(existing, target.tableId);
     if (hasPdf(getMetaValue(existing, target.schema, target.field))) {
       return { id: work.resource_id, alreadyAttached: true };
@@ -120,32 +120,32 @@ export async function attachLiteraturePdf(
   }
   const file = await loadFile();
   await assertPdf(file);
-  assertScope(scope);
+  assertLiteraturePdfScope(scope);
   const pageId = await findResource(work);
   if (!pageId) throw new LiteraturePdfError('target');
-  assertScope(scope);
+  assertLiteraturePdfScope(scope);
   const page = await fetchVaultPage(pageId, undefined, scope);
   checkPageTable(page, target.tableId);
   const current = getMetaValue(page, target.schema, target.field);
   if (hasPdf(current)) return { id: pageId, alreadyAttached: true };
   fileValues(current);
-  assertScope(scope);
+  assertLiteraturePdfScope(scope);
   const uploaded = await uploadVaultInsertFile(file, {
     propertyName: target.field, tableId: target.tableId, storageFolder: target.storageFolder,
     targetName: typeof target.config.name_pattern === 'string'
       ? interpolateNamePattern(target.config.name_pattern, page.metadata) : '',
   });
-  assertScope(scope);
+  assertLiteraturePdfScope(scope);
   let cover: string | undefined;
   if (!page.metadata.cover) {
     try {
       const { createPdfCover } = await import('../../../shared/resources/pdfCover');
       const coverFile = await createPdfCover(file);
-      assertScope(scope);
+      assertLiteraturePdfScope(scope);
       cover = (await uploadVaultCover(coverFile)).path;
     } catch { /* Cover generation must not prevent attaching the PDF. */ }
   }
-  assertScope(scope);
+  assertLiteraturePdfScope(scope);
   // Re-read after the upload, then patch only the attachment field under its
   // ETag so an edit made elsewhere cannot discard an existing attachment.
   const fresh = await fetchVaultPage(pageId, undefined, scope);

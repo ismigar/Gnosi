@@ -15,6 +15,7 @@ import { fetchLiteratureConfiguration } from '../../shared/api/literature-resour
 import { TestApiProvider } from '../../../tests/TestApiProvider';
 
 import LiteraturePage from './LiteraturePage';
+import { subscribeAppEvent } from '../../shared/platform/app-events';
 import { getActiveVaultId } from '../../shared/api/vault-context';
 import { removeStorage } from '../../shared/platform/browser-storage';
 import { searchHistoryStorageKey } from './workspace/searchHistoryArchive';
@@ -175,6 +176,37 @@ describe('LiteraturePage search results, refresh and history behavior', () => {
         await click(buttonContaining(page, 'literature.result.add'));
         expect(downloadLiteratureResultPdf).toHaveBeenCalledWith(search.id, work.id);
         expect(attachLiteraturePdf).toHaveBeenCalledWith(work, expect.any(Function));
+    });
+
+    it('attaches the existing saved-work PDF before opening a notebook', async () => {
+        await renderPage();
+        const linkedWork = { ...work, in_resources: true, resource_id: 'resource-1' };
+        const response = { ...search, results: [linkedWork] };
+        mockedCreateLiteratureSearch.mockResolvedValue(response);
+        mockedFetchLiteratureSearch.mockResolvedValue(response);
+        const page = requiredContainer();
+        const listener = vi.fn();
+        const stop = subscribeAppEvent('gnosi:create-notebook', listener);
+        try {
+            await typeInto(requiredInput(page, 'input[aria-label="literature.search.query"]'), 'notebook evidence');
+            await submit(requiredForm(page));
+            const pdf = new Blob(['%PDF-1.7'], { type: 'application/pdf' });
+            vi.mocked(downloadLiteratureResultPdf).mockResolvedValueOnce(pdf);
+            vi.mocked(attachLiteraturePdf).mockImplementationOnce(async (_source, loadFile) => {
+                expect(listener).not.toHaveBeenCalled();
+                expect((await loadFile()).name).toBe('Federated evidence synthesis.pdf');
+                return { id: 'resource-1', alreadyAttached: false };
+            });
+            await click(requiredInput(page, '.literature-result input[type="checkbox"]'));
+            await click(buttonContaining(page, 'literature.bulk.send_notebook'));
+            expect(attachLiteraturePdf).toHaveBeenCalledWith(
+                expect.objectContaining({ id: work.id, resource_id: 'resource-1' }), expect.any(Function),
+            );
+            expect(downloadLiteratureResultPdf).toHaveBeenCalledWith(search.id, work.id);
+            expect(listener.mock.calls[0]?.[0]).toEqual({ resourceIds: ['resource-1'] });
+        } finally {
+            stop();
+        }
     });
 
     it('uses the bottom selection actions and clears the result checkbox', async () => {

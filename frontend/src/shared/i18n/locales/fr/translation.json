@@ -8017,6 +8017,7 @@
       "pdf_error_invalid": "Choisissez un fichier PDF valide.",
       "pdf_error_size": "Le PDF ne doit pas dépasser 50 Mo.",
       "pdf_error_target": "Impossible de joindre un fichier à cette table. Vérifiez que vous êtes dans le coffre de Ressources et que la table possède un champ de fichiers configuré pour le téléversement.",
+      "notebook_pdf_partial": "Certains PDF n’ont pas pu être joints ({{count}}). Les ressources conservent leurs liens d’origine.",
       "pdf_reference_only": "La référence a été enregistrée sans PDF : la source n’a pas fourni de fichier téléchargeable.",
       "pdf_error_unavailable": "Le PDF n’a pas pu être téléchargé depuis la source.",
       "pdf_already_attached": "La ressource possède déjà un PDF joint.",

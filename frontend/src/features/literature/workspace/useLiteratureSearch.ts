@@ -24,8 +24,8 @@ import {
   searchWorks,
   TERMINAL_SEARCH_STATES,
 } from './literatureModel';
-import { downloadLiteratureResultPdf } from '../../../shared/api/literature-specialized';
-import { attachLiteraturePdf, LiteraturePdfError, literaturePdfFilename, reportedPdfUrl } from './literaturePdf';
+import { LiteraturePdfError, reportedPdfUrl } from './literaturePdf';
+import { attachSavedLiteraturePdf } from './savedLiteraturePdf';
 import { useLiveSearchProgress } from './useLiveSearchProgress';
 import { useSearchHistory } from './useSearchHistory';
 import { notebookResourceIds } from './notebookSearchHandoff';
@@ -310,7 +310,8 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
     try {
       if (sendToNotebook) {
         setError('');
-        const { resourceIds, ranImport } = await notebookResourceIds(works);
+        const { resourceIds, ranImport, failedPdfs } = await notebookResourceIds(works, searchResult?.id);
+        if (failedPdfs) toast.error(t('literature.result.notebook_pdf_partial', { count: failedPdfs }));
         if (resourceIds.length) emitAppEvent('gnosi:create-notebook', { resourceIds });
         else setError(t('literature.import.error'));
         if (ranImport && searchResult?.id) void refreshSearch(searchResult.id);
@@ -353,14 +354,7 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
     attachingPdf.current = true;
     setAttachingPdfId(work.id);
     try {
-      const result = await attachLiteraturePdf(work, async () => {
-        try {
-          const blob = await downloadLiteratureResultPdf(searchId, work.id);
-          return new File([blob], literaturePdfFilename(work.title), { type: 'application/pdf' });
-        } catch {
-          throw new LiteraturePdfError('unavailable');
-        }
-      });
+      const result = await attachSavedLiteraturePdf(searchId, work);
       const membership = { in_resources: true, resource_id: result.id };
       setPreview((current) => current?.id === work.id ? { ...current, ...membership } : current);
       setSearchResult((current) => current?.results ? {
