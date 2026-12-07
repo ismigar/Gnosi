@@ -1,5 +1,6 @@
 import React, { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { createInstance } from 'i18next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -273,8 +274,10 @@ describe('existing backend resource jobs', () => {
     it('does not reopen an acknowledged warning when revisiting a resource, but keeps its details and shows a new job', async () => {
         const input = { noteId: 'note-1', sourceTableId: 'resources', title: 'Book' };
         const interrupted = { ...runningJob, phase: 'partial', running: false, error: 'Connection error.' };
+        const i18n = createInstance();
+        await i18n.init({ lng: 'en', resources: { en: { translation: {} } } });
         const restore = (job: ResourceProcessingJob) => {
-            act(() => { restoreResourceProcessingTask({ ...input, background: true }, job, key => key); });
+            act(() => { restoreResourceProcessingTask({ ...input, background: true }, job, i18n.t); });
         };
         const card = () => container.querySelector('.resource-processing-card');
         await render(<ResourceProcessingMonitor />);
