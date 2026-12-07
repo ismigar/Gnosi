@@ -287,7 +287,7 @@ def test_note_patch_preserves_existing_section_but_validates_changes(
         )
 
     writes = []
-    ports = replace(_patch_dependencies(path, old, []), prepare_metadata=prepare,
+    ports = replace(_patch_dependencies(path, old, []), prepare_metadata_from_stored=prepare,
                     save_page=lambda _file, metadata, content: writes.append((metadata, content)))
     patch = PagePatchRequest(content="corrected", metadata=requested)
     if expected == "rejected":

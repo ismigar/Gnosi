@@ -397,26 +397,6 @@ def prepare_draft_review(reader: ContextualReader, reviewer: ReviewRuntime, chun
                        set(completed), rejected)
 
 
-_MECHANICAL_REJECTION_MARKERS = (
-    "Invalid primary quotation",
-    "Invalid reader passage",
-    "Quote must occur verbatim",
-    "Unresolved internal source IDs",
-    "Undefined Markdown footnotes",
-    "citation",
-    "quote_source_keys",
-)
-
-
-def _is_mechanical_rejection(diagnostic: str, draft: dict[str, object]) -> bool:
-    if draft.get("needs_specialist"):
-        return False
-    lowered = diagnostic.lower()
-    if "processing-boundary" in lowered or "truncated" in lowered:
-        return False
-    return any(marker.lower() in lowered for marker in _MECHANICAL_REJECTION_MARKERS)
-
-
 def _extend_repair_sources(
     reviewer: ReviewRuntime, draft: dict[str, object], sources: list[dict[str, object]],
     surrounding: list[dict[str, object]], findings: tuple[str, ...], extra_keys: list[str],
@@ -439,7 +419,6 @@ def resolve_rejection(reader: ContextualReader, reviewer: ReviewRuntime, review:
                       neighbours: dict[str, list[dict[str, object]]], evidence: list[dict[str, object]],
                       checkpoint_jobs: tuple[str, ...], prior_issue: str, prior_findings: tuple[str, ...] | None = None,
                       rejected_proposal: dict[str, Any] | None = None, *, surrounding: list[dict[str, object]] | None = None,
-                      reader_runtime: Any = None,
                       ) -> tuple[dict[str, object], list[dict[str, object]]]:
     from backend.domains.llm_wiki.passage_assessment import RejectedProposal
     source, draft = review.primary[position], review.passages[position]
@@ -471,16 +450,6 @@ def resolve_rejection(reader: ContextualReader, reviewer: ReviewRuntime, review:
         _extend_repair_sources(reviewer, draft, sources, surrounding, prior_findings, extra_keys)
     while True:
         context = repair_context()
-        if (reader_runtime is not None
-                and not prior_issue and not prior_findings and not rejected_proposal
-                and _is_mechanical_rejection(review.rejected[position], draft)):
-            try:
-                passage = repair_passage(reader, reader_runtime, source, draft, sources, review.rejected[position],
-                                         context, checkpoint_jobs, prior_issue, prior_findings, rejected_proposal)
-            except (PassageReviewIssue, _ProposalInputTooLarge):
-                pass
-            else:
-                return passage, [*sources, *context.additions]
         try:
             passage = repair_passage(reader, reviewer, source, draft, sources, review.rejected[position],
                                      context, checkpoint_jobs, prior_issue, prior_findings, rejected_proposal)

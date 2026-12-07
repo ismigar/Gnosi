@@ -141,7 +141,7 @@ def _patch_dependencies(
         find_and_read=lambda page_id, etag, force: (path, metadata, "before", "raw", None),
         get_page_write_lock=_write_lock,
         prepare_read=_prepare_patch_read,
-        prepare_metadata=lambda metadata, path, previous: (metadata, None),
+        prepare_metadata=lambda metadata, path: (metadata, None),
         relocate_file=lambda page_id, path, metadata, title: path,
         process_updates=lambda page_id, old, new: new,
         stamp_author=lambda metadata, user, create: events.append("author"),

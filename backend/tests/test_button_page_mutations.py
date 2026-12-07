@@ -31,7 +31,7 @@ def state(tmp_path, monkeypatch):
         events.append("save"); file.write_text(json.dumps(metadata) + "\n" + body)
     ports = PatchPageDependencies(
         find_and_read=find, get_page_write_lock=get_lock, prepare_read=prepare,
-        prepare_metadata=lambda metadata, _path, _previous: (metadata, None), relocate_file=lambda _id, file, _meta, _title: file,
+        prepare_metadata=lambda metadata, _path: (metadata, None), relocate_file=lambda _id, file, _meta, _title: file,
         process_updates=rules, stamp_author=lambda *_args: events.append("author"), persist_assets=lambda value: value,
         ensure_citation_key=lambda value: value, dedupe_citation_key=lambda value, _id: value,
         save_page=save, update_caches=lambda *_args: events.append("cache"),

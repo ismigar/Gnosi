@@ -125,10 +125,12 @@ def _keep_existing_section(prepared: PageMetadata, previous: PageMetadata,
 def prepare_patch_metadata(
     metadata: PageMetadata, path: Path,
     dependencies: patch_helpers.PatchHelperDependencies, validate: SectionValidator,
-    previous: PageMetadata,
+    previous: PageMetadata | None = None,
 ) -> tuple[PageMetadata, PageMetadata | None]:
-    """Only revalidate the reference when the patch changes the stored binding."""
+    """With a trusted snapshot, only validate changes to the stored binding."""
     prepared, table = patch_helpers.prepare_patch_metadata(metadata, path, dependencies)
-    if not _keep_existing_section(prepared, previous, table, dependencies):
+    if previous is None:
+        validate(prepared, table, path)
+    elif not _keep_existing_section(prepared, previous, table, dependencies):
         validate(prepared, table, None)
     return prepared, table

@@ -492,9 +492,11 @@ def test_long_context_chunks_preserve_the_complete_source_and_global_reading():
     original = "The opening claim is qualified by the final conclusion. " * 5_000
     origin = finalize_origin({"kind": "text", "label": "Whole book", "input_order": 0,
                               "segments": [{"text": original, "locator": {}}]})
-    chunks = reading_chunks([origin], budget=reading_chunk_budget(750_000), count=token_bound)
+    budget = reading_chunk_budget(750_000)
+    assert budget == 8_192
+    chunks = reading_chunks([origin], budget=budget, count=token_bound)
     assert len(chunks) > 10
-    assert all(token_bound(encoded(chunk["segments"])) <= 4096 for chunk in chunks)
+    assert all(token_bound(encoded(chunk["segments"])) <= budget for chunk in chunks)
     assert "".join(segment["text"] for chunk in chunks for segment in chunk["segments"]) == original.strip()
     assert all(chunk["context_segments"] for chunk in chunks)
     reader, _, _ = setup_reader()
