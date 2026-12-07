@@ -37,7 +37,7 @@ export function SearchAncillary({
     <>
       {state.showHistory && (
         <SearchHistory key={historyStorage.name} storage={historyStorage}
-          searches={state.searchHistory} activeId={state.searchResult?.id}
+          searches={state.searchHistory} status={state.historyStatus} activeId={state.searchResult?.id}
           onRefresh={() => { void actions.loadSearchHistory(); }}
           onOpen={actions.openSearch} t={t} />
       )}

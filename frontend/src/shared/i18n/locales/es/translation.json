@@ -7976,6 +7976,8 @@
       "archive_restored_one": "Se recuperó {{count}} búsqueda.",
       "archive_restored_other": "Se recuperaron {{count}} búsquedas.",
       "archive_restored_many": "Se recuperaron {{count}} búsquedas.",
+      "history_load_error": "No se ha podido cargar el historial. Pulsa Actualizar para volver a intentarlo.",
+      "loading_history": "Cargando el historial de búsquedas…",
       "no_history": "Todavía no hay búsquedas guardadas.",
       "cancel": "Cancelar búsqueda",
       "cancel_error": "No se ha podido cancelar la búsqueda.",

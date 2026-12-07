@@ -7915,6 +7915,8 @@
       "archive_saved_other": "Archived {{count}} searches.",
       "archive_restored_one": "Restored {{count}} search.",
       "archive_restored_other": "Restored {{count}} searches.",
+      "history_load_error": "Could not load search history. Use Refresh to try again.",
+      "loading_history": "Loading search history…",
       "no_history": "There are no saved searches yet.",
       "cancel": "Cancel search",
       "cancel_error": "Could not cancel the search.",

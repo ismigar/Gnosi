@@ -7976,6 +7976,8 @@
       "archive_restored_one": "{{count}} recherche restaurée.",
       "archive_restored_other": "{{count}} recherches restaurées.",
       "archive_restored_many": "{{count}} recherches restaurées.",
+      "history_load_error": "Impossible de charger l’historique. Utilisez Actualiser pour réessayer.",
+      "loading_history": "Chargement de l’historique des recherches…",
       "no_history": "Il n’y a pas encore de recherches enregistrées.",
       "cancel": "Annuler la recherche",
       "cancel_error": "La recherche n’a pas pu être annulée.",

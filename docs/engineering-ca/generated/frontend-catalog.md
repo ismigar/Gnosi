@@ -52,7 +52,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | Grup | Fitxers | Línies | Referències literals a l’API |
 | --- | ---: | ---: | ---: |
 | `app` | 22 | 2496 | 0 |
-| `features` | 1357 | 143081 | 56 |
+| `features` | 1358 | 143107 | 56 |
 | `generated` | 3 | 60441 | 625 |
 | `shared` | 368 | 38862 | 534 |
 
@@ -402,7 +402,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/literature/workspace/ReviewWorkspace.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/ReviewWorkspace.tsx) | 490 | `ReviewWorkspace` | — |
 | [`frontend/src/features/literature/workspace/SearchAncillary.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/SearchAncillary.tsx) | 132 | `SearchAncillary` | — |
 | [`frontend/src/features/literature/workspace/SearchControls.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/SearchControls.tsx) | 261 | `AiProposal`, `LanguageFilter`, `SourcePicker` | — |
-| [`frontend/src/features/literature/workspace/SearchHistory.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/SearchHistory.tsx) | 124 | `SearchHistory` | — |
+| [`frontend/src/features/literature/workspace/SearchHistory.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/SearchHistory.tsx) | 129 | `SearchHistory` | — |
 | [`frontend/src/features/literature/workspace/SearchResults.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/SearchResults.tsx) | 262 | `ResultCard`, `WorkPreview` | — |
 | [`frontend/src/features/literature/workspace/SearchResultsArea.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/SearchResultsArea.tsx) | 177 | `SearchResultsArea` | — |
 | [`frontend/src/features/literature/workspace/SearchWorkspace.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/SearchWorkspace.tsx) | 324 | `SearchWorkspace` | — |
@@ -411,8 +411,9 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/literature/workspace/literatureTypes.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/literatureTypes.ts) | 256 | `agentsFromConfiguration`, `asAiResult`, `asReview`, `asReviewDetail`, `asSearch`, `asWork`, `isRecord` | — |
 | [`frontend/src/features/literature/workspace/searchHistoryArchive.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/searchHistoryArchive.ts) | 60 | `searchHistoryStorageKey`, `splitSearchHistory`, `updateSearchHistoryArchive` | — |
 | [`frontend/src/features/literature/workspace/useLiteratureReview.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/useLiteratureReview.ts) | 498 | `useLiteratureReview` | — |
-| [`frontend/src/features/literature/workspace/useLiteratureSearch.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/useLiteratureSearch.ts) | 497 | `useLiteratureSearch` | — |
+| [`frontend/src/features/literature/workspace/useLiteratureSearch.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/useLiteratureSearch.ts) | 488 | `useLiteratureSearch` | — |
 | [`frontend/src/features/literature/workspace/useLiveSearchProgress.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/useLiveSearchProgress.ts) | 174 | `useLiveSearchProgress` | — |
+| [`frontend/src/features/literature/workspace/useSearchHistory.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/workspace/useSearchHistory.ts) | 27 | `useSearchHistory` | — |
 | [`frontend/src/features/mail/MailPage.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/MailPage.tsx) | 22 | `MailPage`, `function` | — |
 | [`frontend/src/features/mail/components/MailAddressInput.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/components/MailAddressInput.tsx) | 212 | `AddressInput` | — |
 | [`frontend/src/features/mail/components/MailAttachments.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/components/MailAttachments.tsx) | 124 | `MailAttachments` | — |
@@ -519,7 +520,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/meetings/useMeetingRecorder.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/meetings/useMeetingRecorder.ts) | 406 | `useMeetingRecorder` | — |
 | [`frontend/src/features/notebooks/NotebooksPage.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/NotebooksPage.tsx) | 29 | `NotebooksPage`, `function` | — |
 | [`frontend/src/features/notebooks/create/NotebookCreateDialog.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/create/NotebookCreateDialog.tsx) | 286 | `NotebookCreateDialog`, `function` | — |
-| [`frontend/src/features/notebooks/create/NotebookCreateDialogView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/create/NotebookCreateDialogView.tsx) | 311 | `NotebookCreateDialogView`, `function` | — |
+| [`frontend/src/features/notebooks/create/NotebookCreateDialogView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/create/NotebookCreateDialogView.tsx) | 314 | `NotebookCreateDialogView`, `function` | — |
 | [`frontend/src/features/notebooks/create/NotebookResourceFilters.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/create/NotebookResourceFilters.tsx) | 101 | `NotebookResourceFilters`, `function` | — |
 | [`frontend/src/features/notebooks/create/notebookResourceCatalog.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/create/notebookResourceCatalog.ts) | 75 | `EMPTY_RESOURCE_FACETS`, `EMPTY_RESOURCE_FILTERS`, `normalizeResourceFacets`, `notebookResourceCatalogUrl` | — |
 | [`frontend/src/features/notebooks/detail/AddResourcesDialog.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/notebooks/detail/AddResourcesDialog.tsx) | 140 | `AddResourcesDialog`, `function` | — |

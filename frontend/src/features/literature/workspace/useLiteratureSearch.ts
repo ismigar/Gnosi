@@ -5,7 +5,6 @@ import {
   cancelLiteratureSearch,
   captureLiteratureWork,
   createLiteratureSearch,
-  fetchLiteratureSearches,
   importLiteratureWorks,
   runLiteratureAi,
   type LiteratureJson,
@@ -28,6 +27,7 @@ import {
 import { downloadLiteratureResultPdf } from '../../../shared/api/literature-specialized';
 import { attachLiteraturePdf, LiteraturePdfError, literaturePdfFilename, reportedPdfUrl } from './literaturePdf';
 import { useLiveSearchProgress } from './useLiveSearchProgress';
+import { useSearchHistory } from './useSearchHistory';
 import type {
   LiteratureAiResultView,
   LiteratureFilters,
@@ -70,8 +70,8 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
   const [filters, setFilters] = useState<LiteratureFilters>(EMPTY_FILTERS);
   const [selectedSources, setSelectedSources] = useState<ReadonlySet<string>>(new Set());
   const [searchResult, setSearchResult] = useState<LiteratureSearchView | null>(null);
-  const [searchHistory, setSearchHistory] = useState<readonly LiteratureSearchView[]>([]);
   const [showHistory, setShowHistory] = useState(false);
+  const { searchHistory, historyStatus, loadSearchHistory } = useSearchHistory(showHistory);
   const [resultOffset, setResultOffset] = useState(0);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const [selectedWorkMap, setSelectedWorkMap] = useState<ReadonlyMap<string, LiteratureWorkView>>(
@@ -111,18 +111,9 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
     }
   }, [t]);
 
-  const loadSearchHistory = useCallback(async () => {
-    try {
-      setSearchHistory((await fetchLiteratureSearches(50)).map(asSearch));
-    } catch {
-      return;
-    }
-  }, []);
-
   useEffect(() => {
     void Promise.resolve().then(loadConfiguration);
-    void Promise.resolve().then(loadSearchHistory);
-  }, [loadConfiguration, loadSearchHistory]);
+  }, [loadConfiguration]);
 
   const {
     followSearch,
@@ -468,7 +459,7 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
       rerankAudit,
       resultOffset,
       results,
-      searchHistory,
+      searchHistory, historyStatus,
       searchResult,
       selectedIds,
       selectedSources,

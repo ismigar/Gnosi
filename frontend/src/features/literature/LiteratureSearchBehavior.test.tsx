@@ -422,6 +422,31 @@ describe('LiteraturePage search results, refresh and history behavior', () => {
         }
     });
 
+    it('distinguishes initial loading, a failed request and a confirmed empty history', async () => {
+        await renderPage();
+        let rejectHistory: (() => void) | undefined;
+        mockedFetchLiteratureSearches.mockImplementationOnce(() => new Promise((_resolve, reject) => {
+            rejectHistory = () => { reject(new Error('Unavailable')); };
+        }));
+        const page = requiredContainer();
+        expect(mockedFetchLiteratureSearches).not.toHaveBeenCalled();
+        await click(buttonContaining(page, 'literature.search.history'));
+        const panel = page.querySelector('.literature-search-history');
+        if (!panel) throw new Error('Search history panel is missing.');
+        expect(panel.textContent).toContain('literature.search.loading_history');
+        expect(panel.textContent).not.toContain('literature.search.no_history');
+        const refresh = panel.querySelector<HTMLButtonElement>('[aria-label="literature.search.refresh_history"]');
+        if (!refresh) throw new Error('Refresh history button is missing.');
+        expect(refresh.disabled).toBe(true);
+        await act(async () => { rejectHistory?.(); await Promise.resolve(); });
+        expect(panel.textContent).toContain('literature.search.history_load_error');
+        expect(panel.textContent).not.toContain('literature.search.no_history');
+        await click(refresh);
+        expect(panel.textContent).toContain('literature.search.no_history');
+        expect(panel.textContent).not.toContain('literature.search.loading_history');
+        expect(mockedFetchLiteratureSearches).toHaveBeenCalledTimes(2);
+    });
+
     it('shows immediate opening status and loads saved results without repeating the search', async () => {
         await renderPage();
         mockedFetchLiteratureSearches.mockResolvedValue([

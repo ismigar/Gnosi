@@ -7976,6 +7976,8 @@
       "archive_restored_one": "S’ha recuperat {{count}} cerca.",
       "archive_restored_other": "S’han recuperat {{count}} cerques.",
       "archive_restored_many": "S’han recuperat {{count}} cerques.",
+      "history_load_error": "No s’ha pogut carregar l’historial. Torna-ho a provar amb el botó d’actualitzar.",
+      "loading_history": "Carregant l’historial de cerques…",
       "no_history": "Encara no hi ha cerques desades.",
       "cancel": "Cancel·la la cerca",
       "cancel_error": "No s'ha pogut cancel·lar la cerca.",

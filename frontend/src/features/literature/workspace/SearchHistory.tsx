@@ -9,18 +9,20 @@ import {
   updateSearchHistoryArchive,
   type SearchHistoryEntry,
 } from './searchHistoryArchive';
+import type { SearchHistoryStatus } from './useSearchHistory';
 import type { Translate } from './literatureTypes';
 
 interface SearchHistoryProps {
   readonly storage: ReturnType<typeof searchHistoryStorageKey>;
   readonly searches: readonly SearchHistoryEntry[];
   readonly activeId?: string;
+  readonly status: SearchHistoryStatus;
   readonly onRefresh: () => void;
   readonly onOpen: (id: string) => Promise<void>;
   readonly t: Translate;
 }
 
-export function SearchHistory({ storage, searches, activeId, onRefresh, onOpen, t }: SearchHistoryProps) {
+export function SearchHistory({ storage, searches, status, activeId, onRefresh, onOpen, t }: SearchHistoryProps) {
   const [saved, setSaved] = useState(() => readStorage(storage) ?? []);
   const [showArchived, setShowArchived] = useState(false);
   const [notice, setNotice] = useState('');
@@ -29,6 +31,7 @@ export function SearchHistory({ storage, searches, activeId, onRefresh, onOpen, 
   const archiveViewRef = useRef<HTMLButtonElement>(null);
   const { active, archived } = splitSearchHistory(searches, saved);
   const current = showArchived ? archived : active;
+  const loading = status === 'idle' || status === 'loading';
   const eligible = current.filter((entry) => TERMINAL_SEARCH_STATES.has(entry.state));
 
   async function open(id: string) {
@@ -80,12 +83,14 @@ export function SearchHistory({ storage, searches, activeId, onRefresh, onOpen, 
               {showArchived ? t('literature.search.archive_restore_all') : t('literature.search.archive_all')}
             </button>
           )}
-          {!showArchived && <RefreshButton label={t('literature.search.refresh_history')} onClick={onRefresh} />}
+          {(!showArchived || status === 'error') && <RefreshButton label={t('literature.search.refresh_history')} loading={loading} onClick={onRefresh} />}
         </div>
       </header>
       <p className="sr-only" role="status">{openingId ? t('literature.search.opening_history') : ''}</p>
       {notice && <p className="literature-search-history__notice" role="status">{notice}</p>}
-      {current.length === 0 && (
+      {loading && <p className="literature-search-history__notice" role="status">{t('literature.search.loading_history')}</p>}
+      {status === 'error' && <p className="literature-search-history__notice" role="alert">{t('literature.search.history_load_error')}</p>}
+      {current.length === 0 && status === 'loaded' && (
         <p className="literature-search-history__notice">
           {t(showArchived ? 'literature.search.archive_empty' : 'literature.search.no_history')}
         </p>
