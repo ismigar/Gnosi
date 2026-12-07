@@ -10,8 +10,8 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 
 | Àrea | Recompte |
 | --- | ---: |
-| Backend Python files | 2064 |
-| Backend Python test files | 842 |
+| Backend Python files | 2067 |
+| Backend Python test files | 843 |
 | Frontend JS/TS source files | 2537 |
 | Frontend unit test files | 782 |
 | Registered FastAPI routers | 42 |
@@ -22,7 +22,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 
 | Àrea | Fitxers | Abast funcional |
 | --- | ---: | --- |
-| `backend/` | 2206 | FastAPI, services, models, agents, scheduling, and storage adapters |
+| `backend/` | 2209 | FastAPI, services, models, agents, scheduling, and storage adapters |
 | `frontend/src/` | 2651 | React application, UI behavior, state, and browser integrations |
 | `pipeline/` | 108 | Reusable development and application skills, and deterministic processing tools |
 | `desktop/` | 135 | Desktop lifecycle, backend packaging, IPC, and updates |

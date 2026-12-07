@@ -12,7 +12,7 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | --- | ---: | ---: |
 | Playwright | 41 | 132 |
 | Vitest | 803 | 3736 |
-| pytest | 891 | 6949 |
+| pytest | 892 | 6953 |
 
 ## Archivos
 
@@ -1443,6 +1443,7 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | pytest | [`backend/tests/test_reading_proposal_dispositions.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reading_proposal_dispositions.py) | 1 | Python AST |
 | pytest | [`backend/tests/test_reading_quality.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reading_quality.py) | 27 | Python AST |
 | pytest | [`backend/tests/test_reading_result_cache.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reading_result_cache.py) | 12 | Python AST |
+| pytest | [`backend/tests/test_reading_section_index.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reading_section_index.py) | 4 | Python AST |
 | pytest | [`backend/tests/test_reading_visual_message.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reading_visual_message.py) | 1 | Python AST |
 | pytest | [`backend/tests/test_record_title_roundtrip.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_record_title_roundtrip.py) | 2 | Python AST |
 | pytest | [`backend/tests/test_recursos_csl_mapping.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_recursos_csl_mapping.py) | 22 | Python AST |

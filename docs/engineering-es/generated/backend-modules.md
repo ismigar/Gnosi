@@ -16,7 +16,7 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | `application root` | 2 | 68 |
 | `config` | 14 | 1454 |
 | `data` | 2 | 221 |
-| `domains` | 693 | 137804 |
+| `domains` | 694 | 137958 |
 | `mcp` | 3 | 429 |
 | `migrations` | 41 | 2464 |
 | `models` | 14 | 1325 |
@@ -24,11 +24,11 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | `scheduler` | 9 | 1525 |
 | `scripts` | 2 | 69 |
 | `security` | 6 | 948 |
-| `services` | 307 | 62134 |
+| `services` | 308 | 62254 |
 | `sync` | 1 | 1 |
 | `utils` | 8 | 1318 |
 
-Total: **1222 modules** and **236383 source lines**.
+Total: **1224 modules** and **236657 source lines**.
 
 ## agent
 
@@ -424,7 +424,7 @@ Total: **1222 modules** and **236383 source lines**.
 | [`backend/domains/llm_wiki/front_matter.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/front_matter.py) | 205 | 0 | 10 | 0 | 2 | Deterministic detection of non-substantive book front matter and back matter. |
 | [`backend/domains/llm_wiki/idea_classification.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/idea_classification.py) | 77 | 0 | 6 | 0 | 1 | Default idea assignment and provenance for editable reading-note metadata. |
 | [`backend/domains/llm_wiki/independent_review.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/independent_review.py) | 468 | 1 | 16 | 0 | 3 | Selective review of original passages after the reader has checked its drafts. |
-| [`backend/domains/llm_wiki/index_rendering.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/index_rendering.py) | 403 | 2 | 13 | 0 | 5 | Typed rendering for managed LLM Wiki resource and dimension indexes. |
+| [`backend/domains/llm_wiki/index_rendering.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/index_rendering.py) | 434 | 2 | 14 | 0 | 5 | Typed rendering for managed LLM Wiki resource and dimension indexes. |
 | [`backend/domains/llm_wiki/ingestion.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/ingestion.py) | 541 | 8 | 9 | 0 | 2 | Typed blocking orchestration for durable LLM Wiki ingestion. |
 | [`backend/domains/llm_wiki/legacy_ports.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/legacy_ports.py) | 95 | 0 | 11 | 0 | 1 | Typed late-bound ports for historical Vault facade collaborators. |
 | [`backend/domains/llm_wiki/lint_contracts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/lint_contracts.py) | 99 | 10 | 0 | 0 | 10 | Records constructed by deterministic Brain checks, not persisted page schemas. |
@@ -462,6 +462,7 @@ Total: **1222 modules** and **236383 source lines**.
 | [`backend/domains/llm_wiki/reading_quality.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/reading_quality.py) | 137 | 0 | 6 | 0 | 3 | Mechanical publication checks; these do not certify semantic correctness. |
 | [`backend/domains/llm_wiki/reading_references.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/reading_references.py) | 57 | 0 | 4 | 0 | 1 | Restore only unambiguous omitted segment digests; never rewrite evidence. |
 | [`backend/domains/llm_wiki/reading_repairs.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/reading_repairs.py) | 126 | 0 | 6 | 0 | 0 | Repair rejected references without asking a model to rewrite valid notes. |
+| [`backend/domains/llm_wiki/reading_section_index.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/reading_section_index.py) | 123 | 2 | 8 | 0 | 1 | Render resource reading notes by their persisted source-section relationships. |
 | [`backend/domains/llm_wiki/reading_skill.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/reading_skill.py) | 30 | 0 | 0 | 0 | 0 | The process-source skill's shared, versioned reading methodology. |
 | [`backend/domains/llm_wiki/recovery.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/recovery.py) | 138 | 0 | 4 | 0 | 2 | Bounded retries for one Brain planning call, without provider switching. |
 | [`backend/domains/llm_wiki/review_draft_batches.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/review_draft_batches.py) | 288 | 1 | 9 | 0 | 1 | Audit multiple notes on one original within a smaller reviewer's context. |
@@ -1179,13 +1180,13 @@ Total: **1222 modules** and **236383 source lines**.
 | [`backend/services/llm_wiki_extractors.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_extractors.py) | 781 | 2 | 38 | 0 | 11 | Ordered, provenance-preserving source extraction for LLM Wiki. |
 | [`backend/services/llm_wiki_generation.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_generation.py) | 41 | 0 | 4 | 0 | 2 | Run Brain model work with the selected profile and its editable skills. |
 | [`backend/services/llm_wiki_index_jobs.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_index_jobs.py) | 360 | 0 | 15 | 0 | 2 | Durable, cloud-aware maintenance of the indexes affected by a publication. |
-| [`backend/services/llm_wiki_indices.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_indices.py) | 790 | 0 | 46 | 0 | 16 | Deterministic managed indexes and logs for the LLM Wiki Brain table. |
+| [`backend/services/llm_wiki_indices.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_indices.py) | 796 | 0 | 46 | 0 | 16 | Deterministic managed indexes and logs for the LLM Wiki Brain table. |
 | [`backend/services/llm_wiki_lint.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_lint.py) | 323 | 0 | 13 | 0 | 9 | LLM Wiki (Brain) lint — the "Lint" operation of Karpathy's pattern. |
 | [`backend/services/llm_wiki_page_cache.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_page_cache.py) | 112 | 0 | 4 | 0 | 4 | Persistent local disk cache for synchronized LLM Wiki page sidecars. |
 | [`backend/services/llm_wiki_pdf_annotations.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_pdf_annotations.py) | 615 | 6 | 20 | 0 | 11 | Persistent PDF highlights generated from grounded LLM Wiki citations. |
 | [`backend/services/llm_wiki_publish_saved.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_publish_saved.py) | 550 | 0 | 9 | 0 | 1 | Offline publication of already extracted and jointly reviewed reading notes. |
 | [`backend/services/llm_wiki_reading_runtime.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_reading_runtime.py) | 562 | 2 | 10 | 0 | 3 | Freeze one governed profile, model and skill for an entire source job. |
-| [`backend/services/llm_wiki_storage.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_storage.py) | 703 | 0 | 44 | 0 | 19 | Durable jobs, provenance manifests, and evidence snapshots for LLM Wiki. |
+| [`backend/services/llm_wiki_storage.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_storage.py) | 714 | 0 | 45 | 0 | 20 | Durable jobs, provenance manifests, and evidence snapshots for LLM Wiki. |
 | [`backend/services/llm_wiki_suggestions.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_suggestions.py) | 330 | 0 | 14 | 0 | 11 | Read-only connection proposals for the Brain. |
 | [`backend/services/lookup_normalizers.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/lookup_normalizers.py) | 49 | 0 | 0 | 0 | 0 | Compatibility facade for pure citation lookup normalizers. |
 | [`backend/services/mail_ingester.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/mail_ingester.py) | 69 | 0 | 1 | 0 | 0 | Compatibility facade for newsletter ingestion. |
@@ -1274,6 +1275,7 @@ Total: **1222 modules** and **236383 source lines**.
 | [`backend/services/reading_performance.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_performance.py) | 96 | 0 | 6 | 0 | 1 | Native Flex eligibility and explicit cache transport for source reading. |
 | [`backend/services/reading_repair_proposals.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_repair_proposals.py) | 148 | 0 | 6 | 0 | 1 | Use a previously paid, rejected response only as input to a fresh source assessment. |
 | [`backend/services/reading_result_cache.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_result_cache.py) | 61 | 0 | 3 | 1 | 1 | Reuse validated, immutable reading phases within their authenticated scope. |
+| [`backend/services/reading_section_index.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_section_index.py) | 103 | 0 | 5 | 0 | 0 | Read the latest published locations for a resource's grouped index. |
 | [`backend/services/reading_semantic_estimate.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_semantic_estimate.py) | 125 | 0 | 3 | 0 | 2 | Offline phase estimates for the deterministic reader, including joint review. |
 | [`backend/services/reading_targeted_repair.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_targeted_repair.py) | 107 | 1 | 2 | 0 | 1 | Prepare a single evidence-bound follow-up to a saved reviewer decision. |
 | [`backend/services/reading_truncated_cache.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_truncated_cache.py) | 95 | 0 | 5 | 0 | 0 | Recover a failed response only for the exact governed correction operation. |
