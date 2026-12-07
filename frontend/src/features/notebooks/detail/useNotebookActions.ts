@@ -5,7 +5,8 @@ import { cancelNotebookRefresh, deleteNotebook as deleteNotebookRequest, refresh
 import { transportFetch } from '../../../shared/api/transports';
 import { toast } from '../../../shared/notifications/toast';
 import { vaultPath } from '../../../shared/routing/vaultRouting';
-import { moveResource } from './notebookModel';
+import { prepareNotebookConversationCacheClear } from '../../agent';
+import { moveResource, notebookStorageIdentity } from './notebookModel';
 import type { NotebookGroup } from './notebookTypes';
 import type { useNotebookDetailData } from './useNotebookDetailData';
 
@@ -113,17 +114,22 @@ export function useNotebookActions(notebookId: string, { notebook, setNotebook, 
     };
     const clearConversation = async () => {
         if (!notebook) return;
-        const response = await transportFetch(
-            `/api/chat/sessions/gnosy/${encodeURIComponent(notebook.conversation_session_id)}?notebook_id=${encodeURIComponent(notebook.id)}`,
-            { method: 'DELETE' },
-        );
-        if (response.ok) {
+        const clearCached = prepareNotebookConversationCacheClear(notebook.conversation_session_id, notebookStorageIdentity());
+        try {
+            const response = await transportFetch(
+                `/api/chat/sessions/gnosy/${encodeURIComponent(notebook.conversation_session_id)}?notebook_id=${encodeURIComponent(notebook.id)}`,
+                { method: 'DELETE' },
+            );
+            if (!response.ok || !clearCached()) {
+                toast.error(t('notebooks.conversation_clear_error', 'The conversation could not be cleared.'));
+                return;
+            }
             setShowClear(false);
             setChatEpoch((value) => value + 1);
             toast.success(t('notebooks.conversation_cleared', 'Conversation cleared.'));
-            return;
+        } catch {
+            toast.error(t('notebooks.conversation_clear_error', 'The conversation could not be cleared.'));
         }
-        toast.error(t('notebooks.conversation_clear_error', 'The conversation could not be cleared.'));
     };
 
     return { showAdd, setShowAdd, showDelete, setShowDelete, showClear, setShowClear,

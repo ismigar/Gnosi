@@ -8,7 +8,7 @@ import { transportFetch } from '../../../shared/api/transports';
 import { GnosiApiError } from '../../../shared/api/errors';
 import { toast } from '../../../shared/notifications/toast';
 import { vaultPath } from '../../../shared/routing/vaultRouting';
-import { removeStorage, writeStorage } from '../../../shared/platform/browser-storage';
+import { defineStorageKey, readStorage, removeStorage, stringStorageCodec, writeStorage } from '../../../shared/platform/browser-storage';
 import { NOTEBOOK_USER_ID } from './notebookModel';
 import { chatSourcesFixture, notebookFixture, resourcesFixture, sourcesFixture } from './notebookTestFixtures';
 import type { NotebookChatContext } from './notebookTypes';
@@ -27,13 +27,23 @@ vi.mock('../../../shared/api/notebooks', () => ({
 vi.mock('../../../shared/api/transports', () => ({ transportFetch: vi.fn() }));
 vi.mock('../../../shared/notifications/toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('../../../shared/notifications/notifyError', () => ({ notifyError: vi.fn() }));
-vi.mock('../../agent', async () => {
+vi.mock('../../agent', async (importOriginal) => {
     const { useEffect } = await import('react');
-    return { AgentChat: function TestAgentChat({ contextRefs, storageIdentity, forcedSessionId }: { contextRefs: NotebookChatContext[]; storageIdentity: string; forcedSessionId: string }) {
+    const { prepareNotebookConversationCacheClear } = await importOriginal<typeof import('../../agent')>();
+    return { prepareNotebookConversationCacheClear, AgentChat: function TestAgentChat({ contextRefs, storageIdentity, forcedSessionId }: { contextRefs: NotebookChatContext[]; storageIdentity: string; forcedSessionId: string }) {
         useEffect(() => { chatMount(); }, []);
         return <div data-chat data-context={JSON.stringify(contextRefs)} data-identity={storageIdentity} data-session={forcedSessionId}>Conversation boundary</div>;
     } };
 });
+
+const testSessionsKey = defineStorageKey('agent_chat_sessions_v2:default:personal:clear-test', stringStorageCodec);
+const cachedConversation = { id: 'session / one', profileId: 'preferred', messages: [{ role: 'user', content: 'Old notebook message' }] };
+const unrelatedConversation = { id: 'different-session', messages: [{ role: 'user', content: 'Keep me' }] };
+
+function seedConversation() {
+    writeStorage(NOTEBOOK_USER_ID, 'clear-test');
+    writeStorage(testSessionsKey, JSON.stringify([cachedConversation, unrelatedConversation]));
+}
 
 let container: HTMLDivElement;
 let root: Root;
@@ -61,6 +71,7 @@ afterEach(() => {
     act(() => { root.unmount(); });
     container.remove();
     removeStorage(NOTEBOOK_USER_ID);
+    removeStorage(testSessionsKey);
     delete reactGlobal.IS_REACT_ACT_ENVIRONMENT;
     vi.useRealTimers();
     vi.restoreAllMocks();
@@ -189,13 +200,17 @@ describe('NotebookDetail behavior', () => {
         expect(toast.error).toHaveBeenCalledWith('Notebook settings could not be saved.');
     });
 
-    it('clears the exact conversation checkpoint and remounts the chat boundary', async () => {
+    it('clears the exact checkpoint and cached transcript before reopening the chat', async () => {
+        seedConversation();
         await renderDetail();
         const initialMounts = chatMount.mock.calls.length;
         await click('.notebook-clear-conversation');
         await click('[role="dialog"] .mt-2 button:last-child', document.body);
         expect(transportFetch).toHaveBeenCalledWith('/api/chat/sessions/gnosy/session%20%2F%20one?notebook_id=notebook-1', { method: 'DELETE' });
         expect(chatMount.mock.calls.length).toBe(initialMounts + 1);
+        expect(JSON.parse(readStorage(testSessionsKey) ?? 'null')).toEqual([
+            { ...cachedConversation, messages: [] }, unrelatedConversation,
+        ]);
     });
 
     it('returns to the library on a missing notebook', async () => {
@@ -234,7 +249,8 @@ describe('NotebookDetail behavior', () => {
         expect(api.fetchNotebook).toHaveBeenCalledTimes(initialCalls + 1);
     });
 
-    it('keeps clear confirmation open after a failed checkpoint response', async () => {
+    it('keeps confirmation open and preserves the cache after a failed checkpoint response', async () => {
+        seedConversation();
         vi.mocked(transportFetch).mockResolvedValue(new Response(null, { status: 500 }));
         await renderDetail();
         const initialMounts = chatMount.mock.calls.length;
@@ -243,6 +259,7 @@ describe('NotebookDetail behavior', () => {
         expect(toast.error).toHaveBeenCalledWith('The conversation could not be cleared.');
         expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
         expect(chatMount.mock.calls.length).toBe(initialMounts);
+        expect(JSON.parse(readStorage(testSessionsKey) ?? 'null')).toEqual([cachedConversation, unrelatedConversation]);
     });
 
     it('reports unavailable chat sources and keeps the initial all-source context', async () => {
