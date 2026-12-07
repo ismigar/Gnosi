@@ -267,7 +267,7 @@ def _apply_plan(
     source_dimensions: Optional[dict[str, object]] = None,
     on_progress: Callable[[int], None] | None = None,
     check_write: Callable[[], None] | None = None,
-) -> Dict[str, List[str]]:
+) -> llm_wiki_writing.AppliedNotes:
     """Apply validated reading notes idempotently using stable managed keys."""
     from backend.api.vault_routes import (
         _get_pages_for_table,

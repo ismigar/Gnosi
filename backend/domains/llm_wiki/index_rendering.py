@@ -250,7 +250,7 @@ def _resource_metadata(
     return metadata
 
 
-def dimension_keys(metadata: RecordReader, prop: dict[str, object]) -> set[str]:
+def dimension_keys(metadata: RecordReader, prop: RecordReader) -> set[str]:
     """Stable grouping keys shared by the full and incremental index paths."""
     value = get_meta_value(metadata, {"properties": [prop]}, str(prop.get("id") or ""))
     return {_value_key(item) for item in _as_values(value)}

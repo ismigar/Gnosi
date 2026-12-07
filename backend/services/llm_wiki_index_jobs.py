@@ -173,9 +173,9 @@ def _run_pending_refresh(
     return report
 
 
-def _index_snapshot(brain_table_id: str, hydrate_ids: set[str] | None = None) -> tuple[list[object], dict[str, dict[str, object]]]:
+def _index_snapshot(brain_table_id: str, hydrate_ids: set[str] | None = None) -> tuple[list[object], dict[str, PageMetadata]]:
     known: list[object] = []
-    unknown: dict[str, dict[str, object]] = {}
+    unknown: dict[str, PageMetadata] = {}
     for page in indexes._brain_pages(brain_table_id):
         identifier = indexes._page_id(page)
         if not identifier:
@@ -206,7 +206,7 @@ def _replace_index_entry(entries: list[dict[str, object]], written: dict[str, ob
 def _refresh_dimensions(
     brain: str, groups: dict[str, set[str]], props: dict[str, dict[str, object]],
     readings: list[object], permanents: list[object], config: dict[str, object],
-    deps: llm_wiki_index_rendering.RenderingDependencies, unknown: dict[str, dict[str, object]],
+    deps: llm_wiki_index_rendering.RenderingDependencies, unknown: dict[str, PageMetadata],
     dimension_links: list[dict[str, object]], *, membership_incomplete: bool,
 ) -> tuple[int, int]:
     dimension_count = pending = 0
@@ -228,7 +228,9 @@ def _refresh_dimensions(
                     brain, prop, readings, permanents, config, dependencies=deps, only_keys={value_key},
                 )
                 if not written_items:
-                    selector = {"llm_wiki_dimension_field_id": field, "llm_wiki_dimension_value_key": value_key}
+                    selector: dict[str, object] = {
+                        "llm_wiki_dimension_field_id": field, "llm_wiki_dimension_value_key": value_key,
+                    }
                     old = indexes._find_managed_page(brain, indexes.ROLE_DIMENSION_INDEX, selector=selector)
                     if old:
                         written_items = [indexes._upsert_managed_page(
@@ -251,8 +253,13 @@ def _refresh_index_scope(
     changed = _ids(entry.get("changed"))
     resource_ids = _ids(entry.get("resource_ids"))
     pages, unknown = _index_snapshot(brain, (changed | resource_ids) if allow_cloud else None)
-    meta = lambda page: cast(PageMetadata, get_value(page, "metadata") or {})  # noqa: E731
-    kind = lambda page: llm_wiki_config.metadata_note_type(meta(page))  # noqa: E731
+
+    def meta(page: object) -> PageMetadata:
+        return cast(PageMetadata, get_value(page, "metadata") or {})
+
+    def kind(page: object) -> str:
+        return llm_wiki_config.metadata_note_type(meta(page))
+
     deps = replace(indexes._index_rendering_dependencies(), metadata=meta, note_kind=kind)
     by_id = {indexes._page_id(page): page for page in pages}
     resource_pages = [page for page in pages if meta(page).get("llm_wiki_role") == indexes.ROLE_RESOURCE_INDEX]

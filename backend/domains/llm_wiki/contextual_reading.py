@@ -262,7 +262,7 @@ class ContextualReader:
 
             request["instruction"] = str(request["instruction"]) + source_report_instructions(informational=True)
             if request.get("pdf_page_pairs") or request.get("source_continuity_pairs"):
-                request["instruction"] += (
+                request["instruction"] = str(request["instruction"]) + (
                     " A proven continuation with an unchanged claim can resolve a citation-only finding:"
                     " retain both exact boundary quotations or add the missing one without dropping other evidence."
                     " For its proof, give either already bound boundary quotation as evidence_quote. Do not"

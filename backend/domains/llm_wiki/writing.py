@@ -189,7 +189,7 @@ def apply_plan(
     created_ids: list[str] = []
     updated: list[str] = []
     updated_ids: list[str] = []
-    prior_groups = {
+    prior_groups: dict[str, set[str]] = {
         str(field_id): set()
         for field_id in iterable_values(resolved_config.get("index_field_ids") or [])
         if str(field_id) in props_by_id
@@ -232,11 +232,17 @@ def apply_plan(
             progress = next_progress
     if plan.get("published_with_warnings") is not True:
         updated_ids.extend(_mark_stale_notes(context, active_keys))
-    return {"created": created, "created_ids": created_ids, "updated": updated,
-            "index_changed_ids": sorted(set(created_ids + updated_ids)),
-            "index_resource_ids": sorted(resource_ids | set(created_ids) | set(updated_ids)),
-            "index_prior_groups": {key: sorted(values) for key, values in prior_groups.items() if values},
-            **({"pending_review_titles": pending_review_titles} if plan.get("published_with_warnings") is True else {})}
+    result: AppliedNotes = {
+        "created": created,
+        "created_ids": created_ids,
+        "updated": updated,
+        "index_changed_ids": sorted(set(created_ids + updated_ids)),
+        "index_resource_ids": sorted(resource_ids | set(created_ids) | set(updated_ids)),
+        "index_prior_groups": {key: sorted(values) for key, values in prior_groups.items() if values},
+    }
+    if plan.get("published_with_warnings") is True:
+        result["pending_review_titles"] = pending_review_titles
+    return result
 
 
 def _bind_note_sections(

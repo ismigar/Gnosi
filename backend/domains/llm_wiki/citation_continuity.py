@@ -29,13 +29,12 @@ def slice_continuities(sources: list[dict[str, object]]) -> set[tuple[str, str]]
         if type(start) is int and type(end) is int and start < end:
             identity = (source["id"], source.get("origin_label"), tuple(
                 sorted((k, repr(v)) for k, v in locator.items() if k not in ("char_start", "char_end"))))
-            starts[(identity, start)] = source
+            starts[(identity, start)] = (source, end)
     pairs = set()
-    for (identity, _), source in starts.items():
-        end = record(source.get("locator"))["char_end"]
+    for (identity, _), (source, end) in starts.items():
         following = starts.get((identity, end))
         if following is not None:
-            pairs.add((segment_source_key(source), segment_source_key(following)))
+            pairs.add((segment_source_key(source), segment_source_key(following[0])))
     return pairs
 
 
@@ -51,6 +50,16 @@ def preserves_continuity_citations(old: dict[str, object], note: dict[str, objec
         if len(matching) != 1 or not isinstance(matching[0].get("source_locator"), dict):
             return False
     return True
+
+
+def _matching_citation_texts(citations: list[dict[str, object]], source: dict[str, object]) -> list[str]:
+    return [
+        quote.strip() for citation in citations
+        if citation.get("segment_id") == source["id"]
+        and isinstance(quote := citation.get("quote"), str)
+        and quote in str(source["text"])
+        and ("source_locator" not in citation or citation["source_locator"] == source.get("locator"))
+    ]
 
 
 def supports_linked_citation_finding(
@@ -84,12 +93,8 @@ def supports_linked_citation_finding(
         if not tail or tail.endswith((".", "!", "?", "…", "。", "！", "？")):
             continue
         head = str(right["text"]).lstrip()
-        left_quotes = [str(c["quote"]).strip() for c in citations if c.get("segment_id") == left["id"]
-                       and isinstance(c.get("quote"), str) and c["quote"] in str(left["text"])
-                       and ("source_locator" not in c or c["source_locator"] == left.get("locator"))]
-        right_quotes = [str(c["quote"]).strip() for c in citations if c.get("segment_id") == right["id"]
-                        and isinstance(c.get("quote"), str) and c["quote"] in str(right["text"])
-                        and ("source_locator" not in c or c["source_locator"] == right.get("locator"))]
+        left_quotes = _matching_citation_texts(citations, left)
+        right_quotes = _matching_citation_texts(citations, right)
         for a in left_quotes:
             for b in right_quotes:
                 if (a and b and a != b and tail.endswith(a) and head.startswith(b)

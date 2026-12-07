@@ -13,6 +13,7 @@ import mimetypes
 import os
 import shutil
 import tempfile
+from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timezone
@@ -59,7 +60,7 @@ _ALLOW_TRANSCRIPTION = ContextVar("llm_wiki_allow_source_transcription", default
 
 
 @contextmanager
-def without_transcription():
+def without_transcription() -> Iterator[None]:
     token = _ALLOW_TRANSCRIPTION.set(False)
     try:
         yield
