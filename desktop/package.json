@@ -1,6 +1,6 @@
 {
   "name": "@gnosi/desktop",
-  "version": "3.2.0",
+  "version": "4.0.0",
   "description": "Gnosi \u2014 local-first, open-source knowledge workspace",
   "desktopName": "gnosi.desktop",
   "homepage": "https://github.com/ismigar/Gnosi",
