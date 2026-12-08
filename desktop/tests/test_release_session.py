@@ -547,11 +547,15 @@ def test_actual_collection_signing_and_assembly_in_disposable_tagged_repository(
     (root / "desktop/sparkle-config.json").write_text(json.dumps({"publicKey": sparkle_public}))
     catalog_path = root / "frontend/src/features/control-center/releases/releases.json"
     catalog = json.loads(catalog_path.read_text())
+    version = str(catalog[0]["version"])
+    release_date = str(catalog[0]["date"])
     catalog[0]["channel"] = "prerelease"
     catalog[0].pop("downloadUrl", None)
     catalog_path.write_text(json.dumps(catalog, indent=2))
     env = {**os.environ, "GNOSI_PLUGIN_SIGNING_KEY": base64.b64encode(plugin.private_bytes_raw()).decode(),
-           "SYNTHETIC_SPARKLE_KEY": base64.b64encode(sparkle.private_bytes_raw()).decode()}
+           "SYNTHETIC_SPARKLE_KEY": base64.b64encode(sparkle.private_bytes_raw()).decode(),
+           "SYNTHETIC_RELEASE_VERSION": version,
+           "SYNTHETIC_RELEASE_DATE": release_date}
     # uv must use this test invocation's installed interpreter, never download dependencies.
     env["UV_PROJECT_ENVIRONMENT"] = str(Path(sys.executable).parent.parent)
     env["UV_CACHE_DIR"] = str(tmp_path / "uv-cache")
@@ -561,13 +565,15 @@ def test_actual_collection_signing_and_assembly_in_disposable_tagged_repository(
     for args in (("init", "-q"), ("add", "."),
                  ("-c", "user.name=Release Test", "-c", "user.email=release@example.invalid",
                   "-c", "commit.gpgsign=false", "commit", "-qm", "Synthetic tagged source"),
-                 ("tag", "v3.2.0")):
+                 ("tag", f"v{version}")):
         subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
     incoming = tmp_path / "incoming"
     subprocess.run(["node", "-e", r'''
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
 const {generateFeed} = require('./desktop/scripts/sparkle-appcast.cjs');
 const base = process.argv[1]; fs.mkdirSync(base);
+const version = process.env.SYNTHETIC_RELEASE_VERSION;
+const releaseDate = `${process.env.SYNTHETIC_RELEASE_DATE}T00:00:00Z`;
 const key = crypto.createPrivateKey({key: Buffer.concat([
   Buffer.from('302e020100300506032b657004220420', 'hex'),
   Buffer.from(process.env.SYNTHETIC_SPARKLE_KEY, 'base64')]), format: 'der', type: 'pkcs8'});
@@ -579,12 +585,12 @@ const groups = {'macos-arm64': ['latest-mac.yml', 'arm64.zip', 'arm64.dmg'],
   for (const [group, [channel, ...suffixes]] of Object.entries(groups)) {
     const directory = path.join(base, group); fs.mkdirSync(directory);
     const files = suffixes.map(suffix => {
-      const url = `Gnosi-3.2.0-${suffix}`, bytes = Buffer.from(`Synthetic ${url}`);
+      const url = `Gnosi-${version}-${suffix}`, bytes = Buffer.from(`Synthetic ${url}`);
       fs.writeFileSync(path.join(directory, url), bytes);
       return {url, size: bytes.length, sha512: crypto.createHash('sha512').update(bytes).digest('base64')};
     });
-    fs.writeFileSync(path.join(directory, channel), JSON.stringify({version: '3.2.0',
-      files, path: files[0].url, sha512: files[0].sha512, releaseDate: '2026-10-21T00:00:00Z'}));
+    fs.writeFileSync(path.join(directory, channel), JSON.stringify({version,
+      files, path: files[0].url, sha512: files[0].sha512, releaseDate}));
     if (group.startsWith('macos-')) await generateFeed(path.join(directory, files[0].url), {
       sign: args => {
         const file = args.at(-1), bytes = fs.readFileSync(file);
@@ -599,7 +605,7 @@ const groups = {'macos-arm64': ['latest-mac.yml', 'arm64.zip', 'arm64.dmg'],
 ''', str(incoming)], cwd=root, env=env, check=True, capture_output=True, text=True)
     monkeypatch.setattr(release, "ROOT", root)
     directory = tmp_path / "session"
-    release.initialize(directory, "3.2.0", 0)
+    release.initialize(directory, version, 0)
     with release.session(directory) as (path, state):
         for group in release.GROUPS:
             release.import_group(path, state, group, incoming / group)
@@ -607,7 +613,7 @@ const groups = {'macos-arm64': ['latest-mac.yml', 'arm64.zip', 'arm64.dmg'],
         manifest = copy.deepcopy(state["public"])
         assert any(item["path"] == "plugins/plugins-index.sig" for item in manifest)
         assert any(item["path"] == "vault-templates/vault-templates-index.sig" for item in manifest)
-        assert "_2026-10-21 · Stable_" in (path / "scratch/public/release-notes.md").read_text()
+        assert f"_{release_date} · Stable_" in (path / "scratch/public/release-notes.md").read_text()
         assert json.loads(catalog_path.read_text())[0]["channel"] == "prerelease"
         release.assemble(path, state)
         assert state["public"] == manifest
