@@ -21,10 +21,13 @@ from backend.tests.test_agent_execution import runtime as runtime  # shared gove
 from backend.tests.test_semantic_reading import setup
 
 
-@pytest.mark.parametrize("defect,interrupted", [
-    ("wrong", False), ("mixed", False), ("mixed", True), ("unknown", False), ("missing", False), ("reason", False),
-    ("omitted-slot", False), ("null-slot", False), ("misnamed-slot", False), ("null-and-extra", False)])
-def test_rejected_passage_reaches_only_the_reviewer_even_after_length_failure(runtime, monkeypatch, tmp_path, defect, interrupted):
+@pytest.mark.parametrize("defect,interrupted,needs_specialist", [
+    ("wrong", False, False), ("mixed", False, False), ("mixed", True, False),
+    ("unknown", False, False), ("missing", False, False), ("reason", False, False),
+    ("omitted-slot", False, False), ("null-slot", False, False),
+    ("misnamed-slot", False, False), ("null-and-extra", False, False),
+    ("wrong", False, True), ("mixed", True, True)])
+def test_rejected_passage_reaches_only_the_reviewer_even_after_length_failure(runtime, monkeypatch, tmp_path, defect, interrupted, needs_specialist):
     monkeypatch.setenv("GNOSI_DATA_DIR", str(tmp_path))
     scope, reader = runtime
     reader.skill_ids[:] = [SKILL_ID]
@@ -72,7 +75,7 @@ def test_rejected_passage_reaches_only_the_reviewer_even_after_length_failure(ru
                         "primary_quote_ids": ids, "context_quote_ids": []}
                 passages[key] = {"reason": "The author qualifies an objection using experience.", "notes": [note]}
                 if phase == "interpret":
-                    passages[key]["needs_specialist"] = False
+                    passages[key]["needs_specialist"] = needs_specialist and key == "passage_1"
                     if defect == "reason" and key == "passage_1":
                         passages[key]["reason"] = ""
             if phase == "interpret":
@@ -112,17 +115,18 @@ def test_rejected_passage_reaches_only_the_reviewer_even_after_length_failure(ru
             book.dependencies.citation_issues = None
             return SemanticReader(book)
 
+        expected_repair_agent = "specialist" if needs_specialist else "personal"
         active = engine(book)
         if interrupted:
             with pytest.raises(IncompleteReadingBatch):
                 active.extract("Argument")
-            assert not active.state["plans"] and calls == [("personal", "interpret"), ("specialist", "source-repair")]
+            assert not active.state["plans"] and calls == [("personal", "interpret"), (expected_repair_agent, "source-repair")]
             book, _, _ = setup(count=3, checkpoints=checkpoints, resume="new")
             book.job_id = "resumed"
             book.dependencies.resume_job_status = lambda _: {"error": "reading_batch_response_incomplete"}
             active = engine(book)
         active.extract("Argument")
-        assert calls == [("personal", "interpret")] + [("specialist", "source-repair")] * (2 if interrupted else 1)
+        assert calls == [("personal", "interpret")] + [(expected_repair_agent, "source-repair")] * (2 if interrupted else 1)
         assert len(active.state["plans"]) == 3
         observation, = active.state["observations"].values()
         assert observation["review_passages"] == []
