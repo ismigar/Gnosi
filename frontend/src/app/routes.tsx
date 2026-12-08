@@ -1,11 +1,11 @@
+import { PageLoadingState } from '../shared/ui/loading/ActivityIndicator';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import HomePage from './HomePage';
-import { GraphLoadingState } from '../shared/ui/loading/GraphLoadingState';
 import { PluginRoute } from '../shared/plugins/PluginGate';
 import { applicationRouteLoaders } from './routePreload';
-import { activateVaultSlug, getActiveVaultSlug, legacyBrowserPathToCanonical, vaultAppFromPath } from '../shared/routing/vaultRouting';
+import { activateVaultSlug, getActiveVaultSlug, legacyBrowserPathToCanonical } from '../shared/routing/vaultRouting';
 
 // ── Lazily loaded routes (code-splitting) ──────────────────────────
 // Every heavy page drags in large libraries (BlockEditor→blocknote/tiptap,
@@ -81,25 +81,7 @@ function LegacyVaultRedirect() {
 // reusing the auth bootstrap's style so there's no visual jump.
 function RouteFallback() {
   const { t } = useTranslation();
-  const location = useLocation();
-
-  if (vaultAppFromPath(location.pathname) === 'graph') {
-    return <GraphLoadingState />;
-  }
-
-  return (
-    <div className="gnosi-route-skeleton" role="status" aria-live="polite">
-      <div className="gnosi-route-skeleton__header">
-        <span className="gnosi-skeleton gnosi-route-skeleton__title" />
-        <span className="gnosi-skeleton gnosi-route-skeleton__action" />
-      </div>
-      <div className="gnosi-route-skeleton__body">
-        <span className="gnosi-skeleton gnosi-route-skeleton__panel" />
-        <span className="gnosi-skeleton gnosi-route-skeleton__content" />
-      </div>
-      <span className="sr-only">{t('common.loading', "Loading...")}</span>
-    </div>
-  );
+  return <PageLoadingState>{t('common.loading')}</PageLoadingState>;
 }
 
 export function SharedRoutes() {

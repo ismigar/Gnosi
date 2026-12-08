@@ -1,5 +1,6 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { useMemo, useState } from 'react';
-import { Check, Clock3, Loader2, ShieldCheck, X } from 'lucide-react';
+import { Check, Clock3, ShieldCheck, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { logError } from '../../../shared/notifications/notifyError';
@@ -143,7 +144,7 @@ export const OperationsHistoryPanel = ({
                                     disabled={resolvingId === approval.confirmation_id}
                                 >
                                     {resolvingId === approval.confirmation_id
-                                        ? <Loader2 size={15} className="animate-spin" />
+                                        ? <BusySpinner size={15} />
                                         : <Check size={15} />}{' '}
                                     {t('settings.ai.operations.approve')}
                                 </button>

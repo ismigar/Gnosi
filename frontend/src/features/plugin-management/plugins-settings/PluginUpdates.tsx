@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { sortPluginsByName } from './pluginSettingsModel';
 import { RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -21,7 +22,7 @@ export function PluginUpdates({ controller }: PluginUpdatesProps) {
     ));
     return (
         <div>
-            {controller.loading && <div style={{ color: 'var(--text-tertiary)', fontSize: 13 }}>{tp('loading')}</div>}
+            {controller.loading && <div style={{ color: 'var(--text-tertiary)', fontSize: 13 }}><LoadingIndicator>{tp('loading')}</LoadingIndicator></div>}
             {!controller.loading && updates.length === 0 && (
                 <div style={{ border: '1px dashed var(--border-primary)', borderRadius: 12, padding: '26px 18px', textAlign: 'center' }}>
                     <RefreshCw size={24} style={{ color: '#16a34a', marginBottom: 8 }} />

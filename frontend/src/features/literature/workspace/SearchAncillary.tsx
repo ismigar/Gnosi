@@ -1,14 +1,18 @@
-import { RefreshButton } from '../../../shared/ui/actions/RefreshButton';
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
+import { useContext, type RefObject } from 'react';
+import { AuthContext } from '../../../shared/auth/auth-context';
+import { useActiveVaultId } from '../../../shared/hooks/useActiveVaultId';
 import {
   Eye,
   FilePlus2,
-  LoaderCircle,
+
   Plus,
   } from 'lucide-react';
-import type { RefObject } from 'react';
 
 import { authorLine } from './literatureModel';
 import { AiProposal } from './SearchControls';
+import { SearchHistory } from './SearchHistory';
+import { searchHistoryStorageKey } from './searchHistoryArchive';
 import type { LiteratureSearchController } from './useLiteratureSearch';
 import type { ManualKind, Translate } from './literatureTypes';
 
@@ -27,31 +31,16 @@ export function SearchAncillary({
 }: SearchAncillaryProps) {
   const { actions, setters, state } = controller;
   const manualWork = state.manualWork;
+  const vaultId = useActiveVaultId();
+  const userId = useContext(AuthContext)?.user?.id ?? null;
+  const historyStorage = searchHistoryStorageKey(vaultId, userId);
   return (
     <>
       {state.showHistory && (
-        <div className="literature-search-history">
-          <header>
-            <strong>{t('literature.search.history')}</strong>
-            <RefreshButton label={t('literature.search.refresh_history')} onClick={() => void actions.loadSearchHistory()} />
-          </header>
-          {state.searchHistory.length === 0 ? <p>{t('literature.search.no_history')}</p> : (
-            state.searchHistory.map((item) => (
-              <button
-                className={state.searchResult?.id === item.id ? 'is-active' : ''}
-                key={item.id}
-                onClick={() => void actions.openSearch(item.id)}
-                type="button"
-              >
-                <span>{item.query}</span>
-                <small>
-                  {t(`literature.search.state.${item.state}`)} ·{' '}
-                  {t('literature.search.result_count', { count: item.result_count ?? 0 })}
-                </small>
-              </button>
-            ))
-          )}
-        </div>
+        <SearchHistory key={historyStorage.name} storage={historyStorage}
+          searches={state.searchHistory} status={state.historyStatus} activeId={state.searchResult?.id}
+          onRefresh={() => { void actions.loadSearchHistory(); }}
+          onOpen={actions.openSearch} t={t} />
       )}
       {state.aiProposal && (
         <AiProposal
@@ -101,7 +90,7 @@ export function SearchAncillary({
             type="submit"
           >
             {state.busy === 'manual'
-              ? <LoaderCircle className="spin" size={14} />
+              ? <BusySpinner size={14} />
               : <Plus size={14} />}
             {' '}{t('literature.manual.preview')}
           </button>

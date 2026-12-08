@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../../shared/ui/loading/ActivityIndicator';
 import { useRef } from 'react';
 import type { DragEvent, SyntheticEvent } from 'react';
 import {
@@ -38,7 +39,7 @@ export function FeedSourcesView({
     return (
         <div className="feed-sources">
             {loading ? (
-                <p className="feed-empty">{t('common.loading')}</p>
+                <p className="feed-empty"><LoadingIndicator>{t('common.loading')}</LoadingIndicator></p>
             ) : sourceCount === 0 ? (
                 <p className="feed-empty">
                     {t(

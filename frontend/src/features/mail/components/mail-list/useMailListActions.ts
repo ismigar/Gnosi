@@ -188,7 +188,11 @@ export function useMailListActions({
     if (!email) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const folders = await getFolders(email);
-    setBatchMoveMenu({ folders, x: rect.left, y: rect.bottom + 4 });
+    setBatchMoveMenu({
+      folders,
+      x: Math.max(8, Math.min(rect.left, globalThis.innerWidth - 216)),
+      bottom: Math.max(8, globalThis.innerHeight - rect.top + 4),
+    });
   }, [account, enabledAccounts, getFolders]);
 
   const handleBatchMoveToFolder = useCallback(async (

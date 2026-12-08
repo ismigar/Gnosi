@@ -13,6 +13,7 @@ from typing import Protocol, cast
 
 from backend.domains.llm_wiki.contextual_reading import ContextualReader, fingerprint
 from backend.domains.llm_wiki.source_structure import bind_note_structure, structure_catalog
+from backend.domains.llm_wiki.writing import AppliedNotes
 from backend.domains.vault.registry.records import is_record
 from backend.utils.open_values import iterable_values
 
@@ -55,7 +56,7 @@ class ApplyPlan(Protocol):
         source_dimensions: dict[str, object] | None = None,
         on_progress: Callable[[int], None] | None = None,
         check_write: Callable[[], None] | None = None,
-    ) -> dict[str, list[str]]: ...
+    ) -> AppliedNotes: ...
 
 
 class ReviewRuntime(Protocol):
@@ -259,13 +260,18 @@ def process_resource(
     )
     if dependencies.check_write is not None:
         dependencies.check_write()
-    annotation_report = _sync_annotations(
-        notes,
-        sources.origins,
-        source_page_id,
-        sources.warnings,
-        dependencies,
-    )
+    if plan.get("published_with_warnings") is True:
+        # Keep existing managed highlights and cite verified stored locations
+        # without asserting provisional notes in the reader annotation layer.
+        annotation_report = {"skipped": True, "reason": "published_with_warnings"}
+    else:
+        annotation_report = _sync_annotations(
+            notes,
+            sources.origins,
+            source_page_id,
+            sources.warnings,
+            dependencies,
+        )
     sources.warnings.extend(str(w) for w in iterable_values(plan.get("warnings", [])) if isinstance(w, str))
     sources.warnings[:] = list(dict.fromkeys(sources.warnings))
     model = next((item for item in reversed(models) if item), "")
@@ -285,6 +291,11 @@ def process_resource(
     report["quality_review_version"] = plan.get("quality_review_version")
     report["reviewed"] = bool(report["review_completed"] and not sources.warnings)
     report["quality_status"] = "validated" if report["reviewed"] else "needs_review"
+    for field in ("published_with_warnings", "pending_notes", "omitted_notes"):
+        if field in plan:
+            report[field] = plan[field]
+    if plan.get("published_with_warnings") is True and isinstance(result.get("pending_review_titles"), list):
+        report["pending_notes"] = len(result["pending_review_titles"])
     _save_manifest(
         resolved_table_id,
         source_page_id,
@@ -376,7 +387,8 @@ def _resolve_plan(
     if (checkpoint_plan and checkpoint_hashes == current_hashes
             and resume_checkpoint is not None
             and resume_checkpoint.get("reading_revision") in reading_revisions
-            and (checkpoint_plan.get("reviewed") is True or checkpoint_plan.get("operator_published") is True)
+            and (checkpoint_plan.get("reviewed") is True or (checkpoint_plan.get("operator_published") is True
+                 and (offline_only or checkpoint_plan.get("published_with_warnings") is not True)))
             and (not dependencies.semantic_reading or checkpoint_plan.get("quality_review_version") == REVIEW_QUALITY_VERSION)):
         model = str(resume_checkpoint.get("model") or "") if resume_checkpoint else ""
         if job_id:
@@ -452,7 +464,7 @@ def _sync_annotations(
 
 def _build_report(
     sources: _PreparedSources,
-    result: dict[str, list[str]],
+    result: AppliedNotes,
     plan: dict[str, object],
     notes: list[dict[str, object]],
     model: str,
@@ -466,6 +478,7 @@ def _build_report(
         "snapshots": sources.snapshots,
         "created": result["created"],
         "created_ids": result.get("created_ids", []),
+        **{key: result[key] for key in ("index_changed_ids", "index_resource_ids", "index_prior_groups") if key in result},
         "updated": result["updated"],
         "pages_touched": len(result["created"]) + len(result["updated"]),
         "model": model,
@@ -504,6 +517,9 @@ def _save_manifest(
             "review_completed": report.get("review_completed", False),
             "quality_review_version": report.get("quality_review_version"),
             "quality_status": report["quality_status"],
+            "published_with_warnings": report.get("published_with_warnings", False),
+            "pending_notes": report.get("pending_notes", 0),
+            "omitted_notes": report.get("omitted_notes", 0),
             "coverage": report.get("coverage", []),
         }
     )

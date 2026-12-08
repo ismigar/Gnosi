@@ -323,11 +323,60 @@ it('publishes saved review notes without AI calls even when budget is exhausted'
     const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="resources" onClose={vi.fn()} />);
     expect(buttonWithText(dialog, 'Process').disabled).toBe(true);
     expect(dialog.textContent).toContain('publish the reviewed notes now without additional AI calls');
+    expect(dialog.textContent).not.toContain('Publish with warnings');
     act(() => { buttonWithText(dialog, 'Publish now (no AI)').click(); });
     await flushProcessing();
     expect(publishSavedResourceProcessing).toHaveBeenCalledWith({ resource_id: 'note-1', source_table_id: 'resources' });
     expect(startResourceProcessing).not.toHaveBeenCalled();
     expect(dialog.textContent).toContain('Saved with observations to review');
+});
+
+it('sends an explicit no-AI override only after confirming warning publication', async () => {
+    const defaults = await vi.mocked(estimateResourceProcessing)({});
+    const estimate = { ...defaults, saved_chunks: 8, remaining_chunks: 0, can_publish_with_warnings: true, review_checkpoint_job_id: 'partial-1' };
+    vi.mocked(estimateResourceProcessing).mockResolvedValue(estimate);
+    vi.mocked(publishSavedResourceProcessing).mockResolvedValue(started);
+    const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="resources" onClose={vi.fn()} />);
+    expect(dialog.textContent).not.toContain('Publish now (no AI)');
+    act(() => { buttonWithText(dialog, 'Publish with warnings').click(); });
+    const readConfirmation = () => {
+        const confirm = [...document.body.querySelectorAll<HTMLElement>('[role="dialog"]')]
+            .find(candidate => candidate.textContent.includes('Publish notes pending verification?'));
+        assert(confirm, 'Missing the explicit warning confirmation');
+        return confirm;
+    };
+    const confirm = readConfirmation();
+    expect(confirm.textContent).toContain('“Pending verification” with the reason and source');
+    expect(confirm.textContent).toContain('No additional AI calls');
+    expect(publishSavedResourceProcessing).not.toHaveBeenCalled();
+    act(() => { buttonWithText(confirm, 'Cancel').click(); });
+    expect(publishSavedResourceProcessing).not.toHaveBeenCalled();
+
+    act(() => { buttonWithText(dialog, 'Publish with warnings').click(); });
+    act(() => { buttonWithText(readConfirmation(), 'Publish with warnings').click(); });
+    await flushProcessing();
+    expect(publishSavedResourceProcessing).toHaveBeenCalledExactlyOnceWith({
+        resource_id: 'note-1', source_table_id: 'resources', allow_unverified: true, review_checkpoint_job_id: 'partial-1',
+    });
+    expect(startResourceProcessing).not.toHaveBeenCalled();
+});
+
+it('does not expose warning publication without server eligibility or for incompatible saved notes', async () => {
+    const defaults = await vi.mocked(estimateResourceProcessing)({});
+    vi.mocked(estimateResourceProcessing).mockResolvedValue({
+        ...defaults, saved_chunks: 8, remaining_chunks: 0,
+    });
+    const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
+    expect(dialog.textContent).not.toContain('Publish with warnings');
+    const unbound = { ...defaults, can_publish_with_warnings: true, saved_chunks: 8, remaining_chunks: 0 };
+    vi.mocked(estimateResourceProcessing).mockResolvedValue(unbound);
+    await renderDialog(<ProcessResourceModal isOpen noteId="unbound" onClose={vi.fn()} />);
+    expect(dialog.textContent).not.toContain('Publish with warnings');
+    const incompatible = { ...unbound, review_checkpoint_job_id: 'partial-1', incompatible_saved_chunks: 8 };
+    vi.mocked(estimateResourceProcessing).mockResolvedValue(incompatible);
+    await renderDialog(<ProcessResourceModal isOpen noteId="note-2" onClose={vi.fn()} />);
+    expect(dialog.textContent).not.toContain('Publish with warnings');
+    expect(publishSavedResourceProcessing).not.toHaveBeenCalled();
 });
 
 it('allows authorizing an additional budget extension when the estimate exceeds available budget', async () => {

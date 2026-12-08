@@ -1,6 +1,7 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, ClipboardCheck, Loader2, Sparkles } from 'lucide-react';
+import { ChevronDown, ClipboardCheck, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { apiErrorDetail } from '../../../shared/api/errors';
@@ -111,7 +112,7 @@ export function BrainTools({ tableId, onChanged }: BrainToolsProps) {
                 aria-controls={menuOpen ? menuId : undefined}
                 onClick={() => { positionMenu(); setMenuOpen(current => !current); }}
             >
-                {busy ? <Loader2 size={14} className="animate-spin" /> : <ClipboardCheck size={14} />}
+                {busy ? <BusySpinner size={14} /> : <ClipboardCheck size={14} />}
                 {t('llm_wiki.tools.button')}
                 <ChevronDown size={14} />
             </button>

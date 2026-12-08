@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { useTranslation } from 'react-i18next';
 
 import ConfirmModal from '../../../shared/ui/dialogs/ConfirmModal';
@@ -63,7 +64,7 @@ export function LlmWikiConfig({ onOpenAISettings }: PluginConfigProps = {}) {
     };
 
     if (controller.loading) {
-        return <div style={{ color: 'var(--text-tertiary)', fontSize: 12, padding: 14 }}>{tp('llm_wiki_loading', 'Loading configuration…')}</div>;
+        return <div style={{ color: 'var(--text-tertiary)', fontSize: 12, padding: 14 }}><LoadingIndicator>{tp('llm_wiki_loading', 'Loading configuration…')}</LoadingIndicator></div>;
     }
 
     if (!controller.serverState) {

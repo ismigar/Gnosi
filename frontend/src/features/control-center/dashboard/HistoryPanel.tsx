@@ -1,5 +1,6 @@
+import { BusySpinner, LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { RefreshButton } from '../../../shared/ui/actions/RefreshButton';
-import {Activity, Clock, Loader2, Trash2} from 'lucide-react';
+import {Activity, Clock, Trash2} from 'lucide-react';
 import {DashboardPaginationControls} from './DashboardPaginationControls';
 import type {DashboardState} from './useDashboard';
 
@@ -24,7 +25,7 @@ return <>{automationsEnabled && selectedControlTab === 'history' && (
                                 </div>
                                 <div className="space-y-2">
                                     {taskHistoryLoading && taskHistory.length === 0 ? (
-                                        <p className="text-center py-10"><Loader2 className="animate-spin mx-auto text-blue-500" /></p>
+                                        <p className="text-center py-10"><BusySpinner className="mx-auto text-blue-500" /></p>
                                     ) : taskHistory.length === 0 ? (
                                         <p className="text-sm text-gray-500 py-10 text-center italic">{t('dashboard.no_runs_recorded')}</p>
                                     ) : (
@@ -33,7 +34,7 @@ return <>{automationsEnabled && selectedControlTab === 'history' && (
                                                 <div>
                                                     <div className="flex items-center gap-2">
                                                         <p className="text-sm font-semibold text-[var(--text-primary)] group-hover:text-cyan-400 transition-colors">{history.task_name.replace(/_/g, ' ')}</p>
-                                                        {history.status === 'running' && <Loader2 size={10} className="animate-spin text-blue-400" />}
+                                                        {history.status === 'running' && <BusySpinner size={10} className="text-blue-400" />}
                                                     </div>
                                                     <p className="text-[10px] text-[var(--text-secondary)] mt-0.5">
                                                         {new Date(history.started_at ?? 0).toLocaleString()}
@@ -82,7 +83,7 @@ return <>{automationsEnabled && selectedControlTab === 'history' && (
                                 </div>
 
                             {notificationsLoading && notifications.length === 0 ? (
-                                <p className="text-gray-400">{t('dashboard.loading_logs', "Loading logs...")}</p>
+                                <p className="text-gray-400"><LoadingIndicator>{t('dashboard.loading_logs', "Loading logs...")}</LoadingIndicator></p>
                             ) : notifications.length === 0 ? (
                                 <p className="text-gray-500 italic">{t('dashboard.no_logs', "There are no recorded logs.")}</p>
                             ) : (

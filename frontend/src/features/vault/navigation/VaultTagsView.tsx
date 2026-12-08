@@ -1,5 +1,6 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { useState, useEffect, useMemo } from 'react';
-import { Hash, Search, ChevronRight, ChevronDown, FileText, Loader2 } from 'lucide-react';
+import { Hash, Search, ChevronRight, ChevronDown, FileText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { logError } from '../../../shared/notifications/notifyError';
@@ -101,8 +102,7 @@ export function VaultTagsView({ onPageSelect }: VaultTagsViewProps) {
             <div className="flex-1 overflow-y-auto custom-scrollbar px-4 py-4">
                 {loading ? (
                     <div className="flex items-center justify-center py-16 text-[var(--text-tertiary)]">
-                        <Loader2 size={20} className="animate-spin mr-2" />
-                        {t('common.loading', "Loading...")}
+                        <LoadingIndicator>{t('common.loading', "Loading...")}</LoadingIndicator>
                     </div>
                 ) : filtered.length === 0 ? (
                     <div className="flex flex-col items-center justify-center py-16 text-[var(--text-tertiary)]">

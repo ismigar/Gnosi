@@ -12,6 +12,7 @@ from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Qu
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
+from backend.api.literature_pdf_routes import router as result_pdf_router
 from backend.api.literature_research_routes import register_research_routes
 from backend.domains.literature.schemas import (
     ActivityRequest,
@@ -795,4 +796,5 @@ def export_review(
     )
 
 
+router.include_router(result_pdf_router)
 register_research_routes(router)

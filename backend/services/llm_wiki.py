@@ -267,7 +267,7 @@ def _apply_plan(
     source_dimensions: Optional[dict[str, object]] = None,
     on_progress: Callable[[int], None] | None = None,
     check_write: Callable[[], None] | None = None,
-) -> Dict[str, List[str]]:
+) -> llm_wiki_writing.AppliedNotes:
     """Apply validated reading notes idempotently using stable managed keys."""
     from backend.api.vault_routes import (
         _get_pages_for_table,
@@ -278,6 +278,14 @@ def _apply_plan(
         register_page_in_index,
         save_page_md,
     )
+
+    active_config = config if config is not None else llm_wiki_config.load_config()
+    if active_config.get("brain_table_id") == brain_table_id:
+        from backend.domains.vault.knowledge.schema_service import ensure_brain_page_schema
+
+        if check_write is not None:
+            check_write()
+        ensure_brain_page_schema(brain_table_id, str(active_config.get("ui_locale") or "en"))
 
     dependencies = llm_wiki_writing.WritingDependencies(
         get_pages_for_table=_get_pages_for_table,
@@ -330,7 +338,7 @@ def _replace_note_block(body: str, managed_key: str, content: str) -> str:
     block = f"{start}\n{content.strip()}\n{end}"
     pattern = re.compile(re.escape(start) + r".*?" + re.escape(end), re.DOTALL)
     if pattern.search(body or ""):
-        return pattern.sub(block, body).rstrip() + "\n"
+        return pattern.sub(lambda _match: block, body).rstrip() + "\n"
     prefix = str(body or "").rstrip()
     return ((prefix + "\n\n") if prefix else "") + block + "\n"
 
@@ -563,7 +571,7 @@ def start_ingest(
     resume_job_id = ""
     if (
         not force
-        and previous.get("phase") in {PHASE_PARTIAL, PHASE_ERROR}
+        and (previous.get("phase") in {PHASE_PARTIAL, PHASE_ERROR} or previous.get("published_with_warnings") is True)
         and previous.get("job_id")
     ):
         resume_job_id = str(previous["job_id"])
@@ -635,18 +643,12 @@ def start_ingest(
             )
             check_write()
             llm_wiki_storage.update_job(job_id, phase=PHASE_INDEXING, progress=90)
-            index_report = llm_wiki_indices.rebuild_indexes(
-                brain_table_id,
-                llm_wiki_config.load_config(),
+            from backend.services import llm_wiki_index_jobs
+
+            index_report = llm_wiki_index_jobs.index_publication(
+                brain_table_id, llm_wiki_config.load_config(), source_table_id, source_page_id, source_title, report,
             )
             report["index_report"] = index_report
-            llm_wiki_indices.append_log(
-                brain_table_id,
-                resource_title=source_title,
-                resource_id=source_page_id,
-                source_table_id=source_table_id,
-                report=report,
-            )
             check_write()
             _on_ingest_success(source_page_id, source_table_id, report)
             llm_wiki_storage.finish_job(

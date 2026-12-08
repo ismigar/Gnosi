@@ -1,4 +1,5 @@
-import {RefreshCw, X, Bug, AlertTriangle} from 'lucide-react';
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
+import {X, Bug, AlertTriangle} from 'lucide-react';
 import {DashboardPaginationControls} from './DashboardPaginationControls';
 import type {DashboardState} from './useDashboard';
 
@@ -28,8 +29,7 @@ return <>{isTrapsModalOpen && (
                         <div className="flex-1 overflow-y-auto p-6">
                             {isTrapsLoading ? (
                                 <div className="flex flex-col items-center justify-center py-20 gap-4">
-                                    <RefreshCw className="animate-spin text-blue-500" size={32} />
-                                    <p className="text-[var(--text-secondary)] font-medium">{t('dashboard.loading_details')}</p>
+                                    <p className="text-[var(--text-secondary)] font-medium"><LoadingIndicator>{t('dashboard.loading_details')}</LoadingIndicator></p>
                                 </div>
                             ) : traps.length === 0 ? (
                                 <div className="text-center py-20 text-[var(--text-secondary)]">

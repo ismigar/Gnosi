@@ -1,3 +1,4 @@
+import { BusySpinner, LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import {
     useCallback,
     useEffect,
@@ -7,7 +8,7 @@ import {
     type ChangeEvent,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BookText, Check, Loader2, Search, Upload } from 'lucide-react';
+import { BookText, Check, Search, Upload } from 'lucide-react';
 
 import { toast } from '../../../shared/notifications/toast';
 import { uploadCslStyle } from '../../../shared/api/citation-io';
@@ -113,8 +114,8 @@ export function CslStylePicker({
             >
                 {loading && (
                     <div className="px-3 py-4 flex items-center justify-center gap-2 text-xs text-[var(--text-tertiary)]">
-                        <Loader2 size={12} className="animate-spin" />
-                        {t('csl_picker.loading', { defaultValue: "Loading…" })}
+                        <BusySpinner size={12} />
+                        <LoadingIndicator>{t('csl_picker.loading', { defaultValue: "Loading…" })}</LoadingIndicator>
                     </div>
                 )}
                 {!loading && filtered.length === 0 && (
@@ -181,7 +182,7 @@ export function CslStylePicker({
                         className="flex items-center gap-1.5 px-2 py-1 text-xs rounded-md border border-[var(--border-primary)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
                     >
                         {uploading
-                            ? <Loader2 size={12} className="animate-spin" />
+                            ? <BusySpinner size={12} />
                             : <Upload size={12} />}
                         {t('csl_picker.upload', { defaultValue: "Upload new .csl style" })}
                     </button>

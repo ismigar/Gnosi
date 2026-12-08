@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ServiceRequest, SiteConfig } from '../../shared/api/sites';
@@ -47,7 +48,7 @@ export function CapturedMailViewer({ id, site, call, onClose, onChanged }: { id:
   const linkLabel = (link: CapturedLink) => link.action === 'unsubscribe' ? t(link.listId === '*' ? 'websites.captureUnsubscribeAll' : 'websites.captureUnsubscribeList', { list: link.listId }) : t(`websites.captureActions.${link.action}`);
   return <section id={`websites-captured-${id}`} ref={reader} tabIndex={-1} aria-label={t('websites.capturedMail')} aria-busy={loading || busy}><Card title={t('websites.capturedMail')} actions={<div className="websites-actions"><RefreshButton loading={loading || busy} disabled={loading || busy} onClick={() => { setRefresh(value => value + 1); }} /><button type="button" className="websites-button" onClick={onClose}>{t('websites.closeCapture')}</button></div>}>
     <p className="websites-notice">{t('websites.captureHelp')}</p>
-    {loading && <p role="status">{t('websites.loading')}</p>}{error && <p role="alert" className="websites-error">{error}</p>}{notice && <p role="status" className="websites-notice">{notice}</p>}
+    {loading && <p role="status"><LoadingIndicator announce={false}>{t('websites.loading')}</LoadingIndicator></p>}{error && <p role="alert" className="websites-error">{error}</p>}{notice && <p role="status" className="websites-notice">{notice}</p>}
     {mail && <><h3 className="websites-message">{mail.subject}</h3><p className="websites-message">{t('websites.email')}: {mail.email}<br />{t('websites.senderEmail')}: {mail.fromEmail}<br />{mail.createdAt}</p>
       <div className="websites-actions websites-spacer"><button type="button" className="websites-button" aria-pressed={!html} onClick={() => { setHtml(false); }}>{t('websites.textBody')}</button><button type="button" className="websites-button" aria-pressed={html} onClick={() => { setHtml(true); }}>{t('websites.captureHtml')}</button></div>
       {html ? <WebsitePreview title={t('websites.captureHtml')} html={capturedDisplayHtml(mail.html)} /> : <pre className="websites-message">{mail.text}</pre>}

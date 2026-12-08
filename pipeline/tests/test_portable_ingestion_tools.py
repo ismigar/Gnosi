@@ -718,11 +718,19 @@ def check_real_patch_receiver_merges_only_logical_parent(tmp_path: Path) -> None
         assert current["table_id"] == "table"
         return actual_path
 
+    def prepare_metadata(
+        current: PageMetadata, actual_path: Path, stored: PageMetadata
+    ) -> tuple[PageMetadata, PageMetadata | None]:
+        assert actual_path == path and stored == original
+        assert current["parent_id"] == "new-parent"
+        return current, None
+
     dependencies = PatchPageDependencies(
         find_and_read=lambda *_args: (path, dict(metadata), "Body", "Original", None),
         get_page_write_lock=lock,
         prepare_read=prepare_read,
         prepare_metadata=lambda current, _path: (current, None),
+        prepare_metadata_from_stored=prepare_metadata,
         relocate_file=relocate,
         process_updates=lambda _id, _old, current: current,
         stamp_author=lambda *_args: None,

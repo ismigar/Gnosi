@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { useMemo, useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -137,7 +138,7 @@ function ContextSources({
                     sourceLabel={internalSourceLabel(t, reference.ref, reference.label)}
                     onPatch={patch => { patchReferenceScope(reference.id, patch); }} /> : (
                         <div className="agent-source-feedback" role={catalog.internal.error ? 'alert' : 'status'}>
-                            <span>{catalog.internal.loading ? t('common.loading', 'Loading...') : catalog.internal.error
+                            <span>{catalog.internal.loading ? <LoadingIndicator>{t('common.loading', 'Loading...')}</LoadingIndicator> : catalog.internal.error
                                 ? t('settings.ai.sources.load_error', 'Could not load options. Try again.')
                                 : t('settings.ai.sources.unavailable', 'Unavailable')}</span>
                             <RefreshButton loading={catalog.internal.loading} onClick={catalog.refresh} />

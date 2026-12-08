@@ -8,6 +8,8 @@ publish the saved notes directly to the Brain with zero AI calls and zero cost.
 
 from __future__ import annotations
 
+from copy import deepcopy
+from dataclasses import replace
 import threading
 import time
 from pathlib import Path
@@ -16,8 +18,9 @@ from typing import cast
 from backend.config.logger_config import get_logger
 from backend.domains.llm_wiki import ingestion as llm_wiki_ingestion
 from backend.domains.llm_wiki import legacy_ports
-from backend.domains.llm_wiki.audit_groups import review_passages
-from backend.domains.llm_wiki.chunking import reading_chunk_budget, reading_chunks, records
+from backend.domains.llm_wiki.audit_findings import saved_findings
+from backend.domains.llm_wiki.audit_groups import ReviewPassage, review_passages
+from backend.domains.llm_wiki.chunking import reading_chunk_budget, reading_chunks, record, records
 from backend.domains.llm_wiki.contextual_reading import ContextualReader
 from backend.domains.llm_wiki.independent_review import _finding
 from backend.domains.llm_wiki.reading_identity import plan_revisions
@@ -26,6 +29,7 @@ from backend.domains.llm_wiki.review_selection import passage_key
 from backend.domains.llm_wiki.semantic_reading import SemanticReader
 from backend.domains.llm_wiki.semantic_review import review_plans
 from backend.domains.vault.registry.records import is_record
+from backend.services.llm_wiki import _serialized_start
 from backend.utils.metadata_io import read_metadata_text
 from backend.utils.open_values import iterable_values
 
@@ -55,6 +59,80 @@ def _restore_knowledge_shifted_reviews(
     return True
 
 
+def _replay_saved_audits(
+    sreader: SemanticReader, reviewed: list[tuple[dict[str, object], dict[str, object]]],
+    origins: list[dict[str, object]], saved_audits: dict[str, object], pending_audits: dict[str, object],
+    *, with_warnings: bool,
+) -> None:
+    from backend.services import llm_wiki_pdf_annotations
+
+    creader = sreader.reader
+    cases = review_passages(sreader, reviewed)
+    doc_nums = {
+        str(s["id"]): num
+        for num, origin in enumerate(origins, start=1)
+        for s in records(origin.get("segments"))
+    }
+    def flag(case: ReviewPassage, reason: str) -> None:
+        for note in records(case.plan.get("notes")):
+            if note.get("source_segment_id") == case.primary["id"]:
+                note.update(review_status="pending", review_reason=reason[:400], review_stage="independent")
+
+    for case in cases:
+        current = [note for note in records(case.plan.get("notes"))
+                   if note.get("source_segment_id") == case.primary["id"]]
+        if with_warnings and any(note.get("review_status") == "pending" for note in current):
+            continue  # Do not let an old audit certify an unaccepted draft.
+        prior = record(pending_audits.get(case.occurrence) or pending_audits.get(passage_key(case.primary)))
+        if with_warnings and prior:
+            findings = saved_findings(prior)
+            flag(case, findings[0] if findings else "Independent source review is incomplete.")
+            continue
+        saved = record(saved_audits.get(case.receipt, saved_audits.get(passage_key(case.primary), {})))
+        answer = saved.get("answer")
+        if not isinstance(answer, dict):
+            continue
+        if not with_warnings:
+            _finding(creader, case, answer, doc_nums)
+            continue
+        if answer.get("unresolved_issues") or answer.get("warnings"):
+            flag(case, "The saved independent review contains an unresolved source finding.")
+            continue
+        checked = deepcopy(case.plan)
+        try:
+            _finding(creader, replace(case, plan=checked, drafts=current), answer, doc_nums)
+            accepted = records(checked.get("notes"))
+            if any(llm_wiki_pdf_annotations.reading_citation_issues(accepted, origins)):
+                raise ValueError("An audited quotation is no longer verifiable")
+        except (ValueError, KeyError, TypeError, RuntimeError):
+            flag(case, "The saved independent review could not be revalidated.")
+            continue
+        case.plan.update(checked)
+
+
+def _mark_warning_publication(
+    reviewed: list[tuple[dict[str, object], dict[str, object]]], notes: list[dict[str, object]],
+    warnings: list[str], language: str,
+) -> dict[str, object]:
+    from backend.services import llm_wiki_config
+
+    omitted = sum(int(str(plan.get("offline_omitted_notes") or 0)) for _, plan in reviewed)
+    omitted += max(0, sum(len(records(plan.get("notes"))) for _, plan in reviewed) - len(notes))
+    pending = sum(note.get("review_status") == "pending" for note in notes)
+    if not notes:
+        raise RuntimeError("No saved notes have defensible source citations for offline publication")
+    warning_language = (language if language != "the main language detected in the source"
+                        else str(llm_wiki_config.load_config().get("ui_locale") or "en"))
+    for note in notes:
+        note["review_language"] = warning_language
+        if note.get("review_status") != "pending":
+            note["review_status"] = "joint_validated"
+    warnings.append(f"Published by operator before joint review was complete: {pending} note(s) marked pending.")
+    if omitted:
+        warnings.append(f"Not published: {omitted} note(s) lacked defensible source citations or otherwise failed offline validation.")
+    return {"published_with_warnings": True, "pending_notes": pending, "omitted_notes": omitted}
+
+
 def _build_offline_plan(
     *,
     origins: list[dict[str, object]],
@@ -69,6 +147,8 @@ def _build_offline_plan(
     count_tokens: object,
     reviewer: object,
     legacy_reader_revision: object,
+    granularity: str = "balanced",
+    allow_unverified: bool = False,
 ) -> dict[str, object]:
     from collections.abc import Callable
     from backend.services import llm_wiki, llm_wiki_config, llm_wiki_extractors, llm_wiki_pdf_annotations, llm_wiki_storage
@@ -122,6 +202,7 @@ def _build_offline_plan(
     )
     creader = ContextualReader(
         deps, chunks, origins, source_title, language, brain_index, ai_dimensions, "", resume_job_id,
+        granularity=granularity,
     )
     sreader = SemanticReader(creader)
     knowledge_shifted = _restore_knowledge_shifted_reviews(
@@ -130,31 +211,38 @@ def _build_offline_plan(
     plans = sreader.state.get("plans")
     if not isinstance(plans, dict) or any(str(c["id"]) not in plans for c in chunks):
         raise RuntimeError("Saved checkpoint does not cover all source fragments")
-    if sreader.state.get("review_drafts") or sreader.state.get("pending_review_groups"):
+    if sreader.state.get("review_drafts") or sreader.state.get("extraction_requests"):
+        raise RuntimeError("Extraction is not complete in the saved checkpoint")
+    pending_joint = bool(sreader.state.get("pending_review_groups"))
+    if pending_joint and not allow_unverified:
         raise RuntimeError("Joint review is not complete in the saved checkpoint")
+    with_warnings = allow_unverified and pending_joint
     global_map = str(sreader.state.get("global_map") or "").strip()
     notes_map = str(sreader.state.get("notes_map") or "").strip()
     if not global_map or not notes_map:
         raise RuntimeError("Saved checkpoint is missing its source or note maps")
 
-    reviewed = review_plans(sreader, global_map, notes_map, checkpoints_only=True)
-    saved_audits = sreader.state.get("independent_reviews")
-    if isinstance(saved_audits, dict) and saved_audits:
-        cases = review_passages(sreader, reviewed)
-        doc_nums = {
-            str(s["id"]): num
-            for num, origin in enumerate(origins, start=1)
-            for s in records(origin.get("segments"))
-        }
-        for case in cases:
-            saved = saved_audits.get(case.receipt, saved_audits.get(passage_key(case.primary), {}))
-            if isinstance(saved, dict) and isinstance(saved.get("answer"), dict):
-                _finding(creader, case, saved["answer"], doc_nums)
-
-    pending_audits = sreader.state.get("pending_audits")
-    skipped = len(pending_audits) if isinstance(pending_audits, dict) else 0
+    reviewed = (review_plans(sreader, global_map, notes_map, checkpoints_only=True, allow_unverified=True)
+                if with_warnings else review_plans(sreader, global_map, notes_map, checkpoints_only=True))
+    saved_audits = record(sreader.state.get("independent_reviews"))
+    pending_audits = record(sreader.state.get("pending_audits"))
+    if saved_audits or (with_warnings and pending_audits):
+        _replay_saved_audits(sreader, reviewed, origins, saved_audits, pending_audits, with_warnings=with_warnings)
+    if with_warnings and (pending_audits or saved_audits):
+        from backend.domains.llm_wiki.offline_review import keep_bound_pending_notes
+        keep_bound_pending_notes(reviewed, creader)
+    skipped = len(pending_audits)
+    if with_warnings:
+        # Keep verified support from adjacent chunks/pages available to the
+        # reducer; the underlying origin snapshot is still checked there.
+        reviewed = [({**chunk, "evidence_segments": [*records(chunk.get("evidence_segments")),
+                                                       *records(plan.get("evidence_segments"))]}, plan)
+                    for chunk, plan in reviewed]
     notes, reduce_warnings = llm_wiki._validate_and_reduce_plans(reviewed, origins, ai_dimensions)  # noqa: SLF001
     warnings = [*sreader.reader.warnings, *reduce_warnings]
+    publication: dict[str, object] = {}
+    if with_warnings:
+        publication = _mark_warning_publication(reviewed, notes, warnings, language)
     if skipped:
         warnings.append(
             f"Published from saved review with {skipped} pending independent-audit passage(s) skipped by operator."
@@ -165,6 +253,7 @@ def _build_offline_plan(
         )
     summary = str(sreader.state.get("independent_synthesis") or global_map)
     return {
+        **publication,
         "summary": summary,
         "notes": notes,
         "warnings": warnings,
@@ -221,6 +310,8 @@ def _execute_publish_worker(
     review_runtime: object,
     budget_id: str,
     active_vault: Path | None,
+    granularity: str = "balanced",
+    allow_unverified: bool = False,
 ) -> None:
     from backend.services import (
         agent_execution_store,
@@ -228,7 +319,7 @@ def _execute_publish_worker(
         llm_wiki,
         llm_wiki_config,
         llm_wiki_extractors,
-        llm_wiki_indices,
+        llm_wiki_index_jobs,
         llm_wiki_storage,
         reading_budget,
     )
@@ -242,7 +333,7 @@ def _execute_publish_worker(
     try:
         if active_vault is not None:
             token = cv.active_vault_path.set(active_vault)
-        with operation_session(snap):
+        with operation_session(snap), llm_wiki_extractors.without_transcription():
             agent_execution_store.update(snap.scope, job_id, status="running")
             runtime = prepare_reading_runtime(vault_root)
             origins, _ = llm_wiki_extractors.extract_resource_sources(
@@ -270,6 +361,8 @@ def _execute_publish_worker(
                 count_tokens=runtime.count_tokens,
                 reviewer=rev_runtime,
                 legacy_reader_revision=getattr(runtime, "compatible_legacy_revision", None),
+                granularity=granularity,
+                allow_unverified=allow_unverified,
             )
             rev_id = rev_runtime.identity if rev_runtime else ""
             reading_revision, _ = plan_revisions(
@@ -286,16 +379,15 @@ def _execute_publish_worker(
                 item_id, source_title, metadata, body, brain_table_id, vault_root, resolved_language,
                 source_table_id=resolved_table_id, source_table=source_table, source_config=source_config,
                 job_id=job_id, resume_checkpoint=resume_checkpoint, resume_job_id=resume_job_id,
-                reuse_results=True, review_runtime=rev_runtime, offline_only=True,
+                reuse_results=True, review_runtime=rev_runtime, offline_only=True, granularity=granularity,
             )
             llm_wiki_storage.update_job(job_id, phase=llm_wiki.PHASE_INDEXING, progress=90)
-            index_report = llm_wiki_indices.rebuild_indexes(brain_table_id, llm_wiki_config.load_config())
-            report["index_report"] = index_report
-            llm_wiki_indices.append_log(
-                brain_table_id, resource_title=source_title, resource_id=item_id,
-                source_table_id=resolved_table_id, report=report,
+            index_report = llm_wiki_index_jobs.index_publication(
+                brain_table_id, llm_wiki_config.load_config(), resolved_table_id, item_id, source_title, report,
             )
-            llm_wiki._on_ingest_success(item_id, resolved_table_id, report)  # noqa: SLF001
+            report["index_report"] = index_report
+            if report.get("published_with_warnings") is not True:
+                llm_wiki._on_ingest_success(item_id, resolved_table_id, report)  # noqa: SLF001
             llm_wiki_storage.finish_job(
                 job_id,
                 phase=llm_wiki.PHASE_DONE,
@@ -308,6 +400,8 @@ def _execute_publish_worker(
                 review_completed=report.get("review_completed", False),
                 quality_review_version=report.get("quality_review_version"),
                 quality_status=report.get("quality_status", "needs_review"),
+                published_with_warnings=report.get("published_with_warnings", False),
+                pending_notes=report.get("pending_notes", 0), omitted_notes=report.get("omitted_notes", 0),
                 coverage=report.get("coverage", []),
                 index_report=index_report,
             )
@@ -336,14 +430,27 @@ def _execute_publish_worker(
             cv.active_vault_path.reset(token)
 
 
+def _confirmed_review_checkpoint(previous: dict[str, object], requested: str | None, allowed: bool) -> str:
+    from backend.services.llm_wiki_actions import LlmWikiActionError
+
+    current = str(previous.get("job_id") or "").strip()
+    if allowed and (not current or not isinstance(requested, str) or requested != current):
+        raise LlmWikiActionError(409, "The confirmed reading checkpoint changed. Refresh preflight before publishing with warnings.")
+    return current
+
+
+@_serialized_start
 def start_publish_saved_review(
     resource_id: str,
     *,
     source_table_id: str = "",
     language: str = "",
+    allow_unverified: bool = False,
+    review_checkpoint_job_id: str | None = None,
 ) -> dict[str, object]:
     """Launch an AI-free background job that writes validated saved notes to the Brain."""
     from backend.api import vault_routes as legacy_vault_routes
+    from backend.domains.llm_wiki.reading_granularity import normalize_granularity
     from backend.domains.llm_wiki.reading_skill import SKILL_ID
     from backend.services import context_vars as cv, llm_wiki, llm_wiki_config, llm_wiki_storage
     from backend.services.agent_execution import create_job_run, prepare_snapshot
@@ -373,9 +480,11 @@ def start_publish_saved_review(
         raise LlmWikiActionError(409, "Resource processing is already running")
 
     previous = llm_wiki_storage.get_job_status(item_id, resolved_table_id)
-    resume_job_id = str(previous.get("job_id") or "").strip()
+    resume_job_id = _confirmed_review_checkpoint(previous, review_checkpoint_job_id, allow_unverified is True)
     if not resume_job_id or previous.get("phase") not in {llm_wiki.PHASE_PARTIAL, llm_wiki.PHASE_ERROR}:
         raise LlmWikiActionError(409, "No resumable checkpoint was found for this resource")
+    granularity = normalize_granularity(previous.get("granularity"))
+
 
     resolved_language = _resolve_source_language(language, metadata, source_table, source_config)
     source_title = vr._llm_wiki_source_title(metadata, path, source_table, source_config)  # noqa: SLF001
@@ -394,7 +503,8 @@ def start_publish_saved_review(
         job_id,
         budget_id=budget_id,
         batch_size=batch_val if isinstance(batch_val, int) else 4,
-        resume_lineage=previous.get("resume_lineage") or resume_job_id,
+        granularity=granularity,
+        resume_lineage=previous.get("resume_lineage"),
     )
     job_snapshot = create_job_run(snapshot, job_id, "knowledge.process-source")
     if review_runtime:
@@ -423,6 +533,8 @@ def start_publish_saved_review(
                 review_runtime=review_runtime,
                 budget_id=budget_id,
                 active_vault=active_vault,
+                granularity=granularity,
+                allow_unverified=allow_unverified is True,
             )
         ),
         name=f"llm-wiki-publish-{job_id[:8]}",

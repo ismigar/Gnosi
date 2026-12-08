@@ -21303,6 +21303,17 @@
             ],
             "title": "Can Publish Saved Review"
           },
+          "can_publish_with_warnings": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Can Publish With Warnings"
+          },
           "chunks_total": {
             "title": "Chunks Total",
             "type": "integer"
@@ -21461,6 +21472,17 @@
               }
             ],
             "title": "Review Agent Name"
+          },
+          "review_checkpoint_job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Checkpoint Job Id"
           },
           "review_cost_in_per_million_usd": {
             "anyOf": [
@@ -21741,6 +21763,17 @@
             ],
             "title": "Model"
           },
+          "omitted_notes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Omitted Notes"
+          },
           "origins_done": {
             "anyOf": [
               {
@@ -21774,6 +21807,17 @@
             ],
             "title": "Pages Touched"
           },
+          "pending_notes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Notes"
+          },
           "pending_passages": {
             "anyOf": [
               {
@@ -21806,6 +21850,17 @@
               }
             ],
             "title": "Progress"
+          },
+          "published_with_warnings": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published With Warnings"
           },
           "resource_id": {
             "anyOf": [
@@ -22296,6 +22351,11 @@
       },
       "LlmWikiPublishSavedRequest": {
         "properties": {
+          "allow_unverified": {
+            "default": false,
+            "title": "Allow Unverified",
+            "type": "boolean"
+          },
           "item_id": {
             "default": "",
             "title": "Item Id",
@@ -22310,6 +22370,17 @@
             "default": "",
             "title": "Resource Id",
             "type": "string"
+          },
+          "review_checkpoint_job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Checkpoint Job Id"
           },
           "source_table_id": {
             "default": "",
@@ -105865,6 +105936,139 @@
           }
         },
         "summary": "Get Result",
+        "tags": [
+          "Literature"
+        ]
+      }
+    },
+    "/api/vault/literature/searches/{search_id}/results/{result_id}/pdf": {
+      "get": {
+        "description": "Download only the open PDF link from a result already saved in this vault.",
+        "operationId": "get_result_pdf_api_vault_literature_searches__search_id__results__result_id__pdf_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "search_id",
+            "required": true,
+            "schema": {
+              "title": "Search Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "result_id",
+            "required": true,
+            "schema": {
+              "title": "Result Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-vault-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Vault-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "gnosi_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gnosi Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Result Pdf",
         "tags": [
           "Literature"
         ]

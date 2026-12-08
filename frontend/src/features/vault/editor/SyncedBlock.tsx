@@ -1,6 +1,7 @@
+import { BusySpinner, LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { RefreshCw, Pencil, Check, Loader2 } from 'lucide-react';
+import { RefreshCw, Pencil, Check } from 'lucide-react';
 
 import { VaultMarkdown } from '../../../shared/editor/VaultMarkdown';
 import { emitAppEvent, subscribeAppEvent } from '../../../shared/platform/app-events';
@@ -156,12 +157,12 @@ export default function SyncedBlock({ block }: SyncedBlockProps) {
                     <button onClick={() => {
                         void save();
                     }} disabled={saving} className="flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium text-[var(--gnosi-primary)] hover:bg-[var(--gnosi-primary)]/10">
-                        {saving ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} {t('editor.synced_done', "Done")}
+                        {saving ? <BusySpinner size={12} /> : <Check size={12} />} {t('editor.synced_done', "Done")}
                     </button>
                 )}
             </div>
             {loading ? (
-                <div className="py-2 text-sm text-[var(--text-tertiary)]">{t('common.loading', "Loading...")}</div>
+                <div className="py-2 text-sm text-[var(--text-tertiary)]"><LoadingIndicator>{t('common.loading', "Loading...")}</LoadingIndicator></div>
             ) : editing ? (
                 <textarea
                     value={draft}

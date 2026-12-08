@@ -24,25 +24,6 @@
     cursor: pointer;
 }
 
-.literature-snowball-action {
-    display: inline-flex;
-    align-items: stretch;
-}
-
-.literature-snowball-action select {
-    max-width: 130px;
-    border: 1px solid var(--border-primary);
-    border-right: 0;
-    border-radius: 8px 0 0 8px;
-    background: var(--bg-primary);
-    color: var(--text-secondary);
-    font-size: 10px;
-}
-
-.literature-snowball-action button {
-    border-radius: 0 8px 8px 0;
-}
-
 .literature-snowball-results {
     margin: 0 0 14px;
     padding: 12px;

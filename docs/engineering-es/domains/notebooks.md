@@ -29,6 +29,21 @@ tests:
 
 # Cuadernos fundamentados en fuentes
 
+## Resultados de búsqueda y conversación
+
+Al enviar un resultado guardado, el diálogo del cuaderno se abre cuando se
+identifican los recursos. Los PDF disponibles se preparan en paralelo con el
+diálogo abierto; la creación espera a que termine este paso. La importación
+comprueba los duplicados sin bloquear otras peticiones durante el acceso a la nube.
+
+Las preguntas sencillas de resumen o tesis principal sobre uno a cuatro PDF
+seleccionados pueden usar una sola llamada de síntesis sobre fragmentos
+indexados. Las citas se siguen verificando. Las demás preguntas o la falta de
+pruebas usan el flujo habitual. El resumen rápido del cuaderno completo indica
+que la cobertura es parcial si alguna fuente no está disponible. Las recomendaciones distinguen los límites del
+proveedor de los resultados vacíos. Vaciar una conversación también borra su
+copia local, sin cambiar las fuentes ni otras conversaciones.
+
 ## Responsabilidad
 
 `backend/domains/notebooks/` gestiona ahora el repositorio, el catálogo, las

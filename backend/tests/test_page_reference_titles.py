@@ -44,4 +44,4 @@ def test_generated_relation_indexes_keep_stable_identity_and_metadata(monkeypatc
     result = llm_wiki_indices._rebuild_dimension_indexes("brain", prop, [page], [], {"ui_locale": "ca", "brain_roles": {}})
     assert result[0]["title"] == "Índex · Àrea: Filosofia i espiritualitat"
     assert captured[0][0][5]["Àrea"] == ID
-    assert captured[0][0][3] == f"dimension:area:{llm_wiki_indices._value_key(ID)}"
+    assert captured[0][0][3] == "dimension:area:87905024dcce7b44"

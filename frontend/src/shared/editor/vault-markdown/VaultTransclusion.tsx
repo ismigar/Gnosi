@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../ui/loading/ActivityIndicator';
 import { useEffect, useMemo, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { ExternalLink, Maximize2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -142,7 +143,7 @@ export function VaultTransclusion({
         <button type="button" className="mb-2 flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)] hover:underline" disabled={!resolvedId} onClick={openTarget} title={t('editor.open_embedded_note')}>
             {displayTitle}{section ? ` #${section}` : ''}<ExternalLink size={14} />
         </button>
-        {loading ? <div className="text-sm text-[var(--text-tertiary)]" role="status">{t('common.loading', 'Loading...')}</div> : null}
+        {loading ? <div className="text-sm text-[var(--text-tertiary)]" role="status"><LoadingIndicator announce={false}>{t('common.loading', 'Loading...')}</LoadingIndicator></div> : null}
         {message ? <div className="text-sm text-[var(--text-tertiary)]" role="status">{message}</div> : null}
         {status === 'loaded' && current ? <div className="min-w-0 break-words text-sm leading-relaxed text-[var(--text-primary)]">
             {(current.markdown?.trim() || editable) && current.page ? renderContent({

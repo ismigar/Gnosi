@@ -766,6 +766,18 @@ embedded tables. It offers deterministic review with an in-view report and AI
 connection proposals that refresh and open the existing connection inbox.
 Maintenance actions no longer appear in plugin settings.
 
+After publication, Brain search picks up the notes that were written, and
+Gnosi updates the resource and affected dimension indexes without rereading
+other notes. When a required file is unavailable or a full review is running,
+pending updates are stored locally without marking note publication as failed.
+A partial update preserves previous search entries that could not be checked.
+**Brain tools → Review Brain** and scheduled maintenance retry pending indexes
+first, without republishing the notes or requesting AI review.
+
+Editing a reading note preserves its existing source section without looking
+it up again, so a temporarily missing section does not block autosave.
+Assigning a different section still requires a match with the same source.
+
 `backend/domains/configuration/llm_wiki.py` validates the Brain table, source
 tables, categorical dimensions, file/URL fields, fixed values and relation
 targets before any schema mutation. It then provisions the canonical roles and
@@ -1461,6 +1473,10 @@ The shorter target requested on the second contraction attempt leaves headroom; 
 Interpretation and joint review select local quote IDs from numbered spans covering the complete supplied originals, beginning with the first model response. Gnosi restores the exact text before the unchanged schema, primary-passage and citation checks; a syntax correction uses the same choices. Input budgeting includes the numbered catalog, and whitespace stays attached to original evidence. Interpretation repairs include per-note diagnostics and retain valid passages and semantic memory. The operation cache keeps its validated selection contract while reading checkpoints retain literal citations, so compatible completed work remains reusable. Context-only, ambiguous, blank or invented evidence remains invalid. The two-call allowance and spending limit are unchanged. Citation failures use the existing localized evidence message, with technical details retained.
 
 Interpretations use named `passage_N` entries; review uses `note_N` entries with a replacement or null to retain the original. Each entry requires nonempty `primary_quote_ids` enumerated exclusively from its own source. Additional `context_quote_ids` cannot replace primary evidence. Partial repairs enforce the same constraints. Shared field definitions bound schema growth. Local validation rejects shifted passages and wrong-source choices before binding; saved reading plans remain compatible.
+
+The generated resource index groups current reading notes by the persisted source-section relationships. It orders sections by the original document order and notes by PDF page, then reading position. Page links use the published citation or stored source locator. Missing headings and page data are not inferred; this does not rerun reading.
+
+The Brain table also has a numeric Page field. Publication fills it from a verified PDF citation, preferring the note’s primary citation; it never replaces the independent reading position or invents a page for another format.
 
 Reading identity version 2 canonicalizes mapping keys and knowledge-index order. Knowledge and relation catalog limits are applied after stable sorting, so a reload cannot select a different arbitrary subset. Identity components are recorded for diagnosis; source order, text, classifications and execution policy remain significant. Complete prose maps have their own identity based on the exact material, title, language and frozen execution policy, independent of classification and knowledge context. They can be reused even when draft notes need regeneration. Older map caches require explicit evidence of a complete provider response before migration.
 

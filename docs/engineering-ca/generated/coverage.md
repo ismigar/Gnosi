@@ -8,15 +8,15 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 
 | Domini | Estat | Guia | Fitxers font | Fitxers de proves | Directives trobades |
 | --- | --- | --- | ---: | ---: | ---: |
-| `foundation-runtime` | **covered** | [`Platform foundation and runtime`](../domains/foundation-runtime.md) | 978 | 354 | 0 |
-| `vault-files` | **covered** | [`Vault and files`](../domains/vault-files.md) | 1201 | 348 | 0 |
-| `database-views-planning` | **covered** | [`Database views and project planning`](../domains/database-views-planning.md) | 551 | 184 | 0 |
+| `foundation-runtime` | **covered** | [`Platform foundation and runtime`](../domains/foundation-runtime.md) | 983 | 356 | 0 |
+| `vault-files` | **covered** | [`Vault and files`](../domains/vault-files.md) | 1204 | 350 | 0 |
+| `database-views-planning` | **covered** | [`Database views and project planning`](../domains/database-views-planning.md) | 553 | 186 | 0 |
 | `knowledge-graph` | **covered** | [`Knowledge graph`](../domains/knowledge-graph.md) | 70 | 42 | 0 |
 | `genograms` | **covered** | [`Genograms`](../domains/genograms.md) | 30 | 7 | 0 |
-| `reader-references` | **covered** | [`Reader, references, and citations`](../domains/reader-references.md) | 156 | 67 | 0 |
-| `ai-agent` | **covered** | [`AI agents, models, tools, and skills`](../domains/ai-agent.md) | 378 | 170 | 0 |
-| `notebooks` | **covered** | [`Source-grounded notebooks`](../domains/notebooks.md) | 51 | 13 | 0 |
-| `mail` | **covered** | [`Mail`](../domains/mail.md) | 108 | 66 | 0 |
+| `reader-references` | **covered** | [`Reader, references, and citations`](../domains/reader-references.md) | 167 | 72 | 0 |
+| `ai-agent` | **covered** | [`AI agents, models, tools, and skills`](../domains/ai-agent.md) | 380 | 171 | 0 |
+| `notebooks` | **covered** | [`Source-grounded notebooks`](../domains/notebooks.md) | 52 | 16 | 0 |
+| `mail` | **covered** | [`Mail`](../domains/mail.md) | 109 | 66 | 0 |
 | `calendar-meetings` | **covered** | [`Calendar and meetings`](../domains/calendar-meetings.md) | 113 | 50 | 0 |
 | `contacts` | **covered** | [`Contacts`](../domains/contacts.md) | 24 | 8 | 0 |
 | `social-publishing` | **covered** | [`Social publishing and media`](../domains/social-publishing.md) | 74 | 24 | 0 |

@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../../shared/ui/loading/ActivityIndicator';
 import { useId, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +15,7 @@ interface Props {
     readonly onBudgetLimit: (usd: number) => void;
     readonly granularity: ReadingGranularity;
     readonly onGranularity: (value: ReadingGranularity) => void;
+    readonly resumePublished?: boolean;
     readonly extendingBudget?: boolean;
     readonly extendBudgetError?: string;
     readonly onExtendBudget?: (additionalUsd: number) => void;
@@ -51,7 +53,7 @@ const GRANULARITY_OPTIONS: readonly {
 
 export function ProcessResourcePreflight({
     estimate, estimateError, budgetLimit, onBudgetLimit,
-    granularity, onGranularity,
+    granularity, onGranularity, resumePublished = false,
     extendingBudget = false, extendBudgetError = '', onExtendBudget,
 }: Props) {
     const { t } = useTranslation();
@@ -177,7 +179,7 @@ export function ProcessResourcePreflight({
 
         <div className="space-y-2.5 rounded-lg border border-[var(--border-primary)] p-3">
             {!estimate ? (
-                <p>{estimateError || translate('estimate_loading', 'Calculating estimate…')}</p>
+                <p>{estimateError || <LoadingIndicator>{translate('estimate_loading', 'Calculating estimate…')}</LoadingIndicator>}</p>
             ) : (
                 <>
                     <div className="space-y-1">
@@ -252,11 +254,13 @@ export function ProcessResourcePreflight({
 
                 {estimate.incompatible_saved_chunks > 0 && (
                     <p className="text-red-500">
-                        {translate('checkpoint_incompatible_details', '{{count}} saved fragments cannot be reused with the current source or processing settings. They remain saved. Resuming is blocked to avoid paying for a fresh reading. Choose Reprocess to review a fresh estimate before starting again.', { count: estimate.incompatible_saved_chunks })}
+                        {resumePublished
+                            ? translate('published_review_incompatible', 'The saved fragments do not match these settings. Choose the reading depth used originally to resume without rereading.')
+                            : translate('checkpoint_incompatible_details', '{{count}} saved fragments cannot be reused with the current source or processing settings. They remain saved. Resuming is blocked to avoid paying for a fresh reading. Choose Reprocess to review a fresh estimate before starting again.', { count: estimate.incompatible_saved_chunks })}
                     </p>
                 )}
 
-                {estimate.can_publish_saved_review && (
+                {!resumePublished && estimate.can_publish_saved_review && (
                     <p className="rounded border border-emerald-500/30 bg-emerald-500/5 p-2 text-[var(--text-primary)]">
                         {translate('publish_saved_hint', 'All fragments and the joint review are complete. You can publish the reviewed notes now without additional AI calls.')}
                     </p>

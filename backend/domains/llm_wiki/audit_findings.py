@@ -92,6 +92,9 @@ def add_resolution_proofs(payload: dict[str, object], schema: dict[str, Any],
     count_limit = {"maximum": note_count} if note_count is not None else {}
     disposition = obj({"note": {"type": "integer", "minimum": 0, **count_limit},
                        "evidence_quote": TEXT, "reason": TEXT})
+    if note_count is not None:
+        from backend.domains.llm_wiki.semantic_attribution import source_report_decision_schema
+        disposition = {"anyOf": [disposition, source_report_decision_schema(note_count)]}
     decisions = {}
     for key, (text, positions) in zip(record(payload["prior_findings"]), findings.items(), strict=True):
         expected = _required_positions(text, positions)
@@ -119,6 +122,12 @@ def add_resolution_proofs(payload: dict[str, object], schema: dict[str, Any],
         " If the available evidence cannot settle the finding, keep it in unresolved_issues,"
         " or request the missing evidence when permitted. Return null resolution_proofs if evidence"
         " is still missing or an issue remains unresolved.")
+    if note_count is not None:
+        from backend.domains.llm_wiki.semantic_attribution import source_report_instructions
+
+        instructions = source_report_instructions()
+        if instructions not in str(payload["instruction"]):
+            payload["instruction"] = str(payload["instruction"]) + instructions
 
 
 _NOTE_PREFIX = re.compile(r"^(?:note|nota)[_ ]\d+\s*:\s*", re.IGNORECASE)
@@ -426,8 +435,19 @@ def _valid_disposition(decision: dict[str, object], allowed: set[int], issue: st
         return False
     if draft_repair and not valid_draft_repair(selected, sources, page_pairs):
         return False
+    if not draft_repair and "source_report" in decision:
+        from backend.domains.llm_wiki.semantic_attribution import valid_source_report
+
+        return valid_source_report(decision, selected, primary, sources, issue=issue, previous=old)
     if old is not None and _material_resolution(selected, old, issue, quote, sources, page_pairs):
         return True
+    if (not draft_repair and old is not None
+            and {k: v for k, v in old.items() if k != "citations"} == {k: v for k, v in selected.items() if k != "citations"}):
+        from backend.domains.llm_wiki.citation_continuity import preserves_continuity_citations, supports_linked_citation_finding
+
+        if (preserves_continuity_citations(old, selected)
+                and supports_linked_citation_finding(selected, primary, issue, quote, sources, page_pairs)):
+            return True
     return draft_repair and (old is not None or not any(prior_notes) or position in reconstruct_positions) and (
         _supported_reconstruction(selected, primary, old, issue, quote, sources, page_pairs))
 

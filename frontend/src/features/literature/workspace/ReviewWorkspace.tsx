@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Archive,
   BookOpenCheck,
@@ -10,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 
+import { SelectionActionButton, SelectionActionsBar } from '../../../shared/ui/actions/SelectionActionsBar';
 import { authorLine } from './literatureModel';
 import { CandidateCard } from './CandidateCard';
 import { CitationMap } from './CitationMap';
@@ -28,6 +30,7 @@ import {
 } from './useLiteratureReview';
 
 interface ReviewWorkspaceProps {
+  readonly onClearSearchSelection: () => void;
   readonly currentSearch: LiteratureSearchView | null;
   readonly selectedWorks: readonly LiteratureWorkView[];
   readonly t: Translate;
@@ -130,11 +133,13 @@ function ReviewSidebar({ controller, t }: ReviewSidebarProps) {
 
 interface ReviewDetailProps extends ReviewSidebarProps {
   readonly selectedWorksCount: number;
+  readonly onClearSearchSelection: () => void;
 }
 
-function ReviewDetail({ controller, selectedWorksCount, t }: ReviewDetailProps) {
+function ReviewDetail({ controller, onClearSearchSelection, selectedWorksCount, t }: ReviewDetailProps) {
   const { actions, setters, state } = controller;
   const detail = state.detail;
+  const [extractTarget, setExtractTarget] = useState<HTMLSpanElement | null>(null);
   if (!detail) {
     return (
       <section className="literature-review-detail">
@@ -165,14 +170,6 @@ function ReviewDetail({ controller, selectedWorksCount, t }: ReviewDetailProps) 
         <div className="literature-review-detail__actions">
           <button
             className="btn-gnosi-secondary"
-            disabled={!selectedWorksCount || state.busy === 'candidates'}
-            onClick={() => void actions.addSelected()}
-            type="button"
-          >
-            <Plus size={14} /> {t('literature.review.add_selected', { count: selectedWorksCount })}
-          </button>
-          <button
-            className="btn-gnosi-secondary"
             disabled={!state.hasCurrentSearch || state.busy === 'strategy'}
             onClick={() => void actions.saveStrategy()}
             type="button"
@@ -196,11 +193,6 @@ function ReviewDetail({ controller, selectedWorksCount, t }: ReviewDetailProps) 
             <Sparkles size={14} /> {t('literature.review.synthesize')}
           </button>
           <button className="btn-gnosi-secondary" type="button"
-            disabled={!state.snowballSeedIds.size || Boolean(state.busy)}
-            onClick={() => void actions.runReviewAi('positions')}>
-            {t('literature.review.positions')}
-          </button>
-          <button className="btn-gnosi-secondary" type="button"
             disabled={!detail.candidates.length || Boolean(state.busy)}
             onClick={() => void actions.runReviewAi('snowball')}>
             {t('literature.review.snowball_suggestions')}
@@ -209,37 +201,6 @@ function ReviewDetail({ controller, selectedWorksCount, t }: ReviewDetailProps) 
             onClick={() => void actions.runDeep()}>
             {t(state.busy === 'deep' ? 'literature.review.deep_running' : 'literature.review.deep_run')}
           </button>
-          <div className="literature-snowball-action">
-            <select
-              aria-label={t('literature.review.snowball_direction')}
-              onChange={(event) => { setters.setSnowballDirection(
-                event.target.value as SnowballDirection,
-              ); }}
-              value={state.snowballDirection}
-            >
-              <option value="both">{t('literature.review.snowball_both')}</option>
-              <option value="backward">{t('literature.review.snowball_backward')}</option>
-              <option value="forward">{t('literature.review.snowball_forward')}</option>
-            </select>
-            <button
-              className="btn-gnosi-secondary"
-              disabled={!state.snowballSeedIds.size || Boolean(state.busy)}
-              onClick={() => void actions.runSnowball()}
-              type="button"
-            >
-              <RefreshCw size={14} /> {t('literature.review.snowball')}
-            </button>
-            <button className="btn-gnosi-secondary" type="button"
-              disabled={!state.snowballSeedIds.size || state.snowballSeedIds.size > 5 || Boolean(state.busy)}
-              onClick={() => void actions.runSnowball(true)}>
-              {t('literature.citation_map.build')}
-            </button>
-            <button className="btn-gnosi-secondary" type="button"
-              disabled={state.snowballSeedIds.size !== 1 || Boolean(state.busy)}
-              onClick={() => void actions.runSnowball(true, 'connected-papers')}>
-              {t('literature.citation_map.external')}
-            </button>
-          </div>
           <div className="literature-export-menu">
             <Download size={14} />
             {['csv', 'evidence-csv', 'json', 'markdown', 'prisma-svg'].map((format) => (
@@ -326,7 +287,7 @@ function ReviewDetail({ controller, selectedWorksCount, t }: ReviewDetailProps) 
         <small>{t('literature.review.schedule_help')}</small>
       </div>
       {detail.candidates.length > 0 && (
-        <EvidenceTable key={detail.review.id} detail={detail} selected={state.snowballSeedIds} reload={() => actions.loadDetail(detail.review.id)} t={t} />
+        <EvidenceTable key={detail.review.id} detail={detail} extractTarget={extractTarget} selected={state.snowballSeedIds} reload={() => actions.loadDetail(detail.review.id)} t={t} />
       )}
       <div className="literature-review-phases">
         {phases.map((phase) => (
@@ -386,16 +347,6 @@ function ReviewDetail({ controller, selectedWorksCount, t }: ReviewDetailProps) 
               );
             })}
           </div>
-          <button
-            className="btn-gnosi btn-gnosi-primary"
-            disabled={!state.snowballSelectedIds.size || Boolean(state.busy)}
-            onClick={() => void actions.addSnowballCandidates()}
-            type="button"
-          >
-            <Plus size={14} /> {t('literature.review.add_snowball_selected', {
-              count: state.snowballSelectedIds.size,
-            })}
-          </button>
           <small>{t('literature.review.snowball_human_add')}</small>
         </section>
       )}
@@ -426,12 +377,96 @@ function ReviewDetail({ controller, selectedWorksCount, t }: ReviewDetailProps) 
           />
         ))}
       </div>
+      <ReviewSelectionActions
+        controller={controller}
+        onClearSearchSelection={onClearSearchSelection}
+        selectedWorksCount={selectedWorksCount}
+        setExtractTarget={setExtractTarget}
+        t={t}
+      />
     </section>
+  );
+}
+
+function ReviewSelectionActions({
+  controller, onClearSearchSelection, selectedWorksCount, setExtractTarget, t,
+}: ReviewDetailProps & { readonly setExtractTarget: (target: HTMLSpanElement | null) => void }) {
+  const { actions, setters, state } = controller;
+  return (
+    <SelectionActionsBar
+      count={selectedWorksCount + state.snowballSeedIds.size + state.snowballSelectedIds.size}
+      onClearSelection={() => {
+        onClearSearchSelection();
+        actions.clearSelection();
+      }}
+    >
+      {selectedWorksCount > 0 && (
+        <SelectionActionButton
+          disabled={state.busy === 'candidates'}
+          onClick={() => void actions.addSelected()}
+          type="button"
+        >
+          <Plus size={14} /> {t('literature.review.add_selected', { count: selectedWorksCount })}
+        </SelectionActionButton>
+      )}
+      {state.snowballSeedIds.size > 0 && (
+        <>
+          <span className="contents" ref={setExtractTarget} />
+          <SelectionActionButton type="button"
+            disabled={Boolean(state.busy)}
+            onClick={() => void actions.runReviewAi('positions')}>
+            {t('literature.review.positions')}
+          </SelectionActionButton>
+          <select
+            aria-label={t('literature.review.snowball_direction')}
+            className="min-h-8 max-w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-2 text-xs"
+            onChange={(event) => { setters.setSnowballDirection(
+              event.target.value as SnowballDirection,
+            ); }}
+            value={state.snowballDirection}
+          >
+            <option value="both">{t('literature.review.snowball_both')}</option>
+            <option value="backward">{t('literature.review.snowball_backward')}</option>
+            <option value="forward">{t('literature.review.snowball_forward')}</option>
+          </select>
+          <SelectionActionButton
+            disabled={Boolean(state.busy)}
+            onClick={() => void actions.runSnowball()}
+            type="button"
+          >
+            <RefreshCw size={14} /> {t('literature.review.snowball')}
+          </SelectionActionButton>
+          <SelectionActionButton type="button"
+            disabled={state.snowballSeedIds.size > 5 || Boolean(state.busy)}
+            onClick={() => void actions.runSnowball(true)}>
+            {t('literature.citation_map.build')}
+          </SelectionActionButton>
+          <SelectionActionButton type="button"
+            disabled={state.snowballSeedIds.size !== 1 || Boolean(state.busy)}
+            onClick={() => void actions.runSnowball(true, 'connected-papers')}>
+            {t('literature.citation_map.external')}
+          </SelectionActionButton>
+        </>
+      )}
+      {state.snowballSelectedIds.size > 0 && (
+        <SelectionActionButton
+          variant="primary"
+          disabled={Boolean(state.busy)}
+          onClick={() => void actions.addSnowballCandidates()}
+          type="button"
+        >
+          <Plus size={14} /> {t('literature.review.add_snowball_selected', {
+            count: state.snowballSelectedIds.size,
+          })}
+        </SelectionActionButton>
+      )}
+    </SelectionActionsBar>
   );
 }
 
 export function ReviewWorkspace({
   currentSearch,
+  onClearSearchSelection,
   selectedWorks,
   t,
 }: ReviewWorkspaceProps) {
@@ -446,6 +481,7 @@ export function ReviewWorkspace({
       <ReviewSidebar controller={controller} t={t} />
       <ReviewDetail
         controller={controller}
+        onClearSearchSelection={onClearSearchSelection}
         selectedWorksCount={selectedWorks.length}
         t={t}
       />

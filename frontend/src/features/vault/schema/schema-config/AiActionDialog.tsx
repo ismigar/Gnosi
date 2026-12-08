@@ -1,7 +1,8 @@
+import { BusySpinner } from '../../../../shared/ui/loading/ActivityIndicator';
 import React from 'react';
 import type { SchemaConfigModel } from './useSchemaConfig';
 import { createPortal } from 'react-dom';
-import { Sparkles, X, Loader2 } from 'lucide-react';
+import { Sparkles, X } from 'lucide-react';
 export function AiActionDialog({ model }: { model: SchemaConfigModel }) {
     const {
         t, setAiActionModalFieldIndex, setAiActionPrompt, aiActionModalFieldIndex, aiActionPrompt,
@@ -56,7 +57,7 @@ export function AiActionDialog({ model }: { model: SchemaConfigModel }) {
                         >
                             {aiActionLoading ? (
                                 <>
-                                    <Loader2 size={12} className="animate-spin" />
+                                    <BusySpinner size={12} />
                                     <span>{t('schema.button_ai_generating', "Generant...")}</span>
                                 </>
                             ) : (

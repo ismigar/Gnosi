@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { useEffect, useState, useSyncExternalStore, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import Markdown from 'react-markdown';
@@ -65,11 +66,11 @@ export function OfflineApp({ controller: provided }: { readonly controller?: Off
         <p className="offline-description">{t('offline.description', 'Choose Markdown notes to read and edit on this device. Local copies are encrypted with your passphrase. Sync uses your signed-in Gnosi server, which can read the notes; this is not end-to-end encrypted server storage.')}</p>
         <p className="offline-status" role="status">{worker === 'ready'
             ? t('offline.ready', 'Offline startup ready. Install from your browser menu or use Add to Home Screen.')
-            : worker === 'loading' ? t('offline.preparing', 'Preparing offline startup…')
+            : worker === 'loading' ? <LoadingIndicator announce={false}>{t('offline.preparing', 'Preparing offline startup…')}</LoadingIndicator>
                 : t('offline.workerUnavailable', 'Offline startup is unavailable here. Use the built web app over HTTPS or localhost, and open it online once.')}</p>
         {state.error && <p role="alert" className="offline-error">{t(errorKeys[state.error])}</p>}
         {state.notice && <p role="status">{t(`offline.notice.${state.notice}`)}</p>}
-        {!state.initialized ? <p role="status">{t('common.loading', 'Loading…')}</p>
+        {!state.initialized ? <p role="status"><LoadingIndicator announce={false}>{t('common.loading', 'Loading…')}</LoadingIndicator></p>
             : state.collection ? <UnlockedNotes controller={controller} state={state} />
                 : <LockedCollection controller={controller} state={state} />}
     </main>;

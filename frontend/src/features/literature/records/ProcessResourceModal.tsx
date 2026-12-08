@@ -49,6 +49,8 @@ export function ProcessResourceModal(
             onPublishSaved={() => {
                 void processState.publishSaved();
             }}
+            canPublishWithWarnings={processState.canPublishWithWarnings}
+            onPublishWithWarnings={processState.publishWithWarnings}
             error={processState.error}
             force={processState.force}
             fresh={processState.fresh}

@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { format } from 'date-fns';
 import { ca } from 'date-fns/locale';
 import { ChevronDown } from 'lucide-react';
@@ -77,7 +78,7 @@ export function MailThread({ controller }: { readonly controller: MailViewerCont
                     {t('mail.reader_message_error', 'The message could not be loaded. Try again.')}
                   </MailReaderError>
                 ) : (
-                  <div aria-label={t('mail.loading')} data-mail-body-loading="true" role="status" className="flex items-center justify-center py-8"><div className="w-5 h-5 border-2 border-[var(--gnosi-blue)] border-t-transparent rounded-full animate-spin" /></div>
+                  <div aria-label={t('mail.loading')} data-mail-body-loading="true" role="status" className="flex items-center justify-center py-8"><LoadingIndicator announce={false}>{t('mail.loading')}</LoadingIndicator></div>
                 )}
               </div>
             )}

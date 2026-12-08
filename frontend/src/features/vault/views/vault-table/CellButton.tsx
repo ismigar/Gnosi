@@ -1,4 +1,5 @@
-import { Languages, Loader2, Sparkles, Zap } from 'lucide-react';
+import { BusySpinner } from '../../../../shared/ui/loading/ActivityIndicator';
+import { Languages, Sparkles, Zap } from 'lucide-react';
 import type React from 'react';
 import { toast } from '../../../../shared/notifications/toast';
 import { apiErrorDetail } from '../../../../shared/api/errors';
@@ -27,7 +28,7 @@ export function CellButton({ model, noteId, field }: { model: TableController, v
     : field);
   const btnKey = `${noteId}_${field}`;
   const isExecuting = executingButtonKey === btnKey;
-  const Icon = isExecuting ? Loader2 : (action === 'translate_row' ? Languages : (action === 'ai_prompt' ? Sparkles : Zap));
+  const Icon = isExecuting ? BusySpinner : (action === 'translate_row' ? Languages : (action === 'ai_prompt' ? Sparkles : Zap));
 
   if (isRetiredTableAction(action)) return null;
   if (action === 'publish_social' && (!model.isPluginEnabled('social-publishing')
@@ -104,7 +105,7 @@ export function CellButton({ model, noteId, field }: { model: TableController, v
       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--gnosi-primary)]/10 text-[var(--gnosi-primary)] border border-[var(--gnosi-primary)]/30 hover:bg-[var(--gnosi-primary)]/20 transition-colors disabled:opacity-50"
       title={gate.reason || label}
     >
-      <Icon size={12} className={isExecuting ? "animate-spin" : ""} />
+      <Icon size={12} />
       {isExecuting ? t('schema.button_executing', "Executant...") : label}
     </button>
   );

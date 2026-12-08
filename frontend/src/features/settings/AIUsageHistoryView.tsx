@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { ModalPortal } from '../../shared/ui/ModalPortal';
 import type { RefObject } from 'react';
 import {
@@ -8,7 +9,7 @@ import {
     Cpu,
     Filter,
     Layers,
-    Loader2,
+
     X,
     type LucideIcon,
 } from 'lucide-react';
@@ -156,8 +157,7 @@ export function AIUsageHistoryView({
 
                     {isLoading ? (
                         <div className="usage-history-status">
-                            <Loader2 className="animate-spin" size={28} />
-                            <span>{t('common.loading', 'Carregant històric...')}</span>
+                            <span><LoadingIndicator>{t('common.loading', 'Carregant històric...')}</LoadingIndicator></span>
                         </div>
                     ) : (
                         <>

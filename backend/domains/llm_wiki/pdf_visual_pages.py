@@ -131,6 +131,51 @@ def _has_vector_graphics(page: Any) -> bool:
     return len(_VECTOR_DRAW_OPS.findall(raw)) >= 18
 
 
+def _has_positioned_labels(page: Any) -> bool:
+    """Find a compact group of floating labels that OCR may flatten into prose.
+
+    A normal column of short lines is not enough: require a repeated alignment,
+    a separately positioned label and a vertical break within the same region.
+    Evaluate each side of a scanned spread independently of neighboring prose.
+    """
+    try:
+        box = page.cropbox
+        left, right, bottom, top = map(float, (box.left, box.right, box.bottom, box.top))
+    except (AttributeError, TypeError, ValueError):
+        return False
+    width, height = right - left, top - bottom
+    if width <= 0 or height <= 0:
+        return False
+    fragments = _body_fragments(page, bottom + height * 0.1, top - height * 0.1)
+    midpoint = (left + right) / 2
+    lanes = ([f for f in fragments if f[0] < midpoint], [f for f in fragments if f[0] >= midpoint]) if width > height * 1.25 else (fragments,)
+    for lane in lanes:
+        group: list[tuple[float, float, float, str]] = []
+        for row in _group_rows(lane):
+            if len(row) != 1:
+                group.clear()
+                continue
+            x, y, size, label = row[0]
+            if len(label) < 4:
+                continue
+            if not (len(label) <= 42 and 1 <= len(label.split()) <= 6):
+                group.clear()
+                continue
+            if group and (group[-1][1] - y > height * 0.14 or group[0][1] - y > height * 0.23):
+                group.clear()
+            group.append((x, y, size, label))
+            if len(group) < 4:
+                continue
+            for ax, _, font, _ in group:
+                aligned = [g for g in group if abs(g[0] - ax) <= max(8, font)]
+                inset = max(42, font * 3, width * 0.06)
+                off_axis = any(abs(g[0] - ax) >= inset for g in group)
+                has_gap = any(a[1] - b[1] > max(a[2], b[2]) * 2.25 for a, b in zip(group, group[1:]))
+                if len(aligned) >= 3 and off_axis and has_gap:
+                    return True
+    return False
+
+
 def _sample_page_images(
     reader: Any, target_pages: list[int], total_pages: int,
 ) -> tuple[dict[int, list[tuple[str, int, int]]], Counter[str], set[tuple[int, int]]]:
@@ -171,6 +216,8 @@ def _page_visual_reasons(
         reasons.append("table_or_columns")
     if _has_vector_graphics(page):
         reasons.append("diagram_or_chart")
+    elif _has_positioned_labels(page):
+        reasons.append("positioned_labels")
     return tuple(reasons)
 
 

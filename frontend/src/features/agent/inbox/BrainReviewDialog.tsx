@@ -1,7 +1,8 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { ModalPortal } from '../../../shared/ui/ModalPortal';
 import { useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { ClipboardCheck, Loader2, X } from 'lucide-react';
+import { ClipboardCheck, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { PluginLlmWikiMaintenanceResponse } from '../../../shared/api/plugins';
@@ -22,6 +23,8 @@ export function BrainReviewDialog({ busy, semantic, error, lint, onClose, onRetr
     const { t } = useTranslation();
     const titleId = useId();
     const modalRef = useRef<HTMLDivElement>(null);
+    const indexRetryOnly = lint?.index_retry_only === true;
+    const pending = typeof lint?.index_pending === 'number' ? lint.index_pending : 0;
     useModalKeyboard({ isOpen: true, onClose, containerRef: modalRef, trapFocus: true });
 
     return createPortal(<ModalPortal><div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[110] p-4 font-sans backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby={titleId}>
@@ -34,14 +37,18 @@ export function BrainReviewDialog({ busy, semantic, error, lint, onClose, onRetr
             </div>
             <div className="p-5 text-sm text-[var(--text-secondary)] space-y-3">
                 {busy && <div role="status" className="flex items-center gap-2">
-                    <Loader2 size={16} className="animate-spin" />
+                    <BusySpinner size={16} />
                     {t(semantic ? 'settings.plugins.llm_wiki_semantic_running' : 'settings.plugins.llm_wiki_lint_running')}
                 </div>}
                 {error && <div role="alert" className="space-y-3">
                     <p className="text-[var(--status-error)]">{error}</p>
                     <button type="button" className="btn-gnosi btn-gnosi-secondary" onClick={onRetry}>{t('common.retry')}</button>
                 </div>}
-                {lint && <div role="status" className="space-y-3">
+                {indexRetryOnly && <div role="status" className="space-y-3">
+                    <p>{t(pending > 0 ? 'llm_wiki.tools.indexes_pending' : 'llm_wiki.tools.indexes_refreshed')}</p>
+                    {pending > 0 && <button type="button" className="btn-gnosi btn-gnosi-secondary" onClick={onRetry}>{t('common.retry')}</button>}
+                </div>}
+                {lint && !indexRetryOnly && <div role="status" className="space-y-3">
                     <p className="font-semibold text-[var(--text-primary)]">{t('settings.plugins.llm_wiki_lint_summary', { count: lint.note_count })}</p>
                     {[
                         ['orphans', 'settings.plugins.llm_wiki_lint_orphans'],

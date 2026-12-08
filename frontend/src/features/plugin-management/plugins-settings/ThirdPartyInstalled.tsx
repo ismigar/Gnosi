@@ -1,5 +1,6 @@
+import { BusySpinner, LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { sortPluginsByName } from './pluginSettingsModel';
-import { Download, Puzzle, RefreshCw, Send, ShieldCheck, Trash2 } from 'lucide-react';
+import { Download, Puzzle, Send, ShieldCheck, Trash2 } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import type { InstalledFilter } from './pluginSettingsModel';
@@ -31,7 +32,7 @@ export function ThirdPartyInstalled({ controller, filter }: ThirdPartyInstalledP
             </p>
             {controller.error && <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8, color: '#dc2626', fontSize: 12, marginBottom: 10, padding: '8px 10px' }}>{controller.error}</div>}
             {controller.notice && <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 8, color: '#15803d', fontSize: 12, marginBottom: 10, padding: '8px 10px' }}>{controller.notice}</div>}
-            {controller.loading && <div style={{ color: 'var(--text-tertiary, #94a3b8)', fontSize: 13 }}>{tp('loading')}</div>}
+            {controller.loading && <div style={{ color: 'var(--text-tertiary, #94a3b8)', fontSize: 13 }}><LoadingIndicator>{tp('loading')}</LoadingIndicator></div>}
             {!controller.loading && visible.length === 0 && (
                 <div style={{ border: '1px dashed var(--border-primary, #e2e8f0)', borderRadius: 10, color: 'var(--text-tertiary, #94a3b8)', fontSize: 13, padding: '12px 14px' }}>{tp('installed_filter_empty')}</div>
             )}
@@ -69,10 +70,10 @@ export function ThirdPartyInstalled({ controller, filter }: ThirdPartyInstalledP
                                     title={enabled ? tp('disable') : tp('enable')}
                                 ><span style={{ background: '#fff', borderRadius: '50%', boxShadow: '0 1px 2px rgba(0,0,0,0.2)', height: 20, left: enabled ? 20 : 2, position: 'absolute', top: 2, width: 20 }} /></button>
                                 <button type="button" onClick={() => { void controller.exportPackage(manifest.id, manifest.version); }} disabled={controller.busy === `export:${manifest.id}`} aria-label={tp('export_package')} title={tp('export_package')} style={{ alignItems: 'center', background: 'transparent', border: '1px solid var(--border-primary, #e2e8f0)', borderRadius: 8, color: 'var(--text-secondary)', display: 'flex', flexShrink: 0, height: 30, justifyContent: 'center', width: 30 }}>
-                                    {controller.busy === `export:${manifest.id}` ? <RefreshCw size={14} className="animate-spin" /> : <Download size={14} />}
+                                    {controller.busy === `export:${manifest.id}` ? <BusySpinner size={14} /> : <Download size={14} />}
                                 </button>
                                 <button type="button" onClick={() => { void controller.submitPackage(manifest.id); }} disabled={controller.busy === `submit:${manifest.id}`} aria-label={tp('submit_repository')} title={tp('submit_repository')} style={{ alignItems: 'center', background: 'transparent', border: '1px solid var(--border-primary, #e2e8f0)', borderRadius: 8, color: 'var(--gnosi-primary)', display: 'flex', flexShrink: 0, height: 30, justifyContent: 'center', width: 30 }}>
-                                    {controller.busy === `submit:${manifest.id}` ? <RefreshCw size={14} className="animate-spin" /> : <Send size={14} />}
+                                    {controller.busy === `submit:${manifest.id}` ? <BusySpinner size={14} /> : <Send size={14} />}
                                 </button>
                                 <button type="button" onClick={() => { void controller.uninstall(manifest.id); }} disabled={controller.busy === `del:${manifest.id}`} aria-label={tp('uninstall')} title={tp('uninstall')} style={{ alignItems: 'center', background: 'transparent', border: '1px solid var(--border-primary, #e2e8f0)', borderRadius: 8, color: '#dc2626', display: 'flex', flexShrink: 0, height: 30, justifyContent: 'center', width: 30 }}><Trash2 size={15} /></button>
                             </div>

@@ -120,7 +120,7 @@ describe('Source settings interactions', () => {
         let resolveOld: (value: typeof reader[]) => void = () => undefined;
         mocks.internal.mockReturnValueOnce(new Promise<typeof reader[]>(resolve => { resolveOld = resolve; }));
         const { container } = mountTestComponent(<Harness />);
-        await click(button('Gnosi source', container)); expect(container.textContent).toContain('Loading...');
+        await click(button('Gnosi source', container)); expect(container.textContent).toContain('Loading…');
         mocks.internal.mockResolvedValue([planning]);
         await act(async () => { writeStorage(storageKey, 'new-context'); emitAppEvent('gnosi:config-changed'); await Promise.resolve(); });
         await click(button('Gnosi source', container));

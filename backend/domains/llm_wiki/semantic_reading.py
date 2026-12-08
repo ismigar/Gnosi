@@ -370,6 +370,7 @@ class SemanticReader:
         if remaining:
             # Repair threads share the original PDF layout for this resource.
             _ = self.reader.pdf_edges
+            _ = self.reader.next_pdf_body_passages
         outcomes = repair_passages(remaining, repair, workers=REPAIR_WORKERS)
 
         for key, review in reviews.items():

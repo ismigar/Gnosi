@@ -29,6 +29,21 @@ tests:
 
 # Quaderns fonamentats en fonts
 
+## Resultats de cerca i conversa
+
+En enviar un resultat desat, el diàleg del quadern s’obre quan els recursos
+estan identificats. Els PDF disponibles es preparen en paral·lel amb el diàleg
+obert; la creació espera que acabi aquest pas. La importació comprova els
+duplicats sense blocar altres peticions mentre s’accedeix als fitxers del núvol.
+
+Les preguntes senzilles de resum o tesi principal sobre entre un i quatre PDF
+seleccionats poden fer una sola crida de síntesi sobre fragments indexats. Es
+mantenen les comprovacions de les cites. Amb altres preguntes o proves
+insuficients, s’utilitza el flux habitual. El resum ràpid del quadern sencer indica
+que l’abast és parcial si alguna font no està disponible. Les recomanacions distingeixen els
+límits del proveïdor dels resultats buits. Buidar una conversa també n’esborra
+la còpia local, sense canviar les fonts ni altres converses.
+
 ## Responsabilitat
 
 `backend/domains/notebooks/` gestiona ara el repositori, el catàleg, les fonts,

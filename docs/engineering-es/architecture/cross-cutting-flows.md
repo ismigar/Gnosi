@@ -125,6 +125,15 @@ Los módulos del backend utilizan el sistema estándar de logging. Los LaunchAge
 
 Los logs están dirigidos a desarrolladores y se escriben en inglés. No deben contener credenciales, respuestas de proveedores sin ocultar los datos sensibles ni contenido sensible completo del usuario.
 
+## Indicadores de carga
+
+Usad `PageLoadingState` para centrar una espera de duración desconocida en toda
+una pantalla o durante el arranque. En un panel o una acción, colocad
+`LoadingIndicator` junto al control o contenido afectado. Ambos usan un
+anillo giratorio y un mensaje breve; respetad el movimiento reducido. Usad
+`ProgressBar` solo con un porcentaje calculado a partir de unidades o bytes
+reales. No inventéis porcentajes ni añadáis otra animación para la misma espera.
+
 ## Internacionalización
 
 Las cadenas del frontend visibles para el usuario pasan por `react-i18next` y existen en los cuatro catálogos de idioma: catalán, inglés, español y francés. Los comentarios de código, docstrings, logs para desarrolladores, documentación técnica pública e identificadores se escriben en inglés, salvo los identificadores o valores de compatibilidad que ya estén persistidos.
@@ -149,3 +158,7 @@ Los diálogos bloqueantes utilizan `ModalPortal` en el cuerpo del documento, fue
 ## Política de efectos externos
 
 Las herramientas de agente y las acciones de aplicación clasifican efectos como leer, escribir, comunicación externa o cambio destructivo. Las comprobaciones de roles, servicios con alcance, registros de confirmación y operaciones recuperables se aplican de acuerdo con el efecto. La confirmación del cliente por sí sola no autoriza la acción backend.
+
+## Estado de las operaciones en curso
+
+Si no se sabe cuánto falta, muestra `LoadingIndicator` en `frontend/src/shared/ui/loading/ActivityIndicator.tsx`: un indicador circular giratorio con un texto localizado. En controles compactos, `BusySpinner` puede acompañar el texto existente. Reserva `ProgressBar` para porcentajes reales, no para valores desconocidos. Respeta las preferencias de movimiento reducido.

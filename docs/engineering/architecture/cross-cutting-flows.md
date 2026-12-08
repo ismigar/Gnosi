@@ -136,6 +136,15 @@ not just raw environment values.
 Logs are developer-facing and written in English. They must not contain
 credentials, unredacted provider responses, or full sensitive user content.
 
+## Loading feedback
+
+Use the shared `PageLoadingState` to center an unknown wait in a whole page or
+during startup. For a smaller panel or action, place `LoadingIndicator` next
+to the affected control or content. Both use a rotating ring with a short
+status label; respect the reduced-motion preference. Use `ProgressBar` only
+when actual units or bytes supply a percentage. Do not invent percentages or
+use a second animation to show the same wait.
+
 ## Internationalization
 
 User-visible frontend strings pass through `react-i18next` and exist in all
@@ -172,3 +181,7 @@ Agent tools and application actions classify effects such as read, write,
 external communication, or destructive change. Role checks, scoped services,
 confirmation records, and recoverable operations are applied according to the
 effect. Client confirmation alone does not authorize the backend action.
+
+## Feedback for ongoing work
+
+Use the shared `LoadingIndicator` in `frontend/src/shared/ui/loading/ActivityIndicator.tsx` when work has no reliable denominator. It pairs a rotating ring with a localized status message; compact controls may render the decorative `BusySpinner` alongside their existing action label. Use `ProgressBar` only if a real percentage is available. Do not represent an unknown value as zero or as a partially filled bar. Keep static indicators such as scores, task completion in tables, and recording lights separate from loading feedback. The ring and bar respect reduced-motion preferences.

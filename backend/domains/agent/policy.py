@@ -64,6 +64,7 @@ class GovernedToolNode(TimedToolNode):
 class _AgentFields(TypedDict):
     user_request: str
     supplied_operation: NotRequired[str]
+    notebook_overview: NotRequired[bool]
     title_edit: dict[str, Any]
     next: str
     turn_authorized_tool_names: Sequence[str]

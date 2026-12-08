@@ -318,8 +318,7 @@ def ingest(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     )
     monkeypatch.setattr(llm_wiki_storage, "load_manifest", lambda *_args: {})
     monkeypatch.setattr(llm_wiki_storage, "save_manifest", lambda *_args: None)
-    monkeypatch.setattr(llm_wiki.llm_wiki_indices, "rebuild_indexes", lambda *_args: {})
-    monkeypatch.setattr(llm_wiki.llm_wiki_indices, "append_log", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr("backend.services.llm_wiki_index_jobs.index_publication", lambda *_args: {})
     monkeypatch.setattr(llm_wiki, "_on_ingest_success", lambda *_args: None)
 
     def run(*, job_id: str, resume_job_id: str = "", language: str = "English"):

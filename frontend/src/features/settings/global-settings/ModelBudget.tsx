@@ -1,5 +1,6 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { GnosiToggle } from '../../../shared/ui/settings/SettingsPrimitives';
-import { Loader2 } from 'lucide-react';
+
 import { formatCost } from './formatting';
 import type { SettingsController } from './useGlobalSettingsController';
 
@@ -78,7 +79,7 @@ export function ModelBudget({ context }: Props) {
           />
           {savingBudget && (
             <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Loader2 size={14} className="animate-spin" />
+              <BusySpinner size={14} />
             </span>
           )}
         </div>

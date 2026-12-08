@@ -1,8 +1,9 @@
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { Vault as VaultIcon, Check, Plus, Loader } from 'lucide-react';
+import { Vault as VaultIcon, Check, Plus } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
     activateVault,
@@ -132,7 +133,7 @@ export default function VaultMenu() {
                                 void create();
                             }} disabled={busy === 'create' || !newName.trim()} className="btn-gnosi-primary"
                                 style={{ padding: '6px 10px', borderRadius: 8, fontSize: '0.8rem' }}>
-                                {busy === 'create' ? <Loader size={12} className="animate-spin" /> : t('common.create', "Create")}
+                                {busy === 'create' ? <LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator> : t('common.create', "Create")}
                             </button>
                         </div>
                     ) : (

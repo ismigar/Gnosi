@@ -12,6 +12,7 @@ from backend.domains.llm_wiki.reading_quality import REVALIDATABLE_REVIEW_VERSIO
 
 
 if TYPE_CHECKING:
+    from backend.domains.llm_wiki.contextual_reading import ContextualReader
     from backend.domains.llm_wiki.semantic_reading import SemanticReader
 
 
@@ -25,8 +26,36 @@ def citation_findings(engine: SemanticReader, entries: list[dict[str, object]], 
     return {i for i, group in enumerate(groups) if group} if getattr(engine.deps, "reviewer", None) else set()
 
 
+def _finalize_review_plans(
+    reviewed: list[tuple[dict[str, object], dict[str, object]]], reader: ContextualReader,
+) -> None:
+    for chunk, plan in reviewed:
+        omitted = [n for n in records(plan.get("notes")) if "_review_omission" in n]
+        plan["notes"] = [n for n in records(plan.get("notes")) if "_review_omission" not in n]
+        plan["review_omissions"] = [{"title": n["title"], "segment_id": n["source_segment_id"],
+                                    "reason": n["_review_omission"]} for n in omitted]
+        retained = {n["source_segment_id"] for n in records(plan["notes"])}
+        coverage = records(plan["coverage"])
+        for row in coverage:
+            reasons = [str(n["_review_omission"]) for n in omitted if n["source_segment_id"] == row["segment_id"]]
+            if reasons and row["segment_id"] not in retained:
+                row["reason"] = "Excluded during review: " + "; ".join(dict.fromkeys(reasons))
+            validate_boundary_coverage(row.get('reason', ''))
+            limitations = row.get("source_limitations")
+            if isinstance(limitations, list):
+                reader.warnings.extend(text for text in limitations if isinstance(text, str) and text not in reader.warnings)
+        plan["coverage"] = coverage
+        from backend.domains.llm_wiki.reading_contracts import validate_notes
+        from backend.domains.llm_wiki.reading_action_contracts import validate_note_dimensions
+        validate_notes(plan, records(chunk.get("segments")), records(plan.get("evidence_segments")))
+        validate_note_dimensions(plan, reader.dimensions)
+        warnings = plan.get("warnings", [])
+        if isinstance(warnings, list):
+            reader.warnings.extend(str(w) for w in warnings if isinstance(w, str))
+
+
 def review_plans(engine: SemanticReader, global_map: str, notes_map: str, *,
-                 checkpoints_only: bool = False) -> list[tuple[dict[str, object], dict[str, object]]]:
+                 checkpoints_only: bool = False, allow_unverified: bool = False) -> list[tuple[dict[str, object], dict[str, object]]]:
     reader = engine.reader
     # Check even previously paid/cached plans before requesting another review.
     for plan in engine.state['plans'].values():
@@ -62,39 +91,26 @@ def review_plans(engine: SemanticReader, global_map: str, notes_map: str, *,
                             "validation_issues": prose_issues(note, [primary, *support], reader.language)})
             destinations.append((ci, ni, note, primary, [primary, *support]))
     pdf_repairs = citation_findings(engine, entries, [target[2] for target in destinations])
+    layout = {}
+    if getattr(engine.deps, "reviewer", None):
+        from backend.services.reading_correction_facsimile import review_layout_locations
+
+        layout = review_layout_locations(reader, [target[3] for target in destinations])
     from backend.domains.llm_wiki.semantic_review_execution import review_batches
     for batch, validated in review_batches(engine, entries, destinations, global_map, notes_map, pdf_repairs,
-                                           checkpoints_only=checkpoints_only):
+                                           checkpoints_only=checkpoints_only, layout_pages=layout, allow_unverified=allow_unverified):
         for (ci, ni, _, _, _), note in zip(batch.targets, validated, strict=True):
             updated = records(reviewed[ci][1]["notes"])
             updated[ni] = note
             reviewed[ci][1]["notes"] = updated
         for ci in {target[0] for target in batch.targets}:
-            warnings = engine.state["reviewed_groups"][batch.key]["warnings"]
+            warnings = engine.state["reviewed_groups"].get(batch.key, {}).get("warnings", [])
             reviewed[ci][1]["warnings"] = list(dict.fromkeys([*reviewed[ci][1]["warnings"], *warnings]))
             evidence = [*records(reviewed[ci][1].get("evidence_segments")), *batch.evidence]
             reviewed[ci][1]["evidence_segments"] = list({encoded(s): s for s in evidence}.values())
-    for chunk, plan in reviewed:
-        omitted = [n for n in records(plan.get("notes")) if "_review_omission" in n]
-        plan["notes"] = [n for n in records(plan.get("notes")) if "_review_omission" not in n]
-        plan["review_omissions"] = [{"title": n["title"], "segment_id": n["source_segment_id"],
-                                    "reason": n["_review_omission"]} for n in omitted]
-        retained = {n["source_segment_id"] for n in records(plan["notes"])}
-        coverage = records(plan["coverage"])
-        for row in coverage:
-            reasons = [str(n["_review_omission"]) for n in omitted if n["source_segment_id"] == row["segment_id"]]
-            if reasons and row["segment_id"] not in retained:
-                row["reason"] = "Excluded during review: " + "; ".join(dict.fromkeys(reasons))
-            validate_boundary_coverage(row.get('reason', ''))
-            limitations = row.get("source_limitations")
-            if isinstance(limitations, list):
-                reader.warnings.extend(text for text in limitations if isinstance(text, str) and text not in reader.warnings)
-        plan["coverage"] = coverage
-        from backend.domains.llm_wiki.reading_contracts import validate_notes
-        from backend.domains.llm_wiki.reading_action_contracts import validate_note_dimensions
-        validate_notes(plan, records(chunk.get("segments")), records(plan.get("evidence_segments")))
-        validate_note_dimensions(plan, reader.dimensions)
-        warnings = plan.get("warnings", [])
-        if isinstance(warnings, list):
-            reader.warnings.extend(str(w) for w in warnings if isinstance(w, str))
+    if allow_unverified:
+        from backend.domains.llm_wiki.offline_review import keep_bound_pending_notes
+
+        keep_bound_pending_notes(reviewed, reader)
+    _finalize_review_plans(reviewed, reader)
     return reviewed

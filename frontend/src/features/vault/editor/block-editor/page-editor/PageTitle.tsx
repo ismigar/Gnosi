@@ -1,8 +1,9 @@
+import { BusySpinner } from '../../../../../shared/ui/loading/ActivityIndicator';
 import { SavedFeedback } from '../../../../../shared/editor/SavedFeedback';
 import { emitAppEvent } from '../../../../../shared/platform/app-events';
 import { CheckSquare } from 'lucide-react';
 import { CollaborationPresence } from '../../CollaborationPresence';
-import { Loader2 } from 'lucide-react';
+
 import { PageActionsBar } from '../../PageActionsBar';
 import { PanelBottomOpen } from 'lucide-react';
 import { Sparkles } from 'lucide-react';
@@ -58,7 +59,7 @@ export function PageTitle({ context }: { context: PageEditorController }) {
                                     compact "…" overflow. Only the active pane renders them. */}
       {saveStatus === 'saving' && (
         <div className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-[var(--gnosi-primary)]/5 text-[var(--gnosi-primary)]/60 text-[10px] font-bold uppercase tracking-wider">
-          <Loader2 size={12} className="animate-spin" />
+          <BusySpinner size={12} />
           {t('editor.saving')}
         </div>
       )}

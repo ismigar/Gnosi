@@ -1,5 +1,6 @@
+import { BusySpinner } from '../../shared/ui/loading/ActivityIndicator';
 import { RefreshButton } from '../../shared/ui/actions/RefreshButton';
-import { CheckCircle2, Loader2, RefreshCw, X } from 'lucide-react';
+import { CheckCircle2, RefreshCw, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { AiModelComparison } from '../../shared/api/ai';
@@ -51,7 +52,7 @@ export function ModelComparisonStatus({
     if (loading) {
         return (
             <div className="model-comparison-status" role="status">
-                <Loader2 className="animate-spin" size={28} />
+                <BusySpinner size={28} />
                 <strong>{t('model_comparison.loading')}</strong>
                 <span>{t('model_comparison.loading_description')}</span>
             </div>
@@ -95,7 +96,7 @@ export function ModelComparisonStatus({
                         type="button"
                     >
                         {savingApiKey ? (
-                            <Loader2 className="animate-spin" size={17} />
+                            <BusySpinner size={17} />
                         ) : null}
                         {t('model_comparison.save_and_load')}
                     </button>

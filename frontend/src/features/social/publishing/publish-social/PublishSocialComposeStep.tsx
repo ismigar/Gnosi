@@ -1,5 +1,6 @@
+import { BusySpinner } from '../../../../shared/ui/loading/ActivityIndicator';
 import type { Dispatch } from 'react';
-import { AlertTriangle, Loader2, RefreshCw } from 'lucide-react';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type {
@@ -58,7 +59,7 @@ export function PublishSocialComposeStep({
                             type="button"
                         >
                             {state.regeneratingNetwork === network
-                                ? <Loader2 className="animate-spin" size={14} />
+                                ? <BusySpinner size={14} />
                                 : <RefreshCw size={14} />}
                         </button>
                     </div>

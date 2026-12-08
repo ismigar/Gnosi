@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { Upload } from 'lucide-react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -34,10 +35,10 @@ export function ThirdPartyCatalog({ controller }: ThirdPartyCatalogProps) {
             </div>
             {controller.error && <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8, color: '#dc2626', fontSize: 12, marginBottom: 10, padding: '8px 10px' }}>{controller.error}</div>}
             {controller.catalogLoading
-                ? <div role="status">{tp('loading')}</div>
+                ? <div role="status"><LoadingIndicator announce={false}>{tp('loading')}</LoadingIndicator></div>
                 : <PluginCatalogGallery controller={controller} />}
             {controller.trustLoading
-                ? <div role="status">{tp('loading')}</div>
+                ? <div role="status"><LoadingIndicator announce={false}>{tp('loading')}</LoadingIndicator></div>
                 : <PluginRegistryTrust controller={controller} />}
         </>
     );

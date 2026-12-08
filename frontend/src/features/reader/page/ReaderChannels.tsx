@@ -1,9 +1,9 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import {
     ChevronDown,
     ChevronRight,
     Headphones,
     Inbox,
-    Loader,
     Play,
     RotateCw,
     X,
@@ -119,7 +119,7 @@ export function ReaderChannels({
         </nav>
         {podcastEnabled ? <div className="border-t border-[var(--border-primary)] bg-[var(--bg-primary)] px-4 py-3">
             {generatingPodcast ? <div className="flex items-center gap-3">
-                <Loader size={16} className="animate-spin text-[var(--gnosi-blue)] flex-shrink-0" />
+                <BusySpinner size={16} className="text-[var(--gnosi-blue)] flex-shrink-0" />
                 <div className="flex-1 min-w-0">
                     <div className="text-[11px] text-slate-500 dark:text-slate-400 mb-1">{t('reader_podcast_generating')}</div>
                     <div className="text-xs text-slate-700 dark:text-slate-200 truncate">{podcastProgress || t('reader_podcast_synthesizing')}</div>

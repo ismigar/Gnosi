@@ -1,3 +1,4 @@
+import { BusySpinner } from '../../../../shared/ui/loading/ActivityIndicator';
 import { useEffect, type RefObject } from 'react';
 import { getAssetUrlsByMetaUrl } from '@bigbluebutton/assets/urls.js';
 import type { HandwritingStatusResponse } from '../../../../shared/api/drawings';
@@ -7,7 +8,7 @@ import {
     Download,
     Upload,
     FilePlus2,
-    Loader2,
+
     PenLine,
     ScanText,
     Search,
@@ -163,7 +164,7 @@ export function TldrawEditorView({
                             title={t('tldraw.recognize_title')}
                         >
                             {recognizing
-                                ? <Loader2 size={14} className="animate-spin" />
+                                ? <BusySpinner size={14} />
                                 : <ScanText size={14} />}
                             {recognizing ? t('tldraw.recognizing') : t('tldraw.to_text')}
                         </button>
@@ -222,7 +223,7 @@ export function TldrawEditorView({
             >
                 {loadState === 'loading' ? (
                     <div className="absolute inset-0 flex items-center justify-center bg-white">
-                        <Loader2 size={32} className="animate-spin text-indigo-500" />
+                        <BusySpinner size={32} className="text-indigo-500" />
                     </div>
                 ) : loadState === 'ready' ? (
                     <CanvasPageProvider value={{ onOpenPage }}>

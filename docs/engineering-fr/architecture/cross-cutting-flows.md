@@ -124,6 +124,15 @@ Les modules backend utilisent la journalisation standard. Les LaunchAgents captu
 
 Les journaux sont destinés aux développeurs et rédigés en anglais. Ils ne doivent contenir ni identifiants secrets, ni réponses de fournisseurs non expurgées, ni contenu utilisateur sensible complet.
 
+## Indicateurs de chargement
+
+Utilisez `PageLoadingState` pour centrer une attente de durée inconnue sur une
+page entière ou au démarrage. Pour un panneau ou une action, placez
+`LoadingIndicator` près du contrôle ou du contenu concerné. Les deux affichent
+un anneau et un message bref, en respectant la préférence de mouvement réduit.
+Réservez `ProgressBar` aux pourcentages calculés sur des unités ou des octets
+réels. N’inventez pas de pourcentage et ne doublez pas l’animation.
+
 ## Internationalisation
 
 Les chaînes du frontend visibles par l'utilisateur passent par `react-i18next` et existent dans les quatre catalogues linguistiques : catalan, anglais, espagnol et français. Les commentaires de code, docstrings, journaux de développement, documentation technique publique et identifiants sont en anglais, sauf lorsqu'un identifiant ou une valeur de compatibilité est déjà persisté.
@@ -148,3 +157,7 @@ Les dialogues bloquants utilisent `ModalPortal` dans le corps du document, hors 
 ## Politique des effets externes
 
 Les outils de l'agent et les actions de l'application classent les effets : lecture, écriture, communication externe ou modification destructive. Les contrôles de rôle, services à périmètre limité, enregistrements de confirmation et opérations récupérables s'appliquent selon l'effet. La confirmation du client ne suffit pas à autoriser l'action dans le backend.
+
+## Indication du travail en cours
+
+Si la progression ne peut pas être mesurée, utiliser `LoadingIndicator` dans `frontend/src/shared/ui/loading/ActivityIndicator.tsx` : un anneau tournant avec un libellé traduit. Dans les contrôles compacts, `BusySpinner` peut accompagner le libellé existant. Réserver `ProgressBar` aux pourcentages mesurés. Respecter les préférences de réduction des animations.

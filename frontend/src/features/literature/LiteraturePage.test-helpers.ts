@@ -1,4 +1,5 @@
-import { act } from 'react';
+import { act, type ReactNode } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
 import type {
     LiteratureImportResult,
     LiteratureReview,
@@ -34,7 +35,7 @@ export const work: LiteratureWork = {
     identifiers: { doi: '10.1000/evidence', isbn13: [] },
     in_resources: false,
     language: 'en',
-    locations: [{ is_oa: true, license: 'CC BY', url: 'https://example.org/article' }],
+    locations: [{ is_oa: true, license: 'CC BY', url: 'https://example.org/article', pdf_url: 'https://example.org/article.pdf' }],
     metrics: { citations: { crossref: 4, openaire: 3 } },
     open_access: { is_oa: true },
     possible_duplicates: [],
@@ -180,6 +181,55 @@ export async function typeInto(
     await act(async () => {
         setValue(value);
         input.dispatchEvent(new Event('input', { bubbles: true }));
+        await Promise.resolve();
+    });
+}
+
+
+export function createTestMount() {
+    let container: HTMLDivElement | null = null;
+    let root: Root | null = null;
+    return {
+        requiredContainer: (): HTMLDivElement => {
+            if (!container) throw new Error('Literature page container is missing.');
+            return container;
+        },
+        async render(node: ReactNode): Promise<void> {
+            const mountedContainer = document.createElement('div');
+            document.body.appendChild(mountedContainer);
+            const mountedRoot = createRoot(mountedContainer);
+            container = mountedContainer;
+            root = mountedRoot;
+            await act(async () => {
+                mountedRoot.render(node);
+                await Promise.resolve();
+            });
+            await act(async () => { await Promise.resolve(); });
+        },
+        async unmount(): Promise<void> {
+            if (root) {
+                await act(async () => {
+                    root?.unmount();
+                    await Promise.resolve();
+                });
+            }
+            container?.remove();
+            root = null;
+            container = null;
+        },
+    };
+}
+
+export async function click(element: HTMLElement): Promise<void> {
+    await act(async () => {
+        element.click();
+        await Promise.resolve();
+    });
+}
+
+export async function submit(form: HTMLFormElement): Promise<void> {
+    await act(async () => {
+        form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
         await Promise.resolve();
     });
 }

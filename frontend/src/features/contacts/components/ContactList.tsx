@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { useTranslation } from 'react-i18next';
 import { CheckCircle2, Filter, Search } from 'lucide-react';
 
@@ -128,10 +129,7 @@ export default function ContactList({
         {loading
           ? (
               <div style={{ color: 'var(--text-tertiary)', padding: '32px 16px', textAlign: 'center' }}>
-                <div className="animate-spin" style={{ display: 'inline-block', marginBottom: '8px' }}>
-                  <Filter size={20} opacity={0.3} />
-                </div>
-                <p style={{ fontSize: '12px' }}>{t('common.status.loading')}</p>
+                <LoadingIndicator className="text-xs">{t('common.status.loading')}</LoadingIndicator>
               </div>
             )
           : contacts.length === 0

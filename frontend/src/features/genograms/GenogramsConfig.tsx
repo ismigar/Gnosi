@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2 } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -39,7 +40,7 @@ function VaultSetup({ vaultId, vaultName, workspaceId }: { vaultId: string; vaul
     },
   });
 
-  if (status.isPending) return <p role="status">{t('genograms.checking_tables')}</p>;
+  if (status.isPending) return <p role="status"><LoadingIndicator>{t('genograms.checking_tables')}</LoadingIndicator></p>;
   if (status.isError) return <>
     <p role="alert">{t('genograms.status_error')}</p>
     <button type="button" className="btn-gnosi btn-gnosi-secondary" onClick={() => { void status.refetch(); }}>{t('common.retry')}</button>
@@ -50,7 +51,7 @@ function VaultSetup({ vaultId, vaultName, workspaceId }: { vaultId: string; vaul
   </p>;
   return <>
     <button type="button" className="btn-gnosi btn-gnosi-primary" disabled={prepare.isPending || !isEnabled('genograms')} onClick={() => { prepare.mutate(); }}>
-      {t(prepare.isPending ? 'common.loading' : 'genograms.prepare')}
+      {prepare.isPending ? <LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator> : t('genograms.prepare')}
     </button>
     {prepare.isError && <p role="alert">{errorMessage(prepare.error, t)}</p>}
   </>;
@@ -67,7 +68,7 @@ export default function GenogramsConfig() {
 
   return <div className="genograms-config">
     <p>{t('genograms.setup_description')}</p>
-    {catalog.isPending ? <p role="status">{t('common.loading')}</p> : catalog.isError ? <>
+    {catalog.isPending ? <p role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></p> : catalog.isError ? <>
       <p role="alert">{t('genograms.vaults_error')}</p>
       <button type="button" className="btn-gnosi btn-gnosi-secondary" onClick={() => { void catalog.refetch(); }}>{t('common.retry')}</button>
     </> : !selected ? <p role="status">{t('genograms.no_vaults')}</p> : <>

@@ -1,3 +1,4 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import type { SettingsTranslate } from './types';
 
 interface AccountRowProps { itemId?: string; name?: string; description?: string; status: string; type: string; provider?: string; onSync?: () => void | Promise<void>; onEdit?: () => void; onDelete?: () => void; onToggleEnabled?: (enabled: boolean) => void | Promise<void>; enabled?: boolean; isSyncing?: boolean; isEditing?: boolean; color?: string }
@@ -51,7 +52,7 @@ export const AccountRow = ({ itemId, name, description, status, type, provider, 
               title={ta('sync_tip')}
               style={{ padding: '8px', borderRadius: '10px', color: 'var(--gnosi-primary)' }}
             >
-              <RefreshCw size={16} className={isSyncing ? 'animate-spin' : ''} />
+              {isSyncing ? <BusySpinner /> : <RefreshCw size={16} aria-hidden="true" />}
             </button>
           )}
         </div>

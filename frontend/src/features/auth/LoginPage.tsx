@@ -1,6 +1,7 @@
+import { BusySpinner } from '../../shared/ui/loading/ActivityIndicator';
 import { useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Loader2, LogIn, UserPlus } from 'lucide-react';
+import { LogIn, UserPlus } from 'lucide-react';
 
 import { useAuth } from '../../shared/auth/auth-context';
 import { toast } from '../../shared/notifications/toast';
@@ -197,7 +198,7 @@ export function LoginPage() {
                     }}
                 >
                     {submitting
-                        ? <Loader2 size={16} className="animate-spin" />
+                        ? <BusySpinner size={16} />
                         : isRegister ? <UserPlus size={16} /> : <LogIn size={16} />}
                     {submitting
                         ? t('auth.processing', 'Processing…')

@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../ui/loading/ActivityIndicator';
 import { lazy, Suspense, useId, useRef, useState } from 'react';
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -120,7 +121,7 @@ function ScopedBookmarks({ onPageSelect, pages, activePageId, expanded: controll
         <Search size={13} className="shrink-0" /><input aria-label={t('bookmarks.filter', 'Find a bookmark')} placeholder={t('bookmarks.filter', 'Find a bookmark')} className="min-w-0 flex-1 bg-transparent py-1.5 outline-none" value={query} onChange={event => { setQuery(event.target.value); }} />
         {query ? <button type="button" aria-label={t('common.clear', 'Clear')} onClick={() => { setQuery(''); }}><X size={12} /></button> : null}
       </label> : null}
-      {!isReady && !error ? <p role="status" className="mt-2 text-[var(--text-secondary)]">{t('bookmarks.loading', 'Loading bookmarks…')}</p> : isReady && entries.length === 0 ? <p className="mt-2 text-[var(--text-secondary)]">{t('bookmarks.empty', 'Save a note with its star, or add a bookmark here.')}</p> : null}
+      {!isReady && !error ? <p role="status" className="mt-2 text-[var(--text-secondary)]"><LoadingIndicator announce={false}>{t('bookmarks.loading', 'Loading bookmarks…')}</LoadingIndicator></p> : isReady && entries.length === 0 ? <p className="mt-2 text-[var(--text-secondary)]">{t('bookmarks.empty', 'Save a note with its star, or add a bookmark here.')}</p> : null}
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={drag}>
         {visibleGroups.map(({ group, entries: members }) => <div key={group} className="mt-2">
           {group || grouped.length > 1 ? <div className="mb-1 flex items-center gap-1 text-[var(--text-secondary)]">

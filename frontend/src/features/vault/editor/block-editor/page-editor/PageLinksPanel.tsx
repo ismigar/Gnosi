@@ -1,8 +1,9 @@
+import { LoadingIndicator } from '../../../../../shared/ui/loading/ActivityIndicator';
 import { AtSign } from 'lucide-react';
 import { ChevronDown } from 'lucide-react';
 import { ChevronRight } from 'lucide-react';
 import { Link2 } from 'lucide-react';
-import { Loader2 } from 'lucide-react';
+
 import { PageLinksGraph } from '../../PageLinksGraph';
 import { Share2 } from 'lucide-react';
 import { Workflow } from 'lucide-react';
@@ -118,8 +119,7 @@ export function PageLinksPanel({ context }: { context: PageEditorController }) {
             </div>
             {incomingLinksLoading ? (
               <div className="text-xs text-[var(--text-tertiary)]/70 flex items-center gap-1.5">
-                <Loader2 size={12} className="animate-spin" />
-                {t('editor.loading_backlinks')}
+                <LoadingIndicator>{t('editor.loading_backlinks')}</LoadingIndicator>
               </div>
             ) : incomingLinks.length === 0 ? (
               <div className="text-xs text-[var(--text-tertiary)]/70">{t('editor.no_backlinks')}</div>
@@ -182,8 +182,7 @@ export function PageLinksPanel({ context }: { context: PageEditorController }) {
 
             {unlinkedMentionsLoading ? (
               <div className="text-xs text-[var(--text-tertiary)]/70 flex items-center gap-1.5">
-                <Loader2 size={12} className="animate-spin" />
-                {t('editor.searching_mentions')}
+                <LoadingIndicator>{t('editor.searching_mentions')}</LoadingIndicator>
               </div>
             ) : unlinkedMentions.length === 0 ? (
               <div className="text-xs text-[var(--text-tertiary)]/70">{t('editor.no_unlinked_mentions')}</div>

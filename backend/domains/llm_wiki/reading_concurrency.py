@@ -29,7 +29,7 @@ def reading_worker(reader: ContextualReader, *, owners: tuple[str, ...] | None =
                    on_findings: Callable[[list[str]], None] | None = None) -> ContextualReader:
     worker = replace(reader, models=[], warnings=[], report_progress=False,
                      checkpoint_owners=reader.checkpoint_owners if owners is None else owners, on_audit_findings=on_findings)
-    for name in ("pdf_edges", "pdf_margin_layout", "legacy_pdf_edges", "ambiguous_pdf_segments", "pdf_visual_pages"):
+    for name in ("pdf_edges", "next_pdf_body_passages", "pdf_margin_layout", "legacy_pdf_edges", "ambiguous_pdf_segments", "pdf_visual_pages"):
         if name in reader.__dict__:
             worker.__dict__[name] = reader.__dict__[name]
     return worker

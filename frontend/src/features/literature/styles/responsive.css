@@ -1,7 +1,6 @@
 @media (max-width: 900px) {
     .literature-page__header,
     .literature-search-box,
-    .literature-bulk-bar,
     .literature-review-detail > header,
     .literature-review-detail__actions {
         align-items: stretch;

@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchPublication, type PublicationBundle } from '../../../shared/api/vault-publishing';
@@ -61,7 +62,7 @@ export default function PublishedSite() {
                 <RefreshButton disabled={!token} loading={loading && !!token} onClick={() => { setLoading(true); setRefresh(value => value + 1); }} />
             </header>
             {!token || error ? <p role="alert">{t('publishing.unavailable', 'This publication is unavailable. It may have expired or been revoked.')}</p>
-                : loading ? <p role="status">{t('common.loading', 'Loading...')}</p>
+                : loading ? <p role="status"><LoadingIndicator announce={false}>{t('common.loading', 'Loading...')}</LoadingIndicator></p>
                     : bundle && page && <div className="grid gap-8 md:grid-cols-[16rem_minmax(0,1fr)]">
                         <nav aria-label={t('publishing.pages', 'Published pages')}>
                             <input type="search" aria-label={t('publishing.search', 'Search published notes')} placeholder={t('publishing.search', 'Search published notes')} maxLength={200} value={search} onChange={event => { setSearch(event.target.value); }} className="mb-4 w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-sm" />

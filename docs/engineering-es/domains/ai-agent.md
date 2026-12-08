@@ -869,6 +869,20 @@ incluidas las tablas dentro de páginas. Ofrece la revisión determinista con
 el resumen en la misma vista y propuestas de conexión con IA que actualizan
 y abren la bandeja existente. El mantenimiento ya no aparece en los ajustes.
 
+Tras la publicación, la búsqueda del Cerebro incorpora las notas escritas y
+Gnosi actualiza los índices del recurso y de las dimensiones afectadas sin
+releer las demás notas. Si un archivo necesario no está disponible o hay una
+revisión completa en curso, las actualizaciones pendientes se guardan
+localmente sin dar por fallida la publicación. Una actualización parcial
+conserva las entradas de búsqueda anteriores que no se han podido comprobar.
+**Herramientas del Cerebro → Revisar Cerebro** y el mantenimiento programado
+reintentan primero los índices pendientes, sin volver a publicar las notas ni
+solicitar una revisión con IA.
+
+Al editar una nota de lectura se conserva su apartado sin volver a buscarlo.
+Si el apartado no está disponible temporalmente, el guardado automático no se
+bloquea. Para asignar otro apartado, este debe pertenecer a la misma fuente.
+
 `backend/domains/configuration/llm_wiki.py` valida la tabla Brain, las tablas de
 origen, las dimensiones categóricas, los campos de archivo o URL, los valores
 fijos y los destinos de relaciones antes de modificar el esquema. Después crea
@@ -1636,6 +1650,10 @@ El objetivo más breve solicitado en el segundo intento de reducción deja marge
 La interpretación y la revisión conjunta seleccionan identificadores locales de citas entre fragmentos numerados que cubren íntegramente los originales suministrados, desde la primera respuesta del modelo. Gnosi restaura el texto exacto antes de las mismas comprobaciones de esquema, pasaje principal y citas; una corrección de sintaxis utiliza las mismas opciones. El presupuesto de entrada incluye el catálogo numerado y los espacios en blanco permanecen unidos a las evidencias originales. Las reparaciones de interpretación incluyen diagnósticos por nota y conservan los pasajes válidos y la memoria semántica. La caché de la operación conserva el contrato validado de selección, mientras que los checkpoints de lectura mantienen citas literales, por lo que el trabajo completado compatible se puede reutilizar. Las evidencias solo de contexto, ambiguas, vacías o inventadas siguen siendo inválidas. El máximo de dos llamadas y el presupuesto no cambian. Los errores de citas utilizan el mensaje de evidencias traducido existente y conservan los detalles técnicos.
 
 Las interpretaciones utilizan entradas con clave `passage_N`; la revisión utiliza entradas `note_N` con una sustitución o null para conservar el original. Cada entrada exige `primary_quote_ids` no vacíos, enumerados exclusivamente a partir de su fuente. Los `context_quote_ids` adicionales no pueden sustituir la evidencia principal. Las reparaciones parciales imponen las mismas restricciones. Las definiciones compartidas de los campos limitan el tamaño del esquema. La validación local rechaza pasajes desplazados y citas de otra fuente antes de vincularlos; los planes de lectura guardados siguen siendo compatibles.
+
+El índice generado del recurso agrupa las notas de lectura vigentes por la relación de apartado guardada. Ordena los apartados según el documento y las notas por página del PDF y posición. El enlace aprovecha la cita publicada o el localizador guardado. No se inventan apartados ni páginas y no se vuelve a procesar la fuente.
+
+La tabla del Cerebro también tiene el campo numérico Página. La publicación lo rellena a partir de una cita PDF verificada, preferentemente la principal de la nota; no sustituye la posición de lectura ni inventa páginas para otros formatos.
 
 La versión 2 de la identidad de lectura normaliza las claves de los diccionarios y el orden del índice de conocimiento. Los límites de conocimiento y catálogos de relaciones se aplican después de una ordenación estable, de modo que una recarga no puede seleccionar un subconjunto arbitrario diferente. Los componentes de la identidad se guardan para el diagnóstico; el orden de las fuentes, el texto, las clasificaciones y la política de ejecución siguen siendo relevantes. Los mapas de prosa completos tienen una identidad propia basada en el material exacto, el título, el idioma y la política de ejecución fijada, independiente de la clasificación y el contexto de conocimiento. Se pueden reutilizar aunque sea necesario regenerar las notas provisionales. Las cachés de mapas antiguos requieren evidencia explícita de una respuesta completa del proveedor antes de migrarlas.
 

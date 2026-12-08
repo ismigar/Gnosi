@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import datetime as dt
-import hashlib
 import json
 import re
 import uuid
 from pathlib import Path
 from collections.abc import Sequence
+from contextvars import ContextVar
+from threading import RLock
 from typing import Iterable, Optional, cast
 
+from backend.platform.files.availability import MetadataUnavailable
+from backend.platform.files.coordinated import is_cloud_placeholder
 from backend.utils.metadata_io import read_vault_text
 from backend.config.logger_config import get_logger
 from backend.domains.llm_wiki import index_rendering as llm_wiki_index_rendering
@@ -60,6 +63,14 @@ SYSTEM_TITLES = {
         ROLE_LOG: "Journal du Cerveau",
     },
 }
+
+
+_INDEX_LOCK = RLock()
+# Scope lookups to the metadata snapshot used for this rebuild, avoiding a
+# catalogue/cloud scan per managed output page.
+_INDEX_PAGES: ContextVar[list[object] | None] = ContextVar("llm_wiki_index_pages", default=None)
+_INDEX_LOCAL: ContextVar[bool] = ContextVar("llm_wiki_index_local", default=False)
+_INDEX_UNKNOWN: ContextVar[bool] = ContextVar("llm_wiki_index_unknown", default=False)
 
 
 def ensure_system_pages(brain_table_id: object, config: dict[str, object]) -> dict[str, str]:
@@ -129,6 +140,11 @@ def migrate_managed_frontmatter(brain_table_id: object) -> int:
 
 def rebuild_indexes(brain_table_id: str, config: dict[str, object]) -> dict[str, object]:
     """Rebuild every managed resource/dimension/general index and search cache."""
+    with _INDEX_LOCK:
+        return _rebuild_indexes(brain_table_id, config)
+
+
+def _rebuild_indexes(brain_table_id: str, config: dict[str, object]) -> dict[str, object]:
     ensure_system_pages(brain_table_id, config)
     source_records_synced = sync_source_dimensions(brain_table_id, config)
     pages = _brain_pages(brain_table_id)
@@ -303,8 +319,14 @@ def append_log(
     report: dict[str, object],
 ) -> None:
     """Append one compact semantic entry to the managed Brain log."""
-    ensure_system_pages(brain_table_id, llm_wiki_config.load_config())
     page = _find_managed_page(brain_table_id, ROLE_LOG)
+    if not page:
+        config = llm_wiki_config.load_config()
+        title = _system_title(ROLE_LOG, config)
+        record = _upsert_managed_page(brain_table_id, title, ROLE_LOG, "log", "_The log is empty._")
+        # A scoped snapshot intentionally contains only the rows from before this write.
+        page = next((candidate for candidate in _brain_pages(brain_table_id)
+                     if _page_id(candidate) == record["id"]), None)
     if not page:
         return
     path = _path(page)
@@ -332,15 +354,14 @@ def append_log(
     )
 
 
-def rebuild_search_cache(brain_table_id: str) -> int:
-    """Write a rebuildable Brain-only lexical cache outside the synced vault."""
+def _search_dependencies() -> llm_wiki_search_index.SearchDependencies:
 
     def clear_search_cache(table_id: str) -> None:
         from backend.agent.vault_tools import clear_wiki_search_cache
 
         clear_wiki_search_cache(table_id)
 
-    dependencies = llm_wiki_search_index.SearchDependencies(
+    return llm_wiki_search_index.SearchDependencies(
         brain_pages=_brain_pages,
         metadata=_meta,
         note_kind=_note_kind,
@@ -355,10 +376,10 @@ def rebuild_search_cache(brain_table_id: str) -> int:
         upsert_records=upsert_search_records,
         clear_search_cache=clear_search_cache,
     )
-    return llm_wiki_search_index.rebuild_search_cache(
-        brain_table_id,
-        dependencies=dependencies,
-    )
+
+
+def rebuild_search_cache(brain_table_id: str) -> int:
+    return llm_wiki_search_index.rebuild_search_cache(brain_table_id, dependencies=_search_dependencies())
 
 
 def _fts_path(brain_table_id: str) -> Path:
@@ -373,7 +394,7 @@ def _write_search_json(
     path: Path,
     payload: object,
     *,
-    indent: int,
+    indent: int | None,
     ensure_ascii: bool,
 ) -> object:
     safe_write_json(path, payload, indent=indent, ensure_ascii=ensure_ascii)
@@ -462,6 +483,8 @@ def vector_similarity(left: Sequence[object], right: Sequence[object]) -> float:
 
 
 def _index_rendering_dependencies() -> llm_wiki_index_rendering.RenderingDependencies:
+    from backend.services import reading_section_index as outline
+
     return llm_wiki_index_rendering.RenderingDependencies(
         metadata=_meta,
         note_kind=_note_kind,
@@ -478,6 +501,10 @@ def _index_rendering_dependencies() -> llm_wiki_index_rendering.RenderingDepende
         role_dimension_index=ROLE_DIMENSION_INDEX,
         role_general_index=ROLE_GENERAL_INDEX,
         resolve_title=_resolve_page_title,
+        source_sections=lambda section_table, table, resource, wanted: outline.section_rows(
+            table, resource, llm_wiki_legacy_ports.table_pages(section_table), wanted
+        ),
+        published_citations=outline.published_citations,
     )
 
 
@@ -617,17 +644,23 @@ def _upsert_managed_page(
     if page:
         path = _path(page)
         old_meta, body = _read_page(path)
-        old_meta.update(metadata)
-        _save_existing_page(
-            cast(Path, path),
-            old_meta,
-            _replace_managed_block(body, managed_key, content),
+        updated_body = _replace_managed_block(body, managed_key, content)
+        snapshot = _INDEX_PAGES.get()
+        visible = get_value(page, "metadata") or {} if snapshot is not None else {}
+        unchanged = snapshot is not None and body.rstrip() == updated_body.rstrip() and all(
+            (old_meta[key] if key in old_meta else get_value(visible, key)) == value
+            for key, value in metadata.items()
         )
+        old_meta.update(metadata)
+        if not unchanged:
+            _save_existing_page(cast(Path, path), old_meta, updated_body)
         return {
             "id": str(old_meta.get("id") or _page_id(page)),
             "title": str(old_meta.get("title") or title),
         }
 
+    if _INDEX_UNKNOWN.get():
+        raise MetadataUnavailable()
     brain_dir = llm_wiki_legacy_ports.resolve_table_folder({"table_id": brain_table_id})
     if not brain_dir:
         raise RuntimeError("Could not resolve the Brain table folder")
@@ -649,8 +682,9 @@ def _find_managed_page(
     *,
     selector: Optional[dict[str, object]] = None,
 ) -> object:
-    for page in _brain_pages(brain_table_id):
-        meta = _meta(page)
+    snapshot = _INDEX_PAGES.get()
+    for page in _brain_pages(brain_table_id) if snapshot is None else snapshot:
+        meta = _meta(page) if snapshot is None else cast(PageMetadata, get_value(page, "metadata") or {})
         if meta.get("llm_wiki_role") != role:
             continue
         if selector and any(
@@ -691,6 +725,8 @@ def _save_existing_page(path: Path, metadata: PageMetadata, body: str) -> None:
 def _read_page(path: Optional[Path]) -> tuple[PageMetadata, str]:
     if not path or not path.exists():
         return {}, ""
+    if _INDEX_LOCAL.get() and is_cloud_placeholder(path, path.stat()):
+        raise MetadataUnavailable(path=path)
     return llm_wiki_legacy_ports.parse_frontmatter(read_vault_text(path, encoding="utf-8"), path)
 
 
@@ -741,27 +777,6 @@ def _path(page: object) -> Optional[Path]:
 
 def _note_kind(page: object) -> str:
     return str(llm_wiki_config.metadata_note_type(_meta(page)))
-
-
-def _as_values(value: object) -> list[object]:
-    if value in (None, "", [], {}):
-        return []
-    return value if isinstance(value, list) else [value]
-
-
-def _value_label(value: object) -> str:
-    if isinstance(value, dict):
-        return str(value.get("name") or value.get("title") or value.get("id") or "")
-    raw = str(value or "").strip()
-    if raw.startswith("[[") and raw.endswith("]]"):
-        return raw[2:-2].split("|", 1)[0].strip()
-    return raw
-
-
-def _value_key(value: object) -> str:
-    return hashlib.sha256(
-        json.dumps(value, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")
-    ).hexdigest()[:16]
 
 
 def _safe_token(value: object) -> str:

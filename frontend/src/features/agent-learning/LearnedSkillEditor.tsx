@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { DraftSaveStatus } from '../../shared/editor/DraftSaveStatus';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -73,7 +74,7 @@ export function LearnedSkillEditor({ initialSkill, agentId, agentName, sessionId
             <strong>{t('learning.second_case')}</strong>
             <p className="agent-learning__muted">{t('learning.trial_help')}</p>
             <label>{t('learning.trial_input')}<textarea className="gnosi-input" rows={4} maxLength={12000} value={testInput} disabled={busy} onChange={event => { setTestInput(event.target.value); setTrial(null); }} /></label>
-            <button className="btn-gnosi btn-gnosi-secondary" type="button" disabled={busy || !valid || !testInput.trim()} onClick={() => { void runTrial(); }}>{t(busy ? 'common.loading' : 'learning.run_trial')}</button>
+            <button className="btn-gnosi btn-gnosi-secondary" type="button" disabled={busy || !valid || !testInput.trim()} onClick={() => { void runTrial(); }}>{busy ? <LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator> : t('learning.run_trial')}</button>
             {trial && <>
                 <pre>{trial.output}</pre>
                 {Boolean(trial.missing_inputs?.length) && <div><strong>{t('learning.missing_trial_inputs')}</strong><ul>{trial.missing_inputs?.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}

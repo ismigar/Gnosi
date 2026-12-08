@@ -1385,6 +1385,10 @@ def test_new_reading_note_writes_portable_frontmatter_and_managed_sidecar(
         "_table_by_id",
         lambda _table_id: {
             "properties": [
+                {"id": "page", "name": "Pàgina", "type": "number",
+                 "config": {"plugin_roles": {"llm-wiki": "page"}}},
+                {"id": "position", "name": "Posició", "type": "number",
+                 "config": {"plugin_roles": {"llm-wiki": "position"}}},
                 {
                     "id": "note-type",
                     "name": "Note type",
@@ -1425,6 +1429,16 @@ def test_new_reading_note_writes_portable_frontmatter_and_managed_sidecar(
         }],
     }
 
+    from backend.domains.llm_wiki.source_structure import bind_note_structure
+
+    locator = {"page": 42}
+    plan["notes"][0]["citations"] = [{
+        "origin_id": "origin-1", "segment_id": "segment-1", "locator": locator, "quote": "Original wording",
+    }]
+    bind_note_structure(plan["notes"], [{
+        "origin_id": "origin-1", "kind": "pdf",
+        "segments": [{"id": "segment-1", "locator": locator, "text": "Original wording from the book."}],
+    }])
     result = llm_wiki._apply_plan(  # noqa: SLF001
         plan,
         "resource-1",
@@ -1432,12 +1446,15 @@ def test_new_reading_note_writes_portable_frontmatter_and_managed_sidecar(
         "brain",
         source_table_id="sources",
         config=config,
+        source_dimensions={"page": 999},
     )
 
     assert result["created"] == ["Atomic idea"]
     assert len(saved) == 1
     written_metadata = saved[0][1]
     assert written_metadata["Note type"] == "Reading note"
+    assert written_metadata["Pàgina"] == 42
+    assert written_metadata["Posició"] == 1
     assert "note_type" not in written_metadata
     assert not any(key.startswith("llm_wiki_") for key in written_metadata)
     page_id = written_metadata["id"]

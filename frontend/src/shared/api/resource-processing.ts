@@ -53,7 +53,8 @@ export type ResourceProcessingBudgetExtendInput = Partial<components['schemas'][
 };
 export async function findResumableResourceProcessing(itemId: string, sourceTableId = '', signal?: AbortSignal): Promise<ResourceProcessingJob | null> {
   const job = await fetchResourceProcessingStatus(itemId, sourceTableId, signal);
-  return job.phase !== 'idle' && (job.running || job.phase === 'error' || job.phase === 'partial') ? job : null;
+  const needsReview = job.phase === 'done' && job.published_with_warnings === true;
+  return job.phase !== 'idle' && (job.running || job.phase === 'error' || job.phase === 'partial' || needsReview) ? job : null;
 }
 export async function estimateResourceProcessing(input: ResourceProcessingInput, signal?: AbortSignal): Promise<ResourceProcessingEstimate> {
   return unwrapApiResult<ResourceProcessingEstimate, unknown>(await apiClient.POST('/api/vault/llm-wiki/estimate', {

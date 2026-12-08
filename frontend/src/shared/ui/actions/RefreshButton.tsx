@@ -1,3 +1,4 @@
+import { BusySpinner } from '../loading/ActivityIndicator';
 import type { ButtonHTMLAttributes } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +10,6 @@ export function RefreshButton({ label, loading = false, disabled, className = ''
     const { t } = useTranslation();
     const description = label || t('common.refresh', 'Refresh');
     return <button {...props} type="button" className={`gnosi-refresh-button ${className}`} title={description} aria-label={description} aria-busy={loading} disabled={disabled || loading}>
-        <RefreshCw size={16} className={loading ? 'animate-spin' : undefined} aria-hidden="true" />
+        {loading ? <BusySpinner /> : <RefreshCw size={16} aria-hidden="true" />}
     </button>;
 }

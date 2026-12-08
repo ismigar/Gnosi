@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getTablePublicationSettings, setTablePublicationSettings } from '../../shared/api/sites';
@@ -48,8 +49,8 @@ export function TableWebsiteSettings({ tableId }: { tableId?: string }) {
   return <section className="space-y-3 border-t border-[var(--border-primary)] pt-4" aria-label={t('tableWebsite.title')}>
     <Toggle label={t('tableWebsite.title')} value={loaded && state.publishable} disabled={!loaded || !state.ready || state.saving} onChange={value => { void change(value); }} />
     <p className="websites-muted">{t('tableWebsite.hint')}</p>
-    {!loaded && <p role="status">{t('common.loading')}</p>}
-    {loaded && state.saving && <p role="status">{t('common.saving')}</p>}
+    {!loaded && <p role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></p>}
+    {loaded && state.saving && <p role="status"><LoadingIndicator>{t('common.saving')}</LoadingIndicator></p>}
     {loaded && state.error && <p role="alert" className="websites-error">{state.error}</p>}
   </section>;
 }

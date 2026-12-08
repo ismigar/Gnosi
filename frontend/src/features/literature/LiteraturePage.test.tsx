@@ -16,6 +16,7 @@ import {
     importLiteratureWorks,
     runLiteratureAi,
 } from '../../shared/api/literature';
+import { downloadLiteratureResultPdf } from '../../shared/api/literature-specialized';
 import { fetchLiteratureConfiguration } from '../../shared/api/literature-resources';
 import { fetchConfiguration } from '../../shared/api/configuration';
 import { emitConfigChanged } from '../../shared/platform/configEvents';
@@ -88,6 +89,7 @@ vi.mock('../../shared/api/configuration', () => ({
 }));
 vi.mock('../../shared/api/literature-specialized', () => ({
     downloadLiteratureReview: vi.fn(),
+    downloadLiteratureResultPdf: vi.fn(),
 }));
 vi.mock('../../shared/api/specialized-transports', () => streamMocks);
 vi.mock('../../shared/plugins/usePlugins', () => ({
@@ -263,16 +265,12 @@ describe('LiteraturePage', () => {
         const preview = document.body.querySelector('[role="dialog"][aria-labelledby="literature-preview-title"]');
         expect(preview).not.toBeNull();
         expect(preview?.textContent).toContain('literature.preview.conflicts');
+        expect(preview?.querySelector('a[href="https://example.org/article.pdf"]')?.textContent)
+            .toContain('literature.result.pdf_open');
+        expect(preview?.querySelector('input[type="file"]')).toBeNull();
+        expect(downloadLiteratureResultPdf).not.toHaveBeenCalled();
+        expect(mockedImportLiteratureWorks).not.toHaveBeenCalled();
         expect(mockedCreateLiteratureSearch).toHaveBeenCalledTimes(1);
-    });
-
-    it('imports one result through the shared Resources endpoint', async () => {
-        await renderPage();
-        const page = requiredContainer();
-        await typeInto(requiredInput(page, 'input[aria-label="literature.search.query"]'), 'evidence');
-        await submit(requiredForm(page));
-        await click(buttonContaining(page, 'literature.result.add'));
-        expect(mockedImportLiteratureWorks).toHaveBeenCalledWith([work]);
     });
 
     it('sends an editable source-specific query to the federated search', async () => {

@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { lazy, Suspense, type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Inbox, PanelLeft } from 'lucide-react';
@@ -178,7 +179,7 @@ export function MailPageView({ controller }: MailPageViewProps) {
           <div className={`mail-workspace__detail ${hasDetail ? 'mail-workspace__detail--active' : ''}`}>
             <Suspense fallback={
               <div className="flex flex-1 flex-col items-center justify-center gap-3">
-                <p role="status">{t('mail.loading')}</p>
+                <p role="status"><LoadingIndicator announce={false}>{t('mail.loading')}</LoadingIndicator></p>
                 <button type="button" className="gnosi-btn gnosi-btn-secondary" onClick={() => {
                   if (controller.isComposing) controller.closeComposer();
                   else controller.setSelectedMail(null);

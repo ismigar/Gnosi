@@ -1,6 +1,7 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { useCallback, useEffect, useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Palette, Calendar, HardDrive, Trash2, ExternalLink, Loader2 } from 'lucide-react';
+import { Palette, Calendar, HardDrive, Trash2, ExternalLink } from 'lucide-react';
 import toast from '../../../shared/notifications/toast';
 import { logError } from '../../../shared/notifications/notifyError';
 import {
@@ -60,7 +61,7 @@ const VaultDrawings = ({ onDrawingSelect }: VaultDrawingsProps) => {
     if (loading) {
         return (
             <div className="flex flex-col items-center justify-center h-64 text-slate-400">
-                <Loader2 className="animate-spin mb-4" size={32} />
+                <BusySpinner className="mb-4" size={32} />
                 <p>{t('drawings.searching', "Searching for drawings...")}</p>
             </div>
         );

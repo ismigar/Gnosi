@@ -1,5 +1,7 @@
+import { BusySpinner, LoadingIndicator, ProgressBar } from '../../../shared/ui/loading/ActivityIndicator';
+import { SelectionActionButton, SelectionActionsBar } from '../../../shared/ui/actions/SelectionActionsBar';
 import type { ReactNode } from 'react';
-import { Check, Database, Link2, Loader, X } from 'lucide-react';
+import { Check, Database, Link2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { INPUT_STYLE, SMALL_BUTTON_STYLE } from './notionImportStyles';
@@ -12,7 +14,7 @@ export function NotionClonePanel({
     readonly viewModel: NotionImportViewModel;
 }) {
     const { t } = useTranslation();
-    const { actions, dialogs, state } = viewModel;
+    const { actions, dialogs, state, setters } = viewModel;
     if (!state.connected || state.databases.length === 0) return null;
     return (
         <>
@@ -74,7 +76,7 @@ export function NotionClonePanel({
                             type="button"
                         >
                             {state.busy === 'delclone'
-                                ? <Loader className="animate-spin" size={15} />
+                                ? <BusySpinner size={15} />
                                 : <X size={15} />}
                             {t('settings.notion.delete_clone_button', {
                                 defaultValue: 'Delete the clone',
@@ -83,13 +85,6 @@ export function NotionClonePanel({
                     </>
                 ) : (
                     <>
-                        <ActionButton
-                            busy={state.busy === 'clone'}
-                            disabled={state.selected.size === 0 || !state.mcpConnected}
-                            icon={<Database size={15} />}
-                            label={t('notion_clone', { defaultValue: 'Clone' })}
-                            onClick={() => void actions.runClone()}
-                        />
                         {state.busy === 'clone' ? <button
                             disabled={state.progress?.phase === 'cancelled'}
                             onClick={() => {
@@ -107,6 +102,20 @@ export function NotionClonePanel({
                 )}
             </div>
             <CloneProgress viewModel={viewModel} />
+            {(!state.destClone || state.busy === 'clone') && (
+                <SelectionActionsBar count={state.selected.size} onClearSelection={() => {
+                    setters.setSelected(new Set());
+                }}>
+                    <SelectionActionButton
+                        disabled={!state.mcpConnected || state.busy === 'clone'}
+                        onClick={() => void actions.runClone()}
+                        variant="primary"
+                    >
+                        {state.busy === 'clone' ? <BusySpinner size={15} /> : <Database size={15} />}
+                        {t('notion_clone', { defaultValue: 'Clone' })}
+                    </SelectionActionButton>
+                </SelectionActionsBar>
+            )}
         </>
     );
 }
@@ -139,7 +148,7 @@ function ActionButton({
         }}
         type="button"
     >
-        {busy ? <Loader className="animate-spin" size={15} /> : icon}
+        {busy ? <BusySpinner size={15} /> : icon}
         {label}
     </button>;
 }
@@ -152,41 +161,17 @@ function CloneProgress({ viewModel }: { readonly viewModel: NotionImportViewMode
     const percentage = progress.total > 0
         ? Math.min(100, Math.round((progress.done / progress.total) * 100))
         : null;
+    const label = percentage === null ? progress.phase : `${progress.phase} — ${String(progress.done)}/${String(progress.total)}`;
     return <div style={{ marginTop: 14 }}>
-        <style>{'@keyframes gnosi-indeterminate{0%{margin-left:-40%}100%{margin-left:100%}}'}</style>
-        <div style={{
-            color: 'var(--text-secondary)',
-            display: 'flex',
-            fontSize: '0.8rem',
-            justifyContent: 'space-between',
-            marginBottom: 6,
-        }}>
-            <span>{progress.phase}{progress.total > 0
-                ? ` — ${String(progress.done)}/${String(progress.total)}`
-                : ''}</span>
+        <div style={{ color: 'var(--text-secondary)', display: 'flex', flexWrap: 'wrap', gap: 8,
+            fontSize: '0.8rem', justifyContent: 'space-between', marginBottom: 6 }}>
+            {percentage === null ? <LoadingIndicator>{label || t('common.loading')}</LoadingIndicator> : <span>{label}</span>}
             <span>
                 {progress.pages}/{progress.pages_total} {t('settings.notion.unit_pages', {
                     defaultValue: 'pages',
                 })} · {progress.tables}/{progress.tables_total} DB · {progress.views} views
             </span>
         </div>
-        <div style={{
-            background: 'var(--bg-primary)',
-            border: '1px solid var(--settings-border)',
-            borderRadius: 99,
-            height: 8,
-            overflow: 'hidden',
-        }}>
-            <div style={{
-                animation: percentage === null
-                    ? 'gnosi-indeterminate 1.2s ease-in-out infinite'
-                    : undefined,
-                background: 'var(--gnosi-primary)',
-                borderRadius: 99,
-                height: '100%',
-                transition: 'width 0.4s ease',
-                width: percentage === null ? '40%' : `${String(percentage)}%`,
-            }} />
-        </div>
+        {percentage !== null && <ProgressBar value={percentage} label={label} />}
     </div>;
 }

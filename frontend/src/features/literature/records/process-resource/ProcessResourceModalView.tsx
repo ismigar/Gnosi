@@ -1,7 +1,10 @@
+import { BusySpinner, ProgressBar } from '../../../../shared/ui/loading/ActivityIndicator';
 import { ModalPortal } from '../../../../shared/ui/ModalPortal';
-import type { RefObject } from 'react';
+import { useState, type RefObject } from 'react';
+import { ConfirmModal } from '../../../../shared/ui/dialogs/ConfirmModal';
 import { ProcessResourcePreflight } from './ProcessResourcePreflight';
-import { AlertTriangle, BrainCircuit, CheckCircle2, Loader2, X } from 'lucide-react';
+import { ProcessResourceResult } from './ProcessResourceResult';
+import { AlertTriangle, BrainCircuit, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { createPanePortal } from '../../../../shared/ui/createPanePortal';
 
@@ -28,6 +31,8 @@ interface ProcessResourceModalViewProps {
     readonly canStart: boolean;
     readonly canPublishSaved?: boolean;
     readonly onPublishSaved?: () => void;
+    readonly canPublishWithWarnings?: boolean;
+    readonly onPublishWithWarnings?: () => Promise<void>;
     readonly fresh: boolean;
     readonly onReprocess: () => void;
     readonly error: string;
@@ -47,6 +52,7 @@ export function ProcessResourceModalView({
     granularity, onGranularity,
     extendingBudget, extendBudgetError, onExtendBudget, canStart,
     canPublishSaved = false, onPublishSaved,
+    canPublishWithWarnings = false, onPublishWithWarnings,
     fresh, onReprocess,
     error,
     force,
@@ -68,13 +74,16 @@ export function ProcessResourceModalView({
     const phase = getProcessPhase(job);
     const touched = countTouchedPages(job);
     const progress = getProgressPercent(job);
-    const created = job?.created ?? [];
-    const updated = job?.updated ?? [];
-    const warnings = [...new Set(job?.warnings ?? [])];
-    const ResultIcon = warnings.length ? AlertTriangle : CheckCircle2;
+    const publishedWithWarnings = state === 'done' && job?.published_with_warnings === true;
+    const [warningConfirmation, setWarningConfirmation] = useState<ResourceProcessingEstimate | null>(null);
+    const showWarningAction = Boolean((state === 'confirm' || state === 'error') && estimate
+        && canPublishWithWarnings && !canPublishSaved && onPublishWithWarnings);
+    const warningAction = translate('publish_with_warnings_action', 'Publish with warnings');
+    const warningExplanation = translate('publish_with_warnings_message',
+        'Pending notes will be marked “Pending verification” with the reason and source. No additional AI calls will be made.');
 
     return createPanePortal(
-        <ModalPortal><div
+        <><ModalPortal><div
             aria-modal="true"
             aria-label={translate('modal_title', 'Process resource into the Brain')}
             className="fixed inset-0 bg-black/60 flex items-center justify-center z-[var(--z-modal)] p-4 font-sans backdrop-blur-sm"
@@ -123,20 +132,18 @@ export function ProcessResourceModalView({
                         </p>
                     ) : null}
 
-                    {state === 'confirm' || state === 'error' ? (
+                    {state === 'confirm' || state === 'error' || publishedWithWarnings ? (
                         <ProcessResourcePreflight estimate={estimate} estimateError={estimateError}
                             budgetLimit={budgetLimit} onBudgetLimit={onBudgetLimit}
                             granularity={granularity} onGranularity={onGranularity}
+                            resumePublished={publishedWithWarnings}
                             extendingBudget={extendingBudget} extendBudgetError={extendBudgetError}
                             onExtendBudget={onExtendBudget} />
                     ) : null}
 
                     {state === 'running' ? (
                         <div className="flex items-center gap-3 rounded-lg border border-[var(--border-primary)] p-3">
-                            <Loader2
-                                className="text-[var(--gnosi-primary)] animate-spin shrink-0"
-                                size={18}
-                            />
+                            {progress === null && <BusySpinner className="text-[var(--gnosi-primary)]" size={18} />}
                             <div className="min-w-0 flex-1">
                                 <div className="flex items-center justify-between gap-2 text-sm font-semibold text-[var(--text-primary)]">
                                     <span>{translate(
@@ -169,57 +176,14 @@ export function ProcessResourceModalView({
                                     </div>
                                 ) : null}
                                 {progress !== null ? (
-                                    <div className="mt-2 h-1.5 rounded-full bg-[var(--border-primary)] overflow-hidden"
-                                        role="progressbar" aria-label={translate(`phase_${phase.key}`, phase.defaultLabel)}
-                                        aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
-                                        <div
-                                            className="h-full bg-[var(--gnosi-primary)] transition-[width]"
-                                            style={{ width: `${String(progress)}%` }}
-                                        />
-                                    </div>
+                                    <ProgressBar className="mt-2" value={progress}
+                                        label={translate(`phase_${phase.key}`, phase.defaultLabel)} />
                                 ) : null}
                             </div>
                         </div>
                     ) : null}
 
-                    {state === 'done' ? (
-                        <div className={`flex items-start gap-3 rounded-lg border p-3 ${warnings.length ? 'border-[var(--status-warning)]' : 'border-green-500/30 bg-green-500/5'}`}>
-                            <ResultIcon
-                                className={`shrink-0 mt-0.5 ${warnings.length ? 'text-[var(--status-warning)]' : 'text-green-500'}`}
-                                size={18}
-                            />
-                            <div className="text-xs text-[var(--text-secondary)]">
-                                <div className="text-sm font-semibold text-[var(--text-primary)] mb-1">
-                                    {translate(
-                                        warnings.length ? 'done_with_warnings' : 'done_title',
-                                        warnings.length ? 'Saved with observations to review' : 'Resource processed',
-                                    )}
-                                </div>
-                                {created.length > 0 ? (
-                                    <div>
-                                        {translate('created', 'Created')}: {created.join(', ')}
-                                    </div>
-                                ) : null}
-                                {updated.length > 0 ? (
-                                    <div>
-                                        {translate('updated', 'Enriched')}: {updated.join(', ')}
-                                    </div>
-                                ) : null}
-                                {warnings.length > 0 ? (
-                                    <div className="mt-2">
-                                        <div className="font-semibold">
-                                            {translate('reading_warnings', 'Reading observations')}
-                                        </div>
-                                        <ul className="list-disc pl-4">
-                                            {warnings.map((warning, index) => (
-                                                <li key={`${String(index)}-${warning}`}>{warning}</li>
-                                            ))}
-                                        </ul>
-                                    </div>
-                                ) : null}
-                            </div>
-                        </div>
-                    ) : null}
+                    {state === 'done' ? <ProcessResourceResult job={job} /> : null}
 
                     {state === 'error' ? (
                         <div className="flex items-start gap-3 rounded-lg border border-red-500/30 bg-red-500/5 p-3">
@@ -261,6 +225,15 @@ export function ProcessResourceModalView({
                             {translate('publish_saved_action', 'Publish now (no AI)')}
                         </button>
                     ) : null}
+                    {showWarningAction ? (
+                        <button
+                            type="button"
+                            className="px-3 py-2 border border-[var(--status-warning)] rounded-md text-sm font-bold text-[var(--status-warning)] hover:bg-[var(--bg-primary)] transition-colors mr-auto"
+                            onClick={() => { setWarningConfirmation(estimate); }}
+                        >
+                            {warningAction}
+                        </button>
+                    ) : null}
                     {state === 'confirm' ? (
                         <>
                             <button
@@ -287,6 +260,16 @@ export function ProcessResourceModalView({
                             {t('common.close', 'Close')}
                         </button>
                     ) : null}
+                    {publishedWithWarnings ? (
+                        <button
+                            type="button"
+                            disabled={!canStart}
+                            className="px-4 py-2 rounded-md text-sm font-bold text-white bg-[var(--gnosi-primary)] hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
+                            onClick={onStart}
+                        >
+                            {translate('resume_published_review', 'Resume verification')}
+                        </button>
+                    ) : null}
                     {state === 'error' ? (
                         <button
                             disabled={!incompatible && !canStart}
@@ -306,5 +289,22 @@ export function ProcessResourceModalView({
                     ) : null}
                 </div>
             </div>
-        </div></ModalPortal>, document.body);
+        </div></ModalPortal>
+            {showWarningAction && warningConfirmation === estimate ? (
+                <ConfirmModal
+                    isOpen
+                    title={translate('publish_with_warnings_confirm', 'Publish notes pending verification?')}
+                    message={warningExplanation}
+                    confirmText={warningAction}
+                    autofocusConfirm={false}
+                    confirmOnEnter={false}
+                    isDestructive={false}
+                    onClose={() => { setWarningConfirmation(null); }}
+                    onConfirm={async () => {
+                        setWarningConfirmation(null);
+                        await onPublishWithWarnings?.();
+                    }}
+                />
+            ) : null}
+        </>, document.body);
 }

@@ -63,6 +63,9 @@ def review_schema(size: int, dimensions: list[dict[str, object]], *, require_res
                 "items": change}, "warnings": TEXTS,
                 **({"unresolved_issues": TEXTS} if require_resolution else {})})
     if allow_requests:
+        from backend.domains.llm_wiki.semantic_attribution import source_report_decision_schema
+
+        result["properties"]["source_limitations"] = {"type": "array", "maxItems": size, "items": source_report_decision_schema(size)}
         # Optional for literal adapters; the model-facing contract requires it.
         result["properties"]["evidence_requests"] = {"type": "array", "maxItems": 8, "items": obj({
             "note": {"type": "integer", "minimum": 1, "maximum": size}, "reason": TEXT,
@@ -134,7 +137,19 @@ def bind_quotations(value: dict[str, object], primary: dict[str, object], eviden
             if allow_unbound:
                 continue
             raise ValueError("Quote must occur verbatim in the supplied original and identify one source passage")
-        citations.append({"segment_id": next(iter(identifiers)), "quote": quote})
+        locator = record(matches[0].get("locator"))
+        bound = {"segment_id": next(iter(identifiers)), "quote": quote}
+        if type(locator.get("char_start")) is int and type(locator.get("char_end")) is int:
+            matches_by_locator = {
+                segment_source_key(s) for s in matches
+                if type(record(s.get("locator")).get("char_start")) is int
+            }
+            if len(matches_by_locator) != 1:
+                if allow_unbound:
+                    continue
+                raise ValueError("A sliced quotation must identify its exact source offsets")
+            bound["source_locator"] = dict(locator)
+        citations.append(bound)
         sources.append(matches[0])
     return citations, sources
 

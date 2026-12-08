@@ -56,6 +56,15 @@ class PatchPageDependencies:
     file_etag: Callable[[Path], str | None]
     safe_error_detail: Callable[[Exception, str], str]
     validate_patch: Callable[[Path, Metadata, str, str | None], None] | None = None
+    prepare_metadata_from_stored: Callable[[Metadata, Path, Metadata], tuple[Metadata, Metadata | None]] | None = None
+
+
+def _prepare_metadata(
+    metadata: Metadata, path: Path, stored: Metadata, dependencies: PatchPageDependencies,
+) -> tuple[Metadata, Metadata | None]:
+    if dependencies.prepare_metadata_from_stored is not None:
+        return dependencies.prepare_metadata_from_stored(metadata, path, stored)
+    return dependencies.prepare_metadata(metadata, path)
 
 
 async def patch_page(
@@ -123,7 +132,7 @@ async def patch_page(
             requested_content = apply_patch_request(metadata, request)
             content = requested_content if requested_content is not None else body
 
-            metadata, _table = dependencies.prepare_metadata(metadata, file_path)
+            metadata, _table = _prepare_metadata(metadata, file_path, original_metadata, dependencies)
             apply_explicit_title(metadata, _table, request.title)
             metadata["id"] = page_id
             file_path = dependencies.relocate_file(

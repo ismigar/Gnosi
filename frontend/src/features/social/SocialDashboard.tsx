@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { useState } from 'react';
 import {
   Calendar,
@@ -143,8 +144,8 @@ export default function SocialDashboard() {
             )}
             <div className="flex-1 overflow-hidden">
               {loading && Object.keys(streamData).length === 0 ? (
-                <div className="flex justify-center items-center h-64 text-[var(--text-secondary)] animate-pulse">
-                  {t('social.streams_loading', 'Loading streams...')}
+                <div className="flex justify-center items-center h-64 text-[var(--text-secondary)]">
+                  <LoadingIndicator>{t('social.streams_loading', 'Loading streams...')}</LoadingIndicator>
                 </div>
               ) : (
                 <div className="flex gap-6 h-full pb-4 overflow-x-auto snap-x">

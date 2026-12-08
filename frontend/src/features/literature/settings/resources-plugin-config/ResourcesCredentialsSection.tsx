@@ -1,4 +1,5 @@
-import { CheckCircle2, Eye, EyeOff, KeyRound, Loader2, Trash2 } from 'lucide-react';
+import { BusySpinner } from '../../../../shared/ui/loading/ActivityIndicator';
+import { CheckCircle2, Eye, EyeOff, KeyRound, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { ACADEMIC_SERVICES } from './resourcesPluginConfigModel';
@@ -111,7 +112,7 @@ export function ResourcesCredentialsSection({
                                 </div>
 
                                 {isSaving && (
-                                    <Loader2 size={16} className="resources-plugin-config__spin" />
+                                    <BusySpinner size={16} />
                                 )}
 
                                 {isConfigured && !isSaving && (

@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../../shared/ui/loading/ActivityIndicator';
 import { SavedFeedback } from '../../../../shared/editor/SavedFeedback';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useCreateBlockNote } from '@blocknote/react';
@@ -96,7 +97,7 @@ export function TransclusionContent({ page, section, context, requestContext }: 
     }, [editable, editor, ready, flush]);
 
     if (loadError) return <div role="alert">{t(section ? 'editor.section_not_found' : 'editor.preview_load_error')}</div>;
-    if (!ready) return <div>{t('editor.loading_editor')}</div>;
+    if (!ready) return <div><LoadingIndicator>{t('editor.loading_editor')}</LoadingIndicator></div>;
     return <VaultEditorContext.Provider value={context}>
         <div onKeyDown={event => {
             event.stopPropagation();
@@ -108,7 +109,7 @@ export function TransclusionContent({ page, section, context, requestContext }: 
             <BlockNoteView editor={editor} editable={editable} theme={effectiveTheme} />
         </div>
         <div className="text-xs text-[var(--text-tertiary)] mt-2" role="status" aria-live="polite">
-            {status === 'saving' && t('editor.saving')}
+            {status === 'saving' && <LoadingIndicator announce={false}>{t('editor.saving')}</LoadingIndicator>}
             {status === 'saved' && <SavedFeedback>{t('editor.saved')}</SavedFeedback>}
             {status === 'conflict' && t('editor.transclusion_conflict')}
             {status === 'error' && <button type="button" onClick={() => { state.current.blocked = false; void flush(); }}>{t('common.retry')}</button>}

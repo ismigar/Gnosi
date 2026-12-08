@@ -1,15 +1,19 @@
 """Atomic AcademicWork import into the designated Resources table."""
 from __future__ import annotations
 
+import asyncio
 import json
 import threading
+from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, Awaitable, Callable, Iterable, cast
+from typing import TYPE_CHECKING, Any, AsyncIterator, Awaitable, Callable, Iterable, cast
 
 from fastapi import BackgroundTasks, HTTPException
 
-from backend.utils.metadata_io import MetadataUnavailable, read_vault_text
-from backend.domains.vault.registry.records import RecordReader
+from backend.utils.metadata_io import MetadataUnavailable, is_native_vault_file, read_vault_text
+from backend.domains.vault.registry.records import RecordReader, is_record
+from backend.platform.files import get_files_provider
+from backend.platform.files.coordinated import is_cloud_placeholder
 from backend.services.context_vars import active_vault_path, get_primary_vault_path
 from backend.services.literature_models import (
     canonical_work,
@@ -28,7 +32,11 @@ from backend.services.reference_names import author_names, to_csl_names
 from backend.services.workspace_service import WorkspaceContext
 
 
-_IMPORT_LOCK = threading.RLock()
+if TYPE_CHECKING:
+    from backend.domains.vault.pages.index_service import PageCacheEntry
+
+
+_IMPORT_LOCK = threading.Lock()
 _RESOURCE_CACHE_LOCK = threading.RLock()
 # Maps (folder_path, id(parse_frontmatter)) -> {file_path: (mtime_ns, size, ctime_ns, key, entry)}
 _RESOURCE_FILE_CACHE: dict[
@@ -195,6 +203,21 @@ def _resource_key(metadata: RecordReader) -> str:
     return f"tay:{title}|{year}|{family}" if title and year.isdigit() and family else ""
 
 
+def _available_resource_entries(folder: Path) -> dict[str, PageCacheEntry]:
+    """Use canonical cached metadata without starting a vault-wide scan."""
+    from backend.domains.vault.pages.index_service import get_available_page_entries
+
+    root = active_vault_path.get()
+    if root is None or not folder.is_relative_to(root):
+        return {}
+    return {
+        raw: row
+        for row in get_available_page_entries(root) or ()
+        if isinstance(raw := row.get("path"), str) and Path(raw).parent == folder
+        and not (row.get("_cloud_pending") or row.get("_navigation_pending") or row.get("_parse_failed"))
+    }
+
+
 def _existing_resources(table_id: str, *, best_effort: bool = False) -> dict[str, dict[str, Any]]:
     from backend.api.vault_routes import _resolve_table_folder_from_metadata, parse_frontmatter
 
@@ -207,6 +230,10 @@ def _existing_resources(table_id: str, *, best_effort: bool = False) -> dict[str
         previous_bucket = dict(_RESOURCE_FILE_CACHE.get(cache_bucket_key) or {})
 
     next_bucket: dict[str, tuple[int, int, int, str, dict[str, Any] | None]] = {}
+    indexed: dict[str, PageCacheEntry] | None = None
+    provider = get_files_provider() if best_effort else None
+    legacy_provider = (provider if provider and provider.name != "local"
+                       and getattr(provider, "warmup_mode", None) != "coordinated" else None)
     for path in folder.glob("*.md"):
         path_key = str(path)
         try:
@@ -220,6 +247,28 @@ def _existing_resources(table_id: str, *, best_effort: bool = False) -> dict[str
             key, entry = cached[3], cached[4]
             if key and entry is not None:
                 existing[key] = entry
+            continue
+        # Browsing only needs a best-effort annotation, not an import-time
+        # deduplication decision. A cold File Provider scan would otherwise
+        # serialize a coordinated snapshot per unrelated Resources document.
+        if best_effort and (
+            is_cloud_placeholder(path, info) or is_native_vault_file(path, info, provider=provider)
+            or (legacy_provider is not None and legacy_provider.is_online_only(path, info))
+        ):
+            if indexed is None:
+                indexed = _available_resource_entries(folder)
+            row = indexed.get(path_key)
+            if row and row.get("mtime_ns") == info.st_mtime_ns and row.get("size") == info.st_size:
+                indexed_metadata = row.get("metadata")
+                if is_record(indexed_metadata) and indexed_metadata.get("id"):
+                    key = str(indexed_metadata.get("Literature Work Key") or _resource_key(indexed_metadata))
+                    if key:
+                        existing[key] = {
+                            "id": indexed_metadata.get("id"),
+                            "title": indexed_metadata.get("title") or indexed_metadata.get("Title"),
+                            "metadata": indexed_metadata,
+                        }
+            # Never put index-derived values in the cache used by strict import.
             continue
         try:
             metadata, _ = parse_frontmatter(read_vault_text(path, encoding="utf-8"), path)
@@ -248,6 +297,18 @@ def _existing_resources(table_id: str, *, best_effort: bool = False) -> dict[str
     return existing
 
 
+@asynccontextmanager
+async def _serialized_import() -> AsyncIterator[None]:
+    # A threading.RLock is reentrant for all coroutines on the ASGI thread.
+    # Do not let a second request scan for duplicates while the first saves.
+    while not _IMPORT_LOCK.acquire(blocking=False):
+        await asyncio.sleep(0.025)
+    try:
+        yield
+    finally:
+        _IMPORT_LOCK.release()
+
+
 async def import_works(
     works: Iterable[dict[str, Any]], background_tasks: BackgroundTasks,
     context: WorkspaceContext, *, notebook_id: str = "", notebook_title: str = "",
@@ -270,7 +331,7 @@ async def import_works(
     primary = get_primary_vault_path() or Path(context.vault_path)
     token = active_vault_path.set(primary)
     try:
-        table_id = str(get_reference_table_id() or "")
+        table_id = str(await asyncio.to_thread(get_reference_table_id) or "")
         if not table_id:
             raise HTTPException(status_code=409, detail="Configure a Resources table before importing literature.")
         if notebook_id:
@@ -279,12 +340,14 @@ async def import_works(
             target_notebook = authorize(notebook_id, context, action="manage")
             if str(target_notebook["source_table_id"]) != table_id:
                 raise HTTPException(409, "This notebook belongs to a previous Resources table.")
-        ensure_schema(table_id)
         imported: list[dict[str, Any]] = []
         existing_rows: list[dict[str, Any]] = []
         resource_ids: list[str] = []
-        with _IMPORT_LOCK:
-            existing = _existing_resources(table_id)
+        async with _serialized_import():
+            # Native File Provider snapshots must be awaited off the ASGI loop.
+            # Keep strict deduplication: unavailable metadata is not evidence of absence.
+            existing = await asyncio.to_thread(_existing_resources, table_id)
+            await asyncio.to_thread(ensure_schema, table_id)
             for work in selected:
                 key = deterministic_key(work)
                 if key and key in existing:

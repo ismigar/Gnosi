@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../../../shared/ui/loading/ActivityIndicator';
 import { ModalPortal } from '../../../../../shared/ui/ModalPortal';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -128,7 +129,7 @@ export function NoteComposerModal({ sourceId, idToTitle, flush, onFlushed, onClo
           {request.selection === 'lines' && <div className="flex gap-2"><label className="text-sm">{t('composer.start_line', 'First line')}<input type="number" min={1} className={fieldClass} value={request.start_line ?? ''} onChange={event => { update({ start_line: event.target.value ? Number(event.target.value) : null }); }} /></label><label className="text-sm">{t('composer.end_line', 'Last line')}<input type="number" min={request.start_line ?? 1} className={fieldClass} value={request.end_line ?? ''} onChange={event => { update({ end_line: event.target.value ? Number(event.target.value) : null }); }} /></label></div>}
         </fieldset>
         <details open={!preview}><summary className="cursor-pointer text-sm">{t('composer.source', 'Source Markdown')}</summary><textarea ref={sourceRef} value={source} readOnly className={`${fieldClass} mt-2 h-48 font-mono`} aria-label={t('composer.source', 'Source Markdown')} /><button type="button" className={buttonClass} disabled={busy || loading} onClick={selectLines}>{t('composer.use_selection', 'Use selected lines')}</button><p className="mt-1 text-xs text-[var(--text-tertiary)]">{t('composer.complete_blocks', 'Select complete paragraphs, lists or code fences, separated by blank lines.')}</p></details>
-        {loading && <p role="status">{t('common.loading', 'Loading…')}</p>}
+        {loading && <p role="status"><LoadingIndicator announce={false}>{t('common.loading', 'Loading…')}</LoadingIndicator></p>}
         {error && <p role="alert" className="text-sm text-[var(--status-error)]">{error}</p>}
         {preview && <section aria-label={t('composer.review', 'Review changes')} className="space-y-3">
           <p className="text-sm">{t('composer.changed_notes', '{{count}} notes will change. Every existing note keeps a history version.', { count: preview.changes.length })}</p>
@@ -138,7 +139,7 @@ export function NoteComposerModal({ sourceId, idToTitle, flush, onFlushed, onClo
       <div className="flex justify-end gap-2 border-t border-[var(--border-primary)] p-4">
         <button type="button" className={buttonClass} disabled={busy} onClick={onClose}>{t('common.cancel', 'Cancel')}</button>
         <button type="button" className={buttonClass} disabled={busy || !valid} onClick={() => { void prepare(); }}>{t('composer.preview', 'Preview changes')}</button>
-        <button type="button" className={`${buttonClass} bg-[var(--gnosi-blue)] text-white`} disabled={busy || !preview} onClick={() => { void apply(); }}>{busy ? t('common.loading', 'Loading…') : t('composer.apply', 'Apply reviewed changes')}</button>
+        <button type="button" className={`${buttonClass} bg-[var(--gnosi-blue)] text-white`} disabled={busy || !preview} onClick={() => { void apply(); }}>{busy ? <LoadingIndicator announce={false}>{t('common.loading', 'Loading…')}</LoadingIndicator> : t('composer.apply', 'Apply reviewed changes')}</button>
       </div>
     </div>
   </div></ModalPortal>, document.body);

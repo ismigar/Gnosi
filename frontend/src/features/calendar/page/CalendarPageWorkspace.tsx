@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { DigitalBrainCalendar } from '../components/DigitalBrainCalendar';
 import { CalendarSidebarLeft } from '../components/CalendarSidebarLeft';
 import { CalendarSidebarRight } from '../components/CalendarSidebarRight';
@@ -68,11 +69,11 @@ export function CalendarPageWorkspace({ controller }: {controller: CalendarPageC
                             </div>
                             {loading ? (
                                 <div className="absolute inset-0 flex items-center justify-center text-[var(--text-secondary)]" role="status" aria-live="polite">
-                                    {t('calendar.loading_events')}
+                                    <LoadingIndicator announce={false}>{t('calendar.loading_events')}</LoadingIndicator>
                                 </div>
                             ) : (externalEventsLoading || refreshing || externalSourcesUpdating) && (
                                 <div className="absolute top-3 right-3 z-10 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)]/95 px-3 py-2 text-xs text-[var(--text-secondary)] shadow-sm" role="status" aria-live="polite">
-                                    {t('calendar.loading_events')}
+                                    <LoadingIndicator announce={false}>{t('calendar.loading_events')}</LoadingIndicator>
                                 </div>
                             )}
                             {!loading && (externalEventsError || localSourcesError) && (

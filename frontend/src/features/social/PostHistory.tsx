@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { RefreshButton } from '../../shared/ui/actions/RefreshButton';
 import {
   Calendar,
@@ -77,8 +78,7 @@ export default function PostHistory() {
       <div className="max-w-3xl mx-auto space-y-6 pb-12">
         {loading ? (
           <div className="flex flex-col justify-center items-center h-64 text-zinc-500 gap-4">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-            <span>{t('social.history_loading', 'Loading history...')}</span>
+            <LoadingIndicator>{t('social.history_loading', 'Loading history...')}</LoadingIndicator>
           </div>
         ) : history.length === 0 ? (
           <div className="flex flex-col items-center justify-center p-12 text-zinc-500 bg-white/5 rounded-2xl border border-white/5">

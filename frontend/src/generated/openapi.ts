@@ -8457,6 +8457,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vault/literature/searches/{search_id}/results/{result_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Result Pdf
+         * @description Download only the open PDF link from a result already saved in this vault.
+         */
+        get: operations["get_result_pdf_api_vault_literature_searches__search_id__results__result_id__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vault/literature/synchronizations/{source_id}": {
         parameters: {
             query?: never;
@@ -20576,6 +20596,8 @@ export interface components {
             budget: components["schemas"]["LlmWikiBudgetResponse"] | null;
             /** Can Publish Saved Review */
             can_publish_saved_review?: boolean | null;
+            /** Can Publish With Warnings */
+            can_publish_with_warnings?: boolean | null;
             /** Chunks Total */
             chunks_total: number;
             /** Cost In Per Million Usd */
@@ -20632,6 +20654,8 @@ export interface components {
             review_agent_managed_by?: string | null;
             /** Review Agent Name */
             review_agent_name?: string | null;
+            /** Review Checkpoint Job Id */
+            review_checkpoint_job_id?: string | null;
             /** Review Cost In Per Million Usd */
             review_cost_in_per_million_usd?: number | null;
             /** Review Cost Out Per Million Usd */
@@ -20699,18 +20723,24 @@ export interface components {
             job_id?: string | null;
             /** Model */
             model?: string | null;
+            /** Omitted Notes */
+            omitted_notes?: number | null;
             /** Origins Done */
             origins_done?: number | null;
             /** Origins Total */
             origins_total?: number | null;
             /** Pages Touched */
             pages_touched?: number | null;
+            /** Pending Notes */
+            pending_notes?: number | null;
             /** Pending Passages */
             pending_passages?: number | null;
             /** Phase */
             phase?: string | null;
             /** Progress */
             progress?: number | null;
+            /** Published With Warnings */
+            published_with_warnings?: boolean | null;
             /** Resource Id */
             resource_id?: string | null;
             /** Running */
@@ -20927,6 +20957,11 @@ export interface components {
         /** LlmWikiPublishSavedRequest */
         LlmWikiPublishSavedRequest: {
             /**
+             * Allow Unverified
+             * @default false
+             */
+            allow_unverified: boolean;
+            /**
              * Item Id
              * @default
              */
@@ -20941,6 +20976,8 @@ export interface components {
              * @default
              */
             resource_id: string;
+            /** Review Checkpoint Job Id */
+            review_checkpoint_job_id?: string | null;
             /**
              * Source Table Id
              * @default
@@ -49351,6 +49388,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiteratureWorkResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_result_pdf_api_vault_literature_searches__search_id__results__result_id__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                result_id: string;
+                search_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
             /** @description Validation Error */

@@ -132,6 +132,10 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
     if previous.get("job_id") or previous.get("budget_id"):
         budget = reading_budget.book_status(str(previous.get("budget_id") or ""), vault_root, str(source_table.get("id") or ""), resource_id)
     agent_id, agent_name, agent_managed_by = _agent_identity(runtime)
+    review_checkpoint_job_id = str(previous.get("job_id") or "").strip()
+    can_publish_with_warnings = bool(review_checkpoint_job_id and previous.get("published_with_warnings") is not True
+                                     and not any(origin.get("kind") in {"audio", "video"} for origin in origins)
+                                     and _can_publish_with_warnings(semantic, remaining, saved))
     return {**semantic_cost, **review_fields, "_reading_identity": identity, "estimate_id": fingerprint([identity, source_title, language, rates, batch_size, len(saved.get("plans", {})), previous_plans, token_method, input_bound, output_assumed, high, flex, *([granularity] if granularity != "balanced" else [])]),
             "granularity": granularity,
             "agent_id": agent_id, "agent_name": agent_name, "agent_managed_by": agent_managed_by,
@@ -146,7 +150,9 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
             "source_token_bound": source_tokens, "token_count_method": token_method, "input_token_bound": input_bound,
             "output_tokens_assumed": output_assumed, "output_token_bound": output_bound,
             "cost_usd": low, "cost_with_repairs_usd": high, "budget": budget, "warnings": warnings,
-            "can_publish_saved_review": _can_publish_saved(semantic, remaining, saved)}
+            "can_publish_saved_review": _can_publish_saved(semantic, remaining, saved),
+            "can_publish_with_warnings": can_publish_with_warnings,
+            "review_checkpoint_job_id": review_checkpoint_job_id if can_publish_with_warnings else None}
 
 
 def _agent_identity(runtime: Any) -> tuple[str | None, str | None, str | None]:
@@ -175,6 +181,15 @@ def _can_publish_saved(semantic: bool, remaining: list[dict[str, object]], saved
         and (saved.get("pending_audits") or saved.get("independent_revision"))
     )
 
+
+
+def _can_publish_with_warnings(semantic: bool, remaining: list[dict[str, object]], saved: dict[str, Any]) -> bool:
+    # _saved_state has already checked source, engine, depth and runtime identity.
+    plans = saved.get("plans")
+    return bool(semantic and not remaining and isinstance(plans, dict) and plans
+                and any(records(plan.get("notes")) for plan in plans.values() if isinstance(plan, dict))
+                and not saved.get("review_drafts") and not saved.get("extraction_requests")
+                and saved.get("global_map") and saved.get("notes_map") and saved.get("pending_review_groups"))
 
 
 def _rates(runtime: Any) -> dict[str, Any] | None:
@@ -224,7 +239,8 @@ def _saved_state(previous: dict[str, Any], identity: str, semantic: bool, force:
                  legacy_revision: Callable[[str], str] | None = None) -> tuple[dict[str, Any], int]:
     saved: dict[str, Any] = {}
     previous_plans = 0
-    if not force and previous.get("phase") in {llm_wiki.PHASE_PARTIAL, llm_wiki.PHASE_ERROR}:
+    if not force and (previous.get("phase") in {llm_wiki.PHASE_PARTIAL, llm_wiki.PHASE_ERROR}
+                      or previous.get("published_with_warnings") is True):
         for job_id in llm_wiki_storage.resume_checkpoint_jobs(str(previous.get("job_id") or "")):
             legacy = llm_wiki_storage.load_checkpoint(job_id, "agent-state")
             if semantic and isinstance(legacy, dict) and isinstance(legacy.get("plans"), dict):

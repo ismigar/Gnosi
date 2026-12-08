@@ -1,3 +1,7 @@
+// The dialog also opens from outside the lazy Notebooks page.
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
+import '../NotebooksPage.css';
+
 import { ModalPortal } from '../../../shared/ui/ModalPortal';
 import {
     type RefObject,
@@ -33,6 +37,7 @@ export interface NotebookCreateDialogViewProps {
     readonly filters: NotebookResourceFilters;
     readonly hiddenWithoutSources: number;
     readonly loadingResources: boolean;
+    readonly preparation: 'pending' | 'ready' | 'failed';
     readonly onClose?: () => void;
     readonly onConversationModeChange: (value: NotebookConversationMode) => void;
     readonly onFilterChange: (
@@ -64,6 +69,7 @@ export default function NotebookCreateDialogView({
     filters,
     hiddenWithoutSources,
     loadingResources,
+    preparation,
     onClose,
     onConversationModeChange,
     onFilterChange,
@@ -117,6 +123,12 @@ export default function NotebookCreateDialogView({
                 </header>
 
                 <div className="notebook-modal__body">
+                    {preparation === 'pending' && <LoadingIndicator>
+                        {t('literature.bulk.preparing_notebook', 'Preparing resources for the notebook')}
+                    </LoadingIndicator>}
+                    {preparation === 'failed' && <p role="alert">
+                        {t('literature.result.pdf_error_context')}
+                    </p>}
                     <label className="notebook-field">
                         <span>{t('notebooks.title_label', 'Title')}</span>
                         <input
@@ -213,7 +225,7 @@ export default function NotebookCreateDialogView({
                         <div className="notebook-resource-picker__list">
                             {loadingResources && (
                                 <div className="notebook-empty">
-                                    {t('common.loading', 'Loading...')}
+                                    <LoadingIndicator>{t('common.loading', 'Loading...')}</LoadingIndicator>
                                 </div>
                             )}
                             {!loadingResources && resources.map((resource) => {
@@ -298,7 +310,7 @@ export default function NotebookCreateDialogView({
                     <button
                         type="submit"
                         className="btn-gnosi btn-gnosi-primary"
-                        disabled={selectedIds.size === 0 || creating}
+                        disabled={selectedIds.size === 0 || creating || preparation !== 'ready'}
                     >
                         {creating
                             ? t('notebooks.creating', 'Creating...')

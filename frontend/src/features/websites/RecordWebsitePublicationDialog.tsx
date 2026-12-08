@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
@@ -87,7 +88,7 @@ function Session({ pageId, title, action: initialAction = 'publish', onClose, co
       <div className="space-y-4 overflow-auto p-4 websites-panel">
         {title && <p className="font-semibold">{title}</p>}
         {error && <p role="alert" className="websites-error">{error}</p>}
-        {busy && <p role="status">{t('common.loading')}</p>}
+        {busy && <p role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></p>}
         {!busy && destinations.length === 0 && <p>{t('recordWebsite.noDestinations')}</p>}
         {destinations.length > 0 && <><label className="block">{t('recordWebsite.destination')}<select className="websites-input w-full" disabled={busy || Boolean(job)} value={selected} onChange={event => { setSelected(event.target.value); setPreview(null); }}><option value="">{t('recordWebsite.choose')}</option>{destinations.map(value => <option key={`${value.site_id}:${value.target_id}`} value={`${value.site_id}:${value.target_id}`}>{value.site_name} · {value.target_name} · {t(`websites.environments.${value.environment}`)}</option>)}</select></label>
           {destination && <><p className="break-all">{destination.url}</p><p>{t(published ? 'recordWebsite.published' : 'recordWebsite.unpublished')}</p></>}

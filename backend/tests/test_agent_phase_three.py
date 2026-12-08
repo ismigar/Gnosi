@@ -46,6 +46,8 @@ def test_incremental_fts_upsert_and_stale_metadata(monkeypatch, tmp_path):
     indices.mark_search_index_stale("brain")
     assert indices.search_index_status("brain")["stale"] is True
     assert indices.upsert_search_records("brain", [changed]) == 0
+    assert indices.search_index_status("brain")["stale"] is True
+    assert indices.upsert_search_records("brain", [changed], replace_snapshot=True) == 0
     assert indices.search_index_status("brain")["stale"] is False
     assert indices.search_index_candidates("brain", "updated")[0]["id"] == "n1"
 

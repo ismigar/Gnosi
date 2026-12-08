@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { RefreshButton } from '../../../shared/ui/actions/RefreshButton';
 import { useCallback, useContext, useEffect, useState } from 'react';
 import { BookText, } from 'lucide-react';
@@ -236,7 +237,7 @@ export function BibliographyBlock({ block, editor }: BibliographyBlockProps) {
             </div>
             {loading && (
                 <div className="text-xs text-[var(--text-tertiary)] italic">
-                    {t('citations.loading', { defaultValue: 'Loading references…' })}
+                    <LoadingIndicator>{t('citations.loading', { defaultValue: 'Loading references…' })}</LoadingIndicator>
                 </div>
             )}
             {!loading && citationKeys.length === 0 && (

@@ -1,6 +1,7 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Highlighter, Quote, Copy, Loader2 } from 'lucide-react';
+import { Highlighter, Quote, Copy } from 'lucide-react';
 import { logError } from '../../../shared/notifications/notifyError';
 import { toast } from '../../../shared/notifications/toast';
 import {
@@ -144,7 +145,7 @@ export function PdfAnnotationsToCite({
                     {t('pdf_quotes.title', { defaultValue: "PDF highlights" })}
                     <span className="font-normal text-[var(--text-tertiary)]">({highlights.length})</span>
                 </div>
-                {loading && <Loader2 size={12} className="animate-spin text-[var(--text-tertiary)]" />}
+                {loading && <BusySpinner size={12} className="text-[var(--text-tertiary)]" />}
             </div>
             <div className="max-h-[360px] overflow-y-auto divide-y divide-[var(--border-primary)]/40">
                 {!loading && highlights.length === 0 && (

@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../ui/loading/ActivityIndicator';
 import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -46,7 +47,7 @@ export function CitationEvidencePanel({
             </div>
             {loading ? (
                 <p className="text-xs text-[var(--text-tertiary)]">
-                    {t('llm_wiki.evidence_loading', 'Loading excerpt…')}
+                    <LoadingIndicator>{t('llm_wiki.evidence_loading', 'Loading excerpt…')}</LoadingIndicator>
                 </p>
             ) : null}
             {evidence?.segment?.text ? (

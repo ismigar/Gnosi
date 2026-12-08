@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../../shared/ui/loading/ActivityIndicator';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -9,5 +10,5 @@ export const EmbedRenderer = lazy(() => import('../EmbedRenderer').then(module =
 
 export function DeferredBlock({ children }: { readonly children: ReactNode }) {
     const { t } = useTranslation();
-    return <Suspense fallback={<span role="status" aria-busy="true">{t('common.loading')}</span>}>{children}</Suspense>;
+    return <Suspense fallback={<span role="status" aria-busy="true"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></span>}>{children}</Suspense>;
 }

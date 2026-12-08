@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { lazy, Suspense } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { ChevronRight } from 'lucide-react';
@@ -13,7 +14,7 @@ const BlockEditor = lazy(() => import('../editor/BlockEditor').then(module => ({
 const ZoteroReaderTab = lazy(() => import('../../reader/zotero/ZoteroReaderTab').then(module => ({ default: module.ZoteroReaderTab })));
 
 function EditorFallback({ label }: { readonly label: string }) {
-  return <div className="h-full flex items-center justify-center text-sm text-[var(--text-secondary)] animate-pulse">{label}</div>;
+  return <div className="h-full flex items-center justify-center text-sm text-[var(--text-secondary)]"><LoadingIndicator>{label}</LoadingIndicator></div>;
 }
 export function EditorPane({ dashboard, tabId }: {
   dashboard: DashboardController;

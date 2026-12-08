@@ -38,6 +38,7 @@ _BRAIN_SCHEMA_DEFINITIONS: list[tuple[str, str, dict[str, str]]] = [
         "select",
         {"ca": "Tipus d’idea", "en": "Idea type", "es": "Tipo de idea", "fr": "Type d’idée"},
     ),
+    ("page", "number", {"ca": "Pàgina", "en": "Page", "es": "Página", "fr": "Page"}),
     ("position", "number", {"ca": "Posició", "en": "Position", "es": "Posición", "fr": "Position"}),
     (
         "based_on",
@@ -54,7 +55,7 @@ _BRAIN_SCHEMA_DEFINITIONS: list[tuple[str, str, dict[str, str]]] = [
 _BRAIN_SOURCE_NAMES = {"ca": "Font", "en": "Source", "es": "Fuente", "fr": "Source"}
 _BRAIN_SOURCE_SINGULAR_TOKENS = {"font", "source", "fuente"}
 _BRAIN_SOURCE_PLURAL_TOKENS = {"fonts", "sources", "fuentes"}
-BRAIN_SOURCE_CONTRACT_REVISION = 2
+BRAIN_SOURCE_CONTRACT_REVISION = 3
 Config = dict[str, object]
 ConfigT = TypeVar("ConfigT", Config, PageMetadata)
 _BRAIN_VIEW_DEF_RE = _legacy.re.compile("<!--\\s*gnosi-view:def\\s+(?P<payload>\\{.*?\\})\\s*-->")
@@ -66,6 +67,7 @@ _BRAIN_ROLE_SPECS: dict[str, tuple[set[str], str]] = {
         "select",
     ),
     "position": ({"posicio", "position", "ordre"}, "number"),
+    "page": ({"pagina", "page"}, "number"),
     "areas": ({"arees", "area", "areas", "domaines"}, "multi_select"),
     "tags": ({"tags", "etiquetes", "etiquetas", "etiquettes"}, "multi_select"),
 }
@@ -161,6 +163,19 @@ def ensure_brain_table_schema(
     return added
 
 
+def ensure_brain_page_schema(table_id: str, locale: str) -> None:
+    """Register the page role before a direct processing run on older vaults."""
+    from dataclasses import replace
+
+    if any(prop.get("type") == "number" and bindings(prop).get("llm-wiki") == "page"
+           for prop in iterable_values((_legacy._table_by_id(table_id) or {}).get("properties") or [])
+           if is_record(prop)):
+        return
+    page_only = replace(_BRAIN_SCHEMA_DEPENDENCIES,
+                        schema=lambda language: [row for row in _brain_schema(language) if row[0] == "page"])
+    _llm_wiki_schema.ensure_brain_table_schema(table_id, locale, None, page_only)
+
+
 def _brain_schema_token(value: object) -> str:
     """Accent-insensitive token used only for semantic schema discovery."""
     import unicodedata
@@ -183,13 +198,15 @@ def _infer_brain_roles(table: RecordReader | None) -> dict[str, str]:
         roles["section"] = str(section_prop["id"])
     for role, (tokens, expected_type) in _BRAIN_ROLE_SPECS.items():
         candidate = next(
-            (prop for prop in properties if bindings(prop).get("llm-wiki") == role), None
+            (prop for prop in properties if bindings(prop).get("llm-wiki") == role
+             and (role != "page" or prop.get("type") == expected_type)), None
         )
         candidate = candidate or next(
             (
                 prop
                 for prop in properties
-                if any(
+                if (role != "page" or bindings(prop).get("llm-wiki") in (None, role))
+                and any(
                     _brain_schema_token(name) in tokens
                     for name in [prop.get("name"), *iterable_values(prop.get("aliases") or [])]
                 )

@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../../shared/ui/loading/ActivityIndicator';
 import { Archive, Trash2 } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -41,7 +42,7 @@ export function MailListMenus({ controller }: MailListMenusProps) {
             </div>
             {controller.moveMenu.folders.length === 0 ? (
               <div className="px-3 py-2 text-[13px] text-[var(--text-secondary)]">
-                {t('common.loading')}
+                <LoadingIndicator>{t('common.loading')}</LoadingIndicator>
               </div>
             ) : controller.moveMenu.folders
               .filter((folder) => folder.name !== controller.moveMenu?.msg.imap_folder)
@@ -76,7 +77,9 @@ export function MailListMenus({ controller }: MailListMenusProps) {
             className="fixed bg-[var(--bg-primary)] border border-[var(--border-primary)] rounded-xl shadow-xl py-1 w-52 animate-in fade-in zoom-in-95 duration-100"
             style={{
               left: controller.batchMoveMenu.x,
-              top: controller.batchMoveMenu.y,
+              bottom: controller.batchMoveMenu.bottom,
+              maxHeight: `calc(100dvh - ${String(controller.batchMoveMenu.bottom)}px - 8px)`,
+              overflowY: 'auto',
               zIndex: 'var(--z-popover)',
             }}
             onClick={(event) => {
@@ -92,7 +95,7 @@ export function MailListMenus({ controller }: MailListMenusProps) {
             </div>
             {controller.batchMoveMenu.folders.length === 0 ? (
               <div className="px-3 py-2 text-[13px] text-[var(--text-secondary)]">
-                {t('common.loading')}
+                <LoadingIndicator>{t('common.loading')}</LoadingIndicator>
               </div>
             ) : controller.batchMoveMenu.folders.map((folder) => (
               <button

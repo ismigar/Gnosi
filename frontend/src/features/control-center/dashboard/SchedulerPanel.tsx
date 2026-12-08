@@ -1,4 +1,5 @@
-import {Play, Clock, Loader2} from 'lucide-react';
+import { BusySpinner, LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
+import {Play, Clock} from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import type {DashboardState} from './useDashboard';
 import {ScheduledFileStatus} from '../../../shared/ui/loading/ScheduledFileStatus';
@@ -13,7 +14,7 @@ return <>{automationsEnabled && selectedControlTab === 'schedulers' && (
                         {selectedTask && <div className="ai-resource-card__actions"><button type="button" onClick={() => { setParams({ tab: 'schedulers', kind: 'system' }); }}>{t('activity.show_all_services')}</button></div>}
                         {schedulerError && <div role="alert">{t('dashboard.scheduler_load_error')}: {schedulerError}<button type="button" onClick={() => { void fetchSchedulers(); }}>{t('common.retry')}</button></div>}
                         {schedulerLoading ? (
-                            <p className="text-[var(--text-secondary)] py-4 text-center">{t('dashboard.loading_tasks')}</p>
+                            <p className="text-[var(--text-secondary)] py-4 text-center"><LoadingIndicator>{t('dashboard.loading_tasks')}</LoadingIndicator></p>
                         ) : visibleSchedulers.length === 0 && !schedulerError ? (
                             <p className="text-[var(--text-secondary)] py-4 text-center">{t(selectedTask ? 'activity.service_unavailable' : 'dashboard.no_tasks')}</p>
                         ) : (
@@ -95,7 +96,7 @@ return <>{automationsEnabled && selectedControlTab === 'schedulers' && (
                                                 className="btn-gnosi btn-gnosi-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5 ml-auto"
                                             >
                                                 {executingTasks.has(task.name) ? (
-                                                    <Loader2 size={12} className="animate-spin" />
+                                                    <BusySpinner size={12} />
                                                 ) : (
                                                     <Play size={12} />
                                                 )}

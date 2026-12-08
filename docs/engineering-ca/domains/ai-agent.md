@@ -816,6 +816,21 @@ incloses les taules dins de pàgines. Ofereix la revisió determinista amb el
 resum a la mateixa vista i propostes de connexió amb IA que actualitzen i obren
 la bústia existent. Les accions de manteniment ja no apareixen als ajustos.
 
+Després de publicar, la cerca del Cervell incorpora les notes que s’han escrit i
+Gnosi actualitza els índexs del recurs i de les dimensions afectades. Aquesta
+passada no torna a llegir la resta de notes. Si un fitxer necessari no està
+disponible, o si hi ha una revisió global en curs, els canvis pendents es desen
+al Mac i la publicació de les notes no es dona per fallida. Una actualització
+parcial conserva les entrades de cerca anteriors que no s’han pogut comprovar.
+**Eines del Cervell → Revisar Cervell** i el manteniment programat reintenten
+primer els índexs pendents, sense republicar les notes ni demanar cap revisió
+amb IA.
+
+Editar una nota de lectura conserva l’apartat que ja tenia sense tornar-lo a
+cercar. Així, si l’apartat no està disponible temporalment, el desat automàtic
+no queda bloquejat. Per assignar un altre apartat, cal que pertanyi a la
+mateixa font.
+
 `backend/domains/configuration/llm_wiki.py` valida la taula Brain, les taules
 d’origen, les dimensions categòriques, els camps de fitxer/URL, els valors fixos
 i els destins de relació abans de mutar l’esquema. Després crea els rols i les
@@ -1570,6 +1585,10 @@ L’objectiu més breu demanat al segon intent de reducció deixa marge; l’acc
 La interpretació i la revisió conjunta seleccionen identificadors locals de cites entre fragments numerats que cobreixen els originals subministrats sencers, des de la primera resposta del model. Gnosi restaura el text exacte abans de les mateixes comprovacions d’esquema, passatge principal i cites; una correcció de sintaxi utilitza les mateixes opcions. El pressupost d’entrada inclou el catàleg numerat i els espais en blanc es mantenen units a les evidències originals. Les reparacions d’interpretació inclouen diagnòstics per nota i conserven els passatges vàlids i la memòria semàntica. La memòria cau de l’operació conserva el contracte validat de selecció, mentre que els checkpoints de lectura mantenen cites literals, de manera que la feina completada compatible es pot reutilitzar. Les evidències només de context, ambigües, buides o inventades continuen sent invàlides. El màxim de dues crides i el pressupost no canvien. Els errors de cites utilitzen el missatge d’evidències traduït existent i conserven els detalls tècnics.
 
 Les interpretacions utilitzen entrades amb clau `passage_N`; la revisió utilitza entrades `note_N` amb una substitució o null per conservar l’original. Cada entrada exigeix `primary_quote_ids` no buits, enumerats exclusivament a partir de la seva font. Els `context_quote_ids` addicionals no poden substituir l’evidència principal. Les reparacions parcials imposen les mateixes restriccions. Les definicions compartides dels camps limiten la mida de l’esquema. La validació local rebutja passatges desplaçats i cites d’una altra font abans de vincular-los; els plans de lectura desats continuen sent compatibles.
+
+L’índex generat del recurs agrupa les notes de lectura vigents per la relació d’apartat que ja tenen desada. Ordena els apartats com al document i, dins de cadascun, les notes per pàgina del PDF i posició. L’enllaç a la pàgina aprofita la citació publicada o el localitzador desat. No s’inventen apartats ni pàgines i no es torna a processar la font.
+
+La taula del Cervell també té la columna numèrica Pàgina. La publicació l’omple amb una citació PDF verificada, preferentment la principal de la nota; no substitueix la posició de lectura ni inventa pàgines per a altres formats.
 
 La versió 2 de la identitat de lectura normalitza les claus dels diccionaris i l’ordre de l’índex de coneixement. Els límits de coneixement i catàlegs de relacions s’apliquen després d’una ordenació estable, de manera que una recàrrega no pot seleccionar un subconjunt arbitrari diferent. Els components de la identitat es desen per al diagnòstic; l’ordre de les fonts, el text, les classificacions i la política d’execució continuen sent rellevants. Els mapes de prosa complets tenen una identitat pròpia basada en el material exacte, el títol, la llengua i la política d’execució fixada, independent de la classificació i el context de coneixement. Es poden reutilitzar encara que calgui regenerar les notes provisionals. Les memòries cau de mapes antics requereixen evidència explícita d’una resposta completa del proveïdor abans de migrar-les.
 

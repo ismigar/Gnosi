@@ -1,4 +1,5 @@
-import { Check, Link2, Loader, Unlink } from 'lucide-react';
+import { BusySpinner, LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
+import { Check, Link2, Unlink } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { INPUT_STYLE, SMALL_BUTTON_STYLE } from './notionImportStyles';
@@ -14,7 +15,7 @@ export function NotionConnectionPanel({
     const { actions, setters, state } = viewModel;
     if (state.connected === null) {
         return <div style={{ color: 'var(--text-tertiary)', padding: 8 }}>
-            {t('common.loading', { defaultValue: 'Loading...' })}
+            <LoadingIndicator>{t('common.loading', { defaultValue: 'Loading...' })}</LoadingIndicator>
         </div>;
     }
     if (!state.connected) {
@@ -103,7 +104,7 @@ export function NotionConnectionPanel({
                     type="button"
                 >
                     {state.busy === 'list'
-                        ? t('common.loading', { defaultValue: 'Loading...' })
+                        ? <LoadingIndicator announce={false}>{t('common.loading', { defaultValue: 'Loading...' })}</LoadingIndicator>
                         : t('settings.notion.list_databases_button', {
                             defaultValue: 'List databases',
                         })}
@@ -115,7 +116,7 @@ export function NotionConnectionPanel({
                     type="button"
                 >
                     {state.busy === 'linked'
-                        ? <Loader className="animate-spin" size={14} />
+                        ? <BusySpinner size={14} />
                         : <Unlink size={14} />}
                     {state.busy === 'linked'
                         ? t('settings.notion.searching', { defaultValue: 'Searching…' })

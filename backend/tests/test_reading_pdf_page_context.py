@@ -65,6 +65,45 @@ def test_repeated_pdf_margins_do_not_hide_the_text_on_either_side_of_a_page_brea
     assert page_context(edges, [other], [other]).additions == [separate]
 
 
+
+def test_source_repair_can_read_second_list_item_after_the_page_break(monkeypatch):
+    book, _, _ = setup()
+    tail = segment("tail", 2, 5, "There are two safeguards. The first requires independent")
+    head = segment("head", 3, 2, "measurement of changes.")
+    second = segment("item", 3, 3, "The second requires a written record of all changes.")
+    other_page = segment("distant", 4, 1, "An unrelated chapter follows.")
+    other_pdf = segment("other-document", 3, 3, "This passage belongs to a different PDF.")
+    header = segment("header", 3, 1, "Field observations")
+    owner = chunk("book", tail)
+    book.chunks = [owner, chunk("other", other_pdf), chunk("book", header, head),
+                   chunk("book", second, other_page)]
+    from backend.domains.llm_wiki.semantic_quote_contracts import segment_source_key
+    book.__dict__["pdf_margin_layout"] = ({segment_source_key(header)}, {})
+    captured = []
+
+    def repair(_reader, _reviewer, primary, _draft, evidence, _diagnostic, context, *args, **kwargs):
+        assert primary == tail
+        assert context.bindings == ((segment_source_key(tail), segment_source_key(head)),)
+        assert [original["id"] for original in context.additions] == ["head", "item"]
+        request = context.prompt({"instruction": "Repair", "primary_passages": [source_view(primary)]})
+        assert [entry["location"]["page"] for entry in request["retrieved_originals"]] == [3, 3]
+        assert second["text"] in encoded(request)
+        assert other_page not in [*evidence, *context.additions]
+        assert other_pdf not in [*evidence, *context.additions]
+        captured.append(True)
+        return {"reason": "The original specifies two independently supported safeguards.", "notes": [], "needs_specialist": False}
+
+    monkeypatch.setattr("backend.domains.llm_wiki.passage_repair.repair_passage", repair)
+    attach_reviewer(book, lambda *_: pytest.fail("A synthetic test must not call a model."))
+    draft = {"passages": [{"reason": "The second safeguard is missing.", "notes": [], "needs_specialist": True,
+                           "reader_validation_error": "Incomplete enumeration"}],
+             "questions": [], "warnings": [], "themes": [], "contradictions": []}
+    plans, _ = bind_reviewed_interpretation(book, book.dependencies.reviewer, [owner], [tail], draft,
+        prior_issues={(owner["id"], tail["id"]): "The second safeguard is missing."})
+    assert captured == [True]
+    assert list(plans) == [owner["id"]]
+
+
 @pytest.mark.parametrize("transport", ["attachment", "leased_attachment", "url"])
 @pytest.mark.parametrize("layout", ["single_line", "multiline", "numbered"])
 def test_exact_printed_pdf_margins_are_excluded_from_merged_body_slices(tmp_path, monkeypatch, transport, layout):
@@ -507,3 +546,23 @@ def test_numbered_audit_citations_bind_to_the_selected_original_and_slice(lookal
     assert apply_changes(result, drafts, primary, [*evidence, left], [])[0]["citations"][-1]["segment_id"] == right["id"]
     assert audit_passage(book, book.dependencies.reviewer, primary, drafts, evidence, plan,
                          {"key": key, "answer": result}, None)[1] == result
+
+
+def test_repair_keeps_body_citations_but_does_not_require_a_repeated_pdf_header():
+    from backend.domains.llm_wiki.passage_repair import _validate_evidence_preservation
+    from backend.domains.llm_wiki.semantic_quote_contracts import segment_source_key
+
+    header = segment("header", 3, 1, "Field observations")
+    body = segment("body", 3, 2, "The second safeguard requires a written record.")
+    body_cite = {"segment_id": "body", "quote": body["text"]}
+    margin_cite = {"segment_id": "header", "quote": header["text"]}
+    draft = {"body_md": str(body["text"]), "citations": [margin_cite, body_cite]}
+    corrected = {"body_md": str(body["text"]), "citations": [body_cite]}
+    originals = [header, body]
+    margins = {segment_source_key(header)}
+
+    _validate_evidence_preservation(False, [corrected], [draft], [draft], originals, margins)
+    with pytest.raises(ValueError, match="preserving its previous source evidence"):
+        _validate_evidence_preservation(False, [corrected], [draft], [], originals, set())
+    with pytest.raises(ValueError, match="preserving its previous source evidence"):
+        _validate_evidence_preservation(False, [dict(corrected, citations=[])], [draft], [], originals, margins)

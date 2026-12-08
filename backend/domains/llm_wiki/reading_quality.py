@@ -61,7 +61,8 @@ def validate_coverage_rows(coverage: object) -> None:
         validate_boundary_coverage(row.get('reason', ''))
 
 
-def prose_issues(note: dict[str, object], evidence: list[dict[str, object]], language: str = "") -> list[str]:
+def prose_issues(note: dict[str, object], evidence: list[dict[str, object]], language: str = "", *,
+                 allow_processing_boundary_caveat: bool = False) -> list[str]:
     """Reject leaked transport references, undefined footnotes and mixed-script corruption."""
     text = str(note.get("title", "")) + "\n" + str(note.get("body_md", ""))
     issues = []
@@ -75,7 +76,7 @@ def prose_issues(note: dict[str, object], evidence: list[dict[str, object]], lan
     # A final reading note explains the source, not an unfinished processing
     # boundary. This flags residual wording for source-grounded correction;
     # it never reconstructs or deletes the uncertain claim automatically.
-    if language and any(_boundary_caveat(sentence)
+    if not allow_processing_boundary_caveat and language and any(_boundary_caveat(sentence)
                         and sentence.casefold() not in originals.casefold()
                         for sentence in re.split(r"(?<=[.!?])\s+|\n+", str(note.get("body_md", "")))):
         issues.append("Residual processing-boundary caveat in the note. Read the complete adjacent originals and"

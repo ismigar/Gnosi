@@ -1,9 +1,10 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import {
   ChevronDown,
   ChevronRight,
   Clock3,
   Filter,
-  LoaderCircle,
+
   Search,
   Sparkles,
   X,
@@ -61,7 +62,7 @@ function SearchPanel({ controller, language, queryInputRef, t }: SearchPanelProp
             type="button"
           >
             {state.busy === 'ai'
-              ? <LoaderCircle className="spin" size={16} />
+              ? <BusySpinner size={16} />
               : <Sparkles size={16} />}
             {' '}{state.busy === 'ai'
               ? t('literature.ai.generating')
@@ -73,7 +74,7 @@ function SearchPanel({ controller, language, queryInputRef, t }: SearchPanelProp
             type="submit"
           >
             {state.busy === 'search'
-              ? <LoaderCircle className="spin" size={16} />
+              ? <BusySpinner size={16} />
               : <Search size={16} />}
             {' '}{t('literature.search.submit')}
           </button>

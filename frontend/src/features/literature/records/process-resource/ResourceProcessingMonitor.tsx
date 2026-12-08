@@ -1,5 +1,6 @@
+import { BusySpinner, ProgressBar } from '../../../../shared/ui/loading/ActivityIndicator';
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Loader2, Maximize2, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Maximize2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useModalKeyboard } from '../../../../shared/hooks/useModalKeyboard';
 import { useProcessResourceController } from './useProcessResourceController';
@@ -20,6 +21,7 @@ function ProcessingDetails({ task, onClose }: { readonly task: ResourceProcessin
         granularity={controller.granularity} onGranularity={controller.setGranularity}
         canStart={controller.canStart}
         canPublishSaved={controller.canPublishSaved} onPublishSaved={() => { void controller.publishSaved(); }}
+        canPublishWithWarnings={controller.canPublishWithWarnings} onPublishWithWarnings={controller.publishWithWarnings}
         error={task.error} force={controller.force} fresh={controller.fresh} onReprocess={controller.reprocess} job={task.job} modalRef={modalRef}
         onCancel={onClose} onDismiss={onClose} onStart={() => { void controller.start(); }}
         state={task.state} title={task.title} />;
@@ -30,15 +32,18 @@ function ProcessingCard({ task, onOpen }: { readonly task: ResourceProcessingTas
     const phase = getProcessPhase(task.job);
     const progress = getProgressPercent(task.job);
     const running = task.state === 'running';
-    const needsReview = (task.job?.warnings?.length ?? 0) > 0;
-    const Icon = running ? Loader2 : task.state === 'done' && !needsReview ? CheckCircle2 : AlertTriangle;
+    const publishedWithWarnings = task.state === 'done' && task.job?.published_with_warnings === true;
+    const needsReview = publishedWithWarnings || (task.job?.warnings?.length ?? 0) > 0;
+    const Icon = task.state === 'done' && !needsReview ? CheckCircle2 : AlertTriangle;
     const status = running ? t(`llm_wiki.phase_${phase.key}`, phase.defaultLabel)
-        : task.state === 'done' ? needsReview ? t('llm_wiki.done_with_warnings', 'Saved with observations to review') : t('llm_wiki.done_title', 'Resource processed')
+        : publishedWithWarnings ? t('llm_wiki.published_with_warnings_title', 'Published with warnings')
+            : task.state === 'done' ? needsReview ? t('llm_wiki.done_with_warnings', 'Saved with observations to review') : t('llm_wiki.done_title', 'Resource processed')
             : t('llm_wiki.background_error', 'Processing needs attention');
     return <article className="resource-processing-card">
         <button type="button" className="resource-processing-card-open" onClick={onOpen}
             aria-label={t('llm_wiki.background_open', { defaultValue: 'Show processing details: {{title}}', title: task.title || t('llm_wiki.modal_title') })}>
-            <Icon size={18} aria-hidden="true" className={running ? 'animate-spin text-[var(--gnosi-primary)]' : task.state === 'done' && !needsReview ? 'text-green-500' : 'text-[var(--status-warning)]'} />
+            {running ? (progress === null && <BusySpinner size={18} className="text-[var(--gnosi-primary)]" />)
+                : <Icon size={18} aria-hidden="true" className={task.state === 'done' && !needsReview ? 'text-green-500' : 'text-[var(--status-warning)]'} />}
             <span className="resource-processing-card-content">
                 <span className="resource-processing-card-title">{task.title || t('llm_wiki.modal_title', 'Process resource into the Brain')}</span>
                 <span className="resource-processing-card-status" role="status">{status}</span>
@@ -48,14 +53,11 @@ function ProcessingCard({ task, onOpen }: { readonly task: ResourceProcessingTas
                 {(task.job?.pending_passages ?? 0) > 0 && <span className="resource-processing-card-status">
                     {t('llm_wiki.reading_pending_count', { defaultValue: '{{count}} passages awaiting review', count: task.job?.pending_passages ?? 0 })}
                 </span>}
-                {running && <span className="resource-processing-card-progress" role="progressbar" aria-label={status}
-                    aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress ?? undefined}>
-                    <span className={progress === null ? 'animate-pulse' : ''} style={{ width: `${String(progress ?? 25)}%` }} />
-                </span>}
+                {running && progress !== null && <ProgressBar className="mt-1" value={progress} label={status} />}
             </span>
             <Maximize2 size={14} aria-hidden="true" />
         </button>
-        {!running && <button type="button" className="gnosi-close-btn" onClick={() => { dismissResourceProcessingTask(task.id); }}
+        {!running && <button type="button" className="gnosi-close-btn" onClick={() => { dismissResourceProcessingTask(task.id, true); }}
             aria-label={t('llm_wiki.background_dismiss', { defaultValue: 'Dismiss processing result: {{title}}', title: task.title || t('llm_wiki.modal_title') })}><X /></button>}
     </article>;
 }

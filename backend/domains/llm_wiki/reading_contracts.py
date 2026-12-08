@@ -39,7 +39,9 @@ def _citations(
         if not isinstance(quote, str) or not quote.strip():
             errors.append(f"citations[{index}]: Every citation needs an exact quote")
         elif not any(
-            citation.get("segment_id") == s["id"] and quote in str(s["text"]) for s in evidence
+            citation.get("segment_id") == s["id"] and quote in str(s["text"])
+            and (citation.get("source_locator") is None or citation["source_locator"] == s.get("locator"))
+            for s in evidence
         ):
             errors.append(f"citations[{index}]: Citations must be exact substrings of supplied original passages")
     if not any(

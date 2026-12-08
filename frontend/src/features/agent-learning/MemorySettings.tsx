@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { useCallback, useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -99,7 +100,7 @@ export function MemoryList({ agentId, skills, canEdit }: { readonly agentId: str
         {error && <p role="alert" className="agent-learning__error">{error}</p>}
         {!canEdit && <p>{t('learning.read_only')}</p>}
         {editing && <MemoryEditor key={editing === 'new' ? 'new' : editing.memory_id} memory={editing === 'new' ? undefined : editing} projects={projects} skills={skills} busy={busy} onSave={save} onCancel={() => { setEditing(null); }} />}
-        {loading && <p role="status">{t('common.loading')}</p>}
+        {loading && <p role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></p>}
         {!loading && !error && !filtered.length && <p>{t(memories.length ? 'learning.no_matches' : 'learning.no_memories')}</p>}
         {filtered.map(memory => <article className="agent-learning__card" key={memory.memory_id}>
             <pre>{memory.text}</pre>

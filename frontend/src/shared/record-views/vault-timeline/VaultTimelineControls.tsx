@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../ui/loading/ActivityIndicator';
 import { useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight, Plus, Undo2, Scan } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
@@ -49,7 +50,7 @@ function ZoomActions({ controller }: { readonly controller: TimelineController }
         {controller.canEditDependencies ? <button type="button" disabled={!controller.canUndo || controller.saving} aria-label={t('timeline.undo', 'Undo timeline change')} title={t('timeline.undo', 'Undo timeline change')}
             className="rounded-md p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] disabled:opacity-30"
             onClick={() => { void controller.undo().catch((error: unknown) => { notifyError('timeline-undo', error, t(timelineErrorKey(error))); }); }}><Undo2 size={15} /></button> : null}
-        {controller.saving ? <span role="status" className="text-xs text-[var(--text-tertiary)]">{t('timeline.saving', 'Saving…')}</span> : null}
+        {controller.saving ? <span role="status" className="text-xs text-[var(--text-tertiary)]"><LoadingIndicator>{t('timeline.saving', 'Saving…')}</LoadingIndicator></span> : null}
     </div>;
 }
 

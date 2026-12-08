@@ -143,6 +143,16 @@ Els registres s'adrecen als desenvolupadors i s'escriuen en anglès. No han de
 contenir credencials, respostes de proveïdors sense depurar ni contingut sensible
 complet de l'usuari.
 
+## Indicadors de càrrega
+
+Feu servir `PageLoadingState` per centrar una espera de durada desconeguda en
+una pantalla sencera o durant l’arrencada. Per a un panell o una acció,
+col·loqueu `LoadingIndicator` al costat del control o contingut afectat. Tots
+dos mostren un anell giratori i un text breu; respecteu l’opció de moviment
+reduït. Feu servir `ProgressBar` només amb un percentatge calculat a partir
+d’unitats o bytes reals. No inventeu percentatges ni afegiu una segona
+animació per a la mateixa espera.
+
 ## Internacionalització
 
 Les cadenes del frontend visibles per l'usuari passen per `react-i18next` i
@@ -174,3 +184,7 @@ lectura, escriptura, comunicació externa o canvi destructiu. Segons l'efecte
 s'apliquen comprovacions de rol, serveis acotats, registres de confirmació i
 operacions recuperables. La confirmació del client, per si sola, no autoritza
 l'acció del backend.
+
+## Estat de les operacions en curs
+
+Si no se sap quant falta, mostra `LoadingIndicator` a `frontend/src/shared/ui/loading/ActivityIndicator.tsx`: un donut giratori amb un missatge localitzat. En controls compactes, `BusySpinner` pot acompanyar el text existent. Reserva `ProgressBar` per a un percentatge real, no per a valors desconeguts. Respecta les preferències de moviment reduït.

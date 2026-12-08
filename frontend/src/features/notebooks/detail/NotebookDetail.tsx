@@ -1,4 +1,5 @@
-import { LoaderCircle } from 'lucide-react';
+
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { useTranslation } from 'react-i18next';
 import { useNotebookController } from './useNotebookController';
 import NotebookDetailHeader from './NotebookDetailHeader';
@@ -12,7 +13,7 @@ export function NotebookDetail({ notebookId }: { notebookId: string }) {
     const { t } = useTranslation();
     const state = useNotebookController(notebookId);
     const { notebook, loading } = state;
-    if (loading || !notebook) return <div className="notebooks-page notebook-detail-loading"><LoaderCircle className="animate-spin" /> {t('common.loading', 'Loading...')}</div>;
+    if (loading || !notebook) return <div className="notebooks-page notebook-detail-loading"><BusySpinner /> {t('common.loading', 'Loading...')}</div>;
     const controller = { ...state, notebook };
     return (
         <div className="notebook-detail">

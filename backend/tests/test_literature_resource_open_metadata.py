@@ -172,3 +172,118 @@ def test_mark_resource_membership_skips_unavailable_cloud_files(
     assert annotated[0]["in_resources"] is True
     assert annotated[0]["resource_id"] == "res-ok"
     assert annotated[1]["in_resources"] is False
+
+
+
+def test_browsing_cloud_resources_uses_current_index_without_hydrating_or_weakening_import(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from backend.api import vault_routes
+    from backend.domains.vault.pages import index_service
+    from backend.services.workspace_service import WorkspaceContext
+    from backend.utils.metadata_io import MetadataUnavailable
+
+    folder = tmp_path / "Resources"
+    folder.mkdir()
+    sources = {i: folder / f"resource-{i}.md" for i in range(120)}
+    for path in sources.values():
+        path.write_text("synthetic data", encoding="utf-8")
+    reads: list[Path] = []
+    index_requests: list[Path] = []
+
+    def no_cloud_read(path: Path, *, encoding: str) -> str:
+        reads.append(path)
+        raise MetadataUnavailable("Cloud storage cannot read the file right now.")
+
+    def existing_index(vault: Path) -> list[index_service.PageCacheEntry]:
+        index_requests.append(vault)
+        rows: list[index_service.PageCacheEntry] = []
+        for i, path in sources.items():
+            info = path.stat()
+            rows.append({
+                "path": str(path), "id": f"resource-{i}",
+                "mtime_ns": info.st_mtime_ns - (1 if i == 1 else 0), "size": info.st_size,
+                "metadata": {"id": f"resource-{i}", "title": "Fixture", "DOI": f"10.1000/cloud-{i}"},
+                "_cloud_pending": i == 2,
+            })
+        return rows
+
+    monkeypatch.setattr(literature, "get_primary_vault_path", lambda: tmp_path)
+    monkeypatch.setattr(literature, "is_native_vault_file", lambda *_, **_options: True)
+    monkeypatch.setattr(literature, "read_vault_text", no_cloud_read)
+    monkeypatch.setattr(vault_routes, "_resolve_table_folder_from_metadata", lambda _: folder)
+    monkeypatch.setattr(vault_routes, "get_reference_table_id", lambda: "table")
+    monkeypatch.setattr(index_service, "get_available_page_entries", existing_index)
+    context = WorkspaceContext("workspace", "tester", "editor", tmp_path, ["read"])
+    works = [
+        {"id": f"work-{i}", "title": "Fixture", "identifiers": {"doi": f"10.1000/cloud-{i}"}}
+        for i in range(4)
+    ]
+
+    annotated = literature.mark_resource_membership(works, context)
+    assert [row["resource_id"] for row in annotated] == ["resource-0", None, None, "resource-3"]
+    assert [row["in_resources"] for row in annotated] == [True, False, False, True]
+    assert index_requests == [tmp_path]
+    assert reads == []
+
+    # The result annotation must not poison the strict import's fresh-read cache.
+    with pytest.raises(MetadataUnavailable):
+        literature._existing_resources("table")
+    assert len(reads) == 1
+
+
+def test_import_waits_for_cloud_metadata_off_loop_and_serializes_writes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import asyncio
+
+    from fastapi import BackgroundTasks
+
+    from backend.api import vault_routes
+    from backend.services.context_vars import active_vault_path
+    from backend.services.literature_models import canonical_work
+    from backend.services.workspace_service import WorkspaceContext
+    from backend.utils import metadata_io
+
+    folder = tmp_path / "resources"
+    folder.mkdir()
+    stored = folder / "test.md"
+    writes = 0
+
+    def read(path: Path, *, encoding: str) -> str:
+        # The real native provider cannot wait for this read on the ASGI loop.
+        assert not metadata_io._on_event_loop()
+        assert active_vault_path.get() == tmp_path
+        return path.read_text(encoding=encoding)
+
+    async def save(_request, _tasks, _context):
+        nonlocal writes
+        writes += 1
+        await asyncio.sleep(0.05)
+        stored.write_text("test", encoding="utf-8")
+        return {"id": "resource-one", "title": "Synthetic resource"}
+
+    monkeypatch.setattr(literature, "get_primary_vault_path", lambda: tmp_path)
+    monkeypatch.setattr(literature, "read_vault_text", read)
+    monkeypatch.setattr(vault_routes, "_resolve_table_folder_from_metadata", lambda _metadata: folder)
+    monkeypatch.setattr(vault_routes, "get_reference_table_id", lambda: "table")
+    monkeypatch.setattr(vault_routes, "ensure_reference_table_schema", lambda _table: 0)
+    monkeypatch.setattr(vault_routes, "create_page", save)
+    monkeypatch.setattr(vault_routes, "parse_frontmatter", lambda _raw, _path: (
+        {"DOI": "10.1000/cloud", "id": "resource-one", "title": "Synthetic resource"}, "",
+    ))
+    monkeypatch.setattr(literature, "work_to_resources", lambda _work: {})
+    work = canonical_work(
+        "crossref", "synthetic", title="Synthetic resource", identifiers={"doi": "10.1000/cloud"},
+    )
+    context = WorkspaceContext("workspace", "tester", "editor", tmp_path, ["read"])
+
+    async def run():
+        return await asyncio.gather(*(
+            literature.import_works([work], BackgroundTasks(), context) for _ in range(2)
+        ))
+
+    responses = asyncio.run(run())
+    assert writes == 1
+    assert sorted(result["imported_count"] for result in responses) == [0, 1]
+    assert all(result["resource_ids"] == ["resource-one"] for result in responses)

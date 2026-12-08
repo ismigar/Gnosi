@@ -439,6 +439,10 @@ export function useLiteratureReview({
       loadDetail,
       addSelected,
       addSnowballCandidates,
+      clearSelection: () => {
+        setSnowballSeedIds(new Set());
+        setSnowballSelectedIds(new Set());
+      },
       createReview,
       decide,
       exportReview,

@@ -227,9 +227,84 @@ def test_full_schema_upgrade_preserves_a_same_named_custom_field(monkeypatch: py
     monkeypatch.setattr(facade, "registry_mutation", nullcontext)
     monkeypatch.setattr(facade, "load_registry", lambda: registry)
     monkeypatch.setattr(facade, "save_registry", lambda value: None)
-    assert schema_service.ensure_brain_table_schema("brain", "ca") == 7
+    assert schema_service.ensure_brain_table_schema("brain", "ca") == 8
     assert schema_service.ensure_brain_table_schema("brain", "ca") == 0
     assert custom == {"id": "custom", "name": "Apartat", "type": "text"}
     relation = next(p for p in brain["properties"] if p.get("config", {}).get("source_sections"))
     assert relation["name"] != custom["name"]
     assert schema_service._infer_brain_roles(brain)["section"] == relation["id"]
+
+
+@pytest.mark.parametrize(("requested", "expected"), [
+    (None, "stored"),
+    ({"Apartat": ["[[Stored section|stored]]"], "llm_wiki_resource_id": "forged"}, "stored"),
+    ({"Apartat": ["same-source"]}, "same-source"),
+    ({"Apartat": ["other-source"]}, "rejected"),
+    ({"Apartat": ["unknown"]}, "rejected"),
+    ({"Apartat": ["stored", "same-source"]}, "rejected"),
+    ({"Apartat": []}, None),
+])
+def test_note_patch_preserves_existing_section_but_validates_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, requested: dict | None, expected: str | None,
+) -> None:
+    import asyncio
+    from fastapi import BackgroundTasks, HTTPException
+    from backend.domains.llm_wiki import legacy_ports, section_assignment
+    from backend.domains.vault.pages import patch_service, preview_routes
+    from backend.domains.vault.schemas.pages import PagePatchRequest
+    from backend.services import llm_wiki_storage
+    from backend.tests.page_write_open_fixtures import _patch_dependencies
+
+    path = tmp_path / "note.md"
+    path.write_text("before")
+    old = {"id": "note", "table_id": "brain", "title": "Original", "Apartat": ["stored"]}
+    field = {"name": "Apartat", "config": {"source_sections": True}, "relation_database_id": "sections"}
+    table = {"id": "brain", "properties": [field]}
+    provenance = {"llm_wiki_resource_id": "book", "llm_wiki_source_table_id": "sources"}
+    section_rows = [
+        {"id": "same-source", **provenance, "llm_wiki_section_ancestor_ids": ["new-parent"]},
+        {"id": "other-source", **provenance, "llm_wiki_resource_id": "another-book"},
+    ]
+    lookups = []
+
+    def table_pages(table_id):
+        lookups.append(table_id)
+        return [{"id": row["id"], "metadata": row} for row in section_rows]
+
+    monkeypatch.setattr(legacy_ports, "table_pages", table_pages)
+    monkeypatch.setattr(llm_wiki_storage, "load_page_state", lambda page_id, *_args, **_kwargs: (
+        {**provenance, "llm_wiki_section_id": "stored"} if page_id == "note" else {}
+    ))
+    monkeypatch.setattr(section_assignment.patch_helpers, "prepare_patch_metadata",
+                        lambda metadata, *_: (metadata, table))
+    deps = replace(preview_routes._PATCH_HELPER_DEPENDENCIES,
+                   get_table_id=lambda meta: meta.get("table_id"),
+                   to_storage_names=lambda meta, _table: (meta, False))
+
+    def prepare(metadata, filename, previous):
+        return section_assignment.prepare_patch_metadata(
+            metadata, filename, deps, preview_routes._validate_source_section, previous,
+        )
+
+    writes = []
+    ports = replace(_patch_dependencies(path, old, []), prepare_metadata_from_stored=prepare,
+                    save_page=lambda _file, metadata, content: writes.append((metadata, content)))
+    patch = PagePatchRequest(content="corrected", metadata=requested)
+    if expected == "rejected":
+        with pytest.raises(HTTPException) as error:
+            asyncio.run(patch_service.patch_page("note", patch, BackgroundTasks(), None, ports))
+        assert error.value.status_code == 400
+        assert lookups == ["sections"]
+        assert not writes
+        return
+    result = asyncio.run(patch_service.patch_page("note", patch, BackgroundTasks(), None, ports))
+    saved, text = writes[0]
+    assert result["status"] == "success" and text == "corrected"
+    assert saved["Apartat"] == ([expected] if expected else [])
+    if expected == "stored":
+        assert not lookups
+        assert "llm_wiki_resource_id" not in saved  # preserve the actual sidecar, not the echo
+    else:
+        assert lookups == ["sections"]
+        assert saved["llm_wiki_resource_id"] == "book"
+        assert saved["llm_wiki_section_ancestor_ids"] == (["new-parent"] if expected else [])

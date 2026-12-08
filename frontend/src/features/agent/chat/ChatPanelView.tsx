@@ -1,8 +1,9 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { useRef } from 'react';
 import { AgentWorkspacePanel } from '../../agent-workspace';
 import { PromptQueue } from './QueuedPromptsPanel';
 import { ConversationLearning } from '../../agent-learning';
-import { Brain, GraduationCap, Sparkles } from 'lucide-react';
+import { Brain, GraduationCap } from 'lucide-react';
 import ConfirmModal from '../../../shared/ui/dialogs/ConfirmModal';
 import { ConfirmationReview } from './ConfirmationReview';
 import { ChatComposer } from './ChatComposer';
@@ -119,10 +120,10 @@ export function ChatPanelView({ controller }: { controller: ReturnType<typeof us
                         ))}
                         {!showSessionsView && isLoading && (
                             <div style={{ alignSelf: 'flex-start', display: 'flex', gap: '8px', alignItems: 'center', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
-                                <Sparkles size={14} className="spin-slow" /> {t('chat.processing_phase_label', '{{phase}} · {{count}} s', {
+                                <LoadingIndicator announce={false}>{t('chat.processing_phase_label', '{{phase}} · {{count}} s', {
                                     phase: t(`chat.processing_phase.${processingPhase}`, processingPhase),
                                     count: processingElapsedSeconds,
-                                })}
+                                })}</LoadingIndicator>
                                 <button
                                     type="button"
                                     onClick={cancelResponse}

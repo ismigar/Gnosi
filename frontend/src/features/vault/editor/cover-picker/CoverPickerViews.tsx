@@ -1,5 +1,6 @@
+import { BusySpinner } from '../../../../shared/ui/loading/ActivityIndicator';
 import type { KeyboardEvent, RefObject } from 'react';
-import { Image as ImageIcon, Loader2, Search, Upload } from 'lucide-react';
+import { Image as ImageIcon, Search, Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { PREDEFINED_COVER_GROUPS } from './model';
@@ -72,7 +73,7 @@ export function UploadCoverView({
                 type="button"
             >
                 {controller.isUploading
-                    ? <Loader2 className="animate-spin" size={16} />
+                    ? <BusySpinner size={16} />
                     : <Upload size={16} />}
                 {controller.isUploading
                     ? t('cover_picker.uploading')
@@ -136,7 +137,7 @@ export function UnsplashCoverView({ controller }: CoverViewProps) {
                         value={controller.unsplashQuery}
                     />
                     {controller.isSearching ? (
-                        <Loader2 className="animate-spin absolute right-3 top-1/2 -translate-y-1/2 text-[var(--gnosi-primary)]" size={14} />
+                        <BusySpinner className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--gnosi-primary)]" size={14} />
                     ) : null}
                 </div>
             </div>

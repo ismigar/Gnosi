@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DefaultContent } from './calendar-sidebar-right/DefaultContent';
@@ -27,7 +28,7 @@ export const CalendarSidebarRight = ({
         return (
             <div className="w-72 flex-shrink-0 bg-[var(--bg-secondary)] border-l border-[var(--border-primary)] flex flex-col h-full overflow-hidden">
                 <Suspense fallback={<div className="p-5 space-y-3">
-                    <p role="status">{t('common.loading')}</p>
+                    <p role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></p>
                     <button type="button" onClick={onClosePanel}>{t('common.close', 'Close')}</button>
                 </div>}>
                     <EventForm
@@ -74,7 +75,7 @@ export const CalendarSidebarRight = ({
                         onEventEdit={onEventEdit}
                     />
                 ) : (
-                    <Suspense fallback={<p className="p-5" role="status">{t('common.loading')}</p>}>
+                    <Suspense fallback={<p className="p-5" role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></p>}>
                         <AvailabilityTool calendars={calendars} />
                     </Suspense>
                 )}

@@ -1,10 +1,11 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { RecordViewFrame } from './RecordViewFrame';
 import type { TableNavApi } from './vault-table/types';
 import { matchesFilters, matchesSearch } from '../../../shared/filtering/vaultFilters';
 import { useMemo, useRef, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GraphViewer } from '../../../shared/graph/viewer/GraphViewer';
-import { AlertTriangle, Loader2, Target, ZoomIn, ZoomOut } from 'lucide-react';
+import { AlertTriangle, Target, ZoomIn, ZoomOut } from 'lucide-react';
 import type { FilterNode } from '../../../shared/filtering/vaultFilters';
 import type { VaultGraphData } from '../../../shared/api/graph';
 import { useVaultGraphData } from '../../../shared/api/useGraphData';
@@ -112,7 +113,7 @@ export function VaultGraph({
         return (
             <div className="flex-1 flex items-center justify-center bg-gray-50 dark:bg-gray-900/50">
                 <div className="flex flex-col items-center gap-3">
-                    <Loader2 className="w-8 h-8 animate-spin text-indigo-500" />
+                    <BusySpinner className="w-8 h-8 text-indigo-500" />
                     <span className="text-sm text-gray-500">{t('graph.vault_embed.building', "Building graph...")}</span>
                 </div>
             </div>

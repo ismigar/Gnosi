@@ -879,6 +879,21 @@ déterministe avec un rapport dans la même vue et des propositions de connexion
 par IA qui actualisent et ouvrent la boîte existante. La maintenance ne figure
 plus dans les paramètres du plugin.
 
+Après la publication, la recherche du Cerveau intègre les notes écrites et
+Gnosi met à jour les index de la ressource et des dimensions concernées sans
+relire les autres notes. Si un fichier nécessaire est indisponible ou qu’une
+vérification globale est en cours, les mises à jour en attente sont
+enregistrées localement sans faire échouer la publication. Une mise à jour
+partielle conserve les anciennes entrées de recherche qui n’ont pas pu être
+vérifiées. **Outils du Cerveau → Vérifier le Cerveau** et la maintenance
+planifiée relancent d’abord les index en attente, sans republier les notes ni
+demander de vérification par IA.
+
+Modifier une note de lecture conserve sa section actuelle sans la rechercher à
+nouveau. Une section temporairement indisponible ne bloque donc pas
+l’enregistrement automatique. Pour choisir une autre section, celle-ci doit
+appartenir à la même source.
+
 `backend/domains/configuration/llm_wiki.py` valide la table Brain, les tables
 sources, les dimensions catégorielles, les champs de fichier et d'URL, les valeurs
 fixes et les cibles des relations avant toute mutation du schéma. Il met ensuite
@@ -1659,6 +1674,10 @@ La cible plus courte demandée lors de la seconde tentative de réduction laisse
 L’interprétation et la révision conjointe sélectionnent des identifiants locaux de citations parmi des passages numérotés couvrant intégralement les originaux fournis, dès la première réponse du modèle. Gnosi restaure le texte exact avant les mêmes contrôles du schéma, du passage principal et des citations ; une correction de syntaxe utilise les mêmes choix. Le budget d’entrée inclut le catalogue numéroté et les espaces restent attachés aux preuves originales. Les réparations d’interprétation incluent des diagnostics par note et conservent les passages valides et la mémoire sémantique. Le cache de l’opération conserve le contrat de sélection validé, tandis que les checkpoints de lecture gardent les citations littérales, permettant de réutiliser le travail terminé compatible. Les preuves uniquement contextuelles, ambiguës, vides ou inventées restent invalides. Le maximum de deux appels et le budget restent inchangés. Les erreurs de citations utilisent le message de preuves traduit existant et conservent les détails techniques.
 
 Les interprétations utilisent des entrées nommées `passage_N` ; la révision utilise des entrées `note_N` avec un remplacement ou null pour conserver l’original. Chaque entrée exige des `primary_quote_ids` non vides, énumérés exclusivement à partir de sa source. Les `context_quote_ids` supplémentaires ne peuvent pas remplacer la preuve principale. Les réparations partielles imposent les mêmes contraintes. Les définitions partagées des champs limitent la taille du schéma. La validation locale rejette les passages décalés et les citations d’une autre source avant leur association ; les plans de lecture enregistrés restent compatibles.
+
+L’index généré de la ressource groupe les notes de lecture actuelles selon leur relation de section enregistrée. Les sections suivent l’ordre du document et les notes sont triées par page du PDF puis par position. Le lien utilise la citation publiée ou le repère enregistré. Les sections et pages manquantes ne sont pas inventées ; la source n’est pas retraitée.
+
+La table du Cerveau dispose aussi d’une colonne numérique Page. La publication la renseigne à partir d’une citation PDF vérifiée, de préférence la citation principale de la note ; elle ne remplace pas la position de lecture et n’invente pas de page pour les autres formats.
 
 La version 2 de l’identité de lecture normalise les clés des dictionnaires et l’ordre de l’index des connaissances. Les limites des connaissances et des catalogues de relations sont appliquées après un tri stable, afin qu’un rechargement ne sélectionne pas un sous-ensemble arbitraire différent. Les composants de l’identité sont enregistrés pour le diagnostic ; l’ordre des sources, le texte, les classifications et la politique d’exécution restent significatifs. Les cartes de prose complètes ont leur propre identité fondée sur le matériau exact, le titre, la langue et la politique d’exécution figée, indépendamment de la classification et du contexte de connaissances. Elles peuvent être réutilisées même si les notes provisoires doivent être régénérées. Les anciens caches de cartes exigent une preuve explicite d’une réponse complète du fournisseur avant leur migration.
 

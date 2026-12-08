@@ -1,7 +1,8 @@
+import { BusySpinner } from '../../shared/ui/loading/ActivityIndicator';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Loader2, Lock, FileText } from 'lucide-react';
+import { Lock, FileText } from 'lucide-react';
 import { VaultMarkdown } from '../../shared/editor/VaultMarkdown';
 import { GnosiApiError } from '../../shared/api/errors';
 import {
@@ -56,7 +57,7 @@ export default function SharedPage() {
     if (state.loading) {
         return (
             <div className="flex h-screen items-center justify-center bg-[var(--bg-secondary)] text-[var(--text-secondary)]">
-                <Loader2 size={20} className="animate-spin mr-2" /> {t('common.loading', "Loading...")}
+                <BusySpinner size={20} className="mr-2" /> {t('common.loading', "Loading...")}
             </div>
         );
     }

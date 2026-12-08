@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../ui/loading/ActivityIndicator';
 import type { KeyboardEvent } from 'react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPanePortal as createPortal } from '../ui/createPanePortal';
@@ -211,8 +212,8 @@ function PageHoverCardContent({
             tabIndex={-1}
         >
             {loading ? <div className="flex items-center gap-2 text-sm text-slate-500">
-                <div className="h-3 w-3 animate-spin rounded-full border-2 border-slate-300 border-t-[var(--gnosi-primary)]" />
-                <span>{t('common.loading', 'Loading...')}</span>
+
+                <span><LoadingIndicator>{t('common.loading', 'Loading...')}</LoadingIndicator></span>
             </div> : null}
             {error ? <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
                 <FileText size={14} />
@@ -226,7 +227,7 @@ function PageHoverCardContent({
                 />
             </div> : <div className="space-y-2 text-xs">
                 {metadata === null ? <span className="italic text-slate-400">
-                    {t('common.loading', 'Loading...')}
+                    <LoadingIndicator>{t('common.loading', 'Loading...')}</LoadingIndicator>
                 </span> : null}
                 {properties.length > 0 ? <dl className="space-y-1.5">
                     {properties.map(([key, value]) => <div className="flex gap-2" key={key}>
