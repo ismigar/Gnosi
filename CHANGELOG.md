@@ -1,5 +1,39 @@
 # Gnosi changelog
 
+## Gnosi 4.0.0
+
+_2026-12-08 · Release candidate_
+
+### Highlights
+
+- Publish and manage multiple websites directly from Gnosi with reviewed staging snapshots, theme parity, incremental previews, generic import, newsletters and automatic rollback retention.
+- Organize your workspace on a personal Home canvas with configurable rows, adjustable heights, automatic saving and embedded knowledge views.
+- Process books and long documents with paired reading and review, selective visual PDF inspection, heading hierarchy, selectable reading depth (Essential, Balanced or Exhaustive), section-grouped notes and depth-scaled preflight budgets.
+- Chain multi-step automations, supervise long runs with the agent watchdog, run skill regression audits, route skills to preferred roles and configure model tier fallbacks.
+- Synthesize bibliographic evidence, import PDF resources directly, use ISBN catalog fallbacks and search with faster deduplicated results.
+- Generate resilient daily audio briefings with bounded segments, automatic factual and coverage reviews and whole-day narration budgets.
+
+### Improvements
+
+- Review resource processing in a streamlined preflight dialog with localized spending limits, prefix caching, larger reading chunks, direct publication of saved reviews and reader-first citation repairs.
+- Reorder sidebar apps, act on selections from a unified bottom bar, view restored sidebar tooltips and press Cmd/Ctrl+W to close the active tab or item before the window.
+- Open quicker notebook overviews and continue PDF selection conversations with explicit coverage reporting.
+- Collapse website rows, search live publications, stream large public attachments and keep website renderer caches isolated.
+- Retired the legacy Drupal synchronization connector and external Zotero resource links in favor of native Websites publishing and direct local resource opening.
+- Preview image property links and attachments on hover, keep embedded view toolbars clear on scroll and display consistent highlight colors.
+- Follow background progress with unified loading and activity indicators across pages, graphs and jobs.
+- Coordinate desktop release packaging through resumable sessions with verified final cleanup.
+
+### Fixes
+
+- Preserve paid proposals and source evidence across interrupted passage reviews, retry pending passages cleanly and calculate input-token budgets accurately for visual PDF pages.
+- Keep bibliographic search responsive by offloading vault reads, parallelizing Unpaywall lookups, opening assigned profiles directly and refreshing citation authors.
+- Evict deleted or missing pages from cache, refresh embedded views reliably and keep page history titles consistent.
+- Stabilize website previews, asset continuity and publication status checks on cloud-backed vaults.
+- Recover timed-out reviews and overlong evidence digests automatically while preserving coverage of minority themes.
+- Normalize highlight colors in the editor, fix clipped table row controls and stabilize the drawing editor and hover previews.
+- Preserve newsletter layout tables in Reader and refine calendar and handwriting assistant handling.
+
 ## Gnosi 3.2.0
 
 _2026-10-21 · Stable_

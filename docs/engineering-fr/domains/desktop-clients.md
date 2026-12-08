@@ -431,6 +431,10 @@ d’entrée/sortie ou une interruption peut laisser des modifications partielles
 Examinez les différences avec la base enregistrée de la branche de préparation
 avant de réessayer. La validation du catalogue et du journal des modifications
 ainsi que la révision des fichiers de verrouillage actualisés restent requises.
+Lorsqu’une montée de version (comme `4.0.0`) met à jour `[project].version` dans
+`pyproject.toml`, `uv.lock` doit être synchronisé afin que `gnosi-runtime`
+corresponde à la nouvelle version tout en gardant toutes les dépendances tierces
+gelées.
 
 `desktop/release.sh` propose les modes explicites `prepare`, `package` et
 `promote`. La préparation exige un arbre propre, ne modifie que la version

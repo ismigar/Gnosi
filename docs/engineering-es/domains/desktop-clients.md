@@ -421,7 +421,10 @@ no son una transacción resistente a interrupciones: un fallo de entrada/salida
 o una interrupción puede dejar cambios parciales. Revisa las diferencias con
 la base registrada de la rama de preparación antes de reintentar. Siguen siendo
 necesarias la validación del catálogo y del registro de cambios y la revisión
-de los archivos de bloqueo actualizados.
+de los archivos de bloqueo actualizados. Cuando un cambio de versión (como
+`4.0.0`) actualiza `[project].version` en `pyproject.toml`, debe sincronizarse
+`uv.lock` para que `gnosi-runtime` coincida con la nueva versión manteniendo
+congeladas todas las dependencias de terceros.
 
 `desktop/release.sh` ofrece los modos explícitos `prepare`, `package` y
 `promote`. La preparación exige un árbol limpio, cambia únicamente la versión

@@ -7843,6 +7843,35 @@
           "planning": "Mantén aïllats els plans dels projectes i recalcula els calendaris sense modificar les tasques originals.",
           "desktop_stream": "Cancel·la correctament les respostes progressives dels assistents a l’app d’escriptori."
         }
+      },
+      "v4_0_0": {
+        "highlights": {
+          "websites": "Publica i gestiona diversos llocs web directament des de Gnosi amb instantànies revisades en staging, paritat de temes, previsualitzacions incrementals, importació genèrica, butlletins i retenció automàtica per a restauracions.",
+          "home_canvas": "Organitza el teu espai en un llenç personal d’Inici amb files configurables, alçades ajustables, desament automàtic i vistes de coneixement incrustades.",
+          "reading_pipeline": "Processa llibres i documents llargs amb lectura i revisió en parell, inspecció visual selectiva de PDFs, jerarquia de títols, profunditat de lectura seleccionable (Essencial, Equilibrada o Exhaustiva), notes agrupades per secció i pressupostos escalats per profunditat.",
+          "agents_automation": "Encadena fluxos d’automatització, supervisa execucions llargues amb el vigilant d’agents, executa auditories de regressió d’habilitats, enruta habilitats al rol preferit i configura nivells de models de reserva.",
+          "literature_research": "Sintetitza evidència bibliogràfica, importa recursos PDF directament, aprofita catàlegs de reserva per ISBN i cerca amb resultats més ràpids i sense duplicats.",
+          "daily_podcast": "Genera resums d’àudio diaris més sòlids amb segments acotats, revisions automàtiques de fidelitat i cobertura i pressupostos de narració per a tot el dia."
+        },
+        "improvements": {
+          "reading_preflight": "Revisa el processament de recursos en un diàleg simplificat amb límits de despesa localitzats, memòria cau de prefix, fragments de lectura més amplis, publicació directa de revisions desades i reparacions de cites en primera instància pel lector.",
+          "sidebar_navigation": "Reordena les aplicacions de la barra lateral, actua sobre les seleccions des d’una barra inferior unificada, recupera els textos emergents de la barra lateral i tanca la pestanya o element actiu amb Cmd/Ctrl+W abans de tancar la finestra.",
+          "notebook_pdf_chat": "Obre resums de quaderns més ràpidament i continua les converses sobre seleccions de PDF amb informació explícita de cobertura.",
+          "webs_management": "Plega files a Webs, cerca publicacions en directe, serveix adjunts públics grans en flux continu i mantén aïllades les memòries cau de renderització.",
+          "legacy_retirements": "S’han retirat l’antic connector de sincronització amb Drupal i els enllaços externs de Zotero als recursos en favor de la publicació nativa a Webs i l’obertura directa dels recursos locals.",
+          "editor_views": "Previsualitza imatges enllaçades en propietats i adjunts en passar-hi el cursor, mantén neta la barra de les vistes incrustades en desplaçar i mostra colors de ressaltat coherents.",
+          "activity_indicators": "Segueix el progrés en segon pla amb indicadors d’activitat i càrrega unificats a pàgines, grafs i tasques.",
+          "release_sessions": "Coordina l’empaquetatge de versions d’escriptori mitjançant sessions reprenibles amb neteja final verificada."
+        },
+        "fixes": {
+          "reading_recovery": "Conserva les propostes pagades i l’evidència de la font en revisions interrompudes, reintenta els passatges pendents de manera acotada i calcula amb precisió els tokens d’entrada de les pàgines visuals de PDF.",
+          "literature_search": "Mantén àgil la cerca bibliogràfica descarregant la lectura del Vault, paral·lelitzant consultes a Unpaywall, obrint directament el perfil assignat i actualitzant els autors de les cites.",
+          "vault_cache": "Elimina de la memòria cau les pàgines esborrades o absents, refresca de forma fiable les vistes incrustades i mantén coherents els títols a l’historial de pàgines.",
+          "webs_cloud": "Estabilitza les previsualitzacions web, la continuïtat dels recursos i les comprovacions d’estat de publicació en Vaults al núvol.",
+          "podcast_recovery": "Recupera automàticament revisions esgotades per temps i resums d’evidència massa llargs tot mantenint coberts els temes minoritaris.",
+          "editor_tables": "Normalitza els colors de ressaltat a l’editor, corregeix els controls retallats a les files de taula i estabilitza l’editor de dibuix i les targetes emergents.",
+          "mail_calendar": "Preserva les taules de maquetació dels butlletins al Lector i afina la gestió del calendari i de l’escriptura manuscrita."
+        }
       }
     }
   },

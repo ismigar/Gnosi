@@ -412,7 +412,10 @@ ha de validar el projecte Python. Les escriptures separades no són una
 transacció resistent a interrupcions: un error d’entrada/sortida o un tall pot
 deixar canvis parcials. Revisa les diferències respecte de la base registrada
 de la branca de preparació abans de reintentar-ho. Encara cal validar el catàleg
-i el registre de canvis i revisar els fitxers de bloqueig actualitzats.
+i el registre de canvis i revisar els fitxers de bloqueig actualitzats. Quan un
+canvi de versió (com `4.0.0`) actualitza `[project].version` a `pyproject.toml`,
+cal sincronitzar `uv.lock` perquè `gnosi-runtime` coincideixi amb la nova versió
+mantenint congelades totes les dependències de tercers.
 
 `desktop/release.sh` té els modes explícits `prepare`, `package` i `promote`.
 La preparació exigeix un arbre net, només actualitza la versió revisada i les

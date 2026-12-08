@@ -7843,6 +7843,35 @@
           "planning": "Gardez les plans des projets séparés et recalculez les calendriers sans modifier les tâches d’origine.",
           "desktop_stream": "Annulez correctement les réponses progressives des assistants dans l’application de bureau."
         }
+      },
+      "v4_0_0": {
+        "highlights": {
+          "websites": "Publiez et gérez plusieurs sites web directement depuis Gnosi avec des instantanés validés en préproduction, la parité des thèmes, des aperçus incrémentiels, l’importation générique, des infolettres et la conservation automatique pour restauration.",
+          "home_canvas": "Organisez votre espace sur un canevas d’Accueil personnel avec des rangées configurables, des hauteurs ajustables, l’enregistrement automatique et des vues de connaissances intégrées.",
+          "reading_pipeline": "Traitez des livres et documents longs grâce à la lecture et révision en binôme, l’inspection visuelle sélective des PDF, la hiérarchie des titres, la profondeur de lecture au choix (Essentielle, Équilibrée ou Exhaustive), les notes regroupées par section et des budgets adaptés à la profondeur.",
+          "agents_automation": "Enchaînez des automatisations multi-étapes, supervisez les exécutions longues avec le gardien d’agents, lancez des audits de régression de compétences, orientez les compétences vers leur rôle préféré et configurez des modèles de secours par palier.",
+          "literature_research": "Synthétisez des preuves bibliographiques, importez directement des ressources PDF, utilisez des catalogues de secours par ISBN et recherchez avec des résultats plus rapides et dédupliqués.",
+          "daily_podcast": "Générez des synthèses audio quotidiennes plus fiables grâce à des segments bornés, des révisions automatiques de fidélité et de couverture et des budgets de narration sur toute la journée."
+        },
+        "improvements": {
+          "reading_preflight": "Vérifiez le traitement des ressources dans un dialogue simplifié avec limites de dépenses localisées, mise en cache de préfixe, fragments de lecture plus grands, publication directe des révisions enregistrées et réparations de citations d’abord assurées par le lecteur.",
+          "sidebar_navigation": "Réorganisez les applications de la barre latérale, agissez sur les sélections depuis une barre inférieure unifiée, retrouvez les infobulles de la barre latérale et fermez l’onglet ou l’élément actif avec Cmd/Ctrl+W avant la fenêtre.",
+          "notebook_pdf_chat": "Ouvrez plus rapidement les aperçus de carnets et poursuivez les échanges sur des sélections PDF avec un suivi explicite de la couverture.",
+          "webs_management": "Repliez les lignes dans Sites web, recherchez les publications en direct, diffusez les pièces jointes publiques volumineuses en continu et isolez les caches de rendu.",
+          "legacy_retirements": "L’ancien connecteur de synchronisation Drupal et les liens externes Zotero sur les ressources ont été retirés au profit de la publication native dans Sites web et de l’ouverture directe des ressources locales.",
+          "editor_views": "Prévisualisez les liens d’images dans les propriétés et les pièces jointes au survol, gardez la barre des vues intégrées lisible au défilement et affichez des couleurs de surlignage cohérentes.",
+          "activity_indicators": "Suivez la progression en arrière-plan grâce à des indicateurs d’activité et de chargement unifiés dans les pages, graphes et tâches.",
+          "release_sessions": "Coordonnez l’empaquetage des versions de bureau via des sessions reprenables avec nettoyage final vérifié."
+        },
+        "fixes": {
+          "reading_recovery": "Préservez les propositions payées et les preuves sources lors de révisions interrompues, relancez de façon bornée les passages en attente et calculez avec précision les jetons d’entrée des pages PDF visuelles.",
+          "literature_search": "Gardez la recherche bibliographique réactive en déportant les lectures du Vault, en parallélisant les requêtes Unpaywall, en ouvrant directement le profil assigné et en actualisant les auteurs des citations.",
+          "vault_cache": "Évincez du cache les pages supprimées ou absentes, actualisez de manière fiable les vues intégrées et préservez la cohérence des titres dans l’historique des pages.",
+          "webs_cloud": "Stabilisez les aperçus de sites web, la continuité des ressources et les vérifications d’état de publication sur les Vaults synchronisés dans le nuage.",
+          "podcast_recovery": "Récupérez automatiquement les révisions expirées et les synthèses trop longues tout en maintenant la couverture des thèmes minoritaires.",
+          "editor_tables": "Normalisez les couleurs de surlignage dans l’éditeur, corrigez les contrôles tronqués dans les lignes de tableau et stabilisez l’éditeur de dessin et les cartes de survol.",
+          "mail_calendar": "Préservez les tableaux de mise en page des infolettres dans le Lecteur et affinez la gestion du calendrier et de l’écriture manuscrite."
+        }
       }
     }
   },

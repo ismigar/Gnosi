@@ -370,7 +370,10 @@ single-line quoted `[project].version`, not full TOML validation. Lock refresh
 still validates the Python project. Separate writes are not a crash-safe
 transaction: an I/O failure or interruption can leave partial changes. Review
 the diff against the preparation branch's recorded baseline before retrying.
-Catalog/changelog validation and review of refreshed locks remain required.
+Catalog/changelog validation and review of refreshed locks remain required. When
+a version bump (such as `4.0.0`) updates `[project].version` in `pyproject.toml`,
+refresh `uv.lock` so `gnosi-runtime` matches the new version while keeping all
+third-party packages frozen.
 
 `desktop/release.sh` has explicit `prepare`, `package` and `promote` modes.
 Preparation requires a clean tree, updates only reviewed version and pending
