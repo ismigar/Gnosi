@@ -659,6 +659,17 @@ def save_manifest(source_table_id: str, resource_id: str, manifest: dict[str, ob
     safe_write_json(path, manifest, indent=2, ensure_ascii=False)
 
 
+def load_source_snapshot(source_table: str, resource: str, snapshot_id: str) -> dict[str, object]:
+    """Read one resource-owned, immutable snapshot without enumerating other works."""
+    path = (synced_root() / "sources" / _safe_component(source_table)
+            / _safe_component(resource) / f"{_safe_component(snapshot_id)}.json")
+    payload = _read_json(path)
+    if (not isinstance(payload, dict) or payload.get("resource_id") != resource
+            or payload.get("snapshot_id") != snapshot_id or payload.get("source_table_id") != source_table):
+        return {}
+    return payload
+
+
 def load_evidence(
     resource_id: str, snapshot_id: str, segment_id: str
 ) -> Optional[dict[str, object]]:

@@ -106,7 +106,50 @@ def bind_note_structure(notes: list[dict[str, object]], origins: list[dict[str, 
                     "source_document_key": document_key(origin),
                     "source_document_label": origin.get("label", ""),
                 }
+    pdf_segments: dict[tuple[str, str], dict[str, object]] = {}
+    for origin in origins:
+        segments = origin.get("segments")
+        if origin.get("kind") != "pdf" or not isinstance(segments, list):
+            continue
+        origin_id = str(origin.get("origin_id") or "")
+        for segment in segments:
+            if isinstance(segment, dict):
+                pdf_segments[origin_id, str(segment.get("id") or "")] = segment
     for note in notes:
+        note.pop("source_pdf_page", None)
+        if page := _citation_pdf_page(note, pdf_segments):
+            note["source_pdf_page"] = page
         note.update(by_segment.get(str(note.get("source_segment_id")), {
             "source_section_path": [], "source_document_key": "", "source_document_label": "",
         }))
+
+
+def _citation_pdf_page(
+    note: dict[str, object], segments: dict[tuple[str, str], dict[str, object]],
+) -> int | None:
+    """Only citations that still bind to a known PDF can supply physical pages."""
+    citations = note.get("citations")
+    if not isinstance(citations, list):
+        return None
+    primary, fallback = None, None
+    for citation in citations:
+        if not isinstance(citation, dict):
+            continue
+        identifiers = (str(citation.get("origin_id") or ""), str(citation.get("segment_id") or ""))
+        source = segments.get(identifiers)
+        if not source:
+            continue
+        locator, source_locator = citation.get("locator"), source.get("locator")
+        if not isinstance(locator, dict) or not isinstance(source_locator, dict):
+            continue
+        page = locator.get("page")
+        literal = " ".join(str(citation.get("quote") or "").split())
+        if (type(page) is not int or page <= 0 or page != source_locator.get("page")
+                or not literal or literal not in " ".join(str(source.get("text") or "").split())):
+            continue
+        if identifiers[1] == str(note.get("source_segment_id") or ""):
+            primary = page
+            break
+        if fallback is None:
+            fallback = page
+    return primary if primary is not None else fallback

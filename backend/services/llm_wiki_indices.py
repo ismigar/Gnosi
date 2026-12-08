@@ -483,6 +483,8 @@ def vector_similarity(left: Sequence[object], right: Sequence[object]) -> float:
 
 
 def _index_rendering_dependencies() -> llm_wiki_index_rendering.RenderingDependencies:
+    from backend.services import reading_section_index as outline
+
     return llm_wiki_index_rendering.RenderingDependencies(
         metadata=_meta,
         note_kind=_note_kind,
@@ -499,6 +501,10 @@ def _index_rendering_dependencies() -> llm_wiki_index_rendering.RenderingDepende
         role_dimension_index=ROLE_DIMENSION_INDEX,
         role_general_index=ROLE_GENERAL_INDEX,
         resolve_title=_resolve_page_title,
+        source_sections=lambda section_table, table, resource, wanted: outline.section_rows(
+            table, resource, llm_wiki_legacy_ports.table_pages(section_table), wanted
+        ),
+        published_citations=outline.published_citations,
     )
 
 

@@ -40,7 +40,7 @@ def test_localized_catalogs_and_renamed_fields_keep_their_roles(locale):
         load_registry=lambda: reg,
         save_registry=lambda value: saves.append(deepcopy(value)),
     )
-    assert ensure_brain_table_schema("brain", locale, {}, deps) == 6
+    assert ensure_brain_table_schema("brain", locale, {}, deps) == 7
     roles = schema._infer_brain_roles(table)
     for role, name, _ in facade._brain_schema(locale):
         prop = next(p for p in table["properties"] if p["name"] == name)
