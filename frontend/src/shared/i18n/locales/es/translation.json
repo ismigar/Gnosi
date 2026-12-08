@@ -7843,6 +7843,35 @@
           "planning": "Mantén aislados los planes de los proyectos y recalcula los calendarios sin modificar las tareas originales.",
           "desktop_stream": "Cancela correctamente las respuestas progresivas de los asistentes en la app de escritorio."
         }
+      },
+      "v4_0_0": {
+        "highlights": {
+          "websites": "Publica y gestiona varios sitios web directamente desde Gnosi con instantáneas revisadas en staging, paridad de temas, previsualizaciones incrementales, importación genérica, boletines y retención automática para restauraciones.",
+          "home_canvas": "Organiza tu espacio en un lienzo personal de Inicio con filas configurables, alturas ajustables, guardado automático y vistas de conocimiento incrustadas.",
+          "reading_pipeline": "Procesa libros y documentos largos con lectura y revisión en pareja, inspección visual selectiva de PDF, jerarquía de títulos, profundidad de lectura seleccionable (Esencial, Equilibrada o Exhaustiva), notas agrupadas por sección y presupuestos escalados por profundidad.",
+          "agents_automation": "Encadena flujos de automatización, supervisa ejecuciones largas con el vigilante de agentes, ejecuta auditorías de regresión de habilidades, enruta habilidades al rol preferido y configura niveles de modelos de respaldo.",
+          "literature_research": "Sintetiza evidencia bibliográfica, importa recursos PDF directamente, utiliza catálogos de respaldo por ISBN y busca con resultados más rápidos y sin duplicados.",
+          "daily_podcast": "Genera resúmenes de audio diarios más sólidos con segmentos acotados, revisiones automáticas de fidelidad y cobertura y presupuestos de narración para todo el día."
+        },
+        "improvements": {
+          "reading_preflight": "Revisa el procesamiento de recursos en un diálogo simplificado con límites de gasto localizados, caché de prefijo, fragmentos de lectura más amplios, publicación directa de revisiones guardadas y reparaciones de citas en primera instancia por el lector.",
+          "sidebar_navigation": "Reordena las aplicaciones de la barra lateral, actúa sobre las selecciones desde una barra inferior unificada, recupera las descripciones emergentes de la barra lateral y cierra la pestaña o elemento activo con Cmd/Ctrl+W antes de cerrar la ventana.",
+          "notebook_pdf_chat": "Abre resúmenes de cuadernos más rápido y continúa las conversaciones sobre selecciones de PDF con información explícita de cobertura.",
+          "webs_management": "Pliega filas en Webs, busca publicaciones en directo, sirve adjuntos públicos grandes en flujo continuo y mantén aisladas las cachés de renderizado.",
+          "legacy_retirements": "Se han retirado el antiguo conector de sincronización con Drupal y los enlaces externos de Zotero en los recursos en favor de la publicación nativa en Webs y la apertura directa de recursos locales.",
+          "editor_views": "Previsualiza imágenes enlazadas en propiedades y adjuntos al pasar el cursor, mantén despejada la barra de las vistas incrustadas al desplazarte y muestra colores de resaltado coherentes.",
+          "activity_indicators": "Sigue el progreso en segundo plano con indicadores de actividad y carga unificados en páginas, grafos y trabajos.",
+          "release_sessions": "Coordina el empaquetado de versiones de escritorio mediante sesiones reanudables con limpieza final verificada."
+        },
+        "fixes": {
+          "reading_recovery": "Conserva las propuestas pagadas y la evidencia de la fuente en revisiones interrumpidas, reintenta los pasajes pendientes de forma acotada y calcula con precisión los tokens de entrada de las páginas visuales de PDF.",
+          "literature_search": "Mantén ágil la búsqueda bibliográfica descargando la lectura del Vault, paralelizando consultas a Unpaywall, abriendo directamente el perfil asignado y actualizando los autores de las citas.",
+          "vault_cache": "Elimina de la caché las páginas borradas o ausentes, actualiza de forma fiable las vistas incrustadas y mantén coherentes los títulos en el historial de páginas.",
+          "webs_cloud": "Estabiliza las previsualizaciones web, la continuidad de los recursos y las comprobaciones de estado de publicación en Vaults en la nube.",
+          "podcast_recovery": "Recupera automáticamente revisiones agotadas por tiempo y resúmenes de evidencia demasiado largos manteniendo cubiertos los temas minoritarios.",
+          "editor_tables": "Normaliza los colores de resaltado en el editor, corrige los controles recortados en las filas de tabla y estabiliza el editor de dibujo y las tarjetas emergentes.",
+          "mail_calendar": "Preserva las tablas de maquetación de los boletines en el Lector y afina la gestión del calendario y de la escritura manuscrita."
+        }
       }
     }
   },

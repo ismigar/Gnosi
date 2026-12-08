@@ -1,5 +1,39 @@
 [
   {
+    "version": "4.0.0",
+    "date": "2026-12-08",
+    "channel": "prerelease",
+    "sections": {
+      "highlights": [
+        "release_notes.entries.v4_0_0.highlights.websites",
+        "release_notes.entries.v4_0_0.highlights.home_canvas",
+        "release_notes.entries.v4_0_0.highlights.reading_pipeline",
+        "release_notes.entries.v4_0_0.highlights.agents_automation",
+        "release_notes.entries.v4_0_0.highlights.literature_research",
+        "release_notes.entries.v4_0_0.highlights.daily_podcast"
+      ],
+      "improvements": [
+        "release_notes.entries.v4_0_0.improvements.reading_preflight",
+        "release_notes.entries.v4_0_0.improvements.sidebar_navigation",
+        "release_notes.entries.v4_0_0.improvements.notebook_pdf_chat",
+        "release_notes.entries.v4_0_0.improvements.webs_management",
+        "release_notes.entries.v4_0_0.improvements.legacy_retirements",
+        "release_notes.entries.v4_0_0.improvements.editor_views",
+        "release_notes.entries.v4_0_0.improvements.activity_indicators",
+        "release_notes.entries.v4_0_0.improvements.release_sessions"
+      ],
+      "fixes": [
+        "release_notes.entries.v4_0_0.fixes.reading_recovery",
+        "release_notes.entries.v4_0_0.fixes.literature_search",
+        "release_notes.entries.v4_0_0.fixes.vault_cache",
+        "release_notes.entries.v4_0_0.fixes.webs_cloud",
+        "release_notes.entries.v4_0_0.fixes.podcast_recovery",
+        "release_notes.entries.v4_0_0.fixes.editor_tables",
+        "release_notes.entries.v4_0_0.fixes.mail_calendar"
+      ]
+    }
+  },
+  {
     "version": "3.2.0",
     "date": "2026-10-21",
     "channel": "stable",
