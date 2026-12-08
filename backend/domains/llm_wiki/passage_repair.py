@@ -409,7 +409,8 @@ _MECHANICAL_REJECTION_MARKERS = (
 
 
 def _is_mechanical_rejection(diagnostic: str, draft: dict[str, object]) -> bool:
-    if draft.get("needs_specialist"):
+    reader_output = draft.get("reader_output")
+    if draft.get("needs_specialist") or (isinstance(reader_output, dict) and reader_output.get("needs_specialist")):
         return False
     lowered = diagnostic.lower()
     if "processing-boundary" in lowered or "truncated" in lowered:
