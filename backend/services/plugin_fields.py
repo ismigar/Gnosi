@@ -15,7 +15,7 @@ from backend.domains.vault.tables.catalogs.core import get_prop_options
 from backend.utils.open_values import iterable_values
 
 
-def bindings(prop: RegistryData) -> dict[str, str]:
+def bindings(prop: RecordReader) -> dict[str, str]:
     config = prop.get("config")
     raw = config.get("plugin_roles") if is_record(config) else None
     return {

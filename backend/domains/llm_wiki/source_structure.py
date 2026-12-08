@@ -106,12 +106,15 @@ def bind_note_structure(notes: list[dict[str, object]], origins: list[dict[str, 
                     "source_document_key": document_key(origin),
                     "source_document_label": origin.get("label", ""),
                 }
-    pdf_segments = {
-        (str(origin.get("origin_id") or ""), str(segment.get("id") or "")): segment
-        for origin in origins if origin.get("kind") == "pdf"
-        for segment in (origin.get("segments") if isinstance(origin.get("segments"), list) else [])
-        if isinstance(segment, dict)
-    }
+    pdf_segments: dict[tuple[str, str], dict[str, object]] = {}
+    for origin in origins:
+        segments = origin.get("segments")
+        if origin.get("kind") != "pdf" or not isinstance(segments, list):
+            continue
+        origin_id = str(origin.get("origin_id") or "")
+        for segment in segments:
+            if isinstance(segment, dict):
+                pdf_segments[origin_id, str(segment.get("id") or "")] = segment
     for note in notes:
         note.pop("source_pdf_page", None)
         if page := _citation_pdf_page(note, pdf_segments):

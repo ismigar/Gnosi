@@ -23,7 +23,7 @@ def is_assignable(prop: RecordReader) -> bool:
         return False
     from backend.services.plugin_fields import bindings
 
-    if bindings(dict(prop)).get("llm-wiki") == "page":
+    if bindings(prop).get("llm-wiki") == "page":
         return False
     name = str(prop.get("name") or "").casefold()
     if name in {"id", "title", "table_id", "parent_id", "note_type"} or name.startswith("llm_wiki_"):

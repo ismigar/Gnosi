@@ -108,7 +108,7 @@ def upsert_resource_index(
 
 
 def _grouped_reading_content(
-    source_table: str, resource: str, ordered: list[object], table: dict[str, object],
+    source_table: str, resource: str, ordered: list[object], table: RecordReader,
     config: dict[str, object], deps: RenderingDependencies,
 ) -> str | None:
     wanted = {key for row in ordered for key in section_ids(deps.metadata(row))}

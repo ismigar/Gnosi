@@ -107,9 +107,9 @@ def _add_missing_properties(
         )
         if candidate is None:
             if role == "page":
-                names = {str(prop.get("name") or "").casefold() for prop in properties}
+                existing_names = {str(prop.get("name") or "").casefold() for prop in properties}
                 original, suffix = name, 2
-                while name.casefold() in names:
+                while name.casefold() in existing_names:
                     name = f"{original} ({suffix})"
                     suffix += 1
             candidate = dependencies.new_property(role, name, property_type, table_id)
