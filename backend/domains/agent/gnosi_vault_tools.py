@@ -240,6 +240,117 @@ def update_page(
     return _json({"status": "updated", "id": metadata.get("id"), "title": metadata.get("title")})
 
 
+_BULLET_LINE_RE = re.compile(r"^([ \t]*)[-*+][ \t]+(.*)$")
+_NUMBERED_LINE_RE = re.compile(r"^([ \t]*)\d+\.[ \t]+(.*)$")
+_BOLD_SPAN_RE = re.compile(r"\*\*([^\n*]+?)\*\*")
+
+
+def _convert_markdown_lists(body: str, list_style: str) -> tuple[str, int]:
+    """Convert top-level or indented Markdown list markers across the page body."""
+    lines = body.splitlines(keepends=True)
+    out: List[str] = []
+    counters: Dict[str, int] = {}
+    converted = 0
+    for line in lines:
+        ending = "\r\n" if line.endswith("\r\n") else ("\n" if line.endswith("\n") else "")
+        core = line[:-len(ending)] if ending else line
+        stripped = core.strip()
+        if core.startswith("#") or not stripped:
+            counters.clear()
+            out.append(line)
+            continue
+        if list_style == "numbered":
+            match = _BULLET_LINE_RE.match(core)
+            if match:
+                indent, text = match.group(1), match.group(2)
+                counters[indent] = counters.get(indent, 0) + 1
+                converted += 1
+                out.append(f"{indent}{counters[indent]}. {text}{ending}")
+                continue
+        elif list_style == "bullet":
+            match = _NUMBERED_LINE_RE.match(core)
+            if match:
+                indent, text = match.group(1), match.group(2)
+                converted += 1
+                out.append(f"{indent}- {text}{ending}")
+                continue
+        out.append(line)
+    return "".join(out), converted
+
+
+def _strip_non_heading_bold(body: str) -> tuple[str, int]:
+    """Remove **bold** markers from non-heading body lines while keeping headings intact."""
+    lines = body.splitlines(keepends=True)
+    out: List[str] = []
+    stripped_count = 0
+    for line in lines:
+        if line.lstrip().startswith("#"):
+            out.append(line)
+            continue
+        updated, count = _BOLD_SPAN_RE.subn(r"\1", line)
+        stripped_count += count
+        out.append(updated)
+    return "".join(out), stripped_count
+
+
+@_typed_tool
+def replace_in_page(
+    page_id_or_title: str,
+    replacements: Optional[List[Dict[str, Any]]] = None,
+    list_style: Optional[str] = None,
+    strip_body_bold: bool = False,
+) -> str:
+    """Applies targeted text/regex replacements or Markdown list/bold formatting edits to a Vault page without rewriting the full file."""
+    path = _resolve_page(page_id_or_title)
+    if not path:
+        return _json({"error": "Page not found."})
+    normalized_list_style = str(list_style or "").strip().lower()
+    if normalized_list_style not in {"", "numbered", "bullet"}:
+        return _json({"error": "list_style must be 'numbered' or 'bullet'."})
+    if not replacements and not normalized_list_style and not strip_body_bold:
+        return _json({"error": "Provide at least one replacement, list_style, or strip_body_bold."})
+
+    stats = {"replacements_applied": 0, "list_items_converted": 0, "bold_stripped": 0}
+
+    def mutate(metadata: Dict[str, Any], body: str) -> tuple[Dict[str, Any], str]:
+        updated = body
+        for item in replacements or []:
+            if not isinstance(item, dict):
+                continue
+            old = str(item.get("old") or "")
+            new = str(item.get("new") or "")
+            if not old:
+                continue
+            max_count = int(item.get("count") or 0)
+            if item.get("regex"):
+                updated, count = re.subn(old, new, updated, count=max(0, max_count))
+                stats["replacements_applied"] += count
+            else:
+                occurrences = updated.count(old)
+                if occurrences:
+                    applied = occurrences if max_count <= 0 else min(occurrences, max_count)
+                    updated = updated.replace(old, new, max_count if max_count > 0 else occurrences)
+                    stats["replacements_applied"] += applied
+        if normalized_list_style:
+            updated, count = _convert_markdown_lists(updated, normalized_list_style)
+            stats["list_items_converted"] += count
+        if strip_body_bold:
+            updated, count = _strip_non_heading_bold(updated)
+            stats["bold_stripped"] += count
+        return metadata, updated
+
+    try:
+        metadata = _mutate_page(path, mutate)
+    except re.error as error:
+        return _json({"error": f"Invalid regex replacement: {error}"})
+    return _json({
+        "status": "updated",
+        "id": metadata.get("id"),
+        "title": metadata.get("title"),
+        **stats,
+    })
+
+
 @_typed_tool
 def append_to_page(page_id_or_title: str, content: str) -> str:
     """Appends content to a Vault page after an explicit user request."""
@@ -377,6 +488,7 @@ READ_TOOLS: List[Any] = [
 EXPLICIT_WRITE_TOOLS: List[Any] = [
     create_table_row,
     update_page,
+    replace_in_page,
     append_to_page,
     update_table_row,
     add_tags,
