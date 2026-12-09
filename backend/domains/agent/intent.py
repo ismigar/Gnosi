@@ -196,10 +196,29 @@ def _normalized_request_text(message: str) -> str:
     )
 
 
+_FORMATTING_LIST_PHRASES = re.compile(
+    r"\b(?:"
+    r"(?:numbered|ordered|unordered|bulleted?|bullet)\s+lists?"
+    r"|(?:llista|lista|liste)s?\s+(?:numerad[ae]s?|ordenad[ae]s?|no\s+ordenad[ae]s?|"
+    r"non\s+ordonnees?|numerotees?|amb\s+vinyetes|con\s+vinetas|a\s+puces|"
+    r"de\s+punts|de\s+puntos)"
+    r"|(?:numera|renumera|ordena|reordena|formata|formatea|formate|format|"
+    r"number|renumber|reorder)\s+(?:la|aquesta|esta|this|the|cette)\s+"
+    r"(?:llista|lista|list|liste)s?"
+    r")\b"
+)
+
+
+def _without_formatting_list_phrases(text: str) -> str:
+    """Mask Markdown/prose list formatting phrases so they do not trigger inventory scans."""
+    return " ".join(_FORMATTING_LIST_PHRASES.sub(" ", text).split())
+
+
 def _inventory_or_lookup_mode(text: str) -> str:
     from backend.domains.agent.table_schema import schema_request_arguments
     if schema_request_arguments(text) is not None:
         return "inventory"
+    search_text = _without_formatting_list_phrases(text)
     record_terms = re.search(
         r"\b(?:registre|registres|registro|registros|record|records|"
         r"recurs|recursos|resource|resources|ressource|ressources|"
@@ -209,7 +228,7 @@ def _inventory_or_lookup_mode(text: str) -> str:
         r"projecte|projectes|proyecto|proyectos|project|projects|"
         r"area|areas|arees|pagina|pagines|paginas|page|pages|"
         r"taula|taules|tabla|tablas|table|tables|fila|files|row|rows)\b",
-        text,
+        search_text,
     )
     inventory_signal = re.search(
         r"\b(?:quin|quina|quins|quines|que|which|what|combien|quels|quelles|"
@@ -217,11 +236,11 @@ def _inventory_or_lookup_mode(text: str) -> str:
         r"tot|tots|totes|todo|todos|todas|all|every|entire|"
         r"llista|llistar|lista|listar|list|enumera|enumerate|"
         r"troba|cerca|busca|find|search|trouve|cherche)\b",
-        text,
+        search_text,
     )
     age_lookup = re.search(
         r"\b(?:quants anys te|cuantos anos tiene|how old is|quel age a)\b",
-        text,
+        search_text,
     )
     strong_inventory_operation = re.search(
         r"\b(?:llista|llistar|lista|listar|list|enumera|enumerate|"
@@ -234,7 +253,7 @@ def _inventory_or_lookup_mode(text: str) -> str:
         r"|\bque\b.{0,64}\btengo\b"
         r"|\bwhich\b.{0,64}\bdo i have\b"
         r"|\b(?:quels|quelles)\b.{0,64}\bai je\b",
-        text,
+        search_text,
     )
     if age_lookup:
         return "lookup"
