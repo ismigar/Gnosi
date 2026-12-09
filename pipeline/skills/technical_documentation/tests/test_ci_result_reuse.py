@@ -272,6 +272,7 @@ def test_reuse_main_reports_verified_prior_execution(
     import sys
 
     env = _environment(tmp_path)
+    monkeypatch.delenv("CI_RELEASE_CANDIDATE", raising=False)
     monkeypatch.setattr(reuse, "ROOT", tmp_path)
     path = tmp_path / reuse.RECORD
     path.parent.mkdir()
