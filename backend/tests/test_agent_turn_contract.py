@@ -344,3 +344,45 @@ def test_index_freshness_reports_age_coverage_and_nonblocking_policy(monkeypatch
     assert freshness["coverage_ratio"] == 0.8
     assert freshness["direct_reads"] == 2
     assert freshness["refresh_scheduled"] is False
+
+
+def test_attached_page_editing_request_exposes_page_read_and_write_tools_without_destructive_tools():
+    message = "Deixa en negreta només els títols i numera els punts."
+    plan = factory.build_agent_turn_plan(
+        message,
+        context_refs=[
+            {"id": "page:index-1", "type": "page", "ref": "index-1", "label": "Índex"},
+            {"id": "table:brain", "type": "table", "ref": "brain", "label": "Cervell digital"},
+        ],
+        tool_metadata=[
+            {"name": "read_context_source", "effects": ["read"], "dynamic_context": True},
+            {"name": "read_page", "effects": ["read"]},
+            {"name": "update_page", "effects": ["local_write"], "confirmation": "explicit_request"},
+            {"name": "append_to_page", "effects": ["local_write"], "confirmation": "explicit_request"},
+            {"name": "delete_page", "effects": ["destructive"], "confirmation": "always"},
+            {"name": "inventory_context", "effects": ["read"], "dynamic_context": True},
+        ],
+    )
+
+    assert plan["mode"] == "action"
+    assert plan["route"] == "Brain"
+    assert plan["required_tool"] is None
+    assert plan["budgets"]["max_tool_calls"] > 0
+    assert {"read_context_source", "read_page", "update_page", "append_to_page"} <= set(
+        plan["allowed_tool_names"]
+    )
+    assert "delete_page" not in plan["allowed_tool_names"]
+
+
+def test_short_greeting_with_attached_page_stays_conversation_without_tools():
+    plan = factory.build_agent_turn_plan(
+        "Hola, bon dia",
+        context_refs=[{"id": "page:index-1", "type": "page", "ref": "index-1", "label": "Índex"}],
+        tool_metadata=[
+            {"name": "read_page", "effects": ["read"]},
+            {"name": "update_page", "effects": ["local_write"], "confirmation": "explicit_request"},
+        ],
+    )
+
+    assert plan["mode"] == "conversation"
+    assert plan["allowed_tool_names"] == []

@@ -375,6 +375,14 @@ def _prepare_policy_confirmation(
     )
 
 
+def _has_confirmation_scope() -> bool:
+    try:
+        current_confirmation_scope()
+    except RuntimeError:
+        return False
+    return True
+
+
 def _always_confirmation_result(
     request: Any,
     execute: Any,
@@ -386,7 +394,8 @@ def _always_confirmation_result(
     """Execute an authorized preparation tool or return its confirmation."""
     if not policy.get("prepares_confirmation"):
         return _prepare_policy_confirmation(request, policy, state, tool_call, tool_name)
-    if tool_name not in _turn_authorized_tool_names(request.state):
+    authorized = tool_name in _turn_authorized_tool_names(request.state)
+    if not authorized and not _has_confirmation_scope():
         return _authorization_denial(policy, tool_call, tool_name)
     return _execute_policy_tool(
         request,
@@ -395,7 +404,7 @@ def _always_confirmation_result(
         state,
         tool_call,
         tool_name,
-        mode="authorized",
+        mode="authorized" if authorized else "proposal",
     )
 
 
@@ -447,6 +456,14 @@ def _tool_policy_wrapper(tool_policies: Any) -> Any:
         if confirmation not in {"", "never", "none"} and (
             tool_name not in _turn_authorized_tool_names(request.state)
         ):
+            if (
+                confirmation == "explicit_request"
+                and policy.get("_descriptor") is not None
+                and _has_confirmation_scope()
+            ):
+                return _prepare_policy_confirmation(
+                    request, policy, state, tool_call, tool_name
+                )
             return _authorization_denial(policy, tool_call, tool_name)
         return _execute_policy_tool(
             request,

@@ -178,6 +178,10 @@ def describe_context_refs(refs: List[Dict[str, Any]]) -> str:
     lines.append(
         "\nYou do NOT have these sources' content in the conversation, only the inventory. "
         "Use list_context_sources, read_context_source, and search_context to read them. "
+        "When the user asks to edit, reformat, or update an attached Vault page, read it "
+        "first with read_context_source or read_page and apply or propose the change "
+        "directly with update_page or append_to_page instead of asking the user to paste "
+        "its text into chat. "
         "Use inventory_context for exact counts or record lists across attached Vault data. "
         "Use search_context_source when the question targets one attached source. "
         "For grounded notebooks, MUST use search_notebook_context for every relevant attached "
