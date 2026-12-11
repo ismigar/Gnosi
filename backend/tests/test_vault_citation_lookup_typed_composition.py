@@ -639,7 +639,7 @@ def check_valid_template_flow_and_target_without_table(
     monkeypatch.setattr(vr, "_table_by_id", find_table)
     monkeypatch.setattr(vr, "_get_page_write_lock", get_lock)
     monkeypatch.setattr(vr, "save_page_md", save)
-    monkeypatch.setattr(vr, "file_etag", lambda path: "new-etag")
+    monkeypatch.setattr(routes, "page_file_etag", lambda path: "new-etag")
     monkeypatch.setattr(vr, "_refresh_page_index_entry", lambda path, md, body: None)
     monkeypatch.setattr(routes, "_invalidate_cite_key_index", lambda: calls.append("citations"))
     monkeypatch.setattr(vr, "_pages_cache_invalidate_all", lambda: calls.append("pages"))

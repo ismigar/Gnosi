@@ -44,7 +44,7 @@ class SavePageDependencies:
     persist_assets: Callable[[Metadata], Metadata]
     ensure_citation_key: Callable[[Metadata, Metadata | None], Metadata]
     dedupe_citation_key: Callable[[Metadata, str], Metadata]
-    write_with_version: Callable[[str, Path, Metadata, str], None]
+    write_with_version: Callable[[str, Path, Metadata, str], str | None]
     refresh_page_index: Callable[[Path, Metadata, str], None]
     invalidate_page_responses: Callable[[], None]
     update_link_index: Callable[[], Callable[[Path], None]]
@@ -79,7 +79,7 @@ def _check_save_etag(
     """Reject a stale save without modifying the page or its metadata."""
     if file_path and file_path.exists() and request.expected_etag and not request.force:
         current_etag = dependencies.file_etag(file_path)
-        if current_etag and current_etag != request.expected_etag:
+        if current_etag != request.expected_etag:
             log.info(
                 "etag mismatch for %s: expected=%s current=%s",
                 page_id,
@@ -114,8 +114,6 @@ async def save_page(
         page_id,
         allow_full_scan=False,
     )
-    _check_save_etag(page_id, request, file_path, dependencies)
-
     async with await dependencies.get_page_write_lock(page_id):
         if request.expected_etag and not request.force:
             # Another writer may save or rename the page while we wait for its lock.
@@ -134,7 +132,7 @@ async def save_page(
                         "expected_etag": request.expected_etag,
                     },
                 )
-            _check_save_etag(page_id, request, file_path, dependencies)
+            await asyncio.to_thread(_check_save_etag, page_id, request, file_path, dependencies)
         metadata, table = dependencies.prepare_metadata(
             _copy_request_metadata(request),
             file_path,
@@ -153,7 +151,7 @@ async def save_page(
         # failure must leave both the previous contents and their path intact.
         previous = await asyncio.to_thread(dependencies.read_page, file_path) if file_path else None
         if previous is not None:
-            _check_save_etag(page_id, request, file_path, dependencies)
+            await asyncio.to_thread(_check_save_etag, page_id, request, file_path, dependencies)
         file_path = dependencies.locate_file(
             page_id,
             request.title,
@@ -179,7 +177,7 @@ async def save_page(
         metadata = dependencies.dedupe_citation_key(metadata, page_id)
 
         try:
-            await asyncio.to_thread(
+            etag = await asyncio.to_thread(
                 dependencies.write_with_version,
                 page_id,
                 file_path,
@@ -225,7 +223,7 @@ async def save_page(
                 "content": request.content,
                 "folder": folder,
                 "resolved_table_id": resolved_table_id,
-                "etag": dependencies.file_etag(file_path),
+                "etag": etag,
                 "message": "Page saved successfully",
             }
         except (HTTPException, MetadataUnavailable):

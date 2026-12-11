@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 from backend.domains.vault.pages.foundation_values import copy_metadata, metadata_value
 from backend.domains.vault.pages.markdown_writer import MarkdownWriterDependencies
+from backend.domains.vault.pages.revision import read_page_revision
 from backend.domains.vault.registry.records import is_record
 from backend.domains.vault.registry.state import RegistryData
 from backend.domains.vault.schemas.pages import PageInfo
@@ -193,7 +194,7 @@ def refresh_view_snapshots(dry_run: bool = False) -> RegistryData:
     )
 
 
-def save_page_md(file_path: Path, metadata: RegistryData, body: str) -> None:
+def save_page_md(file_path: Path, metadata: RegistryData, body: str) -> str:
     """Writes an .md page with frontmatter / sidecar separation.
 
     1. Persists internal keys (`*_manual`, `is_template`, …) to the JSON
@@ -360,6 +361,14 @@ def _is_dashboard_file_path(file_path: Path) -> bool:
         raise
     except Exception:
         return False
+
+
+def page_file_etag(path: Path) -> str | None:
+    parse = _parse_dashboard_text if _is_dashboard_file_path(path) else parse_frontmatter
+    try:
+        return read_page_revision(path, parse, root=_legacy.get_active_vault_path())[3]
+    except FileNotFoundError:
+        return None
 
 
 def _read_dashboard_file(file_path: Path) -> tuple[RegistryData, str]:
@@ -742,13 +751,11 @@ def initialize_foundation(legacy: ModuleType) -> None:
                 page_id, allow_full_scan=allow_full_scan
             ),
             materialize_page=lambda path, label: _legacy._materialize_if_online_only(path, label),
-            read_dashboard=lambda path: _read_dashboard_file(path),
             parse_dashboard=_parse_dashboard_text,
             is_dashboard=lambda path: _is_dashboard_file_path(path),
             parse_frontmatter=parse_frontmatter,
             enrich_single_page=_enrich_single_query_page,
             resolve_title=_query_page_title,
-            file_etag=_legacy.file_etag,
             fetch_preview=lambda path, page_id: _legacy._fetch_preview_with_cache(path, page_id),
             warm_preview=lambda page_id: _legacy._bulk_warm_one(page_id),
             preview_concurrency=_legacy._PREVIEW_WARM_CONCURRENCY,

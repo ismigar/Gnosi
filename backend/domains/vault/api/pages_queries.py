@@ -16,6 +16,7 @@ from fastapi.params import Depends as DependsParameter
 
 from backend.domains.vault.pages.index_entries import is_metadata_stub
 from backend.domains.vault.pages.index_service import SIDEBAR_FOLDER_PREFIXES, cached_navigation_entries
+from backend.domains.vault.pages.revision import read_page_revision
 from backend.domains.vault.pages.state import PreviewDocument, PreviewPayload
 from backend.domains.vault.registry.state import RegistryData
 from backend.domains.vault.registry.records import is_record
@@ -33,7 +34,7 @@ from backend.domains.vault.schemas.pages import (
     _BulkWarmPayload,
 )
 from backend.services.workspace_service import WorkspaceContext, get_workspace_context
-from backend.utils.metadata_io import MetadataUnavailable, is_native_vault_file, read_vault_text_with_stat
+from backend.utils.metadata_io import MetadataUnavailable, is_native_vault_file
 
 log = logging.getLogger(__name__)
 
@@ -118,7 +119,6 @@ class PageQueryDependencies:
     cached_entry_count: Callable[[str], int]
     find_page: PageFinder
     materialize_page: Callable[[Path, str], Awaitable[None]]
-    read_dashboard: Callable[[Path], tuple[RegistryData, str]]
     parse_dashboard: Callable[[str, Path], tuple[RegistryData, str]]
     is_dashboard: Callable[[Path], bool]
     parse_frontmatter: Callable[[str, Path | None], tuple[RegistryData, str]]
@@ -126,7 +126,6 @@ class PageQueryDependencies:
         [RegistryData, str, Path],
         tuple[RegistryData, str, str | None],
     ]
-    file_etag: Callable[[Path], str | None]
     fetch_preview: Callable[
         [Path, str],
         Awaitable[PreviewDocument],
@@ -438,21 +437,14 @@ async def get_page(page_id: str) -> dict[str, object]:
 
     def _read_and_parse() -> tuple[RegistryData, str, str | None]:
         dashboard = dependencies.is_dashboard(file_path)
-        if dashboard and not native:
-            metadata, body = dependencies.read_dashboard(file_path)
-            return metadata, body, dependencies.file_etag(file_path)
         delays = [0.05, 0.1, 0.2, 0.4, 0.8, 1.0, 1.0, 1.0]
         last_error: OSError | None = None
         for attempt in range(len(delays) + 1):
             try:
-                raw_content, stat = read_vault_text_with_stat(
-                    file_path, root=dependencies.active_vault_path() if native else None
-                )
-                # Bind the revision to the opened file, even if a concurrent
-                # atomic save replaces or renames its path before responding.
-                etag = f"{stat.st_mtime_ns}-{stat.st_size}"
                 parse = dependencies.parse_dashboard if dashboard else dependencies.parse_frontmatter
-                metadata, body = parse(raw_content, file_path)
+                metadata, body, _, etag = read_page_revision(
+                    file_path, parse, root=dependencies.active_vault_path() if native else None
+                )
                 return metadata, body, etag
             except OSError as exc:
                 last_error = exc

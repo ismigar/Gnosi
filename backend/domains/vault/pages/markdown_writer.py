@@ -7,6 +7,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from backend.domains.vault.pages.revision import page_revision
 from backend.domains.vault.registry.state import RegistryData
 from backend.services.reference_schema import bind_configured_roles
 from backend.services.context_vars import active_vault_path
@@ -191,8 +192,8 @@ def save_page_markdown(
     metadata: Metadata,
     body: str,
     dependencies: MarkdownWriterDependencies,
-) -> None:
-    """Write clean frontmatter and portable body without ever losing page ID."""
+) -> str:
+    """Write a page and return the revision of the bytes just committed."""
     metadata = _ensure_identity(file_path, metadata, dependencies)
     metadata, table = _normalize_storage(file_path, metadata, dependencies)
     metadata = _decorate_relations(file_path, metadata, table, dependencies)
@@ -203,7 +204,9 @@ def save_page_markdown(
         metadata.get("id"),
         dependencies,
     )
-    dependencies.write_text(file_path, f"{frontmatter}\n{(body or '').lstrip()}")
+    text = f"{frontmatter}\n{(body or '').lstrip()}"
+    dependencies.write_text(file_path, text)
+    return page_revision(text.encode("utf-8"), metadata)
 
 
 __all__ = ["MarkdownWriterDependencies", "save_page_markdown"]

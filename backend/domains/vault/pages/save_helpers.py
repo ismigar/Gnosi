@@ -40,7 +40,7 @@ class SaveHelperDependencies:
     remove_from_index: Callable[[str, Path], None]
     add_to_index: Callable[[Path], None]
     create_page_version: Callable[[str, Path], None]
-    save_page: Callable[[Path, Metadata, str], None]
+    save_page: Callable[[Path, Metadata, str], str | None]
     logger: Callable[[], logging.Logger]
 
 
@@ -203,11 +203,11 @@ def write_save_page_with_version(
     metadata: Metadata,
     content: str,
     dependencies: SaveHelperDependencies,
-) -> None:
+) -> str | None:
     """Snapshot an existing page immediately before the complete write."""
     if file_path.exists():
         dependencies.create_page_version(page_id, file_path)
-    dependencies.save_page(file_path, metadata, content)
+    return dependencies.save_page(file_path, metadata, content)
 
 
 __all__ = [

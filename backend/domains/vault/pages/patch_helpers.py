@@ -17,13 +17,13 @@ from backend.domains.vault.links.document_inventory import (
 )
 from backend.domains.vault.pages.foundation_values import PageMetadata
 from backend.domains.vault.pages.index_entries import PageCacheEntry as PageCacheEntry
+from backend.domains.vault.pages.revision import read_page_revision
 from backend.domains.vault.schemas.pages import PagePatchRequest
 from backend.services.reference_field_names import (
     citation_key_property_name,
     citation_key_value,
     with_reference_field_names,
 )
-from backend.utils.metadata_io import read_vault_text
 
 Metadata = PageMetadata
 PageIndexEntries = dict[str, dict[str, PageCacheEntry]]
@@ -60,9 +60,8 @@ class PatchHelperDependencies:
     """Late-bound ports used by the partial-update helper boundary."""
 
     find_page_for_write: Callable[[str], Path | None]
-    file_etag: Callable[[Path], str | None]
     is_dashboard_file: Callable[[Path], bool]
-    read_dashboard_file: Callable[[Path], tuple[Metadata, str]]
+    parse_dashboard: Callable[[str, Path], tuple[Metadata, str]]
     parse_frontmatter: Callable[[str, Path], tuple[Metadata, str]]
     normalize_metadata_ids: Callable[[Metadata], Metadata]
     normalize_table_context: Callable[[Metadata], Metadata]
@@ -101,21 +100,21 @@ def find_and_read_patch_page(
     force: bool,
     dependencies: PatchHelperDependencies,
 ) -> PatchReadResult:
-    """Locate and read the current page while preserving ETag short-circuiting."""
+    """Compare the expected revision with the snapshot used for the patch."""
     file_path = dependencies.find_page_for_write(page_id)
     if not file_path:
         return None, None, None, None, None
-    current_etag = None
-    if expected_etag and not force:
-        current_etag = dependencies.file_etag(file_path)
-        if current_etag and current_etag != expected_etag:
-            return file_path, None, None, None, current_etag
-    if dependencies.is_dashboard_file(file_path):
-        metadata, body = dependencies.read_dashboard_file(file_path)
-        return file_path, metadata, body, None, current_etag
-    raw_content = read_vault_text(file_path, root=dependencies.active_vault_path())
-    metadata, body = dependencies.parse_frontmatter(raw_content, file_path)
-    return file_path, metadata, body, raw_content, current_etag
+    dashboard = dependencies.is_dashboard_file(file_path)
+    parse = dependencies.parse_dashboard if dashboard else dependencies.parse_frontmatter
+    try:
+        metadata, body, raw, current_etag = read_page_revision(
+            file_path, parse, root=dependencies.active_vault_path()
+        )
+    except FileNotFoundError:
+        return None, None, None, None, None
+    if expected_etag and not force and current_etag != expected_etag:
+        return file_path, None, None, None, current_etag
+    return file_path, metadata, body, None if dashboard else raw, current_etag
 
 
 def _created_fallback(

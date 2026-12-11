@@ -9,7 +9,7 @@ import pytest
 
 from backend.domains.vault.api import pages_queries
 from backend.domains.vault.schemas.pages import PageDetailResponse
-from backend.utils.safe_io import file_etag
+from backend.domains.vault.pages.revision import page_revision
 
 
 @pytest.mark.parametrize("change", ["rename", "replace"])
@@ -18,7 +18,7 @@ def test_detail_revision_matches_read_content_during_concurrent_save(
 ) -> None:
     path = tmp_path / "Original title.md"
     path.write_text("Original body", encoding="utf-8")
-    original_revision = file_etag(path)
+    original_revision = page_revision(path.read_bytes(), {})
     assert original_revision
 
     async def materialize(_path: Path, _page_id: str) -> None:
@@ -42,11 +42,10 @@ def test_detail_revision_matches_read_content_during_concurrent_save(
         parse_frontmatter=lambda raw, _path: ({"id": "page", "title": "Original title"}, raw),
         resolve_title=resolve_title,
         enrich_single_page=lambda metadata, *_args: (metadata, "Wiki", None),
-        file_etag=file_etag,
     )
     monkeypatch.setattr(pages_queries, "_deps", lambda: dependencies)
     response = PageDetailResponse.model_validate(asyncio.run(pages_queries.get_page("page")))
     assert response.content == "Original body"
     assert response.title == "Original title"
     assert response.etag == original_revision
-    assert file_etag(path) != response.etag
+    assert not path.exists() or page_revision(path.read_bytes(), {}) != response.etag

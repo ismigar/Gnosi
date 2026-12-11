@@ -83,10 +83,12 @@ ordering and resource processing stamps likewise resolve stable IDs.
 
 ## Write concurrency
 
-Page reads expose an ETag derived from the current representation. Mutating
-clients return the expected ETag; mismatches reject stale writes instead of
-silently overwriting a concurrent change. Atomic-write helpers replace files
-only after the new representation is complete.
+Page reads expose an ETag derived from the page bytes and persisted internal
+flags. Cloud synchronization can adjust timestamps without invalidating the
+ETag. Clients send the expected ETag with mutations, and Gnosi rejects stale
+writes when the stored content differs. Existing timestamp-based ETags require
+a fresh read. Atomic-write helpers replace files only after the new
+representation is complete.
 
 Rename operations depend on the wikilink index to rewrite inbound links. A
 rename therefore crosses page identity, file naming, registry metadata,

@@ -35,7 +35,7 @@ class PatchPageDependencies:
     persist_assets: Callable[[Metadata], Metadata]
     ensure_citation_key: Callable[[Metadata], Metadata]
     dedupe_citation_key: Callable[[Metadata, str], Metadata]
-    save_page: Callable[[Path, Metadata, str], None]
+    save_page: Callable[[Path, Metadata, str], str | None]
     update_caches: Callable[[str, Path, Metadata, str, Metadata], None]
     create_content_version: Callable[[], Callable[[str, str], None]]
     create_file_version: Callable[[], Callable[[str, Path], None]]
@@ -53,7 +53,6 @@ class PatchPageDependencies:
         Callable[[str, str | None, Metadata, Metadata], None],
     ]
     resolve_page_context: Callable[[Metadata, Path], tuple[str, str | None]]
-    file_etag: Callable[[Path], str | None]
     safe_error_detail: Callable[[Exception, str], str]
     validate_patch: Callable[[Path, Metadata, str, str | None], None] | None = None
     prepare_metadata_from_stored: Callable[[Metadata, Path, Metadata], tuple[Metadata, Metadata | None]] | None = None
@@ -156,7 +155,7 @@ async def patch_page(
             metadata = dependencies.dedupe_citation_key(metadata, page_id)
             relation_snapshot = dict(metadata)
 
-            await asyncio.to_thread(
+            etag = await asyncio.to_thread(
                 dependencies.save_page,
                 file_path,
                 metadata,
@@ -225,7 +224,7 @@ async def patch_page(
                 "content": content,
                 "folder": folder,
                 "resolved_table_id": resolved_table_id,
-                "etag": dependencies.file_etag(file_path),
+                "etag": etag,
                 "message": "Page partially updated",
             }
         except (HTTPException, MetadataUnavailable):
