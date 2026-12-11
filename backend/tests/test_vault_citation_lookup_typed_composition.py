@@ -631,15 +631,15 @@ def check_valid_template_flow_and_target_without_table(
         calls.append(f"table:{table_id}")
         return {"id": table_id, "properties": [{"name": "Status"}]}
 
-    def save(path: Path, metadata: dict[str, object], body: str) -> None:
+    def save(path: Path, metadata: dict[str, object], body: str) -> str:
         written.append((path, metadata, body))
+        return "new-etag"
 
     monkeypatch.setattr(vr, "find_page_path", lambda page_id: tmp_path / f"{page_id}.md")
     monkeypatch.setattr(vr, "parse_frontmatter", lambda raw, path: records[path.stem])
     monkeypatch.setattr(vr, "_table_by_id", find_table)
     monkeypatch.setattr(vr, "_get_page_write_lock", get_lock)
-    monkeypatch.setattr(vr, "save_page_md", save)
-    monkeypatch.setattr(routes, "page_file_etag", lambda path: "new-etag")
+    monkeypatch.setattr(routes, "write_page_with_revision", save)
     monkeypatch.setattr(vr, "_refresh_page_index_entry", lambda path, md, body: None)
     monkeypatch.setattr(routes, "_invalidate_cite_key_index", lambda: calls.append("citations"))
     monkeypatch.setattr(vr, "_pages_cache_invalidate_all", lambda: calls.append("pages"))

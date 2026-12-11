@@ -17,6 +17,7 @@ from backend.domains.vault.pages.revision import read_page_revision
 from backend.domains.vault.registry.records import is_record
 from backend.domains.vault.registry.state import RegistryData
 from backend.domains.vault.schemas.pages import PageInfo
+from backend.services.page_sidecar import persist_page_sidecar
 from backend.domains.vault.tables.formula_recalculation import FormulaRecalculationDependencies
 from backend.utils.open_values import iterable_values
 from backend.services.field_resolver import to_response_names
@@ -194,7 +195,7 @@ def refresh_view_snapshots(dry_run: bool = False) -> RegistryData:
     )
 
 
-def save_page_md(file_path: Path, metadata: RegistryData, body: str) -> str:
+def save_page_md(file_path: Path, metadata: RegistryData, body: str) -> None:
     """Writes an .md page with frontmatter / sidecar separation.
 
     1. Persists internal keys (`*_manual`, `is_template`, …) to the JSON
@@ -210,6 +211,13 @@ def save_page_md(file_path: Path, metadata: RegistryData, body: str) -> str:
     `vault_persist_by_name.md` directive.
 
     """
+    write_page_with_revision(file_path, metadata, body)
+
+
+def write_page_with_revision(
+    file_path: Path, metadata: RegistryData, body: str,
+) -> str:
+    """Return the revision of the committed page and sidecar."""
     from backend.domains.genograms.storage import write_guard
 
     with write_guard(file_path, metadata):
@@ -630,7 +638,7 @@ def initialize_foundation(legacy: ModuleType) -> None:
             id_to_title=_link_index_title_for,
             title_to_id=_link_index_unique_id_for_title,
         ),
-        persist_sidecar=lambda metadata, path: _legacy.persist_sidecar_from(metadata, path),
+        persist_sidecar=persist_page_sidecar,
         dump_yaml=lambda metadata: _legacy.yaml.dump(
             metadata, default_flow_style=False, sort_keys=False, allow_unicode=True, width=4096
         ),

@@ -77,7 +77,7 @@ def _check_save_etag(
     dependencies: SavePageDependencies,
 ) -> None:
     """Reject a stale save without modifying the page or its metadata."""
-    if file_path and file_path.exists() and request.expected_etag and not request.force:
+    if file_path and request.expected_etag and not request.force:
         current_etag = dependencies.file_etag(file_path)
         if current_etag != request.expected_etag:
             log.info(

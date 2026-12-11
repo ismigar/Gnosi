@@ -31,7 +31,7 @@ class MarkdownWriterDependencies:
     strip_virtual_keys: Callable[[Metadata, Metadata], Metadata]
     relation_keys: Callable[[Metadata | None], set[str]]
     decorate_relations: Callable[[Metadata, set[str] | None], Metadata]
-    persist_sidecar: Callable[[Metadata, Path], Metadata]
+    persist_sidecar: Callable[[Metadata, Path], tuple[Metadata, Metadata]]
     dump_yaml: Callable[[Metadata], str]
     inject_view_snapshots: Callable[[str, object | None], str]
     compact_view_fences: Callable[[str], str]
@@ -158,17 +158,6 @@ def _decorate_relations(
         return metadata
 
 
-def _frontmatter(
-    metadata: Metadata,
-    file_path: Path,
-    dependencies: MarkdownWriterDependencies,
-) -> str:
-    frontmatter_metadata = dependencies.persist_sidecar(metadata, file_path)
-    if not frontmatter_metadata:
-        return "---\n---\n"
-    return f"---\n{dependencies.dump_yaml(frontmatter_metadata)}---\n"
-
-
 def _portable_body(
     file_path: Path,
     body: str,
@@ -197,16 +186,17 @@ def save_page_markdown(
     metadata = _ensure_identity(file_path, metadata, dependencies)
     metadata, table = _normalize_storage(file_path, metadata, dependencies)
     metadata = _decorate_relations(file_path, metadata, table, dependencies)
-    frontmatter = _frontmatter(metadata, file_path, dependencies)
+    frontmatter, flags = dependencies.persist_sidecar(metadata, file_path)
+    yaml = dependencies.dump_yaml(frontmatter) if frontmatter else ""
     body = _portable_body(
         file_path,
         body,
         metadata.get("id"),
         dependencies,
     )
-    text = f"{frontmatter}\n{(body or '').lstrip()}"
+    text = f"---\n{yaml}---\n\n{(body or '').lstrip()}"
     dependencies.write_text(file_path, text)
-    return page_revision(text.encode("utf-8"), metadata)
+    return page_revision(text.encode("utf-8"), flags)
 
 
 __all__ = ["MarkdownWriterDependencies", "save_page_markdown"]

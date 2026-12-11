@@ -14,7 +14,7 @@ from backend.domains.llm_wiki.section_assignment import (
     prepare_save_metadata as prepare_section_save_metadata,
 )
 from backend.domains.vault.api.pages_commands import PatchHandler, SaveHandler
-from backend.domains.vault.pages.foundation import _parse_dashboard_text, page_file_etag
+from backend.domains.vault.pages.foundation import _parse_dashboard_text, page_file_etag, write_page_with_revision
 from backend.domains.vault.pages.foundation_values import PageMetadata
 from backend.domains.vault.pages.patch_helpers import PatchReadResult
 from backend.domains.vault.pages.state import PreviewDocument, PreviewPayload
@@ -313,7 +313,7 @@ _SAVE_HELPER_DEPENDENCIES = _legacy.page_save_helpers.SaveHelperDependencies(
     remove_from_index=lambda page_id, path: _legacy._remove_page_from_index_cache(page_id, path),
     add_to_index=lambda path: _legacy._add_page_to_index_cache(path),
     create_page_version=lambda page_id, path: _legacy._create_page_version(page_id, path),
-    save_page=lambda path, metadata, content: _legacy.save_page_md(path, metadata, content),
+    save_page=write_page_with_revision,
     logger=lambda: _legacy.log,
 )
 
@@ -538,7 +538,7 @@ _PATCH_PAGE_DEPENDENCIES = _legacy.page_patch_service.PatchPageDependencies(
     persist_assets=lambda metadata: _legacy._persist_metadata_assets(metadata),
     ensure_citation_key=lambda metadata: _legacy._ensure_recursos_citation_key(metadata),
     dedupe_citation_key=lambda metadata, page_id: _legacy._dedupe_citation_key(metadata, page_id),
-    save_page=lambda path, metadata, content: _legacy.save_page_md(path, metadata, content),
+    save_page=write_page_with_revision,
     update_caches=lambda page_id, path, metadata, content, original_metadata: (
         _legacy._update_patch_caches(page_id, path, metadata, content, original_metadata)
     ),

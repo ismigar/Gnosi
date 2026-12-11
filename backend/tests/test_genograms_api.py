@@ -211,3 +211,29 @@ def test_page_saves_ignore_timestamp_drift_but_protect_content_and_sidecar(clien
     stale = client.patch(url, json={"title": "Stale title", "expected_etag": etag})
     assert stale.status_code == 409, stale.text
     assert client.get(url).json()["metadata"]["cover_manual"] is False
+
+
+def test_save_revision_matches_persisted_flags_when_sidecar_write_fails(client, monkeypatch):
+    from backend.services import page_sidecar
+
+    created = client.post("/api/vault/pages", json={
+        "title": "Original title", "content": "body", "metadata": {"review_manual": True},
+    })
+    assert created.status_code == 200, created.text
+    url = f'/api/vault/pages/{created.json()["id"]}'
+    before = client.get(url).json()
+
+    def fail_write(*_args, **_kwargs):
+        raise OSError("Synthetic sidecar write failure")
+
+    monkeypatch.setattr(page_sidecar, "safe_write_json", fail_write)
+    saved = client.patch(url, json={
+        "title": "Updated title", "metadata": {"another_manual": True},
+        "expected_etag": before["etag"],
+    })
+    assert saved.status_code == 200, saved.text
+    current = client.get(url).json()
+    assert current["title"] == "Updated title"
+    assert current["metadata"]["review_manual"] is True
+    assert "another_manual" not in current["metadata"]
+    assert saved.json()["etag"] == current["etag"]
