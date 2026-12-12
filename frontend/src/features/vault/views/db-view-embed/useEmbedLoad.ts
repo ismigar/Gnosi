@@ -1,16 +1,21 @@
 import { useCallback, useContext, useEffect, useEffectEvent, useMemo, useRef } from 'react';
 import { VaultEditorContext } from '../../../../shared/editor/VaultEditorContext';
 import { getActiveVaultId } from '../../../../shared/api/vault-context';
-import { fetchPageViews, fetchVaultViews, fetchVaultPagesByTable, apiErrorDetail } from './api';
+import { fetchPageViews, fetchVaultViews, fetchVaultPagesByTable, apiErrorDetail, apiErrorStatus } from './api';
 import { applyClientJoins } from './joins';
 import { decodeView, legacyText } from './decode';
 import { readPinned, readText, writeText, selectedKey, pinnedKey } from './preferences';
 import { reportEmbedError } from './diagnostics';
 import type { EmbedView } from './types';
 import type { EmbedInputs } from './inputs';
+function connectionFailed(error: unknown): boolean {
+    return error instanceof Error && !apiErrorStatus(error)
+        && /^(Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.?)$/i.test(error.message);
+}
+
 export type EmbedRegistryPublisher = (update: EmbedView[] | ((views: EmbedView[]) => EmbedView[]), generation?: number) => boolean;
 export type BeginEmbedRegistryRead = () => (views: EmbedView[] | null) => boolean;
-export function useEmbedLoad({ block, pageId, viewId, view, headingProp, ctx, t, reloadKey, setError, setLoading, setView, setRawRecords, setTableRecords, setTemplates, setQuickPresets, presetStorageKey, setPinnedViewIds, setTableViews, setActiveViewId, setLoadDuration }: EmbedInputs) {
+export function useEmbedLoad({ block, pageId, viewId, view, headingProp, ctx, t, reloadKey, error, setError, setLoading, setView, setRawRecords, setTableRecords, setTemplates, setQuickPresets, presetStorageKey, setPinnedViewIds, setTableViews, setActiveViewId, setLoadDuration }: EmbedInputs) {
     // decodeContext recreates its arrays when unrelated editor context changes.
     // Scope cached server views to the original registry and the active embed.
     const sourceViews = useContext(VaultEditorContext).registry.views;
@@ -76,11 +81,12 @@ export function useEmbedLoad({ block, pageId, viewId, view, headingProp, ctx, t,
         let cancelled = false;
         const registryRevision = registryRevisionRef.current;
         const isCancelled = () => cancelled || getActiveVaultId() !== vaultId;
-        const load = async () => {
+        let retryTimer: number | undefined;
+        const load = async (attempt = 0): Promise<void> => {
             const startedAt = window.performance.now();
             setError('');
             // Keep the mounted search and renderer during background refreshes.
-            if (!view) setLoading(true);
+            if (!view || error) setLoading(true);
             try {
                 let section: EmbedView | null | undefined = null;
                 let inlineSection: EmbedView | null = null;
@@ -116,7 +122,9 @@ export function useEmbedLoad({ block, pageId, viewId, view, headingProp, ctx, t,
                         try {
                             const allViews = await fetchVaultViews();
                             regView = allViews.find(v => String(v.id) === viewId);
-                        } catch { /* registry inaccessible: it will fall to the error below */ }
+                        } catch (err) {
+                            if (!section && connectionFailed(err)) throw err;
+                        }
                     }
                     if (regView) {
                         if (!section) {
@@ -300,7 +308,15 @@ export function useEmbedLoad({ block, pageId, viewId, view, headingProp, ctx, t,
                 }
             } catch (e) {
                 if (!isCancelled()) {
-                    setError(apiErrorDetail(e, t('errors.load_view', "Error loading the view")));
+                    const disconnected = connectionFailed(e);
+                    if (disconnected && attempt < 2) {
+                        retryTimer = window.setTimeout(() => {
+                            if (!isCancelled()) void load(attempt + 1);
+                        }, attempt === 0 ? 300 : 1200);
+                        return;
+                    }
+                    const message = t('errors.load_view', "Error loading the view");
+                    setError(disconnected ? message : apiErrorDetail(e, message));
                     setRawRecords([]);
                     setTableRecords([]);
                     setTemplates([]);
@@ -309,7 +325,10 @@ export function useEmbedLoad({ block, pageId, viewId, view, headingProp, ctx, t,
             }
         };
         queueMicrotask(() => { if (!isCancelled()) void load(); });
-        return () => { cancelled = true; };
+        return () => {
+            cancelled = true;
+            window.clearTimeout(retryTimer);
+        };
         // `ctx.viewSectionNonce` increments when a view's config is saved
         // (BlockEditor): we re-trigger the load to read the updated section
         // (cardSize/galleryPreview/…), because editing only the size doesn't change
