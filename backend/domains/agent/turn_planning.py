@@ -353,7 +353,7 @@ def build_turn_plan(
         proposal_only = bool(
             confirmation_policy in {"always", "explicit_request"}
             and "destructive" not in effects
-            and mode in {"action", "analysis", "lookup"}
+            and mode in {"action", "analysis"}
             and route != "General"
             and not negated_request
             and (workbench_relevant or vault_context_tool or domain_tool)

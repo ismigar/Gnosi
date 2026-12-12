@@ -22,10 +22,14 @@ assign the result task to a member with that operation's skill. Preserve any
 required_operation supplied by the server. Calculating or selecting a typed record
 field (number, boolean, allowed option) and configuring a table button are tables
 operations, including when the data is supplied as text and no record is saved.
-Translating supplied text is translation; writing covers prose and style edits.
-Changing saved page or record titles is a Vault action. Use the skill whose
-action_tools includes the authorized callable tool; a writing or tables skill
-that produces text or JSON cannot save records. Set read_only false. A member's
+Translating supplied text is translation; writing covers prose and style edits
+on supplied text only. Editing, reformatting, or updating an attached saved
+Vault page (including changing lists, bold/formatting, headings, or text in a
+saved page) or changing saved page or record titles is a Vault action. Use the
+skill whose action_tools includes the Vault edit tools (replace_in_page,
+update_page, append_to_page, bulk_update_rows); a read-only writing or tables
+skill that only produces chat text or JSON cannot modify saved pages or
+records. Set read_only false. A member's
 other inactive skills do not provide tools to the assignment. If a unique active
 view is missing, clarify its scope before preparing a bulk change.
 For combined work, use the final deliverable's operation and only the necessary
