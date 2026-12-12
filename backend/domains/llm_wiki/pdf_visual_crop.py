@@ -6,13 +6,16 @@ from math import isfinite
 from pathlib import Path
 
 
+from backend.domains.llm_wiki.pdfium_access import PDFIUM_LOCK
+
+
 def render_anchor_crop(pdf_path: Path, pdf_page: int, anchor: str) -> bytes:
     """Return a PNG of the anchor and nearby print on a one-based physical page."""
     import pypdfium2 as pdfium  # type: ignore[import-untyped]
 
     if not anchor.strip() or len(anchor) > 256 or "\x00" in anchor:
         raise ValueError("A nonempty literal anchor of at most 256 characters is required")
-    with pdfium.PdfDocument(pdf_path) as document:
+    with PDFIUM_LOCK, pdfium.PdfDocument(pdf_path) as document:
         if not 1 <= pdf_page <= len(document):
             raise ValueError("Physical PDF page is outside the document")
         page = document[pdf_page - 1]

@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from PIL import Image
 
+from backend.domains.llm_wiki.pdfium_access import PDFIUM_LOCK
 from backend.domains.llm_wiki.chunking import records
 from backend.domains.llm_wiki.semantic_quote_contracts import segment_source_key
 
@@ -237,7 +238,7 @@ def _render(worker: ContextualReader, entries: list[Correction]) -> tuple[bytes,
             return None
         stream.seek(0)
         panels = []
-        with pdfium.PdfDocument(stream) as document:
+        with PDFIUM_LOCK, pdfium.PdfDocument(stream) as document:
             for key, source in all_sources.items():
                 image, row = _panel(document, key, source)
                 stack.callback(image.close)
