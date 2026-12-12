@@ -13,6 +13,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from typing import Protocol
 
+from backend.domains.llm_wiki.pdfium_access import PDFIUM_LOCK
 from backend.domains.llm_wiki.source_structure import HeadingContext
 
 
@@ -41,6 +42,11 @@ class _PdfPage(Protocol):
 class _PdfDocument(Protocol):
     def __getitem__(self, page_index: int) -> _PdfPage: ...
     def close(self) -> None: ...
+
+
+def _close_pdf(document: _PdfDocument) -> None:
+    with PDFIUM_LOCK:
+        document.close()
 
 
 def extract_pdf(
@@ -78,18 +84,19 @@ def extract_pdf(
                     if pdfium is None:
                         import pypdfium2  # type: ignore[import-untyped]  # Third-party adapter lacks py.typed.
 
-                        pdfium = pypdfium2.PdfDocument(str(path))
-                        resources.callback(pdfium.close)
-                    with ExitStack() as rendered:
-                        pdf_page = pdfium[page_number - 1]
-                        rendered.callback(pdf_page.close)
-                        bitmap = pdf_page.render(scale=2.0)
-                        rendered.callback(bitmap.close)
-                        image = bitmap.to_pil()
-                        rendered.callback(image.close)
-                        with tempfile.NamedTemporaryFile(suffix=".png", dir=temporary_root()) as tmp:
+                        with PDFIUM_LOCK:
+                            pdfium = pypdfium2.PdfDocument(str(path))
+                        resources.callback(_close_pdf, pdfium)
+                    with tempfile.NamedTemporaryFile(suffix=".png", dir=temporary_root()) as tmp:
+                        with PDFIUM_LOCK, ExitStack() as rendered:
+                            pdf_page = pdfium[page_number - 1]
+                            rendered.callback(pdf_page.close)
+                            bitmap = pdf_page.render(scale=2.0)
+                            rendered.callback(bitmap.close)
+                            image = bitmap.to_pil()
+                            rendered.callback(image.close)
                             image.save(tmp.name)
-                            recognized = run_tesseract(Path(tmp.name))
+                        recognized = run_tesseract(Path(tmp.name))
                         if recognized.strip():
                             text = recognized
                         elif not text and page.images:

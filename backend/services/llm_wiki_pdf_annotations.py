@@ -5,13 +5,13 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
-import threading
 from contextlib import ExitStack
 from pathlib import Path
 from typing import Callable, Optional, Protocol, TypedDict
 
 from sqlalchemy.orm import Session
 
+from backend.domains.llm_wiki.pdfium_access import PDFIUM_LOCK
 from backend.config.logger_config import get_logger
 from backend.data.db import get_engine_for_path
 from backend.models.pdf_annotation import PdfAnnotation
@@ -30,7 +30,6 @@ logger = get_logger(__name__)
 _ANNOTATION_COLOR = "#ffd400"
 _MANAGED_PREFIX = "llm-wiki"
 _ZOTERO_BLOB_PREFIX = "__ZOTERO_JSON__"
-_READING_GEOMETRY_LOCK = threading.Lock()
 
 
 class _PdfTextPage(Protocol):
@@ -223,7 +222,7 @@ def _original_page_reader(pdf_path: Path) -> Callable[[int], str]:
 def _find_quote_position(pdf_path: Path, page_number: int, quote: str) -> Optional[dict[str, object]]:
     """Resolve one citation to Zotero-compatible PDF coordinates."""
     pypdfium2 = _load_pdfium()
-    with vault_file_snapshot(pdf_path, root=pdf_path.parent) as source:
+    with PDFIUM_LOCK, vault_file_snapshot(pdf_path, root=pdf_path.parent) as source:
         document = pypdfium2.open_document(str(source.path))
         try:
             return _find_quote_position_in_document(document, page_number, quote,
@@ -537,7 +536,7 @@ def _reading_citation_geometry(
     candidates = {key: value for group in groups for key, value in group.items()}
     if not candidates:
         return groups, set(), set()
-    with _READING_GEOMETRY_LOCK:
+    with PDFIUM_LOCK:
         resolved, _, misses = _resolve_annotation_candidates(candidates, None)
     return groups, set(resolved), misses
 
@@ -581,7 +580,7 @@ def sync_generated_pdf_annotations(
 ) -> dict[str, object]:
     """Keep sparse key-idea highlights while retaining all evidence in the notes."""
     candidates = _citation_candidates(notes, origins, resource_id)
-    with _READING_GEOMETRY_LOCK:
+    with PDFIUM_LOCK:
         matched, warnings, _ = _resolve_annotation_candidates(candidates, position_resolver)
     resolved = _select_annotation_highlights(matched)
     # Do not retain a previously guessed prefix highlight when full evidence
