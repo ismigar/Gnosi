@@ -12,6 +12,8 @@ from typing import Any
 
 from PIL import Image, ImageDraw
 
+from backend.domains.llm_wiki.pdfium_access import PDFIUM_LOCK
+
 _MIN_IMAGE_PX = 48
 _MAX_RENDER_WIDTH = 1120
 _MAX_PAGES_PER_PANEL = 4
@@ -274,23 +276,22 @@ def render_visual_pages(
 
     rendered: list[tuple[int, Image.Image]] = []
     with ExitStack() as stack:
-        document = pdfium.PdfDocument(str(path))
-        stack.callback(document.close)
-        total = len(document)
-        for number in unique_pages:
-            if not 1 <= number <= total:
-                continue
-            with closing(document[number - 1]) as page:
-                bitmap = page.render(scale=_RENDER_SCALE)
-                try:
-                    img = bitmap.to_pil().convert("RGB")
-                finally:
-                    bitmap.close()
-                if img.width > _MAX_RENDER_WIDTH:
-                    ratio = _MAX_RENDER_WIDTH / float(img.width)
-                    img = img.resize((_MAX_RENDER_WIDTH, max(1, int(img.height * ratio))), Image.Resampling.LANCZOS)
-                stack.callback(img.close)
-                rendered.append((number, img))
+        with PDFIUM_LOCK, pdfium.PdfDocument(str(path)) as document:
+            total = len(document)
+            for number in unique_pages:
+                if not 1 <= number <= total:
+                    continue
+                with closing(document[number - 1]) as page:
+                    bitmap = page.render(scale=_RENDER_SCALE)
+                    try:
+                        img = bitmap.to_pil().convert("RGB")
+                    finally:
+                        bitmap.close()
+                    if img.width > _MAX_RENDER_WIDTH:
+                        ratio = _MAX_RENDER_WIDTH / float(img.width)
+                        img = img.resize((_MAX_RENDER_WIDTH, max(1, int(img.height * ratio))), Image.Resampling.LANCZOS)
+                    stack.callback(img.close)
+                    rendered.append((number, img))
         if not rendered:
             return None
 
