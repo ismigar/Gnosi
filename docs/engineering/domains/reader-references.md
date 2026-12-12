@@ -505,6 +505,8 @@ synchronization. Indexes never survive a synchronization or cross attachments.
 Full-span, exact-letter and ambiguity checks remain unchanged; only repeated
 native character scans are eliminated.
 
+Review workers share a process-wide lock for PDFium. Page rendering, citation lookup, crops and OCR image preparation use the same lock through native resource cleanup. Tesseract and model calls run outside the lock.
+
 When PDFium returns an unknown U+FFFE glyph, a second PDF decoder can restore
 it only if the complete normalized page has the same length and every other
 character agrees. Values never come from the requested quote; any other mismatch

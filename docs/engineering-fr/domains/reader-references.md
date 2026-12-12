@@ -498,6 +498,8 @@ survivent pas à la synchronisation. Les contrôles de citation intégrale, de
 lettres exactes et d’ambiguïté restent identiques ; seules les lectures répétées
 des caractères sont éliminées.
 
+Les fils de révision partagent un verrou PDFium par processus. Le rendu des pages, la localisation des citations, le recadrage et la préparation des images pour la reconnaissance de texte conservent le verrou jusqu’à la libération des ressources natives. Tesseract et les appels aux modèles s’exécutent en dehors du verrou.
+
 Si PDFium renvoie un glyphe inconnu U+FFFE, un second décodeur PDF peut le
 récupérer uniquement si toute la page normalisée a la même longueur et si tous
 les autres caractères concordent. La valeur ne vient jamais de la citation
