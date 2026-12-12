@@ -154,3 +154,69 @@ def test_synchronous_cloud_resolution_on_the_event_loop_keeps_the_pending_handof
         assert error.value.reason == "pending"
 
     asyncio.run(read())
+
+
+def test_turn_context_dashboard_expansion_waits_for_coordinated_cloud_read_off_event_loop(
+    tmp_path, monkeypatch
+):
+    from backend.domains.agent import context_storage, gnosi_support
+
+    vault = tmp_path.resolve()
+    dashboard = vault / "Cervell digital.md"
+    dashboard.write_text(
+        '---\ntitle: Cervell digital\n---\n\n<!-- gnosi-view:def {"view_id": "view-1"} -->\n',
+        encoding="utf-8",
+    )
+    pending = {dashboard}
+    downloads = []
+    monkeypatch.setattr(metadata_io, "is_cloud_placeholder", lambda path, _: path in pending)
+    monkeypatch.setattr(gnosi_support, "_resolve_page", lambda ref: dashboard if ref == "dash-1" else None)
+    monkeypatch.setattr(
+        context_storage,
+        "_registry",
+        lambda: {
+            "views": [{"id": "view-1", "name": "Principal", "table_id": "table-1"}],
+            "tables": [{"id": "table-1", "name": "Cervell digital"}],
+        },
+    )
+    tools = agent_skill_catalog.ToolCatalog()
+    catalog = agent_skill_catalog.SkillCatalog(tools)
+    monkeypatch.setattr(agent_skill_catalog, "get_skill_catalog", lambda: catalog)
+    monkeypatch.setattr(agent_skill_catalog, "get_tool_catalog", lambda: tools)
+    config = {"active_agent_id": "principal", "agents": [{"id": "principal", "skill_ids": []}]}
+    monkeypatch.setattr(principal_agent_migration, "ensure_migrated", lambda: config)
+    build = AsyncMock(return_value=(object(), {}))
+    monkeypatch.setattr(workflow, "create_agent_workflow", build)
+
+    async def prepare():
+        loop = asyncio.get_running_loop()
+
+        def download(path):
+            downloads.append(path)
+            available = threading.Event()
+            loop.call_soon_threadsafe(available.set)
+            if path != dashboard or not available.wait(timeout=2):
+                return False
+            pending.remove(path)
+            return True
+
+        install_coordinated_reader(monkeypatch, download)
+        request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace()))
+        scope = ExecutionScope(user_id="u", workspace_id="w", role="owner", vault_path=str(vault))
+        with execution_scope(scope, origin="chat"):
+            return await workflow.get_agent_workflow(
+                request,
+                "principal",
+                vault_path=vault,
+                user_message="Deixa en negreta només els títols",
+                turn_context_refs=[
+                    {"id": "page:dash-1", "type": "page", "ref": "dash-1", "label": "Cervell digital"}
+                ],
+            )
+
+    graph, _ = asyncio.run(prepare())
+    assert graph is not None
+    assert downloads == [dashboard] and not pending
+    passed_refs = build.await_args.kwargs["prepared_agent_data"]["context_refs"]
+    assert any(ref["type"] == "table" and ref["ref"] == "table-1" for ref in passed_refs)
+    assert any(ref["type"] == "page" and ref["ref"] == "dash-1" for ref in passed_refs)
