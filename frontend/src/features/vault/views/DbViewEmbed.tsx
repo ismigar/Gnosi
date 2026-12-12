@@ -1,3 +1,4 @@
+import { RefreshButton } from '../../../shared/ui/actions/RefreshButton';
 import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { AlertCircle } from 'lucide-react';
 import { ExposedFilters } from './ExposedFilters';
@@ -26,6 +27,8 @@ export function DbViewEmbed(props: DbViewEmbedProps) {
             <div className="my-4 p-3 bg-[var(--status-error)]/5 border border-[var(--status-error)]/20 rounded-lg flex items-start gap-2.5">
                 <AlertCircle size={16} className="text-[var(--status-error)] mt-0.5 shrink-0" />
                 <div className="text-xs text-[var(--status-error)]">{error}</div>
+                {model.pageId && (model.viewId || model.block?.props?.section) &&
+                    <RefreshButton className="ml-auto" label={t('common.retry', 'Retry')} onClick={model.reload} />}
             </div>
         );
     }
