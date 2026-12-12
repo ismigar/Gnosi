@@ -1,3 +1,4 @@
+import { dispatchWindowEvent } from '../../../../shared/platform/browser-events';
 import { emitAppEvent as emitContextEvent, subscribeAppEvent } from '../../../../shared/platform/app-events';
 import { resetBrowserTestStorage } from '../../../../../tests/browser-storage';
 import { GlobalTooltip } from '../../../../shared/ui/tooltip/GlobalTooltip';
@@ -426,4 +427,60 @@ it('reloads embedded records when a kept-alive tab becomes visible again', async
     await renderWithVisibility(true);
     expect(vi.mocked(api.fetchVaultPagesByTable).mock.calls.length).toBe(initialCalls + 1);
     expect(fixture.body?.notes?.map(n => n.id)).toEqual(['b']);
+});
+
+it('keeps the mounted rows through a failed refresh and recovers automatically', async () => {
+    await render();
+    const body = container.querySelector('[data-testid="body"]');
+    expect(body?.textContent).toContain('Alpha');
+    vi.useFakeTimers();
+    try {
+        vi.mocked(api.fetchVaultPagesByTable).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+            .mockResolvedValueOnce([{ id: 'b', title: 'Updated', metadata: {} }]);
+        await act(async () => { dispatchWindowEvent(new Event('focus')); await Promise.resolve(); });
+        expect(container.querySelector('[data-testid="body"]')).toBe(body);
+        await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+        expect(body?.textContent).toBe('Updated');
+    } finally { vi.useRealTimers(); }
+});
+
+it('bounds connection retries after reopening and lets the user retry in place', async () => {
+    const read = vi.mocked(api.fetchPageViews);
+    read.mockRejectedValue(new TypeError('Failed to fetch'));
+    await render();
+    vi.useFakeTimers();
+    try {
+        await act(async () => { dispatchWindowEvent(new Event('focus')); await Promise.resolve(); });
+        const before = read.mock.calls.length;
+        await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+        expect(read).toHaveBeenCalledTimes(before + 2);
+        read.mockResolvedValue({ page_id: 'page', sections: [section] });
+        await click(container.querySelector('button[aria-label="Retry"]'));
+        expect(container.textContent).toContain('Alpha');
+    } finally { vi.useRealTimers(); }
+});
+
+it('cancels the scheduled read when the editor closes', async () => {
+    await render();
+    vi.useFakeTimers();
+    try {
+        const read = vi.mocked(api.fetchPageViews).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+        await act(async () => { dispatchWindowEvent(new Event('focus')); await Promise.resolve(); });
+        expect(read).toHaveBeenCalledTimes(2);
+        await act(async () => { root.render(null); await Promise.resolve(); });
+        await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+        expect(read).toHaveBeenCalledTimes(2);
+    } finally { vi.useRealTimers(); }
+});
+
+it('does not automatically repeat an HTTP error', async () => {
+    await render();
+    vi.useFakeTimers();
+    try {
+        const read = vi.mocked(api.fetchPageViews).mockRejectedValueOnce(Object.assign(new Error('Failed to fetch'), { status: 403 }));
+        await act(async () => { dispatchWindowEvent(new Event('focus')); await Promise.resolve(); });
+        await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+        expect(read).toHaveBeenCalledTimes(2);
+        expect(container.textContent).toContain('Error loading the view');
+    } finally { vi.useRealTimers(); }
 });

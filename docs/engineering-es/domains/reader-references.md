@@ -457,6 +457,8 @@ sincronización. Los índices no se comparten entre archivos ni sobreviven a la
 sincronización. Se mantienen las comprobaciones de la cita completa, las letras
 exactas y la ambigüedad; solo se elimina la lectura repetida de los caracteres.
 
+Los hilos de revisión comparten un bloqueo de PDFium por proceso. El renderizado de páginas, la localización de citas, los recortes y la preparación de imágenes para OCR mantienen el bloqueo hasta liberar los recursos nativos. Tesseract y las llamadas a los modelos se ejecutan fuera del bloqueo.
+
 Si PDFium devuelve un glifo desconocido U+FFFE, un segundo decodificador PDF
 puede recuperarlo solo si toda la página normalizada tiene la misma longitud y
 todos los demás caracteres coinciden. El valor no se deduce de la cita solicitada;
