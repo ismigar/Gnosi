@@ -140,6 +140,30 @@ def test_deterministic_inventory_keeps_private_evidence_local_and_binds_one_tool
     assert plan["privacy"]["private_evidence_to_remote_model"] is False
 
 
+def test_plan_preserves_required_and_authorized_tools_at_capacity():
+    tools = [
+        {"name": f"vault_read_{index}", "effects": ["read"], "dynamic_context": True}
+        for index in range(24)
+    ]
+    tools.extend([
+        {"name": "inventory_context", "effects": ["read"]},
+        {"name": "bulk_update_rows", "effects": ["write"], "confirmation": "always"},
+    ])
+
+    plan = build_turn_plan(
+        "Replace old titles in this view",
+        mode="action",
+        route="Brain",
+        context_refs=[{"id": "table", "type": "table", "ref": "tasks"}],
+        tool_metadata=tools,
+        required_tool_name="inventory_context",
+        authorized_tool_names=["bulk_update_rows"],
+    )
+
+    assert len(plan["allowed_tool_names"]) == 24
+    assert {"inventory_context", "bulk_update_rows"} <= set(plan["allowed_tool_names"])
+
+
 def test_verifier_blocks_source_dependent_answer_without_evidence():
     plan = build_turn_plan(
         "Què diu aquesta nota?",

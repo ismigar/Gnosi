@@ -388,6 +388,8 @@ def build_turn_plan(
         allowed_tool_names = [
             name for name in allowed_tool_names if name == required_tool_name or name in authorized
         ]
+    # Optional reads and proposals must leave room for the required read and current grants.
+    allowed_tool_names.sort(key=lambda name: (name != required_tool_name, name not in authorized))
     allowed_tool_names = allowed_tool_names[:24]
     broker_candidates = [name for name in broker_candidates if name in allowed_tool_names]
     capability_broker["candidate_tools"] = broker_candidates[:24]
