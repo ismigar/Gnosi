@@ -14,6 +14,7 @@ from backend.domains.llm_wiki.section_assignment import (
     prepare_save_metadata as prepare_section_save_metadata,
 )
 from backend.domains.vault.api.pages_commands import PatchHandler, SaveHandler
+from backend.domains.vault.pages.foundation import _parse_dashboard_text, page_file_etag, write_page_with_revision
 from backend.domains.vault.pages.foundation_values import PageMetadata
 from backend.domains.vault.pages.patch_helpers import PatchReadResult
 from backend.domains.vault.pages.state import PreviewDocument, PreviewPayload
@@ -312,7 +313,7 @@ _SAVE_HELPER_DEPENDENCIES = _legacy.page_save_helpers.SaveHelperDependencies(
     remove_from_index=lambda page_id, path: _legacy._remove_page_from_index_cache(page_id, path),
     add_to_index=lambda path: _legacy._add_page_to_index_cache(path),
     create_page_version=lambda page_id, path: _legacy._create_page_version(page_id, path),
-    save_page=lambda path, metadata, content: _legacy.save_page_md(path, metadata, content),
+    save_page=write_page_with_revision,
     logger=lambda: _legacy.log,
 )
 
@@ -342,8 +343,8 @@ def _read_save_page(file_path: Path) -> tuple[PageMetadata, str]:
 
 def _write_save_page_with_version(
     page_id: str, file_path: Path, metadata: PageMetadata, content: str
-) -> None:
-    _legacy.page_save_helpers.write_save_page_with_version(
+) -> str | None:
+    return _legacy.page_save_helpers.write_save_page_with_version(
         page_id, file_path, metadata, content, _SAVE_HELPER_DEPENDENCIES
     )
 
@@ -352,7 +353,7 @@ _SAVE_PAGE_DEPENDENCIES = _legacy.page_save_service.SavePageDependencies(
     find_page=lambda page_id, *, allow_full_scan=True: _legacy.find_page_path(
         page_id, allow_full_scan=allow_full_scan
     ),
-    file_etag=_legacy.file_etag,
+    file_etag=page_file_etag,
     get_page_write_lock=lambda page_id: _legacy._get_page_write_lock(page_id),
     prepare_metadata=lambda metadata, path: _legacy._prepare_save_metadata(metadata, path),
     locate_file=lambda page_id, title, metadata, path: _legacy._locate_save_file(
@@ -391,9 +392,8 @@ _SAVE_PAGE_DEPENDENCIES = _legacy.page_save_service.SavePageDependencies(
 )
 _PATCH_HELPER_DEPENDENCIES = _legacy.page_patch_helpers.PatchHelperDependencies(
     find_page_for_write=lambda page_id: _legacy._find_page_path_for_write(page_id),
-    file_etag=lambda path: _legacy.file_etag(path),
     is_dashboard_file=lambda path: _legacy._is_dashboard_file_path(path),
-    read_dashboard_file=lambda path: _legacy._read_dashboard_file(path),
+    parse_dashboard=_parse_dashboard_text,
     parse_frontmatter=lambda content, path: _legacy.parse_frontmatter(content, path),
     normalize_metadata_ids=lambda metadata: _legacy.normalize_metadata_ids(metadata),
     normalize_table_context=lambda metadata: _legacy.normalize_table_context(metadata),
@@ -538,7 +538,7 @@ _PATCH_PAGE_DEPENDENCIES = _legacy.page_patch_service.PatchPageDependencies(
     persist_assets=lambda metadata: _legacy._persist_metadata_assets(metadata),
     ensure_citation_key=lambda metadata: _legacy._ensure_recursos_citation_key(metadata),
     dedupe_citation_key=lambda metadata, page_id: _legacy._dedupe_citation_key(metadata, page_id),
-    save_page=lambda path, metadata, content: _legacy.save_page_md(path, metadata, content),
+    save_page=write_page_with_revision,
     update_caches=lambda page_id, path, metadata, content, original_metadata: (
         _legacy._update_patch_caches(page_id, path, metadata, content, original_metadata)
     ),
@@ -556,7 +556,6 @@ _PATCH_PAGE_DEPENDENCIES = _legacy.page_patch_service.PatchPageDependencies(
     resolve_page_context=lambda metadata, path: _legacy._resolve_page_context_from_path(
         metadata, path
     ),
-    file_etag=_legacy.file_etag,
     safe_error_detail=_legacy.safe_error_detail,
 )
 save_page: SaveHandler

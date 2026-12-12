@@ -9,9 +9,11 @@ from typing import TypeVar
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from backend.utils.metadata_io import MetadataUnavailable, guard_missing_file, read_vault_text, read_vault_text_with_stat
+from backend.domains.vault.pages.revision import read_page_revision
 from backend.domains.vault.registry.records import is_record
 from backend.domains.vault.registry.state import RegistryData
+from backend.utils.metadata_io import MetadataUnavailable, guard_missing_file, read_vault_text
+
 from .contracts import GenogramIssue, GenogramPerson, GenogramRelation, GenogramSetupResponse, GenogramSetupStatus
 from .model import PERSON_OPTIONS, RELATION_OPTIONS, validate_network
 from .schema import OPTION_LABELS, field_id, label, make_table, stable_id
@@ -101,14 +103,12 @@ def read_network(registry: RegistryData, metadata_by_id: dict[str, RegistryData]
             if any(part.startswith(".") for part in path.relative_to(folder).parts) or path.is_symlink():
                 continue
             try:
-                raw, info = read_vault_text_with_stat(path, root=vault_root)
-                metadata, _ = vault.parse_frontmatter(raw, path)
+                metadata, _, _, etag = read_page_revision(path, vault.parse_frontmatter, root=vault_root)
                 if metadata.get("is_template") is True:
                     continue
                 if metadata_by_id is not None:
                     from backend.services.field_resolver import expand_metadata_for_response
                     metadata_by_id[str(metadata.get("id") or "")] = expand_metadata_for_response(metadata, table)
-                etag = f"{info.st_mtime_ns}-{info.st_size}"
                 if kind == "people":
                     people.append(normalize(metadata, table, kind, GenogramPerson, etag))
                 else:

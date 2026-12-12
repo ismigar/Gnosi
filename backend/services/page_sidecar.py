@@ -133,28 +133,21 @@ def read_sidecar(vault_root: Path, page_id: str) -> Metadata:
         return {}
 
 
-def write_sidecar(vault_root: Path, page_id: str, sidecar_meta: Metadata) -> None:
-    """Writes or removes the sidecar depending on the content.
-
-    - If `sidecar_meta` is empty: removes the file if it exists.
-    - Otherwise: writes the JSON atomically.
-
-    """
+def write_sidecar(vault_root: Path, page_id: str, sidecar_meta: Metadata) -> bool:
+    """Write or delete the sidecar, reporting whether the change reached disk."""
     if not vault_root or not page_id:
-        return
+        return False
     path = sidecar_path_for(vault_root, page_id)
     ensure_metadata_local(path)
-    if not sidecar_meta:
-        if path.exists():
-            try:
-                path.unlink()
-            except OSError as e:
-                log.warning(f"Could not delete sidecar {path}: {e}")
-        return
     try:
-        safe_write_json(path, sidecar_meta, ensure_ascii=False, indent=2)
-    except OSError as e:
-        log.warning(f"Could not write sidecar {path}: {e}")
+        if sidecar_meta:
+            safe_write_json(path, sidecar_meta, ensure_ascii=False, indent=2)
+        else:
+            path.unlink(missing_ok=True)
+    except OSError as error:
+        log.warning("Could not update sidecar %s: %s", path, error)
+        return False
+    return True
 
 
 def delete_sidecar(vault_root: Path, page_id: str) -> None:
@@ -197,21 +190,20 @@ def apply_sidecar_to(metadata: object, file_path: Optional[Path]) -> Metadata:
     return merged
 
 
-def persist_sidecar_from(metadata: object, file_path: Optional[Path]) -> Metadata:
-    """Given the full metadata of a page, writes the sidecar and returns the
-    clean metadata (without the sidecar keys) to persist in the frontmatter.
-
-    If the vault root cannot be derived or there is no page_id, it **does
-    not** write a sidecar and returns the full metadata (fallback to the old
-    behavior).
-
-    """
-    fm, sc = split_metadata(metadata)
+def persist_page_sidecar(metadata: object, file_path: Path | None) -> tuple[Metadata, Metadata]:
+    """Return portable frontmatter and the internal flags actually stored."""
+    frontmatter, flags = split_metadata(metadata)
     page_id = metadata.get("id") if is_record(metadata) else None
     vault_root = vault_root_for(file_path) if file_path else None
     if not page_id or not vault_root:
-        # Without a stable identifier or without a vault we can't persist the sidecar.
-        # We return the full metadata so the write doesn't lose flags.
-        return dict(metadata) if is_record(metadata) else {}
-    write_sidecar(vault_root, str(page_id), sc)
-    return fm
+        # Legacy pages without a resolvable sidecar retain their flags inline.
+        return (dict(metadata) if is_record(metadata) else {}), flags
+    page_id = str(page_id)
+    if not write_sidecar(vault_root, page_id, flags):
+        flags = read_sidecar(vault_root, page_id)
+    return frontmatter, flags
+
+
+def persist_sidecar_from(metadata: object, file_path: Path | None) -> Metadata:
+    """Persist internal flags and return the portable frontmatter."""
+    return persist_page_sidecar(metadata, file_path)[0]

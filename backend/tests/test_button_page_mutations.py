@@ -43,7 +43,7 @@ def state(tmp_path, monkeypatch):
         sync_calendar=lambda *_args: events.append("calendar"),
         propagate_translation=lambda: lambda *_args: events.append("translation"),
         propagate_relations=lambda: lambda *_args: events.append("relations"),
-        resolve_page_context=lambda *_args: ("QA", "table"), file_etag=lambda _file: "etag",
+        resolve_page_context=lambda *_args: ("QA", "table"),
         safe_error_detail=lambda _exc, _action: "failed", validate_patch=lambda *_args: events.append("existing_guard"),
     )
     monkeypatch.setattr(service, "current_scope", lambda: SimpleNamespace(user_id="u", vault_path=str(tmp_path)))

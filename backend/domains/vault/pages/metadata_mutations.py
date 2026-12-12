@@ -15,7 +15,8 @@ from backend.domains.vault.registry.records import is_object_list, is_record
 from backend.domains.vault.registry.state import RegistryData
 from backend.domains.vault.schemas.pages import PageInfo
 from backend.services.context_vars import active_vault_path
-from backend.utils.metadata_io import read_vault_text
+from backend.domains.vault.pages.revision import read_page_revision
+from backend.utils.metadata_io import MetadataUnavailable, read_vault_text
 
 
 Metadata = dict[str, object]
@@ -40,8 +41,7 @@ class MetadataMutationDependencies:
     page_snapshot: Callable[[], list[PageInfo]]
     find_page: Callable[[str], Path | None]
     parse_frontmatter: Callable[[str, Path], tuple[RegistryData, str]]
-    save_page: Callable[[Path, RegistryData, str], None]
-    file_etag: Callable[[Path], str | None]
+    save_page: Callable[[Path, RegistryData, str], str | None]
     refresh_page_index: Callable[[Path, RegistryData, str], None]
     invalidate_citation_index: Callable[[], None]
     invalidate_page_cache: Callable[[], None]
@@ -92,15 +92,11 @@ def _record_result(
 
 def _etag_conflict(
     page_id: str,
-    page_path: Path,
+    current: str,
     expected_etags: RegistryData,
-    dependencies: MetadataMutationDependencies,
 ) -> MutationResult | None:
     expected = expected_etags.get(page_id)
-    if not expected:
-        return None
-    current = dependencies.file_etag(page_path)
-    if current and current != expected:
+    if expected and current != expected:
         return (
             "conflict",
             {"expected_etag": expected, "current_etag": current},
@@ -191,14 +187,13 @@ def _promote_one_extra(
     page_path = dependencies.find_page(page_id)
     if not page_path or not page_path.exists():
         return "error", "not_found"
-    conflict = _etag_conflict(page_id, page_path, expected_etags, dependencies)
-    if conflict:
-        return conflict
     try:
-        metadata, body = dependencies.parse_frontmatter(
-            read_vault_text(page_path, root=active_vault_path.get()),
-            page_path,
+        metadata, body, _, revision = read_page_revision(
+            page_path, dependencies.parse_frontmatter, root=active_vault_path.get()
         )
+        conflict = _etag_conflict(page_id, revision, expected_etags)
+        if conflict:
+            return conflict
         extras = metadata.get("Zotero Extras")
         if not isinstance(extras, dict) or zotero_field not in extras:
             return "skip", None
@@ -208,10 +203,10 @@ def _promote_one_extra(
         else:
             metadata.pop("Zotero Extras", None)
         metadata[column_name] = value
-        dependencies.save_page(page_path, metadata, body or "")
+        etag = dependencies.save_page(page_path, metadata, body or "")
         dependencies.refresh_page_index(page_path, metadata, body or "")
-        return "ok", dependencies.file_etag(page_path)
-    except (OSError, ValueError) as error:
+        return "ok", etag
+    except (MetadataUnavailable, OSError, ValueError) as error:
         return "error", str(error)
 
 
@@ -241,14 +236,15 @@ async def promote_zotero_extra(
     expected_etags = _etag_map(payload)
     migrated, skipped, conflicts, errors = _result_collections()
     for page_id in candidate_ids:
-        result = await asyncio.to_thread(
-            _promote_one_extra,
-            page_id,
-            zotero_field,
-            column_name,
-            expected_etags,
-            dependencies,
-        )
+        async with await dependencies.page_write_lock(page_id):
+            result = await asyncio.to_thread(
+                _promote_one_extra,
+                page_id,
+                zotero_field,
+                column_name,
+                expected_etags,
+                dependencies,
+            )
         _record_result(page_id, result, migrated, skipped, conflicts, errors)
     if migrated:
         dependencies.invalidate_citation_index()
@@ -293,21 +289,20 @@ def _bulk_update_one(
     page_path = dependencies.find_page(page_id)
     if not page_path or not page_path.exists():
         return "error", "not_found"
-    conflict = _etag_conflict(page_id, page_path, expected_etags, dependencies)
-    if conflict:
-        return conflict
     try:
-        metadata, body = dependencies.parse_frontmatter(
-            read_vault_text(page_path, root=active_vault_path.get()),
-            page_path,
+        metadata, body, _, revision = read_page_revision(
+            page_path, dependencies.parse_frontmatter, root=active_vault_path.get()
         )
+        conflict = _etag_conflict(page_id, revision, expected_etags)
+        if conflict:
+            return conflict
         next_metadata = apply_metadata_patch(metadata, updates, remove_keys)
         if next_metadata == metadata:
             return "skip", None
-        dependencies.save_page(page_path, next_metadata, body or "")
+        etag = dependencies.save_page(page_path, next_metadata, body or "")
         dependencies.refresh_page_index(page_path, next_metadata, body or "")
-        return "ok", dependencies.file_etag(page_path)
-    except (OSError, ValueError) as error:
+        return "ok", etag
+    except (MetadataUnavailable, OSError, ValueError) as error:
         return "error", str(error)
 
 
@@ -333,14 +328,15 @@ async def bulk_update_metadata(
     updated, skipped, conflicts, errors = _result_collections()
     for raw_page_id in page_ids:
         page_id = str(raw_page_id)
-        result = await asyncio.to_thread(
-            _bulk_update_one,
-            page_id,
-            typed_updates,
-            typed_remove,
-            expected_etags,
-            dependencies,
-        )
+        async with await dependencies.page_write_lock(page_id):
+            result = await asyncio.to_thread(
+                _bulk_update_one,
+                page_id,
+                typed_updates,
+                typed_remove,
+                expected_etags,
+                dependencies,
+            )
         _record_result(page_id, result, updated, skipped, conflicts, errors)
     if updated:
         dependencies.invalidate_citation_index()
@@ -399,13 +395,12 @@ def _apply_template_one(
     page_path = dependencies.find_page(page_id)
     if not page_path or not page_path.exists():
         return "error", "not_found"
-    conflict = _etag_conflict(page_id, page_path, expected_etags, dependencies)
+    metadata, current_body, _, revision = read_page_revision(
+        page_path, dependencies.parse_frontmatter, root=active_vault_path.get()
+    )
+    conflict = _etag_conflict(page_id, revision, expected_etags)
     if conflict:
         return conflict
-    metadata, current_body = dependencies.parse_frontmatter(
-        read_vault_text(page_path, root=active_vault_path.get()),
-        page_path,
-    )
     if metadata.get("is_template") is True:
         return "error", "target_is_template"
     if dependencies.table_id(metadata) != table_id:
@@ -416,9 +411,9 @@ def _apply_template_one(
         next_metadata[target_key] = template_metadata[template_key]
     if next_metadata == metadata and current_body == template_body:
         return "skip", None
-    dependencies.save_page(page_path, next_metadata, template_body)
+    etag = dependencies.save_page(page_path, next_metadata, template_body)
     dependencies.refresh_page_index(page_path, next_metadata, template_body)
-    return "ok", dependencies.file_etag(page_path)
+    return "ok", etag
 
 
 async def bulk_apply_template(
@@ -464,7 +459,7 @@ async def bulk_apply_template(
                     expected_etags,
                     dependencies,
                 )
-            except (OSError, ValueError) as error:
+            except (MetadataUnavailable, OSError, ValueError) as error:
                 result = "error", str(error)
         _record_result(page_id, result, updated, skipped, conflicts, errors)
     if updated:

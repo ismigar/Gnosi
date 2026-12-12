@@ -725,6 +725,10 @@ def check_real_patch_receiver_merges_only_logical_parent(tmp_path: Path) -> None
         assert current["parent_id"] == "new-parent"
         return current, None
 
+    def save_page(actual_path: Path, current: PageMetadata, body: str) -> str:
+        saved.append((actual_path, dict(current), body))
+        return "synthetic-etag"
+
     dependencies = PatchPageDependencies(
         find_and_read=lambda *_args: (path, dict(metadata), "Body", "Original", None),
         get_page_write_lock=lock,
@@ -737,9 +741,7 @@ def check_real_patch_receiver_merges_only_logical_parent(tmp_path: Path) -> None
         persist_assets=lambda current: current,
         ensure_citation_key=lambda current: current,
         dedupe_citation_key=lambda current, _id: current,
-        save_page=lambda actual_path, current, body: saved.append(
-            (actual_path, dict(current), body)
-        ),
+        save_page=save_page,
         update_caches=lambda *_args: None,
         create_content_version=lambda: lambda *_args: None,
         create_file_version=lambda: lambda *_args: None,
@@ -751,7 +753,6 @@ def check_real_patch_receiver_merges_only_logical_parent(tmp_path: Path) -> None
         propagate_translation=lambda: lambda *_args: None,
         propagate_relations=lambda: lambda *_args: None,
         resolve_page_context=lambda *_args: ("BD/Table", "table"),
-        file_etag=lambda _path: "synthetic-etag",
         safe_error_detail=lambda _exc, context: context,
     )
     result = asyncio.run(
@@ -761,5 +762,6 @@ def check_real_patch_receiver_merges_only_logical_parent(tmp_path: Path) -> None
     )
     assert result["metadata"] == {**original, "parent_id": "new-parent"}
     assert result["folder"] == "BD/Table" and result["content"] == "Body"
+    assert result["etag"] == "synthetic-etag"
     assert saved == [(path, {**original, "parent_id": "new-parent"}, "Body")]
     assert metadata == original
