@@ -511,6 +511,8 @@ sincronització. Els índexs no es comparteixen entre fitxers ni sobreviuen a la
 sincronització. Es mantenen les comprovacions de la cita sencera, de les lletres
 exactes i de l’ambigüitat; només s’elimina la lectura repetida dels caràcters.
 
+Els fils de revisió comparteixen un bloqueig de PDFium per procés. El renderitzat de pàgines, la localització de cites, els retalls i la preparació d’imatges per a l’OCR mantenen el bloqueig fins a alliberar els recursos natius. Tesseract i les crides als models s’executen fora del bloqueig.
+
 Si PDFium retorna un glif desconegut U+FFFE, un segon descodificador PDF el pot
 recuperar només si tota la pàgina normalitzada té la mateixa longitud i tots els
 altres caràcters coincideixen. El valor no es dedueix de la cita sol·licitada;
