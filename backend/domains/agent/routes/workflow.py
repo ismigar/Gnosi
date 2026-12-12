@@ -80,11 +80,14 @@ async def get_agent_workflow(  # noqa: C901 - bounded cache-key assembly
         )
 
         agent_data = dict(agent_data or {})
-        agent_data["context_refs"] = expand_dashboard_context_refs(
-            merge_context_refs(
-                agent_data.get("context_refs") or [],
-                turn_context_refs,
-            ),
+        merged_context_refs = merge_context_refs(
+            agent_data.get("context_refs") or [],
+            turn_context_refs,
+        )
+        agent_data["context_refs"] = await preparation_worker(
+            "vault_context",
+            expand_dashboard_context_refs,
+            merged_context_refs,
         )
     from backend.domains.agent.title_replacements import title_replacements
     if title_replacements(user_message or "") is not None:
