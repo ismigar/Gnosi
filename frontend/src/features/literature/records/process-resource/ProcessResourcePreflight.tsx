@@ -205,6 +205,18 @@ export function ProcessResourcePreflight({
                             <p className="text-red-500">{translate('estimate_unpriced', 'The selected model has no verified tariff. Processing is blocked until its price is configured.')}</p>
                         )}
 
+                        {estimate.budget && (spent > 0 || held > 0) && (
+                            <div className="flex items-baseline justify-between gap-2">
+                                <span>{translate('counter_spent', 'Spent')}</span>
+                                <span className={`font-semibold tabular-nums ${moneyTone(spent)}`}>{money(spent)}</span>
+                            </div>
+                        )}
+                        {held > 0 && (
+                            <div className="flex items-baseline justify-between gap-2">
+                                <span>{translate('counter_held', 'Reserved')}</span>
+                                <span className={`font-semibold tabular-nums ${moneyTone(held)}`}>{money(held)}</span>
+                            </div>
+                        )}
                         <div className="flex items-baseline justify-between gap-2">
                             <span>{translate('available_balance_label', 'Available balance')}</span>
                             <span className={`font-semibold tabular-nums ${moneyTone(available, insufficient ? 'text-orange-600 dark:text-orange-400' : 'text-[var(--text-primary)]')}`}>
@@ -298,12 +310,6 @@ export function ProcessResourcePreflight({
                             </div>
                         </div>
                     </div>
-                    {estimate.budget && (spent > 0 || held > 0) && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)] tabular-nums">
-                            <span className={moneyTone(spent, '')}>{translate('counter_spent', 'Spent: {{amount}}', { amount: money(spent) })}</span>
-                            {held > 0 && <span className={moneyTone(held, '')}>{translate('counter_held', 'Reserved: {{amount}}', { amount: money(held) })}</span>}
-                        </div>
-                    )}
                 </div>
 
                 {estimate.priced && estimate.cost_usd !== null && canExtend && (

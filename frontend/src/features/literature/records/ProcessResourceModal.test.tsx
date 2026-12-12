@@ -235,6 +235,7 @@ describe('ProcessResourceModal', () => {
     });
 
     it.each([
+        ['provider quota', 'Insufficient credits', 'insufficient_quota', 'Check your API credit balance and quota'],
         ['temporary rate limit', 'Rate limit exceeded', '1300', 'The AI provider is limiting requests'],
         ['exhausted OpenAI credits', 'You have no credits remaining', 'credit_balance_exhausted', 'OpenAI API credits have run out'],
     ])('explains %s and resumes a failed force-run without forcing again', async (_case, message, code, warning) => {
