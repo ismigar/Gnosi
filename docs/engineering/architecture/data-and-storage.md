@@ -137,6 +137,12 @@ Literature reviews store study snapshots and evidence cells in the vault. A cust
 
 Deep review keeps its source queries and reports as review activities. When OpenAlex or Semantic Scholar is among the selected sources, it follows citations in both directions from up to three works and records the provider queries. It merges the retrieved records before filtering and excludes known retractions before analysis. The map uses public scholarly identifiers and keeps direct citation edges separate from similarity. When OpenAlex supplies citing works, Gnosi requests them in descending publication-date order. The map response preserves possible-duplicate details, including the other record and its title similarity. The loader for Zotero RDF stores each reference’s nested collection paths. Consensus and Connected Papers are optional providers with separate credentials. The reading budget records an operation identifier with each explicit extension so replaying the same request cannot raise the ceiling again.
 
+## Reading budgets
+
+Extending a cumulative book budget preserves unused funds. The available balance is the authorized total less spending and pending reservations across the book’s jobs. Older grants retain their separate supplement limit.
+
+On retry, a request above the exact ceiling is accepted only if the difference is less than one US cent and both amounts round to the same cent (half up). The ledger caps the request at the exact ceiling. The job retains the balance at refusal, while the dialog displays the current estimate.
+
 ## Local-data isolation
 
 `GNOSI_DATA_DIR` points to the per-instance root. The path resolver creates

@@ -461,7 +461,34 @@ def test_extend_book_budget_grant_adds_allowance_and_updates_ceiling():
     created = extend(fresh_book, second, additional_usd=Decimal("10"), operation_id="second-operation")
     assert created["limit_usd"] == 15.0
     assert created["authorized_limit_usd"] == 15.0
-    assert created["remaining_usd"] == 10.0
+    assert created["remaining_usd"] == 10.1
+
+
+def test_verified_dialog_extensions_recover_unused_budget_after_migration():
+    from backend.services.reading_budget_grant import extend
+
+    identifier = budget.configure(10)
+    book = budget.BookAccount("existing", (identifier,))
+    with ledger.connect() as db:
+        db.execute("INSERT INTO reading_budget_books VALUES (?,?)", (identifier, book.key))
+        db.execute("INSERT INTO reading_book_grants (book_key,total_usd,additional_usd) VALUES ('existing','10','5')")
+        db.execute("INSERT INTO reading_book_grant_extensions VALUES ('existing','first','5')")
+        db.executemany("INSERT INTO reading_reservations VALUES (?,?,?,?)", [
+            ("initial", identifier, "1", "0.74"), ("later", identifier, "5", "4.83")])
+        db.execute("INSERT INTO reading_book_grant_baseline VALUES ('existing','initial')")
+    assert budget.status(identifier)["remaining_usd"] == 0.17
+    with ledger.connect() as db:
+        db.execute("INSERT INTO reading_cumulative_books VALUES ('existing')")
+    assert budget.status(identifier)["remaining_usd"] == 4.43
+    with budget.session(identifier):
+        budget.reserve("review", [], {"max_tokens": 1_000_000}, {"cost_in": 0, "cost_out": 1}, "test")
+    for _ in range(2):
+        result = extend(book, identifier, additional_usd=Decimal("8"), operation_id="second")
+        assert result["limit_usd"] == 18
+        assert result["remaining_usd"] == 11.33
+    with ledger.connect() as db:
+        budget.settle(db, "review", 0)
+    assert budget.status(identifier)["remaining_usd"] == 12.43
 
 
 def test_operator_increase_preserves_holds_and_the_original_baseline():
@@ -483,3 +510,66 @@ def test_operator_increase_preserves_holds_and_the_original_baseline():
         increase_ceiling(book, identifier, previous=Decimal(30), total=Decimal(50))
     with ledger.connect() as db:
         assert [row[0] for row in db.execute("SELECT call_id FROM reading_book_grant_baseline")] == ["old"]
+
+
+def test_budget_pause_preserves_refused_balance_for_reopened_dialog(monkeypatch):
+    from backend.services import llm_wiki, llm_wiki_actions
+
+    job = {"job_id": "job", "phase": "partial", "error": "reading_budget_exhausted",
+           "budget": {"id": "book", "remaining_usd": 0.17}}
+    monkeypatch.setattr(llm_wiki, "get_job_status", lambda *_: dict(job))
+    assert llm_wiki_actions.process_status("book")["budget"] == job["budget"]
+
+
+def test_preexisting_mixed_operator_grant_and_dialog_extension_remain_restricted():
+    from backend.services.reading_budget_grant import extend
+
+    identifier = budget.configure(53)
+    book = budget.BookAccount("mixed", (identifier,))
+    with ledger.connect() as db:
+        db.execute("INSERT INTO reading_budget_books VALUES (?,?)", (identifier, book.key))
+        db.execute("INSERT INTO reading_book_grants (book_key,total_usd,additional_usd) VALUES ('mixed','53','5')")
+        db.execute("INSERT INTO reading_book_grant_extensions VALUES ('mixed','first','3')")
+        db.execute("INSERT INTO reading_reservations VALUES (?,?,?,?)", ("old", identifier, "1", "1"))
+        db.execute("INSERT INTO reading_book_grant_baseline VALUES ('mixed','old')")
+    assert budget.status(identifier)["remaining_usd"] == 5
+    result = extend(book, identifier, additional_usd=Decimal("3"), operation_id="second")
+    assert result["remaining_usd"] == 8
+
+
+@pytest.mark.parametrize("increase", ["8.656041375877777", "8.656041375877779"])
+def test_resume_compares_cents_and_preserves_exact_ceiling(increase):
+    import json
+    from backend.services.reading_budget_grant import extend
+
+    identifier = budget.configure(5.410025859923611)
+    book = budget.BookAccount("wire", (identifier,))
+    extend(book, identifier, additional_usd=Decimal("5.410025859923611"), operation_id="first")
+    extend(book, identifier, additional_usd=Decimal(increase), operation_id="second")
+    exact = Decimal("10.820051719847222") + Decimal(increase)
+    wire = json.loads(json.dumps(budget.status(identifier)))["limit_usd"]
+    assert Decimal(str(wire)) != exact
+    assert budget.configure(wire, identifier, book=book) == identifier
+    for value in (19.48, 19.484999):
+        assert budget.configure(value, identifier, book=book) == identifier
+    for value in (19.485, 19.49):
+        with pytest.raises(budget.ReadingBudgetError, match="exceeds_book_limit"):
+            budget.configure(value, identifier, book=book)
+    with ledger.connect() as db:
+        assert Decimal(db.execute("SELECT limit_usd FROM reading_budgets WHERE id=?", (identifier,)).fetchone()[0]) == exact
+
+    budget.configure(19.475, identifier, book=book)
+    assert budget.status(identifier)["limit_usd"] == 19.475
+
+
+def test_unchanged_json_limit_at_half_cent_boundary():
+    from backend.services.reading_budget_grant import extend
+
+    identifier = budget.configure(10)
+    book = budget.BookAccount("half-cent", (identifier,))
+    extend(book, identifier, additional_usd=Decimal("9.484999999999999"), operation_id="first")
+    wire = budget.status(identifier)["limit_usd"]
+    assert wire == 19.485
+    budget.configure(wire, identifier, book=book)
+    with ledger.connect() as db:
+        assert db.execute("SELECT limit_usd FROM reading_budgets WHERE id=?", (identifier,)).fetchone()[0] == "19.484999999999999"

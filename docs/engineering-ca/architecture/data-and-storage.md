@@ -141,6 +141,12 @@ Les revisions de literatura desen còpies dels estudis i cel·les d’evidència
 
 La revisió profunda desa les consultes i els informes com a activitats de la revisió. Quan OpenAlex o Semantic Scholar forma part de les fonts triades, segueix les citacions en tots dos sentits a partir de fins a tres treballs i registra les consultes al proveïdor. Fusiona els resultats abans de filtrar i exclou les retractacions conegudes abans d’analitzar-los. El mapa fa servir identificadors acadèmics públics i distingeix les citacions directes de la semblança. La importació de Zotero RDF desa les rutes de col·leccions i subcol·leccions de cada referència. Consensus i Connected Papers són proveïdors opcionals amb claus pròpies. Cada ampliació explícita del pressupost de lectura registra un identificador d’operació perquè repetir la mateixa petició no torni a apujar el límit. Amb OpenAlex, Gnosi demana els treballs citants per data de publicació descendent. La resposta del mapa conserva els avisos de possibles duplicats, amb l’altre registre i la semblança entre els títols.
 
+## Pressupostos de lectura
+
+Quan s’amplia el pressupost acumulatiu d’un llibre, es conserva el saldo pendent. Del total autoritzat es resten la despesa i les reserves pendents de totes les tasques del llibre. Les autoritzacions antigues mantenen un límit separat per al suplement.
+
+En un reintent, només s’accepta un import superior al límit exacte si la diferència és inferior a un cèntim de dòlar i tots dos imports s’arrodoneixen al mateix cèntim (mig cèntim s’arrodoneix cap amunt). El registre limita l’import al màxim exacte. La tasca conserva el saldo del moment del rebuig i el diàleg mostra l’estimació actual.
+
 ## Aïllament de les dades locals
 
 `GNOSI_DATA_DIR` apunta a l'arrel de cada instància. El resolutor de rutes crea

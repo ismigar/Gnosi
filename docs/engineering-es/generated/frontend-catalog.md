@@ -52,9 +52,9 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | Grupo | Archivos | Líneas | Referencias literales a la API |
 | --- | ---: | ---: | ---: |
 | `app` | 22 | 2463 | 0 |
-| `features` | 1361 | 143471 | 56 |
+| `features` | 1361 | 143487 | 56 |
 | `generated` | 3 | 60441 | 625 |
-| `shared` | 369 | 38882 | 534 |
+| `shared` | 369 | 38888 | 534 |
 
 ## app
 
@@ -378,8 +378,8 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/literature/records/metadata-lookup/PdfEditionChoices.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/metadata-lookup/PdfEditionChoices.tsx) | 57 | `PdfEditionChoices` | — |
 | [`frontend/src/features/literature/records/metadata-lookup/metadataLookupModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/metadata-lookup/metadataLookupModel.ts) | 166 | `SOURCE_LABELS`, `groupMetadataEntries`, `initialFieldSelection`, `metadataDisplayText`, `metadataScalarText`, `metadataValueIsEmpty`, `normalizeLookupResult`, `resolveZoteroType`, `selectedMetadataPatch`, `zoteroTypeLabel` | — |
 | [`frontend/src/features/literature/records/metadata-lookup/useMetadataLookup.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/metadata-lookup/useMetadataLookup.ts) | 314 | `useMetadataLookup` | — |
-| [`frontend/src/features/literature/records/process-resource/ProcessResourceModalView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/process-resource/ProcessResourceModalView.tsx) | 310 | `ProcessResourceModalView` | — |
-| [`frontend/src/features/literature/records/process-resource/ProcessResourcePreflight.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/process-resource/ProcessResourcePreflight.tsx) | 344 | `ProcessResourcePreflight` | — |
+| [`frontend/src/features/literature/records/process-resource/ProcessResourceModalView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/process-resource/ProcessResourceModalView.tsx) | 320 | `ProcessResourceModalView` | — |
+| [`frontend/src/features/literature/records/process-resource/ProcessResourcePreflight.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/process-resource/ProcessResourcePreflight.tsx) | 350 | `ProcessResourcePreflight` | — |
 | [`frontend/src/features/literature/records/process-resource/ProcessResourceResult.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/process-resource/ProcessResourceResult.tsx) | 64 | `ProcessResourceResult` | — |
 | [`frontend/src/features/literature/records/process-resource/ResourceProcessingMonitor.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/process-resource/ResourceProcessingMonitor.tsx) | 79 | `ResourceProcessingMonitor` | — |
 | [`frontend/src/features/literature/records/process-resource/processResourceModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/process-resource/processResourceModel.ts) | 129 | `DEFAULT_SPENDING_LIMIT_USD`, `NO_BRAIN_TABLE_ERROR`, `PHASE_LABELS`, `POLL_INTERVAL_MS`, `countTouchedPages`, `getPollingIdentifier`, `getProcessPhase`, `getProgressPercent`, `getStartErrorMessage`, `getTerminalProcessState`, `isProviderRateLimit`, `remainingBookBudget` | — |
@@ -1700,7 +1700,7 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/shared/i18n/locales/registry.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/i18n/locales/registry.ts) | 263 | `FALLBACK_LOCALE`, `applyDocumentLocale`, `applyLocaleMetadata`, `availableLocales`, `buildLocaleRegistry`, `canonicalizeLocale`, `getIntlLocale`, `getLocaleMeta`, `loadLocaleResource`, `resolveLocale` | — |
 | [`frontend/src/shared/i18n/useLocaleSettings.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/i18n/useLocaleSettings.ts) | 76 | `useLocaleSettings` | — |
 | [`frontend/src/shared/notifications/notifyError.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/notifications/notifyError.ts) | 204 | `_persistNotification`, `logError`, `notifyError`, `notifyInfo`, `notifySuccess` | — |
-| [`frontend/src/shared/notifications/resourceProcessingError.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/notifications/resourceProcessingError.ts) | 38 | `resourceProcessingError` | — |
+| [`frontend/src/shared/notifications/resourceProcessingError.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/notifications/resourceProcessingError.ts) | 44 | `resourceProcessingError` | — |
 | [`frontend/src/shared/notifications/toast.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/notifications/toast.ts) | 185 | `toast` | — |
 | [`frontend/src/shared/offline/controller.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/offline/controller.ts) | 285 | `OfflineController` | — |
 | [`frontend/src/shared/offline/crypto.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/offline/crypto.ts) | 67 | `decryptCollection`, `deriveKey`, `encryptCollection`, `newSalt` | — |

@@ -14,6 +14,7 @@ import {
     getProcessPhase,
     getProgressPercent,
     isProviderRateLimit,
+    remainingBookBudget,
     type ProcessResourceState,
 } from './processResourceModel';
 
@@ -71,6 +72,15 @@ export function ProcessResourceModalView({
         values: Readonly<Record<string, string | number>> = {},
     ): string => t(`llm_wiki.${key}`, { defaultValue, ...values });
     const incompatible = (estimate?.incompatible_saved_chunks ?? 0) > 0;
+    const stopped = job?.budget;
+    const available = remainingBookBudget(estimate, budgetLimit);
+    const previousBudgetWarning = (job?.error === 'reading_budget_exhausted' || job?.error === 'reading_budget_pending_cost')
+        && error === t(`llm_wiki.${job.error}`);
+    const checkingBudget = previousBudgetWarning && !estimate && !estimateError;
+    const budgetRestored = previousBudgetWarning && stopped && estimate?.budget?.id === stopped.id
+        && canStart && estimate.priced && estimate.cost_usd !== null
+        && Math.min(available, estimate.budget.remaining_usd) > stopped.remaining_usd
+        && Math.min(available, estimate.budget.remaining_usd) >= estimate.cost_usd;
     const phase = getProcessPhase(job);
     const touched = countTouchedPages(job);
     const progress = getProgressPercent(job);
@@ -185,7 +195,7 @@ export function ProcessResourceModalView({
 
                     {state === 'done' ? <ProcessResourceResult job={job} /> : null}
 
-                    {state === 'error' ? (
+                    {state === 'error' && !checkingBudget && !budgetRestored ? (
                         <div className="flex items-start gap-3 rounded-lg border border-red-500/30 bg-red-500/5 p-3">
                             <AlertTriangle
                                 className="text-red-500 shrink-0 mt-0.5"
