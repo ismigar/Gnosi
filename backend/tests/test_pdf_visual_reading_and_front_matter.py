@@ -243,3 +243,42 @@ def test_compact_assessment_targets_bounds_oversized_anchor_history() -> None:
     assert len(compact) == 8
     assert list(compact) == findings[-8:]
     assert len(compact[findings[-1]]["target"]["body_md"]) <= 401
+
+
+def test_concurrent_review_serializes_pdfium_until_document_close(tmp_path: Path, monkeypatch: Any) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier, Event
+
+    import pypdfium2
+
+    path = tmp_path / "source.pdf"
+    path.write_bytes(b"synthetic")
+    digest = sha256(path.read_bytes()).hexdigest()
+    start = Barrier(4)
+    opened = Event()
+    overlap = Event()
+
+    class Document:
+        def __init__(self, path: str) -> None:
+            if opened.is_set():
+                overlap.set()
+            opened.set()
+
+        def __enter__(self) -> Document:
+            return self
+
+        def __len__(self) -> int:
+            return 0
+
+        def __exit__(self, *args: object) -> None:
+            overlap.wait(timeout=0.05)
+            opened.clear()
+
+    def review(page: int) -> None:
+        start.wait(timeout=5)
+        render_visual_pages(path, digest, [page])
+
+    monkeypatch.setattr(pypdfium2, "PdfDocument", Document)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(review, range(1, 5)))
+    assert not overlap.is_set()
