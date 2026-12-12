@@ -75,6 +75,7 @@ list_table_rows = vault_tools.list_table_rows
 list_tags = vault_tools.list_tags
 mark_task_complete = vault_tools.mark_task_complete
 update_page = vault_tools.update_page
+replace_in_page = vault_tools.replace_in_page
 update_table_row = vault_tools.update_table_row
 
 archive_mail = integrations.archive_mail

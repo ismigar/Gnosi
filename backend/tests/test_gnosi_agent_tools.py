@@ -1163,3 +1163,59 @@ def test_changed_calendar_event_blocks_invitation(monkeypatch):
             },
             workspace_id="personal",
         ))
+
+
+def test_replace_in_page_converts_lists_strips_body_bold_and_applies_replacements(
+    tmp_path, monkeypatch
+):
+    from backend.domains.agent import gnosi_vault_tools
+
+    page_path = tmp_path / "Index.md"
+    page_path.write_text(
+        "---\nid: page-1\ntitle: Índex\n---\n\n"
+        "## **Secció 1**\n\n"
+        "- **Primer** [[uuid-1|Enllaç 1]] · [p. 6](gnosi-cite:?p=6)\n"
+        "- **Segon** punt\n\n"
+        "## Secció 2\n\n"
+        "- Tercer punt\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(gnosi_vault_tools, "_resolve_page", lambda ref: page_path if ref == "page-1" else None)
+
+    token = active_vault_path.set(tmp_path)
+    try:
+        result = json.loads(
+            gnosi_tools.replace_in_page.invoke(
+                {
+                    "page_id_or_title": "page-1",
+                    "replacements": [{"old": "punt", "new": "element"}],
+                    "list_style": "numbered",
+                    "strip_body_bold": True,
+                }
+            )
+        )
+    finally:
+        active_vault_path.reset(token)
+
+    assert result["status"] == "updated"
+    assert result["replacements_applied"] == 2
+    assert result["list_items_converted"] == 3
+    assert result["bold_stripped"] == 2
+
+    updated = page_path.read_text(encoding="utf-8")
+    assert "## **Secció 1**" in updated
+    assert "1. Primer [[uuid-1|Enllaç 1]] · [p. 6](gnosi-cite:?p=6)" in updated
+    assert "2. Segon element" in updated
+    assert "1. Tercer element" in updated
+
+
+def test_replace_in_page_is_registered_in_core_vault_skill():
+    from backend.services.gnosi_ai_contributions import core_gnosi_registrations
+
+    registered = {
+        getattr(handler, "name", getattr(handler, "__name__", "")): descriptor
+        for descriptor, handler in core_gnosi_registrations()
+    }
+    assert "replace_in_page" in registered
+    assert registered["replace_in_page"].metadata.get("domain") == "vault"
+    assert registered["replace_in_page"].confirmation.value == "explicit_request"
