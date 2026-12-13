@@ -3,6 +3,12 @@ import type { TFunction } from 'i18next';
 const PROVIDER_TIMEOUT = 'The AI provider did not respond in time. Retry to resume saved progress.';
 
 export function resourceProcessingError(error: string | null | undefined, t: TFunction): string {
+    if (/\b(?:insufficient[_ ]credits|insufficient_quota|payment required)\b|(?:error code|status)\s*:?\s*402\b/i.test(error ?? '')
+        && !/\bcredit_balance_exhausted\b/i.test(error ?? '')) {
+        return t('llm_wiki.error_provider_credits', {
+            defaultValue: 'The AI provider rejected the request. Check your API credit balance and quota.',
+        });
+    }
     if (/\bcredit_balance_exhausted\b/i.test(error ?? '')) {
         return t('llm_wiki.error_openai_credits_exhausted', {
             defaultValue: 'OpenAI API credits have run out. Add credits to your OpenAI API account and try again.',
@@ -28,7 +34,7 @@ export function resourceProcessingError(error: string | null | undefined, t: TFu
     if (error?.includes('memory_edit_anchor_required')) return t('llm_wiki.error_reading_memory');
     if (error?.includes('reading_map_synthesis_incomplete')) return t('llm_wiki.error_map_synthesis');
     if (error?.trim() === 'Connection error.' || error?.includes('OpenAIConnectionError:')) return t('llm_wiki.error_provider_connection');
-    for (const key of ['reading_budget_exhausted', 'reading_budget_pending_cost', 'reading_budget_unknown_price_or_output_limit', 'reading_estimate_changed', 'reading_checkpoint_incompatible']) {
+    for (const key of ['reading_budget_exceeds_book_limit', 'reading_budget_exhausted', 'reading_budget_pending_cost', 'reading_budget_unknown_price_or_output_limit', 'reading_estimate_changed', 'reading_checkpoint_incompatible']) {
         if (error?.includes(key)) return t(`llm_wiki.${key}`);
     }
     if (error === PROVIDER_TIMEOUT) {

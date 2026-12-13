@@ -4,7 +4,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 import json
 from typing import Any, Iterator
@@ -174,8 +174,21 @@ def configure(limit: float, identifier: str = "", *, book: BookAccount | None = 
         if book:
             _attach_book(db, identifier, book)
         balance = _balance(db, identifier)
-        if book and balance.allowance and amount > balance.allowance.total:
-            raise ReadingBudgetError("reading_budget_exceeds_book_limit")
+        if book and balance.allowance:
+            ceiling = balance.allowance.total
+            # Recover an unchanged API value before it can cross a half-cent
+            # boundary through float serialization.
+            if amount == ledger.decimal_cost(float(ceiling)):
+                amount = ceiling
+            # Compare the USD limits in cents, but never round up the
+            # authorization or a reservation in the ledger.
+            cent = Decimal("0.01")
+            if amount > ceiling and (
+                amount - ceiling >= cent
+                or amount.quantize(cent, rounding=ROUND_HALF_UP) > ceiling.quantize(cent, rounding=ROUND_HALF_UP)
+            ):
+                raise ReadingBudgetError("reading_budget_exceeds_book_limit")
+            amount = min(amount, ceiling)
         if amount < balance.spent + balance.held:
             raise ReadingBudgetError("reading_budget_below_committed_cost")
         db.execute("UPDATE reading_budgets SET limit_usd=? WHERE id=?", (str(amount), identifier))
