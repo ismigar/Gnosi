@@ -494,6 +494,7 @@ def _persist_managed_annotations(
     session: Session,
     resource_id: str,
     desired_keys: set[str],
+    partial: bool,
     resolved: dict[str, tuple[_CitationCandidate, dict[str, object]]],
 ) -> tuple[int, int, int]:
     """Apply one transaction and return created, updated and removed counts."""
@@ -502,6 +503,13 @@ def _persist_managed_annotations(
         session.query(PdfAnnotation).filter(PdfAnnotation.managed_key.like(f"{prefix}%")).all()
     )
     existing_by_key = {str(item.managed_key): item for item in existing_items if item.managed_key}
+    if partial:
+        # A partial plan cannot replace previous evidence. Keep the existing
+        # selection on populated pages so repeated publications cannot pile up ink.
+        occupied = {(item.source_uri, item.page) for item in existing_items}
+        desired_keys.update(existing_by_key)
+        resolved = {key: pair for key, pair in resolved.items()
+                    if key not in existing_by_key and (pair[0]["source_uri"], pair[0]["page"]) not in occupied}
     created, updated = _upsert_resolved_annotations(
         session,
         resolved,
@@ -575,10 +583,13 @@ def sync_generated_pdf_annotations(
     origins: list[dict[str, object]],
     resource_id: str,
     *,
+    partial: bool = False,
     session: Optional[Session] = None,
     position_resolver: Optional[PositionResolver] = None,
 ) -> dict[str, object]:
     """Keep sparse key-idea highlights while retaining all evidence in the notes."""
+    if partial:
+        notes = [note for note in notes if note.get("review_status") in ("validated", "joint_validated")]
     candidates = _citation_candidates(notes, origins, resource_id)
     with PDFIUM_LOCK:
         matched, warnings, _ = _resolve_annotation_candidates(candidates, position_resolver)
@@ -593,6 +604,7 @@ def sync_generated_pdf_annotations(
             active_session,
             resource_id,
             desired_keys,
+            partial,
             resolved,
         )
     except Exception:
