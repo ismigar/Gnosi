@@ -1,6 +1,9 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { WikilinkHoverPreview } from '../../../shared/editor/WikilinkHoverPreview';
 import { buildPageLinksGraphModel, truncateGraphLabel } from './pageLinksGraphModel';
 
+const HOVER_OPEN_DELAY = 450;
+const HOVER_CLOSE_DELAY = 180;
 const VIEWBOX_WIDTH = 720;
 const CENTER_X = VIEWBOX_WIDTH / 2;
 const RING_CAPACITIES = [10, 16, 22] as const;
@@ -112,6 +115,26 @@ export function PageLinksGraph({
     const layout = useMemo(() => positionGraphNodes(model), [model]);
     const safeCurrentTitle = String(currentTitle || labels.untitled).trim() || labels.untitled;
 
+    const [preview, setPreview] = useState<{ pageId: string; anchorRect: DOMRect } | null>(null);
+    const timer = useRef<number | undefined>(undefined);
+    const cancelTimer = (): void => {
+        window.clearTimeout(timer.current);
+    };
+    useEffect(() => cancelTimer, []);
+
+    const schedulePreview = (pageId: string, anchor: SVGGElement): void => {
+        cancelTimer();
+        if (preview?.pageId === pageId) return;
+        timer.current = window.setTimeout(() => {
+            if (anchor.isConnected) setPreview({ pageId, anchorRect: anchor.getBoundingClientRect() });
+        }, HOVER_OPEN_DELAY);
+    };
+
+    const scheduleClose = (): void => {
+        cancelTimer();
+        timer.current = window.setTimeout(() => { setPreview(null); }, HOVER_CLOSE_DELAY);
+    };
+
     if (model.length === 0) {
         return (
             <div className="flex min-h-32 items-center justify-center text-xs text-[var(--text-tertiary)]/70">
@@ -121,7 +144,10 @@ export function PageLinksGraph({
     }
 
     const activateNode = (node: GraphNode): void => {
-        if (node.id) onOpenPage(node.id);
+        if (!node.id) return;
+        cancelTimer();
+        setPreview(null);
+        onOpenPage(node.id);
     };
 
     return (
@@ -161,6 +187,10 @@ export function PageLinksGraph({
                             tabIndex={isInteractive ? 0 : undefined}
                             aria-label={isInteractive ? tooltip : undefined}
                             className={isInteractive ? 'cursor-pointer outline-none group' : undefined}
+                            onMouseEnter={isInteractive ? (event) => {
+                                schedulePreview(node.id, event.currentTarget);
+                            } : undefined}
+                            onMouseLeave={isInteractive ? scheduleClose : undefined}
                             onClick={() => {
                                 activateNode(node);
                             }}
@@ -170,7 +200,7 @@ export function PageLinksGraph({
                                 activateNode(node);
                             }}
                         >
-                            <title>{tooltip}</title>
+                            {!isInteractive && <title>{tooltip}</title>}
                             <circle
                                 cx={node.x}
                                 cy={node.y}
@@ -219,6 +249,15 @@ export function PageLinksGraph({
                     </text>
                 </g>
             </svg>
+            {preview && model.some((node) => node.id === preview.pageId) && (
+                <WikilinkHoverPreview
+                    key={preview.pageId}
+                    pageId={preview.pageId}
+                    anchorRect={preview.anchorRect}
+                    onMouseEnter={cancelTimer}
+                    onMouseLeave={scheduleClose}
+                />
+            )}
         </div>
     );
 }
