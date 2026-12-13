@@ -507,6 +507,8 @@ native character scans are eliminated.
 
 Review workers share a process-wide lock for PDFium. Page rendering, citation lookup, crops and OCR image preparation use the same lock through native resource cleanup. Tesseract and model calls run outside the lock.
 
+Partial publication preserves existing generated highlights and adds highlights from validated notes only on PDF pages without a generated highlight for that resource. When processing finishes, open readers reload their annotations on `resource-annotations-updated` without navigating away from the current page.
+
 When PDFium returns an unknown U+FFFE glyph, a second PDF decoder can restore
 it only if the complete normalized page has the same length and every other
 character agrees. Values never come from the requested quote; any other mismatch
