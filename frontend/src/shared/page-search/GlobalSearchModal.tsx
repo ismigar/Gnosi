@@ -160,7 +160,6 @@ function OpenGlobalSearchModal({
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [saved, setSaved] = useState(loadSavedSearches);
   const inputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
   useModalKeyboard({
@@ -270,13 +269,6 @@ function OpenGlobalSearchModal({
     }
   }), [filteredNotes, onClose, onNoteSelect, selectedIndex]);
 
-  useEffect(() => {
-    const selected = listRef.current?.children.item(selectedIndex);
-    if (selected instanceof HTMLElement) {
-      selected.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    }
-  }, [selectedIndex]);
-
   const updateQuery = (nextQuery: string): void => {
     setQuery(nextQuery);
     setSelectedIndex(0);
@@ -351,7 +343,6 @@ function OpenGlobalSearchModal({
 
         <div
           className="overflow-y-auto max-h-[60vh] custom-scrollbar"
-          ref={listRef}
         >
           {query.trim() === '' ? (
             <div className="px-4 py-6">
