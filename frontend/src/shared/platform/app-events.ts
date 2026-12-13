@@ -74,6 +74,7 @@ export interface ModuleContextRef {
 
 
 export interface AppEventMap {
+  readonly 'resource-annotations-updated': null;
   readonly 'gnosi:open-assistant': { readonly sessionId?: string };
   readonly 'gnosi:assistant-closed': null;
   readonly 'gnosi:website-sources-changed': null;

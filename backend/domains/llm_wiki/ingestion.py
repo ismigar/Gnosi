@@ -17,6 +17,13 @@ from backend.domains.llm_wiki.writing import AppliedNotes
 from backend.domains.vault.registry.records import is_record
 from backend.utils.open_values import iterable_values
 
+class SyncAnnotations(Protocol):
+    def __call__(
+        self, notes: list[dict[str, object]], origins: list[dict[str, object]], resource_id: str,
+        *, partial: bool = False,
+    ) -> dict[str, object]: ...
+
+
 class UpdateJob(Protocol):
     def __call__(self, job_id: str, **fields: object) -> object: ...
 
@@ -108,10 +115,7 @@ class IngestionDependencies:
         tuple[list[dict[str, object]], list[str]],
     ]
     apply_plan: ApplyPlan
-    sync_annotations: Callable[
-        [list[dict[str, object]], list[dict[str, object]], str],
-        dict[str, object],
-    ]
+    sync_annotations: SyncAnnotations
     load_manifest: Callable[[str, str], dict[str, object]]
     save_manifest: Callable[[str, str, dict[str, object]], object]
     clock: Callable[[], float]
@@ -260,18 +264,10 @@ def process_resource(
     )
     if dependencies.check_write is not None:
         dependencies.check_write()
-    if plan.get("published_with_warnings") is True:
-        # Keep existing managed highlights and cite verified stored locations
-        # without asserting provisional notes in the reader annotation layer.
-        annotation_report = {"skipped": True, "reason": "published_with_warnings"}
-    else:
-        annotation_report = _sync_annotations(
-            notes,
-            sources.origins,
-            source_page_id,
-            sources.warnings,
-            dependencies,
-        )
+    annotation_report = _sync_annotations(
+        notes, sources.origins, source_page_id, sources.warnings, dependencies,
+        partial=plan.get("published_with_warnings") is True,
+    )
     sources.warnings.extend(str(w) for w in iterable_values(plan.get("warnings", [])) if isinstance(w, str))
     sources.warnings[:] = list(dict.fromkeys(sources.warnings))
     model = next((item for item in reversed(models) if item), "")
@@ -442,9 +438,14 @@ def _sync_annotations(
     source_page_id: str,
     warnings: list[str],
     dependencies: IngestionDependencies,
+    *,
+    partial: bool,
 ) -> dict[str, object]:
     try:
-        report = dependencies.sync_annotations(notes, origins, source_page_id)
+        if partial:
+            report = dependencies.sync_annotations(notes, origins, source_page_id, partial=True)
+        else:
+            report = dependencies.sync_annotations(notes, origins, source_page_id)
         warnings.extend(cast(Iterable[str], report.get("warnings") or []))
         return report
     except Exception as exc:
