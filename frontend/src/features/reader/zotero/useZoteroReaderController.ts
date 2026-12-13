@@ -10,7 +10,7 @@ import {
 import { logError } from '../../../shared/notifications/notifyError';
 import { transportFetch } from '../../../shared/api/transports';
 import { canonicalDocumentSource } from '../../../shared/resources/documentSourceIdentity';
-import type { DocumentLocationEventDetail } from '../../../shared/platform/app-events';
+import { subscribeAppSignal, type DocumentLocationEventDetail } from '../../../shared/platform/app-events';
 import {
   currentBrowserOrigin,
   openBrowserWindow,
@@ -249,6 +249,17 @@ export function useZoteroReaderController({
       target: 'zotero-reader',
       type: 'navigate',
     }, currentBrowserOrigin());
+  }, [location, readerReady]);
+
+  const [annotationRevision, setAnnotationRevision] = useState(0);
+  useEffect(() => subscribeAppSignal('resource-annotations-updated', () => {
+    setAnnotationRevision(value => value + 1);
+  }), []);
+
+  useEffect(() => {
+    if (!readerReady || (!location && !annotationRevision)) return;
+    const iframeWindow = iframeRef.current?.contentWindow;
+    if (!iframeWindow) return;
     const controller = new AbortController();
     void loadAnnotations(controller.signal)
       .then((annotations) => {
@@ -267,7 +278,7 @@ export function useZoteroReaderController({
     return () => {
       controller.abort();
     };
-  }, [loadAnnotations, location, readerReady]);
+  }, [annotationRevision, loadAnnotations, location, readerReady]);
 
   useEffect(() => subscribeWindowEvent('message', (event) => {
     if (event.origin !== currentBrowserOrigin()) return;
