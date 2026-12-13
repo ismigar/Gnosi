@@ -222,6 +222,11 @@ def process_status(item_id: str, *, source_table_id: str = "") -> Dict[str, obje
     if not normalized:
         raise LlmWikiActionError(400, "item_id is required")
     job = llm_wiki.get_job_status(normalized, str(source_table_id or "").strip())
+    # Preserve the balance at refusal. The dialog obtains today's balance
+    # separately from the estimate, including after closing and reopening.
+    if (job.get("error") in ("reading_budget_exhausted", "reading_budget_pending_cost")
+            and job.get("budget") and not job.get("running")):
+        return job
     if job.get("budget_id") or job.get("job_id"):
         from backend.services import reading_budget
         from backend.domains.llm_wiki import legacy_ports
