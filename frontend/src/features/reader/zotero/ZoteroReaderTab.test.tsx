@@ -129,6 +129,44 @@ afterEach(() => {
 });
 
 describe('ZoteroReaderTab', () => {
+  it('resumes the primary page on reopen and gives citation targets priority', async () => {
+    const src = '/api/vault/library/resume.pdf';
+    const post = vi.spyOn(browserEvents, 'postWindowMessage').mockImplementation(() => undefined);
+    async function open(source: string, page?: string) {
+      act(() => { root?.unmount(); });
+      container?.remove();
+      const frame = readerFrame(await renderReader({
+        src: source, location: page ? { pageNumber: page } : null,
+      }));
+      await sendReaderMessage(frame, { type: 'host-ready' });
+      await sendReaderMessage(frame, { type: 'ready' });
+      return frame;
+    }
+    const first = await open(src);
+    const change = { type: 'view-state', primary: true, state: { pageIndex: 16 } };
+    await sendReaderMessage(first, change);
+    await sendReaderMessage(first, { ...change, primary: false, state: { pageIndex: 3 } });
+    await sendReaderMessage(first, { ...change, state: { pageIndex: -1 } });
+    await open('/api/vault/library/other.pdf');
+    await open(src, '4');
+    const resumed = await open(toServedAssetUrl(src));
+    await sendReaderMessage(resumed, { ...change, state: { pageIndex: 0 } });
+    await open(src);
+    const defaults = { authorName: 'User', readOnly: false };
+    const inits = post.mock.calls.map(([, message]) => message)
+      .filter(message => isUnknownRecord(message) && message.type === 'init');
+    expect(inits).toMatchObject([
+      { payload: { options: defaults } },
+      { payload: { options: defaults } },
+      { payload: { location: { pageNumber: '4' }, options: defaults } },
+      { payload: { options: { primaryViewState: { pageIndex: 16 } } } },
+      { payload: { options: { primaryViewState: { pageIndex: 0 } } } },
+    ]);
+    for (const init of inits.slice(0, 3)) {
+      expect(init).not.toHaveProperty('payload.options.primaryViewState');
+    }
+  });
+
   it.each([
     '/api/vault/library/Research/Anàlisi de la religio\u0301.pdf',
     '/api/vault/library/Research/An%C3%A0lisi%20de%20la%20religio%CC%81.pdf',

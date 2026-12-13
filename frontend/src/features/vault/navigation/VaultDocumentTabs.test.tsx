@@ -53,6 +53,7 @@ describe('VaultDocumentTabs', () => {
             Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
         }
         delete reactTestGlobal.IS_REACT_ACT_ENVIRONMENT;
+        vi.restoreAllMocks();
         vi.clearAllMocks();
     });
 
@@ -121,6 +122,50 @@ describe('VaultDocumentTabs', () => {
             }));
         });
         expect(onQuickOpenItem).toHaveBeenCalledWith(expect.objectContaining({ id: 'history' }));
+    });
+
+    it('targets the right-clicked tab without first activating it', () => {
+        const select = vi.fn();
+        const close = vi.fn();
+        const others = vi.fn();
+        act(() => {
+            root.render(<VaultDocumentTabs activeTabId="a" onTabClose={close} onCloseOthers={others}
+                onTabSelect={select} onToggleSplit={vi.fn()} tabs={[{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }]} />);
+        });
+        const target = container.querySelector('[title="B"]');
+        function choose(label: string) {
+            act(() => { target?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })); });
+            const button = [...document.querySelectorAll('button')].find(item => item.textContent === label);
+            expect(button).toBeDefined();
+            act(() => { button?.click(); });
+        }
+        choose('Close tab');
+        choose('Close other tabs');
+        expect(close).toHaveBeenCalledWith('b');
+        expect(others).toHaveBeenCalledWith('b');
+        expect(select).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['Macintosh', 'metaKey'],
+        ['Windows NT 10.0', 'ctrlKey'],
+        ['X11; Linux x86_64', 'ctrlKey'],
+    ])('uses only the platform modifier inside an editor on %s', (platform, modifier) => {
+        vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (' + platform + ')');
+        const select = vi.fn();
+        act(() => {
+            root.render(<VaultDocumentTabs onTabClose={vi.fn()} onTabSelect={select} onToggleSplit={vi.fn()}
+                tabs={Array.from({ length: 10 }, (_, index) => ({ id: String(index + 1) }))} />);
+        });
+        const editor = document.createElement('textarea');
+        container.append(editor);
+        editor.focus();
+        for (const modifiers of [{ metaKey: true }, { ctrlKey: true }, { ctrlKey: true, metaKey: true },
+            { [modifier]: true, altKey: true }, { [modifier]: true, shiftKey: true }]) {
+            select.mockClear();
+            act(() => { editor.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: '9', ...modifiers })); });
+            expect(select.mock.calls).toEqual(Object.keys(modifiers).join() === modifier ? [['9']] : []);
+        }
     });
 
     it('uses Ctrl+9 to select the last tab', () => {

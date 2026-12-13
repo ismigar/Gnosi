@@ -120,6 +120,7 @@ export function ZoteroReaderTab({
         <iframe
           allow="clipboard-write; clipboard-read; fullscreen"
           className="flex-1 border-0 w-full"
+          key={rawSrc}
           ref={iframeRef}
           src={HOST_URL}
           title={filename}

@@ -7071,6 +7071,7 @@
   },
   "doc_tabs": {
     "remove_parallel": "Retirer de la vue parallèle",
+    "close_others": "Fermer les autres onglets",
     "close_tab": "Fermer l'onglet",
     "new_tab_tooltip": "Nouvel onglet ou recherche rapide ({{shortcut}}). Changer d'onglet : {{tabShortcut}}",
     "search_placeholder": "Rechercher des pages et des tableaux...",

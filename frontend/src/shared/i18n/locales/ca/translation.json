@@ -7071,7 +7071,8 @@
   },
   "doc_tabs": {
     "remove_parallel": "Treure de la vista paral·lela",
-    "close_tab": "Tancar pestanya",
+    "close_others": "Tanca les altres pestanyes",
+    "close_tab": "Tanca la pestanya",
     "new_tab_tooltip": "Nova pestanya o cerca ràpida ({{shortcut}}). Canviar pestanya: {{tabShortcut}}",
     "search_placeholder": "Cerca pàgines i taules...",
     "no_results": "Sense resultats",
