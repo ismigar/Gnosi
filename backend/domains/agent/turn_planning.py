@@ -226,6 +226,26 @@ def _response_language(message: str) -> str:
     return "en"
 
 
+_NEGATED_ACTION_RE = re.compile(
+    r"^(?:(?:si us plau|por favor|please|s il vous plait)\s+)?"
+    r"(?:no|do not|don t|never|mai|nunca|jamais|ne)\b"
+)
+
+_ATTACHED_PAGE_PRIORITY_TOOLS = (
+    "read_context_source",
+    "read_page",
+    "update_page",
+    "append_to_page",
+    "search_context",
+    "list_context_sources",
+    "create_page",
+)
+
+
+def _is_negated_action(message: str) -> bool:
+    return bool(_NEGATED_ACTION_RE.match(normalize_request_text(message)))
+
+
 def _workbench_relevant(item: Mapping[str, Any], domains: Sequence[str], mode: str, message: str) -> bool:
     """Offer scoped tools by task domain; proposals still require confirmation."""
     name = str(item.get("name") or "")
@@ -297,41 +317,60 @@ def build_turn_plan(
             budgets["max_tool_calls"],
         )
 
+    has_vault_context = any(
+        str(ref.get("type") or "").lower() in {"page", "table", "database", "vault"} for ref in refs
+    )
+    has_attached_page = any(str(ref.get("type") or "").lower() == "page" for ref in refs)
+    negated_request = _is_negated_action(message)
     allowed_tool_names: list[str] = []
     for item in tools:
         name = str(item.get("name") or "").strip()
         if not name:
             continue
         effects = _tool_effects(item)
-        guarded = bool(effects.intersection(GUARDED_EFFECTS)) or str(
-            item.get("confirmation") or "none"
-        ) not in {"", "never", "none"}
+        confirmation_policy = str(item.get("confirmation") or "none").strip().lower()
+        guarded = bool(effects.intersection(GUARDED_EFFECTS)) or confirmation_policy not in {
+            "",
+            "never",
+            "none",
+        }
         skill_ids = {str(value) for value in (item.get("skill_ids") or [])}
         explicitly_scoped_read = bool(
             skill_ids and "core.legacy-default-v1" not in skill_ids and not guarded
         )
         workbench_relevant = _workbench_relevant(item, domains, mode, message)
+        vault_context_tool = bool(
+            context_requested
+            and has_vault_context
+            and _tool_matches_domains(name, ["vault"])
+            and (not domains or "vault" in domains)
+        )
+        domain_tool = bool(
+            domains
+            and _tool_matches_domains(name, domains)
+            and (context_requested or not item.get("dynamic_context"))
+        )
         proposal_only = bool(
-            workbench_relevant and item.get("confirmation") == "always"
+            confirmation_policy in {"always", "explicit_request"}
+            and "destructive" not in effects
             and mode in {"action", "analysis"}
+            and route != "General"
+            and not negated_request
+            and (workbench_relevant or vault_context_tool or domain_tool)
         )
         if guarded and name not in authorized and not proposal_only:
             continue
         relevant = (
             workbench_relevant
-            or
-            name == required_tool_name
+            or name == required_tool_name
             or name in authorized
             or (
                 context_requested
                 and bool(item.get("dynamic_context"))
                 and (not domains or _tool_matches_domains(name, domains))
             )
-            or bool(
-                domains
-                and _tool_matches_domains(name, domains)
-                and (context_requested or not item.get("dynamic_context"))
-            )
+            or vault_context_tool
+            or domain_tool
             or explicitly_scoped_read
         )
         if mode == "conversation" and name not in authorized:
@@ -341,10 +380,16 @@ def build_turn_plan(
 
     if required_tool_name and required_tool_name not in allowed_tool_names:
         allowed_tool_names.insert(0, required_tool_name)
+    if has_attached_page and not deterministic_output:
+        priority = [name for name in _ATTACHED_PAGE_PRIORITY_TOOLS if name in allowed_tool_names]
+        rest = [name for name in allowed_tool_names if name not in priority]
+        allowed_tool_names = priority + rest
     if deterministic_output:
         allowed_tool_names = [
             name for name in allowed_tool_names if name == required_tool_name or name in authorized
         ]
+    # Optional reads and proposals must leave room for the required read and current grants.
+    allowed_tool_names.sort(key=lambda name: (name != required_tool_name, name not in authorized))
     allowed_tool_names = allowed_tool_names[:24]
     broker_candidates = [name for name in broker_candidates if name in allowed_tool_names]
     capability_broker["candidate_tools"] = broker_candidates[:24]

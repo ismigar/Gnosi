@@ -792,3 +792,81 @@ def test_governed_tool_descriptor_change_blocks_execution(monkeypatch):
             scope=_scope(role="admin"),
             vault=Path("/vault"),
         ))
+
+
+def test_explicit_request_tool_falls_back_to_confirmation_card_and_executes_on_approval(
+    monkeypatch,
+):
+    from langchain_core.tools import tool
+    from backend.domains.agent.policy import _tool_policy_wrapper
+    from backend.models.agent_skills import (
+        CatalogOrigin,
+        ConfirmationPolicy,
+        OriginType,
+        ToolDescriptor,
+        ToolEffect,
+    )
+
+    executed = []
+
+    @tool
+    def update_page(page_id_or_title: str, content: str) -> str:
+        """Update a test page."""
+        executed.append((page_id_or_title, content))
+        return json.dumps({"status": "updated", "page": page_id_or_title})
+
+    descriptor = ToolDescriptor(
+        id="core.update-page",
+        name="Update Page",
+        description="Update a Vault page.",
+        origin=CatalogOrigin(type=OriginType.CORE, id="gnosi"),
+        effects=[ToolEffect.LOCAL_WRITE],
+        minimum_role="editor",
+        confirmation=ConfirmationPolicy.EXPLICIT_REQUEST,
+    )
+    wrapper = _tool_policy_wrapper(
+        {
+            "update_page": {
+                "id": descriptor.id,
+                "minimum_role": "editor",
+                "confirmation": "explicit_request",
+                "effects": ["local_write"],
+                "_descriptor": descriptor,
+            }
+        }
+    )
+    request = SimpleNamespace(
+        tool_call={
+            "id": "call-update-1",
+            "name": "update_page",
+            "args": {"page_id_or_title": "index-1", "content": "1. **Títol**"},
+        },
+        state={"current_user_role": "editor", "turn_authorized_tool_names": []},
+    )
+    with confirmation_context(**_scope(role="editor")):
+        message = wrapper(request, lambda _req: (_ for _ in ()).throw(AssertionError("must confirm first")))
+
+    marker = action_confirmations.confirmation_event(message.content)
+    assert marker is not None
+    assert marker["confirmation_id"]
+    assert executed == []
+
+    monkeypatch.setattr(
+        agent_routes,
+        "prepare_agent_runtime",
+        lambda *_args, **_kwargs: (
+            {},
+            {"id": "brain"},
+            SimpleNamespace(tool_descriptors=(descriptor,), tools=(update_page,)),
+        ),
+    )
+    claimed = claim_confirmation(marker["confirmation_id"], _scope(role="editor"))
+    result = asyncio.run(
+        agent_routes._execute_governed_tool(
+            claimed["arguments"],
+            scope=_scope(role="editor"),
+            vault=Path("/vault"),
+        )
+    )
+    assert result["status"] == "updated"
+    assert executed == [("index-1", "1. **Títol**")]
