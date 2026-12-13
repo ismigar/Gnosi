@@ -231,6 +231,8 @@ tests:
 
 ## Responsabilidad de la conversación en el frontend
 
+En las peticiones habituales compatibles y las operaciones de formato de página, el agente puede completar una respuesta interrumpida a partir de un resultado local verificado. No repite una escritura incierta ni vuelve a llamar al modelo para recuperar la respuesta. Si solo conoce el progreso, indica el trabajo confirmado. Los índices generados del Cerebro digital numeran los enlaces por separado en cada sección.
+
 `features/agent` gestiona la composición del chat, las sesiones, las confirmaciones,
 las acciones sobre mensajes y la presentación del flujo. Su punto de entrada público
 exporta `AgentChat` y el contrato completo de propiedades. La aplicación carga este

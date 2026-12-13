@@ -18,6 +18,7 @@ from backend.domains.agent.routes.chat_stream_updates import iter_workflow_event
 from backend.domains.agent.routes.contracts import ChatRequest
 from backend.domains.agent.routes.shared import _prepare_index_title_replacements
 from backend.services.agent_cancellation import is_cancelled
+from backend.services.agent_reliability import current, preflight, preflight_reply
 from backend.services.workspace_service import WorkspaceContext
 
 
@@ -107,6 +108,13 @@ async def _opening_events(
     initial_phase = state.phase_event("routing")
     if initial_phase:
         events.append(initial_phase)
+    warning = preflight_reply(state)
+    if warning:
+        state.mark_response()
+        state.answer_count += 1
+        events.append(json.dumps({"type": "message", "trace_id": state.trace_id, "role": "ai",
+                                  "content": warning, "node": "preflight", "verification": state.quality_verification}) + "\n")
+        return events, True
     interpretation = state.turn_plan.get("interpretation") or {}
     coordinated = state.llm_selection.get("mode") == "team"
     should_clarify = not coordinated and bool(
@@ -197,6 +205,7 @@ async def stream_agent_events(
     assistant_profile: dict[str, str] | None = None,
 ) -> AsyncIterator[str]:
     state = AgentStreamState(
+        request_text=chat_req.message,
         request_started_at=request_started_at,
         workflow_ready_at=workflow_ready_at,
         setup_breakdown_ms=setup_breakdown_ms,
@@ -204,6 +213,7 @@ async def stream_agent_events(
         turn_plan=turn_plan,
         trace_id=trace_id,
     )
+    state.diagnostics = preflight(state, chat_req, workspace_context.role, agent_id)
     confirmation_token = bind_confirmation_context(
         vault_scope=vault_scope,
         workspace_id=workspace_context.workspace_id,
@@ -214,9 +224,12 @@ async def stream_agent_events(
         session_id=session_id,
         **{f"conversation_profile_{key}": value for key, value in (assistant_profile or {}).items()},
     )
+    token = current.set(state.diagnostics)
     try:
         terminal = is_cancelled(cancel_token)
         if not terminal:
+            from backend.services.agent_steps import begin
+            await asyncio.to_thread(begin, state, chat_req, vault_scope, workspace_context, agent_id, session_id, cancel_token)
             opening_events, terminal = await _opening_events(
                 state,
                 chat_req=chat_req,
@@ -225,19 +238,29 @@ async def stream_agent_events(
             for event in opening_events:
                 yield event
         if not terminal and not is_cancelled(cancel_token):
-            async for event in iter_workflow_events(
-                state=state,
-                turn_timeout_seconds=turn_timeout_seconds,
-                untrusted_context_flags=untrusted_context_flags,
-                turn_lock=turn_lock,
-                db_path=db_path,
-                workflow=workflow,
-                inputs=inputs,
-                config=config,
-            ):
-                yield event
+            try:
+                async for event in iter_workflow_events(
+                    state=state,
+                    turn_timeout_seconds=turn_timeout_seconds,
+                    untrusted_context_flags=untrusted_context_flags,
+                    turn_lock=turn_lock,
+                    db_path=db_path,
+                    workflow=workflow,
+                    inputs=inputs,
+                    config=config,
+                ):
+                    yield event
+            except Exception as failure:
+                from backend.domains.agent.automatic_recovery import finish_interrupted
+                recovered = await finish_interrupted(state, workflow, failure, cancel_token, untrusted_context_flags)
+                if recovered is None:
+                    raise
+                for event in recovered:
+                    yield event
             state.usage_recorded = True  # Recorded at the shared model boundary.
         metrics = await asyncio.to_thread(state.metrics_payload)
+        if "recovered" in state.diagnostics.flags and state.quality_verification.get("status") in {"checked", "passed"}:
+            metrics["recovered"] = True
         yield json.dumps(metrics) + "\n"
         state.metrics_emitted = True
         yield (
@@ -265,6 +288,7 @@ async def stream_agent_events(
         ):
             yield event
     finally:
+        current.reset(token)
         await finalize_agent_stream(
             state=state,
             confirmation_token=confirmation_token,

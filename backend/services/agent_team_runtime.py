@@ -585,6 +585,7 @@ async def coordinate(owner: dict[str, Any], state: dict[str, Any], *, operation_
         output_schema=result_schema, metadata=metadata, operation_mode=operation_mode)
     metadata.pop("gnosi_team_route", None)
     metadata.pop('gnosi_action_confirmation', None)
+    metadata["gnosi_action_observed"] = any(item.get("action_evidence") for item in results.values())
     metadata.update(title_metadata)
     if not operation_mode and metadata.get("gnosi_gauntlet", {}).get("status", "accepted") == "accepted":
         metadata.update(_continuation_metadata(owner, scope, root_id, state, plan, catalog, refs, result))

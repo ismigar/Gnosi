@@ -11,11 +11,21 @@ const pauseBetweenPolls = () => new Promise<void>((resolve) => { window.setTimeo
 /** Retrieve an existing stream only. Never repeat the POST that may have performed an action. */
 export async function recoverChatStream(state: ChatStreamState, context: StreamEventContext, runtime: RecoveryRuntime = {}): Promise<boolean> {
   let recovered = false;
+  let retriedRead = false;
   const pause = runtime.pause ?? pauseBetweenPolls;
   for (let attempt = 0; attempt < 120 && !recovered; attempt += 1) {
     // A switched conversation no longer needs polling, and can never receive this response.
     if (runtime.signal?.aborted || context.activeScopeRef.current !== context.requestScope) return false;
-    const events = await readChatStreamReplay({ streamId: state.streamId, agentId: context.agentId, sessionId: context.sessionId }, state.sequence, runtime.signal);
+    let events: Awaited<ReturnType<typeof readChatStreamReplay>>;
+    try {
+      events = await readChatStreamReplay({ streamId: state.streamId, agentId: context.agentId, sessionId: context.sessionId }, state.sequence, runtime.signal);
+    } catch (error) {
+      // Fetch may fail while the local backend reconnects. Only retry this GET.
+      if (retriedRead || !(error instanceof TypeError) || runtime.signal?.aborted) throw error;
+      retriedRead = true;
+      await pause();
+      continue;
+    }
     if (events === null || runtime.signal?.aborted || context.activeScopeRef.current !== context.requestScope) break;
     for (const value of events) {
       if (!isRecord(value)) continue;

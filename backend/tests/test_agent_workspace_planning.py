@@ -43,3 +43,14 @@ def test_untrusted_workbench_marker_cannot_offer_an_external_write():
 def test_analysis_proposal_does_not_include_unrelated_native_operations():
     plan = build_turn_plan('Calculate this dataset using Python', mode='analysis', tool_metadata=metadata())
     assert plan['allowed_tool_names'] == ['workspace_execute_python']
+
+
+def test_full_catalog_reserves_read_and_grant_without_expanding_permissions():
+    reads = [dict(name=f"lookup_{i}", effects=["read"], skill_ids=["scoped"]) for i in range(32)]
+    reads.append(dict(name="inventory_context", effects=["read"]))
+    tools = reads + [dict(name=n, effects=["bulk_write"], confirmation="always")
+                     for n in ("bulk_update_rows", "unrelated_write")]
+    plan = build_turn_plan("Update titles", mode="action", tool_metadata=tools,
+                           authorized_tool_names={"bulk_update_rows", "not_installed"},
+                           required_tool_name="inventory_context")
+    assert plan["allowed_tool_names"] == ["inventory_context", "bulk_update_rows", *[r["name"] for r in reads[:22]]]

@@ -102,6 +102,13 @@ def restore_page_version(page_id_or_title: str, timestamp: str) -> str:
         return _json({"error": "Page not found."})
     metadata, _body = _parse(path)
     page_id = validate_safe_page_id(str(metadata.get("id") or ""))
+    if timestamp == "last_agent_edit":
+        from backend.domains.agent.edit_receipts import restore_request
+        args = restore_request(path, page_id)
+        if not args:
+            return _json({"error": "conflict"})
+        return _confirmation("restore_page_version", args, {
+            "page": str(metadata.get("title") or path.stem), "page_id": page_id, "timestamp": args["timestamp"]})
     safe_timestamp = validate_history_timestamp(timestamp)
     version = _vault() / ".history" / page_id / f"{safe_timestamp}.md"
     if not version.exists():

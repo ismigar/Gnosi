@@ -140,10 +140,13 @@
     },
     "quality_telemetry": {
       "branch": "quality_telemetry",
-      "head": "quality_0001",
+      "head": "quality_0002",
       "revisions": {
         "quality_0001": [
           "c1e0b154bcd1501c28e9a1de0b07d87614f90d44f125c138c8f0ccc6751da9ae"
+        ],
+        "quality_0002": [
+          "75e4f21310a58caf9532f781efa19af523f647bf0bd505f3e6f1e440ce62b9b7"
         ]
       }
     },
@@ -176,10 +179,13 @@
     },
     "turn_claims": {
       "branch": "turn_claims",
-      "head": "turns_0001",
+      "head": "turns_0002",
       "revisions": {
         "turns_0001": [
           "b50252d541cc12fd040aaba97037e9a6ec2bb559acedb78fdf48c6db3935f268"
+        ],
+        "turns_0002": [
+          "a2e22d4aab59a7fd79af549f6bf6166c5da65fa001a2947244b1e58eb2cf9607"
         ]
       }
     },

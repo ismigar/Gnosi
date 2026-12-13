@@ -118,6 +118,9 @@ export function ChatPanelView({ controller }: { controller: ReturnType<typeof us
                                 retryMessage={retryMessage}
                             />
                         ))}
+                        {!showSessionsView && controller.restoring && (
+                            <div role="status"><LoadingIndicator announce={false}>{t('chat.processing_phase.recovering')}</LoadingIndicator></div>
+                        )}
                         {!showSessionsView && isLoading && (
                             <div style={{ alignSelf: 'flex-start', display: 'flex', gap: '8px', alignItems: 'center', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
                                 <LoadingIndicator announce={false}>{t('chat.processing_phase_label', '{{phase}} · {{count}} s', {
