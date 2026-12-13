@@ -59,6 +59,34 @@ afterEach(() => {
 
 
 describe('page ETag middleware', () => {
+  it.each([false, true])('ignores a delayed resource read after a property save (conflict=%s)', async conflict => {
+    let finish!: (response: Response) => void;
+    const delayed = new Promise<Response>(resolve => { finish = resolve; });
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(pageResponse('original'))
+      .mockReturnValueOnce(delayed)
+      .mockResolvedValueOnce(conflict ? conflictResponse('updated', 'original') : pageResponse('updated'))
+      .mockResolvedValueOnce(pageResponse('final'));
+    vi.stubGlobal('fetch', fetchMock);
+    await fetchVaultPage('page-1');
+    const read = fetchVaultPage('page-1');
+    await vi.waitFor(() => { expect(fetchMock).toHaveBeenCalledTimes(2); });
+    const save = patchVaultPage('page-1', { title: 'Book' });
+    if (conflict) await expect(save).rejects.toMatchObject({ status: 409 });
+    else await save;
+    finish(pageResponse('original'));
+    await read;
+    expect(getCachedPageEtag('page-1')).toBe('updated');
+    const edit = patchVaultPage('page-1', { metadata: { year: 2021 } });
+    if (conflict) {
+      await expect(edit).rejects.toMatchObject({ status: 409 });
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    } else {
+      await edit;
+      await expect(requestAt(fetchMock.mock.calls, 3).json()).resolves.toMatchObject({ expected_etag: 'updated' });
+    }
+  });
+
   it('captures GET ETags, protects mutations and invalidates previews', async () => {
     const fetchMock = vi
       .fn<typeof fetch>()

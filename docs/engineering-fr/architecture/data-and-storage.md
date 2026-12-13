@@ -141,6 +141,12 @@ Les revues de littérature conservent des instantanés des études et des cellul
 
 La revue approfondie conserve les requêtes et les rapports comme activités de la revue. Si OpenAlex ou Semantic Scholar figure parmi les sources sélectionnées, elle suit les citations dans les deux sens à partir de trois travaux au maximum et enregistre les requêtes au fournisseur. Elle fusionne les résultats avant de les filtrer et exclut les rétractations connues avant l’analyse. La carte utilise des identifiants scientifiques publics et distingue les citations directes de la similarité. Avec OpenAlex, Gnosi demande les travaux citants par date de publication décroissante. La réponse de la carte conserve les signalements de doublons possibles, avec l’autre notice et la similarité entre les titres. L’import Zotero RDF conserve les chemins de collections et de sous-collections de chaque référence. Consensus et Connected Papers sont des fournisseurs facultatifs dotés de clés distinctes. Chaque augmentation explicite du budget de lecture enregistre un identifiant d’opération afin qu’une nouvelle tentative ne relève pas une seconde fois le plafond.
 
+## Budgets de lecture
+
+Une augmentation du budget cumulatif d’un livre préserve le solde inutilisé. Le solde disponible correspond au total autorisé moins les dépenses et les réservations en cours pour toutes les tâches du livre. Les anciennes autorisations conservent un plafond distinct pour le supplément.
+
+Lors d’une nouvelle tentative, un montant supérieur au plafond exact est accepté uniquement si l’écart est inférieur à un cent américain et si les deux montants donnent le même arrondi au cent (un demi-cent est arrondi vers le haut). Le registre limite le montant au plafond exact. La tâche conserve le solde au moment du refus et la boîte de dialogue affiche l’estimation actuelle.
+
 ## Isolation des données locales
 
 `GNOSI_DATA_DIR` désigne la racine de chaque instance. Le résolveur crée les

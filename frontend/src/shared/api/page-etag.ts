@@ -22,6 +22,9 @@ interface EtagConflictDetail {
 
 const conflictByPage = new Map<string, EtagConflictDetail>();
 const etagByPage = new Map<string, string>();
+// Only reads started before a write, conflict or explicit reset become stale.
+const readEpochs = new Map<string, symbol>();
+const readEpoch = new WeakMap<Request, symbol>();
 const PAGE_PATH_PATTERNS = [
   /^\/api\/vault\/pages\/([^/]+)\/?$/,
   /^\/api\/v1\/vaults\/[^/]+\/knowledge\/pages\/([^/]+)\/?$/,
@@ -162,7 +165,15 @@ async function prepareMutation(request: Request, pageId: string): Promise<Reques
 
 export const pageEtagMiddleware: Middleware = {
   async onRequest({ request }) {
-    if (!isPageMutation(request)) return request;
+    if (!isPageMutation(request)) {
+      const pageId = pageIdFromUrl(request.url);
+      if (pageId && request.method === 'GET') {
+        const epoch = readEpochs.get(pageId) ?? Symbol();
+        readEpochs.set(pageId, epoch);
+        readEpoch.set(request, epoch);
+      }
+      return request;
+    }
     const pageId = pageIdFromUrl(request.url);
     return pageId ? prepareMutation(request, pageId) : request;
   },
@@ -173,6 +184,8 @@ export const pageEtagMiddleware: Middleware = {
 
     const payload = await responseJson(response);
     if (response.ok) {
+      if (request.method === 'GET' && readEpoch.get(request) !== readEpochs.get(pageId)) return undefined;
+      if (isPageMutation(request)) readEpochs.delete(pageId);
       const etag = responseEtag(payload);
       if (etag) etagByPage.set(pageId, etag);
       conflictByPage.delete(pageId);
@@ -182,6 +195,7 @@ export const pageEtagMiddleware: Middleware = {
 
     const conflict = etagConflict(payload);
     if (!conflict || !isPageMutation(request)) return undefined;
+    readEpochs.delete(pageId);
     if (conflict.current_etag) etagByPage.set(pageId, conflict.current_etag);
     conflictByPage.set(pageId, conflict);
     dispatchConflict(pageId, conflict, request);
@@ -192,6 +206,7 @@ export const pageEtagMiddleware: Middleware = {
 
 export function clearPageEtag(pageId: string): void {
   if (!pageId) return;
+  readEpochs.delete(pageId);
   conflictByPage.delete(pageId);
   etagByPage.delete(pageId);
 }
@@ -200,6 +215,7 @@ export function clearPageEtag(pageId: string): void {
 /** Adopt a mutation's version together with its matching editor content. */
 export function adoptPageEtag(pageId: string, etag: string | null): void {
   if (!pageId || !etag) return;
+  readEpochs.delete(pageId);
   conflictByPage.delete(pageId);
   etagByPage.set(pageId, etag);
 }
