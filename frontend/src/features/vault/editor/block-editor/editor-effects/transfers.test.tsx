@@ -70,6 +70,23 @@ describe('file capture and insertion', () => {
 });
 
 describe('contextual link paste', () => {
+    it('lets the link field receive a pasted URL while the note selection is retained', async () => {
+        const { editor, view, wrapper, context } = setup();
+        view.updateState(view.state.apply(view.state.tr.insertText('alcem la veu')));
+        view.updateState(view.state.apply(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, 13))));
+        editor.getSelectedText.mockReturnValue('alcem la veu');
+        const field = document.createElement('input');
+        wrapper.append(field);
+        const receive = vi.fn();
+        field.addEventListener('paste', receive);
+        const event = paste([], 'https://alcemlaveu.org/');
+        await dispatch(field, event);
+        expect(event.defaultPrevented).toBe(false);
+        expect(receive).toHaveBeenCalledOnce();
+        expect(editor.insertInlineContent).not.toHaveBeenCalled();
+        expect(context).not.toHaveBeenCalled();
+    });
+
     it('links selected text directly without opening a chooser', async () => {
         const { editor, view, wrapper, context } = setup();
         view.updateState(view.state.apply(view.state.tr.insertText('Selected')));
