@@ -500,6 +500,8 @@ des caractères sont éliminées.
 
 Les fils de révision partagent un verrou PDFium par processus. Le rendu des pages, la localisation des citations, le recadrage et la préparation des images pour la reconnaissance de texte conservent le verrou jusqu’à la libération des ressources natives. Tesseract et les appels aux modèles s’exécutent en dehors du verrou.
 
+La publication partielle conserve les surlignages générés et ajoute ceux des notes validées uniquement sur les pages du PDF sans surlignage généré pour cette ressource. À la fin du traitement, les lecteurs ouverts reçoivent `resource-annotations-updated` et rechargent les annotations sans changer de page.
+
 Si PDFium renvoie un glyphe inconnu U+FFFE, un second décodeur PDF peut le
 récupérer uniquement si toute la page normalisée a la même longueur et si tous
 les autres caractères concordent. La valeur ne vient jamais de la citation
