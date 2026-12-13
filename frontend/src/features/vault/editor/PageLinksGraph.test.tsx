@@ -6,6 +6,7 @@ import {
     type PageLinksGraphLabels,
     type PageLinksGraphProps,
 } from './PageLinksGraph';
+import { writeWikilinkPreviewCache, invalidatePreviewCache } from '../../../shared/editor/wikilinkPreviewCache';
 import { buildPageLinksGraphModel, truncateGraphLabel } from './pageLinksGraphModel';
 
 interface ReactTestGlobal {
@@ -73,8 +74,54 @@ describe('PageLinksGraph', () => {
         act(() => {
             root.unmount();
         });
+        vi.useRealTimers();
+        invalidatePreviewCache();
         container.remove();
         delete reactTestGlobal.IS_REACT_ACT_ENVIRONMENT;
+    });
+
+    it('keeps the note open when moving from the graph to the scrollable preview', async () => {
+        vi.useFakeTimers();
+        const onOpenPage = vi.fn<PageLinksGraphProps['onOpenPage']>();
+        writeWikilinkPreviewCache('beta', {
+            id: 'beta', title: 'Beta', body_md: 'Full note text', excerpt: 'Short',
+        });
+        act(() => {
+            root.render(
+                <PageLinksGraph
+                    outgoingLinks={[{ id: '', title: 'Missing' }]}
+                    relatedPages={[{ id: 'beta', title: 'Beta' }]}
+                    onOpenPage={onOpenPage}
+                    labels={labels}
+                />,
+            );
+        });
+        const popup = () => document.querySelector('[data-testid="wikilink-hover-preview"]');
+        const mouse = (element: Element | null, type: string): void => {
+            if (!element) throw new Error('Missing hover target');
+            act(() => { element.dispatchEvent(new MouseEvent(type, { bubbles: true })); });
+        };
+        const node = container.querySelector('g[role="button"]');
+        expect(node?.querySelector('title')).toBeNull();
+        mouse(container.querySelector('g[data-graph-node="connected"]:not([role]) title'), 'mouseover');
+        act(() => { vi.advanceTimersByTime(600); });
+        expect(popup()).toBeNull();
+        mouse(node?.querySelector('circle') ?? null, 'mouseover');
+        mouse(node, 'mouseout');
+        act(() => { vi.advanceTimersByTime(600); });
+        expect(popup()).toBeNull();
+        mouse(node?.querySelector('text') ?? null, 'mouseover');
+        await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+        expect(popup()?.textContent).toContain('Full note text');
+        mouse(node, 'mouseout');
+        act(() => { vi.advanceTimersByTime(90); });
+        mouse(popup(), 'mouseover');
+        act(() => { vi.advanceTimersByTime(600); });
+        expect(popup()?.querySelector('.overflow-y-auto')).toBeTruthy();
+        expect(onOpenPage).not.toHaveBeenCalled();
+        mouse(popup(), 'mouseout');
+        act(() => { vi.advanceTimersByTime(600); });
+        expect(popup()).toBeNull();
     });
 
     it('updates nodes live when direct-link props change', () => {
@@ -96,7 +143,7 @@ describe('PageLinksGraph', () => {
 
         renderGraph([{ id: 'page-a', title: 'A very long direct page title that needs truncation' }]);
         expect(container.querySelectorAll('svg line')).toHaveLength(1);
-        expect(container.querySelector('svg g[role="button"] title')?.textContent)
+        expect(container.querySelector('svg g[role="button"]')?.getAttribute('aria-label'))
             .toBe('A very long direct page title that needs truncation — Outgoing');
 
         renderGraph([
