@@ -2,6 +2,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { emitAppEvent } from '../../../shared/platform/app-events';
 import * as browserEvents from '../../../shared/platform/browser-events';
 import { toServedAssetUrl } from '../../../shared/resources/fileResourcePaths';
 import { ZoteroReaderTab } from './ZoteroReaderTab';
@@ -218,6 +219,25 @@ describe('ZoteroReaderTab', () => {
       type: 'init',
     });
     expect(postMessage.mock.calls[0]?.[2]).toBe(browserEvents.currentBrowserOrigin());
+  });
+
+  it('shows newly published annotations without navigating an open book', async () => {
+    const rendered = await renderReader({ src: '/api/vault/library/paper.pdf' });
+    const frame = readerFrame(rendered);
+    await sendReaderMessage(frame, { type: 'host-ready' });
+    await sendReaderMessage(frame, { type: 'ready' });
+    const postMessage = vi.spyOn(browserEvents, 'postWindowMessage')
+      .mockImplementation(() => undefined);
+    mocks.transportFetch.mockImplementation(() => Promise.resolve(Response.json([{ id: 8, page: 3 }])));
+    await act(async () => {
+      emitAppEvent('resource-annotations-updated');
+      await Promise.resolve();
+    });
+    expect(postMessage.mock.calls.map(([, message]) => message)).toEqual([{
+      annotations: [expect.objectContaining({ id: 'gnosi:8', pageLabel: '3' })],
+      target: 'zotero-reader',
+      type: 'set-annotations',
+    }]);
   });
 
   it('navigates an already ready reader and refreshes its annotations', async () => {

@@ -273,3 +273,25 @@ def test_alembic_migration_adds_unique_managed_key_column(tmp_path: Path):
     indexes = {index["name"]: index for index in inspector.get_indexes("pdf_annotations")}
     assert "managed_key" in columns
     assert indexes["ix_pdf_annotations_managed_key"]["unique"] == 1
+
+
+def test_partial_publication_adds_only_validated_highlights_without_replacing_prior_pages(tmp_path):
+    session = _session()
+    origin = _origin(_demo_pdf(tmp_path))
+    previous = PdfAnnotation(source_uri=origin["_annotation_source_uri"], page=2,
+                             type="highlight", managed_key="llm-wiki:resource-1:previous")
+    session.add(previous)
+    session.commit()
+
+    def publish(*statuses):
+        notes = [{"review_status": status, "citations": [_citation()]} for status in statuses]
+        return llm_wiki_pdf_annotations.sync_generated_pdf_annotations(
+            notes, [origin], "resource-1", partial=True, session=session,
+        )
+
+    assert publish("pending", None)["requested"] == 0
+    assert publish("pending", "joint_validated")["created"] == 1
+    assert publish("validated")["created"] == 0
+    assert publish("pending")["removed"] == 0
+    assert session.query(PdfAnnotation).count() == 2
+    assert previous in session.query(PdfAnnotation).all()

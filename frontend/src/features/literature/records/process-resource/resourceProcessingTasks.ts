@@ -1,3 +1,4 @@
+import { emitAppEvent } from '../../../../shared/platform/app-events';
 import { useSyncExternalStore } from 'react';
 import type { TFunction } from 'i18next';
 import { fetchResourceProcessingStatus, findResumableResourceProcessing, publishSavedResourceProcessing, startResourceProcessing, type ReadingGranularity, type ResourceProcessingJob } from '../../../../shared/api/resource-processing';
@@ -97,6 +98,7 @@ function applyJob(id: string, job: ResourceProcessingJob, t: TFunction): boolean
     update(id, { ...(unavailable ? {} : { job }), state, error });
     if (state === 'running') return false;
     stop(id);
+    if (state === 'done') emitAppEvent('resource-annotations-updated');
     if (state === 'done' && job.published_with_warnings === true) {
         toast(t('llm_wiki.published_with_warnings_title', { defaultValue: 'Published with warnings' }));
     } else if (state === 'done' && job.warnings?.length) toast(t('llm_wiki.done_with_warnings', { defaultValue: 'Saved with observations to review' }));
