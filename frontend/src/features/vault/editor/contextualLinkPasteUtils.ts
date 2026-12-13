@@ -1,3 +1,8 @@
+// BlockNote mounts its link popover inside the editor wrapper and retains the note selection.
+export function isPasteIntoField(target: EventTarget | null): boolean {
+  return target instanceof Element && target.matches('input, textarea');
+}
+
 type UrlValue =
   | string
   | number

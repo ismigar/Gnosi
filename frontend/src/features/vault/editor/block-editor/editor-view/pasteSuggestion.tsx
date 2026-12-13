@@ -1,4 +1,5 @@
 import type { ClipboardEvent } from 'react';
+import { isPasteIntoField } from '../../contextualLinkPasteUtils';
 import { toast } from '../../../../../shared/notifications/toast';
 import type { PartialEditorBlock } from '../schema';
 import { errorMessage, pastedText } from './values';
@@ -8,6 +9,7 @@ type PasteInputs = Pick<EditorViewProps, 'editor' | 't' | 'detectEmbeddableUrl'>
 
 /** Files remain owned by the parent's native capture listener; text pastes continue normally. */
 export function suggestPastedFrame(event: ClipboardEvent<HTMLDivElement>, { editor, t, detectEmbeddableUrl }: PasteInputs): void {
+    if (isPasteIntoField(event.target)) return;
     const text = pastedText(event.clipboardData);
     const kind = detectEmbeddableUrl(text);
     if (!kind) return;

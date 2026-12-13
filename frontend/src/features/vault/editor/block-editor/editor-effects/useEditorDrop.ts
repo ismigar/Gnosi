@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent } from 'react';
 import { subscribeDocumentEvent, subscribeElementEvent } from '../../../../../shared/platform/browser-events';
 import { isVisualMediaFile } from '../media';
+import { isPasteIntoField } from '../../contextualLinkPasteUtils';
 import { processEditorFiles, placeCaretAtCoords } from './fileInsertion';
 import { createToggleDrop } from './toggleDrop';
 import { handleLinkPaste } from './linkPaste';
@@ -26,6 +27,7 @@ export function useEditorDrop(inputs: DropEffectInputs): void {
             process(files);
         };
         const onPaste = (event: ClipboardEvent) => {
+            if (isPasteIntoField(event.target)) return;
             const files = Array.from(event.clipboardData?.files || []);
             if (files.length) {
                 if (files.every(isVisualMediaFile)) return;
