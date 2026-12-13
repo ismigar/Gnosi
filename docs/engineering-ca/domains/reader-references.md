@@ -513,6 +513,8 @@ exactes i de l’ambigüitat; només s’elimina la lectura repetida dels caràc
 
 Els fils de revisió comparteixen un bloqueig de PDFium per procés. El renderitzat de pàgines, la localització de cites, els retalls i la preparació d’imatges per a l’OCR mantenen el bloqueig fins a alliberar els recursos natius. Tesseract i les crides als models s’executen fora del bloqueig.
 
+La publicació parcial conserva els subratllats generats i només n’afegeix de notes validades a les pàgines del PDF que encara no tenen cap subratllat generat per a aquest recurs. Quan acaba el processament, els lectors oberts reben `resource-annotations-updated` i recarreguen les anotacions sense canviar de pàgina.
+
 Si PDFium retorna un glif desconegut U+FFFE, un segon descodificador PDF el pot
 recuperar només si tota la pàgina normalitzada té la mateixa longitud i tots els
 altres caràcters coincideixen. El valor no es dedueix de la cita sol·licitada;

@@ -459,6 +459,8 @@ exactas y la ambigüedad; solo se elimina la lectura repetida de los caracteres.
 
 Los hilos de revisión comparten un bloqueo de PDFium por proceso. El renderizado de páginas, la localización de citas, los recortes y la preparación de imágenes para OCR mantienen el bloqueo hasta liberar los recursos nativos. Tesseract y las llamadas a los modelos se ejecutan fuera del bloqueo.
 
+La publicación parcial conserva los subrayados generados y solo añade los de notas validadas en las páginas del PDF que aún no tienen subrayados generados para ese recurso. Al terminar el procesamiento, los lectores abiertos reciben `resource-annotations-updated` y recargan las anotaciones sin cambiar de página.
+
 Si PDFium devuelve un glifo desconocido U+FFFE, un segundo decodificador PDF
 puede recuperarlo solo si toda la página normalizada tiene la misma longitud y
 todos los demás caracteres coinciden. El valor no se deduce de la cita solicitada;
