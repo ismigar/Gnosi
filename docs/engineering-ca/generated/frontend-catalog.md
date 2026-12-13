@@ -52,7 +52,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | Grup | Fitxers | Línies | Referències literals a l’API |
 | --- | ---: | ---: | ---: |
 | `app` | 22 | 2463 | 0 |
-| `features` | 1364 | 143769 | 56 |
+| `features` | 1364 | 143808 | 56 |
 | `generated` | 3 | 60441 | 625 |
 | `shared` | 370 | 38946 | 534 |
 
@@ -931,7 +931,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/vault/editor/MermaidBlock.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/MermaidBlock.tsx) | 235 | `MermaidBlock`, `function` | — |
 | [`frontend/src/features/vault/editor/PageActionsBar.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/PageActionsBar.tsx) | 169 | `PageActionsBar` | — |
 | [`frontend/src/features/vault/editor/PageHistory.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/PageHistory.tsx) | 229 | `PageHistory` | — |
-| [`frontend/src/features/vault/editor/PageLinksGraph.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/PageLinksGraph.tsx) | 224 | `PageLinksGraph` | — |
+| [`frontend/src/features/vault/editor/PageLinksGraph.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/PageLinksGraph.tsx) | 263 | `PageLinksGraph` | — |
 | [`frontend/src/features/vault/editor/PresentationMode.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/PresentationMode.tsx) | 113 | `PresentationMode`, `function` | — |
 | [`frontend/src/features/vault/editor/RichLinkInsert.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/RichLinkInsert.tsx) | 172 | `RichLinkInsertModal` | — |
 | [`frontend/src/features/vault/editor/SpellCheckLayer.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/SpellCheckLayer.tsx) | 241 | `SpellCheckLayer`, `function` | — |
