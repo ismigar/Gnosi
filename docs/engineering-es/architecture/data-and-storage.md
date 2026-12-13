@@ -140,6 +140,12 @@ Las revisiones de literatura guardan copias de los estudios y celdas de evidenci
 
 La revisión profunda conserva las consultas y los informes como actividades de la revisión. Si OpenAlex o Semantic Scholar forma parte de las fuentes elegidas, sigue las citas en ambas direcciones desde un máximo de tres trabajos y registra las consultas al proveedor. Fusiona los resultados antes de filtrar y excluye las retractaciones conocidas antes de analizarlos. El mapa usa identificadores académicos públicos y distingue las citas directas de la similitud. La importación Zotero RDF guarda las rutas de colecciones y subcolecciones de cada referencia. Consensus y Connected Papers son proveedores opcionales con claves propias. Cada ampliación explícita del presupuesto de lectura registra un identificador de operación para que repetir la misma solicitud no vuelva a subir el límite. Con OpenAlex, Gnosi solicita los trabajos citantes en orden descendente de fecha de publicación. La respuesta del mapa conserva los avisos de posibles duplicados, con el otro registro y la similitud entre los títulos.
 
+## Presupuestos de lectura
+
+Al ampliar el presupuesto acumulativo de un libro se conserva el saldo sin utilizar. Del total autorizado se restan el gasto y las reservas pendientes de todas las tareas del libro. Las autorizaciones anteriores mantienen un límite independiente para el suplemento.
+
+Al reintentar, solo se acepta un importe superior al límite exacto si la diferencia es inferior a un centavo de dólar y ambos importes se redondean al mismo centavo (medio centavo se redondea hacia arriba). El registro limita el importe al máximo exacto. La tarea conserva el saldo del momento del rechazo y el diálogo muestra la estimación actual.
+
 ## Aislamiento de datos locales
 
 `GNOSI_DATA_DIR` apunta a la raíz de cada instancia. El resolutor de rutas crea

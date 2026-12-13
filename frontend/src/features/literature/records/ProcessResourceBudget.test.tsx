@@ -5,6 +5,7 @@ import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
     estimateResourceProcessing,
     extendResourceProcessingBudget,
+    findResumableResourceProcessing,
     fetchResourceProcessingStatus,
     publishSavedResourceProcessing,
     startResourceProcessing,
@@ -30,6 +31,7 @@ vi.mock('../../../shared/notifications/toast', () => ({
 vi.mock('../../../shared/api/resource-processing', () => ({
     estimateResourceProcessing: vi.fn(),
     extendResourceProcessingBudget: vi.fn(),
+    findResumableResourceProcessing: vi.fn(),
     fetchResourceProcessingStatus: vi.fn(),
     publishSavedResourceProcessing: vi.fn(),
     startResourceProcessing: vi.fn(),
@@ -144,7 +146,13 @@ describe('Book budget currency', () => {
         const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
         expect(dialog.querySelector<HTMLInputElement>('input[inputmode="decimal"]')?.value).toBe('0.75');
         expect(dialog.textContent).toContain('166/191');
-        expect(dialog.textContent).toContain('Spent: $0.20');
+        const summary = dialog.querySelector('input[inputmode="decimal"]')?.closest('label')?.parentElement;
+        assert(summary);
+        expect([...summary.children].map(row => row.firstElementChild?.textContent)).toEqual([
+            'Estimate', 'Spent', 'Reserved', 'Available balance', 'Spending limit ($)',
+        ]);
+        expect(summary.children[1]?.lastElementChild?.textContent).toBe('$0.20');
+        expect(summary.children[2]?.lastElementChild?.textContent).toBe('$0.10');
         act(() => { buttonWithText(dialog, 'Process').click(); });
         await flushProcessing();
         expect(startResourceProcessing).toHaveBeenCalledWith(expect.objectContaining({ max_cost_usd: 0.75, batch_size: 4, estimate_id: 'estimate-1' }));
@@ -381,6 +389,10 @@ it('does not expose warning publication without server eligibility or for incomp
 
 it('allows authorizing an additional budget extension when the estimate exceeds available budget', async () => {
     const defaults = await vi.mocked(estimateResourceProcessing)({});
+    vi.mocked(findResumableResourceProcessing).mockResolvedValue({
+        ...runningJob, running: false, phase: 'partial', error: 'reading_budget_exhausted',
+        budget: { id: 'book-1', limit_usd: 60, spent_usd: 34, reserved_usd: 25.9, remaining_usd: 0.1 },
+    });
     vi.mocked(estimateResourceProcessing)
         .mockResolvedValueOnce({
             ...defaults,
@@ -403,6 +415,7 @@ it('allows authorizing an additional budget extension when the estimate exceeds 
     });
     const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="table-1" title="Book" onClose={vi.fn()} />);
     await flushProcessing();
+    expect(dialog.textContent).toContain('reading_budget_exhausted');
     const extendButton = buttonWithText(dialog, 'Authorize extension');
     expect(extendButton).toBeTruthy();
     act(() => { extendButton.click(); });
@@ -417,4 +430,31 @@ it('allows authorizing an additional budget extension when the estimate exceeds 
         additional_usd: 9,
     });
     expect(dialog.querySelector<HTMLInputElement>('input[inputmode="decimal"]')?.value).toBe('70.00');
+    expect(dialog.textContent).not.toContain('reading_budget_exhausted');
+    expect(buttonWithText(dialog, 'Retry').disabled).toBe(false);
+    expect(startResourceProcessing).not.toHaveBeenCalled();
+});
+
+
+it('waits for the refreshed balance before showing a saved budget refusal and retries the unchanged limit', async () => {
+    const defaults = await vi.mocked(estimateResourceProcessing)({});
+    const budget = { id: 'existing', limit_usd: 19.476093095725, spent_usd: 6.03, reserved_usd: 0, remaining_usd: 13.446 };
+    vi.mocked(findResumableResourceProcessing).mockResolvedValue({
+        ...runningJob, running: false, phase: 'partial', error: 'reading_budget_exhausted',
+        budget: { ...budget, limit_usd: 10.82, remaining_usd: 0.18 },
+    });
+    let finish!: () => void;
+    const wait = new Promise<void>(resolve => { finish = resolve; });
+    vi.mocked(estimateResourceProcessing).mockImplementation(async () => {
+        await wait;
+        return { ...defaults, budget, cost_usd: 8.65 };
+    });
+    const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
+    expect(dialog.textContent).not.toContain('reading_budget_exhausted');
+    expect(buttonWithText(dialog, 'Retry').disabled).toBe(true);
+    await act(async () => { finish(); await wait; });
+    expect(dialog.textContent).not.toContain('reading_budget_exhausted');
+    act(() => { buttonWithText(dialog, 'Retry').click(); });
+    await flushProcessing();
+    expect(startResourceProcessing).toHaveBeenCalledWith(expect.objectContaining({ max_cost_usd: budget.limit_usd }));
 });
