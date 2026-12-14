@@ -143,7 +143,7 @@ function loadMainRuntime({
         statSync: file => file.startsWith('/fixture/resources/python/')
           ? { isFile: () => bundleExists } : fs.statSync(file),
       };
-      if (['./agent-workspace', './application-menu', './backend-launch', './vault-startup', './vault-folders', './update-policy', './sparkle-updater', './ipc-security', './ipc-handlers', './startup-errors', './renderer-recovery', './backend-proxy', './google-sign-in', './microsoft-sign-in'].includes(name)) {
+      if (['./usage', './agent-workspace', './application-menu', './backend-launch', './vault-startup', './vault-folders', './update-policy', './sparkle-updater', './ipc-security', './ipc-handlers', './startup-errors', './renderer-recovery', './backend-proxy', './google-sign-in', './microsoft-sign-in'].includes(name)) {
         return require(path.join(desktopRoot, name));
       }
       throw new Error(`Unexpected main-process dependency: ${name}`);
@@ -161,7 +161,7 @@ function loadMainRuntime({
     api.setupIPC();
     api.registerAppProtocol();
   }
-  return { ...api, calls, handlers, protocols, windows, BrowserWindow, readyCallbacks, exits, lifecycle, updater, intervals,
+  return { get menu() { return menu; }, ...api, calls, handlers, protocols, windows, BrowserWindow, readyCallbacks, exits, lifecycle, updater, intervals,
     clickMenu(label, browserWindow) {
       const item = menu.flatMap(group => group.submenu || []).find(item => item.label === label);
       assert.equal(typeof item?.click, 'function', `Missing menu action: ${label}`);

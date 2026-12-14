@@ -33,6 +33,7 @@ const REQUIRED_RUNTIME_FILES = Object.freeze([
   'profile-preservation.js',
   'exclusive-rename.js',
   'application-menu.js',
+  'usage.js',
   'help-links.json',
   'backend-launch.js',
   'release-version.js',
