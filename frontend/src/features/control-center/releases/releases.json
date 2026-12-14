@@ -1,5 +1,17 @@
 [
   {
+    "version": "4.0.1",
+    "date": "2026-12-14",
+    "channel": "prerelease",
+    "sections": {
+      "highlights": [
+        "release_notes.entries.v4_0_1.highlights.usage"
+      ],
+      "improvements": [],
+      "fixes": []
+    }
+  },
+  {
     "version": "4.0.0",
     "date": "2026-12-08",
     "channel": "prerelease",

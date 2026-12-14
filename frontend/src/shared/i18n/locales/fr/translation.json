@@ -7902,6 +7902,11 @@
           "desktop_stream": "Annulez correctement les réponses progressives des assistants dans l’application de bureau."
         }
       },
+      "v4_0_1": {
+        "highlights": {
+          "usage": "Le menu Aide permet d’activer ou de désactiver les statistiques pseudonymes sur l’activité quotidienne, les changements de version et le système d’exploitation. Le contenu des documents reste privé."
+        }
+      },
       "v4_0_0": {
         "highlights": {
           "websites": "Publiez et gérez plusieurs sites web directement depuis Gnosi avec des instantanés validés en préproduction, la parité des thèmes, des aperçus incrémentiels, l’importation générique, des infolettres et la conservation automatique pour restauration.",
