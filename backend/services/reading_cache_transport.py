@@ -61,6 +61,13 @@ def format_after_prefix(parameters: dict[str, Any]) -> dict[str, Any]:
         boundary += 1
     if not boundary:
         return parameters
+    # In a single-turn review the varying strict schema can be applied just
+    # before generation, after the stable book context and user evidence.
+    if standard_pair and len(items) == boundary + 1 and (review := _review_context(items[-1], output)):
+        user, key = review
+        return {**parameters, "prompt_cache_key": parameters.get("prompt_cache_key", key),
+                "text": {**text, "format": {"type": "text"}},
+                "input": [*items[:boundary], user, {"type": "configuration_update", "text": {"format": output}}]}
     return {**parameters, "text": {**text, "format": {"type": "text"}},
             "input": [*items[:boundary], {"type": "configuration_update", "text": {"format": output}},
                       *[_without_repeated_contract(item, output, explicit_cache=flex_sol) for item in items[boundary:]]]}
@@ -103,3 +110,40 @@ def preserve_format_prefix(model: Any) -> Any:
         return model
     copied = base.model_copy(update=updates)
     return copied if model is base else model.model_copy(update={"bound": copied})
+
+
+def _review_context(item: Any, output: dict[str, Any]) -> tuple[dict[str, Any], str] | None:
+    """Keep the original user role, images, operation and all source evidence."""
+    import hashlib
+
+    if not isinstance(item, dict) or item.get("role") != "user":
+        return None
+    content = item.get("content")
+    raw = content
+    if isinstance(content, list) and content and isinstance(content[0], dict) and content[0].get("type") == "input_text":
+        raw = content[0].get("text")
+    if not isinstance(raw, str):
+        return None
+    try:
+        envelope = json.loads(raw)
+        if not isinstance(envelope, dict) or envelope.get("operation") != "knowledge.process-source.phase":
+            return None
+        payload = json.loads(envelope["input"])
+    except (ValueError, KeyError, TypeError):
+        return None
+    if not isinstance(payload, dict) or payload.get("phase") != "verify" or not payload.get("global_map"):
+        return None
+    keys = ("reading_engine", "phase", "resource", "language", "global_map", "all_notes_map", "properties", "instruction")
+    shared = {key: payload[key] for key in keys if key in payload}
+    if envelope.get("output_schema") == output.get("schema"):
+        envelope.pop("output_schema", None)
+    inner = json.dumps({**shared, **payload}, ensure_ascii=False, separators=(",", ":"))
+    envelope["input"] = inner
+    wire = json.dumps({"operation": envelope["operation"], "input": inner, **envelope},
+                      ensure_ascii=False, separators=(",", ":"))
+    if isinstance(content, list):
+        wire_content: Any = [{**content[0], "text": wire}, *content[1:]]
+    else:
+        wire_content = wire
+    key = hashlib.sha256(json.dumps([shared.get(k) for k in keys[:6]], ensure_ascii=False).encode()).hexdigest()
+    return {**item, "content": wire_content}, key

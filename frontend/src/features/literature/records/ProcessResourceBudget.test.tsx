@@ -462,3 +462,23 @@ it('waits for the refreshed balance before showing a saved budget refusal and re
     await flushProcessing();
     expect(startResourceProcessing).toHaveBeenCalledWith(expect.objectContaining({ max_cost_usd: budget.limit_usd }));
 });
+
+it('separates saved fragments, reviewer progress, settled model costs and projections after a stop', async () => {
+    vi.mocked(findResumableResourceProcessing).mockResolvedValue({
+        ...runningJob, running: false, phase: 'partial', error: 'reading_batch_response_incomplete',
+        reading_stop_reason: 'review_output_limit', chunks_done: 124, chunks_total: 124,
+        review_done: 411, review_total: 529,
+        reading_cost: {
+            currency: { code: 'EUR', symbol: '€', usd_rate: 0.9, source: 'test', fetched_at: 'today' },
+            models: [{ model: 'reviewer', calls: 277, cost_usd: 10 }],
+            forecast_total_usd: 15, forecast_remaining_usd: 5, forecast_warning: true,
+        },
+    });
+    const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="table-1" onClose={vi.fn()} />);
+    await flushProcessing();
+    for (const phrase of ['124 of 124', '411 of 529', 'reviewer · 277', '€9.00', '€4.50', '€13.50',
+        'forecast exceeds', 'reviewer reached its response limit']) {
+        expect(dialog.textContent).toContain(phrase);
+    }
+    expect(startResourceProcessing).not.toHaveBeenCalled();
+});

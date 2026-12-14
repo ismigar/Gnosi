@@ -85,6 +85,29 @@ def _source_page_path(vr: VaultActionsPort, item_id: str) -> Path | None:
     return vr.find_page_path(item_id)
 
 
+def _source_language(language: str, source_config: dict[str, object], source_table: dict[str, object],
+                     metadata: dict[str, object]) -> str:
+    resolved_language = str(language or "").strip()
+    if not resolved_language:
+        language_property_id = str(source_config.get("language_property_id") or "")
+        language_property = next(
+            (
+                prop
+                for prop in iterable_values(source_table.get("properties") or [])
+                if is_record(prop) and str(prop.get("id") or "") == language_property_id
+            ),
+            None,
+        )
+        if language_property:
+            resolved_language = str(
+                metadata.get(str(language_property.get("name") or ""))
+                or metadata.get(language_property_id)
+                or ""
+            ).strip()
+    resolved_language = resolved_language or "the main language detected in the source"
+    return resolved_language
+
+
 def start_source_process(
     resource_id: str,
     *,
@@ -138,24 +161,7 @@ def start_source_process(
             "source_table_id does not match the resource row",
         )
 
-    resolved_language = str(language or "").strip()
-    if not resolved_language:
-        language_property_id = str(source_config.get("language_property_id") or "")
-        language_property = next(
-            (
-                prop
-                for prop in iterable_values(source_table.get("properties") or [])
-                if is_record(prop) and str(prop.get("id") or "") == language_property_id
-            ),
-            None,
-        )
-        if language_property:
-            resolved_language = str(
-                metadata.get(str(language_property.get("name") or ""))
-                or metadata.get(language_property_id)
-                or ""
-            ).strip()
-    resolved_language = resolved_language or "the main language detected in the source"
+    resolved_language = _source_language(language, source_config, source_table, metadata)
 
     if llm_wiki.is_running(item_id, resolved_source_table_id):
         raise LlmWikiActionError(
@@ -204,7 +210,7 @@ def start_source_process(
                 batch_size=batch_size,
                 granularity=granularity,
                 expected_reading_identity=expected_reading_identity,
-                queue_token=token,
+                queue_token=token, reading_plan=cast(dict[str, object], preflight.get("_plan", {})),
             )
         except ReadingBudgetError as error:
             raise LlmWikiActionError(409, str(error)) from error
@@ -234,7 +240,7 @@ def process_status(item_id: str, *, source_table_id: str = "") -> Dict[str, obje
     normalized = str(item_id or "").strip()
     if not normalized:
         raise LlmWikiActionError(400, "item_id is required")
-    from backend.services import reading_queue
+    from backend.services import reading_queue, reading_progress
     if reading_queue.scoped():
         queued = reading_queue.pending(normalized, source_table_id.strip())
         if queued:
@@ -244,13 +250,13 @@ def process_status(item_id: str, *, source_table_id: str = "") -> Dict[str, obje
     # separately from the estimate, including after closing and reopening.
     if (job.get("error") in ("reading_budget_exhausted", "reading_budget_pending_cost")
             and job.get("budget") and not job.get("running")):
-        return job
+        return reading_progress.enrich(job)
     if job.get("budget_id") or job.get("job_id"):
         from backend.services import reading_budget
         from backend.domains.llm_wiki import legacy_ports
         job["budget"] = reading_budget.book_status(str(job.get("budget_id") or ""), legacy_ports.path_for("VAULT"),
             str(job.get("source_table_id") or source_table_id), str(job.get("resource_id") or item_id))
-    return job
+    return reading_progress.enrich(job)
 
 
 def run_maintenance(*, semantic: bool = False) -> Dict[str, object]:
@@ -317,6 +323,8 @@ def _source_preflight(item_id: str, metadata: dict[str, object], body: str, vr: 
         expected_reading_identity = str(preflight["_reading_identity"])
         if not preflight["priced"]:
             raise LlmWikiActionError(409, "reading_budget_unknown_price_or_output_limit")
+        from backend.services.reading_progress import baseline
+        return {"_reading_identity": expected_reading_identity, "_plan": baseline(preflight)}
     return {"_reading_identity": expected_reading_identity}
 
 

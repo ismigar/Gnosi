@@ -21862,6 +21862,27 @@
             ],
             "title": "Published With Warnings"
           },
+          "reading_cost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingCostProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reading_stop_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading Stop Reason"
+          },
           "resource_id": {
             "anyOf": [
               {
@@ -21872,6 +21893,28 @@
               }
             ],
             "title": "Resource Id"
+          },
+          "review_done": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Done"
+          },
+          "review_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Total"
           },
           "running": {
             "anyOf": [
@@ -33907,6 +33950,82 @@
           }
         },
         "title": "ReaderScopeResponse",
+        "type": "object"
+      },
+      "ReadingCostProgress": {
+        "properties": {
+          "currency": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyInfoResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "forecast_remaining_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forecast Remaining Usd"
+          },
+          "forecast_total_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forecast Total Usd"
+          },
+          "forecast_warning": {
+            "default": false,
+            "title": "Forecast Warning",
+            "type": "boolean"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ReadingModelSpend"
+            },
+            "title": "Models",
+            "type": "array"
+          }
+        },
+        "required": [
+          "models"
+        ],
+        "title": "ReadingCostProgress",
+        "type": "object"
+      },
+      "ReadingModelSpend": {
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "calls",
+          "cost_usd"
+        ],
+        "title": "ReadingModelSpend",
         "type": "object"
       },
       "ReadingQueueCommand": {

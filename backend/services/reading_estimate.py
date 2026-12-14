@@ -122,7 +122,9 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
         output_bound += review_bound
         semantic_cost["phase_calls"]["independent_review"] = review_calls
         review_agent_id, review_agent_name, review_agent_managed_by = _agent_identity(reviewer)
-        review_fields = {"review_provider": reviewer.provider, "review_model": reviewer.model,
+        review_fields = {"_audits": len(saved.get("independent_reviews", {})) if saved.get("independent_revision") == reviewer.identity else 0,
+            "_audit_passages": expected_passages, "_synthesis": int(not completed),
+            "review_provider": reviewer.provider, "review_model": reviewer.model,
             "review_agent_id": review_agent_id, "review_agent_name": review_agent_name,
             "review_agent_managed_by": review_agent_managed_by,
             "review_cost_in_per_million_usd": review_rates["cost_in"] if review_rates else None,
@@ -136,7 +138,8 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
     can_publish_with_warnings = bool(review_checkpoint_job_id and previous.get("published_with_warnings") is not True
                                      and not any(origin.get("kind") in {"audio", "video"} for origin in origins)
                                      and _can_publish_with_warnings(semantic, remaining, saved))
-    return {**semantic_cost, **review_fields, "_reading_identity": identity, "estimate_id": fingerprint([identity, source_title, language, rates, batch_size, len(saved.get("plans", {})), previous_plans, token_method, input_bound, output_assumed, high, flex, *([granularity] if granularity != "balanced" else [])]),
+    from backend.services.reading_progress import coverage
+    return {"_reviewed": coverage(saved)["review_done"] if semantic else 0, **semantic_cost, **review_fields, "_reading_identity": identity, "estimate_id": fingerprint([identity, source_title, language, rates, batch_size, len(saved.get("plans", {})), previous_plans, token_method, input_bound, output_assumed, high, flex, *([granularity] if granularity != "balanced" else [])]),
             "granularity": granularity,
             "agent_id": agent_id, "agent_name": agent_name, "agent_managed_by": agent_managed_by,
             "provider": runtime.provider, "model": runtime.model, "currency": "USD", "priced": priced,

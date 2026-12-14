@@ -7,6 +7,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 from backend.domains.configuration.ai.contracts import CurrencyInfoResponse
+from backend.domains.vault.knowledge.reading_cost_contracts import LlmWikiBudgetResponse, ReadingCostProgress
 from backend.domains.llm_wiki.lint_contracts import LintReport
 from backend.domains.llm_wiki.reading_granularity import ReadingGranularity
 from backend.domains.vault.knowledge.queue_routes import register_queue_routes
@@ -80,16 +81,6 @@ class LlmWikiPublishSavedRequest(BaseModel):
     review_checkpoint_job_id: str | None = None
 
 
-class LlmWikiBudgetResponse(BaseModel):
-    id: str
-    limit_usd: float
-    spent_usd: float
-    reserved_usd: float
-    remaining_usd: float
-    authorized_limit_usd: float | None = None
-    additional_remaining_usd: float | None = None
-
-
 class LlmWikiEstimateResponse(BaseModel):
     agent_id: str | None = None
     agent_name: str | None = None
@@ -148,6 +139,10 @@ class LlmWikiJobResponse(BaseModel):
     chunks_total: int | None = None
     chunks_done: int | None = None
     pending_passages: int | None = None
+    reading_stop_reason: str | None = None
+    review_total: int | None = None
+    review_done: int | None = None
+    reading_cost: ReadingCostProgress | None = None
     published_with_warnings: bool | None = None
     pending_notes: int | None = None
     omitted_notes: int | None = None

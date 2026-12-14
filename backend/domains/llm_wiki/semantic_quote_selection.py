@@ -222,6 +222,8 @@ def selection_contract(schema: dict[str, Any], phase: str, primary_ids: list[lis
             if identifiers:
                 options.append({"$ref": f"#/$defs/{contracts[key]}"})
             changes[f"note_{i + 1}"] = {"anyOf": options}
+        # Put group-wide findings before independently recoverable slots.
+        result["properties"].pop("changes")
         result["properties"]["changes"] = obj(changes)
     result["$defs"] = definitions
     return result

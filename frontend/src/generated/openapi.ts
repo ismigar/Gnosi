@@ -20777,8 +20777,15 @@ export interface components {
             progress?: number | null;
             /** Published With Warnings */
             published_with_warnings?: boolean | null;
+            reading_cost?: components["schemas"]["ReadingCostProgress"] | null;
+            /** Reading Stop Reason */
+            reading_stop_reason?: string | null;
             /** Resource Id */
             resource_id?: string | null;
+            /** Review Done */
+            review_done?: number | null;
+            /** Review Total */
+            review_total?: number | null;
             /** Running */
             running?: boolean | null;
             /** Source Table Id */
@@ -25508,6 +25515,30 @@ export interface components {
              * @default true
              */
             unread_only: boolean;
+        };
+        /** ReadingCostProgress */
+        ReadingCostProgress: {
+            currency?: components["schemas"]["CurrencyInfoResponse"] | null;
+            /** Forecast Remaining Usd */
+            forecast_remaining_usd?: number | null;
+            /** Forecast Total Usd */
+            forecast_total_usd?: number | null;
+            /**
+             * Forecast Warning
+             * @default false
+             */
+            forecast_warning: boolean;
+            /** Models */
+            models: components["schemas"]["ReadingModelSpend"][];
+        };
+        /** ReadingModelSpend */
+        ReadingModelSpend: {
+            /** Calls */
+            calls: number;
+            /** Cost Usd */
+            cost_usd: number;
+            /** Model */
+            model: string;
         };
         /** ReadingQueueCommand */
         ReadingQueueCommand: {

@@ -95,7 +95,9 @@ class SemanticReader:
         self.state["models"] = list(dict.fromkeys(self.reader.models))
         if self.reader.job_id:
             self.deps.save_checkpoint(self.reader.job_id, "semantic-state", self.state)
-            self.deps.update_job(self.reader.job_id, chunks_done=len(self.state["plans"]),
+            from backend.services.reading_progress import coverage
+            self.deps.update_job(self.reader.job_id, chunks_done=len(self.state["plans"]), **coverage(self.state),
+                                 reading_audits=len(self.state.get("independent_reviews", {})),
                                  pending_passages=self.pending_count(),
                                  effective_batch_size=batch_limit(self.deps.batch_size, self.state),
                                  reading_engine="semantic", reading_step=self.state["step"])

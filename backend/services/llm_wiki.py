@@ -554,7 +554,7 @@ def start_ingest(
     batch_size: int = 4,
     granularity: str = "balanced",
     expected_reading_identity: str = "",
-    queue_token: str = "",
+    queue_token: str = "", reading_plan: dict[str, object] | None = None,
 ) -> dict[str, object]:
     """Start a durable background job and return its initial state."""
     from backend.services import context_vars as cv
@@ -600,7 +600,7 @@ def start_ingest(
     job_id = str(job["job_id"])
     # Preserve legacy lineage on a resume; a fresh run creates its own boundary.
     llm_wiki_storage.update_job(
-        job_id, budget_id=budget_id, batch_size=batch_size, granularity=granularity, resume_lineage=previous.get("resume_lineage") if resume_job_id else job_id,
+        job_id, budget_id=budget_id, reading_plan=reading_plan or {}, batch_size=batch_size, granularity=granularity, resume_lineage=previous.get("resume_lineage") if resume_job_id else job_id,
     )
     snapshot = create_job_run(snapshot, job_id, "knowledge.process-source")
     if review_runtime:
@@ -671,15 +671,15 @@ def start_ingest(
         except Exception as exc:  # noqa: BLE001
             from backend.domains.llm_wiki.recovery import processing_error_message
 
+            from backend.domains.llm_wiki.review_prefix import InterruptedReview
             error_message = processing_error_message(exc)
             logger.exception("llm_wiki ingest failed for %s: %s", source_page_id, error_message)
             checkpoint = llm_wiki_storage.load_checkpoint(job_id, "reduced-plan")
             status = llm_wiki_storage.get_job_status(job_id)
             phase = PHASE_PARTIAL if isinstance(exc, reading_budget.ReadingBudgetError) or checkpoint or status.get("chunks_done") or status.get("pending_passages") else PHASE_ERROR
             llm_wiki_storage.finish_job(
-                job_id,
-                phase=phase,
-                error=error_message,
+                job_id, phase=phase, error=error_message,
+                reading_stop_reason="review_output_limit" if isinstance(exc, InterruptedReview) and exc.confirmed_limit else None,
                 progress=status.get("progress", 0),
             )
         finally:

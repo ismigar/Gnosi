@@ -5,6 +5,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from typing import Any, TYPE_CHECKING, cast
 
+from backend.domains.llm_wiki.review_prefix import InterruptedReview, recover_review
 from backend.domains.llm_wiki.audit_findings import validate_resolution_proofs
 from backend.domains.llm_wiki.chunking import encoded, record, records
 from backend.domains.llm_wiki.contextual_reading import ContextualReader, ReadingCheckpointUnavailable, fingerprint
@@ -132,6 +133,9 @@ def prepare_batch(engine: SemanticReader, entries: list[dict[str, object]], dest
     if not existing:
         limit = layout_range_end(offset, offset + len(batch), layout_pages)
         batch = batch[:limit - offset]
+        if offset not in ranges:
+            from backend.domains.llm_wiki.review_sizing import response_group_size
+            batch = batch[:response_group_size(batch)]
     targets = destinations[offset:offset + len(batch)]
     original = evidence_lookup.originals(reader.chunks)
     present = {s["id"] for _, _, _, _, sources in targets for s in sources}
@@ -282,6 +286,10 @@ def ask_batch(reader: ContextualReader, batch: ReviewBatch,
                                 executor=executor,
                                 quote_evidence=batch.evidence, offer_excerpts=batch.pdf_reviewer or bool(retained),
                                 pdf_citations=retained, page_context=context)
+        except InterruptedReview as error:
+            if round_number == 0:
+                recover_review(error, expanded, worker)
+            raise
         except PassageReviewIssue as error:
             if failed_answers and failed_answers[-1][1] is error:
                 partial = isolate_findings(failed_answers[-1][0], expanded, worker, validate_answer, error)
@@ -432,6 +440,9 @@ def run_review_queue(engine: SemanticReader, batches: Iterator[ReviewBatch], def
         if isinstance(error, PassageReviewIssue):
             defer_review(engine, batch, error, deferred, checkpoints)
         elif error is not None:
+            if isinstance(error, InterruptedReview) and error.recovered:
+                # The missing slots still follow the ordinary split/retry path.
+                defer_review(engine, batch, error.recovered, set(), checkpoints)
             if not is_sibling_stop(error):
                 failures.append((batch, error))
         else:

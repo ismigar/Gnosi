@@ -96,6 +96,9 @@ def _structured_error(error: Exception, issues: dict[str, None], source_review: 
     from backend.domains.llm_wiki.audit_findings import ReportedAuditIssues
     from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue
     from backend.services.structured_output_diagnostics import ModelOutputError, repair_diagnostic
+    from backend.domains.llm_wiki.review_prefix import InterruptedReview
+    if isinstance(error, InterruptedReview):
+        error.selection = selection
     if issues:
         raise ReportedAuditIssues(list(issues), repair_diagnostic(error)) from error
     if isinstance(error, (ModelOutputError, jsonschema.ValidationError)) and source_review:
@@ -475,6 +478,10 @@ class ReadingRuntime:
             # ends inside a value, including short review prefixes. Retrying
             # the complete batch repeats all
             # originals; let the reader split it inside the same book cap.
+            if selection and selection.phase == "verify" and text.lstrip().startswith("{"):
+                from backend.domains.llm_wiki.review_prefix import InterruptedReview, cut_json
+                if cut_json(error):
+                    raise InterruptedReview(text, confirmed_limit=False) from error
             incomplete = error.msg.startswith("Unterminated string") or error.pos >= len(text.rstrip()) - 1
             review_started = (assessment or (selection and selection.phase == "verify")) and text.lstrip().startswith("{")
             if incomplete and (len(text.encode()) >= 4096 or review_started):

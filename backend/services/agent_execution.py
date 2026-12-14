@@ -424,7 +424,7 @@ async def _checked_checkpoint(schema: dict[str, Any] | None, snapshot: AgentExec
 
 
 async def _operation_response(application: Any, inputs: dict[str, Any], request: AgentOperation,
-                              previous_text: str, repair_error: str = "") -> str:
+                              previous_text: str, repair_error: str = "", initial: bool = True) -> str:
     from backend.services import agent_team_store as team_artifacts
     if repair_error and team_artifacts.list_artifacts(current_scope(), "plan", _run.get()):
         from backend.services.agent_team_runtime import repair_output
@@ -443,7 +443,7 @@ async def _operation_response(application: Any, inputs: dict[str, Any], request:
                     if request.operation == "knowledge.process-source.phase":
                         from backend.services.reading_truncated_cache import check_completion
                         await asyncio.to_thread(check_completion, request, text, getattr(message, "response_metadata", {}) or {},
-                                                _snapshot.get(), _run.get())
+                                                _snapshot.get(), _run.get(), initial=initial)
     # Keep source evidence for a format repair. Dropping these messages makes
     # the repair repeat the original read and spend its last call on a tool.
     inputs["messages"].extend(tool_history)
@@ -605,7 +605,7 @@ async def execute_operation(request: AgentOperation, *, snapshot: AgentExecution
             try:
                 async with asyncio.timeout(max(0.0, deadline - time.monotonic())):
                     text = await _operation_response(application, inputs, request, previous_text,
-                                                     str(messages[-1].content) if attempt and partial_repair is None else "")
+                                                     str(messages[-1].content) if attempt and partial_repair is None else "", attempt == 0)
             except (RateLimitError, InternalServerError, APIConnectionError) as error:
                 retried_reading_socket = await retry_provider_failure(
                     error, request, calls_left=attempt_limit - attempt - 1,
