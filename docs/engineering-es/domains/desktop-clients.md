@@ -38,6 +38,9 @@ source_paths:
   - frontend/src/app/navigation/sidebar/HelpMenu.tsx
   - desktop/backend-launch.js
   - desktop/main.js
+  - desktop/usage.js
+  - desktop/usage.test.js
+  - backend/app/factory.py
   - desktop/backend-proxy.js
   - desktop/preload.js
   - desktop/update-policy.js
@@ -101,6 +104,10 @@ tests:
 ---
 
 # Clientes de escritorio y complementarios
+
+## Estadísticas de uso opcionales
+
+En la aplicación de escritorio empaquetada, elige **Ayuda → Estadísticas de uso** para participar o dejar de hacerlo. La opción está desactivada por defecto. Con consentimiento, el proceso principal envía un identificador aleatorio de instalación, sistema operativo, versión y tipo de actividad al participar por primera vez, cambiar de versión o una vez por día activo en horario UTC. El servicio conserva los registros seudónimos 90 días. No incluyen documentos, nombres de bóvedas ni rutas. Desactivar la opción detiene los envíos y elimina el identificador local. Una nueva alta crea otro identificador.
 
 ## Responsabilidades y modos de desarrollo
 
