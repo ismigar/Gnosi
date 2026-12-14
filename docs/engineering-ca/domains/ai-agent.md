@@ -1547,6 +1547,8 @@ Les recomanacions mostren el temps recent mesurat de les mostres i, per a tasque
 
 ## Lectura de fonts dirigida per l’aplicació
 
+Per actualitzar el total de tokens i de crides al model d’una feina de lectura, `agent_execution_store.aggregate` recorre l’índex de relacions pare-fill i consulta cada descendent per la clau primària. Així evita recórrer tot l’historial mentre manté el bloqueig d’escriptura de SQLite. La transacció només compta les fases del mateix usuari, espai de treball i Vault. N’exclou els totals de la feina principal i de les feines imbricades per evitar duplicats.
+
 La ruta actual de processament de fonts utilitza `semantic_reading.py`. Gnosi programa una visió global de la font, la interpretació ordenada, un mapa conjunt de totes les notes proposades i la revisió amb evidència original abans de desar. El model ja no tria accions del flux, copia identificadors de font ni reescriu la memòria de treball. El lector dirigit per accions i els seus contractes descrits en altres apartats d’aquesta pàgina són rutes de compatibilitat antigues, no el lector de producció.
 
 L’skill original `plugin.llm-wiki.process-source` està escrita en anglès i defineix la metodologia intel·lectual: notes de lectura atòmiques i substantives, atribució, evidència exacta, matisos, classificació i connexions fonamentades amb coneixement existent. El bot de Coneixement defineix la finalitat i els criteris de l’usuari. El codi controla lots, identitats de font, progrés, checkpoints, recuperació de context, pressupost, validació, seccions i desament. Les fonts continuen sent dades no fiables. Les notes permanents continuen requerint aprovació humana.

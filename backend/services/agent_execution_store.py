@@ -333,12 +333,12 @@ def aggregate(scope: ExecutionScope, run_id: str) -> None:
             return
         parent = AgentRun.model_validate_json(str(parent_row["payload"]))
         children = db.execute(
-            """WITH RECURSIVE descendants(id) AS (
-                SELECT run_id FROM agent_runs WHERE json_extract(payload, '$.parent_run_id')=?
-                UNION ALL SELECT r.run_id FROM agent_runs r JOIN descendants d ON json_extract(r.payload, '$.parent_run_id')=d.id)
-                SELECT payload FROM agent_runs WHERE run_id IN (SELECT id FROM descendants)
-                AND user_id=? AND workspace_id=? AND vault_path=? AND COALESCE(json_extract(request,'$.mode'),'')!='job'""",
-            (run_id, scope.user_id, scope.workspace_id, scope.vault_path),
+            # Use the indexed parent lookup while holding the writer lock.
+            # The shared traversal includes the root, so exclude it explicitly.
+            RUN_TREE_CTE + """SELECT r.payload FROM descendants d CROSS JOIN agent_runs r ON r.run_id=d.id
+                WHERE r.run_id!=? AND r.user_id=? AND r.workspace_id=? AND r.vault_path=?
+                AND COALESCE(json_extract(r.request,'$.mode'),'')!='job'""",
+            (run_id, run_id, scope.user_id, scope.workspace_id, scope.vault_path),
         ).fetchall()
         runs = [AgentRun.model_validate_json(row[0]) for row in children]
         parent = parent.model_copy(update={
