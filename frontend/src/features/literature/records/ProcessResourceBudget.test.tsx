@@ -431,7 +431,7 @@ it('allows authorizing an additional budget extension when the estimate exceeds 
     expect(payload).toEqual({
         resource_id: 'note-1',
         source_table_id: 'table-1',
-        additional_usd: 9,
+        additional_usd: 8.9,
     });
     expect(dialog.querySelector<HTMLInputElement>('input[inputmode="decimal"]')?.value).toBe('70.00');
     expect(dialog.textContent).not.toContain('reading_budget_exhausted');
@@ -482,3 +482,41 @@ it('separates saved fragments, reviewer progress, settled model costs and projec
     }
     expect(startResourceProcessing).not.toHaveBeenCalled();
 });
+
+it.each([['gap', 1.91], ['prudent', 2.30], ['custom', 0.41]] as const)(
+    'authorizes only the selected %s amount in the displayed currency', async (choice, euros) => {
+        const defaults = await vi.mocked(estimateResourceProcessing)({});
+        const budget = { id: 'book', limit_usd: 17.984062, spent_usd: 17.303703, reserved_usd: 0, remaining_usd: 0.680359 };
+        const rate = 0.92421;
+        vi.mocked(estimateResourceProcessing).mockResolvedValue({
+            ...defaults, budget, cost_usd: 2.7458076,
+            display_currency: { code: 'EUR', symbol: '€', usd_rate: rate, source: 'test', fetched_at: 'today' },
+        });
+        vi.mocked(extendResourceProcessingBudget).mockResolvedValue(budget);
+        const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="table-1" onClose={vi.fn()} />);
+        await flushProcessing();
+        const button = buttonWithText(dialog, 'Authorize extension');
+        expect(button.textContent).toContain('€1.91');
+        const radio = dialog.querySelector<HTMLInputElement>(`input[value="${choice}"]`);
+        assert(radio);
+        act(() => { radio.click(); });
+        if (choice === 'custom') {
+            const field = dialog.querySelector<HTMLInputElement>('input[aria-label="Additional budget (€)"]');
+            assert(field);
+            for (const value of ['', '0', '-1', '1.234', '462.11', '0,41']) {
+                act(() => {
+                    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, value);
+                    field.dispatchEvent(new Event('input', { bubbles: true }));
+                });
+                expect(button.disabled).toBe(value !== '0,41');
+            }
+        }
+        expect(button.textContent).toContain('€' + euros.toFixed(2));
+        expect(extendResourceProcessingBudget).not.toHaveBeenCalled();
+        act(() => { button.click(); });
+        await flushProcessing();
+        expect(extendResourceProcessingBudget).toHaveBeenCalledTimes(1);
+        expect(vi.mocked(extendResourceProcessingBudget).mock.calls[0]?.[0].additional_usd).toBeCloseTo(euros / rate, 10);
+        expect(startResourceProcessing).not.toHaveBeenCalled();
+    },
+);
