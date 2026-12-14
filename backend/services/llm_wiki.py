@@ -554,6 +554,7 @@ def start_ingest(
     batch_size: int = 4,
     granularity: str = "balanced",
     expected_reading_identity: str = "",
+    queue_token: str = "",
 ) -> dict[str, object]:
     """Start a durable background job and return its initial state."""
     from backend.services import context_vars as cv
@@ -565,6 +566,8 @@ def start_ingest(
         else None
     )
     if existing:
+        if queue_token:
+            raise RuntimeError("Resource already running")
         return existing
     previous = llm_wiki_storage.get_job_status(source_page_id, source_table_id)
     resume_checkpoint: dict[str, object] | None = None
@@ -582,7 +585,7 @@ def start_ingest(
         if isinstance(loaded_checkpoint, dict):
             resume_checkpoint = {str(key): value for key, value in loaded_checkpoint.items()}
     from backend.domains.llm_wiki.reading_skill import SKILL_ID
-    from backend.services import agent_execution_store
+    from backend.services import agent_execution_store, reading_budget, reading_queue
     from backend.services.agent_cancellation import AgentTurnCancelled
     from backend.services.agent_execution import create_job_run, operation_session, prepare_snapshot
 
@@ -591,10 +594,9 @@ def start_ingest(
         raise PermissionError("agent_execution_vault_mismatch")
     from backend.services.llm_wiki_reading_runtime import prepare_review_runtime
     review_runtime = prepare_review_runtime(vault_root, snapshot) if snapshot.behavior_resources else None
-    from backend.services import reading_budget
     account = reading_budget.book_account(vault_root, source_table_id, source_page_id)
     budget_id = reading_budget.configure(max_cost_usd, str(previous.get("budget_id") or "") if resume_job_id else "", book=account)
-    job = llm_wiki_storage.create_job(source_table_id, source_page_id)
+    job = llm_wiki_storage.create_job(source_table_id, source_page_id, queue_token=queue_token)
     job_id = str(job["job_id"])
     # Preserve legacy lineage on a resume; a fresh run creates its own boundary.
     llm_wiki_storage.update_job(
@@ -685,8 +687,8 @@ def start_ingest(
             if token is not None:
                 cv.active_vault_path.reset(token)
 
-    def _governed_worker() -> None:
-        with operation_session(snapshot), reading_budget.session(budget_id):
+    def _run(owner: str) -> None:
+        with operation_session(snapshot), reading_budget.session(budget_id, queue_owner=owner):
             agent_execution_store.update(snapshot.scope, job_id, status="running")
             _worker()
             status = llm_wiki_storage.get_job_status(job_id)
@@ -704,7 +706,7 @@ def start_ingest(
 
     worker_context = copy_context()
     threading.Thread(
-        target=lambda: worker_context.run(_governed_worker),
+        target=lambda: worker_context.run(reading_queue.run_worker, queue_token, _run),
         name=f"llm-wiki-{source_page_id[:8]}",
         daemon=True,
     ).start()

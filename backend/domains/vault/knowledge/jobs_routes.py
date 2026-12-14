@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue
 from backend.domains.configuration.ai.contracts import CurrencyInfoResponse
 from backend.domains.llm_wiki.lint_contracts import LintReport
 from backend.domains.llm_wiki.reading_granularity import ReadingGranularity
+from backend.domains.vault.knowledge.queue_routes import register_queue_routes
 from backend.domains.vault.knowledge.native_calls import capture_append
 from backend.domains.vault.pages.foundation_values import PageMetadata
 from backend.domains.vault.registry.records import is_record
@@ -22,6 +23,7 @@ if TYPE_CHECKING:
 else:
     _legacy = _legacy_importlib.import_module("backend.api.vault_routes")
 router: APIRouter = _legacy.router
+register_queue_routes(router, _legacy.require_role("editor"))
 LLM_WIKI_PROCESSED_COL = "Processat pel Cervell"
 
 

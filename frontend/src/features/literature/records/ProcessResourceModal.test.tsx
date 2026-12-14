@@ -25,6 +25,10 @@ vi.mock('../../../shared/notifications/toast', () => ({
     toast: { error: vi.fn(), success: vi.fn() },
 }));
 
+vi.mock('../../../shared/api/reading-queue', () => ({
+    fetchReadingQueue: () => Promise.resolve({ concurrency: 1, limit_usd: null, spent_usd: 0, paused: false, items: [] }),
+}));
+
 vi.mock('../../../shared/api/resource-processing', () => ({
     estimateResourceProcessing: vi.fn(),
     findResumableResourceProcessing: vi.fn(),

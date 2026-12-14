@@ -14,6 +14,7 @@ from backend.services import ai_usage_ledger as ledger
 from backend.services import reading_budget_grant as grants
 
 DEFAULT_LIMIT_USD = 0.50  # Separate limit for note migration.
+_owner: ContextVar[str] = ContextVar("reading_queue_owner", default="")
 _current: ContextVar[str] = ContextVar("reading_budget", default="")
 _attempts: ContextVar[tuple[list[str], ...]] = ContextVar("reading_request_attempts", default=())
 
@@ -196,12 +197,14 @@ def configure(limit: float, identifier: str = "", *, book: BookAccount | None = 
 
 
 @contextmanager
-def session(identifier: str) -> Iterator[None]:
+def session(identifier: str, *, queue_owner: str = "") -> Iterator[None]:
+    owner_token = _owner.set(queue_owner)
     token = _current.set(identifier)
     try:
         yield
     finally:
         _current.reset(token)
+        _owner.reset(owner_token)
 
 
 def active() -> bool:
@@ -284,6 +287,12 @@ def reserve(call_id: str, messages: Any, parameters: dict[str, Any], rates: dict
         if amount > balance.remaining:
             reason = "reading_budget_pending_cost" if balance.held else "reading_budget_exhausted"
             raise ReadingReservationDeclined(reason, identifier, amount)
+        if owner := _owner.get():
+            from backend.services import reading_queue
+            if not reading_queue.try_reserve(db, owner, call_id, amount):
+                # Commit only the queue pause before refusing the unreserved call.
+                db.commit()
+                raise ReadingBudgetError("reading_queue_budget_exhausted")
         db.execute("INSERT INTO reading_reservations VALUES (?,?,?,NULL)", (call_id, identifier, str(amount)))
         _record_attempt(call_id, amount)
 

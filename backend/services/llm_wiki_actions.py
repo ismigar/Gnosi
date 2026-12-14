@@ -96,6 +96,7 @@ def start_source_process(
     granularity: str = "balanced",
     estimate_id: str = "",
     estimate_only: bool = False,
+    _queue_token: str = "",
 ) -> Dict[str, object]:
     """Start one validated durable Brain ingest or reprocess job."""
 
@@ -181,36 +182,48 @@ def start_source_process(
                                  estimate_id=estimate_id, estimate_only=estimate_only, source_title=title, language=resolved_language)
     if estimate_only:
         return preflight
-    expected_reading_identity = str(preflight["_reading_identity"])
-    from backend.services.reading_budget import ReadingBudgetError
-    try:
-        job = llm_wiki.start_ingest(
-            item_id,
-            title,
-            metadata,
-            body,
-            brain_table_id,
-            vr.get_p("VAULT"),
-            resolved_language,
-            source_table_id=resolved_source_table_id,
-            source_table=source_table,
-            source_config=source_config,
-            force=force,
-            max_cost_usd=max_cost_usd,
-            batch_size=batch_size,
-            granularity=granularity,
-            expected_reading_identity=expected_reading_identity,
-        )
-    except ReadingBudgetError as error:
-        raise LlmWikiActionError(409, str(error)) from error
-    return {
-        "status": "started",
-        "item_id": item_id,
-        "resource_id": item_id,
-        "source_table_id": resolved_source_table_id,
-        "job_id": job.get("job_id"),
-        "job": job,
-    }
+    from backend.services import reading_queue
+
+    def launch(token: str) -> dict[str, object]:
+        expected_reading_identity = str(preflight["_reading_identity"])
+        from backend.services.reading_budget import ReadingBudgetError
+        try:
+            job = llm_wiki.start_ingest(
+                item_id,
+                title,
+                metadata,
+                body,
+                brain_table_id,
+                vr.get_p("VAULT"),
+                resolved_language,
+                source_table_id=resolved_source_table_id,
+                source_table=source_table,
+                source_config=source_config,
+                force=force,
+                max_cost_usd=max_cost_usd,
+                batch_size=batch_size,
+                granularity=granularity,
+                expected_reading_identity=expected_reading_identity,
+                queue_token=token,
+            )
+        except ReadingBudgetError as error:
+            raise LlmWikiActionError(409, str(error)) from error
+        return {
+            "status": "started",
+            "item_id": item_id,
+            "resource_id": item_id,
+            "source_table_id": resolved_source_table_id,
+            "job_id": job.get("job_id"),
+            "job": job,
+        }
+
+    if _queue_token or not reading_queue.scoped():
+        return launch(_queue_token)
+    return reading_queue.submit(title, dict(
+        resource_id=item_id, source_table_id=resolved_source_table_id, language=resolved_language,
+        force=force, max_cost_usd=max_cost_usd, batch_size=batch_size, granularity=granularity,
+        estimate_id=estimate_id,
+    ), launch)
 
 
 def process_status(item_id: str, *, source_table_id: str = "") -> Dict[str, object]:
@@ -221,6 +234,11 @@ def process_status(item_id: str, *, source_table_id: str = "") -> Dict[str, obje
     normalized = str(item_id or "").strip()
     if not normalized:
         raise LlmWikiActionError(400, "item_id is required")
+    from backend.services import reading_queue
+    if reading_queue.scoped():
+        queued = reading_queue.pending(normalized, source_table_id.strip())
+        if queued:
+            return queued
     job = llm_wiki.get_job_status(normalized, str(source_table_id or "").strip())
     # Preserve the balance at refusal. The dialog obtains today's balance
     # separately from the estimate, including after closing and reopening.

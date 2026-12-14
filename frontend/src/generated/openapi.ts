@@ -7621,6 +7621,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vault/knowledge/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Knowledge Reading Queue Status */
+        get: operations["knowledge_reading_queue_status_llm_wiki_queue_get"];
+        put?: never;
+        /** Knowledge Reading Queue Change */
+        post: operations["knowledge_reading_queue_change_llm_wiki_queue_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vault/knowledge/status/{item_id}": {
         parameters: {
             query?: never;
@@ -8715,6 +8733,24 @@ export interface paths {
          * @description Publish validated saved reading notes directly to the Brain without AI calls.
          */
         post: operations["llm_wiki_publish_saved_api_vault_llm_wiki_publish_saved_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/llm-wiki/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reading Queue Status */
+        get: operations["reading_queue_status_api_vault_llm_wiki_queue_get"];
+        put?: never;
+        /** Reading Queue Change */
+        post: operations["reading_queue_change_api_vault_llm_wiki_queue_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -25472,6 +25508,52 @@ export interface components {
              * @default true
              */
             unread_only: boolean;
+        };
+        /** ReadingQueueCommand */
+        ReadingQueueCommand: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "pause" | "resume" | "remove" | "up" | "down" | "configure";
+            /** Concurrency */
+            concurrency?: number | null;
+            /**
+             * Item Id
+             * @default
+             */
+            item_id: string;
+            /** Limit Usd */
+            limit_usd?: number | null;
+            /**
+             * Source Table Id
+             * @default
+             */
+            source_table_id: string;
+        };
+        /** ReadingQueueItem */
+        ReadingQueueItem: {
+            /** Item Id */
+            item_id: string;
+            /** Source Table Id */
+            source_table_id: string;
+            /** State */
+            state: string;
+            /** Title */
+            title: string;
+        };
+        /** ReadingQueueResponse */
+        ReadingQueueResponse: {
+            /** Concurrency */
+            concurrency: number;
+            /** Items */
+            items: components["schemas"]["ReadingQueueItem"][];
+            /** Limit Usd */
+            limit_usd: number | null;
+            /** Paused */
+            paused: boolean;
+            /** Spent Usd */
+            spent_usd: number;
         };
         /**
          * RecalculatePayload
@@ -47339,6 +47421,82 @@ export interface operations {
             };
         };
     };
+    knowledge_reading_queue_status_llm_wiki_queue_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadingQueueResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    knowledge_reading_queue_change_llm_wiki_queue_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadingQueueCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadingQueueResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     knowledge_llm_wiki_status_llm_wiki_status__item_id__get: {
         parameters: {
             query?: {
@@ -50015,6 +50173,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LlmWikiProcessStartResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reading_queue_status_api_vault_llm_wiki_queue_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadingQueueResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reading_queue_change_api_vault_llm_wiki_queue_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadingQueueCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadingQueueResponse"];
                 };
             };
             /** @description Validation Error */

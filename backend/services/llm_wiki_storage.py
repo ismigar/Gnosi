@@ -360,7 +360,7 @@ def _latest_path(source_table_id: str, resource_id: str) -> Path:
     )
 
 
-def create_job(source_table_id: str, resource_id: str) -> dict[str, object]:
+def create_job(source_table_id: str, resource_id: str, *, queue_token: str = "") -> dict[str, object]:
     """Create and persist a running job, enforcing one worker per resource."""
     key = (str(source_table_id), str(resource_id))
     with _LOCK:
@@ -369,7 +369,7 @@ def create_job(source_table_id: str, resource_id: str) -> dict[str, object]:
             return deepcopy(_JOBS[running_id])
         now = time.time()
         job: dict[str, object] = {
-            "job_id": str(uuid.uuid4()),
+            "job_id": queue_token or str(uuid.uuid4()),
             "source_table_id": key[0],
             "resource_id": key[1],
             "running": True,

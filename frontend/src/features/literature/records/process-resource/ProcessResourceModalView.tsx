@@ -2,6 +2,7 @@ import { BusySpinner, ProgressBar } from '../../../../shared/ui/loading/Activity
 import { ModalPortal } from '../../../../shared/ui/ModalPortal';
 import { useState, type RefObject } from 'react';
 import { ConfirmModal } from '../../../../shared/ui/dialogs/ConfirmModal';
+import { QueuePreflight } from './ReadingQueuePanel';
 import { ProcessResourcePreflight } from './ProcessResourcePreflight';
 import { ProcessResourceResult } from './ProcessResourceResult';
 import { AlertTriangle, BrainCircuit, X } from 'lucide-react';
@@ -150,6 +151,8 @@ export function ProcessResourceModalView({
                             extendingBudget={extendingBudget} extendBudgetError={extendBudgetError}
                             onExtendBudget={onExtendBudget} />
                     ) : null}
+
+                    {(state === 'confirm' || state === 'error') && <QueuePreflight />}
 
                     {state === 'running' ? (
                         <div className="flex items-center gap-3 rounded-lg border border-[var(--border-primary)] p-3">
