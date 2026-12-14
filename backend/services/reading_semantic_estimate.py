@@ -15,6 +15,36 @@ from backend.domains.llm_wiki.semantic_contracts import interpretation_schema
 from backend.domains.llm_wiki.semantic_map_reduction import map_limit, reduction_groups
 
 
+def _unfinished_reviews(saved: dict[str, Any], count: int, planned: int) -> int:
+    """Forecast outstanding ranges without treating a paid group as one note."""
+    from backend.domains.llm_wiki.semantic_review_execution import localize_legacy_limit, review_capacity
+
+    current = saved.get("review_quality_version") == REVIEW_QUALITY_VERSION
+    groups = saved.get("reviewed_groups", {}) if current else {}
+    ranges = saved.get("reviewed_ranges", {}) if current else {}
+    if len(ranges) != len(groups):
+        return max(0, planned - len(groups))
+    state = {**saved, "review_range_limits": dict(saved.get("review_range_limits", {}))}
+    localize_legacy_limit(state, count)
+    covered = {i for start, size in ranges.items() for i in range(int(start), min(count, int(start) + size))}
+    # Use the book's observed multi-note batch size for untouched ranges.
+    sizes = [size for size in ranges.values() if size > 1]
+    typical = max(1, sum(sizes) // len(sizes)) if sizes else max(1, count // max(1, planned))
+    calls = position = 0
+    while position < count:
+        if position in covered:
+            position += 1
+            continue
+        size = min(typical, review_capacity(state, position, count))
+        calls += 1
+        position += 1
+        for _ in range(size - 1):
+            if position in covered:
+                break
+            position += 1
+    return calls
+
+
 def phase_estimate(runtime: Any, chunks: list[dict[str, object]], remaining: list[dict[str, object]],
                    dimensions: list[dict[str, object]], saved: dict[str, Any], batch_size: int,
                    *, price_count: Callable[[str], int] | None = None,
@@ -60,6 +90,8 @@ def phase_estimate(runtime: Any, chunks: list[dict[str, object]], remaining: lis
         planned_reviews = max(planned_reviews, math.ceil(len(known_notes) / max(1, saved["review_size_limit"])))
     valid_reviews = len(saved.get("reviewed_groups", {})) if saved.get("review_quality_version") == REVIEW_QUALITY_VERSION else 0
     review = max(0, planned_reviews - valid_reviews)
+    if known_notes and not remaining and (saved.get("review_size_limit") or saved.get("review_range_limits")):
+        review = _unfinished_reviews(saved, len(known_notes), planned_reviews)
     calls = overview + synthesis + extract + note_maps + review
     schema = interpretation_schema(1, dimensions)
     # Full source maps stay in checkpoints. Only the two contracted navigation

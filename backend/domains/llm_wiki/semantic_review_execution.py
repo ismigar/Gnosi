@@ -66,12 +66,43 @@ def layout_range_end(start: int, stop: int, pages: dict[int, tuple[str, int]]) -
     return stop
 
 
+def review_capacity(state: dict[str, Any], offset: int, count: int) -> int:
+    """Bound retries to the failed interval, including across a restart."""
+    limits = state.get("review_range_limits", {})
+    cap = min(count - offset, state.get("review_size_limit", count))
+    local = limits.get(str(offset))
+    if local is not None:
+        cap = min(cap, local)
+    if not limits:
+        return cap
+    for position in range(offset + 1, offset + cap):
+        if limits.get(str(position)) != local:
+            return position - offset
+    return cap
+
+
+def localize_legacy_limit(state: dict[str, Any], count: int) -> None:
+    """Old PDF runs could apply a single difficult note's limit to the entire book."""
+    if (state.get("review_size_limit") != 1 or not state.get("pdf_review_revisions")
+            or not any(size > 1 for size in state.get("reviewed_ranges", {}).values())):
+        return
+    # Retain the previous grouping for unfinished findings and evidence rounds.
+    # An old rejected parent can overlap several already accepted children.
+    limits = state.setdefault("review_range_limits", {})
+    for field in ("pending_review_groups", "evidence_round_findings"):
+        for item in state.get(field, {}).values():
+            start = item["offset"]
+            for position in range(max(0, start), min(count, start + item["size"])):
+                limits[str(position)] = 1
+    del state["review_size_limit"]
+
+
 def prepare_batch(engine: SemanticReader, entries: list[dict[str, object]], destinations: list[Target],
                   offset: int, global_map: str, notes_map: str, pdf_repairs: set[int],
                   checkpoints: evidence_lookup.ReviewCheckpointKeys,
                   layout_pages: dict[int, tuple[str, int]] | None = None) -> ReviewBatch:
     reader = engine.reader
-    maximum = engine.state.get("review_size_limit", len(entries))
+    maximum = review_capacity(engine.state, offset, len(entries))
     batch = next(iter_groups(entries[offset:offset + maximum], engine.deps.count_tokens, reader.budget // 3, maximum))
     ranges = {}
     accepted = engine.state["reviewed_groups"]
@@ -82,7 +113,7 @@ def prepare_batch(engine: SemanticReader, entries: list[dict[str, object]], dest
     pending = engine.state.get("pending_review_groups", {})
     for key, finding in pending.items():
         position, size = finding["offset"], finding["size"]
-        if 0 < size <= min(maximum, len(entries) - position) and checkpoints.key(position, size) == key:
+        if 0 < size <= review_capacity(engine.state, position, len(entries)) and checkpoints.key(position, size) == key:
             ranges.setdefault(position, size)
     if offset in ranges:
         batch = entries[offset:offset + ranges[offset]]
@@ -328,14 +359,19 @@ def recover_wave(engine: SemanticReader, failures: list[tuple[ReviewBatch, Excep
             # A pre-transmission reservation can reject a large group while a
             # complete smaller group fits. Keep every note and its full maps;
             # halve only unsaved work, ending at one note if the cap still blocks.
-            limits.append(max(1, len(batch.entries) // 2))
+            limits.append((batch, max(1, len(batch.entries) // 2), reservation_rejected))
         else:
             fatal.append(error)
     if not fatal:
         # A sibling split must not change the key of a possibly paid review.
         # Classify the complete drained wave before mutating shared grouping.
-        for limit in limits:
-            engine.state["review_size_limit"] = min(limit, engine.state.get("review_size_limit", limit))
+        for failed, limit, reservation in limits:
+            if reservation and not failed.pdf_reviewer:
+                engine.state["review_size_limit"] = min(limit, engine.state.get("review_size_limit", limit))
+                continue
+            local = engine.state.setdefault("review_range_limits", {})
+            for position in range(failed.offset, failed.offset + len(failed.entries)):
+                local[str(position)] = min(limit, local.get(str(position), limit))
     engine.save()
     if fatal:
         raise fatal[0]
@@ -522,6 +558,7 @@ def review_batches(engine: SemanticReader, entries: list[dict[str, object]], des
     # Capacity recovery inspects the drained results before allowing the next
     # queue to shrink unaccepted ranges. Accepted siblings stay addressable.
     if not checkpoints_only:
+        localize_legacy_limit(engine.state, len(entries))
         while not run_review_queue(engine, batches(schedule=True), deferred, checkpoints):
             pass
     for batch in batches():
