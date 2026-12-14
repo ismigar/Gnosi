@@ -52,9 +52,9 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | Group | Files | Lines | Literal API references |
 | --- | ---: | ---: | ---: |
 | `app` | 22 | 2463 | 0 |
-| `features` | 1363 | 143742 | 56 |
+| `features` | 1366 | 143989 | 56 |
 | `generated` | 3 | 60441 | 625 |
-| `shared` | 369 | 38905 | 534 |
+| `shared` | 370 | 38946 | 534 |
 
 ## app
 
@@ -607,10 +607,11 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | [`frontend/src/features/reader/page/readerDashboardModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/reader/page/readerDashboardModel.ts) | 116 | `groupReaderArticles`, `groupReaderSources`, `readerArticleMeta`, `readerCountsBySource`, `readerFaviconUrl` | — |
 | [`frontend/src/features/reader/page/useReaderArticleBody.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/reader/page/useReaderArticleBody.ts) | 37 | `useReaderArticleBody` | — |
 | [`frontend/src/features/reader/zotero/ZoteroReaderTab.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/reader/zotero/ZoteroReaderTab.ts) | 6 | — | — |
-| [`frontend/src/features/reader/zotero/ZoteroReaderView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/reader/zotero/ZoteroReaderView.tsx) | 158 | `ZoteroReaderPage`, `ZoteroReaderTab` | — |
-| [`frontend/src/features/reader/zotero/useZoteroReaderController.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/reader/zotero/useZoteroReaderController.ts) | 318 | `openReaderDocumentExternally`, `useZoteroReaderController` | `/api/vault/library/`, `/api/vault/local-file/register`, `/api/vault/open-local-path` |
+| [`frontend/src/features/reader/zotero/ZoteroReaderView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/reader/zotero/ZoteroReaderView.tsx) | 159 | `ZoteroReaderPage`, `ZoteroReaderTab` | — |
+| [`frontend/src/features/reader/zotero/useZoteroReaderController.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/reader/zotero/useZoteroReaderController.ts) | 331 | `openReaderDocumentExternally`, `useZoteroReaderController` | `/api/vault/library/`, `/api/vault/local-file/register`, `/api/vault/open-local-path` |
 | [`frontend/src/features/reader/zotero/zoteroReaderModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/reader/zotero/zoteroReaderModel.ts) | 144 | `detectKindFromSrc`, `isUnknownArray`, `isUnknownRecord`, `pdfAnnotationToZotero`, `toFilesystemPath`, `zoteroToPdfAnnotation` | — |
 | [`frontend/src/features/reader/zotero/zoteroReaderPersistence.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/reader/zotero/zoteroReaderPersistence.ts) | 170 | `fetchPersistedAnnotations`, `persistDeleteAnnotations`, `persistSaveAnnotations` | `/api/vault/pdf-annotations` |
+| [`frontend/src/features/reader/zotero/zoteroReaderPosition.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/reader/zotero/zoteroReaderPosition.ts) | 53 | `readerPosition` | — |
 | [`frontend/src/features/settings/AI/AIActivityPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/AIActivityPanel.tsx) | 93 | `AIActivityPanel` | — |
 | [`frontend/src/features/settings/AI/AIAgentSkillsField.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/AIAgentSkillsField.tsx) | 193 | `AgentSkillsField` | — |
 | [`frontend/src/features/settings/AI/AIOperationsHistoryPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/AIOperationsHistoryPanel.tsx) | 245 | `OperationsHistoryPanel` | — |
@@ -830,7 +831,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | [`frontend/src/features/vault/dashboard/ConfirmationDialogs.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/ConfirmationDialogs.tsx) | 110 | `ConfirmationDialogs` | — |
 | [`frontend/src/features/vault/dashboard/CreationRecoveryPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/CreationRecoveryPanel.tsx) | 117 | `CreationRecoveryPanel` | — |
 | [`frontend/src/features/vault/dashboard/Dashboard.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/Dashboard.tsx) | 59 | `Dashboard`, `function` | — |
-| [`frontend/src/features/vault/dashboard/DashboardContent.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/DashboardContent.tsx) | 121 | `DashboardContent` | — |
+| [`frontend/src/features/vault/dashboard/DashboardContent.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/DashboardContent.tsx) | 122 | `DashboardContent` | — |
 | [`frontend/src/features/vault/dashboard/DashboardSidebar.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/DashboardSidebar.tsx) | 158 | `DashboardSidebar` | — |
 | [`frontend/src/features/vault/dashboard/DashboardWelcome.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/DashboardWelcome.tsx) | 28 | `DashboardWelcome` | — |
 | [`frontend/src/features/vault/dashboard/DocumentPane.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/DocumentPane.tsx) | 97 | `DocumentPane` | — |
@@ -859,13 +860,14 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | [`frontend/src/features/vault/dashboard/useDashboardActions.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useDashboardActions.ts) | 61 | `useDashboardActions` | — |
 | [`frontend/src/features/vault/dashboard/useDashboardController.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useDashboardController.ts) | 22 | `useDashboardController` | — |
 | [`frontend/src/features/vault/dashboard/useDashboardEvents.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useDashboardEvents.tsx) | 150 | `useDashboardEvents` | — |
-| [`frontend/src/features/vault/dashboard/useDashboardLifecycle.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useDashboardLifecycle.ts) | 156 | `useDashboardLifecycle` | — |
+| [`frontend/src/features/vault/dashboard/useDashboardLifecycle.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useDashboardLifecycle.ts) | 168 | `useDashboardLifecycle` | — |
 | [`frontend/src/features/vault/dashboard/useDashboardState.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useDashboardState.ts) | 242 | `useDashboardState` | — |
 | [`frontend/src/features/vault/dashboard/useDataLoading.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useDataLoading.ts) | 162 | `useDataLoading` | — |
-| [`frontend/src/features/vault/dashboard/useDocumentTabs.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useDocumentTabs.ts) | 173 | `useDocumentTabs` | — |
+| [`frontend/src/features/vault/dashboard/useDocumentTabs.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useDocumentTabs.ts) | 192 | `useDocumentTabs` | — |
 | [`frontend/src/features/vault/dashboard/useEditorUpdates.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useEditorUpdates.ts) | 135 | `useEditorUpdates` | — |
 | [`frontend/src/features/vault/dashboard/useExternalCatalogRefresh.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useExternalCatalogRefresh.ts) | 45 | `useExternalCatalogRefresh` | — |
 | [`frontend/src/features/vault/dashboard/useGlobalIndex.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useGlobalIndex.ts) | 28 | `useGlobalIndex` | — |
+| [`frontend/src/features/vault/dashboard/useLastWorkspace.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useLastWorkspace.ts) | 72 | `lastWorkspace`, `requestScopeKey`, `useLastWorkspace` | — |
 | [`frontend/src/features/vault/dashboard/useNavigationHistory.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useNavigationHistory.ts) | 43 | `useNavigationHistory` | — |
 | [`frontend/src/features/vault/dashboard/useOpenRecordActions.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useOpenRecordActions.ts) | 35 | `useOpenRecordActions` | — |
 | [`frontend/src/features/vault/dashboard/usePageDeletion.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/usePageDeletion.tsx) | 206 | `usePageDeletion` | — |
@@ -876,12 +878,12 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | [`frontend/src/features/vault/dashboard/useRecordCatalog.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useRecordCatalog.ts) | 135 | `useRecordCatalog` | — |
 | [`frontend/src/features/vault/dashboard/useRelationHistory.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useRelationHistory.ts) | 78 | `useRelationHistory` | — |
 | [`frontend/src/features/vault/dashboard/useResourceProcessing.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useResourceProcessing.ts) | 58 | `useResourceProcessing` | — |
-| [`frontend/src/features/vault/dashboard/useSavedWorkspaces.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useSavedWorkspaces.ts) | 107 | `useSavedWorkspaces` | — |
+| [`frontend/src/features/vault/dashboard/useSavedWorkspaces.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useSavedWorkspaces.ts) | 120 | `useSavedWorkspaces` | — |
 | [`frontend/src/features/vault/dashboard/useSources.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useSources.ts) | 131 | `useSources` | — |
 | [`frontend/src/features/vault/dashboard/useTableNavigation.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useTableNavigation.ts) | 169 | `useTableNavigation` | — |
 | [`frontend/src/features/vault/dashboard/useTemplates.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useTemplates.ts) | 168 | `useTemplates` | — |
 | [`frontend/src/features/vault/dashboard/useUndoRedo.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useUndoRedo.ts) | 116 | `useUndoRedo` | — |
-| [`frontend/src/features/vault/dashboard/useVaultHome.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useVaultHome.ts) | 43 | `useVaultHome` | — |
+| [`frontend/src/features/vault/dashboard/useVaultHome.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useVaultHome.ts) | 44 | `useVaultHome` | — |
 | [`frontend/src/features/vault/dashboard/useViewActions.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useViewActions.ts) | 229 | `useViewActions` | — |
 | [`frontend/src/features/vault/dashboard/useViewCatalog.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/useViewCatalog.ts) | 111 | `useViewCatalog` | — |
 | [`frontend/src/features/vault/dashboard/view-context.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/dashboard/view-context.ts) | 29 | `VIEW_WRAPPERS`, `prepareDashboardViewContext` | — |
@@ -1100,15 +1102,16 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | [`frontend/src/features/vault/index.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/index.ts) | 3 | — | — |
 | [`frontend/src/features/vault/navigation/RecentModal.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/navigation/RecentModal.tsx) | 222 | `RecentModal` | — |
 | [`frontend/src/features/vault/navigation/TagsModal.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/navigation/TagsModal.tsx) | 188 | `TagsModal`, `function` | — |
-| [`frontend/src/features/vault/navigation/VaultDocumentTabs.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/navigation/VaultDocumentTabs.tsx) | 223 | `VaultDocumentTabs` | — |
+| [`frontend/src/features/vault/navigation/VaultDocumentTabs.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/navigation/VaultDocumentTabs.tsx) | 237 | `VaultDocumentTabs` | — |
 | [`frontend/src/features/vault/navigation/VaultShell.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/navigation/VaultShell.tsx) | 264 | `VaultShell` | — |
 | [`frontend/src/features/vault/navigation/VaultSidebar.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/navigation/VaultSidebar.tsx) | 24 | `VaultSidebar` | — |
 | [`frontend/src/features/vault/navigation/VaultTagsView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/navigation/VaultTagsView.tsx) | 167 | `VaultTagsView` | — |
 | [`frontend/src/features/vault/navigation/VaultTrashView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/navigation/VaultTrashView.tsx) | 349 | `VaultTrashView` | — |
 | [`frontend/src/features/vault/navigation/WorkspacesModal.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/navigation/WorkspacesModal.tsx) | 125 | `WorkspacesModal`, `function` | — |
 | [`frontend/src/features/vault/navigation/vault-document-tabs/QuickOpenPopover.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/navigation/vault-document-tabs/QuickOpenPopover.tsx) | 153 | `QuickOpenPopover` | — |
-| [`frontend/src/features/vault/navigation/vault-document-tabs/SortableDocumentTab.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/navigation/vault-document-tabs/SortableDocumentTab.tsx) | 91 | `SortableDocumentTab` | — |
-| [`frontend/src/features/vault/navigation/vault-document-tabs/vaultDocumentTabsModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/navigation/vault-document-tabs/vaultDocumentTabsModel.ts) | 109 | `QUICK_OPEN_DROPDOWN_WIDTH`, `QUICK_OPEN_VIEWPORT_MARGIN`, `calculateQuickOpenPosition`, `canQuickOpenInParallel`, `filterQuickOpenItems`, `foldDocumentSearch`, `isEditableDocumentTarget`, `tabIndexForShortcut` | — |
+| [`frontend/src/features/vault/navigation/vault-document-tabs/SortableDocumentTab.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/navigation/vault-document-tabs/SortableDocumentTab.tsx) | 99 | `SortableDocumentTab` | — |
+| [`frontend/src/features/vault/navigation/vault-document-tabs/TabMenu.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/navigation/vault-document-tabs/TabMenu.tsx) | 41 | `TabMenu` | — |
+| [`frontend/src/features/vault/navigation/vault-document-tabs/vaultDocumentTabsModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/navigation/vault-document-tabs/vaultDocumentTabsModel.ts) | 108 | `QUICK_OPEN_DROPDOWN_WIDTH`, `QUICK_OPEN_VIEWPORT_MARGIN`, `calculateQuickOpenPosition`, `canQuickOpenInParallel`, `filterQuickOpenItems`, `foldDocumentSearch`, `isEditableDocumentTarget`, `tabIndexForShortcut` | — |
 | [`frontend/src/features/vault/navigation/vault-sidebar/DashboardSection.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/navigation/vault-sidebar/DashboardSection.tsx) | 47 | `DashboardSection` | — |
 | [`frontend/src/features/vault/navigation/vault-sidebar/DatabaseBranch.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/navigation/vault-sidebar/DatabaseBranch.tsx) | 88 | `DatabaseBranch` | — |
 | [`frontend/src/features/vault/navigation/vault-sidebar/DatabaseSection.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/navigation/vault-sidebar/DatabaseSection.tsx) | 39 | `DatabaseSection` | — |
@@ -1719,6 +1722,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | [`frontend/src/shared/platform/clipboard.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/platform/clipboard.ts) | 9 | `writeClipboardText` | — |
 | [`frontend/src/shared/platform/close-active-surface.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/platform/close-active-surface.ts) | 75 | `clearCloseActiveSurfacesForTest`, `closeActiveSurface`, `registerCloseActiveSurface`, `useCloseActiveSurface` | — |
 | [`frontend/src/shared/platform/configEvents.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/platform/configEvents.ts) | 43 | `emitConfigChanged`, `emitVaultNameChanged`, `useConfigChanged`, `useVaultNameChanged` | — |
+| [`frontend/src/shared/platform/document-tab-keys.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/platform/document-tab-keys.ts) | 41 | `isDocumentTabShortcut`, `subscribeReaderTabKeys`, `usesMacTabShortcuts` | — |
 | [`frontend/src/shared/platform/download.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/platform/download.ts) | 15 | `downloadBlob` | — |
 | [`frontend/src/shared/platform/electron.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/platform/electron.ts) | 58 | `ensureBackendOrigin`, `getBackendOrigin`, `isElectron` | — |
 | [`frontend/src/shared/plugins/PluginGate.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/plugins/PluginGate.tsx) | 72 | `PluginRoute`, `PluginSurface` | — |
