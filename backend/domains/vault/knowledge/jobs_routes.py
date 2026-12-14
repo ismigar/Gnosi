@@ -7,7 +7,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 from backend.domains.configuration.ai.contracts import CurrencyInfoResponse
-from backend.domains.vault.knowledge.reading_cost_contracts import LlmWikiBudgetResponse, ReadingCostProgress
+from backend.domains.vault.knowledge.reading_cost_contracts import LlmWikiBudgetResponse, ReadingCostProgress, ReadingPhaseCosts
 from backend.domains.llm_wiki.lint_contracts import LintReport
 from backend.domains.llm_wiki.reading_granularity import ReadingGranularity
 from backend.domains.vault.knowledge.queue_routes import register_queue_routes
@@ -119,6 +119,7 @@ class LlmWikiEstimateResponse(BaseModel):
     output_token_bound: int
     cost_usd: float | None
     cost_with_repairs_usd: float | None
+    phase_costs: ReadingPhaseCosts | None = None
     budget: LlmWikiBudgetResponse | None
     warnings: list[str]
 

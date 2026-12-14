@@ -1,4 +1,6 @@
 """Book spending, reservations and indicative projections."""
+from typing import Literal
+
 from pydantic import BaseModel
 
 from backend.domains.configuration.ai.contracts import CurrencyInfoResponse
@@ -20,7 +22,16 @@ class ReadingModelSpend(BaseModel):
     cost_usd: float
 
 
+class ReadingPhaseCosts(BaseModel):
+    reading_usd: float
+    visual_usd: float
+    corrections_usd: float
+    audit_usd: float
+    audit_samples: int
+
+
 class ReadingCostProgress(BaseModel):
+    review_alert: Literal["cost", "evidence"] | None = None
     models: list[ReadingModelSpend]
     currency: CurrencyInfoResponse | None = None
     forecast_total_usd: float | None = None

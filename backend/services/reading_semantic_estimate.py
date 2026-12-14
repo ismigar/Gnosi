@@ -6,6 +6,8 @@ from backend.domains.llm_wiki.semantic_review_evidence import MAX_EVIDENCE_ROUND
 
 import math
 from collections.abc import Callable
+from dataclasses import dataclass
+from backend.services.reading_cost_observations import Observation
 from typing import Any
 
 from backend.domains.llm_wiki.chunking import encoded
@@ -135,9 +137,23 @@ def independent_work(chunks: list[dict[str, object]], saved: dict[str, Any], rev
     return remaining, count, targeted
 
 
+@dataclass(frozen=True)
+class AuditPlan:
+    calls: int
+    inputs: int
+    outputs: int
+    correction_inputs: int
+    correction_outputs: int
+    samples: int
+    observed_usd: float
+    observed_inputs: int
+    observed_outputs: int
+    original_inputs: int
+
+
 def independent_estimate(reviewer: Any, count: Callable[[str], int], passages: int, targeted: int,
                          extra: int, synthesis: int, typical: int,
-                         *, granularity: str = "balanced") -> tuple[int, int, int, int]:
+                         *, granularity: str = "balanced", history: tuple[Observation, ...] = ()) -> AuditPlan:
     """Count shared framing once per group, but price the evidence for every selected primary."""
     from backend.domains.llm_wiki.audit_corrections import MAX_CORRECTION_BATCH_SIZE
     factors = granularity_estimate_factors(granularity)
@@ -157,4 +173,20 @@ def independent_estimate(reviewer: Any, count: Callable[[str], int], passages: i
     inputs += synthesis * (material + 128 * passages)
     base_outputs = (128 if size > 1 else 768) * grouped + 768 * (repairs + extra + synthesis)
     outputs = int(round(base_outputs * factors.review_output_factor))
-    return calls, inputs, outputs, 16384 * calls
+    correction_inputs = corrections * framing + repairs * material
+    correction_outputs = min(outputs, round(768 * repairs * factors.review_output_factor))
+    # Calibrate only full groups of the same size. Partial groups, corrections,
+    # split passages and synthesis retain their own independent allowances.
+    kind = "audit" if getattr(reviewer, "audit_batch_size", 1) > 1 else "single"
+    comparable = [r for r in history if r.phase == kind and r.size == size]
+    full = grouped // size
+    n = len(comparable) if full and len(comparable) >= 5 else 0
+    weight = min(.75, n / (n + 5))
+    scale = full * weight / max(n, 1)
+    measured_in = math.ceil(sum(r.inputs for r in comparable) * scale)
+    measured_out = math.ceil(sum(r.outputs for r in comparable) * scale)
+    spent = sum(r.cost for r in comparable) * scale
+    original = inputs
+    inputs += measured_in - int(full * (framing + size * material) * weight)
+    outputs += measured_out - int(full * size * (128 if size > 1 else 768) * factors.review_output_factor * weight)
+    return AuditPlan(calls, inputs, outputs, correction_inputs, correction_outputs, n, spent, measured_in, measured_out, original)

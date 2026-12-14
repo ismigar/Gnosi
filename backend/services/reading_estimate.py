@@ -50,6 +50,10 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
     if previous.get("job_id") or previous.get("budget_id"):
         budget = reading_budget.book_status(str(previous.get("budget_id") or ""), vault_root, str(source_table.get("id") or ""), resource_id)
     semantic_cost = {}
+    from backend.services.reading_cost_observations import observations
+    budget_id = str((budget or {}).get("id") or "")
+    scope = getattr(getattr(reviewer, "snapshot", None), "scope", None)
+    history = observations(scope, budget_id, reviewer.provider, reviewer.model) if reviewer else []
     joint = reading_review_forecast.Work()
     def route_review(planned: int) -> tuple[int, int]:
         nonlocal joint
@@ -60,7 +64,7 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
         # Only the read-only token counter and context budget are used during planning.
         reader = ContextualReader(cast(IngestionDependencies, runtime), chunks, origins, source_title, language, index, dimensions)
         regular, joint = reading_review_forecast.allocate(reader, reviewer, saved, planned,
-            str((budget or {}).get("id") or ""), factors.review_escalation_rate)
+            budget_id, factors.review_escalation_rate, history)
         return regular, joint.calls - joint.followups
     if semantic:
         from backend.services.reading_semantic_estimate import phase_estimate
@@ -116,9 +120,10 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
         typical_passage = max(1, sum(review_count(encoded(segment)) for chunk in chunks for segment in records(chunk.get("segments")))
                               // max(1, sum(len(records(c.get("segments"))) for c in chunks)))
         input_per_call = review_count(reviewer.instructions) + 6 * typical_passage + 4096
-        review_calls, review_input, review_output, review_bound = independent_estimate(
+        audit = independent_estimate(
             reviewer, review_count, expected_passages, targeted, extra_batches, int(not completed), typical_passage,
-            granularity=granularity)
+            granularity=granularity, history=tuple(history))
+        review_calls, review_input, review_output, review_bound = audit.calls, audit.inputs, audit.outputs, 16384 * audit.calls
         possible_reviews = min(passages, sample_count + remaining_segments)
         extra_calls = max(0, possible_reviews + extra_batches + int(not completed) - review_calls)
         if possible_reviews > 1:
@@ -126,8 +131,12 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
         # Each remaining passage can also need a source-grounded correction
         # during extraction, before its independent final audit.
         review_low, review_high, _ = _quote(reviewer, review_rates, True, review_input, review_output, review_bound,
-            {"evidence_input_token_bound": extra_calls * input_per_call + remaining_segments * reviewer.input_budget,
+            {"evidence_input_token_bound": extra_calls * input_per_call + remaining_segments * reviewer.input_budget + max(0, audit.original_inputs - review_input),
              "evidence_output_token_bound": (extra_calls + remaining_segments) * 16384})
+        if review_low is not None and review_high is not None:
+            measured, _, _ = _quote(reviewer, review_rates, True, audit.observed_inputs, audit.observed_outputs, 0, {})
+            review_low += max(0.0, audit.observed_usd - (measured or 0))
+            review_high = max(review_low, review_high)
         audit_cost = review_low
         joint_low: float | None = 0.0
         if joint.calls:
@@ -140,6 +149,7 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
             input_bound += joint.inputs
             output_assumed += joint.outputs
             output_bound += joint.calls * 16384
+        breakdown = _breakdown(reviewer, review_rates, low, joint, joint_low, audit, audit_cost)
         low = low + review_low if low is not None and review_low is not None else None
         high = high + review_high if high is not None and review_high is not None else None
         priced = priced and review_rates is not None
@@ -149,7 +159,7 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
         output_bound += review_bound
         semantic_cost["phase_calls"]["independent_review"] = review_calls
         review_agent_id, review_agent_name, review_agent_managed_by = _agent_identity(reviewer)
-        review_fields = {"_joint_cost": joint_low, "_joint_calls": joint.calls, "_audit_cost": audit_cost,
+        review_fields = {"phase_costs": breakdown, "_joint_cost": joint_low, "_joint_calls": joint.calls, "_audit_cost": audit_cost,
             "_audits": len(saved.get("independent_reviews", {})) if saved.get("independent_revision") == reviewer.identity else 0,
             "_audit_passages": expected_passages, "_synthesis": int(not completed),
             "review_provider": reviewer.provider, "review_model": reviewer.model,
@@ -260,6 +270,25 @@ def _quote(runtime: Any, rates: Any, semantic: bool, input_bound: int, output_as
             high_out *= 1.5
         high = (2 if semantic else 3)*(repair_input*high_in+repair_output*high_out)/1_000_000*1.10
     return low, high, flex
+
+
+def _breakdown(reviewer: Any, rates: Any, reading: float | None, joint: reading_review_forecast.Work,
+               joint_cost: float | None, audit: Any, audit_cost: float | None) -> dict[str, Any] | None:
+    if reading is None or joint_cost is None or audit_cost is None:
+        return None
+    corrections, _, _ = _quote(reviewer, rates, True, audit.correction_inputs, audit.correction_outputs, 0, {})
+    repairs = min(corrections or 0.0, audit_cost)
+    visual = total = 0.0
+    for group, part in joint.parts:
+        amount = _joint_quote(reviewer, rates, part)[0] or 0.0
+        total += amount
+        # Evidence requests share the observed group average. Nonvisual PDF
+        # repairs are corrections even on their first call.
+        if group.visual:
+            visual += amount * (part.calls - part.followups) / max(1, part.calls)
+    visual = joint_cost * visual / total if total else 0.0
+    return {"reading_usd": reading, "visual_usd": visual, "corrections_usd": repairs + max(0, joint_cost - visual),
+            "audit_usd": audit_cost - repairs, "audit_samples": audit.samples}
 
 
 def _joint_quote(reviewer: Any, rates: Any, work: reading_review_forecast.Work) -> tuple[float | None, float | None]:

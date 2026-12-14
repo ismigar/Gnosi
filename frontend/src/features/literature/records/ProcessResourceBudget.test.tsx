@@ -520,3 +520,30 @@ it.each([['gap', 1.91], ['prudent', 2.30], ['custom', 0.41]] as const)(
         expect(startResourceProcessing).not.toHaveBeenCalled();
     },
 );
+
+it.each([0, 7])('shows estimated phases in the display currency with %i audit samples', async samples => {
+    const defaults = await vi.mocked(estimateResourceProcessing)({});
+    vi.mocked(estimateResourceProcessing).mockResolvedValue({
+        ...defaults, cost_usd: 10,
+        display_currency: { code: 'EUR', symbol: '€', usd_rate: 0.9, source: 'test', fetched_at: 'today' },
+        phase_costs: { reading_usd: 1, visual_usd: 2, corrections_usd: 3, audit_usd: 4, audit_samples: samples },
+    });
+    const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
+    await flushProcessing();
+    const details = dialog.querySelector('summary')?.parentElement;
+    expect(details?.textContent).toContain('Estimated cost by phase');
+    for (const value of ['€0.90', '€1.80', '€2.70', '€3.60', samples ? '7 comparable calls' : 'general estimate']) {
+        expect(details?.textContent).toContain(value);
+    }
+    expect(startResourceProcessing).not.toHaveBeenCalled();
+});
+
+it.each(['cost', 'evidence'] as const)('shows a live %s warning without restarting the book', async review_alert => {
+    const job = { ...runningJob, chunks_total: 12, reading_cost: { review_alert, forecast_warning: false, models: [] } };
+    vi.mocked(findResumableResourceProcessing).mockResolvedValue(job);
+    vi.mocked(fetchResourceProcessingStatus).mockResolvedValue(job);
+    const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="table-1" onClose={vi.fn()} />);
+    await flushProcessing();
+    expect(dialog.textContent).toContain(review_alert === 'cost' ? 'more than doubled' : 'requested more evidence');
+    expect(startResourceProcessing).not.toHaveBeenCalled();
+});

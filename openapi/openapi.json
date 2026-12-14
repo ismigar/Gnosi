@@ -21415,6 +21415,16 @@
             "title": "Output Tokens Assumed",
             "type": "integer"
           },
+          "phase_costs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingPhaseCosts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "planned_calls": {
             "title": "Planned Calls",
             "type": "integer"
@@ -33997,6 +34007,21 @@
             },
             "title": "Models",
             "type": "array"
+          },
+          "review_alert": {
+            "anyOf": [
+              {
+                "enum": [
+                  "cost",
+                  "evidence"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Alert"
           }
         },
         "required": [
@@ -34026,6 +34051,39 @@
           "cost_usd"
         ],
         "title": "ReadingModelSpend",
+        "type": "object"
+      },
+      "ReadingPhaseCosts": {
+        "properties": {
+          "audit_samples": {
+            "title": "Audit Samples",
+            "type": "integer"
+          },
+          "audit_usd": {
+            "title": "Audit Usd",
+            "type": "number"
+          },
+          "corrections_usd": {
+            "title": "Corrections Usd",
+            "type": "number"
+          },
+          "reading_usd": {
+            "title": "Reading Usd",
+            "type": "number"
+          },
+          "visual_usd": {
+            "title": "Visual Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "reading_usd",
+          "visual_usd",
+          "corrections_usd",
+          "audit_usd",
+          "audit_samples"
+        ],
+        "title": "ReadingPhaseCosts",
         "type": "object"
       },
       "ReadingQueueCommand": {

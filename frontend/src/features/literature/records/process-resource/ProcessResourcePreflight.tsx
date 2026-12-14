@@ -200,6 +200,31 @@ export function ProcessResourcePreflight({
                             <p className="text-red-500">{translate('estimate_unpriced', 'The selected model has no verified tariff. Processing is blocked until its price is configured.')}</p>
                         )}
 
+                        {estimate.priced && estimate.phase_costs && (
+                            <details className="text-[var(--text-secondary)]">
+                                <summary className="cursor-pointer py-1 text-[var(--text-primary)]">
+                                    {translate('estimate_phase_details', 'Estimated cost by phase')}
+                                </summary>
+                                <dl className="space-y-1 py-1 tabular-nums">
+                                    {[
+                                        [translate('estimate_phase_reading', 'Reading and text review'), estimate.phase_costs.reading_usd],
+                                        [translate('estimate_phase_visual', 'Visual review'), estimate.phase_costs.visual_usd],
+                                        [translate('estimate_phase_repairs', 'Corrections and extra evidence'), estimate.phase_costs.corrections_usd],
+                                        [translate('estimate_phase_audit', 'Final audit'), estimate.phase_costs.audit_usd],
+                                    ].map(([label, amount]) => (
+                                        <div key={label} className="flex items-baseline justify-between gap-2">
+                                            <dt>{label}</dt><dd className="shrink-0">{money(Number(amount))}</dd>
+                                        </div>
+                                    ))}
+                                </dl>
+                                <p className="text-xs leading-relaxed">
+                                    {estimate.phase_costs.audit_samples > 0
+                                        ? translate('audit_history', 'Audit adjusted using {{samples}} comparable calls for this book.', { samples: estimate.phase_costs.audit_samples })
+                                        : translate('audit_standard', 'The audit uses a general estimate until enough comparable calls are available.')}
+                                </p>
+                            </details>
+                        )}
+
                         {estimate.budget && (spent > 0 || held > 0) && (
                             <div className="flex items-baseline justify-between gap-2">
                                 <span>{translate('counter_spent', 'Spent')}</span>

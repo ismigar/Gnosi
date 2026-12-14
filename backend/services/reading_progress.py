@@ -23,7 +23,8 @@ def baseline(estimate: dict[str, Any]) -> dict[str, Any]:
     if estimate.get("cost_usd") is None:
         return {}
     budget = estimate.get("budget") or {}
-    return {"joint_usd": estimate.get("_joint_cost") or 0, "joint_calls": estimate.get("_joint_calls", 0),
+    return {"review_provider": estimate.get("review_provider"), "review_model": estimate.get("review_model"),
+            "joint_usd": estimate.get("_joint_cost") or 0, "joint_calls": estimate.get("_joint_calls", 0),
             "audit_usd": estimate.get("_audit_cost") or 0, "quoted_usd": estimate["cost_usd"], "before_usd": budget.get("spent_usd", 0),
             "calls": estimate.get("planned_calls", 0), "chunks": estimate.get("saved_chunks", 0),
             "audits": estimate.get("_audits", 0), "audit_passages": estimate.get("_audit_passages", 0),
@@ -114,7 +115,9 @@ def enrich(job: dict[str, Any]) -> dict[str, Any]:
         if isinstance(saved, dict):
             job.update(coverage(saved))
     plan = job.pop("reading_plan", None) or {}
-    job["reading_cost"] = {"models": model_usage(budget["id"]),
+    from backend.services.reading_cost_observations import live_alert
+    alert = live_alert(plan, budget["id"]) if job.get("running") else None
+    job["reading_cost"] = {"review_alert": alert, "models": model_usage(budget["id"]),
                            "currency": plan.get("currency") or currency_context(),
                            **forecast(job, budget, plan)}
     return job

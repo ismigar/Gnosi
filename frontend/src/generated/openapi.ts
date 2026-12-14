@@ -20670,6 +20670,7 @@ export interface components {
             output_token_bound: number;
             /** Output Tokens Assumed */
             output_tokens_assumed: number;
+            phase_costs?: components["schemas"]["ReadingPhaseCosts"] | null;
             /** Planned Calls */
             planned_calls: number;
             /** Priced */
@@ -25530,6 +25531,8 @@ export interface components {
             forecast_warning: boolean;
             /** Models */
             models: components["schemas"]["ReadingModelSpend"][];
+            /** Review Alert */
+            review_alert?: ("cost" | "evidence") | null;
         };
         /** ReadingModelSpend */
         ReadingModelSpend: {
@@ -25539,6 +25542,19 @@ export interface components {
             cost_usd: number;
             /** Model */
             model: string;
+        };
+        /** ReadingPhaseCosts */
+        ReadingPhaseCosts: {
+            /** Audit Samples */
+            audit_samples: number;
+            /** Audit Usd */
+            audit_usd: number;
+            /** Corrections Usd */
+            corrections_usd: number;
+            /** Reading Usd */
+            reading_usd: number;
+            /** Visual Usd */
+            visual_usd: number;
         };
         /** ReadingQueueCommand */
         ReadingQueueCommand: {
