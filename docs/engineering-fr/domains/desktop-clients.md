@@ -38,6 +38,9 @@ source_paths:
   - frontend/src/app/navigation/sidebar/HelpMenu.tsx
   - desktop/backend-launch.js
   - desktop/main.js
+  - desktop/usage.js
+  - desktop/usage.test.js
+  - backend/app/factory.py
   - desktop/backend-proxy.js
   - desktop/preload.js
   - desktop/update-policy.js
@@ -101,6 +104,10 @@ tests:
 ---
 
 # Clients de bureau et clients complémentaires
+
+## Statistiques d’utilisation facultatives
+
+Dans l’application de bureau installée, choisissez **Aide → Statistiques d’utilisation** pour participer ou arrêter les envois. Cette option est désactivée par défaut. Avec votre accord, le processus principal transmet un identifiant aléatoire d’installation, le système, la version et le type d’activité lors de la première participation, d’un changement de version ou une fois par jour actif en UTC. Les enregistrements pseudonymes sont conservés 90 jours. Ils ne contiennent ni documents, ni noms de coffres, ni chemins de fichiers. La désactivation arrête les envois et supprime l’identifiant local. Une nouvelle participation crée un autre identifiant.
 
 ## Responsabilités et modes de développement
 

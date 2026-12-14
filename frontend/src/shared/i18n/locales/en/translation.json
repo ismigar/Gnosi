@@ -7842,6 +7842,11 @@
           "desktop_stream": "Cancel streamed assistant responses reliably in the desktop app."
         }
       },
+      "v4_0_1": {
+        "highlights": {
+          "usage": "Desktop users can opt in to pseudonymous usage statistics from Help and turn them off there at any time. Statistics cover daily activity, version changes and operating system. No document contents are sent."
+        }
+      },
       "v4_0_0": {
         "highlights": {
           "websites": "Publish and manage multiple websites directly from Gnosi with reviewed staging snapshots, theme parity, incremental previews, generic import, newsletters and automatic rollback retention.",

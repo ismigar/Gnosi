@@ -38,6 +38,9 @@ source_paths:
   - frontend/src/app/navigation/sidebar/HelpMenu.tsx
   - desktop/backend-launch.js
   - desktop/main.js
+  - desktop/usage.js
+  - desktop/usage.test.js
+  - backend/app/factory.py
   - desktop/backend-proxy.js
   - desktop/preload.js
   - desktop/update-policy.js
@@ -101,6 +104,10 @@ tests:
 ---
 
 # Clients d’escriptori i complementaris
+
+## Estadístiques d’ús opcionals
+
+A la versió d’escriptori empaquetada, tria **Ajuda → Estadístiques d’ús** per activar o aturar la participació. L’opció està desactivada per defecte. Amb el consentiment, el procés principal envia un identificador aleatori de la instal·lació, el sistema operatiu, la versió i el tipus d’activitat en donar-se d’alta, en canviar de versió o un cop per dia actiu en horari UTC. El servei conserva els registres pseudònims durant 90 dies. No inclouen documents, noms de voltes ni rutes de fitxers. En desactivar-ho, s’aturen els enviaments i s’elimina l’identificador local. Una nova alta genera un identificador diferent.
 
 ## Responsabilitats i modes de desenvolupament
 
