@@ -506,6 +506,8 @@ imatges és un error explícit; les pàgines en blanc són vàlides. Els recurso
 natius es tanquen també quan hi ha errors. La memòria cau conserva l’evidència,
 però no certifica la precisió de l’OCR.
 
+Si una pàgina amb imatges no té text incrustat i l’OCR acaba correctament sense detectar text, l’extracció només continua si tot l’interior de la pàgina renderitzada és blanc. A 144 ppp, la comprovació exclou una franja de fins a vuit píxels (1,4 mm) a cada costat per tolerar les ombres de l’escàner. Les marques limitades a aquesta franja poden passar desapercebudes. Les pàgines següents conserven la numeració original.
+
 La geometria de cites indexa els caràcters natius una sola vegada per pàgina i
 sincronització. Els índexs no es comparteixen entre fitxers ni sobreviuen a la
 sincronització. Es mantenen les comprovacions de la cita sencera, de les lletres

@@ -12,7 +12,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | --- | ---: | ---: |
 | Playwright | 41 | 132 |
 | Vitest | 804 | 3749 |
-| pytest | 900 | 7045 |
+| pytest | 900 | 7046 |
 
 ## Files
 
@@ -1335,7 +1335,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | pytest | [`backend/tests/test_pdf_audit_resume.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_pdf_audit_resume.py) | 2 | Python AST |
 | pytest | [`backend/tests/test_pdf_composition_harness.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_pdf_composition_harness.py) | 2 | Python AST |
 | pytest | [`backend/tests/test_pdf_correction_facsimile_pixels.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_pdf_correction_facsimile_pixels.py) | 3 | Python AST |
-| pytest | [`backend/tests/test_pdf_extraction_cache.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_pdf_extraction_cache.py) | 8 | Python AST |
+| pytest | [`backend/tests/test_pdf_extraction_cache.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_pdf_extraction_cache.py) | 9 | Python AST |
 | pytest | [`backend/tests/test_pdf_headings_and_granularity.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_pdf_headings_and_granularity.py) | 3 | Python AST |
 | pytest | [`backend/tests/test_pdf_quote_matching.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_pdf_quote_matching.py) | 18 | Python AST |
 | pytest | [`backend/tests/test_pdf_review_excerpts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_pdf_review_excerpts.py) | 11 | Python AST |
