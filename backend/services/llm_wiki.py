@@ -388,7 +388,7 @@ def process_resource(
     batch_size: int = 4,
     granularity: str = "balanced",
     expected_reading_identity: str = "",
-    reuse_results: bool = True,
+    reuse_results: bool = True, draft_source: object = None,
     review_runtime: ReadingRuntime | None = None,
     check_write: Callable[[], None] | None = None,
     offline_only: bool = False,
@@ -431,7 +431,7 @@ def process_resource(
         batch_size=batch_size,
         granularity=granularity,
         expected_reading_identity=expected_reading_identity,
-        execution_revision=runtime.identity,
+        execution_revision=runtime.identity, draft_source=draft_source,
         semantic_reading=bool(
             getattr(runtime, "snapshot", None) and runtime.snapshot.behavior_resources
         ),
@@ -634,7 +634,7 @@ def start_ingest(
                     batch_size=batch_size,
                     granularity=granularity,
                     expected_reading_identity=expected_reading_identity,
-                    reuse_results=not force,
+                    reuse_results=not force, draft_source=(reading_plan or {}).get("draft_source"),
                     review_runtime=review_runtime,
                     check_write=check_write,
                 ),

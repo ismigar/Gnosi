@@ -21,7 +21,7 @@ from backend.domains.llm_wiki.reading_concurrency import (
 from backend.domains.llm_wiki.reading_identity import reading_identity, identity_parts, map_identity, resume_semantic_state
 from backend.domains.llm_wiki.semantic_map_windows import map_windows
 from backend.domains.llm_wiki.semantic_map_reduction import MapSizeLimit, map_limit, reduce_maps
-from backend.domains.llm_wiki.semantic_context import auxiliary_limit, chunk_view, groups, overview_groups, reading_context, source_view, state_progress
+from backend.domains.llm_wiki.semantic_context import auxiliary_limit, extraction_groups, groups, overview_groups, reading_context, source_view, state_progress
 from backend.domains.llm_wiki.semantic_contracts import (
     MAP_SCHEMA, bind_interpretation, fields, interpretation_schema, validate_schema,
 )
@@ -59,7 +59,7 @@ class SemanticReader:
             self.deps.execution_revision, reader.chunks, reader.dimensions, reader.brain_index,
             granularity=reader.granularity,
         )
-        self.state: dict[str, Any] = {"engine": ENGINE_VERSION, "identity": identity, "plans": {},
+        self.state: dict[str, Any] = {"engine": ENGINE_VERSION, "identity": identity, "plans": {}, "page_planning": 1,
                                       "identity_parts": identity_parts(
                                           self.deps.execution_revision, reader.chunks, reader.dimensions, reader.brain_index,
                                           granularity=reader.granularity,
@@ -85,6 +85,18 @@ class SemanticReader:
                     error = str(self.deps.resume_job_status(candidate).get("error") or "")
                     reduce_batch(self.state, error)
                     resume_incomplete_review(self.state, error)
+        reader.legacy_review = not self.state.get("page_planning")
+        source = getattr(self.deps, "draft_source", None)
+        if not selected_resume and isinstance(source, dict) and source:
+            from backend.domains.llm_wiki.incremental_reading import reusable_drafts
+            from backend.domains.llm_wiki.reading_identity import canonical_hash
+            previous_state = self.deps.load_checkpoint(source["job"], "semantic-state")
+            drafts = reusable_drafts(previous_state, self.state["identity_parts"], self.state["reading_context"],
+                                     reader.origins, reader.chunks, reader.dimensions,
+                                     getattr(self.deps.reviewer, "identity", ""))
+            if not drafts or canonical_hash(drafts) != source["digest"]:
+                raise RuntimeError("reading_estimate_changed")
+            self.state.update(drafts)
         for plan in self.state['plans'].values():
             for row in records(plan.get('coverage')):
                 validate_boundary_coverage(row.get('reason', ''))
@@ -490,8 +502,8 @@ class SemanticReader:
                 if not remaining:
                     break
                 cap = batch_limit(self.deps.batch_size, self.state)
-                views = groups([chunk_view(c) for c in remaining[:cap * EXTRACTION_WORKERS]],
-                               self.deps.count_tokens, self.reader.budget // 5, cap)
+                views = extraction_groups(self.reader.chunks, remaining[:cap * EXTRACTION_WORKERS],
+                                          self.deps.count_tokens, self.reader.budget, cap)
                 offset = 0
                 # All batches in this wave see the same accepted observations.
                 # Save their actual inputs before payment so a resume also sees
@@ -601,6 +613,11 @@ class SemanticReader:
             raise PendingPassagesRemaining(pending)
         notes, warnings = self.deps.reduce_plans(reviewed, self.reader.origins, self.reader.dimensions)
         self.reader.warnings.extend(warnings)
+        from backend.domains.llm_wiki.reading_coherence import coherence_observations
+        self.reader.warnings.extend(coherence_observations(notes, self.reader.language))
+        if reviewer:
+            from backend.domains.llm_wiki.incremental_reading import seal_drafts
+            seal_drafts(self.state, self.reader.chunks, self.reader.origins, reviewer.identity, self.reader.granularity)
         self.state["completed"] = True
         self.save()
         return {"summary": global_map, "notes": notes, "warnings": self.reader.warnings,

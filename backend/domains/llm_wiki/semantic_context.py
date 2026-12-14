@@ -44,6 +44,21 @@ def groups(values: list[Any], count: Callable[[str], int], limit: int,
     return list(iter_groups(values, count, limit, maximum))
 
 
+def extraction_groups(chunks: list[dict[str, object]], remaining: list[dict[str, object]],
+                      count: Callable[[str], int], budget: int, cap: int) -> list[list[Any]]:
+    """Audit keys encode contiguous spans. Never bridge a reused or staged chunk."""
+    positions = {str(c["id"]): i for i, c in enumerate(chunks) if "id" in c}
+    runs: list[list[Any]] = []
+    previous = -2
+    for i, chunk in enumerate(remaining):
+        position = positions.get(str(chunk.get("id")), i)
+        if position != previous + 1:
+            runs.append([])
+        runs[-1].append(chunk_view(chunk))
+        previous = position
+    return [batch for run in runs for batch in groups(run, count, budget // 5, cap)]
+
+
 def overview_groups(chunks: list[dict[str, object]], count: Callable[[str], int], budget: int) -> list[list[Any]]:
     # Larger source-only windows give the overview continuity without inflating
     # the detailed note response. All passages participate, including the ending.

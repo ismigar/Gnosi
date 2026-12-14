@@ -131,6 +131,7 @@ class IngestionDependencies:
     semantic_reading: bool = False
     agent_directed: bool = False
     expected_reading_identity: str = ""
+    draft_source: object = None
     batch_size: int = 1
     granularity: str = "balanced"
     max_action_steps: int = 64

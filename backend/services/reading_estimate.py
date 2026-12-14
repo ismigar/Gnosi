@@ -42,6 +42,13 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
     parts = identity_parts(runtime.identity, chunks, dimensions, index, granularity=granularity) if semantic else {}
     saved, previous_plans = _saved_state(previous, identity, semantic, force, source_title, language, parts,
                                          getattr(runtime, "compatible_legacy_revision", None))
+    draft_source = None
+    if force and reviewer and previous.get("phase") == "done" and previous.get("job_id"):
+        from backend.domains.llm_wiki.incremental_reading import reusable_drafts
+        prior = llm_wiki_storage.load_checkpoint(str(previous["job_id"]), "semantic-state")
+        saved = reusable_drafts(prior, parts, fingerprint([source_title, language]), origins, chunks,
+                                dimensions, reviewer.identity)
+        draft_source = _draft_reference(previous, saved)
     count, token_method = reading_price_counter(runtime.provider, runtime.model)
     batch_size = batch_limit(batch_size, saved)
     remaining = [chunk for chunk in chunks if str(chunk["id"]) not in saved.get("plans", {})]
@@ -174,7 +181,7 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
                                      and not any(origin.get("kind") in {"audio", "video"} for origin in origins)
                                      and _can_publish_with_warnings(semantic, remaining, saved))
     from backend.services.reading_progress import coverage
-    return {"_reviewed": coverage(saved)["review_done"] if semantic else 0, **semantic_cost, **review_fields, "_reading_identity": identity, "estimate_id": fingerprint([identity, source_title, language, rates, batch_size, len(saved.get("plans", {})), previous_plans, token_method, input_bound, output_assumed, low, high, flex, *([granularity] if granularity != "balanced" else [])]),
+    return {"_draft_source": draft_source, "_reviewed": coverage(saved)["review_done"] if semantic else 0, **semantic_cost, **review_fields, "_reading_identity": identity, "estimate_id": fingerprint([identity, source_title, language, rates, batch_size, *([draft_source] if draft_source else []), len(saved.get("plans", {})), previous_plans, token_method, input_bound, output_assumed, low, high, flex, *([granularity] if granularity != "balanced" else [])]),
             "granularity": granularity,
             "agent_id": agent_id, "agent_name": agent_name, "agent_managed_by": agent_managed_by,
             "provider": runtime.provider, "model": runtime.model, "currency": "USD", "priced": priced,
@@ -191,6 +198,11 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
             "can_publish_saved_review": _can_publish_saved(semantic, remaining, saved),
             "can_publish_with_warnings": can_publish_with_warnings,
             "review_checkpoint_job_id": review_checkpoint_job_id if can_publish_with_warnings else None}
+
+
+def _draft_reference(previous: dict[str, Any], saved: dict[str, Any]) -> dict[str, str] | None:
+    from backend.domains.llm_wiki.reading_identity import canonical_hash
+    return {"job": str(previous["job_id"]), "digest": canonical_hash(saved)} if saved else None
 
 
 def _agent_identity(runtime: Any) -> tuple[str | None, str | None, str | None]:

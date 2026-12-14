@@ -77,6 +77,9 @@ def with_visual_pages(runtime: Any, reader: ContextualReader, origin_id: str, pa
     if callable(count_fn) and isinstance(input_budget, int):
         image_tokens = 2048 * max(1, len(manifest.get("pages", [])))
         if int(count_fn(wire)) + image_tokens + 256 > input_budget:
+            if phase == "verify" and not getattr(reader, "legacy_review", False):
+                from backend.domains.llm_wiki.reading_batch_recovery import ReadingInputTooLarge
+                raise ReadingInputTooLarge("Visual evidence exceeds review capacity")
             return runtime, payload
     return replace(runtime, correction_crop=png), updated
 
@@ -199,8 +202,21 @@ def attach_review_visual_pages(
     if not reasons:
         return reviewer, payload
     pages = list(reasons)[:4]
+    if getattr(reader, "legacy_review", False):
+        reasons = {k: ("image",) if v == ("scanned_prose",) else v for k, v in reasons.items()}
+    elif len(pages) == 1 and reasons[pages[0]] == ("scanned_prose",):
+        from backend.domains.llm_wiki.scan_text_check import verified_scan
+        if verified_scan(reader, origin_id, pages[0], payload):
+            return reviewer, {**payload, "corroborated_scan": {"document": labels[origin_id], "page": pages[0]},
+                              "instruction": str(payload.get("instruction", "")) +
+                              " Check every note against the supplied complete page text. Request evidence for any"
+                              " uncertainty about layout, transcription or attribution."}
     enriched = {**payload, "layout_evidence": {"document": labels[origin_id], "pages": {str(p): reasons[p] for p in pages}},
                 "instruction": str(payload.get("instruction", "")) + _LAYOUT_REVIEW}
+    if all(reason == ("scanned_prose",) for reason in reasons.values()):
+        enriched["instruction"] = str(enriched["instruction"]) + (
+            " Check the OCR against each scanned page once for all its notes, including negations, figures,"
+            " footnotes and attribution. Inspect any unexpected visual material. Resolve each note separately.")
     return with_visual_pages(reviewer, reader, origin_id, pages, enriched, phase="verify", reasons=reasons)
 
 

@@ -101,6 +101,8 @@ def localize_legacy_limit(state: dict[str, Any], count: int) -> None:
 def review_window(reader: ContextualReader, state: dict[str, Any], entries: list[dict[str, object]],
                   offset: int, pdf_repairs: set[int], checkpoints: evidence_lookup.ReviewCheckpointKeys,
                   layout_pages: dict[int, tuple[str, int]] | None) -> tuple[list[dict[str, object]], bool]:
+    from backend.domains.llm_wiki.review_page_planning import page_boundary
+    layout_pages = layout_pages or {}
     maximum = review_capacity(state, offset, len(entries))
     batch = next(iter_groups(entries[offset:offset + maximum], reader.dependencies.count_tokens, reader.budget // 3, maximum))
     ranges = {}
@@ -121,10 +123,13 @@ def review_window(reader: ContextualReader, state: dict[str, Any], entries: list
             if offset < position < offset + len(batch):
                 batch = batch[:position - offset]
         for position in range(offset + 1, offset + len(batch)):
+            # Same-page visual notes already share the specialist. Preserve
+            # every citation finding and its individual validation.
+            if state.get("page_planning") and offset in layout_pages and layout_pages.get(position) == layout_pages[offset]:
+                continue
             if (position in pdf_repairs) != (offset in pdf_repairs):
                 batch = batch[:position - offset]
                 break
-    layout_pages = layout_pages or {}
     existing = checkpoints.key(offset, len(batch)) in accepted
     # Keep validated ranges at their existing identities, regardless of new
     # visual-routing rules. Only unsaved work gets a new specialist boundary.
@@ -133,7 +138,10 @@ def review_window(reader: ContextualReader, state: dict[str, Any], entries: list
         batch = batch[:limit - offset]
         if offset not in ranges:
             from backend.domains.llm_wiki.review_sizing import response_group_size
-            batch = batch[:response_group_size(batch)]
+            end = offset + response_group_size(batch)
+            if state.get("page_planning"):
+                end = page_boundary(offset, end, layout_pages)
+            batch = batch[:end - offset]
     specialist = any(i in pdf_repairs for i in range(offset, offset + len(batch))) or (not existing and offset in layout_pages)
     return batch, specialist
 
@@ -147,9 +155,13 @@ def prepare_batch(engine: SemanticReader, entries: list[dict[str, object]], dest
     pending = engine.state.get("pending_review_groups", {})
     targets = destinations[offset:offset + len(batch)]
     original = evidence_lookup.originals(reader.chunks)
-    present = {s["id"] for _, _, _, _, sources in targets for s in sources}
-    retrieved = relevant([s for s in original if s["id"] not in present], encoded(batch), engine.deps.count_tokens,
-                         auxiliary_limit(reader.budget, 10, 8000))
+    from backend.domains.llm_wiki.review_page_planning import review_sources
+    limit = auxiliary_limit(reader.budget, 10, 8000)
+    if reader.legacy_review:
+        present = {s["id"] for _, _, _, _, sources in targets for s in sources}
+        retrieved = relevant([s for s in original if s["id"] not in present], encoded(batch), engine.deps.count_tokens, limit)
+    else:
+        retrieved = review_sources(reader.chunks, original, targets, batch, engine.deps.count_tokens, limit, relevant)
     payload: dict[str, object] = {
         "global_map": global_map, "all_notes_map": notes_map, "notes": batch,
         "available_originals": evidence_lookup.catalog(original, engine.deps.count_tokens, auxiliary_limit(reader.budget, 12, 6000)),

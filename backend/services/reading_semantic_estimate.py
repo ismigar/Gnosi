@@ -12,7 +12,7 @@ from typing import Any
 
 from backend.domains.llm_wiki.chunking import encoded
 from backend.domains.llm_wiki.reading_granularity import granularity_estimate_factors
-from backend.domains.llm_wiki.semantic_context import chunk_view, groups, overview_groups
+from backend.domains.llm_wiki.semantic_context import chunk_view, extraction_groups, overview_groups
 from backend.domains.llm_wiki.semantic_contracts import interpretation_schema
 from backend.domains.llm_wiki.semantic_map_reduction import map_limit, reduction_groups
 
@@ -74,7 +74,7 @@ def phase_estimate(runtime: Any, chunks: list[dict[str, object]], remaining: lis
         synthesis += count
     if saved.get("global_map") and runtime.count_tokens(saved["global_map"]) <= map_size:
         synthesis = 0
-    extract = len(groups([chunk_view(c) for c in remaining], runtime.count_tokens, budget // 5, batch_size))
+    extract = len(extraction_groups(chunks, remaining, runtime.count_tokens, budget, batch_size))
     measure = price_count or runtime.count_tokens
     source_views = [encoded(chunk_view(c)) for c in chunks]
     source = sum(measure(view) for view in source_views)
