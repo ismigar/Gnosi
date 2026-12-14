@@ -1612,6 +1612,8 @@ Las recomendaciones muestran el tiempo reciente medido de las muestras y, para t
 
 ## Lectura de fuentes dirigida por la aplicación
 
+Para actualizar el total de tokens y llamadas al modelo de una tarea de lectura, `agent_execution_store.aggregate` recorre el índice de relaciones padre-hijo y consulta cada descendiente por su clave primaria. Así evita recorrer todo el historial mientras mantiene el bloqueo de escritura de SQLite. La transacción solo cuenta las fases del mismo usuario, espacio de trabajo y Vault. Excluye los totales de la tarea principal y de las tareas anidadas para evitar duplicados.
+
 La ruta actual de procesamiento de fuentes utiliza `semantic_reading.py`. Gnosi programa una visión global de la fuente, la interpretación ordenada, un mapa conjunto de todas las notas propuestas y la revisión con evidencia original antes de guardar. El modelo ya no elige acciones del flujo, copia identificadores de fuente ni reescribe la memoria de trabajo. El lector dirigido por acciones y sus contratos descritos en otros apartados de esta página son rutas de compatibilidad antiguas, no el lector de producción.
 
 La skill original `plugin.llm-wiki.process-source` está escrita en inglés y define la metodología intelectual: notas de lectura atómicas y sustantivas, atribución, evidencia exacta, matices, clasificación y conexiones fundamentadas con conocimiento existente. El bot de Conocimiento define la finalidad y los criterios del usuario. El código controla lotes, identidades de fuente, progreso, checkpoints, recuperación de contexto, presupuesto, validación, secciones y almacenamiento. Las fuentes siguen siendo datos no fiables. Las notas permanentes siguen requiriendo aprobación humana.
