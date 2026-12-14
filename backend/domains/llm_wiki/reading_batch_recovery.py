@@ -63,11 +63,11 @@ def _has_answer_tokens(error: Exception | str) -> bool:
 
 
 def reduce_batch(state: dict[str, Any], error: Exception | str) -> bool:
-    """At most two reductions (4→2→1); no retry for reasoning-only exhaustion."""
+    """Leave automatic mode on exhaustion, then halve down to one."""
     size = delivered_batch_size(state)
     if size <= 1 or not _has_answer_tokens(error):
         return False
-    limit = max(1, size // 2)
+    limit = min(3, max(1, size // 2))
     if batch_limit(4, state) <= limit:
         return False
     state["batch_size_limit"] = limit

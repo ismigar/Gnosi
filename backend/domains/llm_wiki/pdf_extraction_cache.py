@@ -10,7 +10,7 @@ from filelock import FileLock
 
 from backend.utils.safe_io import safe_write_json
 
-EXTRACTION_VERSION = 2
+EXTRACTION_VERSION = 3
 
 
 def file_digest(path: Path) -> str:

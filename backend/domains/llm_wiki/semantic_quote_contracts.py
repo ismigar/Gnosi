@@ -119,3 +119,6 @@ def share_review_sections(payload: dict[str, Any]) -> None:
     if len(encoded(replacement)) + len(instruction) < len(encoded({"source_quotes": catalog})):
         payload.update(replacement)
         payload["instruction"] += instruction
+        if payload.get("phase") == "interpret":
+            from backend.domains.llm_wiki.reading_references_compact import compact_section_quotes
+            compact_section_quotes(payload)

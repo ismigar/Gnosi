@@ -49,7 +49,8 @@ def _unfinished_reviews(saved: dict[str, Any], count: int, planned: int) -> int:
 
 def phase_estimate(runtime: Any, chunks: list[dict[str, object]], remaining: list[dict[str, object]],
                    dimensions: list[dict[str, object]], saved: dict[str, Any], batch_size: int,
-                   *, price_count: Callable[[str], int] | None = None,
+                   *, visual: dict[str, dict[int, tuple[str, ...]]] | None = None,
+                   price_count: Callable[[str], int] | None = None,
                    route_review: Callable[[int], tuple[int, int]] | None = None,
                    granularity: str = "balanced") -> dict[str, Any]:
     factors = granularity_estimate_factors(granularity)
@@ -74,7 +75,7 @@ def phase_estimate(runtime: Any, chunks: list[dict[str, object]], remaining: lis
         synthesis += count
     if saved.get("global_map") and runtime.count_tokens(saved["global_map"]) <= map_size:
         synthesis = 0
-    extract = len(extraction_groups(chunks, remaining, runtime.count_tokens, budget, batch_size))
+    extract = len(extraction_groups(chunks, remaining, runtime.count_tokens, budget, batch_size, visual))
     measure = price_count or runtime.count_tokens
     source_views = [encoded(chunk_view(c)) for c in chunks]
     source = sum(measure(view) for view in source_views)

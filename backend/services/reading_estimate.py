@@ -77,8 +77,10 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
             budget_id, factors.review_escalation_rate, history)
         return regular, joint.calls - joint.followups
     if semantic:
+        from backend.domains.llm_wiki.pdf_visual_pages import visual_pages_for_origins
         from backend.services.reading_semantic_estimate import phase_estimate
         semantic_cost = phase_estimate(runtime, chunks, remaining, dimensions, saved, batch_size,
+                                       visual=visual_pages_for_origins(origins) if remaining else {},
                                        price_count=count, granularity=granularity, route_review=route_review)
         calls = semantic_cost["planned_calls"]
         restore_calls = 0

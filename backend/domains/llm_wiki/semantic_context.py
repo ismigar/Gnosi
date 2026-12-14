@@ -45,7 +45,8 @@ def groups(values: list[Any], count: Callable[[str], int], limit: int,
 
 
 def extraction_groups(chunks: list[dict[str, object]], remaining: list[dict[str, object]],
-                      count: Callable[[str], int], budget: int, cap: int) -> list[list[Any]]:
+                      count: Callable[[str], int], budget: int, cap: int,
+                      visual: dict[str, dict[int, tuple[str, ...]]] | None = None) -> list[list[Any]]:
     """Audit keys encode contiguous spans. Never bridge a reused or staged chunk."""
     from backend.domains.llm_wiki.reading_hierarchy import section_batches
     positions = {str(c["id"]): i for i, c in enumerate(chunks) if "id" in c}
@@ -57,7 +58,7 @@ def extraction_groups(chunks: list[dict[str, object]], remaining: list[dict[str,
             runs.append([])
         runs[-1].append(chunk)
         previous = position
-    return [batch for run in runs for batch in section_batches(run, [chunk_view(c) for c in run], count, budget // 5, cap)]
+    return [batch for run in runs for batch in section_batches(run, [chunk_view(c) for c in run], count, budget // 5, cap, visual)]
 
 
 def overview_groups(chunks: list[dict[str, object]], count: Callable[[str], int], budget: int) -> list[list[Any]]:

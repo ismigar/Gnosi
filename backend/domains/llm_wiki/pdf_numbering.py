@@ -123,6 +123,22 @@ def _aligned_number(
     return sibling
 
 
+def _variant(title: str, body: str, number: Number, active: Number) -> str:
+    # A final adjective can differ between a printed index and the body.
+    # Require the next numbered sibling and a clear start of prose.
+    if len(number) < 2 or active[:-1] != number[:-1] or int(active[-1]) + 1 != int(number[-1]):
+        return ""
+    words = _words(title)
+    if not 3 <= len(words) <= 8:
+        return ""
+    tokens = list(_WORD.finditer(body[:200]))
+    n = len(words)
+    if (len(tokens) > n and tuple(m[0].casefold() for m in tokens[:n-1]) == words[:-1]
+            and tokens[n-1][0].islower() and tokens[n][0][0].isupper()):
+        return body[:tokens[n-1].end()]
+    return ""
+
+
 def _printed_matches(
     text: str,
     by_number: dict[Number, list[str]],
@@ -140,7 +156,7 @@ def _printed_matches(
         body = text[mark.end() :]
         number = _aligned_number(number, active, body, by_number)
         for title in by_number.get(number, []):
-            if prefix := _prefix(title, body):
+            if prefix := _prefix(title, body) or _variant(title, body, number, active):
                 end = mark.end() + len(prefix)
                 result.append(Heading(number, text[mark.start() : end]))
                 break

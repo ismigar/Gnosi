@@ -342,3 +342,17 @@ def _encode_bounded_png(image: Image.Image) -> bytes | None:
             break
         current = current.resize((next_w, next_h), Image.Resampling.LANCZOS)
     return None
+
+
+def visual_pages_for_origins(origins: list[dict[str, object]]) -> dict[str, dict[int, tuple[str, ...]]]:
+    result: dict[str, dict[int, tuple[str, ...]]] = {}
+    for origin in origins:
+        if str(origin.get("kind", "")).lower() != "pdf":
+            continue
+        origin_id = str(origin.get("origin_id") or "")
+        path, digest = origin.get("_annotation_pdf_path"), origin.get("_annotation_pdf_sha256")
+        if origin_id and isinstance(path, str) and isinstance(digest, str):
+            detected = detect_visual_pdf_pages(Path(path), digest)
+            if detected:
+                result[origin_id] = detected
+    return result

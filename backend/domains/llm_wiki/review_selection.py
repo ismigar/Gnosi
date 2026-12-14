@@ -74,7 +74,7 @@ def selected_passages(chunks: list[dict[str, object]], state: dict[str, Any], gr
     # contiguous chunk IDs. Recover that association on upgrade without new calls.
     for start in range(len(chunks)):
         ids: list[object] = []
-        for chunk in chunks[start:start + 4]:
+        for chunk in chunks[start:start + state.get("observation_span", 4)]:
             ids.append(chunk["id"])
             key = "semantic-extract-" + fingerprint(ids)[:20]
             if key in observations:

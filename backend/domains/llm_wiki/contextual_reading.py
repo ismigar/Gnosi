@@ -138,20 +138,8 @@ class ContextualReader:
 
     @cached_property
     def pdf_visual_pages(self) -> dict[str, dict[int, tuple[str, ...]]]:
-        from pathlib import Path
-        from backend.domains.llm_wiki.pdf_visual_pages import detect_visual_pdf_pages
-
-        result: dict[str, dict[int, tuple[str, ...]]] = {}
-        for origin in self.origins:
-            if str(origin.get("kind", "")).lower() != "pdf":
-                continue
-            origin_id = str(origin.get("origin_id") or "")
-            path, digest = origin.get("_annotation_pdf_path"), origin.get("_annotation_pdf_sha256")
-            if origin_id and isinstance(path, str) and isinstance(digest, str):
-                detected = detect_visual_pdf_pages(Path(path), digest)
-                if detected:
-                    result[origin_id] = detected
-        return result
+        from backend.domains.llm_wiki.pdf_visual_pages import visual_pages_for_origins
+        return visual_pages_for_origins(self.origins)
 
     def pdf_origin_file(self, origin_id: str) -> tuple[str, str] | None:
         for origin in self.origins:

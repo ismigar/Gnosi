@@ -25,7 +25,7 @@ def _depth(a: Route, b: Route) -> int:
 
 
 def section_batches(run: list[Chunk], views: list[Any], count: Callable[[str], int],
-                    limit: int, cap: int) -> list[list[Any]]:
+                    limit: int, cap: int, visual: dict[str, dict[int, tuple[str, ...]]] | None = None) -> list[list[Any]]:
     """Partition a contiguous run. Prefer full sections and high-level breaks.
 
     A natural break may justify another call for a section that would fit
@@ -74,6 +74,9 @@ def section_batches(run: list[Chunk], views: list[Any], count: Callable[[str], i
     while i < size:
         result.append(views[i:ends[i]])
         i = ends[i]
+    if cap == 4:
+        from backend.domains.llm_wiki.adaptive_sections import adaptive_batches
+        return adaptive_batches(run, views, count, limit, result, visual)
     return result
 
 
@@ -187,7 +190,10 @@ def interpretation_wave(engine: Any, remaining: list[Chunk], cap: int, workers: 
     schedule = getattr(engine, "_section_schedule", None)
     if not schedule or schedule[0] != cap or schedule[1] != [c["id"] for c in remaining]:
         groups = extraction_groups(engine.reader.chunks, remaining, engine.deps.count_tokens,
-                                   engine.reader.budget, cap)
+                                   engine.reader.budget, cap, engine.reader.pdf_visual_pages)
+        from backend.domains.llm_wiki.adaptive_sections import funded_context
+        engine._context_batches = funded_context(engine.reader.chunks, remaining, groups,
+                                                 engine.deps.count_tokens, engine.reader.budget) if cap == 4 else set()
     else:
         groups = schedule[2]
     selected: list[list[Any]] = groups[:workers]

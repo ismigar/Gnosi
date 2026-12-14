@@ -55,3 +55,24 @@ def share_provisional(payload: dict[str, Any], quotes: dict[int, str], sources: 
     if len(encoded(updated)) + len(instruction) < len(encoded(provisional["changes"])):
         provisional["changes"] = updated
         payload["instruction"] += instruction
+
+
+def compact_section_quotes(payload: dict[str, Any]) -> None:
+    """Shorten only plain choices, after binding IDs to literal text and full locators."""
+    if not payload.get("section_paths"):
+        return
+    original = payload["source_quotes"]
+    compact = []
+    for source in original:
+        loc = dict(source["location"])
+        path = payload["section_paths"].get(loc.get("section_path_ref"))
+        if path and isinstance(path[-1], dict) and loc.get("section") and loc["section"] == path[-1].get("title"):
+            del loc["section"]
+        quotes = [[q["quote_id"], q["text"]] if set(q) == {"quote_id", "text"} else q
+                  for q in source["quotes"]]
+        compact.append({**source, "location": loc, "quotes": quotes})
+    rule = (" In source_quotes, a two-item array is [quote_id,text]. Keep object-format excerpts unchanged."
+            " A shared section_path_ref supplies the final section title when omitted.")
+    if len(encoded(compact)) + len(rule) < len(encoded(original)):
+        payload["source_quotes"] = compact
+        payload["instruction"] += rule

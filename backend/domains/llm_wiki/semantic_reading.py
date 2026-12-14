@@ -113,7 +113,7 @@ class SemanticReader:
             self.deps.update_job(self.reader.job_id, chunks_done=len(self.state["plans"]), **coverage(self.state),
                                  reading_audits=len(self.state.get("independent_reviews", {})),
                                  pending_passages=self.pending_count(),
-                                 effective_batch_size=batch_limit(self.deps.batch_size, self.state),
+                                 effective_batch_size=self.state.get("effective_span", batch_limit(self.deps.batch_size, self.state)),
                                  reading_engine="semantic", reading_step=self.state["step"])
 
     def ask(self, key: str, phase: str, payload: dict[str, object], schema: dict[str, Any], validate: Callable[[dict[str, object]], None],
@@ -252,6 +252,8 @@ class SemanticReader:
                 " For each primary passage set needs_specialist when ambiguity, contradiction, uncertain attribution, "
                 "missing evidence or a difficult inference needs an independent check. An open question from the author "
                 "that the draft faithfully preserves need not trigger another review.")
+        from backend.domains.llm_wiki.adaptive_sections import expand_interpretation
+        payload, evidence = expand_interpretation(self, selected, payload, evidence, schema)
         key = "semantic-extract-" + fingerprint([c["id"] for c in selected])[:20]
         return key, {"chunks": [str(c["id"]) for c in selected], "payload": payload,
                      "schema": schema, "evidence": evidence, "paired": paired}
@@ -482,7 +484,7 @@ class SemanticReader:
         ordered = {}
         for start in range(len(chunks)):
             ids: list[object] = []
-            for chunk in chunks[start:start + 4]:
+            for chunk in chunks[start:start + self.state.get("observation_span", 4)]:
                 ids.append(chunk["id"])
                 key = "semantic-extract-" + fingerprint(ids)[:20]
                 if key in observations:
@@ -521,6 +523,8 @@ class SemanticReader:
                 # precisely that context, even if a sibling was already merged.
                 for view in views:
                     key, prepared = self.prepare_interpretation(remaining[offset:offset + len(view)], global_map)
+                    self.state["observation_span"] = max(len(view), self.state.get("observation_span", 4))
+                    self.state["effective_span"] = len(view)
                     requests[key] = prepared
                     offset += len(view)
                 self.save()
@@ -537,7 +541,7 @@ class SemanticReader:
             raise PendingPassagesRemaining(count)
 
     def extract_wave(self, requests: dict[str, Any], chunks: dict[str, dict[str, object]]) -> list[str]:
-        from backend.domains.llm_wiki.reading_batch_recovery import _has_answer_tokens
+        from backend.domains.llm_wiki.reading_batch_recovery import ReadingInputTooLarge, _has_answer_tokens
         from backend.services.reading_budget import ReadingBudgetError
 
         def interpret(key: str, _report: Callable[[list[str]], None]) -> tuple[dict[str, object], list[str]]:
@@ -566,7 +570,11 @@ class SemanticReader:
                 if is_sibling_stop(error):
                     continue
                 self.state.update(last_action={"delivery": "automatic"}, last_result={"delivery": "batch", "sources": selected})
-                if reduce_batch(self.state, error) or (
+                if isinstance(error, ReadingInputTooLarge) and len(selected) > 1:
+                    # Preflight rejected the envelope. Replan only this unsent range.
+                    self.state["batch_size_limit"] = min(3, len(selected) // 2, self.state.get("batch_size_limit", 4))
+                    del requests[key]
+                elif reduce_batch(self.state, error) or (
                     _has_answer_tokens(error) and len(selected) > batch_limit(self.deps.batch_size, self.state)
                 ):
                     del requests[key]
