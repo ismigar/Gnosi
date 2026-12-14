@@ -48,6 +48,7 @@ def _unfinished_reviews(saved: dict[str, Any], count: int, planned: int) -> int:
 def phase_estimate(runtime: Any, chunks: list[dict[str, object]], remaining: list[dict[str, object]],
                    dimensions: list[dict[str, object]], saved: dict[str, Any], batch_size: int,
                    *, price_count: Callable[[str], int] | None = None,
+                   route_review: Callable[[int], tuple[int, int]] | None = None,
                    granularity: str = "balanced") -> dict[str, Any]:
     factors = granularity_estimate_factors(granularity)
     budget = runtime.input_budget
@@ -92,12 +93,14 @@ def phase_estimate(runtime: Any, chunks: list[dict[str, object]], remaining: lis
     review = max(0, planned_reviews - valid_reviews)
     if known_notes and not remaining and (saved.get("review_size_limit") or saved.get("review_range_limits")):
         review = _unfinished_reviews(saved, len(known_notes), planned_reviews)
+    review, specialist = route_review(review) if route_review else (review, 0)
+    review_source = math.ceil(2 * source * review / max(1, review + specialist))
     calls = overview + synthesis + extract + note_maps + review
     schema = interpretation_schema(1, dimensions)
     # Full source maps stay in checkpoints. Only the two contracted navigation
     # maps recur in interpretation/review; originals remain separately priced.
     repeated = calls * (2 * measure(runtime.instructions) + 3 * measure(encoded(schema)) + 2 * map_size + 2048)
-    inputs = 2 * pending + (source if overview else 0) + 2 * source * bool(review) + expected_notes * bool(note_maps) + repeated + 4000 * review
+    inputs = 2 * pending + (source if overview else 0) + review_source + expected_notes * bool(note_maps) + repeated + 4000 * review
     return {"planned_calls": calls, "memory_restore_calls": 0, "input_token_bound": inputs,
             "evidence_round_calls": MAX_EVIDENCE_ROUNDS * review,
             "evidence_input_token_bound": MAX_EVIDENCE_ROUNDS * review * budget,

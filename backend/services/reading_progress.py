@@ -23,7 +23,8 @@ def baseline(estimate: dict[str, Any]) -> dict[str, Any]:
     if estimate.get("cost_usd") is None:
         return {}
     budget = estimate.get("budget") or {}
-    return {"quoted_usd": estimate["cost_usd"], "before_usd": budget.get("spent_usd", 0),
+    return {"joint_usd": estimate.get("_joint_cost") or 0, "joint_calls": estimate.get("_joint_calls", 0),
+            "audit_usd": estimate.get("_audit_cost") or 0, "quoted_usd": estimate["cost_usd"], "before_usd": budget.get("spent_usd", 0),
             "calls": estimate.get("planned_calls", 0), "chunks": estimate.get("saved_chunks", 0),
             "audits": estimate.get("_audits", 0), "audit_passages": estimate.get("_audit_passages", 0),
             "synthesis": estimate.get("_synthesis", 0), "reviewed": estimate.get("_reviewed", 0), "phases": estimate.get("phase_calls", {}),
@@ -53,9 +54,18 @@ def _progress(job: dict[str, Any], plan: dict[str, Any]) -> float:
     read = min(1.0, chunks / total) if total else 0.0
     verified = max(0, (job.get("review_done") or 0) - plan["reviewed"])
     drafts = max(1, (job.get("review_total") or 0) - plan["reviewed"])
-    completed = read * (phases.get("overview", 0) + phases.get("interpretation", 0))
+    # Weight a pending specialist phase by its own price. Many inexpensive
+    # extraction calls must not consume the forecast for an untouched audit.
+    audit = phases.get("independent_review", 0)
+    joint = plan.get("joint_calls", 0)
+    quoted = plan.get("quoted_usd", 0)
+    joint_price, audit_price = plan.get("joint_usd", 0), plan.get("audit_usd", 0)
+    weighted = bool(quoted and (joint_price or audit_price))
+    unit = max(0, quoted - joint_price - audit_price) / max(1, plan["calls"] - joint - audit) if weighted else 1.0
+    completed = read * (phases.get("overview", 0) + phases.get("interpretation", 0)) * unit
     if verified:
-        completed += phases.get("joint_map", 0) + phases.get("review", 0) * min(1.0, verified / drafts)
+        reviews = (phases.get("review", 0) - joint) * unit + (joint_price if weighted else joint)
+        completed += phases.get("joint_map", 0) * unit + reviews * min(1.0, verified / drafts)
     if job.get("review_total") and job.get("review_done") == job["review_total"]:
         audits = max(0, job.get("reading_audits", 0) - plan.get("audits", 0))
         # A grouped call can validate many passages. Compare passage receipts
@@ -63,9 +73,9 @@ def _progress(job: dict[str, Any], plan: dict[str, Any]) -> float:
         passages = plan.get("audit_passages", 0)
         if passages:
             audit_calls = max(0, phases.get("independent_review", 0) - plan.get("synthesis", 0))
-            completed += audit_calls * min(1.0, audits / passages)
+            completed += audit_calls * min(1.0, audits / passages) * (audit_price / max(1, audit) if weighted else 1.0)
     # Keep the final synthesis outstanding until completion.
-    return min(0.99, completed / plan["calls"])
+    return min(0.99, completed / (quoted if weighted else plan["calls"]))
 
 
 def forecast(job: dict[str, Any], budget: dict[str, Any], plan: dict[str, Any]) -> dict[str, Any]:
@@ -82,7 +92,10 @@ def forecast(job: dict[str, Any], budget: dict[str, Any], plan: dict[str, Any]) 
     # not be extrapolated to the whole book on a tiny sample.
     weight = min(1.0, 4 * ratio)
     expected = quote * (1 - weight) + (current / ratio * weight if ratio else 0)
-    remaining = max(held, expected * (1 - ratio))
+    untouched = plan.get("audit_usd", 0) if (job.get("reading_audits") or 0) <= plan.get("audits", 0) else 0
+    if (job.get("review_done") or 0) <= plan.get("reviewed", 0):
+        untouched += plan.get("joint_usd", 0)
+    remaining = max(held, untouched, expected * (1 - ratio))
     total = spent + remaining
     return {"forecast_total_usd": total, "forecast_remaining_usd": remaining,
             "forecast_warning": remaining > budget["remaining_usd"] + held + 0.005

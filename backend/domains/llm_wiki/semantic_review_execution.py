@@ -98,23 +98,21 @@ def localize_legacy_limit(state: dict[str, Any], count: int) -> None:
     del state["review_size_limit"]
 
 
-def prepare_batch(engine: SemanticReader, entries: list[dict[str, object]], destinations: list[Target],
-                  offset: int, global_map: str, notes_map: str, pdf_repairs: set[int],
-                  checkpoints: evidence_lookup.ReviewCheckpointKeys,
-                  layout_pages: dict[int, tuple[str, int]] | None = None) -> ReviewBatch:
-    reader = engine.reader
-    maximum = review_capacity(engine.state, offset, len(entries))
-    batch = next(iter_groups(entries[offset:offset + maximum], engine.deps.count_tokens, reader.budget // 3, maximum))
+def review_window(reader: ContextualReader, state: dict[str, Any], entries: list[dict[str, object]],
+                  offset: int, pdf_repairs: set[int], checkpoints: evidence_lookup.ReviewCheckpointKeys,
+                  layout_pages: dict[int, tuple[str, int]] | None) -> tuple[list[dict[str, object]], bool]:
+    maximum = review_capacity(state, offset, len(entries))
+    batch = next(iter_groups(entries[offset:offset + maximum], reader.dependencies.count_tokens, reader.budget // 3, maximum))
     ranges = {}
-    accepted = engine.state["reviewed_groups"]
-    for start, size in engine.state.get("reviewed_ranges", {}).items():
+    accepted = state["reviewed_groups"]
+    for start, size in state.get("reviewed_ranges", {}).items():
         position = int(start)
         if 0 < size <= len(entries) - position and checkpoints.key(position, size) in accepted:
             ranges[position] = size
-    pending = engine.state.get("pending_review_groups", {})
+    pending = state.get("pending_review_groups", {})
     for key, finding in pending.items():
         position, size = finding["offset"], finding["size"]
-        if 0 < size <= review_capacity(engine.state, position, len(entries)) and checkpoints.key(position, size) == key:
+        if 0 < size <= review_capacity(state, position, len(entries)) and checkpoints.key(position, size) == key:
             ranges.setdefault(position, size)
     if offset in ranges:
         batch = entries[offset:offset + ranges[offset]]
@@ -136,6 +134,17 @@ def prepare_batch(engine: SemanticReader, entries: list[dict[str, object]], dest
         if offset not in ranges:
             from backend.domains.llm_wiki.review_sizing import response_group_size
             batch = batch[:response_group_size(batch)]
+    specialist = any(i in pdf_repairs for i in range(offset, offset + len(batch))) or (not existing and offset in layout_pages)
+    return batch, specialist
+
+
+def prepare_batch(engine: SemanticReader, entries: list[dict[str, object]], destinations: list[Target],
+                  offset: int, global_map: str, notes_map: str, pdf_repairs: set[int],
+                  checkpoints: evidence_lookup.ReviewCheckpointKeys,
+                  layout_pages: dict[int, tuple[str, int]] | None = None) -> ReviewBatch:
+    reader = engine.reader
+    batch, specialist = review_window(reader, engine.state, entries, offset, pdf_repairs, checkpoints, layout_pages)
+    pending = engine.state.get("pending_review_groups", {})
     targets = destinations[offset:offset + len(batch)]
     original = evidence_lookup.originals(reader.chunks)
     present = {s["id"] for _, _, _, _, sources in targets for s in sources}
@@ -167,8 +176,7 @@ def prepare_batch(engine: SemanticReader, entries: list[dict[str, object]], dest
     key = checkpoints.key(offset, len(batch))
     return ReviewBatch(offset, batch, targets, retrieved, payload,
                        review_schema(len(batch), reader.dimensions, require_resolution=True, allow_requests=True),
-                       key, any(i in pdf_repairs for i in range(offset, offset + len(batch)))
-                       or (not existing and offset in layout_pages),
+                       key, specialist,
                        tuple(pending.get(key, {}).get("review_jobs", [])))
 
 
@@ -451,6 +459,12 @@ def run_review_queue(engine: SemanticReader, batches: Iterator[ReviewBatch], def
     return recover_wave(engine, failures, completed)
 
 
+def stale_review(state: dict[str, Any], key: str, specialist: bool, revision: str | None) -> bool:
+    revisions = state.get("pdf_review_revisions", {})
+    previous = revisions.get(key, state.get("independent_revision") if specialist else None)
+    return bool(specialist or previous) and previous != revision
+
+
 def revalidate_saved_batch(engine: SemanticReader, batch: ReviewBatch) -> ReviewBatch | None:
     """Reuse only accepted evidence; retain rejected decisions for the audit."""
     from jsonschema import ValidationError
@@ -458,11 +472,8 @@ def revalidate_saved_batch(engine: SemanticReader, batch: ReviewBatch) -> Review
     if answer is None:
         return batch
     revisions = engine.state.get("pdf_review_revisions", {})
-    previous_revision = revisions.get(batch.key)
-    if batch.pdf_reviewer and batch.key not in revisions:
-        previous_revision = engine.state.get("independent_revision")
     reviewer = getattr(engine.deps, "reviewer", None)
-    if (batch.pdf_reviewer or previous_revision) and previous_revision != getattr(reviewer, "identity", None):
+    if stale_review(engine.state, batch.key, batch.pdf_reviewer, getattr(reviewer, "identity", None)):
         engine.state.setdefault("invalidated_review_groups", {})[batch.key] = {
             "answer": answer, "error": "The PDF source reviewer revision could not be verified",
         }
