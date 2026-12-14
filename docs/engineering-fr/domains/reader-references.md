@@ -492,6 +492,8 @@ pages contenant des images est une erreur explicite ; les pages blanches restent
 acceptées. Les ressources natives sont fermées même en cas d’échec. Le cache
 conserve les preuves sans certifier la précision de l’OCR.
 
+Si une page contenant des images est dépourvue de texte intégré et que l’OCR se termine sans erreur mais ne détecte aucun texte, l’extraction se poursuit uniquement si tout l’intérieur de la page rendue est blanc. À 144 ppp, le contrôle exclut une bande de huit pixels au maximum (1,4 mm) de chaque côté pour tolérer les ombres du scanner. Les marques limitées à cette bande peuvent passer inaperçues. Les pages suivantes conservent leur numérotation d’origine.
+
 La géométrie des citations indexe les caractères natifs une seule fois par page
 et par synchronisation. Les index ne passent pas d’un fichier à un autre et ne
 survivent pas à la synchronisation. Les contrôles de citation intégrale, de

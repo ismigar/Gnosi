@@ -107,7 +107,9 @@ def test_ocr_failure_cannot_drop_a_page_or_leave_native_resources_open(tmp_path,
         def __init__(self, _):
             self.pages = [SimpleNamespace(extract_text=lambda: '', images=['cover'])]
     class Image:
-        def save(self, _): pass
+        def save(self, path):
+            from PIL import Image
+            Image.new("RGB", (20, 20), "black").save(path)
         def close(self): closed.append('image')
     class Bitmap:
         def to_pil(self): return Image()
@@ -152,3 +154,33 @@ def test_pdf_origin_carries_the_digest_used_to_extract_its_text(tmp_path, monkey
     revised, = _extract_path(pdf, 0)
     assert revised['segments'] == origin['segments']
     assert revised['_annotation_pdf_sha256'] == file_digest(pdf) != expected
+
+
+def test_empty_ocr_skips_only_blank_scans_and_preserves_page_numbers(tmp_path, monkeypatch):
+    import logging
+
+    from PIL import Image, ImageDraw
+
+    from backend.domains.llm_wiki import documents
+
+    monkeypatch.setattr(documents.shutil, "which", lambda _: "tesseract")
+    path = tmp_path / "scans.pdf"
+    blank = Image.new("RGB", (680, 1000), "white")
+    shadow = blank.copy()
+    ImageDraw.Draw(shadow).rectangle((676, 0, 679, 999), fill="black")
+    cover = Image.new("RGB", blank.size, "black")
+
+    def read(middle):
+        blank.save(path, append_images=[middle, cover], save_all=True, resolution=144, quality=100)
+        answers = iter(["", "", "Chapter one"])
+        return documents.extract_pdf(
+            path, run_tesseract=lambda _: next(answers), temporary_root=lambda: tmp_path,
+            logger=logging.getLogger(__name__),
+        )
+
+    segment, = read(shadow)
+    assert segment["text"] == "Chapter one"
+    assert segment["locator"]["page"] == 3
+    ImageDraw.Draw(shadow).text((300, 500), "1", fill="#eeeeee")
+    with pytest.raises(RuntimeError, match="OCR incomplete on page 2"):
+        read(shadow)

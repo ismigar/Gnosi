@@ -500,6 +500,8 @@ publish the cache. Missing OCR on image pages is an explicit extraction failure;
 blank pages remain allowed. Native rendering resources close even after failure.
 This cache preserves evidence, not a certificate of OCR accuracy.
 
+If an image page has no embedded text and OCR succeeds but returns no text, extraction continues only when the rendered interior is entirely white. At 144 dpi the check ignores a border of up to eight pixels (1.4 mm) on each side to tolerate scanner shadows. Marks confined to this border can be missed. Subsequent pages keep their original numbers.
+
 Citation geometry caches its native-character text index once per page and per
 synchronization. Indexes never survive a synchronization or cross attachments.
 Full-span, exact-letter and ambiguity checks remain unchanged; only repeated
