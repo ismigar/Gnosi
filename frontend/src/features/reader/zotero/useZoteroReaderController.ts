@@ -7,6 +7,7 @@ import {
   type RefObject,
 } from 'react';
 
+import { readerPosition } from './zoteroReaderPosition';
 import { logError } from '../../../shared/notifications/notifyError';
 import { transportFetch } from '../../../shared/api/transports';
 import { canonicalDocumentSource } from '../../../shared/resources/documentSourceIdentity';
@@ -17,6 +18,7 @@ import {
   postWindowMessage,
   subscribeWindowEvent,
 } from '../../../shared/platform/browser-events';
+import { subscribeReaderTabKeys } from '../../../shared/platform/document-tab-keys';
 import {
   fetchPersistedAnnotations,
   persistDeleteAnnotations,
@@ -109,7 +111,12 @@ export function useZoteroReaderController({
   noSourceMessage,
   rawSrc,
 }: ZoteroReaderControllerOptions): ZoteroReaderController {
+  const position = useMemo(() => readerPosition(rawSrc, kind), [rawSrc, kind]);
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  useEffect(() => {
+    const frame = iframeRef.current;
+    return frame ? subscribeReaderTabKeys(frame) : undefined;
+  }, [rawSrc]);
   const hostReadyRef = useRef(false);
   const initSentRef = useRef(false);
   const locationRef = useRef<DocumentLocationEventDetail | null>(location);
@@ -228,13 +235,17 @@ export function useZoteroReaderController({
         kind,
         language,
         location: locationRef.current,
-        options: { authorName: 'User', readOnly: false },
+        options: {
+          authorName: 'User',
+          readOnly: false,
+          ...(!locationRef.current && position.initialOptions()),
+        },
         pdfUrl,
       },
       target: 'zotero-reader',
       type: 'init',
     }, currentBrowserOrigin());
-  }, [annotationsLoaded, direction, kind, language, pdfUrl]);
+  }, [annotationsLoaded, direction, kind, language, pdfUrl, position]);
 
   useEffect(() => {
     sendInitIfReady();
@@ -290,6 +301,8 @@ export function useZoteroReaderController({
       sendInitIfReady();
     } else if (messageType === 'ready') {
       setReadySource(rawSrc);
+    } else if (messageType === 'view-state' && initSentRef.current && event.data.primary === true) {
+      position.save(event.data.state);
     } else if (messageType === 'error') {
       setReaderError({
         source: rawSrc,
@@ -302,7 +315,7 @@ export function useZoteroReaderController({
     } else if (messageType === 'open-link' && typeof event.data.url === 'string') {
       openBrowserWindow(event.data.url, '_blank', 'noopener,noreferrer');
     }
-  }), [deleteAnnotations, rawSrc, saveAnnotations, sendInitIfReady]);
+  }), [deleteAnnotations, position, rawSrc, saveAnnotations, sendInitIfReady]);
 
   const openExternal = useCallback(
     () => openReaderDocumentExternally(rawSrc),

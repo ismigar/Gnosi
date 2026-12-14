@@ -19,7 +19,7 @@ let restore: (workspace: SavedWorkspace) => Promise<void>;
 let context: DashboardController;
 let openTabs: Tab[];
 let rerender: () => void;
-beforeEach(() => {
+beforeEach(async () => {
     testGlobal.IS_REACT_ACT_ENVIRONMENT = true;
     vi.clearAllMocks();
     mocks.vault = 'vault';
@@ -38,7 +38,7 @@ beforeEach(() => {
     root = createRoot(container);
     function Harness() { restore = useSavedWorkspaces(context).restoreWorkspace; return null; }
     rerender = () => { root.render(<Harness />); };
-    act(rerender);
+    await act(async () => { rerender(); await Promise.resolve(); });
 });
 afterEach(() => { act(() => { root.unmount(); }); container.remove(); resetApiTestStorage(); delete testGlobal.IS_REACT_ACT_ENVIRONMENT; });
 function workspace(): SavedWorkspace {

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { fetchVaultHome, saveVaultHome } from '../../../shared/api/vault-home';
 import { getActiveVaultId } from '../../../shared/api/vault-context';
 import { notifyError } from '../../../shared/notifications/notifyError';
+import { lastWorkspace } from './useLastWorkspace';
 import type { DashboardActions } from './useDashboardActions';
 
 export function useVaultHome(context: Pick<DashboardActions, 'nestedPath' | 'loadPage' | 't' | 'activeTabId'>) {
@@ -11,7 +12,7 @@ export function useVaultHome(context: Pick<DashboardActions, 'nestedPath' | 'loa
     const vaultId = getActiveVaultId();
     const ready = Boolean(home && home.vaultId === vaultId);
     const homeId = ready ? home?.id ?? null : null;
-    const { nestedPath, loadPage, t } = context;
+    const { activeTabId, nestedPath, loadPage, t } = context;
     useEffect(() => {
         const controller = new AbortController();
         void fetchVaultHome(controller.signal).then(id => {
@@ -25,9 +26,9 @@ export function useVaultHome(context: Pick<DashboardActions, 'nestedPath' | 'loa
     useEffect(() => {
         if (!ready || entered.current === vaultId) return;
         entered.current = vaultId;
-        // Never replace an explicit deep link with the home page.
-        if (!nestedPath && homeId) void loadPage(homeId);
-    }, [ready, nestedPath, homeId, loadPage, vaultId]);
+        // Home is the fallback only when no explicit target or previous session owns startup.
+        if (!nestedPath && !activeTabId && homeId && !lastWorkspace()) void loadPage(homeId);
+    }, [ready, nestedPath, homeId, loadPage, vaultId, activeTabId]);
     const toggleHome = async () => {
         if (saving || !ready || !context.activeTabId) return;
         const next = homeId === context.activeTabId ? null : context.activeTabId;

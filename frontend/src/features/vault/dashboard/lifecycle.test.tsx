@@ -77,6 +77,23 @@ describe('dashboard lifecycle and integrations', () => {
     expect(harness.current.tabs[0]?.content).toBe('body');
     expect(vault.saveVaultPage).not.toHaveBeenCalled();
   });
+  it('clears a closed page route when keeping only an attachment', async () => {
+    harness = await renderController(`page/${PAGE_ID}`);
+    await harness.run(state => {
+      state.setTabs(previous => [...previous, { id: 'pdf', title: 'Paper', isPdf: true, src: '/test.pdf' }]);
+    });
+    await harness.run(state => { state.handleCloseOthers('pdf'); });
+    expect(harness.current.nestedPath).toBe('');
+    expect(harness.current.activeTabId).toBe('pdf');
+    expect(harness.current.tabs.map(tab => tab.id)).toEqual(['pdf']);
+  });
+  it('removes a closed page from the route even when closing the last tab', async () => {
+    harness = await renderController(`page/${PAGE_ID}`);
+    await harness.run(state => { state.handleTabClose(PAGE_ID); });
+    expect(harness.current.nestedPath).toBe('');
+    expect(harness.current.activeTabId).toBeNull();
+    expect(harness.current.tabs).toEqual([]);
+  });
   it('preserves keyboard routing: Alt+K opens search, Cmd+K remains available to the editor', async () => {
     harness = await renderController();
     const editorShortcut = new KeyboardEvent('keydown', { key: 'k', metaKey: true, cancelable: true });

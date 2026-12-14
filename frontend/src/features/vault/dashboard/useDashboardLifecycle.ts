@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { subscribeDocumentEvent, subscribeWindowEvent } from '../../../shared/platform/browser-events';
+import { vaultPath } from '../../../shared/routing/vaultRouting';
 import { writeStorage } from '../../../shared/platform/browser-storage';
 import { getTableIdFromTab } from './tab-model';
 import { EDIT_LOCKS } from './storage';
@@ -41,6 +42,9 @@ export function useDashboardLifecycle(context: DashboardActions) {
     const synchronizeRoute = useEffectEvent(() => {
         const { setActiveTabId, setActiveTableId, setViewMode, setActiveViewId, setTabs, activeViewId, handleTableSelect, loadPage, pagesRef, t } = context;
         if (!nestedPath) {
+            // A close can replace a stale URL with the Knowledge root while
+            // another document is still selected.
+            if (activeTabId && context.tabs.some(tab => tab.id === activeTabId)) return;
             setActiveTabId(null);
             setActiveTableId(null);
             setViewMode('editor');
@@ -95,6 +99,14 @@ export function useDashboardLifecycle(context: DashboardActions) {
             return;
         synchronizeRoute();
     }, [nestedPath, registry.tables]);
+    const clearReaderRoute = useEffectEvent(() => {
+        // Attachments have no page URL. Do not retain the page that opened
+        // them as a direct target on the next launch.
+        if (nestedPath && context.tabs.some(tab => tab.id === activeTabId && tab.isPdf)) {
+            void context.navigate(vaultPath('knowledge'), { replace: true });
+        }
+    });
+    useEffect(() => { clearReaderRoute(); }, [activeTabId]);
     const refreshActiveTable = useEffectEvent(() => {
         if (activeTableId)
             void context.fetchPagesByTable(activeTableId);
