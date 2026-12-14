@@ -51,6 +51,7 @@ def history(reviewer: Any, budget_id: str, rows: list[Observation] | None = None
 
 
 def _known(reader: ContextualReader, saved: dict[str, Any], revision: str) -> tuple[int, Counter[Group]]:
+    from backend.domains.llm_wiki.semantic_review_findings import disputed_pdf
     from backend.domains.llm_wiki.semantic_review import apply_citation_findings, review_material
     from backend.services.llm_wiki_pdf_annotations import reading_citation_issues
     state = deepcopy(saved)
@@ -65,14 +66,21 @@ def _known(reader: ContextualReader, saved: dict[str, Any], revision: str) -> tu
     keys.recover_unique_ranges(state)
     localize_legacy_limit(state, len(entries))
     special: Counter[Group] = Counter()
+    pending = {**state.get("evidence_round_findings", {}), **state.get("pending_review_groups", {})}
     offset = total = 0
     while offset < len(entries):
         batch, routed = review_window(reader, state, entries, offset, repairs, keys, layout)
         key = keys.key(offset, len(batch))
         if key not in accepted or stale_review(state, key, routed, revision):
             total += 1
-            if routed:
-                special[Group(offset in layout, len(batch) == 1)] += 1
+            group = Group(offset in layout, len(batch) == 1)
+            kind = reader.chunks[targets[offset][0]].get("kind")
+            if group.single and state.get("autonomous_units") and kind == "pdf" and (
+                    disputed_pdf(kind, offset, pending) or state.get("resolved_review_findings", {}).get(key)):
+                total += 1
+                special[group] += 2
+            elif routed:
+                special[group] += 1
         offset += len(batch)
     return total, special
 

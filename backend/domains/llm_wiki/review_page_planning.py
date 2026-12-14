@@ -106,8 +106,15 @@ def neighbouring_pages(chunks: list[dict[str, object]], target: Any,
                 pages[number].append(original)
                 present.add(key)
     selected: list[dict[str, object]] = []
+    # First protect intact boundary paragraphs. An entire page with heading
+    # metadata may exceed the conservative serialized-byte counter.
+    for number in (page + 1, page + 2, page - 1, page + 3):
+        if group := pages.get(number):
+            edge = group[-1] if number < page else group[0]
+            if count(encoded([*selected, edge])) <= limit:
+                selected.append(edge)
     for number in (page + 1, page - 1, page, page + 2, page + 3):
-        group = pages.get(number)
+        group = [s for s in pages.get(number, []) if s not in selected]
         if group and count(encoded([*selected, *group])) <= limit:
             selected.extend(group)
-    return sorted(selected, key=lambda s: int(str(record(s["locator"])["page"])))
+    return [s for n in sorted(pages) for s in pages[n] if s in selected]

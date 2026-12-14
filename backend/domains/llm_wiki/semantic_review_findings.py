@@ -158,16 +158,26 @@ def include_prior_findings(batch: ReviewBatch, pending: dict[str, Any]) -> Revie
                 offsets = _finding_offsets(item, finding, start, size)
                 local = [i - batch.offset + 1 for i in common if i in offsets]
                 if local:
-                    if len(batch.targets) == 1 and batch.offset in scoped_offsets(item):
+                    # A split child may retain its original parent label even
+                    # after that parent has been pruned. Require a unique saved binding.
+                    child = (size == 1 and record(item.get("prior_finding_offsets")).get(finding) == [start]
+                             and _NOTE.match(finding) and len(_NOTE.findall(finding)) == 1)
+                    if len(batch.targets) == 1 and (child or batch.offset in scoped_offsets(item)):
                         finding = _NOTE.sub("note_1", finding, count=1)
                     positions = findings.setdefault(finding, [])
                     positions.extend(number for number in local if number not in positions)
     if not findings:
         return batch
     payload, schema = dict(batch.payload), deepcopy(batch.schema)
-    if existing:
+    if existing and "resolution_proofs" in schema["required"]:
         schema["required"].remove("resolution_proofs")
-    add_resolution_proofs(payload, schema, findings, note_count=len(batch.targets))
+    if batch.assessment_eligible:
+        batch = replace(batch, pdf_reviewer=True)
+        payload["prior_findings"] = {f"issue_{i}": {"finding": text, "notes": positions}
+                                     for i, (text, positions) in enumerate(findings.items(), 1)}
+        payload["separate_pdf_assessment"] = True
+    else:
+        add_resolution_proofs(payload, schema, findings, note_count=len(batch.targets))
     return replace(batch, payload=payload, schema=schema)
 
 
