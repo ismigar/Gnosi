@@ -13,7 +13,7 @@ from backend.domains.llm_wiki.pdf_page_context import PageContext, page_context
 from backend.domains.llm_wiki.reading_batch_recovery import (
     PassageReviewIssue, PendingPassagesRemaining, ReadingInputTooLarge, _has_answer_tokens,
 )
-from backend.domains.llm_wiki.semantic_review_findings import ReportedJointIssues, defer_review, include_prior_findings, isolate_findings, pending_windows
+from backend.domains.llm_wiki.semantic_review_findings import ReportedJointIssues, defer_review, disputed_pdf, include_prior_findings, isolate_findings, pending_windows
 from backend.domains.llm_wiki.reading_concurrency import is_sibling_stop, reading_queue, reading_worker
 from backend.domains.llm_wiki.pdf_review_excerpts import partial_citations
 from backend.domains.llm_wiki.semantic_context import auxiliary_limit, iter_groups, relevant, source_view
@@ -165,11 +165,14 @@ def prepare_batch(engine: SemanticReader, entries: list[dict[str, object]], dest
     original = evidence_lookup.originals(reader.chunks)
     from backend.domains.llm_wiki.review_page_planning import review_sources
     limit = auxiliary_limit(reader.budget, 10, 8000)
+    disputed = False
     if reader.legacy_review:
         present = {s["id"] for _, _, _, _, sources in targets for s in sources}
         retrieved = relevant([s for s in original if s["id"] not in present], encoded(batch), engine.deps.count_tokens, limit)
     else:
-        retrieved = review_sources(reader.chunks, original, targets, batch, engine.deps.count_tokens, limit, relevant)
+        disputed = len(batch) == 1 and disputed_pdf(reader.chunks[targets[0][0]].get("kind"), offset, pending)
+        retrieved = review_sources(reader.chunks, original, targets, batch, engine.deps.count_tokens, limit, relevant,
+                                   disputed=disputed)
     payload: dict[str, object] = {
         "global_map": global_map, "all_notes_map": notes_map, "notes": batch,
         "available_originals": evidence_lookup.catalog(original, engine.deps.count_tokens, auxiliary_limit(reader.budget, 12, 6000)),
@@ -193,6 +196,11 @@ def prepare_batch(engine: SemanticReader, entries: list[dict[str, object]], dest
         " A following truncated list does not erase a preceding complete, supported claim; do not invent its missing items."
         " Correct supported points missing from the bodies, and preserve them when editing wording, citations or links."
         " Another supplied note may cover the point, but verify that its body actually explains it.")
+    if disputed:
+        payload["instruction"] = str(payload["instruction"]) + (
+            " Check retrieved_originals in page and paragraph order for the missing context. Prose may continue"
+            " after an intervening table or illustration. Verify the actual link, cite each passage separately,"
+            " and never treat non-adjacent pages as one literal quote. Keep unresolved issues if still uncertain.")
     if engine.state.get("autonomous_units"):
         from backend.domains.llm_wiki.reading_granularity import granularity_review_instruction, normalize_granularity
         from backend.domains.llm_wiki.reading_units import AUTONOMY, CHECK, JOIN, candidates

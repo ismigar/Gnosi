@@ -6,7 +6,7 @@ from collections.abc import Callable
 import re
 from typing import Any
 
-from backend.domains.llm_wiki.chunking import encoded, record
+from backend.domains.llm_wiki.chunking import encoded, record, records
 from backend.domains.llm_wiki.semantic_quote_contracts import segment_source_key
 
 _PAGE = re.compile(r"\b(?:pp?|pàg(?:ina)?s?|pág(?:ina)?s?|pages?)\.?\s+(\d{1,5})\b", re.I)
@@ -55,8 +55,11 @@ def anticipated_pages(primaries: list[dict[str, object]]) -> set[tuple[str, int]
 
 def review_sources(chunks: list[dict[str, object]], originals: list[dict[str, object]],
                    targets: list[Any], entries: list[dict[str, object]],
-                   count: Callable[[str], int], limit: int, rank: Callable[..., list[dict[str, object]]]) -> list[dict[str, object]]:
+                   count: Callable[[str], int], limit: int, rank: Callable[..., list[dict[str, object]]], *,
+                   disputed: bool = False) -> list[dict[str, object]]:
     present = {segment_source_key(s) for target in targets for s in target[4]}
+    nearby = neighbouring_pages(chunks, targets[0], count, limit * 3 // 4) if disputed and len(targets) == 1 else []
+    present.update(segment_source_key(s) for s in nearby)
     wanted = anticipated_pages([target[3] for target in targets])
     owners: dict[str, set[str]] = defaultdict(set)
     for chunk in chunks:
@@ -68,8 +71,8 @@ def review_sources(chunks: list[dict[str, object]], originals: list[dict[str, ob
         page = record(segment.get("locator")).get("page")
         if type(page) is int and (label, page) in wanted and len(owners[label]) == 1:
             groups[label, page].append(segment)
-    # Reserve at least half the normal retrieval window for lexical matches.
-    selected: list[dict[str, object]] = []
+    # A disputed singleton can reserve three quarters for surrounding originals.
+    selected = list(nearby)
     for group in groups.values():
         if count(encoded([*selected, *group])) <= limit // 2:
             selected.extend(group)
@@ -77,3 +80,34 @@ def review_sources(chunks: list[dict[str, object]], originals: list[dict[str, ob
     remaining = limit - count(encoded(selected)) if selected else limit
     matches = rank(available, encoded(entries), count, remaining)
     return [*selected, *matches]
+
+
+def neighbouring_pages(chunks: list[dict[str, object]], target: Any,
+                       count: Callable[[str], int], limit: int) -> list[dict[str, object]]:
+    """Prioritize complete page groups on a disputed PDF note, even across a table."""
+    chunk, primary = chunks[target[0]], target[3]
+    label, origin = chunk.get("origin_label"), chunk.get("origin_id")
+    page = record(primary.get("locator")).get("page")
+    if (chunk.get("kind") != "pdf" or not origin or not label or type(page) is not int or page < 1
+            or any(c.get("origin_label") == label and c.get("origin_id") != origin for c in chunks)):
+        return []
+    present = {segment_source_key(s) for s in target[4]}
+    pages: dict[int, list[dict[str, object]]] = defaultdict(list)
+    for part in chunks:
+        if part.get("origin_id") != origin or part.get("origin_label") != label or part.get("kind") != "pdf":
+            continue
+        for segment in records(part.get("segments")):
+            number = record(segment.get("locator")).get("page")
+            if type(number) is not int or not max(1, page - 1) <= number <= page + 3:
+                continue
+            original = {**segment, "origin_label": label}
+            key = segment_source_key(original)
+            if key not in present:
+                pages[number].append(original)
+                present.add(key)
+    selected: list[dict[str, object]] = []
+    for number in (page + 1, page - 1, page, page + 2, page + 3):
+        group = pages.get(number)
+        if group and count(encoded([*selected, *group])) <= limit:
+            selected.extend(group)
+    return sorted(selected, key=lambda s: int(str(record(s["locator"])["page"])))

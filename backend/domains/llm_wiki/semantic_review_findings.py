@@ -135,6 +135,18 @@ def _finding_offsets(item: dict[str, Any], finding: str, start: int, size: int) 
     return labels or set(range(start, start + size))
 
 
+def disputed_pdf(kind: object, offset: int, pending: dict[str, Any]) -> bool:
+    if kind != "pdf":
+        return False
+    for item in pending.values():
+        start, size = item["offset"], item["size"]
+        if start <= offset < start + size:
+            for finding in issue_texts(item.get("prior_findings", item.get("reason"))):
+                if offset in _finding_offsets(item, finding, start, size):
+                    return True
+    return False
+
+
 def include_prior_findings(batch: ReviewBatch, pending: dict[str, Any]) -> ReviewBatch:
     existing = records(list(record(batch.payload.get("prior_findings")).values()))
     findings = {str(item["finding"]): list(cast(list[int], item["notes"])) for item in existing}

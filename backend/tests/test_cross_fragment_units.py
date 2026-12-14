@@ -125,3 +125,29 @@ def test_restatement_needs_explicit_coverage_and_matching_evidence():
     assert second["body_md"] in fold(second, "combine")[0]["body_md"]
     assert len(fold(dict(second, body_md="Una tesis de 60 páginas"), "covered")) == 2
     assert len(fold(dict(second, citations=[{"segment_id": "z", "quote": "seis meses"}]), "covered")) == 2
+
+
+def test_disputed_pdf_recovers_prose_beyond_a_table_without_crossing_documents():
+    from backend.domains.llm_wiki.review_page_planning import review_sources
+
+    def passage(page):
+        return dict(id=str(page), locator={"page": page}, text=f"original {page}", order=page, origin_label="A")
+    originals = [passage(n) for n in range(54, 60)]
+    chunk = dict(origin_label="A", origin_id="one", kind="pdf", segments=originals)
+    target = (0, 0, {}, originals[1], originals[1:3])
+    def retrieve(chunks, limit=5000, disputed=True):
+        return review_sources(chunks, originals, [target], [{}], len, limit, lambda *args: [], disputed=disputed)
+    assert retrieve([chunk]) == [originals[0], originals[3], originals[4]]
+    assert retrieve([chunk], disputed=False) == [originals[0]]
+    assert not retrieve([chunk], 40)
+    assert not retrieve([chunk, dict(chunk, origin_id="other")])
+
+
+def test_only_the_disputed_pdf_sibling_gets_extra_context():
+    from backend.domains.llm_wiki.semantic_review_findings import disputed_pdf
+
+    issue = "note_2: Missing continuation"
+    pending = {"g": dict(offset=0, size=2, prior_findings=[issue], prior_finding_offsets={issue: [1]})}
+    assert not disputed_pdf("pdf", 0, pending)
+    assert disputed_pdf("pdf", 1, pending)
+    assert not disputed_pdf("text", 1, pending)
