@@ -51,9 +51,10 @@ describe('vaultDocumentTabsModel', () => {
         });
     });
 
-    it('maps shortcuts 1–8 directly and 9 to the final tab', () => {
+    it('maps shortcuts 1–9 in order and clamps to the last available tab', () => {
         expect(tabIndexForShortcut('1', 4)).toBe(0);
         expect(tabIndexForShortcut('8', 4)).toBe(3);
+        expect(tabIndexForShortcut('9', 12)).toBe(8);
         expect(tabIndexForShortcut('9', 4)).toBe(3);
         expect(tabIndexForShortcut('0', 4)).toBeNull();
         expect(tabIndexForShortcut('1', 0)).toBeNull();

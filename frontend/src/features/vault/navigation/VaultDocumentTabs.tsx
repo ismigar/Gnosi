@@ -22,6 +22,8 @@ import {
     subscribeDocumentEvent,
     subscribeWindowEvent,
 } from '../../../shared/platform/browser-events';
+import { isDocumentTabShortcut, usesMacTabShortcuts } from '../../../shared/platform/document-tab-keys';
+import { TabMenu, type TabMenuTarget } from './vault-document-tabs/TabMenu';
 import { QuickOpenPopover } from './vault-document-tabs/QuickOpenPopover';
 import { SortableDocumentTab } from './vault-document-tabs/SortableDocumentTab';
 import {
@@ -40,6 +42,7 @@ export interface VaultDocumentTabsProps {
     readonly onQuickOpenItem?: (item: QuickOpenItem) => void;
     readonly onQuickOpenParallel?: (item: QuickOpenItem) => void;
     readonly onReorderTabs?: (tabs: DocumentTab[]) => void;
+    readonly onCloseOthers?: (tabId: string) => void;
     readonly onTabClose: (tabId: string) => void;
     readonly onTabSelect: (tabId: string) => void;
     readonly onToggleSplit: (tabId: string) => void;
@@ -59,6 +62,7 @@ export function VaultDocumentTabs({
     onQuickOpenItem,
     onQuickOpenParallel,
     onReorderTabs,
+    onCloseOthers,
     onTabClose,
     onTabSelect,
     onToggleSplit,
@@ -68,6 +72,8 @@ export function VaultDocumentTabs({
 }: VaultDocumentTabsProps) {
     const { t } = useTranslation();
     const [isQuickOpenVisible, setIsQuickOpenVisible] = useState(false);
+    const [menu, setMenu] = useState<TabMenuTarget | null>(null);
+    const dismissMenu = useCallback(() => { setMenu(null); }, []);
     const [query, setQuery] = useState('');
     const [highlightedIndex, setHighlightedIndex] = useState(0);
     const [dropdownPosition, setDropdownPosition] = useState<QuickOpenPosition>(
@@ -89,7 +95,7 @@ export function VaultDocumentTabs({
         navigator.userAgent,
     );
     const quickOpenShortcutLabel = isMac ? 'Cmd+T' : 'Ctrl+T';
-    const tabJumpShortcutLabel = isMac ? 'Cmd+1..9' : 'Ctrl+1..9';
+    const tabJumpShortcutLabel = usesMacTabShortcuts() ? 'Cmd+1..9' : 'Ctrl+1..9';
 
     const closeQuickOpen = useCallback((): void => {
         setIsQuickOpenVisible(false);
@@ -135,25 +141,29 @@ export function VaultDocumentTabs({
 
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent): void => {
+            if (event.defaultPrevented || event.isComposing) return;
+            if (tabs.length > 1 && isDocumentTabShortcut(event)) {
+                const index = tabIndexForShortcut(event.key, tabs.length);
+                const tab = index === null ? undefined : tabs[index];
+                if (tab && !document.querySelector('[aria-modal="true"]:not([inert] *), dialog[open], [data-gnosi-modal-layer]:not([inert] *)')) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    dismissMenu();
+                    closeQuickOpen();
+                    onTabSelect(tab.id);
+                    return;
+                }
+            }
             if (isEditableDocumentTarget(event.target)) return;
             if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 't') {
                 event.preventDefault();
                 openQuickOpen();
                 return;
             }
-            if (event.metaKey || event.ctrlKey) {
-                const tabIndex = tabIndexForShortcut(event.key, tabs.length);
-                if (tabIndex !== null) {
-                    event.preventDefault();
-                    const tab = tabs[tabIndex];
-                    if (tab) onTabSelect(tab.id);
-                    return;
-                }
-            }
             if (event.key === 'Escape') closeQuickOpen();
         };
-        return subscribeWindowEvent('keydown', handleKeyDown);
-    }, [closeQuickOpen, onTabSelect, openQuickOpen, tabs]);
+        return subscribeWindowEvent('keydown', handleKeyDown, true);
+    }, [closeQuickOpen, dismissMenu, onTabSelect, openQuickOpen, tabs]);
 
     useEffect(() => subscribeAppEvent(
         'gnosi:quick-open-document',
@@ -179,6 +189,7 @@ export function VaultDocumentTabs({
                 strategy={horizontalListSortingStrategy}
             >
                 {tabs.map((tab) => <SortableDocumentTab
+                    openMenu={setMenu}
                     canSplit={!tab.isTable}
                     isActive={tab.id === activeTabId}
                     isSplit={splitSet.has(tab.id)}
@@ -206,6 +217,9 @@ export function VaultDocumentTabs({
         >
             <Plus size={16} />
         </button>
+        {menu && tabs.length > 1 && tabs.some(tab => tab.id === menu.id)
+            ? <TabMenu target={menu} dismiss={dismissMenu} close={onTabClose} closeOthers={onCloseOthers} />
+            : null}
         {isQuickOpenVisible ? <QuickOpenPopover
             highlightedIndex={highlightedIndex}
             inputRef={inputRef}

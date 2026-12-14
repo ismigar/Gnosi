@@ -1,14 +1,14 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import { toast } from '../../../shared/notifications/toast';
-import { knowledgeDocumentType } from '../../../shared/routing/vaultRouting';
+import { knowledgeDocumentType, vaultPath } from '../../../shared/routing/vaultRouting';
 import { getTableIdFromTab } from './tab-model';
 import type { DashboardState } from './useDashboardState';
 import type { useNavigationHistory } from './useNavigationHistory';
 import type { usePageLoading } from './usePageLoading';
 import type { useTableNavigation } from './useTableNavigation';
-type Context = Pick<DashboardState, 'activeLoadAbortRef' | 'pageRequestAbortersRef' | 'activeTabId' | 'setActiveTabId' | 'setActiveTableId' | 'setRecordReturnFocus' | 'setSplitTabIds' | 'setSplitTableIds' | 'setTabs' | 'setViewMode' | 'splitTabIds' | 'splitTableIds' | 't' | 'tabs'> & Pick<ReturnType<typeof useNavigationHistory>, 'pushToHistory'> & Pick<ReturnType<typeof usePageLoading>, 'ensurePageTabLoaded' | 'loadPage'> & Pick<ReturnType<typeof useTableNavigation>, 'handleTableSelect'>;
+type Context = Pick<DashboardState, 'navigate' | 'nestedPath' | 'activeLoadAbortRef' | 'pageRequestAbortersRef' | 'activeTabId' | 'setActiveTabId' | 'setActiveTableId' | 'setRecordReturnFocus' | 'setSplitTabIds' | 'setSplitTableIds' | 'setTabs' | 'setViewMode' | 'splitTabIds' | 'splitTableIds' | 't' | 'tabs'> & Pick<ReturnType<typeof useNavigationHistory>, 'pushToHistory'> & Pick<ReturnType<typeof usePageLoading>, 'ensurePageTabLoaded' | 'loadPage'> & Pick<ReturnType<typeof useTableNavigation>, 'handleTableSelect'>;
 export function useDocumentTabs(context: Context) {
-    const { activeLoadAbortRef, pageRequestAbortersRef, activeTabId, ensurePageTabLoaded, handleTableSelect, loadPage, pushToHistory, setActiveTabId, setActiveTableId, setRecordReturnFocus, setSplitTabIds, setSplitTableIds, setTabs, setViewMode, splitTabIds, splitTableIds, t, tabs } = context;
+    const { navigate, nestedPath, activeLoadAbortRef, pageRequestAbortersRef, activeTabId, ensurePageTabLoaded, handleTableSelect, loadPage, pushToHistory, setActiveTabId, setActiveTableId, setRecordReturnFocus, setSplitTabIds, setSplitTableIds, setTabs, setViewMode, splitTabIds, splitTableIds, t, tabs } = context;
     const MAX_PANES = 4;
     const closeState = useRef({ tabs, splitTabIds, splitTableIds, activeTabId });
     useLayoutEffect(() => {
@@ -56,6 +56,7 @@ export function useDocumentTabs(context: Context) {
                 return;
             }
         }
+        if (nestedPath) void navigate(vaultPath('knowledge'), { replace: true });
         const nextActiveTabId = remainingSplitTabIds.find(id => remainingTabs.some(tab => tab.id === id))
             || remainingTabs.at(-1)?.id || null;
         if (nextActiveTabId) {
@@ -76,7 +77,7 @@ export function useDocumentTabs(context: Context) {
             closeState.current.activeTabId = null;
             setActiveTabId(null);
         }
-    }, [activeLoadAbortRef, pageRequestAbortersRef, pushToHistory, setRecordReturnFocus, setTabs, setSplitTabIds, setActiveTabId, setActiveTableId, setViewMode, handleTableSelect, setSplitTableIds]);
+    }, [navigate, nestedPath, activeLoadAbortRef, pageRequestAbortersRef, pushToHistory, setRecordReturnFocus, setTabs, setSplitTabIds, setActiveTabId, setActiveTableId, setViewMode, handleTableSelect, setSplitTableIds]);
     const handleToggleSplit = useCallback((tabId: string) => {
         if (tabId === activeTabId)
             return;
@@ -169,5 +170,23 @@ export function useDocumentTabs(context: Context) {
         }
         setActiveTableId(null);
     };
-    return { handleTabClose, handleToggleSplit, handleOpenParallel, handleOpenInCurrentTab, handleOpenTableParallel, handleTabSelect };
+    const handleCloseOthers = (keepId: string) => {
+        const current = closeState.current;
+        const keep = current.tabs.find(tab => tab.id === keepId);
+        if (!keep) return;
+        activeLoadAbortRef.current?.abort();
+        activeLoadAbortRef.current = null;
+        for (const tab of current.tabs) {
+            if (tab.id !== keepId) pageRequestAbortersRef.current.get(tab.id)?.abort();
+        }
+        // Select once. Closing one by one would navigate through the origins
+        // of the other tabs and could reopen a table we just closed.
+        if (current.activeTabId !== keepId) handleTabSelect(keepId);
+        else if (keep.isPdf && nestedPath) void navigate(vaultPath('knowledge'), { replace: true });
+        closeState.current = { tabs: [keep], activeTabId: keepId, splitTabIds: [], splitTableIds: [] };
+        setTabs(previous => previous.filter(tab => tab.id === keepId));
+        setSplitTabIds([]);
+        setSplitTableIds([]);
+    };
+    return { handleCloseOthers, handleTabClose, handleToggleSplit, handleOpenParallel, handleOpenInCurrentTab, handleOpenTableParallel, handleTabSelect };
 }

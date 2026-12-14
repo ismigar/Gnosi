@@ -6564,6 +6564,7 @@
   },
   "doc_tabs": {
     "remove_parallel": "Remove from parallel view",
+    "close_others": "Close other tabs",
     "close_tab": "Close tab",
     "new_tab_tooltip": "New tab or quick search ({{shortcut}}). Switch tab: {{tabShortcut}}",
     "search_placeholder": "Search pages and tables...",
