@@ -1,5 +1,11 @@
 # Gnosi changelog
 
+## Gnosi 4.0.1
+
+_2026-12-14_
+
+- Desktop users can opt in to pseudonymous usage statistics from Help and turn them off there at any time. Statistics cover daily activity, version changes and operating system. No document contents are sent.
+
 ## Gnosi 4.0.0
 
 _2026-12-08 · Release candidate_
