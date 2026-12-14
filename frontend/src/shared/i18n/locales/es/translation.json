@@ -7126,6 +7126,7 @@
   },
   "doc_tabs": {
     "remove_parallel": "Quitar de la vista paralela",
+    "close_others": "Cerrar las demás pestañas",
     "close_tab": "Cerrar pestaña",
     "new_tab_tooltip": "Nueva pestaña o búsqueda rápida ({{shortcut}}). Cambiar pestaña: {{tabShortcut}}",
     "search_placeholder": "Buscar páginas y tablas...",

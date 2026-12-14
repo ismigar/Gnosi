@@ -104,6 +104,5 @@ export function isEditableDocumentTarget(target: EventTarget | null): boolean {
 
 export function tabIndexForShortcut(key: string, tabCount: number): number | null {
     if (!/^[1-9]$/u.test(key) || tabCount <= 0) return null;
-    if (key === '9') return tabCount - 1;
     return Math.min(Number(key) - 1, tabCount - 1);
 }

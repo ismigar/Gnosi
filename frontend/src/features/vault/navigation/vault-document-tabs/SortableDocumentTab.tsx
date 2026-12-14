@@ -3,10 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
+import type { TabMenuTarget } from './TabMenu';
 import type { DocumentTab } from './vaultDocumentTabsModel';
 
 
 export interface SortableDocumentTabProps {
+    readonly openMenu: (target: TabMenuTarget) => void;
     readonly canSplit: boolean;
     readonly isActive: boolean;
     readonly isSplit: boolean;
@@ -28,6 +30,7 @@ function tabClassName(isActive: boolean, isSplit: boolean): string {
 
 
 export function SortableDocumentTab({
+    openMenu,
     canSplit,
     isActive,
     isSplit,
@@ -51,6 +54,11 @@ export function SortableDocumentTab({
         {...listeners}
         className={tabClassName(isActive, isSplit)}
         onClick={() => { onTabSelect(tab.id); }}
+        onContextMenu={event => {
+            event.preventDefault();
+            event.stopPropagation();
+            openMenu({ id: tab.id, x: event.clientX, y: event.clientY });
+        }}
         ref={setNodeRef}
         style={{
             opacity: isDragging ? 0.5 : 1,

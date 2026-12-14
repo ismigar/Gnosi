@@ -56,6 +56,7 @@ export function DashboardContent(dashboard: DashboardController) {
       splitTabIds={splitTabIds}
       onTabSelect={handleTabSelect}
       onTabClose={handleTabClose}
+      onCloseOthers={context.handleCloseOthers}
       onToggleSplit={handleToggleSplit}
       quickOpenItems={quickOpenItems}
       onQuickOpenItem={(item) => {
