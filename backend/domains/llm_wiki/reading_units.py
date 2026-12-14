@@ -1,0 +1,175 @@
+"""Plan autonomous claims. Similarity nominates pairs, never authorizes deletion."""
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from backend.domains.llm_wiki.chunking import encoded, record, records
+from backend.domains.llm_wiki.semantic_context import terms
+
+AUTONOMY = (
+    " Read each title alone. State the actual relationship, decision or consequence in concrete words,"
+    " avoiding topic labels, empty abstractions and unexplained references. Read the body without the"
+    " title, book, adjacent notes, links or quotes. Name the subject, explain the claim and why it holds,"
+    " its scope and limits as supported. When the source gives a useful example, explain exactly how it"
+    " illustrates the general rule. Never invent examples, causes or implications. Keep independent uses separate."
+)
+PLAN = (
+    " Before drafting, group the primary passages by the question they answer. Write one answer for a"
+    " principle, its rationale, example, steps and exceptions. Cite the supporting originals directly."
+    " For each absorbed passage use an empty notes list and reason 'Covered by passage_N' with the one-based"
+    " anchor in this batch. If unsure, retain distinct claims. Counts are never quotas."
+    " For instance, the role a source plays determines how much bibliographic detail to include:"
+    " explain the editions example inside that claim. Index accuracy and visual hierarchy answer different"
+    " questions. These are form examples only, never evidence."
+)
+CHECK = (
+    " Correct titles and bodies that fail this isolation test. Check that the body actually explains"
+    " each absorbed original, including how each example supports the principle. If evidence cannot"
+    " resolve a defect, request it or report the affected note in unresolved_issues."
+)
+JOIN = (
+    " Inspect unit_candidates (pairs of one-based note positions). Only if one is entirely an illustration"
+    " or restatement of the same claim, integrate both in a rewritten replacement with an informative title,"
+    " explaining the connection and retaining all claims, qualifications and original citations from both."
+    " This shortcut is only for already accurate, concise drafts with identical classifications. The replacement"
+    " body must retain both complete bodies verbatim and add a sentence explaining their connection."
+    " If that would repeat text or either draft needs correction, keep and improve each note separately."
+    " A candidate may only be removed here through JOIN. Report any policy exclusion or unsupported"
+    " candidate in unresolved_issues for separate review of that note."
+    " To consolidate, set the other note's omit_reason to exactly 'JOIN N' where N is the replacement"
+    " position. Use disjoint pairs. Keep separate if either idea is independently useful or uncertain."
+)
+_DEPENDENT = re.compile(
+    r"^(?:as (?:noted|explained) above|as in the previous note|com (?:hem vist|s.ha dit) abans|"
+    r"como (?:vimos|se dijo) antes|comme indiqué plus haut|(?:aquesta|esta|this|cette) (?:nota|note) anterior)\b", re.I)
+_EXAMPLE = re.compile(r"\b(?:ejemplo|exemple|example|ilustra|illustrates?|il·lustra|exemplifica|muestra con)\b", re.I)
+
+
+def isolation_issues(note: dict[str, Any]) -> list[str]:
+    title, body = (str(note.get(k, "")).strip() for k in ("title", "body_md"))
+    if _DEPENDENT.search(title) or _DEPENDENT.search(body):
+        return ["Replace the opening reference to previous material with the actual subject and claim."]
+    if re.fullmatch(r"(?:exemple|ejemplo|example|conclusió|conclusión|conclusion|introducció|introducción|introduction|"
+                    r"consideracions generals|consideraciones generales|general considerations)(?: \d+)?[.:]?", title, re.I):
+        return ["The title must say what the reader learns, not just label a section."]
+    return []
+
+
+def candidates(entries: list[dict[str, object]], targets: list[Any]) -> list[list[int]]:
+    pairs = []
+    for i, entry in enumerate(entries):
+        a = record(entry["note"])
+        for j in range(i + 1, min(i + 4, len(entries))):
+            b = record(entries[j]["note"])
+            if targets[i][0] != targets[j][0]:
+                continue
+            left, right = (record(targets[k][3].get("locator")) for k in (i, j))
+            if any(left.get(k) != right.get(k) for k in ("section", "section_path")):
+                continue
+            titles = terms(str(a["title"])) & terms(str(b["title"]))
+            bodies = terms(str(a["body_md"])) & terms(str(b["body_md"]))
+            if (len(titles) >= 2 or (len(bodies) >= 3 and
+                    _EXAMPLE.search(str(a["body_md"]) + " " + str(b["body_md"])))):
+                pairs.append([i + 1, j + 1])
+    return pairs
+
+
+def check_units(batch: Any, notes: list[dict[str, object]]) -> None:
+    if not batch.payload.get("autonomous_units"):
+        return
+    used: set[int] = set()
+    proposed = {slot for pair in batch.payload.get("unit_candidates", []) for slot in pair}
+    for pos, note in enumerate(notes, 1):
+        if "_review_omission" not in note:
+            if problems := isolation_issues(note):
+                raise ValueError(f"note_{pos}: {problems[0]}")
+            continue
+        reason = str(note["_review_omission"]).strip()
+        if not reason.upper().startswith("JOIN"):
+            if pos in proposed:
+                raise ValueError("A candidate needs JOIN or separate review before exclusion.")
+            if re.search(r"(?i)\b(?:consolid\w*|covered by|duplicat\w*|redundan\w*|integrat\w*|merged|absor\w*)\b", reason):
+                raise ValueError("A consolidation requires an explicit JOIN and a grounded replacement.")
+            continue
+        match = re.fullmatch(r"JOIN ([1-9][0-9]{0,5})", reason)
+        target = int(match[1]) if match else 0
+        pair = sorted((pos, target))
+        if (pair not in batch.payload.get("unit_candidates", []) or used.intersection(pair)
+                or target > len(notes) or not target or target == pos):
+            raise ValueError("Invalid or overlapping consolidation. Keep independent notes separate.")
+        used.update(pair)
+        merged = notes[target - 1]
+        originals = [batch.targets[k - 1][2] for k in pair]
+        remainder = " ".join(str(merged["body_md"]).split())
+        for original in sorted(originals, key=lambda n: len(str(n["body_md"])), reverse=True):
+            part = " ".join(str(original["body_md"]).split())
+            if not part or part not in remainder:
+                raise ValueError("Retain both complete bodies in the joined explanation or keep separate notes.")
+            remainder = remainder.replace(part, " ", 1)
+        if ("_review_omission" in merged or len(remainder.split()) < 4
+                or not all(n.get("dimensions") == merged.get("dimensions") for n in originals)):
+            raise ValueError("Consolidation needs an explicit explanation and compatible classifications.")
+        citations = {encoded(c) for c in records(merged["citations"])}
+        if not all(encoded(c) in citations for n in originals for c in records(n["citations"])):
+            raise ValueError("Keep every original citation of both notes or retain separate notes.")
+
+
+def bind_units(plans: dict[str, Any], primary: list[tuple[str, dict[str, object]]]) -> None:
+    """Resolve reader-local passage numbers while the exact extraction batch still exists."""
+    for owner, source in primary:
+        if owner not in plans:
+            continue
+        for row in plans[owner]["coverage"]:
+            if row["segment_id"] != source["id"]:
+                continue
+            match = re.fullmatch(r"Covered by passage_([1-9][0-9]{0,5})", row["reason"].strip(), re.I)
+            if match and int(match[1]) <= len(primary):
+                anchor_owner, anchor = primary[int(match[1]) - 1]
+                row["unit_anchor"] = [anchor_owner, anchor["id"], anchor.get("locator")]
+
+
+def _covered(plans: dict[str, Any], chunks: dict[str, dict[str, object]], owner: str,
+             source: dict[str, object], row: dict[str, Any]) -> bool:
+    anchor = row.get("unit_anchor")
+    if not isinstance(anchor, list) or len(anchor) != 3 or anchor[0] not in chunks:
+        return False
+    chunk = chunks[anchor[0]]
+    if chunk.get("origin_id") != chunks[owner].get("origin_id"):
+        return False
+    if not any(s["id"] == anchor[1] and s.get("locator") == anchor[2] for s in records(chunk["segments"])):
+        return False
+    for note in records(plans[anchor[0]]["notes"]):
+        if note["source_segment_id"] == anchor[1] and any(
+                c["segment_id"] == source["id"] and c.get("source_locator", source.get("locator")) == source.get("locator")
+                and str(c["quote"]) in str(source["text"]) for c in records(note["citations"])):
+            return True
+    return False
+
+
+def unit_audits(plans: dict[str, Any], chunks: list[dict[str, object]]) -> list[str]:
+    from backend.domains.llm_wiki.review_selection import passage_key
+    owners = {str(c["id"]): c for c in chunks}
+    flags = []
+    for owner, chunk in owners.items():
+        plan = plans[owner]
+        primary = {n["source_segment_id"] for n in plan["notes"]}
+        rows = {r["segment_id"]: r for r in records(plan["coverage"])}
+        for source in records(chunk["segments"]):
+            row = rows.get(source["id"], {})
+            if (source["id"] not in primary and str(row.get("reason", "")).casefold().startswith(
+                    ("covered by", "consolidated", "supporting example"))
+                    and not _covered(plans, owners, owner, source, row)):
+                flags.append(passage_key(source))
+    return flags
+
+
+def prepare_units(state: dict[str, Any], chunks: list[dict[str, object]]) -> None:
+    """Resolve coverage against bound evidence before review. Escalate unverifiable absorption."""
+    if not state.get("autonomous_units") or state.get("units_prepared"):
+        return
+    for plan in state["plans"].values():
+        # Only identical notes on the very same source, with identical evidence and classification.
+        plan["notes"] = list({encoded(n): n for n in records(plan["notes"])}.values())
+    state["unit_audits"] = unit_audits(state["plans"], chunks)
+    state["units_prepared"] = True

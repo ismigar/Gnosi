@@ -494,7 +494,9 @@ class ReadingRuntime:
             semantic_repair: OutputRepair | None
             try:
                 if selection and selection.phase == "verify":
-                    semantic_repair = selection.review_repair(text, error)
+                    from backend.domains.llm_wiki.review_categories import category_repair
+                    semantic_repair = (category_repair(text, selection.schema, selection.categories)
+                                       or selection.review_repair(text, error))
                 else:
                     draft = selection.draft_for_repair(text) if selection else text
                     semantic_repair = build_semantic_repair(prompt, draft)

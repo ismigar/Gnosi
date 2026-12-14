@@ -67,6 +67,8 @@ def isolate_findings(answer: dict[str, object], batch: ReviewBatch, reader: Cont
     if findings is None:
         return None  # A finding about the whole batch still requires a joint review.
     changes = records(answer["changes"])
+    if any(str(c.get("omit_reason", "")).strip().upper().startswith("JOIN") for c in changes):
+        return None  # The replacement and its dependent coverage must be validated together.
     schema = review_schema(1, reader.dimensions, require_resolution=True, allow_requests=True)
     accepted: dict[int, Accepted] = {}
     pending: dict[int, str] = {}

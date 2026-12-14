@@ -185,6 +185,18 @@ def prepare_batch(engine: SemanticReader, entries: list[dict[str, object]], dest
         " A following truncated list does not erase a preceding complete, supported claim; do not invent its missing items."
         " Correct supported points missing from the bodies, and preserve them when editing wording, citations or links."
         " Another supplied note may cover the point, but verify that its body actually explains it.")
+    if engine.state.get("autonomous_units"):
+        from backend.domains.llm_wiki.reading_granularity import granularity_review_instruction, normalize_granularity
+        from backend.domains.llm_wiki.reading_units import AUTONOMY, CHECK, JOIN, candidates
+        mode = normalize_granularity(reader.granularity)
+        payload["autonomous_units"] = True
+        payload["instruction"] = str(payload["instruction"]) + granularity_review_instruction(mode) + AUTONOMY + CHECK
+        payload["instruction"] = str(payload["instruction"]) + (
+            " Keep assessment concise: give decisions and reasons for corrections and findings."
+            " Do not repeat unchanged note bodies or quote catalogs in assessment. Preserve all proofs.")
+        if mode == "balanced" and getattr(engine.deps, "reviewer", None) and (pairs := candidates(batch, targets)):
+            payload["unit_candidates"] = pairs
+            payload["instruction"] = str(payload["instruction"]) + JOIN
     key = checkpoints.key(offset, len(batch))
     return ReviewBatch(offset, batch, targets, retrieved, payload,
                        review_schema(len(batch), reader.dimensions, require_resolution=True, allow_requests=True),
@@ -225,6 +237,8 @@ def validate_answer(answer: dict[str, object], batch: ReviewBatch, reader: Conte
             raise ValueError("Evidence requests need a query or concrete pages")
         notes = bind_review(canonical, batch.evidence_targets, reader.dimensions, shared_evidence=batch.evidence)
         if not requests:
+            from backend.domains.llm_wiki.reading_units import check_units
+            check_units(batch, notes)
             validate_reviewed_prose(notes, batch.evidence, reader.language)
             from backend.domains.llm_wiki.semantic_attribution import valid_source_report
 
@@ -525,6 +539,8 @@ def restore_review_result(engine: SemanticReader, batch: ReviewBatch) -> tuple[R
             raise ReadingCheckpointUnavailable(str(error)) from error
     answer = engine.state["reviewed_groups"][batch.key]
     validated = bind_review(answer, batch.evidence_targets, engine.reader.dimensions, shared_evidence=batch.evidence)
+    from backend.domains.llm_wiki.reading_units import check_units
+    check_units(batch, validated)
     validate_reviewed_prose([n for n in validated if "_review_omission" not in n], batch.evidence, engine.reader.language)
     if answer.get("unresolved_issues"):
         raise RuntimeError("reading_quality_unresolved: " + encoded(answer["unresolved_issues"]))

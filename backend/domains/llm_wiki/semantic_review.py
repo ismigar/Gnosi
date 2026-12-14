@@ -45,7 +45,8 @@ def _finalize_review_plans(
         for row in coverage:
             reasons = [str(n["_review_omission"]) for n in omitted if n["source_segment_id"] == row["segment_id"]]
             if reasons and row["segment_id"] not in retained:
-                row["reason"] = "Excluded during review: " + "; ".join(dict.fromkeys(reasons))
+                prefix = "" if all(r.startswith("Consolidated: ") for r in reasons) else "Excluded during review: "
+                row["reason"] = prefix + "; ".join(dict.fromkeys(reasons))
             validate_boundary_coverage(row.get('reason', ''))
             limitations = row.get("source_limitations")
             if isinstance(limitations, list):
@@ -118,6 +119,13 @@ def review_plans(engine: SemanticReader, global_map: str, notes_map: str, *,
     for batch, validated in review_batches(engine, entries, destinations, global_map, notes_map, pdf_repairs,
                                            checkpoints_only=checkpoints_only, layout_pages=layout, allow_unverified=allow_unverified):
         for (ci, ni, _, _, _), note in zip(batch.targets, validated, strict=True):
+            if engine.state.get("autonomous_units") and str(note.get("_review_omission", "")).strip().startswith("JOIN "):
+                slot = int(str(note["_review_omission"]).split()[1]) - 1
+                anchor = batch.targets[slot][3]
+                for row in reviewed[ci][1]["coverage"]:
+                    if row["segment_id"] == note["source_segment_id"]:
+                        row["unit_anchor"] = [str(reviewed[ci][0]["id"]), anchor["id"], anchor.get("locator")]
+                note = {**note, "_review_omission": "Consolidated: " + str(validated[slot]["title"])}
             updated = records(reviewed[ci][1]["notes"])
             updated[ni] = note
             reviewed[ci][1]["notes"] = updated

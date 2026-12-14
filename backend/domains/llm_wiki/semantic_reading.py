@@ -60,6 +60,7 @@ class SemanticReader:
             granularity=reader.granularity,
         )
         self.state: dict[str, Any] = {"engine": ENGINE_VERSION, "identity": identity, "plans": {}, "page_planning": 1,
+                                      "autonomous_units": 1,
                                       "identity_parts": identity_parts(
                                           self.deps.execution_revision, reader.chunks, reader.dimensions, reader.brain_index,
                                           granularity=reader.granularity,
@@ -238,6 +239,9 @@ class SemanticReader:
                    "brain_notes": self.reader.relevant_index("", primary, maximum=8,
                                                            limit=auxiliary_limit(self.reader.budget, 12, 4000)), **context,
                    "instruction": "Interpret the supplied primary passages in order. Return exactly one passages entry per primary passage, either containing notes or an empty notes list with a concrete omission reason. " + granularity_instruction(granularity) + " A sentence ending mid-list does not erase its already complete claims: explain each supported claim in note bodies before considering the unfinished tail. Never invent missing list items. Coverage reasons must explain substantive claims retained or source-grounded exclusion (including consolidation into a sibling note under the selected granularity), not justify loss by a processing boundary. Each note needs an exact quote from its own primary passage. Context clarifies interpretation, not additional extraction. Preserve qualifications and distinct voices; connect supported ideas with [[wikilinks]]. Record themes, unresolved questions and contradictions; do not edit previous memory or choose workflow actions."}
+        if self.state.get("autonomous_units"):
+            from backend.domains.llm_wiki.reading_units import AUTONOMY, PLAN
+            payload["instruction"] = str(payload["instruction"]) + AUTONOMY + (PLAN if granularity == "balanced" else "")
         if paired:
             payload["instruction"] = str(payload["instruction"]) + (
                 " For each primary passage set needs_specialist when ambiguity, contradiction, uncertain attribution, "
@@ -447,6 +451,9 @@ class SemanticReader:
         self.state["plans"].update(plans)
         flags = list(draft.get("review_passages", []))
         primary = [(str(c["id"]), s) for c in selected for s in records(c.get("segments"))]
+        if self.state.get("autonomous_units") and self.reader.granularity == "balanced":
+            from backend.domains.llm_wiki.reading_units import bind_units
+            bind_units(plans, primary)
         # Only credit escalation flags from accepted passages. An invalid
         # draft held for repair must not retain its old flag after correction.
         flags.extend(passage_key(s) for (owner, s), outcome in zip(primary, records(answer["passages"]), strict=True)
@@ -604,9 +611,15 @@ class SemanticReader:
             check_draft_capacity(reviewer, self.reader.chunks, self.state["plans"], self.reader.dimensions, self.reader.title, self.reader.language)
         global_map = self.overview()
         self.extract(global_map)
+        if self.reader.granularity == "balanced" and reviewer:
+            from backend.domains.llm_wiki.reading_units import prepare_units
+            prepare_units(self.state, self.reader.chunks)
         notes_map = self.note_map()
         reviewed = self.review(global_map, notes_map)
         if getattr(self.deps, "reviewer", None):
+            if self.state.get("units_prepared"):
+                from backend.domains.llm_wiki.reading_units import unit_audits
+                self.state["unit_audits"] = unit_audits({str(c["id"]): plan for c, plan in reviewed}, self.reader.chunks)
             from backend.domains.llm_wiki.independent_review import review_reading
             global_map = review_reading(self, reviewed, global_map, notes_map)
         if pending := self.pending_count():

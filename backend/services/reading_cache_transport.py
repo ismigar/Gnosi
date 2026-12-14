@@ -133,7 +133,8 @@ def _review_context(item: Any, output: dict[str, Any]) -> tuple[dict[str, Any], 
         return None
     if not isinstance(payload, dict) or payload.get("phase") != "verify" or not payload.get("global_map"):
         return None
-    keys = ("reading_engine", "phase", "resource", "language", "global_map", "all_notes_map", "properties", "instruction")
+    keys = ("reading_engine", "phase", "resource", "language", "global_map", "all_notes_map", "properties",
+            "source_document", "available_originals", "instruction")
     shared = {key: payload[key] for key in keys if key in payload}
     if envelope.get("output_schema") == output.get("schema"):
         envelope.pop("output_schema", None)

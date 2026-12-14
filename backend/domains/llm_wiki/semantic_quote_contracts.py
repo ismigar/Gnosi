@@ -86,3 +86,36 @@ def select_note(note: dict[str, Any], quotes: dict[int, str], primary_ids: list[
         key, choices = ("primary_quote_ids", primary) if quote in primary else ("context_quote_ids", context)
         value[key].append(choices[quote])
     return value
+
+
+def share_review_sections(payload: dict[str, Any]) -> None:
+    """Factor repeated PDF heading paths after quote IDs and locator bindings are frozen."""
+    from backend.domains.llm_wiki.chunking import encoded
+
+    catalog = payload["source_quotes"]
+    if "section_paths" in payload:
+        return
+    paths: dict[str, list[int]] = {}
+    for i, source in enumerate(catalog):
+        loc = source.get("location")
+        if not isinstance(loc, dict) or "section_path_ref" in loc:
+            return
+        if loc.get("page") and isinstance(loc.get("section_path"), list) and loc["section_path"]:
+            paths.setdefault(encoded(loc["section_path"]), []).append(i)
+    shared: dict[str, Any] = {}
+    compact = list(catalog)
+    for indices in paths.values():
+        if len(indices) < 2:
+            continue
+        key = f"s{len(shared) + 1}"
+        for i in indices:
+            loc = dict(catalog[i]["location"])
+            shared[key] = loc.pop("section_path")
+            compact[i] = {**catalog[i], "location": {**loc, "section_path_ref": key}}
+    if not shared:
+        return
+    instruction = " Each location.section_path_ref resolves to its exact heading path in section_paths."
+    replacement = {"section_paths": shared, "source_quotes": compact}
+    if len(encoded(replacement)) + len(instruction) < len(encoded({"source_quotes": catalog})):
+        payload.update(replacement)
+        payload["instruction"] += instruction

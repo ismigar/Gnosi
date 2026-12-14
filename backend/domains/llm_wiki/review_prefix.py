@@ -99,7 +99,12 @@ def recover_review(error: InterruptedReview, batch: ReviewBatch, reader: Context
         return
     schema = review_schema(1, reader.dimensions, require_resolution=True, allow_requests=True)
     accepted: dict[int, Accepted] = {}
+    # A closed replacement may depend on the missing half of a consolidation.
+    pairs = batch.payload.get("unit_candidates")
+    paired = {n for pair in pairs for n in pair} if isinstance(pairs, list) else set()
     for i, target in enumerate(batch.targets):
+        if i + 1 in paired:
+            continue
         name = f"note_{i + 1}"
         value = slots.get(name)
         if not isinstance(value, dict) or "omit_reason" in value:
