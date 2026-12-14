@@ -399,11 +399,14 @@ def quote_selection(request: dict[str, Any], *, number_audit_evidence: bool = Tr
     payload["instruction"] = instruction + selection_rules
     categories = {}
     if phase == "verify":
-        from backend.domains.llm_wiki.semantic_quote_contracts import share_review_sections
+        from backend.domains.llm_wiki.reading_references_compact import share_observations, share_provisional
         # Put invariant rules before variable evidence-round instructions for cache reuse.
         payload["instruction"] = selection_rules.strip() + " " + instruction
         categories = encode_categories(payload, schema)
-        share_review_sections(payload)
+        share_observations(payload)
+        share_provisional(payload, quotes, quote_sources)
+    from backend.domains.llm_wiki.semantic_quote_contracts import share_review_sections
+    share_review_sections(payload)
     return QuoteSelection(encoded(payload), schema, quotes, str(phase), primary_ids, quote_sources,
                           own_primary_ids=own_primary_ids, categories=categories)
 

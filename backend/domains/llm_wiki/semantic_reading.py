@@ -18,10 +18,11 @@ from backend.domains.llm_wiki.reading_batch_recovery import PendingPassagesRemai
 from backend.domains.llm_wiki.reading_concurrency import (
     ReadingOutcome, is_sibling_stop, reading_queue, reading_worker, repair_passages,
 )
+from backend.domains.llm_wiki.reading_hierarchy import grounded_plans, interpretation_wave, orient, upward_windows
 from backend.domains.llm_wiki.reading_identity import reading_identity, identity_parts, map_identity, resume_semantic_state
 from backend.domains.llm_wiki.semantic_map_windows import map_windows
 from backend.domains.llm_wiki.semantic_map_reduction import MapSizeLimit, map_limit, reduce_maps
-from backend.domains.llm_wiki.semantic_context import auxiliary_limit, extraction_groups, groups, overview_groups, reading_context, source_view, state_progress
+from backend.domains.llm_wiki.semantic_context import auxiliary_limit, overview_groups, reading_context, source_view, state_progress
 from backend.domains.llm_wiki.semantic_contracts import (
     MAP_SCHEMA, bind_interpretation, fields, interpretation_schema, validate_schema,
 )
@@ -60,7 +61,7 @@ class SemanticReader:
             granularity=reader.granularity,
         )
         self.state: dict[str, Any] = {"engine": ENGINE_VERSION, "identity": identity, "plans": {}, "page_planning": 1,
-                                      "autonomous_units": 1,
+                                      "autonomous_units": 1, "hierarchical_reading": 1,
                                       "identity_parts": identity_parts(
                                           self.deps.execution_revision, reader.chunks, reader.dimensions, reader.brain_index,
                                           granularity=reader.granularity,
@@ -152,7 +153,9 @@ class SemanticReader:
         return (f"Write one concise argument map within {limit} estimated tokens. "
             f"Use at most {max(40, limit // 12)} words, since the application estimates tokens conservatively. "
             "Preserve the central claims, reasoning, attribution, disagreements, caveats, unanswered questions and the ending. "
-            "Merge repetition and omit illustrative detail before omitting qualifications. Preserve document boundaries. "
+            "Map each section's question and role under its parent. Group unheaded arguments by question. "
+            "In draft maps, section paths apply until changed. Work from claims to parent sections to the whole. "
+            "Let evidence revise the provisional thesis. Preserve document boundaries and distinct voices. "
             "Do not invent reference IDs; original passages remain authoritative and available for detailed interpretation. "
             + ("This is a reduction of existing maps: produce one shorter synthesis of ALL inputs, not a list of expanded summaries. "
                if bounded else "Map ALL supplied source material; bibliographic metadata alone is not an argument map. "))
@@ -203,6 +206,7 @@ class SemanticReader:
     def overview(self) -> str:
         self.reader.phase("overview", 10)
         batches = overview_groups(self.reader.chunks, self.deps.count_tokens, self.reader.budget)
+        self.overview_windows = batches
         completed = self.state.setdefault("overview_complete", {})
         for index, material in enumerate(batches):
             if str(index) not in completed:
@@ -239,6 +243,7 @@ class SemanticReader:
                    "brain_notes": self.reader.relevant_index("", primary, maximum=8,
                                                            limit=auxiliary_limit(self.reader.budget, 12, 4000)), **context,
                    "instruction": "Interpret the supplied primary passages in order. Return exactly one passages entry per primary passage, either containing notes or an empty notes list with a concrete omission reason. " + granularity_instruction(granularity) + " A sentence ending mid-list does not erase its already complete claims: explain each supported claim in note bodies before considering the unfinished tail. Never invent missing list items. Coverage reasons must explain substantive claims retained or source-grounded exclusion (including consolidation into a sibling note under the selected granularity), not justify loss by a processing boundary. Each note needs an exact quote from its own primary passage. Context clarifies interpretation, not additional extraction. Preserve qualifications and distinct voices; connect supported ideas with [[wikilinks]]. Record themes, unresolved questions and contradictions; do not edit previous memory or choose workflow actions."}
+        orient(self, selected, payload)
         if self.state.get("autonomous_units"):
             from backend.domains.llm_wiki.reading_units import AUTONOMY, PLAN
             payload["instruction"] = str(payload["instruction"]) + AUTONOMY + (PLAN if granularity == "balanced" else "")
@@ -509,13 +514,12 @@ class SemanticReader:
                 if not remaining:
                     break
                 cap = batch_limit(self.deps.batch_size, self.state)
-                views = extraction_groups(self.reader.chunks, remaining[:cap * EXTRACTION_WORKERS],
-                                          self.deps.count_tokens, self.reader.budget, cap)
+                views = interpretation_wave(self, remaining, cap, EXTRACTION_WORKERS)
                 offset = 0
                 # All batches in this wave see the same accepted observations.
                 # Save their actual inputs before payment so a resume also sees
                 # precisely that context, even if a sibling was already merged.
-                for view in views[:EXTRACTION_WORKERS]:
+                for view in views:
                     key, prepared = self.prepare_interpretation(remaining[offset:offset + len(view)], global_map)
                     requests[key] = prepared
                     offset += len(view)
@@ -588,10 +592,8 @@ class SemanticReader:
     def note_map(self) -> str:
         if (not self.state.get("notes_map")
                 or self.deps.count_tokens(str(self.state["notes_map"])) > map_limit(self.reader.budget)):
-            notes = [n for c in self.reader.chunks for n in records(self.state["plans"][str(c["id"])].get("notes"))]
-            material = [{"title": n["title"], "body_md": n["body_md"]} for n in notes]
-            material.extend({"title": "Reading observations", "body_md": encoded(value)} for value in self.state["observations"].values())
-            summaries = [summary for i, batch in enumerate(groups(material, self.deps.count_tokens, self.reader.budget // 3))
+            windows = upward_windows(self.reader.chunks, self.state, self.deps.count_tokens, self.reader.budget // 3)
+            summaries = [summary for i, batch in enumerate(windows)
                          for summary in map_windows(self, f"semantic-note-map-{i}", batch)]
             self.state["notes_map"] = self.combine("semantic-all-notes", summaries)
             self.save()
@@ -624,7 +626,7 @@ class SemanticReader:
             global_map = review_reading(self, reviewed, global_map, notes_map)
         if pending := self.pending_count():
             raise PendingPassagesRemaining(pending)
-        notes, warnings = self.deps.reduce_plans(reviewed, self.reader.origins, self.reader.dimensions)
+        notes, warnings = self.deps.reduce_plans(grounded_plans(reviewed), self.reader.origins, self.reader.dimensions)
         if reviewer and self.state.get("unit_joins"):
             from backend.domains.llm_wiki.cross_fragment_units import consolidate
             notes = consolidate(notes, self.state["unit_joins"], self.reader.dimensions)

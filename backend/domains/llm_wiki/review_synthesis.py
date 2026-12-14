@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
-from backend.domains.llm_wiki.chunking import encoded
+from backend.domains.llm_wiki.chunking import encoded, records
 from backend.domains.llm_wiki.contextual_reading import ContextualReader, fingerprint
 from backend.domains.llm_wiki.independent_review import fits_review
 from backend.domains.llm_wiki.semantic_contracts import MAP_SCHEMA, validate_schema
@@ -53,12 +53,26 @@ def reduce_for_context(worker: ContextualReader, reviewer: ReviewRuntime, materi
     return material
 
 
+def _validate_final(answer: dict[str, object], schema: dict[str, Any]) -> None:
+    validate_schema(answer, schema)
+    validate_summary({"summary": answer["summary"]})
+    ids = [row["pair"] for row in records(answer.get("edits"))]
+    for kind in ("combine", "covered"):
+        values = answer.get(kind)
+        if isinstance(values, list):
+            ids.extend(values)
+    if not all(type(i) is int for i in ids) or len(set(ids)) != len(ids):
+        raise ValueError("Use integer pair numbers in only one list")
+
+
 def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: ReviewRuntime, global_map: str,
                notes_map: str, findings: list[dict[str, object]], *,
                reviewed: list[tuple[dict[str, object], dict[str, object]]] | None = None) -> str:
-    from backend.domains.llm_wiki.cross_fragment_units import decisions, offer, proposals
+    from backend.domains.llm_wiki.cross_fragment_units import offer, proposals, review_decisions
     instruction = ("Write the final synthesis in the requested language. Apply the accepted corrections and their evidence "
-                   "to the source and note maps. Preserve attribution, disagreement, qualifications and the limits of the sample.")
+                   "to the source and note maps. Reconcile from the passages upward: revise section conclusions and the "
+                   "overall thesis wherever a reviewed detail narrows, contradicts or corrects a higher-level map. "
+                   "Preserve attribution, disagreement, qualifications and the limits of the sample.")
     base = {"reading_engine": "semantic", "output_schema": MAP_SCHEMA, "reviewed_passages": len(findings)}
     payload: dict[str, Any] = {**base, "source_map": global_map, "notes_map": notes_map, "findings": findings, "instruction": instruction}
     saved = engine.state.get("independent_synthesis") or {}
@@ -67,30 +81,14 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
         engine.state["unit_joins"] = []
         return str(saved["answer"]["summary"]).strip()
     pairs = proposals(reviewed, worker.dimensions) if reviewed and engine.state.get("units_prepared") else []
-    while pairs:
-        candidate = offer(payload, pairs)
-        if (len(encoded(candidate["possible_equivalents"]).encode()) <= 25000
-                and fits_review(reviewer, "source-synthesis", worker.title, worker.language, candidate)):
-            payload = candidate
-            break
-        pairs = pairs[:len(pairs) // 2]
-    schema = payload["output_schema"]
-
-    def validate(answer: dict[str, object]) -> None:
-        validate_schema(answer, schema)
-        validate_summary({"summary": answer["summary"]})
-        seen: set[int] = set()
-        for kind in ("combine", "covered"):
-            ids = answer.get(kind)
-            if isinstance(ids, list):
-                if any(type(i) is not int or i in seen for i in ids):
-                    raise ValueError("Use integer pair numbers in only one list")
-                seen.update(ids)
-
-    identity = fingerprint([reviewer.identity, worker.title, worker.language, payload, *([pairs] if pairs else [])])
+    identity = fingerprint([reviewer.identity, worker.title, worker.language, payload,
+                            *([pairs, reviewer.input_budget, offer({"instruction": ""}, pairs)] if pairs else [])])
     if saved.get("key") == identity:
-        validate(saved["answer"])
-        engine.state["unit_joins"] = decisions(pairs, saved["answer"])
+        # Restore without repeating intermediate map requests on books that needed compression.
+        chosen = pairs[:saved["offered"]]
+        schema = offer(payload, chosen)["output_schema"] if chosen else MAP_SCHEMA
+        _validate_final(saved["answer"], schema)
+        engine.state["unit_joins"] = review_decisions(chosen, saved["answer"], language=worker.language)
         return str(saved["answer"]["summary"]).strip()
 
     def fits(phase: str, value: dict[str, object]) -> bool:
@@ -108,9 +106,21 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
             return fits("source-synthesis", {**base, "reviewed_evidence": items, "instruction": instruction})
         summaries = reduce_for_context(worker, reviewer, material, complete_fits)
         payload = {**base, "reviewed_evidence": summaries, "instruction": instruction}
+    # Offer edits only in space left after accounting for *all* review findings.
+    while pairs:
+        candidate = offer(payload, pairs)
+        if (len(encoded(candidate["possible_equivalents"]).encode()) <= 25000 and fits("source-synthesis", candidate)):
+            payload = candidate
+            break
+        pairs = pairs[:len(pairs) // 2]
+    schema = payload["output_schema"]
+
+    def validate(answer: dict[str, object]) -> None:
+        _validate_final(answer, schema)
+
     final = worker.ask("independent-synthesis", "source-synthesis", payload, validate, schema, executor=reviewer)
-    engine.state["unit_joins"] = decisions(pairs, final)
-    engine.state["independent_synthesis"] = {"key": identity, "answer": final}
+    engine.state["unit_joins"] = review_decisions(pairs, final, language=worker.language)
+    engine.state["independent_synthesis"] = {"key": identity, "answer": final, "offered": len(pairs)}
     engine.reader.models.extend(worker.models)
     engine.save()
     return str(final["summary"]).strip()

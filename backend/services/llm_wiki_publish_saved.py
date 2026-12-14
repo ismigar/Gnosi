@@ -232,12 +232,8 @@ def _build_offline_plan(
         from backend.domains.llm_wiki.offline_review import keep_bound_pending_notes
         keep_bound_pending_notes(reviewed, creader)
     skipped = len(pending_audits)
-    if with_warnings:
-        # Keep verified support from adjacent chunks/pages available to the
-        # reducer; the underlying origin snapshot is still checked there.
-        reviewed = [({**chunk, "evidence_segments": [*records(chunk.get("evidence_segments")),
-                                                       *records(plan.get("evidence_segments"))]}, plan)
-                    for chunk, plan in reviewed]
+    from backend.domains.llm_wiki.reading_hierarchy import grounded_plans
+    reviewed = grounded_plans(reviewed)
     notes, reduce_warnings = llm_wiki._validate_and_reduce_plans(reviewed, origins, ai_dimensions)  # noqa: SLF001
     warnings = [*sreader.reader.warnings, *reduce_warnings]
     publication: dict[str, object] = {}

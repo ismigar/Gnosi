@@ -89,7 +89,7 @@ def select_note(note: dict[str, Any], quotes: dict[int, str], primary_ids: list[
 
 
 def share_review_sections(payload: dict[str, Any]) -> None:
-    """Factor repeated PDF heading paths after quote IDs and locator bindings are frozen."""
+    """Factor repeated heading paths after quote IDs and locator bindings are frozen."""
     from backend.domains.llm_wiki.chunking import encoded
 
     catalog = payload["source_quotes"]
@@ -100,7 +100,7 @@ def share_review_sections(payload: dict[str, Any]) -> None:
         loc = source.get("location")
         if not isinstance(loc, dict) or "section_path_ref" in loc:
             return
-        if loc.get("page") and isinstance(loc.get("section_path"), list) and loc["section_path"]:
+        if isinstance(loc.get("section_path"), list) and loc["section_path"]:
             paths.setdefault(encoded(loc["section_path"]), []).append(i)
     shared: dict[str, Any] = {}
     compact = list(catalog)

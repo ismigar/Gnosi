@@ -52,15 +52,12 @@ _GRANULARITY_INSTRUCTIONS: dict[ReadingGranularity, str] = {
         "metaphors, exercises, rhetorical questions, or restatements. Keep each note to 1-2 focused exact quotes."
     ),
     "balanced": (
-        "Granularity: balanced (CONCEPT-LEVEL CONSOLIDATION). Extract ONE cohesive autonomous note per distinct "
-        "concept or framework in the section — target roughly 1 to 2 notes per section/chunk (~15-30% of body "
-        "passages), NEVER one note per paragraph. Whenever consecutive paragraphs develop one idea, enumerate "
-        "related items (such as a list of myths, steps, symptoms, or rules), or present anecdotes, case studies, "
-        "or metaphors illustrating a principle, synthesize them into ONE comprehensive note anchored on the primary "
-        "passage introducing the concept (citing 1-3 focused exact quotes, including sibling passages when helpful) "
-        "and return notes: [] on all absorbed supporting, list, transitional, or illustrative passages with a 2-4 word "
-        "omission tag naming the covering concept (e.g. 'Consolidated: <concept>' or 'Supporting example'); never write "
-        "full sentences in reason."
+        "Granularity: balanced. Use the provisional global map and any section_maps to identify the question "
+        "each section answers under its parent, including introductory prose. Technical batches never define ideas. "
+        "A short section might yield 1 to 2 notes or none. Never one note per paragraph by default. "
+        "Keep criteria separate if one can be met while another fails. For each independent answer, state the "
+        "principle in the title and integrate reasons, examples, their connection and exceptions in the body. "
+        "Use exact citations for all supporting passages. Revisit the map when an exception changes the rule."
     ),
     "exhaustive": (
         "Granularity: exhaustive (MAXIMUM DETAIL). Extract every distinct substantive claim, nuance, qualification, "

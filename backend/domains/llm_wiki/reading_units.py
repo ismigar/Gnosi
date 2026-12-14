@@ -19,9 +19,8 @@ PLAN = (
     " principle, its rationale, example, steps and exceptions. Cite the supporting originals directly."
     " For each absorbed passage use an empty notes list and reason 'Covered by passage_N' with the one-based"
     " anchor in this batch. If unsure, retain distinct claims. Counts are never quotas."
-    " For instance, the role a source plays determines how much bibliographic detail to include:"
-    " explain the editions example inside that claim. Index accuracy and visual hierarchy answer different"
-    " questions. These are form examples only, never evidence."
+    " Point directly to the note that explains and cites the passage, never a chain of omissions."
+    " Reassign an illustration to the claim it actually clarifies. The source remains authoritative."
 )
 CHECK = (
     " Correct titles and bodies that fail this isolation test. Check that the body actually explains"
@@ -173,21 +172,24 @@ def _literal_examples(plans: dict[str, Any], chunks: dict[str, dict[str, object]
 
 
 def unit_audits(plans: dict[str, Any], chunks: list[dict[str, object]], *, reviewed: bool = False) -> list[str]:
+    from backend.domains.llm_wiki.front_matter import opening_index, unverified_deferral
     from backend.domains.llm_wiki.review_selection import passage_key
     owners = {str(c["id"]): c for c in chunks}
     flags = []
+    roles = opening_index(chunks)
     examples = _literal_examples(plans, owners) if reviewed else set()
     for owner, chunk in owners.items():
         plan = plans[owner]
         primary = {n["source_segment_id"] for n in plan["notes"]}
         rows = {r["segment_id"]: r for r in records(plan["coverage"])}
-        for source in records(chunk["segments"]):
+        for number, source in enumerate(records(chunk["segments"])):
             row = rows.get(source["id"], {})
             if (row.get("reason") == "Supporting example" and "unit_anchor" not in row
                     and str(source["id"]) in examples):
                 continue
-            if (source["id"] not in primary and str(row.get("reason", "")).casefold().startswith(
-                    ("covered by", "consolidated", "supporting example"))
+            reason = str(row.get("reason", ""))
+            absorbed = reason.casefold().startswith(("covered by", "consolidated", "supporting example"))
+            if (source["id"] not in primary and (absorbed or unverified_deferral((owner, number) in roles, reason))
                     and not _covered(plans, owners, owner, source, row)):
                 flags.append(passage_key(source))
     return flags

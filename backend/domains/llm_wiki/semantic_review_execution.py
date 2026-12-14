@@ -71,7 +71,7 @@ def layout_range_end(start: int, stop: int, pages: dict[int, tuple[str, int]]) -
 def review_capacity(state: dict[str, Any], offset: int, count: int) -> int:
     """Bound retries to the failed interval, including across a restart."""
     limits = state.get("review_range_limits", {})
-    cap = min(count - offset, state.get("review_size_limit", count))
+    cap: int = min(count - offset, state.get("review_size_limit", count))
     local = limits.get(str(offset))
     if local is not None:
         cap = min(cap, local)
@@ -217,7 +217,12 @@ def prepare_batch(engine: SemanticReader, entries: list[dict[str, object]], dest
             " Do not repeat unchanged note bodies or quote catalogs in assessment. Preserve all proofs.")
         if mode == "balanced" and getattr(engine.deps, "reviewer", None) and (pairs := candidates(batch, targets)):
             payload["unit_candidates"] = pairs
-            payload["instruction"] = str(payload["instruction"]) + JOIN
+            if engine.state.get("hierarchical_reading"):
+                payload["instruction"] = str(payload["instruction"]) + (
+                    " For unit_candidates check each distinct claim and its scope. Keep both drafts for"
+                    " independent editorial synthesis. Do not remove, concatenate or repeat examples.")
+            else:
+                payload["instruction"] = str(payload["instruction"]) + JOIN
     key = checkpoints.key(offset, len(batch))
     owners = tuple(dict.fromkeys(job for item in pending.values()
                                 if item["offset"] <= offset < item["offset"] + item["size"]

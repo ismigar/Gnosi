@@ -7,7 +7,7 @@ from collections import Counter
 from collections.abc import Callable, Iterator
 from typing import Any
 
-from backend.domains.llm_wiki.chunking import encoded, records
+from backend.domains.llm_wiki.chunking import encoded, records, section_material
 from backend.domains.llm_wiki.reading_quality import REVIEW_QUALITY_VERSION
 
 
@@ -21,8 +21,8 @@ def source_view(segment: dict[str, object]) -> dict[str, object]:
 
 
 def chunk_view(chunk: dict[str, object]) -> dict[str, object]:
-    return {"document": chunk.get("origin_label"),
-            "passages": [source_view(s) for s in records(chunk.get("segments"))]}
+    shared, segments = section_material(records(chunk.get("segments")))
+    return {**shared, "document": chunk.get("origin_label"), "passages": [source_view(s) for s in segments]}
 
 
 def iter_groups(values: list[Any], count: Callable[[str], int], limit: int,
@@ -47,6 +47,7 @@ def groups(values: list[Any], count: Callable[[str], int], limit: int,
 def extraction_groups(chunks: list[dict[str, object]], remaining: list[dict[str, object]],
                       count: Callable[[str], int], budget: int, cap: int) -> list[list[Any]]:
     """Audit keys encode contiguous spans. Never bridge a reused or staged chunk."""
+    from backend.domains.llm_wiki.reading_hierarchy import section_batches
     positions = {str(c["id"]): i for i, c in enumerate(chunks) if "id" in c}
     runs: list[list[Any]] = []
     previous = -2
@@ -54,9 +55,9 @@ def extraction_groups(chunks: list[dict[str, object]], remaining: list[dict[str,
         position = positions.get(str(chunk.get("id")), i)
         if position != previous + 1:
             runs.append([])
-        runs[-1].append(chunk_view(chunk))
+        runs[-1].append(chunk)
         previous = position
-    return [batch for run in runs for batch in groups(run, count, budget // 5, cap)]
+    return [batch for run in runs for batch in section_batches(run, [chunk_view(c) for c in run], count, budget // 5, cap)]
 
 
 def overview_groups(chunks: list[dict[str, object]], count: Callable[[str], int], budget: int) -> list[list[Any]]:
@@ -104,7 +105,12 @@ def reading_context(chunks: list[dict[str, object]], selected: list[dict[str, ob
     originals = [{**s, "origin_label": c.get("origin_label")} for c in chunks for s in records(c.get("segments"))
                  if s["id"] not in excluded]
     min_original_score = 2.0 if len(originals) >= 8 else 0.0
-    retrieved = relevant(originals, query, count, auxiliary_limit(budget, 12, 4000), min_score=min_original_score)
+    from backend.domains.llm_wiki.reading_hierarchy import landmarks, local_sources
+    allowance = auxiliary_limit(budget, 12, 4000)
+    anchors = local_sources(landmarks(chunks, selected, excluded), count, allowance // 2)
+    reserved = {s["id"] for s in anchors}
+    retrieved = anchors + relevant([s for s in originals if s["id"] not in reserved], query, count,
+                                   allowance - (count(encoded(anchors)) if anchors else 0), min_score=min_original_score)
     prior = [dict(n, text=str(n.get("title", "")) + " " + str(n.get("body_md", "")))
              for plan in plans.values() for n in records(plan.get("notes"))]
     notes = relevant(prior, query, count, auxiliary_limit(budget, 14, 3500))
