@@ -42,9 +42,8 @@ def _save_helpers(root: Path) -> save_helpers.SaveHelperDependencies:
 def _patch_helpers(root: Path) -> patch_helpers.PatchHelperDependencies:
     return patch_helpers.PatchHelperDependencies(
         find_page_for_write=lambda page_id: root / "page.md",
-        file_etag=lambda path: None,
         is_dashboard_file=lambda path: False,
-        read_dashboard_file=lambda path: ({}, "dashboard"),
+        parse_dashboard=lambda raw, path: ({}, "dashboard"),
         parse_frontmatter=lambda raw, path: ({}, raw),
         normalize_metadata_ids=lambda metadata: metadata,
         normalize_table_context=lambda metadata: metadata,
@@ -160,6 +159,5 @@ def _patch_dependencies(
         propagate_translation=lambda: lambda page_id, old, new, body, content: None,
         propagate_relations=lambda: lambda page_id, table_id, old, new: None,
         resolve_page_context=lambda metadata, path: ("wiki", None),
-        file_etag=lambda path: None,
         safe_error_detail=lambda error, context: str(error),
     )

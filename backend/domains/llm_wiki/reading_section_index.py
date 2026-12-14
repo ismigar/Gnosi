@@ -56,18 +56,22 @@ def _page(reading: Reading) -> int:
     return integer_value((reading.citation or {}).get("page") or 0)
 
 
+def numbered_links(links: Iterable[str]) -> list[str]:
+    return [f"{number}. {link}" for number, link in enumerate(links, start=1)]
+
+
 def _reading_link(reading: Reading, source_table: str, resource: str) -> str:
     page = _page(reading)
     if not page or not reading.citation:
-        return "- " + reading.link
+        return reading.link
     citation = reading.citation
     if not all(citation.get(key) for key in ("snapshot", "segment", "origin")):
-        return f"- {reading.link} · p. {page}"
+        return f"{reading.link} · p. {page}"
     query = urlencode({
         "table": source_table, "res": resource, "page": page,
         **{key: str(citation[key]) for key in ("snapshot", "segment", "origin")},
     })
-    return f"- {reading.link} · [p. {page}](gnosi-cite:?{query})"
+    return f"{reading.link} · [p. {page}](gnosi-cite:?{query})"
 
 
 def render_sections(
@@ -95,7 +99,7 @@ def render_sections(
             if previous[:depth + 1] != path[:depth + 1]:
                 lines += [f"{'#' * min(depth + 2, 6)} {_heading(section.title)}", ""]
         ordered = sorted(paths[path], key=lambda row: (not _page(row), _page(row), row.position))
-        lines.extend(_reading_link(row, source_table, resource) for row in ordered)
+        lines.extend(numbered_links(_reading_link(row, source_table, resource) for row in ordered))
         lines.append("")
         previous = path
     return "\n".join(lines).strip()

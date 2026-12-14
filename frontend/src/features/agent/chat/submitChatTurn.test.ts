@@ -41,6 +41,17 @@ describe('typed chat submission', () => {
     expect(f.context.setIsLoading).not.toHaveBeenCalled();
     expect(f.context.clearDraftAttachments).not.toHaveBeenCalled();
   });
+  it('clears pending stream identity and marks verified recovery on the same reply', async () => {
+    const f = chatTurnFixture(locale.t);
+    api.start.mockResolvedValueOnce(streamResponse([
+      { type: 'stream_open', stream_id: 'stream', resume_supported: true },
+      { type: 'message', content: 'recovered' }, { type: 'turn_metrics', recovered: true }, { type: 'done' },
+    ]));
+    await submitChatTurn(f.context);
+    expect(f.messages()[0]?.pendingStream).toBeUndefined();
+    expect(f.messages()[1]?.recovered).toBe(true);
+    expect(api.start).toHaveBeenCalledTimes(1);
+  });
   it('uses the durable turn identity and advances only after a successful terminal response', async () => {
     const onOutcome = vi.fn();
     const profile = { id: 'research', name: 'My researcher' };

@@ -7,7 +7,9 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from backend.domains.llm_wiki.brain_fields import role_value
-from backend.domains.llm_wiki.reading_section_index import Section, indexed_readings, render_sections, section_ids
+from backend.domains.llm_wiki.reading_section_index import (
+    Section, indexed_readings, numbered_links, render_sections, section_ids,
+)
 from backend.domains.vault.registry.records import RecordReader
 from backend.domains.vault.links.titles import reference_title
 from backend.services.field_resolver import get_meta_value
@@ -65,7 +67,7 @@ def upsert_resource_index(
     dependencies: RenderingDependencies,
 ) -> dict[str, object]:
     """Render and persist one ordered resource index."""
-    table = {"properties": list(props_by_id.values())}
+    table: dict[str, object] = {"properties": list(props_by_id.values())}
     ordered = sorted(readings, key=lambda page: _reading_order(page, dependencies, table, config))
     resource_title = next(
         (
@@ -75,11 +77,7 @@ def upsert_resource_index(
         ),
         resource_id,
     )
-    lines = [
-        f"{role_value(dependencies.metadata(page), table, config, 'position') or '—'}. "
-        f"{dependencies.page_wikilink(page)}"
-        for page in ordered
-    ]
+    lines = numbered_links(dependencies.page_wikilink(page) for page in ordered)
     metadata = _resource_metadata(
         source_table_id,
         resource_id,
@@ -200,24 +198,24 @@ def rebuild_general_index(
     """Render the top-level managed index linking all derived indexes."""
     lines = ["## Field indexes", ""]
     if dimension_pages:
-        lines.extend(
-            f"- {dependencies.wikilink(page['id'], page['title'])}"
+        lines.extend(numbered_links(
+            dependencies.wikilink(page['id'], page['title'])
             for page in sorted(
                 dimension_pages,
                 key=lambda page: str(page["title"]).casefold(),
             )
-        )
+        ))
     else:
         lines.append("_No indexed fields yet._")
     lines.extend(["", "## Processed resources", ""])
     if resource_pages:
-        lines.extend(
-            f"- {dependencies.wikilink(page['id'], page['title'])}"
+        lines.extend(numbered_links(
+            dependencies.wikilink(page['id'], page['title'])
             for page in sorted(
                 resource_pages,
                 key=lambda page: str(page["title"]).casefold(),
             )
-        )
+        ))
     else:
         lines.append("_No processed resources yet._")
     dependencies.upsert_managed_page(
@@ -336,7 +334,7 @@ def _dimension_content(
         lines.append("_No reading notes._")
     for resource, pages in sorted(groups.items(), key=lambda pair: pair[0].casefold()):
         lines.extend([f"### {resource}", ""])
-        for page in sorted(
+        ordered = sorted(
             pages,
             key=lambda candidate: _dimension_reading_order(
                 candidate,
@@ -344,18 +342,18 @@ def _dimension_content(
                 table,
                 config,
             ),
-        ):
-            lines.append(f"- {dependencies.page_wikilink(page)}")
+        )
+        lines.extend(numbered_links(dependencies.page_wikilink(page) for page in ordered))
         lines.append("")
     lines.extend(["## Manual permanent notes", ""])
     if permanent_pages:
-        lines.extend(
-            f"- {dependencies.page_wikilink(page)}"
+        lines.extend(numbered_links(
+            dependencies.page_wikilink(page)
             for page in sorted(
                 permanent_pages,
                 key=lambda page: dependencies.title(page).casefold(),
             )
-        )
+        ))
     else:
         lines.append("_No manual permanent notes._")
     return "\n".join(lines).strip()

@@ -73,7 +73,7 @@ FAMILIES = {
             "personal_memory",
             ("personal_memory_0001", "personal_memory_0002"),
         ),
-        MigrationFamily("quality_telemetry", "quality_telemetry", ("quality_0001",)),
+        MigrationFamily("quality_telemetry", "quality_telemetry", ("quality_0001", "quality_0002")),
         MigrationFamily("agent_replay", "agent_replay", ("replay_0001",)),
         MigrationFamily(
             "semantic_memory",
@@ -81,7 +81,7 @@ FAMILIES = {
             ("semantic_memory_0001",),
         ),
         MigrationFamily("stream_journal", "stream_journal", ("stream_journal_0001",)),
-        MigrationFamily("turn_claims", "turn_claims", ("turns_0001",)),
+        MigrationFamily("turn_claims", "turn_claims", ("turns_0001", "turns_0002")),
         MigrationFamily(
             "capability_audit",
             "capability_audit",

@@ -159,3 +159,81 @@ def test_external_cycle_is_reported_without_rewriting_files(client):
     assert result.status_code == 200, result.text
     assert 'parent_cycle' in {issue['code'] for issue in result.json()['issues']}
     assert all(path.read_text() == raw for path, raw in originals.items())
+
+
+def test_page_saves_ignore_timestamp_drift_but_protect_content_and_sidecar(client, isolated_validation_runtime):
+    import os
+
+    from backend.services.page_sidecar import sidecar_path_for, write_sidecar
+
+    root = isolated_validation_runtime / "vault"
+    created = client.post("/api/vault/pages", json={
+        "title": "Original title", "content": "first body", "metadata": {"cover_manual": True},
+    })
+    assert created.status_code == 200, created.text
+    page_id = created.json()["id"]
+    url = f"/api/vault/pages/{page_id}"
+    etag = client.get(url).json()["etag"]
+    path = next(root.rglob("Original title.md"))
+    stamp = path.stat()
+    os.utime(path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns + 100_000))
+    assert path.stat().st_mtime_ns != stamp.st_mtime_ns
+
+    renamed = client.patch(url, json={"title": "New title", "expected_etag": etag})
+    assert renamed.status_code == 200, renamed.text
+    etag = renamed.json()["etag"]
+    assert client.get(url).json()["etag"] == etag
+
+    path = next(root.rglob("New title.md"))
+    stamp = path.stat()
+    os.utime(path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns + 100_000))
+    saved = client.put(url, json={
+        "title": "New title", "content": "first body", "metadata": {"cover_manual": True},
+        "expected_etag": etag,
+    })
+    assert saved.status_code == 200, saved.text
+    etag = saved.json()["etag"]
+    assert client.get(url).json()["etag"] == etag
+
+    stamp = path.stat()
+    original = path.read_bytes()
+    changed = original.replace(b"first body", b"other body")
+    assert len(changed) == len(original) and changed != original
+    path.write_bytes(changed)
+    os.utime(path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    stale = client.patch(url, json={"title": "Stale title", "expected_etag": etag})
+    assert stale.status_code == 409, stale.text
+    assert path.read_bytes() == changed
+
+    etag = client.get(url).json()["etag"]
+    assert sidecar_path_for(root, page_id).is_file()
+    write_sidecar(root, page_id, {"cover_manual": False})
+    stale = client.patch(url, json={"title": "Stale title", "expected_etag": etag})
+    assert stale.status_code == 409, stale.text
+    assert client.get(url).json()["metadata"]["cover_manual"] is False
+
+
+def test_save_revision_matches_persisted_flags_when_sidecar_write_fails(client, monkeypatch):
+    from backend.services import page_sidecar
+
+    created = client.post("/api/vault/pages", json={
+        "title": "Original title", "content": "body", "metadata": {"review_manual": True},
+    })
+    assert created.status_code == 200, created.text
+    url = f'/api/vault/pages/{created.json()["id"]}'
+    before = client.get(url).json()
+
+    def fail_write(*_args, **_kwargs):
+        raise OSError("Synthetic sidecar write failure")
+
+    monkeypatch.setattr(page_sidecar, "safe_write_json", fail_write)
+    saved = client.patch(url, json={
+        "title": "Updated title", "metadata": {"another_manual": True},
+        "expected_etag": before["etag"],
+    })
+    assert saved.status_code == 200, saved.text
+    current = client.get(url).json()
+    assert current["title"] == "Updated title"
+    assert current["metadata"]["review_manual"] is True
+    assert "another_manual" not in current["metadata"]
+    assert saved.json()["etag"] == current["etag"]

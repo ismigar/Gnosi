@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import re
+from functools import partial
+from backend.services.agent_reliability import local_read
+from backend.platform.files.availability import MetadataUnavailable
 from collections.abc import Callable
 from typing import Any, Dict, List, Optional, TypeVar, cast
 
-from backend.domains.agent.gnosi_mutation import _mutate_page, _page_lock
+from pydantic.json_schema import SkipJsonSchema
+
+from backend.domains.agent.gnosi_mutation import _mutate_page, _page_lock, _verified_save, storage_fields
 from backend.domains.agent.gnosi_support import (
     _bounded_limit,
     _confirmation,
@@ -16,10 +21,10 @@ from backend.domains.agent.gnosi_support import (
     _parse,
     _resolve_page,
     _serialize_page,
+    _serialize_parsed_page,
     _table,
     _table_folder,
     _vault,
-    _write_page,
 )
 from backend.utils.safe_io import sanitize_rel_folder, sanitize_vault_title
 
@@ -84,7 +89,9 @@ def list_tags(limit: int = 100) -> str:
     counts: Dict[str, int] = {}
     for path in _page_files():
         try:
-            metadata, _body = _parse(path)
+            metadata, _body = local_read(partial(_parse, path))
+        except (MetadataUnavailable, OSError):
+            raise
         except Exception:
             continue
         tags = metadata.get("tags") or []
@@ -105,14 +112,16 @@ def find_pages_by_tag(tag: str, limit: int = 50) -> str:
     pages = []
     for path in _page_files():
         try:
-            metadata, _body = _parse(path)
+            metadata, _body = local_read(partial(_parse, path))
+        except (MetadataUnavailable, OSError):
+            raise
         except Exception:
             continue
         tags = metadata.get("tags") or []
         if isinstance(tags, str):
             tags = re.split(r"[,;]", tags)
         if needle in {str(item).strip().lstrip("#").casefold() for item in tags}:
-            pages.append(_serialize_page(path))
+            pages.append(_serialize_parsed_page(path, metadata, _body))
         if len(pages) >= _bounded_limit(limit):
             break
     return _json(pages)
@@ -213,9 +222,15 @@ def create_table_row(
     safe_title = sanitize_vault_title(title)
     path = destination / f"{safe_title}.md"
     with _page_lock(path):
+        from backend.services.agent_steps import reserve_creation, created, recall_creation
+        slot = reserve_creation("create_table_row", table_id, title, properties or {},
+                                content.replace("\r\n", "\n").replace("\r", "\n").lstrip())
+        if slot == "duplicate":
+            return _json({"error": recall_creation()})
         if path.exists():
             path = destination / f"{safe_title} {page_id[:8]}.md"
-        _write_page(path, metadata, content)
+        _verified_save(path, metadata, content)
+        created(slot, page_id)
     return _json({"status": "created", "id": page_id, "title": title, "table_id": table_id})
 
 
@@ -231,7 +246,7 @@ def update_page(
         return _json({"error": "Page not found."})
 
     def mutate(metadata: Dict[str, Any], old_body: str) -> tuple[Dict[str, Any], str]:
-        for key, value in (properties or {}).items():
+        for key, value in storage_fields(metadata, properties or {}).items():
             if key != "id":
                 metadata[key] = value
         return metadata, old_body if content is None else content
@@ -299,11 +314,17 @@ def replace_in_page(
     replacements: Optional[List[Dict[str, Any]]] = None,
     list_style: Optional[str] = None,
     strip_body_bold: bool = False,
+    format_operation: Optional[str] = None,
 ) -> str:
     """Applies targeted text/regex replacements or Markdown list/bold formatting edits to a Vault page without rewriting the full file."""
     path = _resolve_page(page_id_or_title)
     if not path:
         return _json({"error": "Page not found."})
+    if format_operation:
+        from backend.domains.agent.page_format import format_page
+        if replacements or list_style or strip_body_bold:
+            return _json({"error": "A verified format must be a standalone operation."})
+        return _json(format_page(path, page_id_or_title, format_operation))
     normalized_list_style = str(list_style or "").strip().lower()
     if normalized_list_style not in {"", "numbered", "bullet"}:
         return _json({"error": "list_style must be 'numbered' or 'bullet'."})
@@ -376,7 +397,7 @@ def update_table_row(row_id_or_title: str, properties: Dict[str, Any]) -> str:
     def mutate(metadata: Dict[str, Any], body: str) -> tuple[Dict[str, Any], str]:
         if not (metadata.get("table_id") or metadata.get("database_table_id")):
             raise ValueError("The page is not a table row.")
-        for key, value in properties.items():
+        for key, value in storage_fields(metadata, properties).items():
             if key not in {"id", "table_id", "database_table_id"}:
                 metadata[key] = value
         return metadata, body
@@ -389,11 +410,15 @@ def update_table_row(row_id_or_title: str, properties: Dict[str, Any]) -> str:
 
 
 @_typed_tool
-def add_tags(page_id_or_title: str, tags: List[str]) -> str:
+def add_tags(page_id_or_title: str, tags: List[str], verify_id: SkipJsonSchema[bool] = False) -> str:
     """Adds tags to a page without removing existing tags."""
     path = _resolve_page(page_id_or_title)
     if not path:
         return _json({"error": "Page not found."})
+
+    if verify_id:
+        from backend.domains.agent.routine_results import verified_tag
+        return _json(verified_tag(path, page_id_or_title, tags))
 
     def mutate(metadata: Dict[str, Any], body: str) -> tuple[Dict[str, Any], str]:
         current = metadata.get("tags") or []

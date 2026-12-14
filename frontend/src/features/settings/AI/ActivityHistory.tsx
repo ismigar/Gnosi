@@ -1,3 +1,4 @@
+import { AgentReliability } from './AgentReliability';
 import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import './ActivityHistory.css';
 import { AgentExecutionHistory } from './AgentExecutionHistory';
@@ -78,6 +79,7 @@ export function ActivityHistory({ canEdit, aiEnabled, resources, agents, systemH
         && (!since || item.time >= new Date(`${since}T00:00:00`).getTime()) && (!until || item.time <= new Date(`${until}T23:59:59.999`).getTime()))
         .sort((a, b) => b.time - a.time);
     return <div className="ai-resources-panel">
+        {aiEnabled && <AgentReliability dashboard={resources.qualityDashboard} reload={resources.reload} loading={resources.loading} />}
         <fieldset className="ai-history-fieldset">
             <legend>{t('activity.scheduled_history')}</legend>
             <div className="ai-resources-panel">

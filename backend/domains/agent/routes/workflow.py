@@ -6,6 +6,8 @@ from typing import Any, Dict, List, Optional, cast
 
 from fastapi import HTTPException, Request
 
+from backend.domains.agent.format_commands import FormatCommand
+from backend.domains.agent.routine_commands import Routine
 from backend.agent.factory import create_agent_workflow, prepare_agent_runtime
 from backend.domains.agent.routes.checkpoints import _ai_runtime_revision
 from backend.services.agent_chat_preparation import preparation_stage, preparation_worker
@@ -28,6 +30,7 @@ async def get_agent_workflow(  # noqa: C901 - bounded cache-key assembly
     memory_user_id: str = "",
     memory_project_id: str = "",
     direct_agent: bool = False,
+    format_command: FormatCommand | Routine | None = None,
 ) -> tuple[Any, Dict[str, Any]]:
     """
     Helper to get or build the agent workflow for a specific ID.
@@ -41,12 +44,12 @@ async def get_agent_workflow(  # noqa: C901 - bounded cache-key assembly
     mcp_client = getattr(request.app.state, "mcp_client", None)
     tools_list: list[Any] = []
     with preparation_stage("connectors"):
-        if mcp_client is not None:
+        if mcp_client is not None and format_command is None:
             tools_list = getattr(request.app.state, "tools_list", [])
             if not tools_list:
                 tools_list = await mcp_client.get_all_tools()
                 request.app.state.tools_list = tools_list
-        else:
+        elif mcp_client is None:
             # Degrade gracefully while MCP initializes: chat still works without MCP tools.
             log.warning("MCP client not ready, creating workflow without MCP tools")
             use_cache = False
@@ -55,13 +58,22 @@ async def get_agent_workflow(  # noqa: C901 - bounded cache-key assembly
             refresh_mcp_tool_contributions,
         )
 
-        refresh_mcp_tool_contributions(tools_list, mcp_client)
+        if format_command is None:
+            refresh_mcp_tool_contributions(tools_list, mcp_client)
     ai_cfg, agent_data, runtime_capabilities = await preparation_worker(
         "capabilities", prepare_agent_runtime,
         agent_id,
         vault_path=vault_path,
         active_skill_ids=active_skill_ids,
     )
+    if isinstance(format_command, Routine):
+        from backend.domains.agent.routine_workflow import routine_workflow
+        return await preparation_worker("capabilities", routine_workflow, format_command,
+                                        turn_context_refs or [], agent_data or {}, runtime_capabilities)
+    if format_command is not None:
+        from backend.domains.agent.format_workflow import format_workflow
+        return await preparation_worker("capabilities", format_workflow, format_command,
+                                        turn_context_refs or [], agent_data or {}, runtime_capabilities)
     if direct_agent:
         # A slash command addresses this executor, even if it can coordinate a team.
         agent_data = {**(agent_data or {}), "team": {"enabled": False}}

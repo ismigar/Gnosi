@@ -303,6 +303,7 @@ def test_bulk_update_rolls_back_every_written_row(tmp_path, monkeypatch):
         lambda path: (
             {
                 "id": "row-1" if path == first else "row-2",
+                **({"status": "done"} if path.read_text() == "first-changed" else {}),
                 "table_id": "table-1",
             },
             "body",

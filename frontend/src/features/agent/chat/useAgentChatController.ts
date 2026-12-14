@@ -28,6 +28,7 @@ import { useChatAttachments } from './useChatAttachments';
 import { useChatMessageActions } from './useChatMessageActions';
 import { useChatRewind } from './useChatRewind';
 import { logChatError } from './chatDiagnostics';
+import { useRestartRecovery } from './useRestartRecovery';
 import { submitChatTurn } from './submitChatTurn';
 import { useChatPanelState } from './useChatPanelState';
 import { useChatScroll } from './useChatScroll';
@@ -167,6 +168,8 @@ export function useAgentChatController({
     }, [browserStorageScope, selectedAgentId, sessionId]);
 
     useSessionMessageBinding(sessionContext);
+    const restoring = useRestartRecovery(messages, setMessages, selectedAgentId, sessionId, selectedProfileId,
+        browserStorageScope, scopeReady && !isLoading && !notebookId && !readOnly && !isRewinding);
 
     const { mentionResults, showMentionMenu, setShowMentionMenu, applyMention, loadMentionCatalog } =
         useChatMentions({ inputValue, inputRef, setInputValue, setSelectedMentions });
@@ -397,7 +400,7 @@ export function useAgentChatController({
         confirmationTitle, confirmationSummary, setPendingConfirmation, setPendingRewindIndex,
         setDetailsMessageIndex, focusComposerWith, copyMessage, quoteMessage, markMessage,
         submitMessageFeedback, refreshMessageJob, previousUserPrompt, retryMessage,
-        processingPhase, processingElapsedSeconds, cancelResponse, handleMessagesScroll,
+        restoring, processingPhase, processingElapsedSeconds, cancelResponse, handleMessagesScroll,
         isUploadingAttachment, showMentionMenu, inputValue, inputRef, fileInputRef, attachments,
         mentionResults, setInputValue, handleSubmit, handlePickAttachment,
         handleAttachmentInputChange, removeAttachment, applyMention, createNewSession,

@@ -27,7 +27,6 @@ import {
     type AIResourceSnapshot,
 } from './aiResourcesSnapshot';
 
-
 interface AutomationDraft extends JsonRecord {
     agent_id: string;
     enabled: boolean;
@@ -41,7 +40,6 @@ interface AutomationDraft extends JsonRecord {
     skill_id: string;
 }
 
-
 interface AgentMemoryDraft extends JsonRecord {
     category?: string;
     enabled?: boolean;
@@ -52,21 +50,17 @@ interface AgentMemoryDraft extends JsonRecord {
     text: string;
 }
 
-
 interface ApprovalRecord extends JsonRecord {
     agent_id: string;
     confirmation_id: string;
     session_id: string;
 }
 
-
 const requestErrorMessage = (error: unknown): string => (
     error instanceof Error ? error.message : 'Unknown AI resource request error.'
 );
 
-
 const signalIsAborted = (signal: AbortSignal): boolean => signal.aborted;
-
 
 export const useAIResources = (enabled: boolean) => {
     const vaultId = useActiveVaultId();
@@ -79,7 +73,8 @@ export const useAIResources = (enabled: boolean) => {
     const [jobs, setJobs] = useState<JsonRecord[]>([]);
     const [auditEvents, setAuditEvents] = useState<JsonRecord[]>([]);
     const [approvals, setApprovals] = useState<JsonRecord[]>([]);
-    const [qualityDashboard, setQualityDashboard] = useState<JsonRecord | null>(null);
+    const [qualitySnapshot, setQualitySnapshot] = useState<{ vault: typeof vaultId; data: JsonRecord | null } | null>(null);
+    const qualityDashboard = qualitySnapshot && qualitySnapshot.vault === vaultId ? qualitySnapshot.data : null;
     const [semanticAssociations, setSemanticAssociations] = useState<JsonRecord[]>([]);
     const [capabilityConformance, setCapabilityConformance] = useState<JsonRecord | null>(null);
     const [modelEvaluations, setModelEvaluations] = useState<JsonRecord[]>([]);
@@ -96,11 +91,11 @@ export const useAIResources = (enabled: boolean) => {
         setJobs(snapshot.jobs);
         setAuditEvents(snapshot.auditEvents);
         setApprovals(snapshot.approvals);
-        setQualityDashboard(snapshot.qualityDashboard);
+        setQualitySnapshot({ vault: vaultId, data: snapshot.qualityDashboard });
         setSemanticAssociations(snapshot.semanticAssociations);
         setCapabilityConformance(snapshot.capabilityConformance);
         setModelEvaluations(snapshot.modelEvaluations);
-    }, []);
+    }, [vaultId]);
 
     const refreshingApprovals = useRef(false);
     const refreshApprovals = useCallback(async (): Promise<void> => {

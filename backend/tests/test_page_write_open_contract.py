@@ -13,6 +13,7 @@ from fastapi import BackgroundTasks, HTTPException
 
 from backend.domains.vault.pages import patch_helpers, patch_service, save_helpers, save_service
 from backend.domains.vault.pages.foundation_values import PageMetadata
+from backend.domains.vault.pages.revision import page_revision
 from backend.domains.vault.schemas.pages import PagePatchRequest, PageSaveRequest
 from backend.tests.page_write_open_fixtures import (
     _patch_dependencies,
@@ -245,9 +246,9 @@ def test_save_resolves_callbacks_when_queued_and_keeps_order(tmp_path: Path) -> 
 
 @pytest.mark.parametrize(
     "force,etag,conflict",
-    [(False, "current", True), (True, "current", False), (False, None, False)],
+    [(False, "current", True), (True, "current", False), (False, None, True)],
 )
-def test_save_etag_conflict_precedes_lock_and_nullable_etag_allows_write(
+def test_save_checks_revision_under_lock_and_rejects_missing_revision(
     tmp_path: Path,
     force: bool,
     etag: str | None,
@@ -271,7 +272,7 @@ def test_save_etag_conflict_precedes_lock_and_nullable_etag_allows_write(
                 save_service.save_page("page", request, BackgroundTasks(), None, dependencies)
             )
         assert caught.value.status_code == 409
-        assert events == ["find"]
+        assert events == ["find", "lock", "find"]
     else:
         result = asyncio.run(
             save_service.save_page(
@@ -283,15 +284,16 @@ def test_save_etag_conflict_precedes_lock_and_nullable_etag_allows_write(
             )
         )
         assert events[:2] == ["find", "lock"] and "write" in events
-        assert result["etag"] == etag
+        assert result["etag"] is None
 
 
 def test_patch_real_helper_etag_mismatch_returns_conflict_without_writing(tmp_path: Path) -> None:
     events: list[str] = []
     path = tmp_path / "page.md"
-    helper = replace(_patch_helpers(tmp_path), file_etag=lambda path: "current")
+    path.write_text("before", encoding="utf-8")
+    helper = _patch_helpers(tmp_path)
     result = patch_helpers.find_and_read_patch_page("page", "stale", False, helper)
-    assert result == (path, None, None, None, "current")
+    assert result == (path, None, None, None, page_revision(b"before", {}))
 
     async def lock(page_id: str) -> asyncio.Lock:
         events.append("lock")
@@ -380,7 +382,7 @@ def test_patch_transient_cloud_read_returns_retryable_503(tmp_path: Path) -> Non
 
 
 @pytest.mark.parametrize("dashboard,force", [(False, False), (False, True), (True, True)])
-def test_patch_read_retains_metadata_identity_raw_and_nullable_etag(
+def test_patch_read_retains_metadata_identity_raw_and_revision(
     tmp_path: Path,
     dashboard: bool,
     force: bool,
@@ -392,10 +394,11 @@ def test_patch_read_retains_metadata_identity_raw_and_nullable_etag(
         _patch_helpers(tmp_path),
         is_dashboard_file=lambda path: dashboard,
         parse_frontmatter=lambda raw, path: (metadata, "body"),
-        read_dashboard_file=lambda path: (metadata, "body"),
+        parse_dashboard=lambda raw, path: (metadata, "body"),
     )
-    result = patch_helpers.find_and_read_patch_page("page", "expected", force, helper)
-    assert result[1] is metadata and result[2] == "body" and result[4] is None
+    revision = page_revision(b"raw", metadata)
+    result = patch_helpers.find_and_read_patch_page("page", revision, force, helper)
+    assert result[1] is metadata and result[2] == "body" and result[4] == revision
     assert result[3] == (None if dashboard else "raw")
 
 
