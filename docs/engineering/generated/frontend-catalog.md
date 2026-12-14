@@ -52,7 +52,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | Group | Files | Lines | Literal API references |
 | --- | ---: | ---: | ---: |
 | `app` | 22 | 2463 | 0 |
-| `features` | 1363 | 143742 | 56 |
+| `features` | 1363 | 143751 | 56 |
 | `generated` | 3 | 60441 | 625 |
 | `shared` | 369 | 38905 | 534 |
 
@@ -963,7 +963,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | [`frontend/src/features/vault/editor/block-editor/editor-effects/types.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/editor-effects/types.ts) | 55 | `editorView` | — |
 | [`frontend/src/features/vault/editor/block-editor/editor-effects/useAreaHeadings.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/editor-effects/useAreaHeadings.ts) | 65 | `areaHeadingRules`, `belongsToAreas`, `useAreaHeadings` | — |
 | [`frontend/src/features/vault/editor/block-editor/editor-effects/useCiteShortcut.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/editor-effects/useCiteShortcut.ts) | 23 | `citeShortcutAllowed`, `useCiteShortcut` | — |
-| [`frontend/src/features/vault/editor/block-editor/editor-effects/useEditorDrop.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/editor-effects/useEditorDrop.ts) | 54 | `useEditorDrop` | — |
+| [`frontend/src/features/vault/editor/block-editor/editor-effects/useEditorDrop.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/editor-effects/useEditorDrop.ts) | 56 | `useEditorDrop` | — |
 | [`frontend/src/features/vault/editor/block-editor/editor-effects/useEditorEffects.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/editor-effects/useEditorEffects.ts) | 18 | `useEditorEffects` | — |
 | [`frontend/src/features/vault/editor/block-editor/editor-effects/useEmbedNavigation.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/editor-effects/useEmbedNavigation.ts) | 56 | `useEditorEmbedNavigation` | — |
 | [`frontend/src/features/vault/editor/block-editor/editor-effects/useToggleKeyboard.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/editor-effects/useToggleKeyboard.ts) | 52 | `useToggleKeyboard` | — |
@@ -975,7 +975,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | [`frontend/src/features/vault/editor/block-editor/editor-view/blockItems.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/editor-view/blockItems.tsx) | 79 | `blockItems` | — |
 | [`frontend/src/features/vault/editor/block-editor/editor-view/catalogAdapters.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/editor-view/catalogAdapters.ts) | 57 | `columnLayoutAdapter`, `menuItemKey`, `turnIntoAdapter`, `turnIntoUpdate` | — |
 | [`frontend/src/features/vault/editor/block-editor/editor-view/mentionSuggestions.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/editor-view/mentionSuggestions.tsx) | 61 | `mentionSuggestions` | — |
-| [`frontend/src/features/vault/editor/block-editor/editor-view/pasteSuggestion.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/editor-view/pasteSuggestion.tsx) | 41 | `suggestPastedFrame` | — |
+| [`frontend/src/features/vault/editor/block-editor/editor-view/pasteSuggestion.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/editor-view/pasteSuggestion.tsx) | 43 | `suggestPastedFrame` | — |
 | [`frontend/src/features/vault/editor/block-editor/editor-view/quickLinkItems.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/editor-view/quickLinkItems.tsx) | 102 | `quickLinkItems` | — |
 | [`frontend/src/features/vault/editor/block-editor/editor-view/slashItems.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/editor-view/slashItems.tsx) | 50 | `slashItems`, `slashSuggestions` | — |
 | [`frontend/src/features/vault/editor/block-editor/editor-view/test-support.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/editor-view/test-support.ts) | 56 | `menuItem`, `testContext`, `translationsReady`, `viewInputs` | — |
@@ -1048,7 +1048,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | [`frontend/src/features/vault/editor/block-editor/usePlusShortcut.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/usePlusShortcut.ts) | 31 | `usePlusShortcut` | — |
 | [`frontend/src/features/vault/editor/block-editor/useViewSection.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/useViewSection.ts) | 33 | `useViewSection` | — |
 | [`frontend/src/features/vault/editor/cite-inline/citationResolver.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/cite-inline/citationResolver.ts) | 81 | `clearCitationCache`, `resolveCitationKey` | — |
-| [`frontend/src/features/vault/editor/contextualLinkPasteUtils.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/contextualLinkPasteUtils.ts) | 86 | `compactUrlLabel`, `extractInternalPageId`, `isEmptyInlineBlock`, `normalizeStandaloneHttpUrl` | — |
+| [`frontend/src/features/vault/editor/contextualLinkPasteUtils.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/contextualLinkPasteUtils.ts) | 91 | `compactUrlLabel`, `extractInternalPageId`, `isEmptyInlineBlock`, `isPasteIntoField`, `normalizeStandaloneHttpUrl` | — |
 | [`frontend/src/features/vault/editor/cover-picker/CoverPickerComponent.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/cover-picker/CoverPickerComponent.tsx) | 43 | `CoverPickerComponent` | — |
 | [`frontend/src/features/vault/editor/cover-picker/CoverPickerPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/cover-picker/CoverPickerPanel.tsx) | 48 | `CoverPickerPanel` | — |
 | [`frontend/src/features/vault/editor/cover-picker/CoverPickerTabs.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/cover-picker/CoverPickerTabs.tsx) | 56 | `CoverPickerTabs` | — |
