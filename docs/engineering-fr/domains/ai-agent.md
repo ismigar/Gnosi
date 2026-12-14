@@ -231,6 +231,8 @@ tests:
 
 ## Responsabilité de la conversation côté frontend
 
+Pour les demandes courantes prises en charge et la mise en forme des pages, l’agent peut compléter une réponse interrompue à partir d’un résultat local vérifié. Il ne répète pas une écriture incertaine et ne rappelle pas le modèle pour récupérer la réponse. Si seule la progression est connue, il indique le travail confirmé. Les index générés du Cerveau numérique numérotent les liens séparément dans chaque section.
+
 `features/agent` gère la composition des conversations, les sessions, les confirmations,
 les actions sur les messages et la présentation du flux. Son point d'entrée public
 exporte `AgentChat` et le contrat complet de ses propriétés. L'application charge

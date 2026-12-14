@@ -172,7 +172,9 @@ def test_universal_lock_covers_every_release_environment() -> None:
     ]
 
 
-@pytest.mark.parametrize("migration", ("management_0006", "management_0007"))
+@pytest.mark.parametrize(
+    "migration", ("management_0006", "management_0007", "quality_0002", "turns_0002")
+)
 def test_public_workflow_migrations_survive_data_analysis_and_bundle(
     repository: Path,
     tmp_path: Path,

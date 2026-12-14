@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import cast
 
 from backend.domains.vault.pages import metadata_mutations
+from backend.domains.vault.pages.revision import page_revision
 
 
 Metadata = metadata_mutations.Metadata
@@ -43,8 +44,9 @@ def _dependencies(
     async def page_write_lock(_page_id: str) -> asyncio.Lock:
         return asyncio.Lock()
 
-    def save_page(path: Path, metadata: Metadata, body: str) -> None:
+    def save_page(path: Path, metadata: Metadata, body: str) -> str:
         _write_record(path, metadata, body)
+        return page_revision(path.read_bytes(), metadata)
 
     def table_by_id(table_id: str) -> Metadata | None:
         tables = registry.get("tables")
@@ -68,7 +70,6 @@ def _dependencies(
         find_page=lambda page_id: paths.get(page_id),
         parse_frontmatter=lambda _raw, path: _read_record(path),
         save_page=save_page,
-        file_etag=lambda path: path.read_text(encoding="utf-8"),
         refresh_page_index=lambda path, _metadata, _body: refreshes.append(path.name),
         invalidate_citation_index=lambda: invalidations.append("citations"),
         invalidate_page_cache=lambda: invalidations.append("pages"),
@@ -201,3 +202,22 @@ def test_metadata_mutation_domain_does_not_import_http_facade() -> None:
     source_path = Path(metadata_mutations.__file__ or "")
     assert source_path.is_file()
     assert "backend.api.vault_routes" not in source_path.read_text(encoding="utf-8")
+
+
+def test_bulk_updates_report_an_unreadable_row_and_keep_other_results(tmp_path: Path) -> None:
+    paths = {key: tmp_path / f"{key}.json" for key in ("first", "broken", "last")}
+    expected = {}
+    for key, path in paths.items():
+        metadata = {"id": key, "Status": "old"}
+        _write_record(path, metadata)
+        expected[key] = page_revision(path.read_bytes(), metadata)
+    broken = paths["broken"]
+    broken.write_bytes(broken.read_bytes()[:-1] + b"\xff")
+    result = asyncio.run(metadata_mutations.bulk_update_metadata(
+        {"page_ids": list(paths), "updates": {"Status": "new"}, "expected_etags": expected},
+        _dependencies(paths, {"tables": []}, [], []),
+    ))
+    assert result["updated_ids"] == ["first", "last"]
+    errors = cast(list[Metadata], result["errors"])
+    assert [error["page_id"] for error in errors] == ["broken"]
+    assert broken.read_bytes().endswith(b"\xff")

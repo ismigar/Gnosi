@@ -11,6 +11,7 @@ from typing import Any, AsyncIterator, Dict
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
 from backend.agent.action_confirmations import confirmation_event
+from backend.domains.agent.routine_checks import action_result, checked_content, monitor
 from backend.agent.model_router import usage_from_message
 from backend.domains.agent.routes.chat_stream_state import AgentStreamState
 from backend.domains.agent.routes.checkpoints import _acquire_turn_lock, _public_gauntlet_metadata
@@ -111,6 +112,7 @@ def _assistant_metadata(
         state.quality_plan.update(persisted["gnosi_plan"])
     if isinstance(persisted.get("gnosi_verification"), dict):
         state.quality_verification = dict(persisted["gnosi_verification"])
+    monitor(state, _message_text(message.content), persisted)
     return persisted, timings
 
 
@@ -133,7 +135,7 @@ def _assistant_event(
                 "type": "message",
                 "trace_id": state.trace_id,
                 "role": "ai",
-                "content": content,
+                "content": checked_content(state, content),
                 "node": node_name,
                 "plan": metadata.get("gnosi_plan"),
                 "privacy": metadata.get("gnosi_privacy"),
@@ -164,6 +166,9 @@ def _message_events(
     tool_metadata_by_name: Dict[str, Dict[str, Any]],
     untrusted_context_flags: list[str],
 ) -> list[str]:  # noqa: C901 - mirrors three provider message variants
+    if state.diagnostics.stopped:
+        from backend.services.agent_reliability import UnverifiedWrite
+        raise UnverifiedWrite("agent_save_unverified")
     events: list[str] = []
     team_usage = getattr(message, "additional_kwargs", {}).get("gnosi_team_usage")
     if node_name == "team" and isinstance(team_usage, dict):
@@ -205,8 +210,13 @@ def _message_events(
             return [json.dumps(pending, ensure_ascii=False) + '\n']
     if message.type == "tool":
         state.active_tool_names.discard(str(message.name or "").strip())
+        if getattr(message, "status", "") == "error":
+            state.diagnostics.flags.add("tool")
         pending_confirmation = confirmation_event(content)
         metadata = dict(tool_metadata_by_name.get(message.name) or {})
+        state.remember_result(message, bool(pending_confirmation))
+        if not pending_confirmation and action_result(message, metadata):
+            state.action_observed = True
         metadata["awaiting_confirmation"] = bool(pending_confirmation)
         events.append(
             _tool_stream_event(
@@ -256,6 +266,8 @@ def _node_events(
         ended=update_at,
         update_usages=update_usages,
     )
+    if "retry" in state.diagnostics.flags and not state.answer_count:
+        phase = "recovering"
     phase_event = state.phase_event(phase)
     if phase_event:
         events.append(phase_event)

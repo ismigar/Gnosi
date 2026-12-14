@@ -153,14 +153,18 @@ def test_default_llm_reads_each_assistants_saved_effort(monkeypatch):
     assert "reasoning_effort" not in model_factory.call_args.kwargs
 
 
-def test_openrouter_wire_payload_preserves_effort_and_tool_reasoning(monkeypatch):
+@pytest.mark.parametrize("provider,model,effort,url", [
+    ("openrouter", LUNA, "medium", "https://openrouter.ai/api/v1/responses"),
+    ("openai", "gpt-5.6-luna", None, "https://api.openai.com/v1/responses"),
+])
+def test_luna_wire_payload_preserves_effort_and_tool_reasoning(monkeypatch, provider, model, effort, url):
     from backend.domains.agent.llm import get_llm
     from langchain_openai import ChatOpenAI
 
     sent = []
 
     def respond(request):
-        assert str(request.url) == "https://openrouter.ai/api/v1/responses"
+        assert str(request.url) == url
         sent.append(json.loads(request.content))
         output = [
             {"id": "rs_1", "type": "reasoning", "summary": [], "encrypted_content": "opaque-reasoning"},
@@ -170,13 +174,13 @@ def test_openrouter_wire_payload_preserves_effort_and_tool_reasoning(monkeypatch
              "content": [{"type": "output_text", "text": "Done", "annotations": []}]},
         ]
         return httpx.Response(200, json={"id": f"resp_{len(sent)}", "object": "response",
-            "created_at": 1, "status": "completed", "model": LUNA, "output": output,
+            "created_at": 1, "status": "completed", "model": model, "output": output,
             "usage": {"input_tokens": 5, "output_tokens": 2, "total_tokens": 7}})
 
     with httpx.Client(transport=httpx.MockTransport(respond)) as client:
         # Exercise the production model_factory while replacing only HTTP transport.
         monkeypatch.setattr("langchain_openai.ChatOpenAI", lambda **kwargs: ChatOpenAI(http_client=client, **kwargs))
-        llm = get_llm("openrouter", LUNA, api_key="test-key", timeout=10, reasoning_effort="medium")
+        llm = get_llm(provider, model, api_key="test-key", timeout=10, reasoning_effort=effort)
         assert llm is not None
         bound = llm.bind_tools([{"type": "function", "function": {"name": "find_source", "description": "Find a source", "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}}}])
         first = bound.invoke([HumanMessage(content="Find a source")])
@@ -185,8 +189,9 @@ def test_openrouter_wire_payload_preserves_effort_and_tool_reasoning(monkeypatch
                               ToolMessage(content="Source found", tool_call_id="call_1")])
         assert final.text == "Done"
     for body in sent:
-        assert body["model"] == LUNA
-        assert body["reasoning"] == {"effort": "medium"}
+        assert body["model"] == model
+        assert body.get("reasoning") == ({"effort": effort} if effort else None)
+        assert "reasoning.encrypted_content" in body["include"]
         assert body["store"] is False
         assert "previous_response_id" not in body
         assert body["tools"][0]["name"] == "find_source"

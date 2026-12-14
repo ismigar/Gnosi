@@ -80,10 +80,12 @@ class ContextCoreTools:
         if not ref or ref["type"] != "table":
             available = ", ".join(item["id"] for item in self.table_refs) or "(none)"
             return f"«{source_id}» is not an attached table source. Available: {available}"
-        table = _table_entry(ref["ref"])
+        from backend.services.agent_reliability import local_read
+        table = local_read(lambda: _table_entry(ref["ref"]))
         if not table:
             return json.dumps({"error": "The attached table no longer exists."})
-        rows, view = _table_rows(ref["ref"], ref.get("scope"))
+        from backend.services.agent_reliability import read_once_more
+        rows, view = read_once_more(lambda: _table_rows(ref["ref"], ref.get("scope")))
         bounded_offset = max(0, min(int(offset), len(rows)))
         bounded_limit = max(1, min(int(limit), MAX_CONTEXT_TABLE_ROWS))
         selected_fields: list[str] = []

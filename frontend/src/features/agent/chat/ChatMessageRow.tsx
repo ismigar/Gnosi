@@ -65,6 +65,9 @@ export function ChatMessageRow({ message, index: idx,
   );
   return (
     <div className={msg.role === 'user' ? 'chat-message chat-message--user' : 'chat-message'}>
+        {assistant && message.recovered === true && (
+            <small role="status" style={{ color: 'var(--text-secondary)' }}>{t('chat.recovered_turn')}</small>
+        )}
         {assistant && hasDetails && <>
             <button type="button" className="chat-message__activity" aria-controls={detailsId} aria-expanded={expanded} onClick={toggleDetails}>
                 <ChevronRight size={13} aria-hidden="true" />{t('chat.task_details', 'Task activity')}

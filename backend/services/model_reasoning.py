@@ -128,6 +128,11 @@ def reasoning_client_kwargs(provider: str, model: str | None, effort: str | None
             raise ValueError("Unsupported reasoning provider or effort")
         return {"use_responses_api": True, "use_previous_response_id": False,
                 "reasoning": {"effort": effort}, "store": False}
+    # Native Luna can reason by default even without an explicit effort.
+    # Chat Completions rejects function tools in that mode.
+    if provider == "openai" and model == "gpt-5.6-luna":
+        return {"use_responses_api": True, "use_previous_response_id": False,
+                "store": False, "include": ["reasoning.encrypted_content"]}
     if not effort and not (provider == "openrouter" and model == "openai/gpt-6-luna"):
         return {}
     if provider != "openrouter" or (effort and effort not in EFFORTS):

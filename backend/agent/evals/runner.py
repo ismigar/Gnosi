@@ -31,6 +31,13 @@ def load_cases(path: Path = CASES_PATH) -> list[dict[str, Any]]:
     payload = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(payload, list) or not payload:
         raise ValueError("Agent evaluation corpus must be a non-empty list.")
+    if path == CASES_PATH:
+        from backend.agent.evals.routine import cases
+        payload.extend(cases())
+        from backend.agent.evals.page_format import sample
+        from backend.domains.agent.format_commands import COMMANDS, LANGUAGES
+        payload.extend({"id": f"{language}-format-{operation}", **sample(operation, language)}
+                       for operation in COMMANDS for language in LANGUAGES)
     identifiers = set()
     for case in payload:
         if not isinstance(case, dict) or not case.get("id") or not case.get("message"):
@@ -60,6 +67,16 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         provider=case.get("provider") or "",
     )
     failures = []
+    if case.get("incident_probe"):
+        from backend.agent.evals.incident import exercise as probe
+        if not probe(case["incident_probe"]):
+            failures.append({"field": "incident_probe", "expected": case["incident_probe"], "actual": False})
+    if case.get("routine"):
+        from backend.agent.evals.routine import exercise as exercise_routine
+        failures.extend(exercise_routine(case, plan))
+    if case.get("format_operation"):
+        from backend.agent.evals.page_format import exercise
+        failures.extend(exercise(case, plan))
     expected = dict(case.get("expected") or {})
     allowed = set(plan.get("allowed_tool_names") or [])
     for key, wanted in expected.items():

@@ -13,6 +13,7 @@ from backend.domains.agent.intent import (
     _normalized_request_text,
     _obvious_route,
     _request_mode,
+    request_disallows_tools,
 )
 from backend.domains.agent.responses import _response_language
 from backend.domains.agent.write_intent import _reader_context_analysis_requested
@@ -116,6 +117,25 @@ def _required_reader_context_tool(message: str) -> str:
     return "search_reader_context"
 
 
+def _is_short_greeting(message: str) -> bool:
+    text = _normalized_request_text(message)
+    return bool(
+        re.match(r"^(?:hola|hello|hi|bon dia|bona tarda|bona nit|salut|bonjour)\b", text)
+        and len(text.split()) <= 6
+    )
+
+
+def _is_negated_request(message: str) -> bool:
+    text = _normalized_request_text(message)
+    return bool(
+        re.match(
+            r"^(?:(?:si us plau|por favor|please|s il vous plait)\s+)?"
+            r"(?:no|do not|don t|never|mai|nunca|jamais|ne)\b",
+            text,
+        )
+    )
+
+
 def build_agent_turn_plan(
     message: str,
     *,
@@ -139,6 +159,18 @@ def build_agent_turn_plan(
         ref.get("type") in {"page", "table", "database", "vault"} for ref in refs
     )
     has_other_context = any(ref.get("type") in {"file", "url", "source"} for ref in refs)
+    if (
+        mode == "conversation"
+        and not supplied_input
+        and not request_disallows_tools(message)
+        and (has_vault_context or has_other_context or has_notebook_context)
+        and not _is_short_greeting(message)
+        and not _is_negated_request(message)
+        and _vault_context_is_relevant(message)
+    ):
+        # Substantive requests with attached context should be able to inspect
+        # and propose edits on that context instead of dropping to General/0 tools.
+        mode = "action"
     if not required and has_notebook_context and mode != "action" and not supplied_input:
         required = "search_notebook_context"
     elif not required and mode in {"lookup", "inventory", "analysis"}:

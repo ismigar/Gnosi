@@ -118,6 +118,8 @@ def _invoke_agent_model(model: Any, prompt: Any, state: Any) -> Any:
             record("context.budget", budget)
             if not budget["fits"]:
                 raise RuntimeError("agent_model_context_exceeded")
+    from backend.services.agent_reliability import model_attempt
+    model_attempt(model, prompt, snapshot)
     before_model_call()
     record("model.request", {"messages": prompt, "model": getattr(model, "model_name", ""), "binding": getattr(model, "kwargs", {})})
     token = state.get("cancel_token", "") if isinstance(state, dict) else ""
@@ -259,6 +261,8 @@ def _execute_policy_tool(
     """Execute one validated tool and update health plus audit metadata."""
     started = time.monotonic()
     from backend.services.agent_execution_trace import record
+    from backend.domains.agent.turn_guards import before_step, after_step
+    before_step(tool_name, tool_call.get("args"))
     record("tool.request", {"name": tool_name, "call": tool_call, "definition": policy.get("_descriptor")})
     try:
         from backend.services.agent_execution import before_tool_call
@@ -306,6 +310,7 @@ def _execute_policy_tool(
         raise
 
     duration_ms = int((time.monotonic() - started) * 1000)
+    after_step(tool_name, tool_call.get("args"), result)
     record("tool.response", {"name": tool_name, "result": result})
     failed = getattr(result, "status", "success") == "error"
     if failed:
@@ -375,6 +380,14 @@ def _prepare_policy_confirmation(
     )
 
 
+def _has_confirmation_scope() -> bool:
+    try:
+        current_confirmation_scope()
+    except RuntimeError:
+        return False
+    return True
+
+
 def _always_confirmation_result(
     request: Any,
     execute: Any,
@@ -386,7 +399,8 @@ def _always_confirmation_result(
     """Execute an authorized preparation tool or return its confirmation."""
     if not policy.get("prepares_confirmation"):
         return _prepare_policy_confirmation(request, policy, state, tool_call, tool_name)
-    if tool_name not in _turn_authorized_tool_names(request.state):
+    authorized = tool_name in _turn_authorized_tool_names(request.state)
+    if not authorized and not _has_confirmation_scope():
         return _authorization_denial(policy, tool_call, tool_name)
     return _execute_policy_tool(
         request,
@@ -395,7 +409,7 @@ def _always_confirmation_result(
         state,
         tool_call,
         tool_name,
-        mode="authorized",
+        mode="authorized" if authorized else "proposal",
     )
 
 
@@ -406,6 +420,13 @@ def _tool_policy_wrapper(tool_policies: Any) -> Any:
     def enforce_policy(request: Any, execute: Any) -> Any:
         tool_call: dict[str, Any] = request.tool_call
         tool_name = str(tool_call.get("name") or "")
+        from backend.services.agent_reliability import current, UnverifiedWrite
+        trace = current.get()
+        if trace is not None:
+            if trace.stopped:
+                raise UnverifiedWrite("agent_save_unverified")
+            trace.stage = "tools"
+            trace.tools.add(tool_name)
         policy = policies.get(tool_name, {})
         state = request.state if isinstance(request.state, dict) else {}
         arguments = dict(tool_call.get("args") or {})
@@ -447,6 +468,14 @@ def _tool_policy_wrapper(tool_policies: Any) -> Any:
         if confirmation not in {"", "never", "none"} and (
             tool_name not in _turn_authorized_tool_names(request.state)
         ):
+            if (
+                confirmation == "explicit_request"
+                and policy.get("_descriptor") is not None
+                and _has_confirmation_scope()
+            ):
+                return _prepare_policy_confirmation(
+                    request, policy, state, tool_call, tool_name
+                )
             return _authorization_denial(policy, tool_call, tool_name)
         return _execute_policy_tool(
             request,

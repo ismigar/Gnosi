@@ -69,9 +69,8 @@ def _save_dependencies(vault: Path) -> save_helpers.SaveHelperDependencies:
 def _patch_dependencies(vault: Path) -> patch_helpers.PatchHelperDependencies:
     return patch_helpers.PatchHelperDependencies(
         find_page_for_write=lambda _page_id: None,
-        file_etag=lambda _path: None,
         is_dashboard_file=lambda _path: False,
-        read_dashboard_file=lambda _path: ({}, ""),
+        parse_dashboard=lambda _raw, _path: ({}, ""),
         parse_frontmatter=lambda content, _path: ({}, content),
         normalize_metadata_ids=lambda metadata: metadata,
         normalize_table_context=lambda metadata: metadata,
@@ -348,7 +347,7 @@ def test_save_read_fallback_and_patch_relocation_preserve_index_updates(
     assert id_to_path[str(tmp_path)]["page-id"] == str(moved)
 
 
-def test_patch_read_short_circuits_on_etag_and_preserves_dashboard_shape(
+def test_patch_reads_one_revision_and_preserves_dashboard_shape(
     tmp_path: Path,
 ) -> None:
     page = tmp_path / "page.md"
@@ -362,7 +361,6 @@ def test_patch_read_short_circuits_on_etag_and_preserves_dashboard_shape(
     dependencies = replace(
         _patch_dependencies(tmp_path),
         find_page_for_write=lambda _page_id: page,
-        file_etag=lambda _path: "current",
         parse_frontmatter=parse_frontmatter,
     )
 
@@ -372,13 +370,16 @@ def test_patch_read_short_circuits_on_etag_and_preserves_dashboard_shape(
         False,
         dependencies,
     )
-    assert conflict == (page, None, None, None, "current")
-    assert parse_calls == []
+    from backend.domains.vault.pages.revision import page_revision
+
+    revision = page_revision(b"raw markdown", {"id": "page"})
+    assert conflict == (page, None, None, None, revision)
+    assert parse_calls == [page]
 
     dashboard_dependencies = replace(
         dependencies,
         is_dashboard_file=lambda _path: True,
-        read_dashboard_file=lambda _path: ({"id": "page"}, "dashboard"),
+        parse_dashboard=lambda _raw, _path: ({"id": "page"}, "dashboard"),
     )
     dashboard = patch_helpers.find_and_read_patch_page(
         "page",
@@ -386,7 +387,7 @@ def test_patch_read_short_circuits_on_etag_and_preserves_dashboard_shape(
         False,
         dashboard_dependencies,
     )
-    assert dashboard == (page, {"id": "page"}, "dashboard", None, None)
+    assert dashboard == (page, {"id": "page"}, "dashboard", None, revision)
 
 
 def test_patch_cache_update_refreshes_every_derived_cache(tmp_path: Path) -> None:

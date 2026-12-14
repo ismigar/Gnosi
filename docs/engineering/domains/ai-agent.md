@@ -231,6 +231,8 @@ tests:
 
 ## Frontend conversation ownership
 
+For supported routine requests and page formatting, the agent can complete an interrupted response from a verified local result. It does not repeat an uncertain write or call the model again to recover the response. When only progress is known, it reports confirmed work. Generated Brain indexes number links separately in each section.
+
 `features/agent` owns chat composition, sessions, confirmations, message actions,
 and stream presentation. Its public entry exports `AgentChat` and the complete
 props contract. The application loads this entry dynamically; notebooks import

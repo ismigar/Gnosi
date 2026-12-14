@@ -24,6 +24,10 @@ def test_reading_index_sorts_numeric_pages_and_distinguishes_sections_with_same_
     ], sections, "resources", "book", "ca")
     assert content is not None
     assert content.index("Two A") < content.index("Two B") < content.index("Ten")
+    assert [line.split(" · ")[0] for line in content.splitlines() if "[[" in line] == [
+        "1. [[Two A]]", "2. [[Two B]]", "3. [[Ten]]", "1. [[Broken header]]",
+        "1. [[Next]]", "1. [[No heading]]",
+    ]
     assert content.count("### Conclusions") == 2
     assert "### segona" not in content
     assert content.index("## Carta primera") < content.index("## Carta segona") < content.index("## Sense apartat")
@@ -53,7 +57,7 @@ def test_resource_index_uses_persisted_relationship_and_published_locator(monkey
             }),
         ], {}, {"ui_locale": "ca"}, {"plain": {"id": "plain"}, "section": section_prop},
     )
-    assert entries[0][4] == ("## Carta primera\n\n- [[n|Nota]] · "
+    assert entries[0][4] == ("## Carta primera\n\n1. [[n|Nota]] · "
                              "[p. 6](gnosi-cite:?table=source&res=book&page=6&snapshot=snap&segment=seg&origin=origin)")
 
 
@@ -71,5 +75,5 @@ def test_published_citation_prefers_primary_pdf_and_scopes_snapshot(monkeypatch)
 
 def test_unstructured_pdf_keeps_the_page_and_unstructured_other_media_remains_flat():
     entry = Reading("[[note]]", (), 1, {"page": 8})
-    assert render_sections([entry], {}, "sources", "book", "ca") == "## Sense apartat\n\n- [[note]] · p. 8"
+    assert render_sections([entry], {}, "sources", "book", "ca") == "## Sense apartat\n\n1. [[note]] · p. 8"
     assert render_sections([Reading("[[legacy]]", (), 1)], {}, "sources", "book", "ca") is None

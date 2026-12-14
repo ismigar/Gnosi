@@ -24,6 +24,7 @@ export async function submitChatTurn(context: ChatTurnContext): Promise<void> {
 
   const turnId = context.queuedTurnId || crypto.randomUUID();
   let successful = false;
+  let recoveredTurn = false;
   const processingStartedAt = performance.now();
   processingStartedAtRef.current = processingStartedAt;
   const mentions = selectedMentionsInText(inputValue, selectedMentions);
@@ -80,6 +81,12 @@ export async function submitChatTurn(context: ChatTurnContext): Promise<void> {
       if (ownedController.signal.aborted || requestAbortRef.current !== ownedController || activeScopeRef.current !== requestScope) return;
       try {
         applyChatStreamEvent(streamState, data, streamContext);
+        if (data.type === 'stream_open' && data.resume_supported === true && streamState.streamId && !notebookId && !maySelectProfile) {
+          const pendingStream = { id: streamState.streamId, started: Date.now(), profile: context.profile?.id || selectedAgentId };
+          setMessages(previous => activeScopeRef.current !== requestScope ? previous : previous.map(row =>
+            row.role === 'user' && row.turnId === turnId ? { ...row, pendingStream } : row));
+        }
+        if (data.type === 'turn_metrics' && data.recovered === true) recoveredTurn = true;
       }
       catch (error) { logError('chat.stream.event', error); }
     }
@@ -96,10 +103,12 @@ export async function submitChatTurn(context: ChatTurnContext): Promise<void> {
     const aborted = ownedController?.signal.aborted || recordValue(error, 'name') === 'AbortError';
     let recovered = false;
     if (!aborted && streamState.streamId && activeScopeRef.current === requestScope) {
+      setProcessingPhase('recovering');
       try { recovered = await recoverChatStream(streamState, streamContext, { signal: ownedController?.signal }); }
       catch (resumeError) { if (!ownedController?.signal.aborted) logChatError('agent-chat-stream-resume', resumeError); }
     }
     successful = recovered && !streamState.failed;
+    recoveredTurn = successful;
     if (!aborted && !ownedController?.signal.aborted && !recovered && !streamState.responseReceived && activeScopeRef.current === requestScope) {
       const message = recordValue(error, 'message');
       const errorMessage = typeof message === 'string' ? message.trim() : '';
@@ -116,9 +125,10 @@ export async function submitChatTurn(context: ChatTurnContext): Promise<void> {
     setMessages(previous => {
       if (activeScopeRef.current !== requestScope) return previous;
       const responseIndex = lastTurnResponseIndex(previous, turnId);
-      if (responseIndex < 0) return previous;
-      return previous.map((message, index) => index !== responseIndex ? message : {
-        ...message, processingMs: message.processingMs ?? elapsedMs,
+      return previous.map((message, index) => message.turnId === turnId && message.pendingStream
+        ? { ...message, pendingStream: undefined } : index !== responseIndex ? message : {
+        ...message, ...(successful && recoveredTurn && !message.confirmation && message.role === 'assistant' ? { recovered: true } : {}),
+        processingMs: message.processingMs ?? elapsedMs,
         ...(streamState.metrics ? { timings: streamState.metrics } : {}),
         ...Object.fromEntries(Object.entries(streamState.transparency)
           .filter(([field, value]) => value !== null && message[field] == null)),

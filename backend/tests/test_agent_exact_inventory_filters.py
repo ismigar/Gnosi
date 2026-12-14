@@ -338,3 +338,43 @@ def test_schema_prefers_exact_table_name_over_partial_title(inventory, monkeypat
     monkeypatch.setattr(tools, '_registry', lambda: registry)
     payload = json.loads(InventoryContextTool([]).inventory_context(schema_only=True, record_types=['cervell digital']))
     assert [t['id'] for t in payload['tables']] == ['brain']
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Deixa en negreta només els títols i fes la llista numerada.",
+        "Convierte esto en una lista numerada.",
+        "Format these headings as a numbered list.",
+        "Fais une liste numérotée avec les titres.",
+        "Numera la llista d'aquesta pàgina.",
+    ],
+)
+def test_prose_list_formatting_requests_do_not_force_inventory_scan(message):
+    from backend.domains.agent.context import build_agent_turn_plan
+    from backend.domains.agent.intent import _request_mode
+
+    assert _request_mode(message) != "inventory"
+    plan = build_agent_turn_plan(
+        message,
+        context_refs=[
+            {"id": "page:index", "type": "page", "ref": "index", "label": "Índex"},
+            {"id": "table:brain", "type": "table", "ref": "brain", "label": "Cervell digital"},
+        ],
+    )
+    assert plan["mode"] != "inventory"
+    assert plan.get("required_tool") != "inventory_context"
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Llista totes les notes de Cervell digital",
+        "List all rows in this table",
+        "Fes una llista de tots els projectes",
+    ],
+)
+def test_explicit_record_listing_still_uses_inventory_mode(message):
+    from backend.domains.agent.intent import _request_mode
+
+    assert _request_mode(message) == "inventory"

@@ -52,7 +52,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | Group | Files | Lines | Literal API references |
 | --- | ---: | ---: | ---: |
 | `app` | 22 | 2463 | 0 |
-| `features` | 1364 | 143808 | 56 |
+| `features` | 1366 | 143989 | 56 |
 | `generated` | 3 | 60441 | 625 |
 | `shared` | 370 | 38946 | 534 |
 
@@ -93,8 +93,8 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | [`frontend/src/features/agent/chat/ChatDock.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/ChatDock.tsx) | 49 | `ChatDock` | — |
 | [`frontend/src/features/agent/chat/ChatHeader.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/ChatHeader.tsx) | 132 | `ChatHeader` | — |
 | [`frontend/src/features/agent/chat/ChatIcon.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/ChatIcon.tsx) | 19 | `ChatIcon` | — |
-| [`frontend/src/features/agent/chat/ChatMessageRow.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/ChatMessageRow.tsx) | 234 | `ChatMessageRow` | — |
-| [`frontend/src/features/agent/chat/ChatPanelView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/ChatPanelView.tsx) | 204 | `ChatPanelView` | — |
+| [`frontend/src/features/agent/chat/ChatMessageRow.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/ChatMessageRow.tsx) | 237 | `ChatMessageRow` | — |
+| [`frontend/src/features/agent/chat/ChatPanelView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/ChatPanelView.tsx) | 207 | `ChatPanelView` | — |
 | [`frontend/src/features/agent/chat/ChatSessionList.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/ChatSessionList.tsx) | 55 | `ChatSessionList` | — |
 | [`frontend/src/features/agent/chat/ConfirmationReview.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/ConfirmationReview.tsx) | 75 | `ConfirmationReview` | — |
 | [`frontend/src/features/agent/chat/MemorySources.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/MemorySources.tsx) | 30 | `MemorySources` | — |
@@ -122,7 +122,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | [`frontend/src/features/agent/chat/messagePresentation.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/messagePresentation.ts) | 72 | `messageAuthor`, `messagePresentation` | — |
 | [`frontend/src/features/agent/chat/notebookConversationCache.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/notebookConversationCache.ts) | 23 | `prepareNotebookConversationCacheClear` | — |
 | [`frontend/src/features/agent/chat/promptQueue.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/promptQueue.ts) | 73 | `moveQueuedPrompt`, `mutatePromptQueue`, `persistPromptQueue`, `queueStorageKey`, `queuedDraftStillCurrent`, `restorePromptQueue` | — |
-| [`frontend/src/features/agent/chat/recoverChatStream.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/recoverChatStream.ts) | 46 | `recoverChatStream` | — |
+| [`frontend/src/features/agent/chat/recoverChatStream.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/recoverChatStream.ts) | 56 | `recoverChatStream` | — |
 | [`frontend/src/features/agent/chat/sessionControllerTypes.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/sessionControllerTypes.ts) | 33 | — | — |
 | [`frontend/src/features/agent/chat/sessionModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/sessionModel.ts) | 105 | `CHAT_ACTIVE_SESSION_KEY`, `CHAT_PENDING_CHECKPOINT_DELETES_KEY`, `CHAT_SELECTED_AGENT_KEY`, `CHAT_SESSIONS_KEY`, `MAX_STORED_MESSAGES`, `MAX_STORED_MESSAGE_CHARS`, `MAX_STORED_SESSIONS`, `boundedChatSessions`, `createChatSession`, `deriveSessionTitle` | — |
 | [`frontend/src/features/agent/chat/sessionRestore.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/sessionRestore.ts) | 49 | `checkpointIdentities`, `parseStoredSessions`, `restoreChatSessions` | — |
@@ -130,8 +130,8 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | [`frontend/src/features/agent/chat/streamEventModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/streamEventModel.ts) | 59 | `createChatStreamState`, `definedTransparency`, `lastTurnResponseIndex` | — |
 | [`frontend/src/features/agent/chat/streamResponseMessage.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/streamResponseMessage.ts) | 88 | `selectedStreamModel`, `streamResponseMessage`, `streamRuntime` | — |
 | [`frontend/src/features/agent/chat/streamSequence.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/streamSequence.ts) | 10 | `acceptStreamSequence` | — |
-| [`frontend/src/features/agent/chat/submitChatTurn.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/submitChatTurn.ts) | 137 | `submitChatTurn` | — |
-| [`frontend/src/features/agent/chat/useAgentChatController.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/useAgentChatController.ts) | 407 | `useAgentChatController` | — |
+| [`frontend/src/features/agent/chat/submitChatTurn.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/submitChatTurn.ts) | 147 | `submitChatTurn` | — |
+| [`frontend/src/features/agent/chat/useAgentChatController.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/useAgentChatController.ts) | 410 | `useAgentChatController` | — |
 | [`frontend/src/features/agent/chat/useAgentConfirmations.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/useAgentConfirmations.ts) | 50 | `useAgentConfirmations` | — |
 | [`frontend/src/features/agent/chat/useChatAttachments.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/useChatAttachments.ts) | 51 | `useChatAttachments` | — |
 | [`frontend/src/features/agent/chat/useChatConfiguration.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/useChatConfiguration.ts) | 73 | `enabledChatAgents`, `useChatConfiguration` | — |
@@ -143,6 +143,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | [`frontend/src/features/agent/chat/useChatSessionPersistence.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/useChatSessionPersistence.ts) | 73 | `useChatSessionPersistence` | — |
 | [`frontend/src/features/agent/chat/useChatSessionSelection.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/useChatSessionSelection.ts) | 51 | `useChatSessionSelection`, `useSessionMessageBinding` | — |
 | [`frontend/src/features/agent/chat/useNotebookConversation.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/useNotebookConversation.ts) | 34 | `useNotebookConversation` | — |
+| [`frontend/src/features/agent/chat/useRestartRecovery.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/chat/useRestartRecovery.ts) | 69 | `pendingTurn`, `restoredReply`, `useRestartRecovery` | — |
 | [`frontend/src/features/agent/inbox/BrainInbox.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/inbox/BrainInbox.tsx) | 253 | `BrainInbox` | — |
 | [`frontend/src/features/agent/inbox/BrainReviewDialog.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/inbox/BrainReviewDialog.tsx) | 68 | `BrainReviewDialog` | — |
 | [`frontend/src/features/agent/inbox/BrainReviewFindings.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/agent/inbox/BrainReviewFindings.tsx) | 38 | `BrainReviewFindings` | — |
@@ -626,12 +627,13 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | [`frontend/src/features/settings/AI/AISkillsSettingsPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/AISkillsSettingsPanel.tsx) | 369 | `SkillsSettingsPanel` | — |
 | [`frontend/src/features/settings/AI/AIToolPicker.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/AIToolPicker.tsx) | 64 | `ToolPicker` | — |
 | [`frontend/src/features/settings/AI/AIToolsSettingsPanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/AIToolsSettingsPanel.tsx) | 178 | `ToolsSettingsPanel` | — |
-| [`frontend/src/features/settings/AI/ActivityHistory.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/ActivityHistory.tsx) | 133 | `ActivityHistory` | — |
+| [`frontend/src/features/settings/AI/ActivityHistory.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/ActivityHistory.tsx) | 135 | `ActivityHistory` | — |
 | [`frontend/src/features/settings/AI/ActivityJobResult.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/ActivityJobResult.tsx) | 32 | `ActivityJobResult` | — |
 | [`frontend/src/features/settings/AI/ActivityRunReference.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/ActivityRunReference.tsx) | 25 | `ActivityRunReference` | — |
 | [`frontend/src/features/settings/AI/AgentBehaviorInspection.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/AgentBehaviorInspection.tsx) | 56 | `AgentBehaviorInspection` | — |
 | [`frontend/src/features/settings/AI/AgentEvaluationLab.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/AgentEvaluationLab.tsx) | 82 | `AgentEvaluationLab` | — |
 | [`frontend/src/features/settings/AI/AgentExecutionHistory.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/AgentExecutionHistory.tsx) | 61 | `AgentExecutionHistory` | — |
+| [`frontend/src/features/settings/AI/AgentReliability.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/AgentReliability.tsx) | 86 | `AgentReliability` | — |
 | [`frontend/src/features/settings/AI/AgentTeamProposals.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/AgentTeamProposals.tsx) | 57 | `AgentTeamProposals` | — |
 | [`frontend/src/features/settings/AI/AgentTraceDetails.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/AgentTraceDetails.tsx) | 48 | `AgentTraceDetails` | — |
 | [`frontend/src/features/settings/AI/AgentTraceRetention.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/AgentTraceRetention.tsx) | 28 | `AgentTraceRetention` | — |
@@ -651,7 +653,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | [`frontend/src/features/settings/AI/aiSettingsUtils.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/aiSettingsUtils.ts) | 425 | `agentSkillWarnings`, `catalogRows`, `cloneSkillPayload`, `groupEnabledModelRoutes`, `modelRouteKey`, `modelToolCompatibility`, `normalizeSkill`, `normalizeTool`, `parseModelRouteKey`, `requiredSkillIdsForAgent`, `skillEffects`, `skillPayload` | — |
 | [`frontend/src/features/settings/AI/modelReliability.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/modelReliability.ts) | 65 | `MODEL_FAULT_REASONS`, `findModelFault`, `useModelReliability` | — |
 | [`frontend/src/features/settings/AI/skillPersonalization.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/skillPersonalization.ts) | 24 | `currentPersonalizedSkills`, `currentSkillId`, `latestPersonalizations` | — |
-| [`frontend/src/features/settings/AI/useAIResources.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/useAIResources.ts) | 500 | `useAIResources` | `/api/ai/approvals`, `/api/ai/automations`, `/api/ai/evals/models`, `/api/ai/semantic-associations`, `/api/ai/skills` |
+| [`frontend/src/features/settings/AI/useAIResources.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AI/useAIResources.ts) | 495 | `useAIResources` | `/api/ai/approvals`, `/api/ai/automations`, `/api/ai/evals/models`, `/api/ai/semantic-associations`, `/api/ai/skills` |
 | [`frontend/src/features/settings/AIActivity.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AIActivity.ts) | 2 | — | — |
 | [`frontend/src/features/settings/AIConsumptionCharts.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AIConsumptionCharts.tsx) | 46 | `ConsumptionChart` | — |
 | [`frontend/src/features/settings/AIConsumptionDashboard.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/settings/AIConsumptionDashboard.tsx) | 115 | `AIConsumptionDashboard` | — |
