@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from backend.domains.llm_wiki.chunking import encoded
 from backend.domains.llm_wiki.contextual_reading import ContextualReader, fingerprint
@@ -54,15 +54,43 @@ def reduce_for_context(worker: ContextualReader, reviewer: ReviewRuntime, materi
 
 
 def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: ReviewRuntime, global_map: str,
-               notes_map: str, findings: list[dict[str, object]]) -> str:
+               notes_map: str, findings: list[dict[str, object]], *,
+               reviewed: list[tuple[dict[str, object], dict[str, object]]] | None = None) -> str:
+    from backend.domains.llm_wiki.cross_fragment_units import decisions, offer, proposals
     instruction = ("Write the final synthesis in the requested language. Apply the accepted corrections and their evidence "
                    "to the source and note maps. Preserve attribution, disagreement, qualifications and the limits of the sample.")
     base = {"reading_engine": "semantic", "output_schema": MAP_SCHEMA, "reviewed_passages": len(findings)}
-    payload = {**base, "source_map": global_map, "notes_map": notes_map, "findings": findings, "instruction": instruction}
-    identity = fingerprint([reviewer.identity, worker.title, worker.language, payload])
+    payload: dict[str, Any] = {**base, "source_map": global_map, "notes_map": notes_map, "findings": findings, "instruction": instruction}
     saved = engine.state.get("independent_synthesis") or {}
-    if saved.get("key") == identity:
+    if saved.get("key") == fingerprint([reviewer.identity, worker.title, worker.language, payload]):
         validate_summary(saved["answer"])
+        engine.state["unit_joins"] = []
+        return str(saved["answer"]["summary"]).strip()
+    pairs = proposals(reviewed, worker.dimensions) if reviewed and engine.state.get("units_prepared") else []
+    while pairs:
+        candidate = offer(payload, pairs)
+        if (len(encoded(candidate["possible_equivalents"]).encode()) <= 25000
+                and fits_review(reviewer, "source-synthesis", worker.title, worker.language, candidate)):
+            payload = candidate
+            break
+        pairs = pairs[:len(pairs) // 2]
+    schema = payload["output_schema"]
+
+    def validate(answer: dict[str, object]) -> None:
+        validate_schema(answer, schema)
+        validate_summary({"summary": answer["summary"]})
+        seen: set[int] = set()
+        for kind in ("combine", "covered"):
+            ids = answer.get(kind)
+            if isinstance(ids, list):
+                if any(type(i) is not int or i in seen for i in ids):
+                    raise ValueError("Use integer pair numbers in only one list")
+                seen.update(ids)
+
+    identity = fingerprint([reviewer.identity, worker.title, worker.language, payload, *([pairs] if pairs else [])])
+    if saved.get("key") == identity:
+        validate(saved["answer"])
+        engine.state["unit_joins"] = decisions(pairs, saved["answer"])
         return str(saved["answer"]["summary"]).strip()
 
     def fits(phase: str, value: dict[str, object]) -> bool:
@@ -80,7 +108,8 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
             return fits("source-synthesis", {**base, "reviewed_evidence": items, "instruction": instruction})
         summaries = reduce_for_context(worker, reviewer, material, complete_fits)
         payload = {**base, "reviewed_evidence": summaries, "instruction": instruction}
-    final = worker.ask("independent-synthesis", "source-synthesis", payload, validate_summary, MAP_SCHEMA, executor=reviewer)
+    final = worker.ask("independent-synthesis", "source-synthesis", payload, validate, schema, executor=reviewer)
+    engine.state["unit_joins"] = decisions(pairs, final)
     engine.state["independent_synthesis"] = {"key": identity, "answer": final}
     engine.reader.models.extend(worker.models)
     engine.save()

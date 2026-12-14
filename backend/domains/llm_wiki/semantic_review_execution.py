@@ -13,7 +13,7 @@ from backend.domains.llm_wiki.pdf_page_context import PageContext, page_context
 from backend.domains.llm_wiki.reading_batch_recovery import (
     PassageReviewIssue, PendingPassagesRemaining, ReadingInputTooLarge, _has_answer_tokens,
 )
-from backend.domains.llm_wiki.semantic_review_findings import ReportedJointIssues, defer_review, include_prior_findings, isolate_findings
+from backend.domains.llm_wiki.semantic_review_findings import ReportedJointIssues, defer_review, include_prior_findings, isolate_findings, pending_windows
 from backend.domains.llm_wiki.reading_concurrency import is_sibling_stop, reading_queue, reading_worker
 from backend.domains.llm_wiki.pdf_review_excerpts import partial_citations
 from backend.domains.llm_wiki.semantic_context import auxiliary_limit, iter_groups, relevant, source_view
@@ -98,6 +98,23 @@ def localize_legacy_limit(state: dict[str, Any], count: int) -> None:
     del state["review_size_limit"]
 
 
+def _saved_windows(state: dict[str, Any], count: int, checkpoints: evidence_lookup.ReviewCheckpointKeys) -> dict[int, int]:
+    ranges = {}
+    accepted = state["reviewed_groups"]
+    for start, size in state.get("reviewed_ranges", {}).items():
+        position = int(start)
+        if 0 < size <= count - position and checkpoints.key(position, size) in accepted:
+            ranges[position] = size
+    pending = state.get("pending_review_groups", {})
+    for key, finding in pending.items():
+        position, size = finding["offset"], finding["size"]
+        if 0 < size <= review_capacity(state, position, count) and checkpoints.key(position, size) == key:
+            for first, width in pending_windows(finding).items():
+                if not any(first < a + n and a < first + width for a, n in ranges.items()):
+                    ranges[first] = width
+    return ranges
+
+
 def review_window(reader: ContextualReader, state: dict[str, Any], entries: list[dict[str, object]],
                   offset: int, pdf_repairs: set[int], checkpoints: evidence_lookup.ReviewCheckpointKeys,
                   layout_pages: dict[int, tuple[str, int]] | None) -> tuple[list[dict[str, object]], bool]:
@@ -105,17 +122,8 @@ def review_window(reader: ContextualReader, state: dict[str, Any], entries: list
     layout_pages = layout_pages or {}
     maximum = review_capacity(state, offset, len(entries))
     batch = next(iter_groups(entries[offset:offset + maximum], reader.dependencies.count_tokens, reader.budget // 3, maximum))
-    ranges = {}
+    ranges = _saved_windows(state, len(entries), checkpoints)
     accepted = state["reviewed_groups"]
-    for start, size in state.get("reviewed_ranges", {}).items():
-        position = int(start)
-        if 0 < size <= len(entries) - position and checkpoints.key(position, size) in accepted:
-            ranges[position] = size
-    pending = state.get("pending_review_groups", {})
-    for key, finding in pending.items():
-        position, size = finding["offset"], finding["size"]
-        if 0 < size <= review_capacity(state, position, len(entries)) and checkpoints.key(position, size) == key:
-            ranges.setdefault(position, size)
     if offset in ranges:
         batch = entries[offset:offset + ranges[offset]]
     else:
@@ -198,10 +206,13 @@ def prepare_batch(engine: SemanticReader, entries: list[dict[str, object]], dest
             payload["unit_candidates"] = pairs
             payload["instruction"] = str(payload["instruction"]) + JOIN
     key = checkpoints.key(offset, len(batch))
+    owners = tuple(dict.fromkeys(job for item in pending.values()
+                                if item["offset"] <= offset < item["offset"] + item["size"]
+                                for job in item.get("review_jobs", [])))
     return ReviewBatch(offset, batch, targets, retrieved, payload,
                        review_schema(len(batch), reader.dimensions, require_resolution=True, allow_requests=True),
                        key, specialist,
-                       tuple(pending.get(key, {}).get("review_jobs", [])))
+                       owners)
 
 
 def review_page_context(reader: ContextualReader, batch: ReviewBatch) -> PageContext:
@@ -549,11 +560,13 @@ def restore_review_result(engine: SemanticReader, batch: ReviewBatch) -> tuple[R
 
 
 def _pending_batch_notes(engine: SemanticReader, batch: ReviewBatch) -> list[dict[str, object]]:
-    row = engine.state.get("pending_review_groups", {}).get(batch.key, {})
-    findings = record(row.get("prior_finding_offsets"))
+    pending = engine.state.get("pending_review_groups", {})
+    rows = [pending.get(batch.key, {}), *pending.values()]
+    findings = [record(row.get("prior_finding_offsets")) for row in rows
+                if row and row["offset"] < batch.offset + len(batch.targets) and row["offset"] + row["size"] > batch.offset]
     notes: list[dict[str, object]] = []
     for index, (_, _, draft, _, _) in enumerate(batch.targets, start=batch.offset):
-        detail = [text for text, offsets in findings.items()
+        detail = [text for group in findings for text, offsets in group.items()
                   if isinstance(offsets, list) and index in offsets and isinstance(text, str)]
         reason = " ".join((detail[0] if detail else "").split())[:400]
         notes.append({**draft, "review_status": "pending", "review_reason": reason})
@@ -596,7 +609,9 @@ def review_batches(engine: SemanticReader, entries: list[dict[str, object]], des
                     engine.reader.phase("reviewing", progress)
                     last_progress = progress
             cached = prepared.get(offset)
-            if not schedule and cached is not None and cached.key in engine.state["reviewed_groups"]:
+            # Keep newly deferred parents intact until the next resume. Their
+            # children have no checkpoints to restore in the current wave.
+            if cached is not None and (cached.key in deferred or (not schedule and cached.key in engine.state["reviewed_groups"])):
                 batch = cached
             else:
                 batch = prepare_batch(engine, entries, destinations, offset, global_map, notes_map, pdf_repairs, checkpoints, layout_pages)

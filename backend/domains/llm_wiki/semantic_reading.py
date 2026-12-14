@@ -625,6 +625,9 @@ class SemanticReader:
         if pending := self.pending_count():
             raise PendingPassagesRemaining(pending)
         notes, warnings = self.deps.reduce_plans(reviewed, self.reader.origins, self.reader.dimensions)
+        if reviewer and self.state.get("unit_joins"):
+            from backend.domains.llm_wiki.cross_fragment_units import consolidate
+            notes = consolidate(notes, self.state["unit_joins"], self.reader.dimensions)
         self.reader.warnings.extend(warnings)
         from backend.domains.llm_wiki.reading_coherence import coherence_observations
         self.reader.warnings.extend(coherence_observations(notes, self.reader.language))

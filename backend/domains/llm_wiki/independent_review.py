@@ -465,4 +465,4 @@ def review_reading(engine: SemanticReader, reviewed: list[tuple[dict[str, object
                                           for i, issue in enumerate(outstanding_findings, 1)]
         findings.append(summary)
     from backend.domains.llm_wiki.review_synthesis import synthesize
-    return synthesize(engine, worker, reviewer, global_map, notes_map, findings)
+    return synthesize(engine, worker, reviewer, global_map, notes_map, findings, reviewed=reviewed)
