@@ -290,6 +290,19 @@ def _setup_error_response(
     )
 
 
+def _resolve_chat_command(chat_req: ChatRequest, profiles: list[dict[str, Any]], profile_id: str) -> tuple[ChatRequest, str, bool]:
+    from backend.services.agent_commands import resolve_command
+    try:
+        command = resolve_command(chat_req.message, profiles)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail={"code": str(exc)}) from exc
+    if not command:
+        return chat_req, profile_id, False
+    profile_id, message = command
+    updated = chat_req.model_copy(update={"profile_id": profile_id, "message": message, "active_skill_ids": None})
+    return updated, profile_id, True
+
+
 # The endpoint's public contract is an incremental NDJSON stream, not one JSON body.
 @router.post("/chat", response_model=None, dependencies=[Depends(bind_chat_skill_sources, scope="request")])
 async def chat_endpoint(
@@ -301,7 +314,6 @@ async def chat_endpoint(
     Main endpoint for chatting with a specific agent.
     """
     original_message = chat_req.message
-    command_selected = False
     assistant_profile = None
     request_started_at = time.monotonic()
     preparation = ChatPreparation(request_started_at)
@@ -327,15 +339,7 @@ async def chat_endpoint(
         from backend.services.principal_agent_migration import ensure_migrated
         conversation_ai = await preparation_worker("configuration", ensure_migrated)
         profiles = conversation_ai.get("agents", [])
-        from backend.services.agent_commands import resolve_command
-        try:
-            command = resolve_command(chat_req.message, profiles)
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail={"code": str(exc)}) from exc
-        if command:
-            profile_id, message = command
-            command_selected = True
-            chat_req = chat_req.model_copy(update={"profile_id": profile_id, "message": message, "active_skill_ids": None})
+        chat_req, profile_id, command_selected = _resolve_chat_command(chat_req, profiles, profile_id)
         addressed_profile = next((p for p in profiles if isinstance(p, dict) and p.get("id") == profile_id
                                   and p.get("enabled", True) and not p.get("plugin_suspended")
                                   and p.get("managed_by") != "llm-wiki"), None)
@@ -408,7 +412,14 @@ async def chat_endpoint(
             turn_context_refs,
             eligible=bool(notebook_turn and not command_selected and not authorized_tool_names),
         )
+        from backend.domains.agent.format_commands import apply_format_plan
+        from backend.domains.agent.procedure_memory import options
+        local_options = await asyncio.to_thread(
+            options, chat_req, bool(command_selected or notebook_turn or learning_project_id),
+            {"vault_scope": vault_scope, "workspace_id": workspace_context.workspace_id, "user_id": workspace_context.user_id},
+            agent_id, profile_id)
         workflow_options: dict[str, Any] = {
+            **local_options,
             **({"direct_agent": True} if command_selected or notebook_overview else {}),
             **({"memory_project_id": learning_project_id} if learning_project_id else {}),
         }
@@ -450,6 +461,7 @@ async def chat_endpoint(
             provider=str((llm_selection or {}).get("provider") or ""),
             supplied_input=bool(supplied),
         )
+        apply_format_plan(turn_plan, llm_selection or {})
         interpretation = turn_plan.get("interpretation") or {}
         await asyncio.to_thread(
             record_replay_event,
@@ -534,7 +546,7 @@ async def chat_endpoint(
                 request_started_at=request_started_at,
                 workflow_ready_at=workflow_ready_at,
                 setup_breakdown_ms=setup_breakdown_ms,
-                llm_selection=llm_selection,
+                llm_selection={**(llm_selection or {}), "recovery_excluded": bool(command_selected or notebook_turn or learning_project_id)},
                 turn_plan=turn_plan,
                 trace_id=trace_id,
                 vault_scope=vault_scope,
@@ -572,6 +584,9 @@ async def chat_endpoint(
         setup_breakdown_ms = preparation.finish(time.monotonic())
         if isinstance(error, asyncio.CancelledError):
             cancel_agent_turn(cancel_token)
+        if vault_scope and isinstance(error, Exception) and (not isinstance(error, HTTPException) or error.status_code >= 500):
+            from backend.services.agent_reliability import setup_failure
+            await asyncio.to_thread(setup_failure, chat_req, workspace_context, agent_id, vault_scope, trace_id, error)
         await _finish_failed_turn(
             cancel_token=cancel_token,
             turn_claimed=turn_claimed,
@@ -588,6 +603,7 @@ async def chat_endpoint(
             timing_state=AgentStreamState(
                 request_started_at=request_started_at, workflow_ready_at=preparation.finished_at,
                 llm_selection={}, turn_plan={}, trace_id=trace_id, setup_breakdown_ms=setup_breakdown_ms,
+                request_text=original_message,
             ),
             chat_req=chat_req,
             workspace_context=workspace_context,

@@ -27,6 +27,7 @@ from backend.domains.agent.routes.contracts import FAILURE_MESSAGES, ChatRequest
 from backend.domains.agent.routes.shared import _agent_stream_error_code
 from backend.services.agent_cancellation import is_cancelled, release as release_agent_turn
 from backend.services.agent_quality_telemetry import record_quality_signal
+from backend.services.agent_reliability import snapshot, save_warning
 from backend.services.agent_replay import record_event as record_replay_event
 from backend.services.turn_idempotency import finish as finish_turn
 from backend.services.workspace_service import WorkspaceContext
@@ -119,7 +120,7 @@ async def stream_error_events(
     reliability_scope = ":".join(
         (vault_scope, workspace_context.workspace_id, workspace_context.user_id)
     )
-    reason = _failure_reason(
+    reason = "agent_save_unverified" if state.diagnostics.stopped else _failure_reason(
         error,
         provider=provider,
         model_id=model_id,
@@ -127,7 +128,9 @@ async def stream_error_events(
     )
     local_error_code = _agent_stream_error_code(error)
     response_language = _response_language(chat_req.message)
-    if isinstance(error, MetadataUnavailable):
+    if state.diagnostics.stopped:
+        friendly_error = save_warning(response_language)
+    elif isinstance(error, MetadataUnavailable):
         response_language, friendly_error = metadata_unavailable_detail(preferred_language or response_language, error.reason)
     else:
         friendly_error = _friendly_stream_error(
@@ -164,6 +167,7 @@ async def stream_error_events(
             session_id=session_id,
             turn_id=chat_req.turn_id or uuid.uuid4().hex,
             signal="error",
+            diagnostics=snapshot(state),
             error_code=stable_error_code,
             language=str(state.quality_plan.get("language") or "en"),
             mode=str(state.quality_plan.get("mode") or "analysis"),
@@ -181,6 +185,13 @@ async def stream_error_events(
         log.exception("Failed to record agent quality telemetry.")
 
     recovery = recovery_metadata(stable_error_code, retryable=error.retryable if isinstance(error, MetadataUnavailable) else None)
+    from backend.domains.agent.automatic_recovery import saved_progress
+    progress = await asyncio.to_thread(saved_progress, state, response_language)
+    if progress:
+        friendly_error += "\n\n" + progress
+    if state.diagnostics.stopped or progress:
+        recovery["retryable"] = False
+        recovery["action"] = "edit_request"
     error_payload = {
         "type": "error",
         "code": stable_error_code,
@@ -222,7 +233,11 @@ async def finalize_agent_stream(
 ) -> None:
     cancelled = is_cancelled(cancel_token)
     if not state.stream_failed and not cancelled:
+        if not state.answer_count and state.routine_family:
+            state.quality_verification = {"status": "limited", "limitations": ["routine_response"]}
         try:
+            from backend.services.agent_steps import finish
+            await asyncio.to_thread(finish, state)
             await asyncio.to_thread(
                 record_quality_signal,
                 {
@@ -234,6 +249,7 @@ async def finalize_agent_stream(
                 session_id=session_id,
                 turn_id=chat_req.turn_id or state.trace_id,
                 signal="turn",
+                diagnostics=snapshot(state),
                 language=str(state.quality_plan.get("language") or "en"),
                 mode=str(state.quality_plan.get("mode") or "analysis"),
                 domains=state.quality_plan.get("domains") or [],

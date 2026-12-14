@@ -118,3 +118,23 @@ describe('Unified AI activity', () => {
         expect(container.querySelector('[role="status"]')?.textContent).toContain('common.loading');
     });
 });
+
+it('shows technical outcomes, previous period and scoped incident differences', async () => {
+    Object.assign(mocks.resources, { qualityDashboard: { quality: { reliability: {
+        current: { ok: 3, total: 4, unknown: 1 }, previous: { ok: 1, total: 2 },
+        alerts: [{ dimension: 'tool', label: 'read_page', prior: 1, recent: 4 }],
+        causes: { save: 1 }, recovered: 1, reused: 2,
+        recent: [{ reason: 'save', when: 123, operation: 'local_tag', phase: 'verification', compared: true, changed: ['permissions'] }],
+    } } } });
+    try {
+        await mount();
+        expect(container.querySelector('[role="alert"]')?.textContent).toContain('read_page · 1/10 → 4/10');
+        expect(container.textContent).toContain('75% (3/4)');
+        expect(container.textContent).toContain('50% (1/2)');
+        expect(container.textContent).toContain('agent_reliability.permissions');
+        expect(container.textContent).toContain('agent_reliability.reused · 2');
+        expect(container.textContent).toContain('local_tag');
+    } finally {
+        Reflect.deleteProperty(mocks.resources, 'qualityDashboard');
+    }
+});

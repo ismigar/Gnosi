@@ -208,12 +208,14 @@ def read_page(page_id_or_title: str) -> str:
     """Reads a server-bounded prefix of a Vault page by id or title."""
     from backend.services.context_vars import get_active_vault_path
 
-    p = _resolve_page_path(page_id_or_title)
+    from backend.services.agent_reliability import local_read
+    p = local_read(lambda: _resolve_page_path(page_id_or_title))
     vault = get_active_vault_path()
     if not p or not vault:
         return f"No page was found for '{page_id_or_title}'."
     try:
-        bounded, truncated = _read_text_prefix(p, MAX_PAGE_READ_CHARS, vault)
+        from backend.services.agent_reliability import read_once_more
+        bounded, truncated = read_once_more(lambda: _read_text_prefix(p, MAX_PAGE_READ_CHARS, vault))
         if truncated:
             bounded += "\n\n[Page content truncated by Gnosi.]"
         return bounded
@@ -284,6 +286,7 @@ def create_page(
     vault = get_active_vault_path()
     if not vault:
         return "Error: there is no active vault."
+    from backend.services.agent_reliability import mark, read_once_more, stop_after_write, UnverifiedWrite
     fm_str = build_page_frontmatter(title, metadata)
     page_id_match = re.search(r'(^|\n)id:\s*["\']?([\w-]+)', fm_str)
     page_id = page_id_match.group(2) if page_id_match else ""
@@ -304,15 +307,26 @@ def create_page(
         from backend.utils.safe_io import safe_write_text
 
         with _page_lock(path):
+            from backend.services.agent_steps import reserve_creation, created, recall_creation
+            slot = reserve_creation("create_page", title, content.strip(), folder_safe, metadata or {})
+            if slot == "duplicate":
+                return "Error: " + recall_creation()
             if path.exists():
                 path = target_dir / f"{safe} {page_id[:8]}.md"
-            safe_write_text(
-                path,
-                f"---\n{fm_str}\n---\n\n{content.strip()}\n",
-            )
+            expected = f"---\n{fm_str}\n---\n\n{content.strip()}\n"
+            from backend.domains.agent.turn_guards import check_destination
+            check_destination(path, len(expected.encode("utf-8")))
+            try:
+                safe_write_text(path, expected)
+                if read_once_more(path.read_bytes) != expected.encode("utf-8"):
+                    stop_after_write()
+            except Exception:
+                stop_after_write()
+            created(slot, page_id)
+            mark("write_verified")
         register_page_in_index(path)
         return f"Page created: {path.name} (id: {page_id})"
-    except MetadataUnavailable:
+    except (MetadataUnavailable, UnverifiedWrite):
         raise
     except Exception as e:
         return f"Error creating the page: {e}"

@@ -373,7 +373,10 @@ def _bounded_json_value(value: Any, *, depth: int = 0) -> Any:
 
 
 def _serialize_page(path: Path, *, include_body: bool = False) -> Dict[str, Any]:
-    metadata, body = _parse(path)
+    return _serialize_parsed_page(path, *_parse(path), include_body=include_body)
+
+
+def _serialize_parsed_page(path: Path, metadata: Dict[str, Any], body: str, *, include_body: bool = False) -> Dict[str, Any]:
     bounded_metadata = _bounded_json_value(metadata)
     result = {
         "id": str(metadata.get("id") or ""),
@@ -409,7 +412,7 @@ def _restore_sidecar(snapshot: Dict[str, Any]) -> None:
         safe_write_bytes(path, snapshot["sidecar_original"])
 
 
-def _write_page(path: Path, metadata: object, body: str) -> None:
+def _write_page(path: Path, metadata: object, body: str) -> str | None:
     from backend.api.vault_routes import _create_page_version, register_page_in_index, save_page_md
 
     if not is_record(metadata):
@@ -417,20 +420,55 @@ def _write_page(path: Path, metadata: object, body: str) -> None:
 
     create_page_version = cast(Callable[[str, Path, bool], object], _create_page_version)
     index_page = cast(Callable[[Path], None], register_page_in_index)
-    if path.exists():
-        create_page_version(str(metadata.get("id") or ""), path, True)
-    sidecar = _sidecar_snapshot(path, str(metadata.get("id") or ""))
+    from backend.domains.agent.turn_guards import guarded_write
+    from backend.domains.agent.turn_guards import check_destination
+    page_id = str(metadata.get("id") or "")
     original = read_metadata_bytes(path) if path.exists() else None
+    sidecar = _sidecar_snapshot(path, page_id)
+    check_destination(path, len(original or b"") + len(body.encode("utf-8")))
+    if original is not None:
+        create_page_version(page_id, path, True)
+        if guarded_write() and (original != read_metadata_bytes(path) or sidecar != _sidecar_snapshot(path, page_id)):
+            raise ActionConflictError("The page changed while preparing the version.")
+    from backend.domains.vault.pages.foundation import write_page_with_revision
+    committed = None
     try:
-        save_page_md(path, metadata, body)
+        if original is not None and guarded_write():
+            committed = write_page_with_revision(path, metadata, body)
+        else:
+            save_page_md(path, metadata, body)
     except BaseException:
+        # Without a commit receipt we cannot attribute either file to this turn.
+        if guarded_write():
+            from backend.services.agent_reliability import stop_after_write
+            stop_after_write()
         _restore_sidecar(sidecar)
         if original is None:
             path.unlink(missing_ok=True)
         else:
             safe_write_bytes(path, original)
         raise
+    if original is not None and committed:
+        from backend.domains.agent.edit_receipts import remember
+        remember(path, str(metadata.get("id") or ""), original, sidecar.get("sidecar_original"), committed)
     index_page(path)
+    return committed
+
+
+def _preflight_pages(items: Iterable[Dict[str, Any]]) -> None:
+    from backend.domains.agent.turn_guards import check_destination, guarded_write
+    if guarded_write():
+        for item in items:
+            item.pop("committed", None)
+            check_destination(item["path"], len(item["original"]) + len(item["body"].encode("utf-8")))
+            _check_prepared_page(item)
+
+
+def _check_prepared_page(item: Dict[str, Any]) -> None:
+    from backend.domains.agent.turn_guards import guarded_write
+    if guarded_write() and (read_metadata_bytes(item["path"]) != item["original"] or any(
+            item.get(k) != v for k, v in _sidecar_snapshot(item["path"], item["id"]).items())):
+        raise ActionConflictError("The row changed while preparing the transaction.")
 
 
 def _rollback_page_items(items: Iterable[Dict[str, Any]]) -> List[str]:
@@ -439,13 +477,22 @@ def _rollback_page_items(items: Iterable[Dict[str, Any]]) -> List[str]:
 
     index_page = cast(Callable[[Path], None], register_page_in_index)
     failed: List[str] = []
+    from backend.domains.agent.turn_guards import guarded_write
+    from backend.domains.vault.pages.revision import read_page_revision
+    from backend.api.vault_routes import parse_frontmatter
     for item in reversed(list(items)):
         try:
+            if guarded_write():
+                receipt = item.get("committed")
+                if not receipt:
+                    _check_prepared_page(item)
+                    continue
+                if read_page_revision(item["path"], parse_frontmatter, root=_vault())[3] != receipt:
+                    failed.append(str(item["id"]))
+                    continue
             safe_write_bytes(item["path"], item["original"])
             _restore_sidecar(item)
             index_page(item["path"])
-        except MetadataUnavailable:
-            raise
         except Exception:
             failed.append(str(item["id"]))
     return failed

@@ -176,6 +176,8 @@
     "capability_automations": ["automations_0002"],
     "management": ["mgmt_0006", "mgmt_0007"],
     "personal_memory": ["personal_memory_0002"],
+    "quality_telemetry": ["quality_0002"],
+    "turn_claims": ["turns_0002"],
     "vault": ["vault_0004", "vault_0005", "vault_0006"]
   },
   "limits": [

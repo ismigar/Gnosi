@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, Optional
 
 from backend.agent.model_router import model_cost_rates
+from backend.services.agent_reliability import Diagnostics
 from backend.services.agent_chat_timing import ChatTiming, PhaseMetrics
 
 
@@ -42,8 +43,18 @@ class AgentStreamState:
     quality_plan: Dict[str, Any] = field(init=False)
     quality_verification: Dict[str, Any] = field(default_factory=dict)
 
+    request_text: str = field(default="", repr=False)
+    routine_family: str = ""
+    action_observed: bool = False
+    diagnostics: Diagnostics = field(default_factory=Diagnostics)
+    local_result: Any = field(default=None, repr=False)
+
     def __post_init__(self) -> None:
         self.quality_plan = dict(self.turn_plan)
+        if self.request_text and self.llm_selection.get("mode") not in {"page_format", "routine"}:
+            from backend.domains.agent.routine_checks import family
+            self.routine_family = family(self.request_text, self.turn_plan)
+            self.quality_plan["output_strategy"] = "routine_" + self.routine_family
 
     def phase_event(self, phase: str) -> Optional[str]:
         normalized = str(phase or "routing").strip().lower()
@@ -108,6 +119,11 @@ class AgentStreamState:
                 "tool_calls": bool(budgets.get("max_tool_calls") and self.tool_calls_count >= int(budgets["max_tool_calls"])),
             },
         }
+
+    def remember_result(self, message: Any, pending: bool) -> None:
+        if (self.llm_selection.get("mode") in {"routine", "page_format"} and not pending
+                and message.name == self.turn_plan.get("required_tool") and getattr(message, "status", "") == "success"):
+            self.local_result = message
 
     def mark_response(self) -> None:
         if self.response_ms is None:

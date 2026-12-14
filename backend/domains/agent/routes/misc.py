@@ -158,6 +158,10 @@ async def resume_agent_stream(
         after_sequence,
     )
 
+    if not after_sequence:
+        from backend.domains.agent.restart import restored
+        events = await asyncio.to_thread(restored, events, safe_stream, digest, workspace_context.role)
+
     async def replay_generator() -> AsyncIterator[str]:
         for event in events:
             yield event

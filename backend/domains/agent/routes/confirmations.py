@@ -175,7 +175,7 @@ async def _execute_governed_tool(
         getattr(getattr(descriptor, "confirmation", ""), "value", "")
         or getattr(descriptor, "confirmation", "")
     )
-    if confirmation != "always":
+    if confirmation not in {"always", "explicit_request"}:
         raise PermissionError("The governed tool no longer requires this approval.")
     if _descriptor_digest(descriptor) != str(arguments.get("descriptor_digest") or ""):
         raise ActionConflictError("The governed tool changed after the preview.")

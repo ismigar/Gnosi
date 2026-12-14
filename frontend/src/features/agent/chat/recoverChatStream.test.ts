@@ -18,6 +18,26 @@ function fixture(initial: readonly StoredChatMessage[] = []) {
   return { state, context, pause, messages: () => messages, recover: () => recoverChatStream(state, context, { pause }) };
 }
 describe('existing chat stream recovery', () => {
+  it('recovers a transient fetch failure at the same cursor without a new submission', async () => {
+    const f = fixture();
+    replay.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce([
+      { type: 'message', sequence: 3, content: 'Recovered' }, { type: 'done', sequence: 4 },
+    ]);
+    await expect(f.recover()).resolves.toBe(true);
+    expect(replay).toHaveBeenCalledTimes(2);
+    expect(replay.mock.calls[0]).toEqual(replay.mock.calls[1]);
+    expect(f.messages()).toHaveLength(1);
+    expect(f.messages()[0]?.content).toBe('Recovered');
+  });
+  it('bounds a repeated fetch failure and stops when the scope changes during backoff', async () => {
+    const f = fixture();
+    replay.mockRejectedValue(new TypeError('Failed to fetch'));
+    await expect(f.recover()).rejects.toThrow('Failed to fetch');
+    expect(replay).toHaveBeenCalledTimes(2);
+    f.pause.mockImplementation(() => { f.context.activeScopeRef.current = 'elsewhere'; return Promise.resolve(); });
+    await expect(f.recover()).resolves.toBe(false);
+    expect(replay).toHaveBeenCalledTimes(3);
+  });
   it('updates the last response in the turn, retaining local presentation fields', async () => {
     const f = fixture([{ role: 'user', content: 'question', turnId: 'turn' }, { role: 'assistant', content: 'partial', turnId: 'turn', saved: true }]);
     replay.mockResolvedValueOnce([{ type: 'message', sequence: 3, content: 'Recovered 🧠', explanation: { evidence_count: 2 } }, { type: 'turn_metrics', sequence: 4, total_ms: 50 }, { type: 'done', sequence: 5 }]);

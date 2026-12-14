@@ -196,6 +196,14 @@ def _candidate_payload(row: Dict[str, Any]) -> tuple[str, Dict[str, Any], Dict[s
             "requires_claim_citations": row["mode"] in {"lookup", "inventory", "analysis"},
         },
     }
+    from backend.domains.agent.format_commands import COMMANDS
+    operation = str(row["output_strategy"]).removeprefix("format_")
+    if row["required_tool"] == "replace_in_page" and operation in COMMANDS:
+        from backend.agent.evals.page_format import sample
+        synthetic_case.update(sample(operation, row["language"]))
+    if row["output_strategy"].startswith(("local_", "routine_")):
+        from backend.agent.evals.routine import sample as routine_sample
+        synthetic_case.update(routine_sample(row["output_strategy"], row["language"], row["limitations"]))
     return signature, scenario, synthetic_case
 
 
@@ -204,7 +212,8 @@ def _rebuild_candidates(connection: sqlite3.Connection, scope: Dict[str, str]) -
         """
         SELECT * FROM agent_quality_events
         WHERE vault_scope = ? AND workspace_id = ? AND user_id = ?
-          AND (signal = 'error' OR (signal = 'feedback' AND rating = 'down'))
+          AND (signal = 'error' OR (signal = 'feedback' AND rating = 'down')
+               OR (signal = 'turn' AND error_code IN ('format_regression', 'format_unverified', 'routine_regression', 'routine_unverified')))
         ORDER BY created_at ASC
         """,
         (scope["vault_scope"], scope["workspace_id"], scope["user_id"]),
@@ -262,6 +271,8 @@ def _rebuild_candidates(connection: sqlite3.Connection, scope: Dict[str, str]) -
 
     now = time.time()
     for signature, entry in grouped.items():
+        from backend.agent.evals.incident import attach
+        attach(entry)
         candidate_id = f"eval-{signature}"
         connection.execute(
             """
@@ -289,6 +300,25 @@ def _rebuild_candidates(connection: sqlite3.Connection, scope: Dict[str, str]) -
         )
 
 
+def _verification_failure(connection: sqlite3.Connection, scope: Dict[str, str], agent: str,
+                    event: str, row: Dict[str, str], limitations: list[str]) -> str:
+    """Compare structural outcomes in the same scope, agent, family and tool."""
+    if row["required_tool"] == "replace_in_page" and "format_verification" in limitations:
+        prefix = "format"
+    elif row["output_strategy"].startswith(("routine_", "local_")) and any(
+            x.startswith("routine_") for x in limitations):
+        prefix = "routine"
+    else:
+        return ""
+    previous = connection.execute(
+        """SELECT 1 FROM agent_quality_events WHERE vault_scope=? AND workspace_id=? AND user_id=?
+           AND agent_hash=? AND signal='turn' AND verification_status IN ('passed','checked') AND id != ?
+           AND output_strategy=? AND COALESCE(required_tool,'')=? LIMIT 1""",
+        (*scope.values(), agent, event, row["output_strategy"], row["required_tool"]),
+    ).fetchone()
+    return prefix + ("_regression" if previous else "_unverified")
+
+
 def record_quality_signal(
     scope: Dict[str, str],
     *,
@@ -309,6 +339,7 @@ def record_quality_signal(
     limitations: Any = (),
     tool_names: Any = (),
     duration_ms: int = 0,
+    diagnostics: dict[str, Any] | None = None,
 ) -> str:
     """Upsert one metadata-only signal and rebuild deduplicated candidates."""
     safe_scope = _scope(scope)
@@ -347,6 +378,8 @@ def record_quality_signal(
         "error_code": _bounded(error_code, 160),
     }
     with _database_connection() as connection:
+        if normalized_signal == "turn" and not row["error_code"]:
+            row["error_code"] = _verification_failure(connection, safe_scope, agent_hash, event_key, row, normalized_limitations)
         if normalized_signal == "feedback" and normalized_rating == "clear":
             connection.execute(
                 "DELETE FROM agent_quality_events WHERE id = ?", (event_key,)
@@ -360,9 +393,10 @@ def record_quality_signal(
                     language, mode, domains_json, route, execution,
                     output_strategy, required_tool, verification_status,
                     limitations_json, tool_names_json, duration_bucket,
-                    created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    created_at, updated_at, diagnostics_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
+                    diagnostics_json = excluded.diagnostics_json,
                     rating = excluded.rating,
                     error_code = excluded.error_code,
                     language = excluded.language,
@@ -390,7 +424,7 @@ def record_quality_signal(
                     row["verification_status"] or None,
                     json.dumps(normalized_limitations, separators=(",", ":")),
                     json.dumps(normalized_tools, separators=(",", ":")),
-                    _duration_bucket(duration_ms), now, now,
+                    _duration_bucket(duration_ms), now, now, json.dumps(diagnostics or {}),
                 ),
             )
         connection.execute(
@@ -414,7 +448,8 @@ def quality_dashboard(scope: Dict[str, str]) -> Dict[str, Any]:
         rows = connection.execute(
             """
             SELECT signal, rating, error_code, mode, verification_status,
-                   duration_bucket, tool_names_json
+                   duration_bucket, tool_names_json, diagnostics_json, updated_at,
+                   agent_hash, output_strategy, required_tool
             FROM agent_quality_events
             WHERE vault_scope = ? AND workspace_id = ? AND user_id = ?
             ORDER BY updated_at DESC LIMIT ?
@@ -453,7 +488,9 @@ def quality_dashboard(scope: Dict[str, str]) -> Dict[str, Any]:
         for key, value in counts("rating").items()
         if key != "unknown"
     }
+    from backend.services.agent_reliability import report
     return {
+        "reliability": report(rows),
         "schema_version": 1,
         "event_count": len(rows),
         "completed_turns": sum(row["signal"] == "turn" for row in rows),

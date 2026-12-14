@@ -36,6 +36,7 @@ from backend.domains.vault.citations.request_contracts import (
     request_payload,
 )
 from backend.domains.vault.pages import metadata_mutations
+from backend.domains.vault.pages.foundation import write_page_with_revision
 from backend.domains.vault.schemas.pages import (
     BulkApplyTemplateRequest,
     BulkMetadataUpdateRequest,
@@ -561,8 +562,7 @@ def _metadata_mutation_dependencies() -> metadata_mutations.MetadataMutationDepe
         page_snapshot=lambda: _vault._get_pages_snapshot(),
         find_page=lambda page_id: _vault.find_page_path(page_id),
         parse_frontmatter=lambda content, path: _vault.parse_frontmatter(content, path),
-        save_page=lambda path, metadata, body: _vault.save_page_md(path, metadata, body),
-        file_etag=lambda path: _vault.file_etag(path),
+        save_page=write_page_with_revision,
         refresh_page_index=lambda path, metadata, body: _vault._refresh_page_index_entry(
             path, metadata, body
         ),

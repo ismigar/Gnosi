@@ -231,6 +231,8 @@ tests:
 
 ## Responsabilitats del frontend de conversa
 
+En les peticions habituals compatibles i les operacions de format de pàgina, l’agent pot completar una resposta interrompuda a partir d’un resultat local verificat. No repeteix una escriptura incerta ni torna a cridar el model per recuperar la resposta. Si només coneix el progrés, indica la feina confirmada. Els índexs generats del Cervell digital numeren els enllaços per separat a cada secció.
+
 `features/agent` gestiona la composició del xat, les sessions, les confirmacions,
 les accions dels missatges i la presentació del flux. El seu punt d’entrada públic
 exporta `AgentChat` i el contracte complet de propietats. L’aplicació carrega

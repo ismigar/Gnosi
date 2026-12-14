@@ -96,9 +96,16 @@ def list_contacts(search: str = "", limit: int = 50) -> str:
     from backend.data.management_db import get_mgmt_session
     from backend.services.contacts_service import ContactsService
 
-    db = get_mgmt_session()
-    try:
-        contacts = ContactsService(db, _workspace_id()).list_contacts(None, search or None, None)
+    from backend.services.agent_reliability import local_read
+
+    def read_contacts() -> str:
+        db = get_mgmt_session()
+        try:
+            return serialize(ContactsService(db, _workspace_id()).list_contacts(None, search or None, None))
+        finally:
+            db.close()
+
+    def serialize(contacts: Any) -> str:
         rows = []
         for contact in contacts[: _bounded_limit(limit)]:
             rows.append(
@@ -113,8 +120,8 @@ def list_contacts(search: str = "", limit: int = 50) -> str:
                 }
             )
         return _json(rows)
-    finally:
-        db.close()
+
+    return local_read(read_contacts)
 
 
 @_typed_tool

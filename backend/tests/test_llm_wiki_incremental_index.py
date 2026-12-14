@@ -84,7 +84,10 @@ def test_publish_applies_readable_delta_and_retries_only_the_blocked_note(monkey
     assert "[[updated|updated]]" in saved["resource:sources:book"][1]
     assert "[[unrelated|unrelated]]" not in saved["resource:sources:book"][1]
     assert len([key for key in saved if key.startswith("dimension:")]) == 1
-    assert "[[unrelated|unrelated]]" in next(content for role, content in saved.values() if role == "dimension-index")
+    dimension = next(content for role, content in saved.values() if role == "dimension-index")
+    assert "[[unrelated|unrelated]]" in dimension
+    assert [line.split()[0] for line in dimension.splitlines() if "[[" in line] == ["1.", "2.", "3."]
+    assert saved["resource:sources:book"][1].startswith("1. [[")
     assert str(report["warnings"]).startswith("['Les notes s’han publicat.")
 
     blocked = False
@@ -179,3 +182,16 @@ def test_later_publication_cannot_be_acknowledged_by_old_retry(monkeypatch, tmp_
         first.join(timeout=5)
     assert not first.is_alive()
     assert next(iter(json.loads((tmp_path / "index-pending.json").read_text()).values()))["changed"] == ["new", "old"]
+
+
+def test_general_index_numbers_each_sorted_list_independently(monkeypatch):
+    save = Mock()
+    monkeypatch.setattr(indexes, "_upsert_managed_page", save)
+    indexes._rebuild_general_index(
+        "brain", [{"id": "b", "title": "B"}, {"id": "a", "title": "A"}],
+        [{"id": "c", "title": "Category"}], {"ui_locale": "ca"},
+    )
+    assert save.call_args.args[4].splitlines() == [
+        "## Field indexes", "", "1. [[c|Category]]", "",
+        "## Processed resources", "", "1. [[a|A]]", "2. [[b|B]]",
+    ]

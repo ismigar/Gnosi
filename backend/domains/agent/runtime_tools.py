@@ -534,7 +534,9 @@ def _turn_model_tools(
         domain_markers.update(("search", "query"))
 
     def passive_tool_is_relevant(tool: Any, policy: dict[str, Any]) -> bool:
-        if not narrow_passive_reads:
+        if _tool_name(tool).startswith(("query_context_", "read_context_")):
+            return True
+        if not narrow_passive_reads and not domain_markers:
             return True
         searchable = " ".join(
             (
@@ -562,7 +564,8 @@ def _turn_model_tools(
         )
 
     selected = []
-    selected_passive_reads = 0
+    required_count = 0
+    ranked: list[tuple[int, Any]] = []
     for tool in tools:
         name = _tool_name(tool)
         policy = policies.get(name)
@@ -578,11 +581,16 @@ def _turn_model_tools(
         if name in authorized:
             selected.append(tool)
             continue
-        if (
-            passive_read
-            and selected_passive_reads < MAX_RELEVANT_READ_TOOLS
-            and (name in required_reads or passive_tool_is_relevant(tool, policy))
-        ):
+        if not passive_read:
+            continue
+        if name in required_reads:
+            required_count += 1
             selected.append(tool)
-            selected_passive_reads += 1
-    return selected
+            continue
+        tokens = set(re.split("[^a-z0-9]+", name.lower()))
+        priority = 0 if tokens.intersection(domain_markers) or name.startswith("query_context_") else 1
+        ranked.append((priority if passive_tool_is_relevant(tool, policy) else 2, tool))
+    relevant = sorted((pair for pair in ranked if pair[0] < 2), key=lambda pair: pair[0])
+    if not relevant and not narrow_passive_reads:
+        relevant = ranked
+    return selected + [tool for _, tool in relevant[:max(0, MAX_RELEVANT_READ_TOOLS - required_count)]]

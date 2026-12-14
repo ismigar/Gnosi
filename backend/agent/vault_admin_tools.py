@@ -17,7 +17,8 @@ def list_vault_tables(limit: int = 100) -> str:
     from backend.api.vault_routes import load_registry
 
     typed_load_registry = cast(Callable[[], dict[str, Any]], load_registry)
-    registry = typed_load_registry()
+    from backend.services.agent_reliability import local_read
+    registry = local_read(typed_load_registry)
     rows = []
     for table in list(registry.get("tables") or [])[:max(1, min(int(limit), 200))]:
         rows.append({

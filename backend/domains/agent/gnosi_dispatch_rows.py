@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
-from backend.utils.metadata_io import MetadataUnavailable, read_metadata_bytes
+from backend.platform.files.availability import MetadataUnavailable
+from backend.utils.metadata_io import read_metadata_bytes
 
 from typing import Any
+from functools import partial
 
 from backend.domains.agent.gnosi_dispatch_basic import ActionHandler
+from backend.domains.agent.gnosi_mutation import same_value, storage_fields
 from backend.domains.agent.row_titles import apply_row_title, row_title_state
 from backend.domains.agent.gnosi_support import (
     _BULK_UPDATE_LOCK,
@@ -20,6 +23,8 @@ from backend.domains.agent.gnosi_support import (
     _resolve_page,
     _resolve_snapshotted_row_path,
     _rollback_page_items,
+    _check_prepared_page,
+    _preflight_pages,
     _sidecar_snapshot,
     _table,
     _table_rows_snapshot,
@@ -94,6 +99,7 @@ def _prepare_title_updates(
                 "original": read_metadata_bytes(path),
                 **_sidecar_snapshot(path, row_id),
                 "metadata": new_metadata,
+                "expected_fields": {"title": update["new_title"]},
                 "body": body,
             }
         )
@@ -105,24 +111,30 @@ def _write_transaction(
 ) -> dict[str, Any] | None:
     attempted: list[dict[str, Any]] = []
     try:
+        _preflight_pages(prepared)
         for item in prepared:
             attempted.append(item)
-            _write_page(item["path"], item["metadata"], item["body"])
+            _check_prepared_page(item)
+            item["committed"] = _write_page(item["path"], item["metadata"], item["body"])
+            from backend.services.agent_reliability import read_once_more
+            saved, body = read_once_more(partial(_parse, item["path"]))
+            if (saved.get("id") != item["id"] or body != item["body"].lstrip()
+                    or any(key not in saved or not same_value(saved[key], value) for key, value in item.get("expected_fields", {}).items())):
+                raise RuntimeError("The saved row does not match the confirmed change.")
             if 'expected_title' in item:
-                saved, _ = _parse(item['path'])
                 if row_title_state(saved, item['path'])[0] != item['expected_title']:
                     raise RuntimeError('The saved title does not match the confirmed change.')
-    except MetadataUnavailable:
-        raise
     except Exception as error:
         rollback_failed = _rollback_page_items(attempted)
         if rollback_failed:
             return {
                 "status": "partial",
-                "updated_count": len(rollback_failed),
+                "updated_count": sum(1 for row in attempted if row.get("committed") and row["id"] in rollback_failed),
                 "rollback_failed_ids": rollback_failed,
                 "error": str(error)[:500],
             }
+        if isinstance(error, (MetadataUnavailable, ActionConflictError)):
+            raise
         raise RuntimeError(failure_message) from error
     return None
 
@@ -169,8 +181,8 @@ def _prepare_bulk_updates(updates: list[dict[str, Any]]) -> list[dict[str, Any]]
         metadata, body = _parse(path)
         if not (metadata.get("table_id") or metadata.get("database_table_id")):
             raise ValueError(f"The page is not a table row: {row_id}")
-        new_metadata = dict(metadata)
-        properties = dict(update.get("properties") or {})
+        new_metadata = storage_fields(metadata, metadata)
+        properties = storage_fields(metadata, dict(update.get("properties") or {}))
         if "title" in properties:
             _title, title_field = row_title_state(metadata, path)
             if "title_field" in update and update["title_field"] != title_field:
@@ -187,6 +199,8 @@ def _prepare_bulk_updates(updates: list[dict[str, Any]]) -> list[dict[str, Any]]
                 **_sidecar_snapshot(path, row_id),
                 "metadata": new_metadata,
                 "body": body,
+                "expected_fields": {k: v for k, v in properties.items()
+                                    if k not in {"id", "title", "table_id", "database_table_id"}},
                 **({'expected_title': properties['title']} if 'title' in properties else {}),
             }
         )

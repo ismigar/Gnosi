@@ -19,6 +19,8 @@ from backend.domains.agent.gnosi_support import (
     _resolve_page,
     _resolve_snapshotted_row_path,
     _rollback_page_items,
+    _check_prepared_page,
+    _preflight_pages,
     _sidecar_snapshot,
     _table,
     _table_delete_snapshot,
@@ -59,23 +61,25 @@ def _unlink_table_rows(
     changed: list[dict[str, Any]] = []
     try:
         with _BULK_UPDATE_LOCK:
+            _preflight_pages(prepared)
             for item in prepared:
                 new_metadata = dict(item["metadata"])
                 new_metadata.pop("table_id", None)
                 new_metadata.pop("database_table_id", None)
                 changed.append(item)
-                _write_page(item["path"], new_metadata, item["body"])
-    except MetadataUnavailable:
-        raise
+                _check_prepared_page(item)
+                item["committed"] = _write_page(item["path"], new_metadata, item["body"])
     except Exception as error:
         rollback_failed = _rollback_page_items(changed)
         if rollback_failed:
             return changed, {
                 "status": "partial",
-                "updated_count": len(rollback_failed),
+                "updated_count": sum(1 for row in changed if row.get("committed") and row["id"] in rollback_failed),
                 "rollback_failed_ids": rollback_failed,
                 "error": str(error)[:500],
             }
+        if isinstance(error, (MetadataUnavailable, ActionConflictError)):
+            raise
         raise RuntimeError("Table row unlinking failed and all rows were rolled back.") from error
     return changed, None
 
@@ -124,7 +128,7 @@ def _table_delete_conflict_result(
             detail = error.detail if isinstance(error, HTTPException) else error
             return {
                 "status": "partial",
-                "updated_count": len(rollback_failed),
+                "updated_count": sum(1 for row in changed if row.get("committed") and row["id"] in rollback_failed),
                 "rollback_failed_ids": rollback_failed,
                 "error": str(detail)[:500],
             }
@@ -217,6 +221,13 @@ async def _restore_page_version(
     if not path:
         raise LookupError("Current page not found.")
     version = _vault() / ".history" / page_id / f"{timestamp}.md"
+    if "agent_sidecar" in arguments:
+        from backend.domains.agent.edit_receipts import apply_undo
+        from backend.domains.vault.api.history import _deps
+        table = await asyncio.to_thread(apply_undo, path, arguments)
+        if table and background_tasks is not None:
+            background_tasks.add_task(_deps().recompute_formulas, table, page_id)
+        return {"status": "success", "cleanup_status": "queued" if table and background_tasks is not None else "not_required"}
     _require_file_revision(path, str(arguments.get("current_revision") or ""), "The current page")
     _require_file_revision(
         version, str(arguments.get("version_revision") or ""), "The saved version"
