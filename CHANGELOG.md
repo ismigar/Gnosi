@@ -2,7 +2,9 @@
 
 ## Gnosi 4.0.1
 
-_2026-12-14_
+_2026-12-14 · Release candidate_
+
+### Highlights
 
 - Desktop users can opt in to pseudonymous usage statistics from Help and turn them off there at any time. Statistics cover daily activity, version changes and operating system. No document contents are sent.
 
