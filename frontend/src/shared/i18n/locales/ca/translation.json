@@ -7902,6 +7902,11 @@
           "desktop_stream": "Cancel·la correctament les respostes progressives dels assistents a l’app d’escriptori."
         }
       },
+      "v4_0_1": {
+        "highlights": {
+          "usage": "Des del menú Ajuda pots activar o desactivar les estadístiques d’ús pseudònimes. Inclouen activitat diària, canvis de versió i sistema operatiu. No s’envia el contingut dels documents."
+        }
+      },
       "v4_0_0": {
         "highlights": {
           "websites": "Publica i gestiona diversos llocs web directament des de Gnosi amb instantànies revisades en staging, paritat de temes, previsualitzacions incrementals, importació genèrica, butlletins i retenció automàtica per a restauracions.",
