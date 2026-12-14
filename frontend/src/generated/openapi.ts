@@ -25549,6 +25549,11 @@ export interface components {
             audit_samples: number;
             /** Audit Usd */
             audit_usd: number;
+            /**
+             * Contingency Usd
+             * @default 0
+             */
+            contingency_usd: number;
             /** Corrections Usd */
             corrections_usd: number;
             /** Reading Usd */

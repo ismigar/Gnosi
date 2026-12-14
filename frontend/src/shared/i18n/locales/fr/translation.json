@@ -7396,6 +7396,8 @@
     "estimate_phase_details": "Coût estimé par phase",
     "estimate_phase_reading": "Lecture et révision du texte",
     "estimate_phase_visual": "Révision visuelle",
+    "estimate_before_contingency": "Sous-total avant les éventuelles corrections de l’audit",
+    "estimate_contingency": "Éventuelles corrections de l’audit incluses dans l’estimation",
     "estimate_phase_repairs": "Corrections et preuves supplémentaires",
     "estimate_phase_audit": "Audit final",
     "audit_standard": "L’audit utilise une estimation générale en attendant suffisamment d’appels comparables.",

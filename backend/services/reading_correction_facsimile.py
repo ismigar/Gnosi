@@ -252,15 +252,19 @@ def recover_batch(reviewer: ReadingRuntime, prompt: str, envelope: dict[str, Any
     from backend.services.reading_truncated_cache import check_previous
 
     _, wire, schema, _ = reviewer._structured_input(prompt, envelope)
-    operation = reviewer._reading_operation(wire, schema, timeout, envelope)
-    bind_image(operation, envelope, reviewer.correction_crop)
+    from backend.services.llm_wiki_reading_runtime import compact_structured_input
+
     def checked(text: str) -> str:
         validate(json.loads(text))
         return text
-    found = recover_reading_operation(operation, reviewer.snapshot, reviewer.provider, reviewer.model, checked)
-    if found is not None:
-        return found
-    snapshot, ai, _ = _operation_context(operation, reviewer.snapshot)
-    check_previous(operation, snapshot, result_key(operation, snapshot, ai.get('providers')),
-                   {'provider': reviewer.provider, 'model': reviewer.model}, snapshot.parent_run_id)
+    # Look up both formats before paying for another operation after an upgrade.
+    for variant in dict.fromkeys((wire, compact_structured_input(prompt))):
+        operation = reviewer._reading_operation(variant, schema, timeout, envelope)
+        bind_image(operation, envelope, reviewer.correction_crop)
+        found = recover_reading_operation(operation, reviewer.snapshot, reviewer.provider, reviewer.model, checked)
+        if found is not None:
+            return found
+        snapshot, ai, _ = _operation_context(operation, reviewer.snapshot)
+        check_previous(operation, snapshot, result_key(operation, snapshot, ai.get('providers')),
+                       {'provider': reviewer.provider, 'model': reviewer.model}, snapshot.parent_run_id)
     raise ReadingCheckpointUnavailable('No earlier grouped correction')

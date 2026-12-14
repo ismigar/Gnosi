@@ -62,14 +62,17 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
     scope = getattr(getattr(reviewer, "snapshot", None), "scope", None)
     history = observations(scope, budget_id, reviewer.provider, reviewer.model) if reviewer else []
     joint = reading_review_forecast.Work()
+    projected = saved
     def route_review(planned: int) -> tuple[int, int]:
-        nonlocal joint
+        nonlocal joint, projected
         from backend.domains.llm_wiki.contextual_reading import ContextualReader
         from backend.domains.llm_wiki.ingestion import IngestionDependencies
         if reviewer is None:
             return planned, 0
         # Only the read-only token counter and context budget are used during planning.
         reader = ContextualReader(cast(IngestionDependencies, runtime), chunks, origins, source_title, language, index, dimensions)
+        from backend.services.reading_coverage_forecast import projected_state
+        projected = projected_state(reader, saved, reviewer.identity)
         regular, joint = reading_review_forecast.allocate(reader, reviewer, saved, planned,
             budget_id, factors.review_escalation_rate, history)
         return regular, joint.calls - joint.followups
@@ -113,7 +116,7 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
         from backend.domains.llm_wiki.review_draft_batches import additional_review_calls, check_draft_capacity
         check_draft_capacity(reviewer, chunks, saved.get("plans", {}), dimensions, source_title, language)
         review_rates = _rates(reviewer)
-        sampled, sample_count, targeted = independent_work(chunks, saved, reviewer.identity, granularity=granularity)
+        sampled, sample_count, targeted = independent_work(chunks, projected, reviewer.identity, granularity=granularity)
         # Forecast one extra flagged passage per remaining extraction batch. Allow
         # every remaining passage and additional map reductions in the upper projection.
         remaining_segments = sum(len(records(c.get("segments"))) for c in remaining)
@@ -290,6 +293,8 @@ def _breakdown(reviewer: Any, rates: Any, reading: float | None, joint: reading_
         return None
     corrections, _, _ = _quote(reviewer, rates, True, audit.correction_inputs, audit.correction_outputs, 0, {})
     repairs = min(corrections or 0.0, audit_cost)
+    contingent, _, _ = _quote(reviewer, rates, True, audit.contingency_inputs, audit.contingency_outputs, 0, {})
+    allowance = min(repairs, contingent or 0.0)
     visual = total = 0.0
     for group, part in joint.parts:
         amount = _joint_quote(reviewer, rates, part)[0] or 0.0
@@ -299,7 +304,8 @@ def _breakdown(reviewer: Any, rates: Any, reading: float | None, joint: reading_
         if group.visual:
             visual += amount * (part.calls - part.followups) / max(1, part.calls)
     visual = joint_cost * visual / total if total else 0.0
-    return {"reading_usd": reading, "visual_usd": visual, "corrections_usd": repairs + max(0, joint_cost - visual),
+    return {"reading_usd": reading, "visual_usd": visual, "contingency_usd": allowance,
+            "corrections_usd": repairs - allowance + max(0, joint_cost - visual),
             "audit_usd": audit_cost - repairs, "audit_samples": audit.samples}
 
 

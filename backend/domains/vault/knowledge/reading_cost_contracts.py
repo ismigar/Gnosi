@@ -28,6 +28,7 @@ class ReadingPhaseCosts(BaseModel):
     corrections_usd: float
     audit_usd: float
     audit_samples: int
+    contingency_usd: float = 0.0
 
 
 class ReadingCostProgress(BaseModel):

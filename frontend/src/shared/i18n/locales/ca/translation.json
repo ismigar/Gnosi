@@ -7396,6 +7396,8 @@
     "estimate_phase_details": "Cost estimat per fase",
     "estimate_phase_reading": "Lectura i revisió del text",
     "estimate_phase_visual": "Revisió visual",
+    "estimate_before_contingency": "Subtotal abans de les possibles correccions de l’auditoria",
+    "estimate_contingency": "Possibles correccions de l’auditoria incloses en l’estimació",
     "estimate_phase_repairs": "Correccions i evidència addicional",
     "estimate_phase_audit": "Auditoria final",
     "audit_standard": "L’auditoria fa servir una estimació general fins que hi hagi prou crides comparables.",

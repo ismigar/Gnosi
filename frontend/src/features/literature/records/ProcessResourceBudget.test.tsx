@@ -524,15 +524,15 @@ it.each([['gap', 1.91], ['prudent', 2.30], ['custom', 0.41]] as const)(
 it.each([0, 7])('shows estimated phases in the display currency with %i audit samples', async samples => {
     const defaults = await vi.mocked(estimateResourceProcessing)({});
     vi.mocked(estimateResourceProcessing).mockResolvedValue({
-        ...defaults, cost_usd: 10,
+        ...defaults, cost_usd: 10.5,
         display_currency: { code: 'EUR', symbol: '€', usd_rate: 0.9, source: 'test', fetched_at: 'today' },
-        phase_costs: { reading_usd: 1, visual_usd: 2, corrections_usd: 3, audit_usd: 4, audit_samples: samples },
+        phase_costs: { reading_usd: 1, visual_usd: 2, corrections_usd: 3, audit_usd: 4, contingency_usd: 0.5, audit_samples: samples },
     });
     const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
     await flushProcessing();
     const details = dialog.querySelector('summary')?.parentElement;
     expect(details?.textContent).toContain('Estimated cost by phase');
-    for (const value of ['€0.90', '€1.80', '€2.70', '€3.60', samples ? '7 comparable calls' : 'general estimate']) {
+    for (const value of ['€0.90', '€1.80', '€2.70', '€3.60', '€9.00', '€0.45', samples ? '7 comparable calls' : 'general estimate']) {
         expect(details?.textContent).toContain(value);
     }
     expect(startResourceProcessing).not.toHaveBeenCalled();

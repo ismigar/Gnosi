@@ -6831,6 +6831,8 @@
     "estimate_phase_details": "Estimated cost by phase",
     "estimate_phase_reading": "Reading and text review",
     "estimate_phase_visual": "Visual review",
+    "estimate_before_contingency": "Subtotal before possible audit corrections",
+    "estimate_contingency": "Possible audit corrections included in estimate",
     "estimate_phase_repairs": "Corrections and extra evidence",
     "estimate_phase_audit": "Final audit",
     "audit_standard": "The audit uses a general estimate until enough comparable calls are available.",

@@ -34063,6 +34063,11 @@
             "title": "Audit Usd",
             "type": "number"
           },
+          "contingency_usd": {
+            "default": 0.0,
+            "title": "Contingency Usd",
+            "type": "number"
+          },
           "corrections_usd": {
             "title": "Corrections Usd",
             "type": "number"

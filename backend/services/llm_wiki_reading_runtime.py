@@ -280,7 +280,8 @@ class ReadingRuntime:
             selection = quote_selection(envelope, number_audit_evidence=numbered) if isinstance(envelope, dict) else None
             operation_input = compact_structured_input(selection.input) if selection else prompt
             if isinstance(envelope, dict) and envelope.get("phase") in {"source-assessment", "source-audit-batch"}:
-                operation_input = compact_structured_input(prompt)
+                from backend.domains.llm_wiki.audit_transport import compact_batch
+                operation_input = compact_batch(compact_structured_input(prompt), envelope)
             schema = selection.schema if selection else canonical
             size = self.count_tokens(operation_input, output_schema=schema)
             if size <= self.input_budget or not selection or not selection.audit_evidence:
@@ -409,7 +410,9 @@ class ReadingRuntime:
                 old_draft = self._recover_reader_draft(envelope, validate, timeout, operation_prompt)
                 if old_draft is not None:
                     return old_draft
-            if selection and selection.audit_evidence:
+            changed_batch = (source_review and envelope["phase"] == "source-audit-batch"
+                             and envelope.get("source_binding") and operation_prompt != compact_structured_input(prompt))
+            if changed_batch or (selection and selection.audit_evidence):
                 try:
                     return self.recover_audit(prompt, validate, timeout, literal_only=True)
                 except ReadingCheckpointUnavailable:

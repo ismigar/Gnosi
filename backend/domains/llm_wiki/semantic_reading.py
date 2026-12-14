@@ -619,7 +619,7 @@ class SemanticReader:
         if getattr(self.deps, "reviewer", None):
             if self.state.get("units_prepared"):
                 from backend.domains.llm_wiki.reading_units import unit_audits
-                self.state["unit_audits"] = unit_audits({str(c["id"]): plan for c, plan in reviewed}, self.reader.chunks)
+                self.state["unit_audits"] = unit_audits({str(c["id"]): plan for c, plan in reviewed}, self.reader.chunks, reviewed=True)
             from backend.domains.llm_wiki.independent_review import review_reading
             global_map = review_reading(self, reviewed, global_map, notes_map)
         if pending := self.pending_count():

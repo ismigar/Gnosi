@@ -147,16 +147,45 @@ def _covered(plans: dict[str, Any], chunks: dict[str, dict[str, object]], owner:
     return False
 
 
-def unit_audits(plans: dict[str, Any], chunks: list[dict[str, object]]) -> list[str]:
+def _literal_examples(plans: dict[str, Any], chunks: dict[str, dict[str, object]]) -> set[str]:
+    """A reviewed note must preserve the entire example both in prose and as a bound citation."""
+    from collections import Counter
+    sources = {str(s["id"]): (chunk, s) for chunk in chunks.values() for s in records(chunk["segments"])}
+    counts = Counter(str(s["id"]) for chunk in chunks.values() for s in records(chunk["segments"]))
+    matches: Counter[str] = Counter()
+    for owner, chunk in chunks.items():
+        if not chunk.get("origin_id"):
+            continue
+        for note in records(plans[owner]["notes"]):
+            if note.get("review_status") == "pending" or "_review_omission" in note:
+                continue
+            for citation in records(note.get("citations")):
+                key = str(citation["segment_id"])
+                if counts[key] != 1 or key == note["source_segment_id"]:
+                    continue
+                other, source = sources[key]
+                text = str(source["text"])
+                if (chunk["origin_id"] == other.get("origin_id") and len(text.split()) >= 8
+                        and citation.get("source_locator", source.get("locator")) == source.get("locator")
+                        and citation.get("quote") == text and text in str(note.get("body_md", "")).splitlines()):
+                    matches[key] += 1
+    return {key for key, count in matches.items() if count == 1}
+
+
+def unit_audits(plans: dict[str, Any], chunks: list[dict[str, object]], *, reviewed: bool = False) -> list[str]:
     from backend.domains.llm_wiki.review_selection import passage_key
     owners = {str(c["id"]): c for c in chunks}
     flags = []
+    examples = _literal_examples(plans, owners) if reviewed else set()
     for owner, chunk in owners.items():
         plan = plans[owner]
         primary = {n["source_segment_id"] for n in plan["notes"]}
         rows = {r["segment_id"]: r for r in records(plan["coverage"])}
         for source in records(chunk["segments"]):
             row = rows.get(source["id"], {})
+            if (row.get("reason") == "Supporting example" and "unit_anchor" not in row
+                    and str(source["id"]) in examples):
+                continue
             if (source["id"] not in primary and str(row.get("reason", "")).casefold().startswith(
                     ("covered by", "consolidated", "supporting example"))
                     and not _covered(plans, owners, owner, source, row)):

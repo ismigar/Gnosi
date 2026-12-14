@@ -149,6 +149,8 @@ class AuditPlan:
     observed_inputs: int
     observed_outputs: int
     original_inputs: int
+    contingency_inputs: int
+    contingency_outputs: int
 
 
 def independent_estimate(reviewer: Any, count: Callable[[str], int], passages: int, targeted: int,
@@ -189,4 +191,9 @@ def independent_estimate(reviewer: Any, count: Callable[[str], int], passages: i
     original = inputs
     inputs += measured_in - int(full * (framing + size * material) * weight)
     outputs += measured_out - int(full * size * (128 if size > 1 else 768) * factors.review_output_factor * weight)
-    return AuditPlan(calls, inputs, outputs, correction_inputs, correction_outputs, n, spent, measured_in, measured_out, original)
+    # Pending repairs are known work. Only additional groups and material are speculative.
+    known_groups = math.ceil(targeted / min(MAX_CORRECTION_BATCH_SIZE, size))
+    contingency_inputs = (corrections - known_groups) * framing + escalation * material
+    contingency_outputs = round(768 * escalation * factors.review_output_factor)
+    return AuditPlan(calls, inputs, outputs, correction_inputs, correction_outputs, n, spent, measured_in, measured_out, original,
+                     contingency_inputs, contingency_outputs)

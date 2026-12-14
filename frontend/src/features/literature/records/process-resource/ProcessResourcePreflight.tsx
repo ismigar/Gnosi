@@ -216,6 +216,18 @@ export function ProcessResourcePreflight({
                                             <dt>{label}</dt><dd className="shrink-0">{money(Number(amount))}</dd>
                                         </div>
                                     ))}
+                                    {estimate.phase_costs.contingency_usd > 0 && (
+                                        <>
+                                            <div className="flex items-baseline justify-between gap-2 border-t border-[var(--border)] pt-1">
+                                                <dt>{translate('estimate_before_contingency', 'Subtotal before possible audit corrections')}</dt>
+                                                <dd>{money((estimate.cost_usd ?? 0) - estimate.phase_costs.contingency_usd)}</dd>
+                                            </div>
+                                            <div className="flex items-baseline justify-between gap-2">
+                                                <dt>{translate('estimate_contingency', 'Possible audit corrections included in estimate')}</dt>
+                                                <dd>{money(estimate.phase_costs.contingency_usd)}</dd>
+                                            </div>
+                                        </>
+                                    )}
                                 </dl>
                                 <p className="text-xs leading-relaxed">
                                     {estimate.phase_costs.audit_samples > 0
