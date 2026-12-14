@@ -54,7 +54,7 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | `app` | 22 | 2463 | 0 |
 | `features` | 1361 | 143561 | 56 |
 | `generated` | 3 | 60441 | 625 |
-| `shared` | 369 | 38905 | 534 |
+| `shared` | 369 | 38910 | 534 |
 
 ## app
 
@@ -1707,8 +1707,8 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/shared/offline/model.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/offline/model.ts) | 102 | `MAX_COLLECTION_LENGTH`, `MAX_NOTES`, `MAX_NOTE_LENGTH`, `OfflineError`, `cachedNote`, `compareNote`, `parseCollection`, `requireScope`, `sameScope` | — |
 | [`frontend/src/shared/offline/storage.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/offline/storage.ts) | 64 | `indexedDbOfflineStore` | — |
 | [`frontend/src/shared/page-search/EmbeddedVaultSearch.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/page-search/EmbeddedVaultSearch.tsx) | 32 | `EmbeddedVaultSearch` | — |
-| [`frontend/src/shared/page-search/GlobalSearchModal.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/page-search/GlobalSearchModal.tsx) | 471 | `GlobalSearchModal` | — |
-| [`frontend/src/shared/page-search/global-search-modal/GlobalSearchResults.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/page-search/global-search-modal/GlobalSearchResults.tsx) | 105 | `GlobalSearchResults` | — |
+| [`frontend/src/shared/page-search/GlobalSearchModal.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/page-search/GlobalSearchModal.tsx) | 462 | `GlobalSearchModal` | — |
+| [`frontend/src/shared/page-search/global-search-modal/GlobalSearchResults.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/page-search/global-search-modal/GlobalSearchResults.tsx) | 119 | `GlobalSearchResults` | — |
 | [`frontend/src/shared/page-search/globalSearchUtils.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/page-search/globalSearchUtils.ts) | 320 | `buildTagFieldsByTable`, `findSearchTagsField`, `getSearchNoteTags`, `isGlobalSearchShortcut`, `matchesGlobalSearchNote`, `mergeGlobalSearchNotes`, `parseGlobalSearchQuery`, `searchGlobalNotes`, `splitSearchTags` | — |
 | [`frontend/src/shared/page-search/useVaultContentSearch.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/page-search/useVaultContentSearch.ts) | 99 | `useVaultContentSearch` | — |
 | [`frontend/src/shared/platform/app-events.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/platform/app-events.ts) | 195 | `emitAppEvent`, `emitCancelableAppEvent`, `isAppEvent`, `subscribeAppEvent`, `subscribeAppSignal` | — |
