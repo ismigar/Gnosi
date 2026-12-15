@@ -10,7 +10,7 @@ from backend.services.agent_behavior import operation_input
 from backend.services.agent_execution_models import AgentOperation
 
 
-ReadingCrop = bytes | tuple[bytes, bytes]
+ReadingCrop = bytes | tuple[bytes, ...]
 
 
 def crop_digest(png: ReadingCrop) -> str:
@@ -26,7 +26,7 @@ def validate_reading_crop(request: AgentOperation, png: ReadingCrop | None) -> N
     panels = (png,) if isinstance(png, bytes) else png
     if (request.operation != "knowledge.process-source.phase" or request.max_model_calls != 1
             or request.tool_mode != "none" or not png or not panels
-            or (isinstance(png, tuple) and len(png) != 2)
+            or (isinstance(png, tuple) and len(png) not in (2, 3))
             or any(len(part) > 512_000 or not part.startswith(b"\x89PNG\r\n\x1a\n") for part in panels)
             or crop_digest(png) != digest):
         raise ValueError("The visual reading operation requires its original bounded PDF crop")

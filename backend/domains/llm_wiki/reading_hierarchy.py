@@ -199,6 +199,8 @@ def interpretation_wave(engine: Any, remaining: list[Chunk], cap: int, workers: 
                                                  engine.deps.count_tokens, engine.reader.budget) if cap == 4 else set()
         from backend.domains.llm_wiki.panel_cost import choose_layout
         engine._planned_pages = {}
+        engine._large_sections = set()
+        engine._section_links = {}
         if cap == 4:
             groups = choose_layout(engine, remaining, groups)
     else:

@@ -71,11 +71,15 @@ class SemanticReader:
         resolve_candidates = self.deps.resume_candidates
         candidates = ([reader.resume_job_id] if resolve_candidates is None else
                       resolve_candidates(reader.resume_job_id)) if reader.resume_job_id else []
+        from backend.domains.llm_wiki.section_links import Citation, saved_citations
+        self._source_citations: dict[Citation, None] = {}
         self.resume_map_jobs = candidates
         selected_resume = False
         legacy_revision = getattr(self.deps, "legacy_reader_revision", None)
         for candidate in candidates:
-            saved = resume_semantic_state(self.deps.load_checkpoint(candidate, "semantic-state"),
+            checkpoint = self.deps.load_checkpoint(candidate, "semantic-state")
+            self._source_citations.update(saved_citations(checkpoint))
+            saved = resume_semantic_state(checkpoint,
                                           identity, self.state["identity_parts"], self.state["reading_context"],
                                           (lambda: legacy_revision(candidate)) if legacy_revision else None)
             if (saved is not None
@@ -98,6 +102,7 @@ class SemanticReader:
                                      getattr(self.deps.reviewer, "identity", ""))
             if not drafts or canonical_hash(drafts) != source["digest"]:
                 raise RuntimeError("reading_estimate_changed")
+            self._source_citations.update(saved_citations(previous_state))
             self.state.update(drafts)
         for plan in self.state['plans'].values():
             for row in records(plan.get('coverage')):
@@ -254,13 +259,19 @@ class SemanticReader:
                 "that the draft faithfully preserves need not trigger another review.")
         from backend.domains.llm_wiki.adaptive_sections import expand_interpretation
         pages = getattr(self, "_planned_pages", {}).get(selected[0]["id"])
+        partials: list[tuple[str, str]] = []
         if pages is not None:
+            from backend.domains.llm_wiki.section_links import include_support
             from backend.domains.llm_wiki.panel_planning import whole_evidence
             payload, evidence = whole_evidence(self.reader.chunks, selected, evidence, payload, self.reader.budget)
+            partials = include_support(getattr(self, "_section_links", {}), selected, payload, evidence)
+            if selected[0]["id"] in getattr(self, "_large_sections", ()):
+                payload["whole_section"] = True
         else:
             payload, evidence = expand_interpretation(self, selected, payload, evidence, schema)
         key = "semantic-extract-" + fingerprint([c["id"] for c in selected])[:20]
         return key, {"chunks": [str(c["id"]) for c in selected], "payload": payload,
+                     **({"pdf_citations": partials} if partials else {}),
                      **({"panel_pages": pages} if pages is not None else {}),
                      "schema": schema, "evidence": evidence, "paired": paired}
 
@@ -310,7 +321,8 @@ class SemanticReader:
                         if bound_runtime is not reader_runtime:
                             executor = bound_runtime
                             request_payload = bound_payload
-        return reader.ask(key, "interpret", request_payload, validate, schema, executor=executor, quote_evidence=evidence)
+        return reader.ask(key, "interpret", request_payload, validate, schema, executor=executor, quote_evidence=evidence,
+                          pdf_citations=[(sid, q) for sid, q in prepared.get("pdf_citations", [])])
 
     def accept_interpretation(self, key: str, prepared: dict[str, Any], selected: list[dict[str, object]],
                               answer: dict[str, object]) -> dict[str, Any]:

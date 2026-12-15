@@ -263,9 +263,12 @@ class ContextualReader:
         if phase == "interpret" and quote_evidence and getattr(self.dependencies, "reviewer", None):
             # This goes on the fresh provider request, after looking up the
             # original paid phase. Remove one field to recover its former wire.
-            ranges = finder(quote_evidence, self.origins, []) if finder else {}
+            ranges = finder(quote_evidence, self.origins, pdf_citations or []) if finder else {}
             enriched = {**request, "initial_passage_context": {
                 "verified_pdf_excerpts": ranges, "bindings": bindings if ranges else []}}
+            # Recheck the priced interpretation with its full evidence at dispatch.
+            if request.get("compact_reading_units"):
+                return enriched
             return enriched if self.dependencies.count_tokens(encoded(enriched)) <= self.budget else request
         if offer_excerpts and quote_evidence and finder:
             excerpts = finder(quote_evidence, self.origins, pdf_citations or [])

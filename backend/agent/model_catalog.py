@@ -171,8 +171,10 @@ def build_catalog(models_dev: Dict[str, Any]) -> Dict[str, Any]:
             if not model.get("id") or not _text_output(model):
                 continue
             cost = model.get("cost") or {}
+            output = (model.get("limit") or {}).get("output")
             models.append({
                 "id": model["id"],
+                **({"max_output_tokens": output} if type(output) is int and output > 0 else {}),
                 "name": model.get("name") or model["id"],
                 "pricing_known": all(isinstance(cost.get(key), (int, float)) and not isinstance(cost.get(key), bool) and math.isfinite(cost[key]) and cost[key] >= 0 for key in ("input", "output")),
                 "cost_in": round(float(cost.get("input") or 0), 4),
@@ -560,7 +562,9 @@ def build_model_metadata_index(catalog: Dict[str, Any]) -> Dict[str, Dict[str, A
             model_id = str(model.get("id") or "").strip()
             if not model_id:
                 continue
+            output = model.get("max_output_tokens")
             index[f"{provider_id}:{model_id}"] = {
+                **({"max_output_tokens": output} if type(output) is int and output > 0 else {}),
                 "is_local": bool(provider.get("is_local", False)),
                 "cost_in": float(model.get("cost_in") or 0),
                 "cost_out": float(model.get("cost_out") or 0),

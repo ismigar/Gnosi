@@ -32,10 +32,11 @@ def test_review_receives_only_its_bound_image(runtime, monkeypatch):
     assert base64.b64decode(image['image_url']['url'].split(',')[1]) == png
 
 
-def test_both_images_arrive_in_order_and_are_bound_to_operation(runtime, monkeypatch):
+@pytest.mark.parametrize("colors", [[0, 255], [0, 127, 255]])
+def test_images_arrive_in_order_and_are_bound_to_operation(runtime, monkeypatch, colors):
     from backend.services.reading_visual_message import crop_digest
     parts = []
-    for color in [0, 255]:
+    for color in colors:
         output = BytesIO()
         Image.new("L", (40, 20), color).save(output, "PNG")
         parts.append(output.getvalue())
@@ -43,7 +44,7 @@ def test_both_images_arrive_in_order_and_are_bound_to_operation(runtime, monkeyp
     scope, snapshot = runtime
     calls = install_workflow(monkeypatch, ['{"answer":"legible"}'])
     request = AgentOperation(skill_id=snapshot.skill_ids[0], operation="knowledge.process-source.phase",
-                             input="Read both images", max_model_calls=1,
+                             input="Read all images", max_model_calls=1,
                              data={"reading_crop_sha256": crop_digest(panels)})
     with execution_scope(scope):
         with pytest.raises(ValueError):

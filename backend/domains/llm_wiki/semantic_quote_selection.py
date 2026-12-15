@@ -13,6 +13,7 @@ from backend.domains.llm_wiki.semantic_contracts import obj, validate_schema
 from backend.domains.llm_wiki.semantic_repairs import original_spans, quote_choices
 from backend.domains.llm_wiki.semantic_quote_contracts import primary_note_schema, reference_draft_quotes, restore_note, select_note, shared_note_schema, source_key
 from backend.services.agent_output_repair import OutputRepair
+from backend.domains.llm_wiki.section_response import compact_selection, translate
 from backend.domains.llm_wiki.review_categories import Choices, decode_categories, encode_categories
 
 
@@ -28,9 +29,13 @@ class QuoteSelection:
     own_primary_ids: list[list[int]] = field(default_factory=list)
 
     categories: Choices = field(default_factory=dict)
+    original: QuoteSelection | None = None
 
     def restore(self, text: str, *, draft_schema: dict[str, Any] | None = None) -> str:
         """Validate provider-local IDs before copying the original characters."""
+        if self.original is not None:
+            canonical = translate(text, unpack=True, draft=draft_schema is not None)
+            return self.original.restore(canonical, draft_schema=draft_schema)
         answer = json.loads(text)
         validate_schema(answer, self.schema if draft_schema is None else draft_schema)
         if draft_schema is None:
@@ -95,6 +100,8 @@ class QuoteSelection:
 
     def draft_for_repair(self, text: str) -> str:
         """Expose misplaced known evidence to diagnostics, never to acceptance."""
+        if self.original is not None:
+            return self.original.draft_for_repair(translate(text, unpack=True))
         schema = deepcopy(self.schema)
         if self.phase == "interpret":
             for passage in schema["properties"]["passages"]["properties"].values():
@@ -177,6 +184,9 @@ class QuoteSelection:
         return OutputRepair(encoded(payload), self.schema, restore)
 
     def repair(self, plan: OutputRepair) -> OutputRepair:
+        if self.original is not None:
+            canonical = self.original.repair(plan)
+            return OutputRepair(plan.input, plan.output_schema, lambda raw: translate(canonical.restore(raw), unpack=False))
         # The existing partial repair restores literal notes. Convert them back
         # to this operation's transport so cache validation uses the same schema.
         def restore(raw: str) -> str:
@@ -407,8 +417,9 @@ def quote_selection(request: dict[str, Any], *, number_audit_evidence: bool = Tr
         share_provisional(payload, quotes, quote_sources)
     from backend.domains.llm_wiki.reading_references_compact import compact_catalog
     compact_catalog(payload)
-    return QuoteSelection(encoded(payload), schema, quotes, str(phase), primary_ids, quote_sources,
-                          own_primary_ids=own_primary_ids, categories=categories)
+    selection = QuoteSelection(encoded(payload), schema, quotes, str(phase), primary_ids, quote_sources,
+                               own_primary_ids=own_primary_ids, categories=categories)
+    return compact_selection(selection) if payload.get("whole_section") else selection
 
 
 def _audit_selection(request: dict[str, Any], number_evidence: bool) -> QuoteSelection | None:

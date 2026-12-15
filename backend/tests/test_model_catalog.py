@@ -176,6 +176,7 @@ def test_build_model_metadata_index_keeps_runtime_capabilities():
         "is_local": False,
         "cost_in": 0.05,
         "cost_out": 0.08,
+        "max_output_tokens": 8192,
         "context_window": 131072,
         "quality": 1,
         "tags": ["fast", "long", "tools"],

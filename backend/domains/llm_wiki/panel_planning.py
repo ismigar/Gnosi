@@ -22,7 +22,8 @@ def panel_request(payload: dict[str, Any], pages: list[int], reasons: dict[int, 
     instruction = VISUAL_PAGE_INSTRUCTION
     if len(parts) > 1:
         manifest["panel_sha256"] = parts
-        instruction += " Read both images in order. The first shows the first four listed pages."
+        instruction += (" Read both images in order. The first shows the first four listed pages." if len(parts) == 2
+                        else " Read all three images in order. Each except the last shows four listed pages.")
     return {**payload, "visual_pages": manifest, "instruction": payload["instruction"] + instruction}
 
 
@@ -98,24 +99,30 @@ def alternatives(run: list[Chunk], groups: list[list[Any]], visual: Visual,
     bounds = list(accumulate(map(len, groups)))
     if not interior.intersection(bounds):
         return []
-    required: list[list[int]] = [[] for _ in run]
-    for i, view in enumerate(views):
-        required[i] = list(dict.fromkeys(p["location"]["page"] for p in view["passages"]
-                           if (i, p["location"].get("page")) in visible))
+    required = _required_pages(views, visible)
     loads = [_load(c) for c in run]
     pages: dict[tuple[int, int], list[int]] = {}
     for i in range(len(run)):
         for j, _ in _ranges(run, views, count, budget // 5, i, loads):
             shown = list(dict.fromkeys(p for row in required[i:j] for p in row))
-            panels = (len(shown) + _MAX_PAGES_PER_PANEL - 1) // _MAX_PAGES_PER_PANEL
-            if panels > 2:
+            if len(shown) > 2 * _MAX_PAGES_PER_PANEL:
                 break
             pages[i, j] = shown
-    result: list[Layout] = []
-    for path in _families(pages, interior, bounds, price):
-        batches = [(i, j) for i, j in zip((0, *path), path)]
-        result.append(([views[i:j] for i, j in batches], {run[i]["id"]: pages[i, j] for i, j in batches}))
-    return result
+    return [_layout(run, views, pages, path) for path in _families(pages, interior, bounds, price)]
+
+
+def _required_pages(views: list[Any], visible: set[tuple[int, int]]) -> list[list[int]]:
+    required: list[list[int]] = [[] for _ in views]
+    for i, view in enumerate(views):
+        required[i] = list(dict.fromkeys(p["location"]["page"] for p in view["passages"]
+                           if (i, p["location"].get("page")) in visible))
+    return required
+
+
+def _layout(run: list[Chunk], views: list[Any], pages: dict[tuple[int, int], list[int]],
+            path: tuple[int, ...]) -> Layout:
+    batches = [(i, j) for i, j in zip((0, *path), path)]
+    return [views[i:j] for i, j in batches], {run[i]["id"]: pages[i, j] for i, j in batches}
 
 
 def whole_evidence(chunks: list[Chunk], selected: list[Chunk], evidence: list[Chunk],

@@ -152,7 +152,7 @@ class ReadingRuntime:
     reuse_results: bool = True
     skill_id: str = SKILL_ID
     provider_base_url: str | None = None
-    correction_crop: bytes | tuple[bytes, bytes] | None = None
+    correction_crop: bytes | tuple[bytes, ...] | None = None
 
     @property
     def audit_batch_size(self) -> int:
@@ -286,7 +286,8 @@ class ReadingRuntime:
             size = self.count_tokens(operation_input, output_schema=schema)
             if size <= self.input_budget or not selection or not selection.audit_evidence:
                 break
-        if size > self.input_budget and isinstance(envelope, dict) and "initial_passage_context" in envelope:
+        if (size > self.input_budget and isinstance(envelope, dict) and "initial_passage_context" in envelope
+                and not envelope.get("compact_reading_units")):
             prior = {k: v for k, v in envelope.items() if k != "initial_passage_context"}
             return self._structured_input(json.dumps(prior, ensure_ascii=False), prior)
         return selection, operation_input, schema, size
@@ -348,7 +349,10 @@ class ReadingRuntime:
         data = envelope if isinstance(envelope, dict) else {}
         options: dict[str, object] = {}
         calls = 2 if data.get("reading_engine") == "semantic" else 3
-        if data.get("phase") == "source-audit-batch":
+        if data.get("phase") == "interpret" and data.get("whole_section") is True:
+            options["reading_whole_section"] = True
+            calls = 1
+        elif data.get("phase") == "source-audit-batch":
             options["reading_review_notes"] = len(data["passages"])
             calls = 1
         elif data.get("phase") == "verify" and data.get("reading_engine") == "semantic":
@@ -387,6 +391,8 @@ class ReadingRuntime:
         except ValueError:
             envelope = None
         selection, operation_prompt, schema, size = self._structured_input(prompt, envelope)
+        from backend.domains.llm_wiki.panel_cost import check_dispatch
+        check_dispatch(self, envelope, operation_prompt, schema, size)
         if size > self.input_budget:
             raise ReadingInputTooLarge("The reading input exceeds the selected model's context budget")
         paired_reader = (selection is not None and self.skill_id == SKILL_ID and envelope["phase"] == "interpret"

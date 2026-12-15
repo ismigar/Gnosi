@@ -1,6 +1,7 @@
 """Price pending interpretation layouts against the same snapshot before dispatch."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from copy import copy
 from typing import Any
 
@@ -11,15 +12,40 @@ from backend.domains.llm_wiki.reading_hierarchy import Chunk
 from backend.domains.llm_wiki.semantic_quote_selection import quote_selection
 
 
+def _price(wire: str, schema: dict[str, Any], panels: int, measure: Callable[[str], int]) -> int:
+    from backend.services.agent_context_budget import _IMAGE_TOKEN_ALLOWANCE
+    return measure(wire) + measure(encoded(schema)) + panels * (_IMAGE_TOKEN_ALLOWANCE + 128)
+
+
+def check_capacity(size: int, budget: int, pages: int, price: int) -> None:
+    from backend.services.agent_context_budget import _IMAGE_TOKEN_ALLOWANCE
+    from backend.services.openai_usage_pricing import LONG_INPUT
+    if size + pages * _IMAGE_TOKEN_ALLOWANCE + 4096 > budget:
+        raise ReadingInputTooLarge("Insufficient room for the complete section")
+    if price * 2 + 4096 >= LONG_INPUT:
+        raise ReadingInputTooLarge("Cannot guarantee the ordinary rate")
+
+
+def check_dispatch(runtime: Any, envelope: Any, wire: str, schema: dict[str, Any], size: int) -> None:
+    """The live memory and verified spans can grow after the initial planning snapshot."""
+    if not isinstance(envelope, dict) or not envelope.get("compact_reading_units"):
+        return
+    from backend.services.agent_context_budget import reading_price_counter
+    from backend.domains.llm_wiki.pdf_visual_pages import _MAX_PAGES_PER_PANEL
+    pages = len(envelope.get("visual_pages", {}).get("pages", []))
+    panels = (pages + _MAX_PAGES_PER_PANEL - 1) // _MAX_PAGES_PER_PANEL
+    measure, _ = reading_price_counter(runtime.provider, runtime.model)
+    capacity = max(size, runtime.count_tokens(encoded(envelope)))
+    check_capacity(capacity, runtime.input_budget, pages, _price(wire, schema, panels, measure))
+
+
 def _estimate(engine: Any, run: list[Chunk], groups: list[list[Any]], measure: Any,
               planned: dict[object, list[int]] | None, cache: dict[tuple[object, int, bool], int]) -> int:
-    from backend.services.agent_context_budget import _IMAGE_TOKEN_ALLOWANCE
     from backend.services.llm_wiki_reading_runtime import compact_structured_input
     from backend.domains.llm_wiki.pdf_visual_pages import _MAX_PAGES_PER_PANEL
-    from backend.services.openai_usage_pricing import LONG_INPUT
 
     reader = engine.reader
-    visual = reader.pdf_visual_pages[str(run[0]["origin_id"])]
+    visual = reader.pdf_visual_pages.get(str(run[0]["origin_id"]), {})
     trial = copy(engine)
     trial._planned_pages = planned or {}
     from backend.domains.llm_wiki.pdf_review_excerpts import quote_bindings
@@ -46,22 +72,17 @@ def _estimate(engine: Any, run: list[Chunk], groups: list[list[Any]], measure: A
         bindings = quote_bindings(evidence)
         if len({visible for visible, _ in bindings}) < len(set(bindings)):
             request["pdf_quote_sources"] = bindings
-        request = reader._review_request(request, "interpret", None, evidence, bindings, False, None)
+        request = reader._review_request(request, "interpret", None, evidence, bindings, False, prepared.get("pdf_citations"))
         selection = quote_selection(request)
         if selection is None:
             raise ReadingInputTooLarge("Cannot forecast quote selection")
         wire = compact_structured_input(selection.input)
-        count = engine.deps.count_tokens
+        # No credit for caching, omitted responses or shorter notes.
+        price = _price(wire, selection.schema, panels, measure)
         if planned is not None:
+            count = engine.deps.count_tokens
             capacity = max(count(encoded(request)), count(wire, output_schema=selection.schema))
-            if capacity + len(pages) * _IMAGE_TOKEN_ALLOWANCE + 4096 > reader.budget:
-                raise ReadingInputTooLarge("Insufficient room for the complete section")
-        # No credit for caching, omitted responses or shorter notes. Same model,
-        # same primary passages and no more calls. Include schema and image framing.
-        text = measure(wire) + measure(encoded(selection.schema))
-        price = text + panels * (_IMAGE_TOKEN_ALLOWANCE + 128)
-        if planned is not None and price * 2 + 4096 >= LONG_INPUT:
-            raise ReadingInputTooLarge("Cannot guarantee the ordinary rate")
+            check_capacity(capacity, reader.budget, len(pages), price)
         cache[key] = price
         total += price
     return total
@@ -73,20 +94,24 @@ def choose_layout(engine: Any, run: list[Chunk], groups: list[list[Any]]) -> lis
     from backend.services.agent_context_budget import reading_price_counter
 
     engine._planned_pages = {}
+    engine._large_sections = set()
+    engine._section_links = {}
     reader = engine.reader
     runtime = getattr(getattr(engine.deps, "generate_structured", None), "__self__", None)
-    if (not reader.pdf_visual_pages or not run or runtime is None or not hasattr(runtime, "count_structured_tokens")
+    if (not run or runtime is None or not hasattr(runtime, "count_structured_tokens")
             or "global_map" not in engine.state or len(groups) < 2):
         return groups
     origin = str(run[0]["origin_id"])
-    if (not reader.pdf_visual_pages.get(origin) or not reader.pdf_origin_file(origin)
-            or any(c.get("kind") != "pdf" or c["origin_id"] != origin for c in run)):
+    from backend.domains.llm_wiki.reading_hierarchy import route
+    if (any(c.get("kind") != "pdf" or c["origin_id"] != origin for c in run)
+            or not any(len(route(c)) >= 2 for c in run)):
         return groups
     index = next(i for i, c in enumerate(reader.chunks) if c["id"] == run[0]["id"])
     if reader.chunks[index:index + len(run)] != run:
         return groups
     metadata = catalog_model_metadata_index().get(f"{runtime.provider}:{runtime.model}", {})
-    if "vision" not in metadata.get("tags", []):
+    if reader.pdf_visual_pages.get(origin) and (
+            "vision" not in metadata.get("tags", []) or not reader.pdf_origin_file(origin)):
         return groups
     measure, _ = reading_price_counter(runtime.provider, runtime.model)
     cache: dict[tuple[object, int, bool], int] = {}
@@ -96,7 +121,8 @@ def choose_layout(engine: Any, run: list[Chunk], groups: list[list[Any]]) -> lis
         return _estimate(engine, run[start:end], [views[start:end]], measure, {run[start]["id"]: pages}, cache)
 
     choices = alternatives(run, groups, reader.pdf_visual_pages, engine.deps.count_tokens, reader.budget, price)
-    if not choices:
+    from backend.domains.llm_wiki.whole_sections import improve_layout, split_count
+    if not split_count(run, groups):
         return groups
     try:
         ceiling = _estimate(engine, run, groups, measure, None, cache)
@@ -110,4 +136,4 @@ def choose_layout(engine: Any, run: list[Chunk], groups: list[list[Any]]) -> lis
             continue
         if estimate < ceiling:
             best, engine._planned_pages, ceiling = layout, pages, estimate
-    return best
+    return improve_layout(engine, run, groups, best, ceiling, measure, metadata)

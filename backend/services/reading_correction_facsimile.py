@@ -220,7 +220,7 @@ def attach_review_visual_pages(
     return with_visual_pages(reviewer, reader, origin_id, pages, enriched, phase="verify", reasons=reasons)
 
 
-def bind_image(operation: AgentOperation, envelope: Any, png: bytes | tuple[bytes, bytes] | None) -> None:
+def bind_image(operation: AgentOperation, envelope: Any, png: bytes | tuple[bytes, ...] | None) -> None:
     manifest = envelope.get('facsimile') if isinstance(envelope, dict) else None
     visual = envelope.get('visual_pages') if isinstance(envelope, dict) else None
     if png is None and manifest is None and visual is None:
@@ -287,7 +287,7 @@ def planned_panels(runtime: Any, reader: ContextualReader, origin_id: str, pages
     from backend.domains.llm_wiki.panel_planning import panel_request
 
     origin = reader.pdf_origin_file(origin_id)
-    if not origin or not 1 <= len(pages) <= 2 * _MAX_PAGES_PER_PANEL:
+    if not origin or not 1 <= len(pages) <= 3 * _MAX_PAGES_PER_PANEL:
         raise ReadingInputTooLarge("Cannot bind planned PDF panels")
     images = []
     for i in range(0, len(pages), _MAX_PAGES_PER_PANEL):
@@ -298,7 +298,7 @@ def planned_panels(runtime: Any, reader: ContextualReader, origin_id: str, pages
         if result[1].get("png_sha256") != sha256(result[0]).hexdigest():
             raise ValueError("Changed visual page panel")
         images.append(result[0])
-    crop: ReadingCrop = images[0] if len(images) == 1 else (images[0], images[1])
+    crop: ReadingCrop = images[0] if len(images) == 1 else tuple(images)
     updated = panel_request(payload, pages, reasons, crop_digest(crop), [sha256(x).hexdigest() for x in images])
     wire = encoded({"phase": "interpret", "resource": reader.title, "language": reader.language, **updated})
     if runtime.count_structured_tokens(wire) + 2048 * len(pages) + 256 > runtime.input_budget:

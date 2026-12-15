@@ -31,7 +31,8 @@ def _load(chunk: Chunk) -> int:
 
 
 def _ranges(run: list[Chunk], views: list[Any], count: Callable[[str], int],
-            limit: int, start: int, loads: list[int]) -> list[tuple[int, int]]:
+            limit: int, start: int, loads: list[int], *, slots: int = 1,
+            extra_page: bool = False) -> list[tuple[int, int]]:
     raw: list[Chunk] = []
     pages: set[str] = set()
     work = 0
@@ -43,10 +44,10 @@ def _ranges(run: list[Chunk], views: list[Any], count: Callable[[str], int],
         work += loads[i]
         raw.extend(source_view({**s, "origin_label": c.get("origin_label")}) for s in records(c["segments"]))
         pages.update(str(p["location"].get("page")) for p in views[i]["passages"] if p["location"].get("page"))
-        if i > start and (len(pages) > 12 or work > 14336 or len(raw) > 72):
+        if i > start and (len(pages) > 12 * slots + int(extra_page) or work > 14336 * slots or len(raw) > 72 * slots):
             break
         size = count(encoded(views[start:i + 1]))
-        if size > limit or (i > start and (size > 40000 or count(encoded(raw)) > min(80000, 2 * limit))):
+        if size > limit * slots or (i > start and (size > 40000 * slots or count(encoded(raw)) > slots * min(80000, 2 * limit))):
             break
         ranges.append((i + 1, size))
     return ranges

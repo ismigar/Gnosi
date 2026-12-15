@@ -452,20 +452,8 @@ async def _operation_response(application: Any, inputs: dict[str, Any], request:
 
 async def _operation_application(request: AgentOperation, snapshot: AgentExecutionSnapshot, ai: Any, runtime: Any, *, validation_retry: bool = False) -> tuple[Any, Any]:
     from backend.agent.factory import create_agent_workflow
-    from backend.services.reading_performance import eligible
-    review_size = request.options.get("reading_review_notes")
-    review_count = review_size if isinstance(review_size, int) and not isinstance(review_size, bool) else 0
-    small_review = 0 < review_count <= 10
-    review_output = 4096 if small_review and review_count <= 4 else 8192 if small_review else 16384
-    if request.operation == "knowledge.process-source.phase" and review_count == 1:
-        # A single note cannot split further. Evidence and resolution proofs
-        # can exceed the small first-pass allowance even for one note.
-        try:
-            envelope = json.loads(request.input)
-        except ValueError:
-            envelope = None
-        if isinstance(envelope, dict) and envelope.get("phase") == "verify":
-            review_output = 8192
+    from backend.services.reading_performance import eligible, output_allowance
+    review_output = output_allowance(request)
     classifying_notes = request.operation == "knowledge" and request.data.get("task") == "knowledge.classify"
     workflow, selection = await create_agent_workflow(
         [], None, agent_id=snapshot.agent_id, user_message=operation_input(request),

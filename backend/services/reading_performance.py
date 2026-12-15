@@ -9,9 +9,32 @@ from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
 from backend.agent.reading_model_catalog import FLEX_MODELS
 from backend.services.agent_behavior import READING_PREFIX
+from backend.services.agent_execution_models import AgentOperation
 
 MODEL = "gpt-6.1-sol"
 CACHE_OPTIONS = {"mode": "explicit", "ttl": "30m"}
+
+
+def output_allowance(request: AgentOperation) -> int:
+    """Bound a single reader response, including reserved whole-section capacity."""
+    review_size = request.options.get("reading_review_notes")
+    review_count = review_size if isinstance(review_size, int) and not isinstance(review_size, bool) else 0
+    small_review = 0 < review_count <= 10
+    review_output = 4096 if small_review and review_count <= 4 else 8192 if small_review else 16384
+    if (request.operation == "knowledge.process-source.phase" and request.max_model_calls == 1
+            and request.options.get("reading_pinned") and request.options.get("reading_whole_section") is True):
+        # The section planner has reserved two ordinary interpretation slots.
+        review_output = 32768
+    if request.operation == "knowledge.process-source.phase" and review_count == 1:
+        # A single note cannot split further. Evidence and resolution proofs
+        # can exceed the small first-pass allowance even for one note.
+        try:
+            envelope = json.loads(request.input)
+        except ValueError:
+            envelope = None
+        if isinstance(envelope, dict) and envelope.get("phase") == "verify":
+            review_output = 8192
+    return review_output
 
 
 def direct_endpoint(base_url: str | None) -> bool:
