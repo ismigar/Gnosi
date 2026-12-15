@@ -5429,9 +5429,10 @@
       "error": "Error updating the graph"
     },
     "partial_warning": {
+      "metadata": "Some graph metadata could not be read; the graph is incomplete.",
       "title": "Partial graph",
-      "message_one": "{{count}} vault folder could not be read (cloud still syncing); the graph is incomplete.",
-      "message_other": "{{count}} vault folders could not be read (cloud still syncing); the graph is incomplete.",
+      "message_one": "{{count}} vault folder could not be read; the graph is incomplete.",
+      "message_other": "{{count}} vault folders could not be read; the graph is incomplete.",
       "retry": "Retry"
     },
     "filters": {

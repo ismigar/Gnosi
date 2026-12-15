@@ -5974,11 +5974,12 @@
       "error": "Error en actualitzar el graf"
     },
     "partial_warning": {
+      "metadata": "No s’han pogut llegir totes les metadades; el graf es mostra incomplet.",
       "title": "Graf parcial",
-      "message_one": "No s'ha pogut llegir {{count}} carpeta del vault (el núvol encara sincronitza); el graf es mostra incomplet.",
-      "message_other": "No s'han pogut llegir {{count}} carpetes del vault (el núvol encara sincronitza); el graf es mostra incomplet.",
+      "message_one": "No s'ha pogut llegir {{count}} carpeta del vault; el graf es mostra incomplet.",
+      "message_other": "No s'han pogut llegir {{count}} carpetes del vault; el graf es mostra incomplet.",
       "retry": "Reintenta",
-      "message_many": "No s'han pogut llegir {{count}} carpetes del vault (el núvol encara sincronitza); el graf es mostra incomplet."
+      "message_many": "No s'han pogut llegir {{count}} carpetes del vault; el graf es mostra incomplet."
     },
     "filters": {
       "tables_title": "Filtre de Taules",

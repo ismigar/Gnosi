@@ -5974,11 +5974,12 @@
       "error": "Erreur lors de la mise à jour du graphe"
     },
     "partial_warning": {
+      "metadata": "Certaines métadonnées n’ont pas pu être lues ; le graphe est incomplet.",
       "title": "Graphe partiel",
-      "message_one": "{{count}} dossier du vault n'a pas pu être lu (le nuage synchronise encore) ; le graphe est incomplet.",
-      "message_other": "{{count}} dossiers du vault n'ont pas pu être lus (le nuage synchronise encore) ; le graphe est incomplet.",
+      "message_one": "{{count}} dossier du vault n'a pas pu être lu ; le graphe est incomplet.",
+      "message_other": "{{count}} dossiers du vault n'ont pas pu être lus ; le graphe est incomplet.",
       "retry": "Réessayer",
-      "message_many": "{{count}} dossiers du vault n'ont pas pu être lus (le nuage synchronise encore) ; le graphe est incomplet."
+      "message_many": "{{count}} dossiers du vault n'ont pas pu être lus ; le graphe est incomplet."
     },
     "filters": {
       "tables_title": "Filtre de tables",

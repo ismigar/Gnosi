@@ -5974,11 +5974,12 @@
       "error": "Error al actualizar el grafo"
     },
     "partial_warning": {
+      "metadata": "No se han podido leer todos los metadatos; el grafo se muestra incompleto.",
       "title": "Grafo parcial",
-      "message_one": "No se ha podido leer {{count}} carpeta del vault (la nube aún está sincronizando); el grafo se muestra incompleto.",
-      "message_other": "No se han podido leer {{count}} carpetas del vault (la nube aún está sincronizando); el grafo se muestra incompleto.",
+      "message_one": "No se ha podido leer {{count}} carpeta del vault; el grafo se muestra incompleto.",
+      "message_other": "No se han podido leer {{count}} carpetas del vault; el grafo se muestra incompleto.",
       "retry": "Reintentar",
-      "message_many": "No se han podido leer {{count}} carpetas del vault (la nube aún está sincronizando); el grafo se muestra incompleto."
+      "message_many": "No se han podido leer {{count}} carpetas del vault; el grafo se muestra incompleto."
     },
     "filters": {
       "tables_title": "Filtro de Tablas",
