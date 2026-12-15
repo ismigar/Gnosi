@@ -5,19 +5,19 @@
   "type": "module",
   "description": "Host-side E2E tests for the native Gnosi frontend on localhost:5173",
   "scripts": {
-    "test": "playwright test",
-    "test:smoke": "playwright test --project=chromium-anon --workers=1",
-    "test:disposable-web": "playwright test --project=disposable-web --workers=1 --retries=0",
+    "test": "node ensure-chromium.cjs test",
+    "test:smoke": "node ensure-chromium.cjs test --project=chromium-anon --workers=1",
+    "test:disposable-web": "node ensure-chromium.cjs test --project=disposable-web --workers=1 --retries=0",
     "test:contracts": "node --experimental-strip-types --test --test-concurrency=1 support/auth-state.test.ts support/auth-playwright.test.ts support/json-value.test.ts support/api-routes.test.ts",
     "typecheck": "node ../../frontend/node_modules/typescript/bin/tsc --project tsconfig.json",
     "typecheck:auth": "node ../../frontend/node_modules/typescript/bin/tsc --noEmit --strict --noUncheckedIndexedAccess --target ES2022 --module ESNext --moduleResolution Bundler --allowImportingTsExtensions --types node --typeRoots node_modules/@types support/auth-state.ts support/auth-playwright.ts support/auth-state.test.ts support/auth-playwright.test.ts tests/setup/auth.setup.ts playwright.config.ts",
-    "test:a11y": "playwright test --project=accessibility",
-    "test:headed": "playwright test --headed",
-    "test:debug": "playwright test --debug",
-    "test:ui": "playwright test --ui",
+    "test:a11y": "node ensure-chromium.cjs test --project=accessibility",
+    "test:headed": "node ensure-chromium.cjs test --headed",
+    "test:debug": "node ensure-chromium.cjs test --debug",
+    "test:ui": "node ensure-chromium.cjs test --ui",
     "report": "playwright show-report",
     "install:browsers": "playwright install chromium",
-    "test:acceptance": "uv run --frozen --no-sync python ../../scripts/ci/browser_acceptance.py"
+    "test:acceptance": "node ../../frontend/scripts/ensure-reader.cjs && node ensure-chromium.cjs && uv run --frozen python ../../scripts/ci/browser_acceptance.py"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",

@@ -50,14 +50,20 @@ pnpm docs:build
 
 ### First-time setup (fresh clone)
 
-Build the bundled PDF/EPUB reader once (the build artifacts are not committed):
+For a new worktree that will run the full validation suite, use
+`bash scripts/runtime/setup-worktree.sh` (or `pnpm setup:worktree`).
+It installs the locked workspace and Python dependencies including docs-ci,
+prepares the reader, warms the Playwright Chromium cache and verifies the
+Sparkle archive on macOS. Run this before the validation gate, which never
+downloads these tools. No global installation is needed for them.
 
-```bash
-git submodule update --init --recursive
-scripts/runtime/build-zotero-reader.sh
-```
-
-Without this step, documents in the vault return 404 in the reader. Re-run it whenever you update the submodule.
+For ordinary development, frontend dev and build prepare missing PDF/EPUB
+reader assets on demand. The POSIX build initializes only missing reader
+submodules. Resolve checkout mismatches yourself and run
+`bash scripts/runtime/build-zotero-reader.sh` again after updating the reader.
+Set `GNOSI_VERIFY_ONLY=1` to prevent automatic reader, browser and Sparkle
+downloads on every platform. pnpm 11 does not export command-line offline
+flags to child scripts. Detection of those flags is best-effort on POSIX.
 
 ### Run natively (recommended)
 
@@ -207,13 +213,9 @@ pnpm lint:frontend
 uv run pytest
 ```
 
-**End-to-end** — Playwright tests live in `tests/e2e/`. First time:
-
-```bash
-pnpm test:e2e:install
-```
-
-Then run them against the running app:
+**End-to-end** — Playwright tests live in `tests/e2e/`. The test commands
+prepare Chromium on demand. Use `pnpm test:e2e:install` to prewarm it.
+Run against the running app:
 
 ```bash
 pnpm test:e2e

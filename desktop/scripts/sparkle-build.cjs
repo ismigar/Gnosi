@@ -25,7 +25,7 @@ function publish(file, bytes) {
 }
 
 function sdk({ local = archive, shared = cache, checksum = SHA256, fetch = downloadSDK,
-  offline = process.env.npm_config_offline === 'true' || process.env.GNOSI_SPARKLE_OFFLINE === '1' } = {}) {
+  offline = process.env.GNOSI_SPARKLE_OFFLINE === '1' || require('../../scripts/runtime/offline.cjs')() } = {}) {
   const valid = bytes => createHash('sha256').update(bytes).digest('hex') === checksum;
   const cached = fs.existsSync(shared) && fs.readFileSync(shared);
   const own = fs.existsSync(local) && fs.readFileSync(local);

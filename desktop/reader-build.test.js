@@ -17,7 +17,7 @@ function buildFixture(t) {
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, content, { mode: executable ? 0o755 : 0o644 });
   }
-  for (const name of ['scripts/runtime/build-zotero-reader.sh',
+  for (const name of ['scripts/runtime/offline.cjs', 'scripts/runtime/build-zotero-reader.sh', 'frontend/scripts/ensure-reader.cjs',
     'desktop/scripts/verify-frontend-assets.cjs']) {
     write(name, fs.readFileSync(path.join(__dirname, '..', name)));
   }
@@ -51,9 +51,11 @@ printf fixture > locales/en-US/reader.ftl
 `, true);
   write('bin/curl', '#!/bin/bash\nexit 22\n', true);
   return {
-    root,
-    run(extraEnv = {}) {
-      return spawnSync('bash', ['scripts/runtime/build-zotero-reader.sh'], {
+    root, write,
+    run(extraEnv = {}, auto = false) {
+      const [cmd, entry] = auto ? [process.execPath, 'frontend/scripts/ensure-reader.cjs']
+        : ['bash', 'scripts/runtime/build-zotero-reader.sh'];
+      return spawnSync(cmd, [entry], {
         cwd: root, encoding: 'utf8', timeout: 10000,
         env: { ...process.env, PATH: `${path.join(root, 'bin')}${path.delimiter}${process.env.PATH}`,
           NODE_OPTIONS: '--max-old-space-size=128', BUILD_TRACE: path.join(root, 'trace'), ...extraEnv },
@@ -86,4 +88,39 @@ test('a locked-install failure preserves the previous public runtime and stops c
   assert.equal(result.status, 23);
   assert.equal(fs.readFileSync(prior, 'utf8'), 'previous verified reader');
   assert.equal(fs.readFileSync(path.join(root, 'trace'), 'utf8').trim().split('\n').length, 1);
+});
+
+test('automatic reader setup initializes only the reader, reuses it and repairs missing assets', t => {
+  const { root, run, write } = buildFixture(t);
+  write('.git', 'gitdir: fixture');
+  write('bin/git', `#!/bin/bash
+case "$*" in
+  *"submodule status --recursive -- frontend/vendor/zotero-reader") echo "-missing nested reader" ;;
+  *"submodule update --init --recursive -- frontend/vendor/zotero-reader") echo init >> "$BUILD_TRACE" ;;
+  *) exit 2 ;;
+esac`, true);
+  const env = { GNOSI_VERIFY_ONLY: '0', PNPM_CONFIG_OFFLINE: 'false',
+    pnpm_config_offline: 'false', npm_config_offline: 'false' };
+  const trace = path.join(root, 'trace');
+  for (const blocked of [{ GNOSI_VERIFY_ONLY: '1' }, { PNPM_CONFIG_OFFLINE: 'true' }]) {
+    assert.notEqual(run({ ...env, ...blocked }, true).status, 0);
+    assert.ok(!fs.existsSync(trace));
+  }
+  for (const [step, builds] of [1, 1, 2].entries()) {
+    const result = run(env, true);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(fs.readFileSync(trace, 'utf8').match(/^init$/gm).length, builds);
+    if (step === 1) write('frontend/public/zotero-reader/reader.js', '');
+  }
+  verifyReaderAssets(path.join(root, 'frontend/public'));
+});
+
+test('automatic setup leaves a different reader checkout untouched', t => {
+  const { root, run, write } = buildFixture(t);
+  write('.git', 'gitdir: fixture');
+  write('bin/git', '#!/bin/bash\necho "+local revision"\n', true);
+  const result = run();
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /revision mismatch/);
+  assert.ok(!fs.existsSync(path.join(root, 'trace')));
 });
