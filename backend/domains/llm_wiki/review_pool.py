@@ -14,7 +14,37 @@ if TYPE_CHECKING:
     from backend.domains.llm_wiki.semantic_review_execution import ReviewBatch
 
 
-def pool(reader: ContextualReader, batch: ReviewBatch, parts: list[ReviewBatch]) -> ReviewBatch | None:
+def _confirm_indexed(reader: ContextualReader, group: ReviewBatch, parts: list[ReviewBatch], output: int) -> bool:
+    """Compare the complete first-pass envelopes while the original batches are still available."""
+    from backend.domains.llm_wiki.citation_continuity import slice_continuities
+    from backend.domains.llm_wiki.contextual_reading import ReadingCheckpointUnavailable
+    from backend.domains.llm_wiki.reading_batch_recovery import ReadingInputTooLarge
+    from backend.domains.llm_wiki.semantic_review_execution import review_page_context
+    from backend.services.reading_budget import fits_remaining
+    from backend.services.reading_review_boundary import eligible, quote
+
+    if not eligible(reader.dependencies.reviewer):
+        return False
+    links = set(review_page_context(reader, group).bindings)
+    slices = slice_continuities(group.evidence)
+    for part in parts:
+        if (not links.issuperset(review_page_context(reader, part).bindings)
+                or not slice_continuities(part.evidence) <= slices):
+            return False
+    try:
+        separate = [quote(reader, part) for part in parts]
+        merged = quote(reader, replace(group, payload={**group.payload, "_review_output_tokens": output}))
+    except (ValueError, ReadingInputTooLarge, ReadingCheckpointUnavailable, OSError):
+        return False
+    return (merged.output <= sum(q.output for q in separate)
+            and merged.text_bound <= sum(q.text_bound for q in separate)
+            and len(merged.panels) <= sum(len(q.panels) for q in separate)
+            and all(merged.covers(q) and q.panels.items() <= merged.panels.items() for q in separate)
+            and merged.amount <= sum(q.amount for q in separate) and fits_remaining(merged.amount))
+
+
+def pool(reader: ContextualReader, batch: ReviewBatch, parts: list[ReviewBatch], *,
+         indexed_output: int | None = None) -> ReviewBatch | None:
     from backend.domains.llm_wiki.semantic_review_execution import review_page_context
     from backend.services.agent_context_budget import reading_price_counter
     reviewer = getattr(reader.dependencies, "reviewer", None)
@@ -50,7 +80,11 @@ def pool(reader: ContextualReader, batch: ReviewBatch, parts: list[ReviewBatch])
                 if current is None or not set(choices).issubset(current):
                     return None
         separate += _catalog_size([s for t in part.targets for s in t[4]], part.retrieved, count, before)
-    return combined if total < separate else None
+    if total >= separate:
+        return None
+    if indexed_output is not None and not _confirm_indexed(reader, combined, parts, indexed_output):
+        return None
+    return combined
 
 
 def review_payload(reader: ContextualReader, batch: ReviewBatch, *,

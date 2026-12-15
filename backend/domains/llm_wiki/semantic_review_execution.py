@@ -205,16 +205,25 @@ def prepare_batch(engine: SemanticReader, entries: list[dict[str, object]], dest
         from backend.domains.llm_wiki.review_boundary import restore
         return restore(reader, prepared, slot)
     if len(widths) > 1:
+        assert slot is not None
         from backend.domains.llm_wiki.review_pool import pool
         parts = []
         start = offset
         for width in widths:
             parts.append(base(start, entries[start:start + width]))
             start += width
-        combined = pool(reader, prepared, parts)
+        limit = slot["output"] if slot.get("check_indexed_group") else None
+        combined = pool(reader, prepared, parts, indexed_output=limit)
         if combined is None:
             restore_parts(engine.state, offset, widths)
             return parts[0]
+        # Repricing an interrupted group against a lower remaining balance
+        # must not change its identity before checking the paid checkpoint.
+        if limit is not None:
+            # The redistribution probe has its own pool but shares its slots.
+            slot = slot.copy()
+            del slot["check_indexed_group"]
+            engine.state["review_pool"][str(offset)] = slot
         prepared = combined
     if slot:
         prepared.payload["_review_output_tokens"] = slot["output"]

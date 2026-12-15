@@ -28,11 +28,16 @@ class Window:
     section: str
     pages: tuple[int, ...]
     cost: int
+    from_index: bool = False
 
 
-def _printed_boundaries(reader: ContextualReader) -> dict[tuple[object, object], int]:
+Boundaries = dict[tuple[object, object], tuple[int, bool]]
+
+
+def _printed_boundaries(reader: ContextualReader) -> Boundaries:
     """Older typographic paths can span several printed subsections. Preserve both boundaries."""
-    from backend.domains.llm_wiki.pdf_numbering import numbered_headings
+    from collections import Counter
+    from backend.domains.llm_wiki.pdf_numbering import numbered_outline, possible_heading
     by_origin: dict[object, list[Row]] = {}
     for chunk in reader.chunks:
         if chunk.get("kind") == "pdf":
@@ -42,26 +47,39 @@ def _printed_boundaries(reader: ContextualReader) -> dict[tuple[object, object],
         if not any(str(node["key"]).startswith("pdf-typo:") for s in sources for node in section_path(s.get("locator"))):
             continue
         texts = [str(s["text"]) for s in sources]
-        _, headings = numbered_headings(texts, texts)
+        contents, headings, indexed, roman = numbered_outline(texts, texts)
+        occurrences = Counter(s["id"] for s in sources)
+        unlabelled = True
+        matched = False
         start = -1
         for i, source in enumerate(sources):
             if i in headings:
                 start = i
-            boundaries[origin, source["id"]] = start
+                matched = i in indexed
+            if matched and (i in contents or possible_heading(texts[i], headings.get(i), roman_chapters=roman)):
+                matched = False
+            # Older snapshots can lack a section until the first detected
+            # typographic heading. Never override one or fill gaps after it.
+            loc = source.get("locator")
+            if not isinstance(loc, dict) or any(loc.get(k) for k in ("chapter", "section", "section_path")):
+                unlabelled = False
+            proven = unlabelled and matched and occurrences[source["id"]] == 1
+            boundaries[origin, source["id"]] = start, proven
     return boundaries
 
 
 def _section(reader: ContextualReader, targets: list[Target], start: int, layout: Layout,
-             boundaries: dict[tuple[object, object], int]) -> str:
+             boundaries: Boundaries) -> str:
     paths = set()
     for pos, target in enumerate(targets, start):
         chunk = reader.chunks[target[0]]
         loc = target[3].get("locator")
         path = section_path(loc)
-        if (not path or chunk.get("kind") != "pdf" or not chunk.get("origin_id")
+        printed, verified = boundaries.get((chunk.get("origin_id"), target[3].get("id")), (None, False))
+        if (not (path or verified) or chunk.get("kind") != "pdf" or not chunk.get("origin_id")
                 or not isinstance(loc, dict) or layout.get(pos) != (chunk["origin_id"], loc.get("page"))):
             return ""
-        paths.add(fingerprint([chunk["origin_id"], path, boundaries.get((chunk["origin_id"], target[3]["id"]))]))
+        paths.add(fingerprint([chunk["origin_id"], path, printed]))
     return paths.pop() if len(paths) == 1 else ""
 
 
@@ -76,7 +94,8 @@ def _baseline(reader: ContextualReader, state: Row, entries: list[Row], targets:
         end = start + len(batch)
         section = _section(reader, targets[start:end], start, layout, boundaries) if routed else ""
         pages = tuple(dict.fromkeys(layout[j][1] for j in range(start, end) if j in layout))
-        windows.append(Window(start, len(batch), section, pages, sum(map(rewrite_cost, batch))))
+        inferred = bool(section) and not section_path(targets[start][3].get("locator"))
+        windows.append(Window(start, len(batch), section, pages, sum(map(rewrite_cost, batch)), inferred))
         start = end
     return windows
 
@@ -132,6 +151,15 @@ def _choose(reader: ContextualReader, windows: list[Window], entries: list[Row])
     return choices
 
 
+def _record_margin(shortfalls: dict[str, Row], window: Window, keys: ReviewCheckpointKeys) -> None:
+    cap = review_output_limit(window.width)
+    if window.pages and cap < window.cost + 960 <= 16384:
+        shortfalls[str(window.offset)] = {
+            "widths": [window.width], "key": keys.key(window.offset, window.width),
+            "output": cap, "extra": window.cost + 960 - cap,
+        }
+
+
 def install_plan(reader: ContextualReader, state: Row, entries: list[Row], targets: list[Target],
                  repairs: set[int], keys: ReviewCheckpointKeys, layout: Layout) -> bool:
     if (not state.get("review_planning") or "review_pool" in state or not layout
@@ -151,8 +179,13 @@ def install_plan(reader: ContextualReader, state: Row, entries: list[Row], targe
         slot: Row = {"widths": widths, "key": keys.key(first.offset, sum(widths)), "output": cap}
         if len(widths) > 1:
             plan[str(first.offset)] = slot
-        elif first.pages and cap < first.cost + 960 <= 16384:
-            shortfalls[str(first.offset)] = {**slot, "extra": first.cost + 960 - cap}
+            if first.from_index:
+                slot["check_indexed_group"] = True
+        if len(widths) == 1 or first.from_index:
+            # Until an inferred merge passes the complete price and evidence
+            # checks, retain each original's eligibility for response margin.
+            for window in windows[i:j]:
+                _record_margin(shortfalls, window, keys)
         i = j
     state["review_pool"] = plan
     if plan:
@@ -209,10 +242,23 @@ def _recheck_margins(state: Row) -> None:
         del pool[start]
 
 
+def _bind_indexed(engine: SemanticReader, batches: Iterator[ReviewBatch]) -> Iterator[ReviewBatch]:
+    """Persist the selected key before either the pooled or original request can be paid."""
+    provisional = {start for start, slot in engine.state.get("review_pool", {}).items()
+                   if slot.get("check_indexed_group")}
+    for batch in batches:
+        # Preparing a batch lazily resolves its price and evidence checks.
+        # Only the dispatching coordinator saves, never a planning probe.
+        if str(batch.offset) in provisional:
+            engine.save()
+        yield batch
+
+
 def dispatch(engine: SemanticReader, batches: Iterator[ReviewBatch], deferred: set[str],
              keys: ReviewCheckpointKeys, previous: dict[int, Row] | None = None) -> bool:
     from backend.domains.llm_wiki.semantic_review_execution import run_review_queue
     _recheck_margins(engine.state)
+    batches = _bind_indexed(engine, batches)
     pending = engine.state.get("review_shortfalls", {})
     if not pending and not previous:
         return run_review_queue(engine, batches, deferred, keys)

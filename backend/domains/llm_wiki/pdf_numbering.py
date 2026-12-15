@@ -11,14 +11,23 @@ _CONTENTS = re.compile(
     r"^(?:table of contents|contents|[íi]nd(?:ex|ice)|sumari[o]?|sommaire|table des matières)\b",
     re.IGNORECASE,
 )
-# OCR can separate the dots, duplicate a dot, or confuse digit 1 with a lowercase L.
-_MARK = re.compile(
-    r"(?<!\S)(?P<number>(?:[IVXLCDM]+|/{2,}|\d{1,3})(?:\s*\.+\s*(?:\d{1,3}|l)\b)*)"
-    r"-?\.?\s+(?=[¿¡«‘“\"'\(]*[^\W\d_])"
-)
+_ROOT = r"(?:[IVXLCDM]+|/{2,}|\d{1,3})"
+_LEVEL = r"(?:\d{1,3}|l)\b"
+# Full title matching can tolerate spaces around dots introduced by OCR.
+_NUMBER = r"(?P<number>" + _ROOT + r"(?:\s*\.+\s*" + _LEVEL + r")*)"
+_MARK = re.compile(r"(?<!\S)" + _NUMBER + r"-?\.?\s+(?=[¿¡«‘“\"'\(]*[^\W\d_])")
+# For interruptions, inspect every potential start independently. A prose
+# ending like "page 17." must not consume the next "2. Title". Keep compact
+# references like II.6.1 together so their inner digits do not start sections.
+_LABEL = re.compile(r"(?<!\w)" + _ROOT + r"(?:\.+" + _LEVEL + r")*(?=$|[\s.:…)\]–—-])")
 _PAGE = re.compile(r"(?:\s+|[.…]+)\d{1,5}\b(?!\.)")
 _WORD = re.compile(r"\w+")
 _SENTENCE = re.compile(r"[.?!](?:\d+)?\s+$")
+# Interruption is deliberately more conservative than positive title matching.
+_BOUNDARY_END = re.compile(r"""[.?!…:\n][\d»”’"')\]}]*[\s–—•(\[«“‘-]*$""")
+_NOTE_AUTHOR = re.compile(r"[ \t]((\d{1,3})\.\s+[A-Z]\.\s+[A-Z]\.)\s+[A-Z][a-z]+\b")
+_NOTE_START = re.compile(r"^\s*(\d{1,3})\.\s+(?=[^\W\d_])")
+_PAGE_ABBR = re.compile(r"\b(?:pp?|p[aáà]gs?)\.[ \t]+$", re.IGNORECASE)
 
 
 def _number(mark: re.Match[str]) -> Number:
@@ -268,11 +277,72 @@ def _standalone(lines: list[str], texts: list[str], matches: dict[int, list[Head
     }
 
 
+def _inline_label(text: str, gap: str, mark: re.Match[str]) -> bool:
+    if not _BOUNDARY_END.search(gap):
+        return False
+    # A parenthetical cross-reference can follow an abbreviation ending
+    # in a period, as can a page number at the end of a citation.
+    if text.startswith(")", mark.end()) and gap.rfind("(") > gap.rfind(")"):
+        return False
+    if mark[0].isdigit():
+        # Flattened footnote callouts are attached to a sentence, with
+        # neither whitespace before the number nor punctuation after it.
+        if gap.endswith(".") and text[mark.end():mark.end() + 1].isspace():
+            return False
+        if _PAGE_ABBR.search(gap) and not text[mark.end():].strip(" ."):
+            return False
+    return True
+
+
+def _reference_labels(text: str) -> list[range]:
+    """Only exempt the actual list markers and initials, never later labels."""
+    authors = list(_NOTE_AUTHOR.finditer(text))
+    spans = [range(*m.span(1)) for m in authors]
+    # A leading footnote must have an explicit successor in the same list.
+    first = _NOTE_START.match(text)
+    if first and len(text) > 140 and any(int(m[2]) == int(first[1]) + 1 for m in authors):
+        spans.append(range(*first.span(1)))
+    return spans
+
+
+def possible_heading(text: str, confirmed: list[Heading] | None, *, roman_chapters: bool) -> bool:
+    """Stop inference on an unresolved label, even next to a confirmed parent."""
+    titles = iter(h.title for h in confirmed or ())
+    title = next(titles, None)
+    # When chapters themselves use Arabic numbers, even a bibliographic
+    # list could start a chapter, so do not discount its labels.
+    references = _reference_labels(text) if roman_chapters else []
+    end = 0
+    for mark in _LABEL.finditer(text):
+        if mark.start() < end:
+            continue
+        if title and text.startswith(title, mark.start()):
+            end = mark.start() + len(title)
+            title = next(titles, None)
+            continue
+        gap = text[end:mark.start()]
+        if _WORD.search(gap) and not _inline_label(text, gap, mark):
+            continue
+        if any(mark.start() in span for span in references):
+            continue
+        return True
+    return title is not None
+
+
 def numbered_headings(
     texts: list[str],
     first_lines: list[str],
 ) -> tuple[set[int], dict[int, list[Heading]]]:
     """Return contents rows to exclude and body headings keyed by original paragraph."""
+    rows, headings, _, _ = numbered_outline(texts, first_lines)
+    return rows, headings
+
+
+def numbered_outline(
+    texts: list[str],
+    first_lines: list[str],
+) -> tuple[set[int], dict[int, list[Heading]], frozenset[int], bool]:
+    """Also distinguish body headings matched to the printed table of contents."""
     rows, entries = _contents(texts)
     by_number = _index(entries)
     matches = {}
@@ -281,6 +351,7 @@ def numbered_headings(
         if index not in rows and (found := _printed_matches(text, by_number, active)):
             matches[index] = found
             active = found[-1].number
+    indexed = frozenset(matches)
     # Printed contents often stop at level two. Corroborate lower levels
     # using the actual body, excluding the contents themselves and titles
     # with a conflicting printed entry.
@@ -288,7 +359,9 @@ def numbered_headings(
     for i, group in _standalone(body, texts, matches).items():
         if group[0].number not in by_number:
             matches[i] = group
-    return rows, matches
+    roots = {item.number[0] for item in entries if len(item.number) == 1}
+    roman_chapters = bool(roots) and all(not root.isdigit() for root in roots)
+    return rows, matches, indexed, roman_chapters
 
 
 def heading_label(title: str) -> str:
