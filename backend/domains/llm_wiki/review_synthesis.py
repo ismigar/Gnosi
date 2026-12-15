@@ -114,11 +114,16 @@ def _select_pairs(source: dict[str, Any], original: list[list[dict[str, Any]]], 
 
     ordinary = [i for i, pair in enumerate(original) if "_idea_field" not in pair[0]]
     selected, payload = select(ordinary)
+    # Keep already fitting rule/example comparisons through both reorderings.
+    # These are drawn from the initial selection under the same evidence budget.
+    protected = {i for i in selected if original[i][0].get("_question_pair")}
+    def preserves(chosen: list[int]) -> bool:
+        return len(chosen) >= len(selected) and protected.issubset(chosen)
     by_id = {id(pair): i for i, pair in enumerate(original)}
     order = [by_id[id(pair)] for pair in pairs if "_idea_field" not in pair[0]]
     if selected and order != ordinary:
         preferred, candidate = select(order, reviewer.count_tokens(encoded(payload)))
-        if len(preferred) >= len(selected):
+        if preserves(preferred):
             selected, payload = preferred, candidate
     if len(ordinary) < len(original):
         from backend.domains.llm_wiki.cross_fragment_units import _quotes, signature
@@ -134,10 +139,10 @@ def _select_pairs(source: dict[str, Any], original: list[list[dict[str, Any]]], 
             block = offer({"instruction": ""}, [original[i]], questions=True)["possible_equivalents"]
             return len(encoded(block).encode())
         for keep in dict.fromkeys((len(eligible), min(len(eligible), 3), int(distant))):
-            alternatives = eligible[:keep] + sorted(eligible[keep:], key=size)
+            alternatives = eligible[:keep] + sorted(eligible[keep:], key=lambda i: (i not in protected, size(i)))
             alternatives.insert(int(distant), len(original) - 1)
             preferred, candidate = select(alternatives, limit)
-            if len(original) - 1 in preferred and len(preferred) >= len(selected):
+            if len(original) - 1 in preferred and preserves(preferred):
                 return preferred, candidate
     return selected, payload
 
@@ -149,7 +154,10 @@ def _nominations(engine: SemanticReader, worker: ContextualReader,
     from backend.domains.llm_wiki.editorial_classification import nominate
     if not reviewed:
         return []
-    pairs = proposals(reviewed, worker.dimensions, questions)
+    if questions and "review_pair_hints" in engine.state:
+        pairs = proposals(reviewed, worker.dimensions, claims=engine.review_claims)
+    else:
+        pairs = proposals(reviewed, worker.dimensions, questions)
     if questions and engine.state.get("review_planning"):
         if candidate := nominate(_candidates(reviewed), worker.dimensions):
             pairs.append(candidate)
@@ -179,6 +187,8 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
         return str(saved["answer"]["summary"]).strip()
     material_ready = reviewed if engine.state.get("units_prepared") else None
     questions = bool(engine.state.get("hierarchical_reading"))
+    # Replaying the same paid answer must not authorize an edit rejected by the original rules.
+    standalone = "review_pair_hints" in engine.state
     pairs = _nominations(engine, worker, material_ready, questions)
 
     def receipt(options: list[list[dict[str, Any]]], *, legacy: bool) -> str:
@@ -199,7 +209,8 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
         chosen = [pairs[i] for i in positions]
         schema = offer(payload, chosen, questions=questions and not legacy)["output_schema"] if chosen else MAP_SCHEMA
         _validate_final(saved["answer"], schema)
-        engine.state["unit_joins"] = review_decisions(chosen, saved["answer"], language=worker.language)
+        engine.state["unit_joins"] = review_decisions(chosen, saved["answer"], language=worker.language,
+                                                      standalone=standalone, flag_declined=standalone)
         return str(saved["answer"]["summary"]).strip()
 
     original = pairs
@@ -234,7 +245,8 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
         _validate_final(answer, schema)
 
     final = worker.ask("independent-synthesis", "source-synthesis", payload, validate, schema, executor=reviewer)
-    engine.state["unit_joins"] = review_decisions(pairs, final, language=worker.language)
+    engine.state["unit_joins"] = review_decisions(pairs, final, language=worker.language, standalone=standalone,
+                                                  flag_declined=standalone)
     engine.state["independent_synthesis"] = {
         "key": identity, "answer": final, "offered": len(pairs), "positions": selected,
         "binding": fingerprint([identity, selected, final])}

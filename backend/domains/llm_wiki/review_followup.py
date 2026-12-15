@@ -32,6 +32,8 @@ def authorize_scope(schema: dict[str, Any], payload: dict[str, object]) -> None:
 
 def unscoped(answer: dict[str, object]) -> dict[str, object]:
     """The authorization is metadata, never a search term or part of a citation."""
+    if "same_claims" in answer:
+        answer = {k: v for k, v in answer.items() if k != "same_claims"}
     if not answer.get("evidence_requests"):
         return answer
     return {**answer, "evidence_requests": [{k: v for k, v in r.items() if k != "others_final"}

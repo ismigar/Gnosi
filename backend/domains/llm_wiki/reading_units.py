@@ -49,7 +49,8 @@ _DEPENDENT = re.compile(
 _EXAMPLE = re.compile(r"\b(?:ejemplo|exemple|example|ilustra|illustrates?|il·lustra|exemplifica|muestra con)\b", re.I)
 
 
-def isolation_issues(note: dict[str, Any], *, rewrite: bool = False) -> list[str]:
+def isolation_issues(note: dict[str, Any], *, rewrite: bool = False, standalone: bool = True) -> list[str]:
+    from backend.domains.llm_wiki.review_claims import relies_on_context
     title, body = (str(note.get(k, "")).strip() for k in ("title", "body_md"))
     if rewrite and title and re.sub(r"[\W_]+", "", title.casefold()) == re.sub(r"[\W_]+", "", body.casefold()):
         return ["Explain the claim in the body instead of repeating the title."]
@@ -58,6 +59,8 @@ def isolation_issues(note: dict[str, Any], *, rewrite: bool = False) -> list[str
         return ["State the lesson of the example in the title."]
     if _DEPENDENT.search(title) or _DEPENDENT.search(body):
         return ["Replace the opening reference to previous material with the actual subject and claim."]
+    if standalone and (relies_on_context(title) or relies_on_context(body)):
+        return ["Give the missing explanation or condition here instead of referring to another passage."]
     if re.fullmatch(r"(?:exemple|ejemplo|example|conclusió|conclusión|conclusion|introducció|introducción|introduction|"
                     r"consideracions generals|consideraciones generales|general considerations)(?: \d+)?[.:]?", title, re.I):
         return ["The title must say what the reader learns, not just label a section."]
@@ -86,11 +89,16 @@ def candidates(entries: list[dict[str, object]], targets: list[Any]) -> list[lis
 def check_units(batch: Any, notes: list[dict[str, object]]) -> None:
     if not batch.payload.get("autonomous_units"):
         return
+    from backend.domains.llm_wiki.editorial_pending import flag
+    standalone = bool(batch.payload.get("standalone_review"))
     used: set[int] = set()
     proposed = {slot for pair in batch.payload.get("unit_candidates", []) for slot in pair}
     for pos, note in enumerate(notes, 1):
         if "_review_omission" not in note:
-            if problems := isolation_issues(note):
+            problems = isolation_issues(note, standalone=standalone)
+            if standalone and (note.pop("_declined_title", False) or problems):
+                notes[pos - 1] = flag(note, "context" if problems else "title")
+            elif problems:
                 raise ValueError(f"note_{pos}: {problems[0]}")
             continue
         reason = str(note["_review_omission"]).strip()

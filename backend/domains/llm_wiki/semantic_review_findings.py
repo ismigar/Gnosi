@@ -88,7 +88,8 @@ def isolate_findings(answer: dict[str, object], batch: ReviewBatch, reader: Cont
     changes = records(answer["changes"])
     if any(str(c.get("omit_reason", "")).strip().upper().startswith("JOIN") for c in changes):
         return None  # The replacement and its dependent coverage must be validated together.
-    schema = review_schema(1, reader.dimensions, require_resolution=True, allow_requests=True)
+    schema = review_schema(1, reader.dimensions, require_resolution=True, allow_requests=True,
+                           standalone=bool(batch.payload.get("standalone_review")))
     accepted: dict[int, Accepted] = {}
     pending: dict[int, str] = {}
     for index, target in enumerate(batch.targets):
@@ -99,6 +100,7 @@ def isolate_findings(answer: dict[str, object], batch: ReviewBatch, reader: Cont
         local = [{**change, "note": 1} for change in changes if change["note"] == number]
         projected = {**answer, "changes": local, "unresolved_issues": [], "warnings": []}
         projected.pop("resolution_proofs", None)
+        projected.pop("same_claims", None)
         if "source_limitations" in answer:
             projected["source_limitations"] = [{**item, "note": 1} for item in records(answer["source_limitations"])
                                                 if item.get("note") == number]

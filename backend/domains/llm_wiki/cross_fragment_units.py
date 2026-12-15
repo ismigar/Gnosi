@@ -106,7 +106,8 @@ def _ranked(items: list[tuple[object, dict[str, Any]]], single: set[str]) -> lis
 
 
 def proposals(reviewed: list[tuple[dict[str, object], dict[str, object]]],
-              dimensions: list[dict[str, object]], distant_sections: bool = True) -> list[list[dict[str, Any]]]:
+              dimensions: list[dict[str, object]], distant_sections: bool = True, *,
+              claims: list[tuple[str, str]] | None = None) -> list[list[dict[str, Any]]]:
     """The review windows can split even one chunk. Search within each origin, in both directions."""
     items = _candidates(reviewed)
     single = {str(d["field_id"]) for d in dimensions if not d.get("multiple") or d.get("value_schema")}
@@ -116,14 +117,23 @@ def proposals(reviewed: list[tuple[dict[str, object], dict[str, object]]],
     # Reserve one opportunity for a distant restatement. Sharing literal
     # quotations strongly favours local pairs in the usual ranking.
     distant = related_claims(items, single, [_quotes(n) for _, n in items]) if distant_sections else []
+    from backend.domains.llm_wiki.review_claims import shared_questions
+    priority = shared_questions(items, single, claims) if claims is not None else []
+    preferred = {(i, j) for _, i, j in priority}
+    # Reserve a distant comparison without consuming a reviewed rule or its illustration.
+    local = {idx for pair_ids in preferred for idx in pair_ids}
+    reserved = next(([row] for row in distant if row[1] not in local and row[2] not in local), [])
     for _, item in items:
         item.pop("_section_key", None)  # Ranking only. Keep the original display and checkpoint shape.
-    for _, first, second in [*distant[:1], *ranked, *distant[1:]]:
+    for _, first, second in [*reserved, *priority, *ranked, *distant]:
         if first in used or second in used:
             continue
         pair = [items[first][1], items[second][1]]
         if sum(len(encoded(n).encode()) for n in pair) > 14000:
             continue
+        if (first, second) in preferred:
+            # Only a ranking signal on a copy. Neither the wire nor the note carries it.
+            pair[0] = {**pair[0], "_question_pair": True}
         selected.append(pair)
         used.update((first, second))
         if len(selected) == 24:
@@ -192,14 +202,17 @@ def offer(payload: dict[str, Any], pairs: list[list[dict[str, Any]]], *,
                 " Leave covered empty. Use combine only for identical titles and bodies, otherwise leave it empty."}
 
 
-def review_decisions(pairs: list[list[dict[str, Any]]], answer: dict[str, Any], language: str) -> list[list[Any]]:
+def review_decisions(pairs: list[list[dict[str, Any]]], answer: dict[str, Any], language: str, *,
+                     standalone: bool = True, flag_declined: bool = False) -> list[list[Any]]:
     # Legacy choices cannot authorize new concatenation or deletion of distinct prose.
     duplicates = [i for i in answer.get("combine", []) if "_idea_field" not in pairs[i - 1][0] and all(
         pairs[i - 1][0][k] == pairs[i - 1][1][k] for k in ("title", "body_md"))]
-    return decisions(pairs, {"combine": duplicates, "edits": answer.get("edits", [])}, language=language)
+    return decisions(pairs, {"combine": duplicates, "edits": answer.get("edits", [])},
+                     language=language, standalone=standalone, flag_declined=flag_declined)
 
 
-def decisions(pairs: list[list[dict[str, Any]]], answer: dict[str, Any], *, language: str = "") -> list[list[Any]]:
+def decisions(pairs: list[list[dict[str, Any]]], answer: dict[str, Any], *,
+              language: str = "", standalone: bool = True, flag_declined: bool = False) -> list[list[Any]]:
     """Bind current edits and decode previously approved, numbered legacy choices."""
     result: list[list[Any]] = [[signature(n) for n in pairs[i - 1]] + [kind]
                               for kind in ("combine", "covered") for i in dict.fromkeys(answer.get(kind, []))]
@@ -207,9 +220,11 @@ def decisions(pairs: list[list[dict[str, Any]]], answer: dict[str, Any], *, lang
         pair = pairs[int(str(edit["pair"])) - 1]
         from backend.domains.llm_wiki.editorial_classification import resolve
         checked = resolve(pair, edit)
-        resolved = resolve_titles(pair, checked) if checked is not None else None
-        if resolved is not None and approved(pair, resolved, language):
+        resolved = resolve_titles(pair, checked, standalone=standalone) if checked is not None else None
+        if resolved is not None and approved(pair, resolved, language, standalone=standalone):
             result.append([signature(pair[0]), signature(pair[1]), "rewrite", resolved])
+        elif standalone and flag_declined:
+            result.append([signature(pair[0]), signature(pair[1]), "pending"])
     return result
 
 
@@ -283,8 +298,22 @@ def _safe(pair: list[dict[str, Any]], changed: list[dict[str, Any]], notes: list
     return True
 
 
+def _checked_edit(pair: list[dict[str, Any]], decision: list[Any], dimensions: list[dict[str, object]],
+                  multi: set[str], notes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    if decision[2] == "pending":
+        return []
+    inputs = pair
+    if decision[2] == "rewrite" and "_classification" in decision[3]:
+        from backend.domains.llm_wiki.editorial_classification import reconcile
+        inputs = reconcile(pair, decision[3], dimensions)
+        if not inputs:
+            return []
+    changed = _apply(inputs, decision, multi)
+    return changed if _safe(pair, changed, notes) else []
+
+
 def consolidate(notes: list[dict[str, Any]], joins: list[list[Any]],
-                dimensions: list[dict[str, object]]) -> list[dict[str, Any]]:
+                dimensions: list[dict[str, object]], *, flag_declined: bool = False) -> list[dict[str, Any]]:
     """Fold only verified pairs after reduction so every citation keeps its own original locator."""
     if not joins:
         return notes
@@ -299,14 +328,14 @@ def consolidate(notes: list[dict[str, Any]], joins: list[list[Any]],
         if first == second or counts[first] != 1 or counts[second] != 1 or used.intersection((first, second)):
             continue
         pair = [index[first], index[second]]
-        inputs = pair
-        if decision[2] == "rewrite" and "_classification" in decision[3]:
-            from backend.domains.llm_wiki.editorial_classification import reconcile
-            inputs = reconcile(pair, decision[3], dimensions)
-            if not inputs:
-                continue
-        changed = _apply(inputs, decision, multi)
-        if not _safe(pair, changed, list(index.values())):
+        changed = _checked_edit(pair, decision, dimensions, multi, list(index.values()))
+        if not changed:
+            if decision[2] == "pending" or (flag_declined and decision[2] == "rewrite"):
+                from backend.domains.llm_wiki.editorial_pending import flag
+                for key in (first, second):
+                    if _eligible(index[key]):
+                        index[key] = flag(index[key], "pair")
+                used.update((first, second))
             continue
         index[first] = changed[0]
         if len(changed) == 1:

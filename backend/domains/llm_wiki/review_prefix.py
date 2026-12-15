@@ -48,6 +48,10 @@ def _member(raw: str, expected: str) -> str:
 
 def _closed_slots(raw: str, selection: QuoteSelection) -> tuple[dict[str, Any], dict[str, Any]]:
     fields = list(selection.schema["properties"])
+    if "same_claims" in fields:
+        # A partial response cannot nominate pairs. Validate and drop the optional
+        # field before projecting an independently complete, unpaired note.
+        fields.remove("same_claims")
     if fields != ["assessment", "warnings", "unresolved_issues", "source_limitations", "evidence_requests", "changes"]:
         raise ValueError("Review needs a complete decision")
     text = raw.strip()
@@ -62,6 +66,15 @@ def _closed_slots(raw: str, selection: QuoteSelection) -> tuple[dict[str, Any], 
         text = text[end:].lstrip()
         if not text.startswith(",") or (key != "assessment" and common[key] != []):
             raise ValueError("Unresolved evidence or findings")
+        text = text[1:].lstrip()
+    if "same_claims" in selection.schema["properties"] and text.startswith('"same_claims"'):
+        from backend.domains.llm_wiki.semantic_contracts import validate_schema
+        text = _member(text, "same_claims")
+        value, end = _DECODER.raw_decode(text)
+        validate_schema({"pairs": value}, {"properties": {"pairs": selection.schema["properties"]["same_claims"]}})
+        text = text[end:].lstrip()
+        if not text.startswith(","):
+            raise ValueError("Incomplete review")
         text = text[1:].lstrip()
     text = _member(text, "changes")
     if not text.startswith("{"):
@@ -97,7 +110,8 @@ def recover_review(error: InterruptedReview, batch: ReviewBatch, reader: Context
         common, slots = _closed_slots(error.text, selection)
     except (ValueError, KeyError, TypeError, RecursionError):
         return
-    schema = review_schema(1, reader.dimensions, require_resolution=True, allow_requests=True)
+    schema = review_schema(1, reader.dimensions, require_resolution=True, allow_requests=True,
+                           standalone=bool(batch.payload.get("standalone_review")))
     accepted: dict[int, Accepted] = {}
     # A closed replacement may depend on the missing half of a consolidation.
     pairs = batch.payload.get("unit_candidates")

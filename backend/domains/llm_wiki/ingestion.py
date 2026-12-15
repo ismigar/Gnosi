@@ -229,6 +229,9 @@ def process_resource(
     notes = _plan_notes(plan)
     if not notes:
         raise RuntimeError("The persisted or generated plan contains no reading notes")
+    from backend.domains.llm_wiki.writing import editorial_warnings
+    editorial = editorial_warnings(notes, language)
+    sources.warnings.extend(editorial)
     bind_note_structure(notes, sources.origins)
     plan["source_structure"] = structure_catalog(sources.origins)
     _persist_reduced_plan(
@@ -293,6 +296,12 @@ def process_resource(
             report[field] = plan[field]
     if plan.get("published_with_warnings") is True and isinstance(result.get("pending_review_titles"), list):
         report["pending_notes"] = len(result["pending_review_titles"])
+    elif editorial:
+        # A completed reading with editorial observations is not a partial
+        # publication. Do not offer a paid verification retry to resolve them.
+        report["pending_notes"] = len(editorial)
+        if report["review_completed"] and set(sources.warnings) == set(editorial):
+            report["quality_status"] = "editorial_review"
     _save_manifest(
         resolved_table_id,
         source_page_id,

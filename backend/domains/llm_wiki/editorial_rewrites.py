@@ -117,7 +117,8 @@ def _complete(outputs: list[dict[str, Any]], field: str, count: int) -> bool:
     return all(type(i) is int for i in ids) and set(ids) == set(range(1, count + 1))
 
 
-def _grounded(output: dict[str, Any], inputs: list[dict[str, Any]], index: int, language: str) -> bool:
+def _grounded(output: dict[str, Any], inputs: list[dict[str, Any]], index: int,
+              language: str, standalone: bool) -> bool:
     body, title = output["body_md"].strip(), output["title"].strip()
     selected, cited = set(output["sentences"]), set(output["citations"])
     evidence: list[dict[str, object]] = []
@@ -138,7 +139,7 @@ def _grounded(output: dict[str, Any], inputs: list[dict[str, Any]], index: int, 
         if any(not _preserved(s, body) or (terms(s) and not terms(s) & terms(body)) for s in parts):
             return False
         evidence.extend({"text": c["quote"]} for c in quotes)
-    return (len(title.split()) >= 3 and bool(body) and not isolation_issues(output, rewrite=True)
+    return (len(title.split()) >= 3 and bool(body) and not isolation_issues(output, rewrite=True, standalone=standalone)
             and not prose_issues(output, evidence, language))
 
 
@@ -222,7 +223,7 @@ def _retains_claims(inputs: list[dict[str, Any]], output: dict[str, Any], *, mer
     return not merging or first is None or second is None or len(first | second) > 1
 
 
-def resolve_titles(pair: list[dict[str, Any]], edit: dict[str, Any]) -> dict[str, Any] | None:
+def resolve_titles(pair: list[dict[str, Any]], edit: dict[str, Any], *, standalone: bool = True) -> dict[str, Any] | None:
     """A doubtful title without evidence abstains from the whole edit, never from a single sentence."""
     if "questions" not in edit:
         return edit  # Previously approved legacy format.
@@ -230,14 +231,14 @@ def resolve_titles(pair: list[dict[str, Any]], edit: dict[str, Any]) -> dict[str
     for i, output in enumerate(edit["outputs"]):
         originals = pair if len(edit["outputs"]) == 1 else [pair[i]]
         title = reviewed_title(output["title"], [n["title"] for n in originals],
-                               output["body_md"], output["citations"])
+                               output["body_md"], output["citations"], standalone=standalone)
         if title is None:
             return None
         outputs.append({**output, "title": title})
     return {**edit, "outputs": outputs}
 
 
-def approved(pair: list[dict[str, Any]], edit: dict[str, Any], language: str) -> bool:
+def approved(pair: list[dict[str, Any]], edit: dict[str, Any], language: str, *, standalone: bool = True) -> bool:
     outputs = edit["outputs"]
     count = 1 if edit["action"] == "same_claim" else 2
     if "questions" in edit:
@@ -265,7 +266,7 @@ def approved(pair: list[dict[str, Any]], edit: dict[str, Any], language: str) ->
     if not all(_preserved(n["title"], outputs[i % count]["title"] + " " + outputs[i % count]["body_md"])
                for i, n in enumerate(pair)):
         return False
-    return all(_retains_claims(inputs, out, merging=count == 1) and _grounded(out, inputs, i, language)
+    return all(_retains_claims(inputs, out, merging=count == 1) and _grounded(out, inputs, i, language, standalone)
                for i, out in enumerate(outputs))
 
 

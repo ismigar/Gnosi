@@ -654,8 +654,8 @@ def start_ingest(
             check_write()
             _on_ingest_success(source_page_id, source_table_id, report)
             llm_wiki_storage.finish_job(
-                job_id,
-                phase=PHASE_DONE,
+                job_id, phase=PHASE_DONE,
+                pending_notes=report.get("pending_notes", 0),
                 pages_touched=report["pages_touched"],
                 created=report["created"],
                 updated=report["updated"],

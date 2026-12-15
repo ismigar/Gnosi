@@ -48,7 +48,7 @@ def decode_categories(note: dict[str, Any], choices: Choices) -> dict[str, Any]:
 
 
 def category_repair(text: str, schema: dict[str, Any], choices: Choices,
-                    titles: tuple[str, ...] = ()) -> OutputRepair | None:
+                    titles: tuple[str, ...] = (), *, standalone: bool = False) -> OutputRepair | None:
     """Reclassify only invalid enum fields. The complete answer is always validated again."""
     if not choices:
         return None
@@ -79,7 +79,7 @@ def category_repair(text: str, schema: dict[str, Any], choices: Choices,
     for slot, (name, key) in slots.items():
         note = candidate["changes"][name]
         if name in positions:
-            note = restore_review_fields(note, titles, positions[name])
+            note = restore_review_fields(note, titles, positions[name], standalone=standalone)
         tasks[slot] = {"title": note.get("title"), "body_md": note.get("body_md"), "field": key,
                        "choices": choices[key], "reason": note.get("classification_reason")}
     contract = {"type": "object", "properties": patches, "required": list(patches), "additionalProperties": False}

@@ -60,11 +60,23 @@ ACTION_SCHEMA = _object({
 }, ["action", "arguments"])
 
 
+def configured_field(spec: dict[str, object]) -> dict[str, object]:
+    """Rebuild a field from a saved reviewer catalog without treating wire codes as labels."""
+    if "allowed_labels" in spec or spec.get("value_schema") or "choices" not in spec:
+        return spec
+    choices = spec["choices"]
+    if not isinstance(choices, dict) or not choices or any(
+        not isinstance(value, str) or not value.strip() for pair in choices.items() for value in pair
+    ) or len(set(choices.values())) != len(choices):
+        raise ValueError("Invalid classification choice catalog")
+    return {**spec, "allowed_labels": list(choices.values())}
+
+
 def dimension_schema(dimensions: list[dict[str, object]]) -> dict[str, Any]:
     """Expose every configured AI field and its existing labels to the provider."""
     properties: dict[str, Any] = {}
     for spec in dimensions:
-        labels = spec.get("allowed_labels")
+        labels = configured_field(spec).get("allowed_labels")
         item_schema = ({"type": "string", "enum": labels} if isinstance(labels, list) and labels
                        else spec.get("value_schema"))
         if not item_schema:

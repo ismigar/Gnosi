@@ -108,6 +108,7 @@ def review_plans(engine: SemanticReader, global_map: str, notes_map: str, *,
                  checkpoints_only: bool = False, allow_unverified: bool = False) -> list[tuple[dict[str, object], dict[str, object]]]:
     reader = engine.reader
     engine.review_windows = {}
+    engine.review_claims = []
     _prepare_review_state(engine)
     reviewed, entries, destinations = review_material(reader, engine.state["plans"])
     pdf_repairs = citation_findings(engine, entries, [target[2] for target in destinations])
@@ -119,6 +120,9 @@ def review_plans(engine: SemanticReader, global_map: str, notes_map: str, *,
     from backend.domains.llm_wiki.semantic_review_execution import review_batches
     for batch, validated in review_batches(engine, entries, destinations, global_map, notes_map, pdf_repairs,
                                            checkpoints_only=checkpoints_only, layout_pages=layout, allow_unverified=allow_unverified):
+        if hints := engine.state.get("review_pair_hints", {}).get(batch.key):
+            from backend.domains.llm_wiki.review_claims import confirmed_pairs
+            engine.review_claims.extend(confirmed_pairs(batch, hints, validated, reviewed))
         for (ci, ni, _, _, _), note in zip(batch.targets, validated, strict=True):
             if engine.state.get("autonomous_units") and str(note.get("_review_omission", "")).strip().startswith("JOIN "):
                 slot = int(str(note["_review_omission"]).split()[1]) - 1

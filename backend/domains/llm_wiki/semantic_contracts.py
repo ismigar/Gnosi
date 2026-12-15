@@ -8,6 +8,7 @@ import jsonschema
 
 from backend.domains.llm_wiki.chunking import record, records
 from backend.domains.llm_wiki.reading_action_contracts import (
+    configured_field,
     dimension_schema,
     validate_note_dimensions,
 )
@@ -28,7 +29,7 @@ MAP_SCHEMA = obj({"summary": TEXT})
 
 def fields(dimensions: list[dict[str, object]]) -> list[dict[str, object]]:
     return [{**{key: spec[key] for key in ("name", "type", "multiple", "allowed_labels", "value_schema", "role", "description") if key in spec},
-             "field_id": f"property_{i + 1}"} for i, spec in enumerate(dimensions)]
+             "field_id": f"property_{i + 1}"} for i, spec in enumerate(map(configured_field, dimensions))]
 
 
 def note_schema(dimensions: list[dict[str, object]]) -> dict[str, Any]:
@@ -52,8 +53,11 @@ def interpretation_schema(size: int, dimensions: list[dict[str, object]], *, fla
 
 
 def review_schema(size: int, dimensions: list[dict[str, object]], *, require_resolution: bool = False,
-                  allow_requests: bool = False) -> dict[str, Any]:
+                  allow_requests: bool = False, standalone: bool = False) -> dict[str, Any]:
     replacement = note_schema(dimensions)
+    if standalone:
+        # Local after transport decoding. Earlier checkpoint identities include this entire schema.
+        replacement["properties"]["_declined_title"] = {"const": True}
     change = obj({"note": {"type": "integer", "minimum": 1, "maximum": size},
                   "replacement": replacement, "omit_reason": TEXT})
     change["required"] = ["note"]
@@ -196,7 +200,7 @@ def semantic_note(note: dict[str, object], dimensions: list[dict[str, object]]) 
 def bind_review(answer: dict[str, object], targets: list[tuple[dict[str, object], dict[str, object], list[dict[str, object]]]],
                 dimensions: list[dict[str, object]], *, shared_evidence: list[dict[str, object]] | None = None) -> list[dict[str, object]]:
     validate_schema(answer, review_schema(len(targets), dimensions, require_resolution="unresolved_issues" in answer,
-                                          allow_requests="evidence_requests" in answer))
+                                          allow_requests="evidence_requests" in answer, standalone=True))
     result = [deepcopy(note) for note, _, _ in targets]
     seen = set()
     for change in records(answer["changes"]):
@@ -215,4 +219,6 @@ def bind_review(answer: dict[str, object], targets: list[tuple[dict[str, object]
         if "quote_source_keys" in replacement and shared_evidence is not None:
             evidence = shared_evidence
         result[index] = bind_note(replacement, primary, evidence, dimensions)
+        if replacement.get("_declined_title"):
+            result[index]["_declined_title"] = True
     return result

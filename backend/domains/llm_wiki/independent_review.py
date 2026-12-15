@@ -126,6 +126,9 @@ def apply_changes(answer: dict[str, object], drafts: list[dict[str, object]], pr
         note = bind_note(replacement, primary, evidence, dimensions,
                          verified_segment_ids=identifiers if isinstance(identifiers, list) else None)
         if position:
+            from backend.domains.llm_wiki.editorial_pending import flag, pending
+            if pending(drafts[position - 1]):
+                note = flag(note, str(drafts[position - 1]["editorial_issue"]))
             revised[position - 1] = note
             replaced.add(position)
         else:

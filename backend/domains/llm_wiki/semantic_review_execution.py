@@ -311,7 +311,11 @@ def _build_batch(engine: SemanticReader, batch: list[dict[str, object]], destina
     owners = tuple(dict.fromkeys(job for item in pending.values()
                                 if item["offset"] <= offset < item["offset"] + item["size"]
                                 for job in item.get("review_jobs", [])))
-    schema = review_schema(len(batch), reader.dimensions, require_resolution=True, allow_requests=True)
+    standalone = "review_pair_hints" in engine.state and bool(payload.get("autonomous_units"))
+    schema = review_schema(len(batch), reader.dimensions, require_resolution=True, allow_requests=True, standalone=standalone)
+    if standalone:
+        from backend.domains.llm_wiki.review_claims import request_claims
+        request_claims(payload, schema)
     if engine.state.get("review_continuity"):
         authorize_scope(schema, payload)
     from backend.domains.llm_wiki.review_section_context import guides
@@ -534,7 +538,10 @@ def store_result(engine: SemanticReader, batch: ReviewBatch,
             "findings": answer.get("_prior_findings", batch.payload.get("prior_findings", {})), "proofs": proofs,
         }
     engine.state.get("review_window_origins", {}).pop(batch.key, None)
-    engine.state["reviewed_groups"][batch.key] = {k: v for k, v in answer.items() if k not in ("resolution_proofs", "_prior_findings")}
+    if "review_pair_hints" in engine.state:
+        engine.state["review_pair_hints"][batch.key] = answer.get("same_claims", [])
+    engine.state["reviewed_groups"][batch.key] = {k: v for k, v in answer.items() if k not in (
+        "resolution_proofs", "_prior_findings", "same_claims")}
     if batch.pdf_reviewer or record(proofs).get("assessment"):
         reviewer = engine.deps.reviewer
         assert reviewer is not None
@@ -698,6 +705,9 @@ def restore_review_result(engine: SemanticReader, batch: ReviewBatch) -> tuple[R
     validate_reviewed_prose([n for n in validated if "_review_omission" not in n], batch.evidence, engine.reader.language)
     if answer.get("unresolved_issues"):
         raise RuntimeError("reading_quality_unresolved: " + encoded(answer["unresolved_issues"]))
+    from backend.domains.llm_wiki.editorial_pending import retain_originals
+    retain_originals(batch, answer, validated, engine.reader.dimensions,
+                     resolved=engine.state.get("resolved_review_findings", {}).get(batch.key))
     engine.reader.warnings.extend(str(w) for w in answer["warnings"])
     return batch, validated
 

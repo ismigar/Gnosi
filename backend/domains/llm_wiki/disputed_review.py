@@ -65,10 +65,11 @@ def require_revision(note: dict[str, object], original: dict[str, object]) -> No
 def assess(reader: ContextualReader, reviewer: ReviewRuntime, batch: ReviewBatch, answer: dict[str, object],
            prior: dict[str, object], visual: object) -> dict[str, object]:
     from backend.domains.llm_wiki.pdf_visual_pages import VISUAL_PAGE_INSTRUCTION
+    from backend.domains.llm_wiki.review_followup import unscoped
 
     positions = disputed_positions(prior)
     originals = [t[2] for t in batch.targets]
-    notes = bind_review(answer, batch.evidence_targets, reader.dimensions, shared_evidence=batch.evidence)
+    notes = bind_review(unscoped(answer), batch.evidence_targets, reader.dimensions, shared_evidence=batch.evidence)
     targets = assessment_targets([notes[n - 1] for n in positions], reader.dimensions)
     earlier = assessment_targets([originals[n - 1] for n in positions], reader.dimensions)
     findings = [str(record(item)["finding"]) for item in prior.values()]

@@ -56,6 +56,7 @@ class SemanticReader:
     def __init__(self, reader: ContextualReader) -> None:
         self.reader = reader
         self.review_windows: dict[str, str] = {}
+        self.review_claims: list[tuple[str, str]] = []
         self.deps = reader.dependencies
         identity = reading_identity(
             self.deps.execution_revision, reader.chunks, reader.dimensions, reader.brain_index,
@@ -113,6 +114,8 @@ class SemanticReader:
         if not selected_resume:
             self.state["review_continuity"] = 1
             self.state["review_planning"] = 1
+            # Keep prior review prompts and their price proofs intact on resume.
+            self.state["review_pair_hints"] = {}
         for plan in self.state['plans'].values():
             for row in records(plan.get('coverage')):
                 validate_boundary_coverage(row.get('reason', ''))
@@ -675,7 +678,8 @@ class SemanticReader:
         notes, warnings = self.deps.reduce_plans(grounded_plans(reviewed), self.reader.origins, self.reader.dimensions)
         if reviewer and self.state.get("unit_joins"):
             from backend.domains.llm_wiki.cross_fragment_units import consolidate
-            notes = consolidate(notes, self.state["unit_joins"], self.reader.dimensions)
+            notes = consolidate(notes, self.state["unit_joins"], self.reader.dimensions,
+                                flag_declined="review_pair_hints" in self.state)
         self.reader.warnings.extend(warnings)
         from backend.domains.llm_wiki.reading_coherence import coherence_observations
         self.reader.warnings.extend(coherence_observations(notes, self.reader.language))

@@ -67,7 +67,9 @@ def review_fields(payload: dict[str, Any], schema: dict[str, Any]) -> tuple[str,
         "title=null keeps that draft's title. Prefer it if accurate, informative and in the requested language."
         " Preserve the supported lesson and limits. Keep illustrative names in the body unless they are the subject."
         " Never generalize from a case alone. Separate independently applicable criteria."
-        + GUIDANCE + " Without proof the draft title stays. If inaccurate, correct it or report the issue. " + payload["instruction"])
+        + (GUIDANCE.replace("final predicate", "predicate verbatim, including an internal predicate")
+           if payload.get("standalone_review") else GUIDANCE)
+        + " Without proof the draft title stays. If inaccurate, correct it or report the issue. " + payload["instruction"])
     if compact:
         payload["instruction"] += (
             " In replacement fields only, body=body_md, why=classification_reason, own=primary_quote_ids,"
@@ -75,13 +77,16 @@ def review_fields(payload: dict[str, Any], schema: dict[str, Any]) -> tuple[str,
     return drafts
 
 
-def restore_review_fields(note: dict[str, Any], titles: tuple[str, ...], index: int) -> dict[str, Any]:
+def restore_review_fields(note: dict[str, Any], titles: tuple[str, ...], index: int, *, standalone: bool) -> dict[str, Any]:
     """Called after strict provider schema validation, before canonical evidence checks."""
     result = dict(note)
     if len(titles) >= 3:
         _translate(result, _NOTE, unpack=True)
     cited = result["primary_quote_ids"] + result["context_quote_ids"]
-    result["title"] = reviewed_title(result["title"], [titles[index]], result["body_md"], cited) or titles[index]
+    title = reviewed_title(result["title"], [titles[index]], result["body_md"], cited, standalone=standalone)
+    if standalone and title is None and result["title"] is not None:
+        result["_declined_title"] = True
+    result["title"] = title or titles[index]
     return result
 
 

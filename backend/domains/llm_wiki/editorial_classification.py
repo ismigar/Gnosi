@@ -5,6 +5,7 @@ from typing import Any
 
 from backend.domains.llm_wiki.chunking import encoded, record
 from backend.domains.llm_wiki.editorial_similarity import prose_vectors
+from backend.domains.llm_wiki.reading_action_contracts import configured_field
 from backend.domains.llm_wiki.semantic_context import terms
 from backend.domains.llm_wiki.semantic_contracts import TEXT, obj
 
@@ -27,7 +28,7 @@ def _spec(dimensions: list[dict[str, object]]) -> dict[str, object]:
     if (spec.get("type") != "select" or spec.get("multiple") is not False or spec.get("value_schema")
             or not spec.get("field_id") or spec.get("mode", "ai") != "ai" or spec.get("locked")):
         return {}
-    return spec
+    return configured_field(spec)
 
 
 def _labels(pair: list[Note], spec: dict[str, object]) -> list[str]:
