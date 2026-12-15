@@ -321,6 +321,13 @@ def restore_parts(state: Row, start: int, widths: tuple[int, ...]) -> None:
         start += width
 
 
+def _pinned(batch: ReviewBatch, preflight: bool) -> bool:
+    saved = batch.redistribution
+    if not saved or (preflight and saved.get("recovery")):
+        return False
+    return preflight or bool(saved.get("section"))
+
+
 def recover_wave(engine: SemanticReader, failures: list[tuple[ReviewBatch, Exception]], completed: int) -> bool:
     from backend.services.reading_budget import ReadingBudgetError
     fatal = []
@@ -338,7 +345,7 @@ def recover_wave(engine: SemanticReader, failures: list[tuple[ReviewBatch, Excep
             # Retry after it settles, with its result cached. No paid blind retry:
             # the SDK must reserve again; a wave without new progress splits.
             continue
-        elif batch.redistribution and (preflight or batch.redistribution.get("section")):
+        elif _pinned(batch, preflight):
             # A sibling may already be paid. Never reinterpret section
             # intersections as the original requests after a partial answer.
             fatal.append(error)

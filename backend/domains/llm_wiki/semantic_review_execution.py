@@ -55,7 +55,7 @@ class ReviewBatch:
 
     @property
     def has_margin(self) -> bool:
-        return not self.parts and "_review_output_tokens" in self.payload
+        return not self.parts and not self.redistribution and "_review_output_tokens" in self.payload
 
     def for_replay(self) -> ReviewBatch:
         # A paid, fully grounded legacy JOIN still has to pass every original
@@ -150,6 +150,9 @@ def review_window(reader: ContextualReader, state: dict[str, Any], entries: list
     ranges = _saved_windows(state, len(entries), checkpoints)
     accepted = state["reviewed_groups"]
     width = window_size(state, offset, maximum, checkpoints)
+    from backend.domains.llm_wiki.review_cohesion import section_window
+    if size := section_window(state, offset, maximum, ranges, checkpoints, layout_pages):
+        return entries[offset:offset + size], True
     if width and offset not in ranges:
         if (offset in layout_pages and layout_range_end(offset, offset + width, layout_pages) == offset + width
                 and not any(offset < i < offset + width for i in ranges)
@@ -191,13 +194,15 @@ def prepare_batch(engine: SemanticReader, entries: list[dict[str, object]], dest
                   layout_pages: dict[int, tuple[str, int]] | None = None) -> ReviewBatch:
     reader = engine.reader
     batch, specialist = review_window(reader, engine.state, entries, offset, pdf_repairs, checkpoints, layout_pages)
-    slot = planned(engine.state, offset, checkpoints, len(batch))
+    from backend.domains.llm_wiki.review_cohesion import recovery_slot
+    slot = planned(engine.state, offset, checkpoints, len(batch)) or recovery_slot(
+        engine.state, offset, len(batch), checkpoints, destinations)
     if slot:
         specialist = True
     widths = tuple(slot["widths"]) if slot else ()
     def base(start: int, items: list[dict[str, object]], *, pooled: bool = False) -> ReviewBatch:
         return _build_batch(engine, items, destinations, start, global_map, notes_map, checkpoints, specialist, pooled)
-    prepared = base(offset, batch, pooled=len(widths) > 1)
+    prepared = base(offset, batch, pooled=len(widths) > 1 or bool(slot and slot.get("redistribution")))
     if slot and prepared.key in engine.state["reviewed_groups"]:
         # Revalidate before new pooling or margin allocation, even on resume.
         return replace(prepared, parts=widths if len(widths) > 1 else (), continuity=False, receipt_only=True,
@@ -734,6 +739,9 @@ def review_batches(engine: SemanticReader, entries: list[dict[str, object]], des
                                                       engine.state.setdefault("positioned_review_notes", {}))
     checkpoints.recover_unique_ranges(engine.state)
 
+    from backend.domains.llm_wiki.review_cohesion import checkpoint_layout
+    layout_pages = checkpoint_layout(engine, destinations, layout_pages or {},
+                                     pending_view=checkpoints_only and allow_unverified)
     prepared: dict[int, ReviewBatch] = {}
     last_progress = 54
 

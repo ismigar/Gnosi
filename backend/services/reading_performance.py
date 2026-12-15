@@ -17,6 +17,10 @@ CACHE_OPTIONS = {"mode": "explicit", "ttl": "30m"}
 
 def output_allowance(request: AgentOperation) -> int:
     """Bound a single reader response, including reserved whole-section capacity."""
+    if request.options.get("reading_full_review"):
+        from backend.services.reading_section_capacity import section_output
+        if (bound := section_output(request)) is not None:
+            return bound
     review_size = request.options.get("reading_review_notes")
     review_count = review_size if isinstance(review_size, int) and not isinstance(review_size, bool) else 0
     small_review = 0 < review_count <= 10

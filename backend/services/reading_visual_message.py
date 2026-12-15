@@ -24,9 +24,14 @@ def validate_reading_crop(request: AgentOperation, png: ReadingCrop | None) -> N
     if png is None and digest is None:
         return
     panels = (png,) if isinstance(png, bytes) else png
+    maximum = 3
+    if isinstance(png, tuple) and len(png) > maximum:
+        from backend.services.reading_section_capacity import MAX_PANELS, large_review
+        if large_review(request, digest):
+            maximum = MAX_PANELS
     if (request.operation != "knowledge.process-source.phase" or request.max_model_calls != 1
             or request.tool_mode != "none" or not png or not panels
-            or (isinstance(png, tuple) and len(png) not in (2, 3))
+            or (isinstance(png, tuple) and not 2 <= len(png) <= maximum)
             or any(len(part) > 512_000 or not part.startswith(b"\x89PNG\r\n\x1a\n") for part in panels)
             or crop_digest(png) != digest):
         raise ValueError("The visual reading operation requires its original bounded PDF crop")

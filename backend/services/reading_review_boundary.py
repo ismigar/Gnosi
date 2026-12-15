@@ -44,6 +44,7 @@ class Quote:
     choices: set[Claim]
     primary: dict[int, set[Claim]]
     own: dict[int, set[Claim]]
+    reservation: dict[str, str] | None = None
 
     def covers(self, prior: Quote) -> bool:
         return (prior.choices <= self.choices and all(
@@ -94,8 +95,10 @@ def quote(reader: ContextualReader, batch: ReviewBatch) -> Quote:
     def per_note(ids: list[list[int]]) -> dict[int, set[Claim]]:
         return {i: {choices[k] for k in keys} for i, keys in enumerate(ids, batch.offset)}
 
+    from backend.services.reading_section_capacity import proof
+    binding = proof(runtime, operation, reservation.amount) if payload.get("review_units") else None
     return Quote(reservation.amount, cap, reservation.text_bound, panels, payload["layout_evidence"], set(choices.values()),
-                 per_note(selection.primary_ids), per_note(selection.own_primary_ids or selection.primary_ids))
+                 per_note(selection.primary_ids), per_note(selection.own_primary_ids or selection.primary_ids), binding)
 
 
 def _price(runtime: ReadingRuntime, operation: AgentOperation, schema: Row, cap: int) -> ReservationQuote:
@@ -136,7 +139,7 @@ def visual(first: Quote, second: Quote, origin: str) -> Row:
     return combined_visual([first, second], origin)
 
 
-def combined_visual(prices: list[Quote], origin: str) -> Row:
+def combined_visual(prices: list[Quote], origin: str, *, whole: bool = False) -> Row:
     """Store page identities and digests only. Require byte-exact renders on resumption."""
     first = prices[0]
     panels: Panels = {}
@@ -150,7 +153,8 @@ def combined_visual(prices: list[Quote], origin: str) -> Row:
         if len(group) == 1 and any(len(p) > 1 and group[0] in (p[0], p[-1])
                                     and _embedded(png, other, group[0] == p[-1]) for p, other in panels.items()):
             del panels[group]
-    if len(panels) > 3:
+    from backend.services.reading_section_capacity import MAX_PANELS
+    if len(panels) > (MAX_PANELS if whole else 3):
         raise ReadingInputTooLarge("Too many distinct review panels")
     reasons = {k: list(v) for q in prices for k, v in q.layout["pages"].items()}
     return {"origin": origin, "document": first.layout["document"], "reasons": reasons,
@@ -187,5 +191,17 @@ def attach(runtime: ReadingRuntime, reader: ContextualReader, saved: Row,
         instruction += (" The opening claim and its first subsection are supplied together."
                         " Check the criteria separately. Keep every independently useful claim.")
     layout = {"document": spec["document"], "pages": spec["reasons"]}
+    if "units" in saved:
+        payload = {**payload, "review_units": saved["units"]}
+        instruction += (
+            " Read each review_units section in order as one argument within the global map."
+            " Numbers in order are assigned local notes (1-based). Objects are read-only drafts from the same"
+            " section. They are context, never evidence or decisions. shared_quotes lists 1-based positions in"
+            " that section, a comparison cue only. Compare claims even without shared words or citations."
+            " Identify when a principle, its reasons, qualifications and example form a single meaningful idea."
+            " Distinguish independently useful criteria. Flag links in assessment, defer joins to synthesis."
+            " Ground each assigned note separately in the originals. Never omit or edit a sibling draft.")
+        runtime = replace(runtime, section_reservation=saved.get("reservation"),
+                          section_panels=manifest["png_sha256"])
     return replace(runtime, correction_crop=crop), {**payload, "instruction": instruction,
                                                     "visual_pages": manifest, "layout_evidence": layout}

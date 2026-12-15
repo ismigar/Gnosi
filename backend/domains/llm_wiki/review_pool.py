@@ -102,10 +102,19 @@ def review_payload(reader: ContextualReader, batch: ReviewBatch, *,
         payload["source_continuity_pairs"] = [[positions[a], positions[b]] for a, b in sorted(links)]
     reviewer = getattr(reader.dependencies, "reviewer", None) if batch.pdf_reviewer else None
     if reviewer is None:
+        if batch.redistribution and "units" in batch.redistribution:
+            from backend.domains.llm_wiki.contextual_reading import ReadingCheckpointUnavailable
+            raise ReadingCheckpointUnavailable("Section reviewer unavailable")
         return None, payload
     if batch.redistribution:
         from backend.services.reading_review_boundary import attach
-        return attach(reviewer, reader, batch.redistribution, payload)
+        saved = batch.redistribution
+        if "reservation" in saved and (batch.request_history or any(
+                k in payload for k in ("provisional_review", "prior_findings", "disputed_claims"))):
+            # Scoped and joint evidence rounds, including a resumed dispute,
+            # have their own prompt, capacity check and atomic reservation.
+            saved = {k: v for k, v in saved.items() if k != "reservation"}
+        return attach(reviewer, reader, saved, payload)
     return attach_review_panels(reviewer, reader, [t[3] for t in batch.targets], payload, batch.parts)
 
 

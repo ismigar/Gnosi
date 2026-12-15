@@ -155,6 +155,8 @@ class ReadingRuntime:
     skill_id: str = SKILL_ID
     provider_base_url: str | None = None
     correction_crop: bytes | tuple[bytes, ...] | None = None
+    section_reservation: dict[str, str] | None = None
+    section_panels: str | None = None
 
     @property
     def audit_batch_size(self) -> int:
@@ -292,7 +294,8 @@ class ReadingRuntime:
                 and not envelope.get("compact_reading_units")):
             prior = {k: v for k, v in envelope.items() if k != "initial_passage_context"}
             return self._structured_input(json.dumps(prior, ensure_ascii=False), prior)
-        if isinstance(envelope, dict) and envelope.get("phase") == "verify" and "_review_output_tokens" in envelope:
+        if isinstance(envelope, dict) and (self.section_panels or (
+                envelope.get("phase") == "verify" and "_review_output_tokens" in envelope)):
             visual = envelope.get("visual_pages", {})
             panels = visual.get("panel_pages", [visual.get("pages", [])])
             size = max(size, self.count_tokens(prompt)) + sum(2048 * len(group) for group in panels) + 256
@@ -367,12 +370,17 @@ class ReadingRuntime:
                 options["reading_review_output"] = data["_review_output_tokens"]
                 if data.get("_review_redistribution") is True and data.get("visual_pages"):
                     options["reading_review_redistribution"] = True
+                    if data.get("review_units"):
+                        options["reading_full_review"] = True
+                        timeout = max(timeout, min(3600, int(data["_review_output_tokens"]) // 32))
             if isinstance(data.get("visual_pages"), dict) or data.get("corroborated_scan"):
                 calls = 1
         elif data.get("phase") == "source-assessment":
             options["reading_review_notes"] = max(len(data["findings"]), len(data["proposed_notes"]))
             if isinstance(data.get("visual_pages"), dict):
                 calls = 1
+                if self.section_panels and data.get("original_note_positions"):
+                    options["reading_section_assessment"] = self.section_panels
         elif isinstance(data.get("visual_pages"), dict) and data.get("phase") in {"interpret", "source-repair"}:
             calls = 1
         return self._structured_operation(prompt, schema, timeout, calls, options)
@@ -436,6 +444,8 @@ class ReadingRuntime:
             options: _OutputOptions = {}
             from backend.services.reading_correction_facsimile import bind_image
             bind_image(operation, envelope, self.correction_crop)
+            from backend.services.reading_section_capacity import check_price
+            check_price(self, operation, schema)
             if draft_schema is not None:
                 options["draft_schema"] = draft_schema
             if individual:

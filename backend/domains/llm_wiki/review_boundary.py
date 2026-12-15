@@ -261,6 +261,11 @@ def plan_reviews(engine: SemanticReader, entries: list[Row], targets: list[Targe
     from backend.domains.llm_wiki.review_sections import regroup
     previous = redistribute(engine, entries, targets, global_map, notes_map, repairs, keys, layout)
     regroup(engine, entries, targets, global_map, notes_map, repairs, keys, layout)
+    from backend.domains.llm_wiki.review_cohesion import consolidate
+    if consolidate(engine, entries, targets, global_map, notes_map, repairs, keys, layout):
+        # The old two-window rollback cannot be applied to a different cohort.
+        engine.save()
+        return {}
     if not engine.state["review_pool"]:
         # A fresh baseline is also useful when no same-section neighbours
         # could merge. Discard it on decline, preserving original scheduling.

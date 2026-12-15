@@ -52,6 +52,7 @@ class Section:
     end: int
     titles: tuple[str, ...]
     sources: tuple[str, ...] = ()
+    chapter: str = ""
 
 
 def _occurrences(paths: list[Path], visual: list[Path], keys: list[str], indices: list[int]) -> list[Section]:
@@ -72,7 +73,7 @@ def _occurrences(paths: list[Path], visual: list[Path], keys: list[str], indices
                 titles += tuple(t for _, t in native if t not in titles)
             # Audit can introduce a note on a previously draftless source.
             # Bind every physical source in this occurrence, including both ends.
-            result.append(Section(a, b, titles, tuple(keys[start:stop])))
+            result.append(Section(a, b, titles, tuple(keys[start:stop]), path[0][0] if path else ""))
         start = stop
     return result
 
