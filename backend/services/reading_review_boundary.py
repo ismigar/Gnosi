@@ -18,7 +18,8 @@ from backend.domains.llm_wiki.reading_batch_recovery import ReadingInputTooLarge
 from backend.domains.llm_wiki.review_pool import review_payload, retained_citations
 from backend.domains.llm_wiki.semantic_review_execution import ReviewBatch, review_page_context
 from backend.services.llm_wiki_reading_runtime import ReadingRuntime
-from backend.services.reading_budget import reservation_quote
+from backend.services.agent_execution_models import AgentOperation
+from backend.services.reading_budget import ReservationQuote, reservation_quote
 from backend.services.reading_correction_facsimile import bind_image, with_visual_pages
 from backend.services.reading_performance import direct_endpoint, output_allowance
 from backend.services.reading_visual_message import ReadingCrop, crop_digest, reading_message
@@ -83,15 +84,7 @@ def quote(reader: ContextualReader, batch: ReviewBatch) -> Quote:
     cap = output_allowance(operation)
     if cap != batch.payload.get("_review_output_tokens", cap):
         raise ReadingInputTooLarge("Unsupported review response allowance")
-    messages = [SystemMessage(content=runtime.instructions),
-                reading_message(operation, runtime.provider, runtime.correction_crop)]
-    params = {"max_output_tokens": cap, "response_format": {"type": "json_schema", "json_schema": {
-        "name": "response", "strict": True, "schema": schema}}}
-    from backend.agent.model_catalog import catalog_model_cost
-    rates = catalog_model_cost(runtime.provider, runtime.model, prefer_published=False)
-    if rates is None:
-        raise ReadingInputTooLarge("Cannot price the complete review")
-    reservation = reservation_quote(messages, params, rates, runtime.provider, runtime.model)
+    reservation = _price(runtime, operation, schema, cap)
     # A page link causes explicit binding. Compare the same physical
     # identities even if only one of the original requests had links.
     aliases = {} if "pdf_quote_sources" in data else dict(bindings)
@@ -105,6 +98,30 @@ def quote(reader: ContextualReader, batch: ReviewBatch) -> Quote:
                  per_note(selection.primary_ids), per_note(selection.own_primary_ids or selection.primary_ids))
 
 
+def _price(runtime: ReadingRuntime, operation: AgentOperation, schema: Row, cap: int) -> ReservationQuote:
+    messages = [SystemMessage(content=runtime.instructions),
+                reading_message(operation, runtime.provider, runtime.correction_crop)]
+    params = {"max_output_tokens": cap, "response_format": {"type": "json_schema", "json_schema": {
+        "name": "response", "strict": True, "schema": schema}}}
+    from backend.agent.model_catalog import catalog_model_cost
+    rates = catalog_model_cost(runtime.provider, runtime.model, prefer_published=False)
+    if rates is None:
+        raise ReadingInputTooLarge("Cannot price the complete review")
+    return reservation_quote(messages, params, rates, runtime.provider, runtime.model)
+
+
+def synthesis_price(reader: ContextualReader, runtime: Any, payload: Row) -> Decimal:
+    """Compare final prompts on the same route, schema and output allowance."""
+    assert isinstance(runtime, ReadingRuntime)
+    data = {"phase": "source-synthesis", "resource": reader.title, "language": reader.language, **payload}
+    prompt = encoded(data)
+    _, body, schema, size = runtime._structured_input(prompt, data)
+    if max(size, runtime.count_tokens(prompt)) > runtime.input_budget:
+        raise ReadingInputTooLarge("Section synthesis exceeds input capacity")
+    operation = runtime._reading_operation(body, schema, 150, data)
+    return _price(runtime, operation, schema, output_allowance(operation)).amount
+
+
 def _embedded(single: bytes, larger: bytes, at_end: bool) -> bool:
     """Check all original pixels including the printed label. A scaled copy is insufficient."""
     with Image.open(BytesIO(single)) as image, Image.open(BytesIO(larger)) as panel:
@@ -116,20 +133,26 @@ def _embedded(single: bytes, larger: bytes, at_end: bool) -> bool:
 
 
 def visual(first: Quote, second: Quote, origin: str) -> Row:
+    return combined_visual([first, second], origin)
+
+
+def combined_visual(prices: list[Quote], origin: str) -> Row:
     """Store page identities and digests only. Require byte-exact renders on resumption."""
-    if first.layout["document"] != second.layout["document"]:
-        raise ReadingInputTooLarge("Different review documents")
-    panels = first.panels.copy()
-    for pages, png in second.panels.items():
-        if panels.setdefault(pages, png) != png:
-            raise ReadingInputTooLarge("Inconsistent original renders")
+    first = prices[0]
+    panels: Panels = {}
+    for price in prices:
+        if price.layout["document"] != first.layout["document"]:
+            raise ReadingInputTooLarge("Different review documents")
+        for pages, png in price.panels.items():
+            if panels.setdefault(pages, png) != png:
+                raise ReadingInputTooLarge("Inconsistent original renders")
     for group, png in list(panels.items()):
         if len(group) == 1 and any(len(p) > 1 and group[0] in (p[0], p[-1])
                                     and _embedded(png, other, group[0] == p[-1]) for p, other in panels.items()):
             del panels[group]
     if len(panels) > 3:
         raise ReadingInputTooLarge("Too many distinct review panels")
-    reasons = {k: list(v) for q in (first, second) for k, v in q.layout["pages"].items()}
+    reasons = {k: list(v) for q in prices for k, v in q.layout["pages"].items()}
     return {"origin": origin, "document": first.layout["document"], "reasons": reasons,
             "panels": [[list(pages), sha256(png).hexdigest()] for pages, png in panels.items()]}
 

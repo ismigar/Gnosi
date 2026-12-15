@@ -93,6 +93,9 @@ def review_payload(reader: ContextualReader, batch: ReviewBatch, *,
     from backend.domains.llm_wiki.citation_continuity import slice_continuities
     from backend.services.reading_correction_facsimile import attach_review_panels
     payload: dict[str, Any] = {"reading_engine": "semantic", **batch.payload, "output_schema": batch.schema}
+    if batch.section_guide:
+        from backend.domains.llm_wiki.review_section_context import include
+        payload = include(payload, batch.section_guide)
     originals = batch.evidence if originals is None else originals
     if links := slice_continuities(originals):
         positions = {segment_source_key(original): i for i, original in enumerate(originals, 1)}

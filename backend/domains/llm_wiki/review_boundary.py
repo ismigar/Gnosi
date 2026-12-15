@@ -256,6 +256,13 @@ def redistribute(engine: SemanticReader, entries: list[Row], targets: list[Targe
 def plan_reviews(engine: SemanticReader, entries: list[Row], targets: list[Target], global_map: str, notes_map: str,
                  repairs: set[int], keys: ReviewCheckpointKeys, layout: Layout) -> dict[int, Row]:
     from backend.domains.llm_wiki.review_planning import install_plan
-    if not install_plan(engine.reader, engine.state, entries, targets, repairs, keys, layout):
+    if not install_plan(engine.reader, engine.state, entries, targets, repairs, keys, layout, include_unmerged=True):
         return {}
-    return redistribute(engine, entries, targets, global_map, notes_map, repairs, keys, layout)
+    from backend.domains.llm_wiki.review_sections import regroup
+    previous = redistribute(engine, entries, targets, global_map, notes_map, repairs, keys, layout)
+    regroup(engine, entries, targets, global_map, notes_map, repairs, keys, layout)
+    if not engine.state["review_pool"]:
+        # A fresh baseline is also useful when no same-section neighbours
+        # could merge. Discard it on decline, preserving original scheduling.
+        engine.state.pop("review_baseline", None)
+    return previous

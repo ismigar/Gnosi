@@ -51,6 +51,7 @@ class ReviewBatch:
     receipt_only: bool = False
     redistribution: dict[str, Any] | None = None
     rollback: dict[str, Any] | None = None
+    section_guide: list[dict[str, Any]] | None = None
 
     @property
     def has_margin(self) -> bool:
@@ -308,9 +309,11 @@ def _build_batch(engine: SemanticReader, batch: list[dict[str, object]], destina
     schema = review_schema(len(batch), reader.dimensions, require_resolution=True, allow_requests=True)
     if engine.state.get("review_continuity"):
         authorize_scope(schema, payload)
+    from backend.domains.llm_wiki.review_section_context import guides
+    context = guides(engine.state.get("review_sections", []), (offset, offset + len(batch)))
     return ReviewBatch(offset, batch, targets, retrieved, payload, schema,
                        key, specialist,
-                       owners, eligible, defer_joins=bool(engine.state.get("hierarchical_reading")),
+                       owners, eligible, section_guide=context or None, defer_joins=bool(engine.state.get("hierarchical_reading")),
                        continuity=bool(engine.state.get("review_continuity") and kind == "pdf"))
 
 

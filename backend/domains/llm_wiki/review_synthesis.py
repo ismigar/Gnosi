@@ -158,7 +158,8 @@ def _nominations(engine: SemanticReader, worker: ContextualReader,
 
 def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: ReviewRuntime, global_map: str,
                notes_map: str, findings: list[dict[str, object]], *,
-               reviewed: list[tuple[dict[str, object], dict[str, object]]] | None = None) -> str:
+               reviewed: list[tuple[dict[str, object], dict[str, object]]] | None = None,
+               sections: list[dict[str, Any]] | None = None) -> str:
     from backend.domains.llm_wiki.cross_fragment_units import offer, proposals, review_decisions
     instruction = ("Write the final synthesis in the requested language. Apply the accepted corrections and their evidence "
                    "to the source and note maps. Reconcile from the passages upward: revise section conclusions and the "
@@ -170,7 +171,10 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
     if saved:
         engine.state["unit_joins"] = []
         _check_binding(saved)
-    if saved.get("key") == fingerprint([reviewer.identity, worker.title, worker.language, payload]):
+    inputs: list[Any] = [reviewer.identity, worker.title, worker.language, payload]
+    if sections:
+        inputs.append(sections)
+    if saved.get("key") == fingerprint(inputs):
         validate_summary(saved["answer"])
         return str(saved["answer"]["summary"]).strip()
     material_ready = reviewed if engine.state.get("units_prepared") else None
@@ -179,10 +183,10 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
 
     def receipt(options: list[list[dict[str, Any]]], *, legacy: bool) -> str:
         shown = offer({"instruction": ""}, options, questions=questions and not legacy)
-        data = [reviewer.identity, worker.title, worker.language, payload, options, reviewer.input_budget, shown]
+        data = [*inputs, options, reviewer.input_budget, shown]
         return fingerprint(data if legacy else ["selected-pairs-v1", *data])
 
-    identity = receipt(pairs, legacy=False) if pairs else fingerprint([reviewer.identity, worker.title, worker.language, payload])
+    identity = receipt(pairs, legacy=False) if pairs else fingerprint(inputs)
     legacy = False
     if saved and saved.get("key") != identity and material_ready:
         # Paid earlier reviews only offered a prefix of the pre-distance ranking.
@@ -222,6 +226,8 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
     # pair's evidence. Bind the actual order for one-based decisions on resume.
     selected, payload = _select_pairs(payload, original, pairs, questions, reviewer, fits)
     pairs = [original[i] for i in selected]
+    from backend.domains.llm_wiki.review_section_context import reconcile
+    payload = reconcile(engine, worker, reviewer, payload, sections or [])
     schema = payload["output_schema"]
 
     def validate(answer: dict[str, object]) -> None:

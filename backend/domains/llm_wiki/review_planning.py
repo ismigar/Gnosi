@@ -161,7 +161,8 @@ def _record_margin(shortfalls: dict[str, Row], window: Window, keys: ReviewCheck
 
 
 def install_plan(reader: ContextualReader, state: Row, entries: list[Row], targets: list[Target],
-                 repairs: set[int], keys: ReviewCheckpointKeys, layout: Layout) -> bool:
+                 repairs: set[int], keys: ReviewCheckpointKeys, layout: Layout, *,
+                 include_unmerged: bool = False) -> bool:
     if (not state.get("review_planning") or "review_pool" in state or not layout
             or not state.get("hierarchical_reading") or not state.get("review_continuity")
             or any(state.get(field) for field in ("reviewed_groups", "pending_review_groups", "review_range_limits",
@@ -188,13 +189,13 @@ def install_plan(reader: ContextualReader, state: Row, entries: list[Row], targe
                 _record_margin(shortfalls, window, keys)
         i = j
     state["review_pool"] = plan
-    if plan:
+    if plan or include_unmerged:
         # A later accepted/rejected group can truncate the look-ahead that
         # originally produced a page cut. Keep that earlier width addressable.
         state["review_baseline"] = {str(w.offset): [w.width, keys.key(w.offset, w.width)] for w in windows if w.pages}
     if shortfalls and plan:
         state["review_shortfalls"] = shortfalls
-    return bool(plan)
+    return bool(plan) or include_unmerged
 
 
 def _savings(state: Row) -> int:
@@ -203,7 +204,11 @@ def _savings(state: Row) -> int:
                 and state.get("reviewed_ranges", {}).get(start) == sum(slot["widths"])}
     spare = 0
     for slot in accepted.values():
-        if "joint" in slot:
+        if "section_credit" in slot:
+            cohort, credit = slot["section_credit"]
+            if credit < 0 or all(key in accepted for key in cohort):
+                spare += credit
+        elif "joint" in slot:
             other, borrowed = slot["joint"]
             spare += slot["credit"] + (borrowed if other in accepted else 0)
         else:
@@ -233,7 +238,7 @@ def _recheck_margins(state: Row) -> None:
     """A restart can invalidate both a saving and the pending margin it financed."""
     pool = state.get("review_pool", {})
     for start, slot in list(pool.items()):
-        if len(slot["widths"]) != 1 or slot["key"] in state["reviewed_groups"]:
+        if len(slot["widths"]) != 1 or "section_credit" in slot or slot["key"] in state["reviewed_groups"]:
             continue
         baseline = review_output_limit(slot["widths"][0])
         state.setdefault("review_shortfalls", {})[start] = {
@@ -333,8 +338,9 @@ def recover_wave(engine: SemanticReader, failures: list[tuple[ReviewBatch, Excep
             # Retry after it settles, with its result cached. No paid blind retry:
             # the SDK must reserve again; a wave without new progress splits.
             continue
-        elif preflight and batch.redistribution:
-            # A sibling may already be paid. Pause at this exact range.
+        elif batch.redistribution and (preflight or batch.redistribution.get("section")):
+            # A sibling may already be paid. Never reinterpret section
+            # intersections as the original requests after a partial answer.
             fatal.append(error)
         elif preflight and batch.has_margin:
             declined.append(batch.offset)
