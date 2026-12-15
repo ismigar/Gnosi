@@ -34,6 +34,15 @@ def output_allowance(request: AgentOperation) -> int:
             envelope = None
         if isinstance(envelope, dict) and envelope.get("phase") == "verify":
             review_output = 8192
+    planned = request.options.get("reading_review_output")
+    if (request.operation == "knowledge.process-source.phase" and request.options.get("reading_pinned")
+            and 1 <= review_count <= 12 and type(planned) is int and review_output < planned <= 16384):
+        try:
+            envelope = json.loads(request.input)
+        except ValueError:
+            envelope = None
+        if isinstance(envelope, dict) and envelope.get("phase") == "verify":
+            return planned
     return review_output
 
 

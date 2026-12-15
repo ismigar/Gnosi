@@ -1,0 +1,254 @@
+"""Plan whole, adjacent first-pass PDF reviews. Never regroup a paid or disputed range."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, TYPE_CHECKING
+
+from backend.domains.llm_wiki.chunking import encoded, records
+from backend.domains.llm_wiki.contextual_reading import fingerprint
+from backend.domains.llm_wiki.review_sizing import review_output_limit, rewrite_cost
+from backend.domains.llm_wiki.source_structure import section_path
+
+if TYPE_CHECKING:
+    from backend.domains.llm_wiki.contextual_reading import ContextualReader
+    from collections.abc import Iterator
+    from backend.domains.llm_wiki.semantic_review_execution import ReviewBatch, Target
+    from backend.domains.llm_wiki.semantic_reading import SemanticReader
+    from backend.domains.llm_wiki.semantic_review_evidence import ReviewCheckpointKeys
+
+Layout = dict[int, tuple[str, int]]
+Row = dict[str, Any]
+
+
+@dataclass(frozen=True)
+class Window:
+    offset: int
+    width: int
+    section: str
+    pages: tuple[int, ...]
+    cost: int
+
+
+def _printed_boundaries(reader: ContextualReader) -> dict[tuple[object, object], int]:
+    """Older typographic paths can span several printed subsections. Preserve both boundaries."""
+    from backend.domains.llm_wiki.pdf_numbering import numbered_headings
+    by_origin: dict[object, list[Row]] = {}
+    for chunk in reader.chunks:
+        if chunk.get("kind") == "pdf":
+            by_origin.setdefault(chunk.get("origin_id"), []).extend(records(chunk.get("segments")))
+    boundaries = {}
+    for origin, sources in by_origin.items():
+        if not any(str(node["key"]).startswith("pdf-typo:") for s in sources for node in section_path(s.get("locator"))):
+            continue
+        texts = [str(s["text"]) for s in sources]
+        _, headings = numbered_headings(texts, texts)
+        start = -1
+        for i, source in enumerate(sources):
+            if i in headings:
+                start = i
+            boundaries[origin, source["id"]] = start
+    return boundaries
+
+
+def _section(reader: ContextualReader, targets: list[Target], start: int, layout: Layout,
+             boundaries: dict[tuple[object, object], int]) -> str:
+    paths = set()
+    for pos, target in enumerate(targets, start):
+        chunk = reader.chunks[target[0]]
+        loc = target[3].get("locator")
+        path = section_path(loc)
+        if (not path or chunk.get("kind") != "pdf" or not chunk.get("origin_id")
+                or not isinstance(loc, dict) or layout.get(pos) != (chunk["origin_id"], loc.get("page"))):
+            return ""
+        paths.add(fingerprint([chunk["origin_id"], path, boundaries.get((chunk["origin_id"], target[3]["id"]))]))
+    return paths.pop() if len(paths) == 1 else ""
+
+
+def _baseline(reader: ContextualReader, state: Row, entries: list[Row], targets: list[Target],
+              repairs: set[int], keys: ReviewCheckpointKeys, layout: Layout) -> list[Window]:
+    from backend.domains.llm_wiki.semantic_review_execution import review_window
+    windows = []
+    boundaries = _printed_boundaries(reader)
+    start = 0
+    while start < len(entries):
+        batch, routed = review_window(reader, state, entries, start, repairs, keys, layout)
+        end = start + len(batch)
+        section = _section(reader, targets[start:end], start, layout, boundaries) if routed else ""
+        pages = tuple(dict.fromkeys(layout[j][1] for j in range(start, end) if j in layout))
+        windows.append(Window(start, len(batch), section, pages, sum(map(rewrite_cost, batch))))
+        start = end
+    return windows
+
+
+def _options(reader: ContextualReader, windows: list[Window], entries: list[Row], i: int) -> list[tuple[int, int]]:
+    first = windows[i]
+    reserve = review_output_limit(first.width)
+    options = [(i + 1, reserve)]
+    if not first.section:
+        return options
+    panels = {first.pages}
+    pages = set(first.pages)
+    cost = 960 + first.cost
+    for j in range(i + 1, len(windows)):
+        following = windows[j]
+        stop = following.offset + following.width
+        panels.add(following.pages)
+        pages.update(following.pages)
+        # Reuse the exact original panels. The visual transport supports up
+        # to three, without shrinking a page or changing its colour depth.
+        if (following.section != first.section or stop - first.offset > 12
+                or len(pages) > 4 or len(panels) > 3):
+            break
+        reserve += review_output_limit(following.width)
+        cost += following.cost
+        required = (115 * cost + 99) // 100
+        if required > 16384:
+            break
+        if reader.dependencies.count_tokens(encoded(entries[first.offset:stop])) > reader.budget // 3:
+            break
+        required = max(required, review_output_limit(stop - first.offset))
+        if required <= reserve:
+            options.append((j + 1, min(reserve, 8192 if required <= 8192 else 16384)))
+    return options
+
+
+def _choose(reader: ContextualReader, windows: list[Window], entries: list[Row]) -> dict[int, tuple[int, int]]:
+    # Minimize same-page cuts, then requests, then output reservations. Every
+    # edge consumes one or more complete baseline windows in original order.
+    best = {len(windows): (0, 0, 0)}
+    choices = {}
+    for i in reversed(range(len(windows))):
+        def score(item: tuple[int, int]) -> tuple[int, int, int]:
+            j, cap = item
+            start = windows[i].offset
+            cut = start > 0 and bool(windows[i].pages and windows[i - 1].pages
+                                     and windows[i].pages[0] == windows[i - 1].pages[-1])
+            cuts, calls, output = best[j]
+            return cuts + int(cut), calls + 1, output + cap
+        chosen = min(_options(reader, windows, entries, i), key=score)
+        choices[i] = chosen
+        best[i] = score(chosen)
+    return choices
+
+
+def install_plan(reader: ContextualReader, state: Row, entries: list[Row], targets: list[Target],
+                 repairs: set[int], keys: ReviewCheckpointKeys, layout: Layout) -> None:
+    if (not state.get("review_planning") or "review_pool" in state or not layout
+            or not state.get("hierarchical_reading") or not state.get("review_continuity")
+            or any(state.get(field) for field in ("reviewed_groups", "pending_review_groups", "review_range_limits",
+                                                 "review_size_limit", "evidence_round_findings"))):
+        return
+    windows = _baseline(reader, state, entries, targets, repairs, keys, layout)
+    choices = _choose(reader, windows, entries)
+    plan: dict[str, Row] = {}
+    shortfalls: dict[str, Row] = {}
+    i = 0
+    while i < len(windows):
+        first = windows[i]
+        j, cap = choices[i]
+        widths = [w.width for w in windows[i:j]]
+        slot: Row = {"widths": widths, "key": keys.key(first.offset, sum(widths)), "output": cap}
+        if len(widths) > 1:
+            plan[str(first.offset)] = slot
+        elif first.pages and cap < first.cost + 960 <= 16384:
+            shortfalls[str(first.offset)] = {**slot, "extra": first.cost + 960 - cap}
+        i = j
+    state["review_pool"] = plan
+    if plan:
+        # A later accepted/rejected group can truncate the look-ahead that
+        # originally produced a page cut. Keep that earlier width addressable.
+        state["review_baseline"] = {str(w.offset): [w.width, keys.key(w.offset, w.width)] for w in windows if w.pages}
+    if shortfalls and plan:
+        state["review_shortfalls"] = shortfalls
+
+
+def _savings(state: Row) -> int:
+    spare = 0
+    for start, slot in state["review_pool"].items():
+        widths = slot["widths"]
+        if (slot["key"] in state["reviewed_groups"]
+                and state.get("reviewed_ranges", {}).get(start) == sum(widths)):
+            spare += sum(map(review_output_limit, widths)) - slot["output"]
+    return spare
+
+
+def funded_batches(state: Row, waiting: list[ReviewBatch]) -> Iterator[ReviewBatch]:
+    """Only accepted groups can fund page-trim deficits. Bind allocations before dispatch."""
+    from dataclasses import replace
+    spare = _savings(state)
+    pending = state.pop("review_shortfalls")
+    for item in sorted(waiting, key=lambda b: pending[str(b.offset)]["extra"]):
+        slot = pending[str(item.offset)]
+        extra = slot.pop("extra")
+        if spare >= extra:
+            spare -= extra
+            slot["output"] += extra
+            state["review_pool"][str(item.offset)] = slot
+    for batch in waiting:
+        allocation = state["review_pool"].get(str(batch.offset))
+        if allocation:
+            batch = replace(batch, payload={**batch.payload, "_review_output_tokens": allocation["output"]})
+        yield batch
+
+
+def _recheck_margins(state: Row) -> None:
+    """A restart can invalidate both a saving and the pending margin it financed."""
+    pool = state.get("review_pool", {})
+    for start, slot in list(pool.items()):
+        if len(slot["widths"]) != 1 or slot["key"] in state["reviewed_groups"]:
+            continue
+        baseline = review_output_limit(slot["widths"][0])
+        state.setdefault("review_shortfalls", {})[start] = {
+            **slot, "output": baseline, "extra": slot["output"] - baseline,
+        }
+        del pool[start]
+
+
+def dispatch(engine: SemanticReader, batches: Iterator[ReviewBatch], deferred: set[str],
+             keys: ReviewCheckpointKeys) -> bool:
+    from backend.domains.llm_wiki.semantic_review_execution import run_review_queue
+    _recheck_margins(engine.state)
+    pending = engine.state.get("review_shortfalls", {})
+    if not pending:
+        return run_review_queue(engine, batches, deferred, keys)
+    waiting = []
+
+    def initial() -> Iterator[ReviewBatch]:
+        for batch in batches:
+            slot = pending.get(str(batch.offset))
+            if slot and slot["key"] == batch.key and batch.key not in engine.state["reviewed_groups"]:
+                waiting.append(batch)
+            else:
+                yield batch
+
+    if not run_review_queue(engine, initial(), deferred, keys):
+        return False
+    # The entire first wave has drained, including capacity and budget
+    # rejections. Requests may run out of order, results are read in order.
+    remaining = list(funded_batches(engine.state, waiting))
+    return not remaining or run_review_queue(engine, iter(remaining), deferred, keys)
+
+
+def window_size(state: Row, offset: int, maximum: int, keys: ReviewCheckpointKeys) -> int:
+    slot = state.get("review_pool", {}).get(str(offset))
+    if slot:
+        width, key = sum(slot["widths"]), slot["key"]
+    else:
+        width, key = state.get("review_baseline", {}).get(str(offset), [0, ""])
+    return int(width) if 0 < width <= maximum and keys.key(offset, width) == key else 0
+
+
+def planned(state: Row, start: int, keys: ReviewCheckpointKeys, size: int) -> Row | None:
+    slot = state.get("review_pool", {}).get(str(start))
+    if (isinstance(slot, dict) and sum(slot["widths"]) == size and slot["key"] == keys.key(start, size)):
+        return slot
+    return None
+
+
+def restore_parts(state: Row, start: int, widths: tuple[int, ...]) -> None:
+    """Return only the rejected interval to its original boundaries."""
+    state["review_pool"].pop(str(start), None)
+    boundaries = state.setdefault("review_boundaries", {})
+    for width in widths:
+        boundaries[str(start)] = width
+        start += width

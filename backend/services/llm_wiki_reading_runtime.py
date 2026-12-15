@@ -29,6 +29,7 @@ def compact_structured_input(prompt: str) -> str:
     """Remove transport whitespace only; evidence and saved contracts stay exact."""
     payload = json.loads(prompt)
     payload.pop("output_schema", None)
+    payload.pop("_review_output_tokens", None)
     payload["instruction"] = str(payload.get("instruction", "")) + (
         " Serialize the JSON response without indentation or whitespace outside string values."
         " Preserve all substantive content, explanations, qualifications and evidence selections;"
@@ -290,6 +291,10 @@ class ReadingRuntime:
                 and not envelope.get("compact_reading_units")):
             prior = {k: v for k, v in envelope.items() if k != "initial_passage_context"}
             return self._structured_input(json.dumps(prior, ensure_ascii=False), prior)
+        if isinstance(envelope, dict) and envelope.get("phase") == "verify" and "_review_output_tokens" in envelope:
+            visual = envelope.get("visual_pages", {})
+            panels = visual.get("panel_pages", [visual.get("pages", [])])
+            size = max(size, self.count_tokens(prompt)) + sum(2048 * len(group) for group in panels) + 256
         return selection, operation_input, schema, size
 
     def _structured_operation(self, prompt: str, schema: dict[str, Any], timeout: int, max_calls: int,
@@ -357,6 +362,8 @@ class ReadingRuntime:
             calls = 1
         elif data.get("phase") == "verify" and data.get("reading_engine") == "semantic":
             options["reading_review_notes"] = len(data.get("notes", []))
+            if "_review_output_tokens" in data:
+                options["reading_review_output"] = data["_review_output_tokens"]
             if isinstance(data.get("visual_pages"), dict) or data.get("corroborated_scan"):
                 calls = 1
         elif data.get("phase") == "source-assessment":

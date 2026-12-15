@@ -8,6 +8,7 @@ from typing import Any, TYPE_CHECKING, cast
 from backend.domains.llm_wiki.review_followup import (
     authorize_scope, isolate_request, next_request, rejected_followup, reported_issues, resume_request, unscoped,
 )
+from backend.domains.llm_wiki.review_planning import dispatch, install_plan, planned, restore_parts, window_size
 from backend.domains.llm_wiki.review_prefix import InterruptedReview, recover_review
 from backend.domains.llm_wiki.audit_findings import validate_resolution_proofs
 from backend.domains.llm_wiki.chunking import encoded, record, records
@@ -47,6 +48,12 @@ class ReviewBatch:
     defer_joins: bool = False
     continuity: bool = False
     request_history: tuple[str, ...] = ()
+    parts: tuple[int, ...] = ()
+    receipt_only: bool = False
+
+    @property
+    def has_margin(self) -> bool:
+        return not self.parts and "_review_output_tokens" in self.payload
 
     def for_replay(self) -> ReviewBatch:
         # A paid, fully grounded legacy JOIN still has to pass every original
@@ -83,6 +90,10 @@ def review_capacity(state: dict[str, Any], offset: int, count: int) -> int:
     """Bound retries to the failed interval, including across a restart."""
     limits = state.get("review_range_limits", {})
     cap: int = min(count - offset, state.get("review_size_limit", count))
+    boundaries = state.get("review_boundaries", {})
+    if boundaries:
+        cap = min(cap, boundaries.get(str(offset), cap))
+        cap = next((i for i in range(1, cap) if str(offset + i) in boundaries), cap)
     local = limits.get(str(offset))
     if local is not None:
         cap = min(cap, local)
@@ -136,6 +147,12 @@ def review_window(reader: ContextualReader, state: dict[str, Any], entries: list
     batch = next(iter_groups(entries[offset:offset + maximum], reader.dependencies.count_tokens, reader.budget // 3, maximum))
     ranges = _saved_windows(state, len(entries), checkpoints)
     accepted = state["reviewed_groups"]
+    width = window_size(state, offset, maximum, checkpoints)
+    if width and offset not in ranges:
+        if (offset in layout_pages and layout_range_end(offset, offset + width, layout_pages) == offset + width
+                and not any(offset < i < offset + width for i in ranges)
+                and not any(str(i) in state.get("review_range_limits", {}) for i in range(offset, offset + width))):
+            return entries[offset:offset + width], True
     if offset in ranges:
         batch = entries[offset:offset + ranges[offset]]
     else:
@@ -172,6 +189,37 @@ def prepare_batch(engine: SemanticReader, entries: list[dict[str, object]], dest
                   layout_pages: dict[int, tuple[str, int]] | None = None) -> ReviewBatch:
     reader = engine.reader
     batch, specialist = review_window(reader, engine.state, entries, offset, pdf_repairs, checkpoints, layout_pages)
+    slot = planned(engine.state, offset, checkpoints, len(batch))
+    if slot:
+        specialist = True
+    widths = tuple(slot["widths"]) if slot else ()
+    def base(start: int, items: list[dict[str, object]], *, pooled: bool = False) -> ReviewBatch:
+        return _build_batch(engine, items, destinations, start, global_map, notes_map, checkpoints, specialist, pooled)
+    prepared = base(offset, batch, pooled=len(widths) > 1)
+    if slot and prepared.key in engine.state["reviewed_groups"]:
+        # Revalidate before new pooling or margin allocation, even on resume.
+        return replace(prepared, parts=widths if len(widths) > 1 else (), continuity=False, receipt_only=True)
+    if len(widths) > 1:
+        from backend.domains.llm_wiki.review_pool import pool
+        parts = []
+        start = offset
+        for width in widths:
+            parts.append(base(start, entries[start:start + width]))
+            start += width
+        combined = pool(reader, prepared, parts)
+        if combined is None:
+            restore_parts(engine.state, offset, widths)
+            return parts[0]
+        prepared = combined
+    if slot:
+        prepared.payload["_review_output_tokens"] = slot["output"]
+    return prepared
+
+
+def _build_batch(engine: SemanticReader, batch: list[dict[str, object]], destinations: list[Target],
+                 offset: int, global_map: str, notes_map: str, checkpoints: evidence_lookup.ReviewCheckpointKeys,
+                 specialist: bool, pooled: bool) -> ReviewBatch:
+    reader = engine.reader
     pending = engine.state.get("pending_review_groups", {})
     targets = destinations[offset:offset + len(batch)]
     original = evidence_lookup.originals(reader.chunks)
@@ -183,7 +231,9 @@ def prepare_batch(engine: SemanticReader, entries: list[dict[str, object]], dest
     disputed = len(batch) == 1 and disputed_pdf(kind, offset, pending)
     if eligible and disputed:
         specialist = True
-    if reader.legacy_review:
+    if pooled:
+        retrieved: list[dict[str, object]] = []
+    elif reader.legacy_review:
         present = {s["id"] for _, _, _, _, sources in targets for s in sources}
         retrieved = relevant([s for s in original if s["id"] not in present], encoded(batch), engine.deps.count_tokens, limit)
     else:
@@ -193,7 +243,7 @@ def prepare_batch(engine: SemanticReader, entries: list[dict[str, object]], dest
         "global_map": global_map, "all_notes_map": notes_map, "notes": batch,
         "available_originals": evidence_lookup.catalog(original, engine.deps.count_tokens, auxiliary_limit(reader.budget, 12, 6000)),
         "retrieved_originals": [source_view(s) for s in retrieved],
-        "brain_notes": reader.relevant_index(encoded(batch), [target[3] for target in targets],
+        "brain_notes": [] if pooled else reader.relevant_index(encoded(batch), [target[3] for target in targets],
                                               maximum=8, limit=auxiliary_limit(reader.budget, 12, 4000)),
         "properties": fields(reader.dimensions),
         "instruction": "Reassess every prior_observation against the original evidence; retain in warnings only limitations still present and relevant to the supplied notes. Explain resolved observations in assessment. Review EVERY supplied note against its original evidence and the joint map of ALL notes. Correct false attribution, missing caveats, contradicted conclusions and unsupported links. Brain notes are current navigation candidates, never source evidence: reassess proposed connections and remove unsupported ones. Full adjacent originals are supplied as support: read them before declaring a page-ending sentence incomplete. Correct all validation_issues, undefined footnotes, leaked numeric source links and corrupt language. Return only changed notes with their one-based position; unchanged notes are retained by the application. Preserve distinct substantive ideas. You may omit a note only when the active reading policy excludes its original passage or the supplied source cannot support any substantive note (for example isolated metadata or a detached connector). Give a specific source-grounded omit_reason; never omit substantive content to avoid correcting it, and never change workflow state. Excluded passages remain covered and available as context. New quotes must be exact originals and include the note's own primary passage. In unresolved_issues list each note with a remaining defect or missing evidence that prevents a reliable interpretation; do not bury defects in warnings. Warnings describe only limitations genuinely present in the original, not unfinished corrections. An empty changes list means you found no needed correction, not that accuracy is guaranteed.",
@@ -317,8 +367,9 @@ def validate_answer(answer: dict[str, object], batch: ReviewBatch, reader: Conte
                 " Describe resolved findings in assessment. Warnings are for unresolved reading defects, not"
                 " a request for independent external fact-checking of correctly attributed source claims.")
         if batch.payload.get("separate_pdf_assessment"):
-            from backend.domains.llm_wiki.disputed_review import require_revision
-            require_revision(notes[0], batch.targets[0][2])
+            from backend.domains.llm_wiki.disputed_review import disputed_positions, require_revision
+            for number in disputed_positions(record(batch.payload.get("disputed_claims"))):
+                require_revision(notes[number - 1], batch.targets[number - 1][2])
         if findings:
             validate_resolution_proofs(answer, findings, notes, [t[3] for t in batch.targets],
                                        [t[2] for t in batch.targets], batch.evidence,
@@ -332,6 +383,8 @@ def ask_batch(reader: ContextualReader, batch: ReviewBatch,
     from backend.domains.llm_wiki.review_continuity import complete_edges
     # Only this isolated reader writes its unique phase checkpoint. Shared state,
     # progress, warnings and the final note order belong to the coordinator.
+    if batch.receipt_only:
+        raise ReadingCheckpointUnavailable("A saved review must be replanned before dispatch")
     worker = reading_worker(reader, owners=batch.checkpoint_owners)
     baseline = preload(worker, batch)
     batch = complete_edges(worker, baseline)
@@ -393,9 +446,8 @@ def _ask_rounds(worker: ContextualReader, batch: ReviewBatch, report: Callable[[
         executor = reviewer if batch.pdf_reviewer else None
         try:
             if executor is not None:
-                from backend.services.reading_correction_facsimile import attach_review_visual_pages
-
-                executor, payload = attach_review_visual_pages(executor, worker, [t[3] for t in batch.targets], payload)
+                from backend.services.reading_correction_facsimile import attach_review_panels
+                executor, payload = attach_review_panels(executor, worker, [t[3] for t in batch.targets], payload, batch.parts)
             slot = "joint-proposal" if proposed.payload.get("separate_pdf_assessment") else "semantic-review"
             answer = worker.ask(f"{slot}-{batch.key[:20]}-v{REVIEW_QUALITY_VERSION}-evidence-{round_number}", "verify",
                                 payload, check_round, batch.schema, validate_cached=lambda answer: check_round(answer, replay=True),
@@ -480,17 +532,19 @@ def recover_wave(engine: SemanticReader, failures: list[tuple[ReviewBatch, Excep
     from backend.services.reading_budget import ReadingBudgetError
     fatal = []
     limits = []
+    declined = []
     for batch, error in sorted(failures, key=lambda item: item[0].offset):
         reservation_rejected = isinstance(error, ReadingBudgetError) and str(error) in {
             "reading_budget_pending_cost", "reading_budget_exhausted"}
+        preflight = reservation_rejected or isinstance(error, ReadingInputTooLarge)
         if reservation_rejected and str(error) == "reading_budget_pending_cost" and completed:
             # An overlapping request may have held the remaining allowance.
             # Retry after it settles, with its result cached. No paid blind retry:
             # the SDK must reserve again; a wave without new progress splits.
             continue
-        elif len(batch.entries) > 1 and (
-            _has_answer_tokens(error) or reservation_rejected or isinstance(error, ReadingInputTooLarge)
-        ):
+        elif preflight and batch.has_margin:
+            declined.append(batch.offset)
+        elif len(batch.entries) > 1 and (_has_answer_tokens(error) or preflight):
             # A pre-transmission reservation can reject a large group while a
             # complete smaller group fits. Keep every note and its full maps;
             # halve only unsaved work, ending at one note if the cap still blocks.
@@ -500,7 +554,12 @@ def recover_wave(engine: SemanticReader, failures: list[tuple[ReviewBatch, Excep
     if not fatal:
         # A sibling split must not change the key of a possibly paid review.
         # Classify the complete drained wave before mutating shared grouping.
+        for offset in declined:
+            engine.state["review_pool"].pop(str(offset), None)
         for failed, limit, reservation in limits:
+            if failed.parts:
+                restore_parts(engine.state, failed.offset, failed.parts)
+                continue
             if reservation and not failed.pdf_reviewer:
                 engine.state["review_size_limit"] = min(limit, engine.state.get("review_size_limit", limit))
                 continue
@@ -529,20 +588,27 @@ def _fatal_error(batch: ReviewBatch, error: Exception) -> bool:
     if isinstance(error, PassageReviewIssue):
         return False
     if isinstance(error, ReadingBudgetError):
-        if str(error) == "reading_budget_pending_cost":
+        if str(error) == "reading_budget_pending_cost" or (batch.has_margin and str(error) == "reading_budget_exhausted"):
             return False
         return len(batch.entries) == 1 or str(error) != "reading_budget_exhausted"
-    if isinstance(error, ReadingInputTooLarge) or _has_answer_tokens(error):
+    if isinstance(error, ReadingInputTooLarge):
+        return len(batch.entries) == 1 and not batch.has_margin
+    if _has_answer_tokens(error):
         return len(batch.entries) == 1
     return True
 
 
 def run_review_queue(engine: SemanticReader, batches: Iterator[ReviewBatch], deferred: set[str],
                      checkpoints: evidence_lookup.ReviewCheckpointKeys) -> bool:
+    continued = False
     def pending_batches() -> Iterator[ReviewBatch]:
+        nonlocal continued
         prior = engine.state.setdefault("pending_review_groups", {})
         for batch in batches:
             if batch.key in deferred or (checked := revalidate_saved_batch(engine, batch)) is None:
+                continue
+            if checked.receipt_only:
+                continued = True  # Invalidated. Rebuild full sources and preflight on the next wave.
                 continue
             if batch.key in prior and engine.reader.job_id:
                 prior[batch.key]["review_jobs"] = list(dict.fromkeys((*batch.checkpoint_owners, engine.reader.job_id)))
@@ -558,7 +624,6 @@ def run_review_queue(engine: SemanticReader, batches: Iterator[ReviewBatch], def
     engine.save()
     failures: list[tuple[ReviewBatch, Exception]] = []
     completed = 0
-    continued = False
     for outcome in reading_queue(
         pending_batches(), lambda batch, report: ask_batch(engine.reader, batch, report), workers=REVIEW_WORKERS,
         pause_on_error=lambda error: not isinstance(error, PassageReviewIssue),
@@ -715,7 +780,8 @@ def review_batches(engine: SemanticReader, entries: list[dict[str, object]], des
     # queue to shrink unaccepted ranges. Accepted siblings stay addressable.
     if not checkpoints_only:
         localize_legacy_limit(engine.state, len(entries))
-        while not run_review_queue(engine, batches(schedule=True), deferred, checkpoints):
+        install_plan(engine.reader, engine.state, entries, destinations, pdf_repairs, checkpoints, layout_pages or {})
+        while not dispatch(engine, batches(schedule=True), deferred, checkpoints):
             pass
     for batch in batches():
         if batch.key in deferred:

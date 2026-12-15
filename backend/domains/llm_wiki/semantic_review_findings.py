@@ -148,6 +148,27 @@ def disputed_pdf(kind: object, offset: int, pending: dict[str, Any]) -> bool:
     return False
 
 
+def _child_finding(batch: ReviewBatch, item: dict[str, Any], finding: str) -> str:
+    """Keep local note numbers resolvable even after a joint evidence round splits."""
+    if len(batch.targets) != 1:
+        return finding
+    start = item["offset"]
+    child = (item["size"] == 1 and record(item.get("prior_finding_offsets")).get(finding) == [start]
+             and _NOTE.match(finding) and len(_NOTE.findall(finding)) == 1)
+    if child or batch.offset in scoped_offsets(item):
+        return _NOTE.sub("note_1", finding, count=1)
+    if not batch.assessment_eligible or item["size"] == 1:
+        return finding
+    return _project_finding(finding, batch.offset - start + 1)
+
+
+def _project_finding(finding: str, number: int) -> str:
+    """Localize each child before discarding the parent's note numbers."""
+    def local(match: re.Match[str]) -> str:
+        return "note_1" if int(match[1]) == number else f"other note (parent #{match[1]})"
+    return _NOTE.sub(local, finding)
+
+
 def include_prior_findings(batch: ReviewBatch, pending: dict[str, Any]) -> ReviewBatch:
     existing = records(list(record(batch.payload.get("prior_findings")).values()))
     findings = {str(item["finding"]): list(cast(list[int], item["notes"])) for item in existing}
@@ -159,12 +180,7 @@ def include_prior_findings(batch: ReviewBatch, pending: dict[str, Any]) -> Revie
                 offsets = _finding_offsets(item, finding, start, size)
                 local = [i - batch.offset + 1 for i in common if i in offsets]
                 if local:
-                    # A split child may retain its original parent label even
-                    # after that parent has been pruned. Require a unique saved binding.
-                    child = (size == 1 and record(item.get("prior_finding_offsets")).get(finding) == [start]
-                             and _NOTE.match(finding) and len(_NOTE.findall(finding)) == 1)
-                    if len(batch.targets) == 1 and (child or batch.offset in scoped_offsets(item)):
-                        finding = _NOTE.sub("note_1", finding, count=1)
+                    finding = _child_finding(batch, item, finding)
                     positions = findings.setdefault(finding, [])
                     positions.extend(number for number in local if number not in positions)
     if not findings:
@@ -172,7 +188,9 @@ def include_prior_findings(batch: ReviewBatch, pending: dict[str, Any]) -> Revie
     payload, schema = dict(batch.payload), deepcopy(batch.schema)
     if existing and "resolution_proofs" in schema["required"]:
         schema["required"].remove("resolution_proofs")
-    if batch.assessment_eligible:
+    from itertools import accumulate
+    singles = {pos for pos, width in zip(accumulate(batch.parts), batch.parts, strict=True) if width == 1}
+    if batch.assessment_eligible or any(singles.intersection(row) for row in findings.values()):
         batch = replace(batch, pdf_reviewer=True)
         payload["prior_findings"] = {f"issue_{i}": {"finding": text, "notes": positions}
                                      for i, (text, positions) in enumerate(findings.items(), 1)}
@@ -202,6 +220,10 @@ def defer_review(engine: SemanticReader, batch: ReviewBatch, issue: PassageRevie
         for index, reason in issue.pending.items():
             offset = batch.offset + index
             specific = {message: [offset] for message in issue.objections.get(index, [])}
+            if batch.pdf_reviewer and len(batch.targets) > 1:
+                # The original reason stays on record. Only each child's own
+                # obligations are used when its independent assessor resumes.
+                specific = {_project_finding(message, index + 1): [offset] for message in specific}
             child = keys.individual_key(offset)
             hold(child, offset, [batch.targets[index]], reason, specific if issue.followup else specific or {reason: [offset]})
             if issue.followup:

@@ -112,6 +112,7 @@ class SemanticReader:
             self.state["resolved_language"] = reader.language
         if not selected_resume:
             self.state["review_continuity"] = 1
+            self.state["review_planning"] = 1
         for plan in self.state['plans'].values():
             for row in records(plan.get('coverage')):
                 validate_boundary_coverage(row.get('reason', ''))

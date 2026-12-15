@@ -231,7 +231,7 @@ def bind_image(operation: AgentOperation, envelope: Any, png: bytes | tuple[byte
             raise ValueError('Visual page request requires the bound visual evidence')
         from backend.services.reading_visual_message import crop_digest
         if isinstance(png, tuple):
-            if phase != "interpret" or visual.get("panel_sha256") != [sha256(part).hexdigest() for part in png]:
+            if phase not in {"interpret", "verify", "source-assessment"} or visual.get("panel_sha256") != [sha256(part).hexdigest() for part in png]:
                 raise ValueError("Changed visual page panel")
         elif "panel_sha256" in visual:
             raise ValueError("Missing visual page panel")
@@ -304,3 +304,63 @@ def planned_panels(runtime: Any, reader: ContextualReader, origin_id: str, pages
     if runtime.count_structured_tokens(wire) + 2048 * len(pages) + 256 > runtime.input_budget:
         raise ReadingInputTooLarge("Planned PDF panels exceed capacity")
     return replace(runtime, correction_crop=crop), updated
+
+
+def attach_review_panels(reviewer: Any, reader: ContextualReader, primaries: list[dict[str, object]],
+                         payload: dict[str, Any], widths: tuple[int, ...]) -> tuple[Any, dict[str, Any]]:
+    """Reuse the original panels verbatim, including individually corroborated OCR."""
+    from backend.domains.llm_wiki.reading_batch_recovery import ReadingInputTooLarge
+    from backend.services.reading_visual_message import ReadingCrop, crop_digest
+
+    if not widths:
+        return attach_review_visual_pages(reviewer, reader, primaries, payload)
+    layout = review_layout_locations(reader, primaries)
+    if (len(layout) != len(primaries) or len({o for o, _ in layout.values()}) != 1
+            or len(set(layout.values())) > 4 or sum(widths) != len(primaries)):
+        raise ReadingInputTooLarge("Cannot bind adjacent review panels")
+    images: dict[bytes, list[int]] = {}
+    verified = []
+    reasons = {}
+    instructions = []
+    documents: set[str] = set()
+    illustrated = {}
+    offset = 0
+    for width in widths:
+        end = offset + width
+        # Only the OCR gate needs note-local data. A partial set of sources
+        # cannot interpret positions in the full quote catalog. Price and
+        # bind the complete payload with all its links in _structured_input.
+        part: dict[str, object] = {k: payload[k] for k in ("prior_findings", "provisional_review", "evidence_lookup") if k in payload}
+        part.update(notes=payload["notes"][offset:end], instruction="")
+        runtime, result = attach_review_visual_pages(reviewer, reader, primaries[offset:end], part)
+        expected = sorted({layout[i][1] for i in range(offset, end)})
+        instructions.append(str(result["instruction"]))
+        if scan := result.get("corroborated_scan"):
+            verified.append(scan)
+        else:
+            visual = result.get("visual_pages")
+            if not isinstance(visual, dict) or visual.get("pages") != expected or not isinstance(runtime.correction_crop, bytes):
+                raise ReadingInputTooLarge("Missing original review panel")
+            evidence = result.get("layout_evidence")
+            if not isinstance(evidence, dict):
+                raise ReadingInputTooLarge("Missing review layout evidence")
+            documents.add(evidence["document"])
+            illustrated.update(evidence["pages"])
+            images[runtime.correction_crop] = expected
+            reasons.update(visual["reasons"])
+        offset = end
+    updated = {**payload, "instruction": payload["instruction"] + "".join(dict.fromkeys(instructions))}
+    if verified:
+        updated["corroborated_scan"] = verified
+    if not images:
+        return reviewer, updated
+    if len(images) > 3 or len(documents) != 1:
+        raise ReadingInputTooLarge("Incompatible review panels")
+    updated["layout_evidence"] = {"document": documents.pop(), "pages": illustrated}
+    crop: ReadingCrop = next(iter(images)) if len(images) == 1 else tuple(images)
+    manifest: dict[str, Any] = {"kind": "visual_pages", "pages": sorted({p for group in images.values() for p in group}),
+                                "png_sha256": crop_digest(crop), "reasons": reasons, "panel_pages": list(images.values())}
+    if len(images) > 1:
+        manifest["panel_sha256"] = [sha256(png).hexdigest() for png in images]
+        updated["instruction"] += " Read every image. panel_pages lists the printed page labels in each image in order."
+    return replace(reviewer, correction_crop=crop), {**updated, "visual_pages": manifest}
