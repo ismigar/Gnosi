@@ -900,6 +900,10 @@ Internal links display current page titles in editors, relations, tables, galler
 
 Read-only previews hide HTML processing comments, including `<!-- ... -->` boundaries. Literal comments in fenced and inline code remain visible; stored Markdown is unchanged.
 
+For an AI connection review, Gnosi selects reading and permanent notes locally. It skips templates, superseded notes and readings awaiting review. When a large collection exceeds the 32 KiB note budget, Gnosi alternates between resources and favors distinctive words shared across them. The selection can miss connections. It makes at most one generation request and skips it when no eligible comparison remains.
+
+A new proposal links two or three notes from different known resources or includes a permanent note. It must explain the relationship and quote a passage from each supplied note in order. Gnosi checks that the passages occur in those notes. The reader judges the interpretation. At most eight new proposals enter the review queue per pass.
+
 Knowledge connections request their captions in the active UI locale through the optional `locale` query parameter. The Knowledge agent translates only proposal titles and explanations, and caches each locale per proposal. Source evidence and member IDs remain intact. Cached reads avoid another model call, and a proposal dismissed during translation is not restored.
 
 The review dialog groups affected notes and resources into expandable finding categories with title links and batches of twenty entries. Opening a finding closes the dialog and opens its record. The orphan check recognizes both `[[id|title]]` and `[[title|id]]`. Reviewing never automatically reprocesses a resource or creates a permanent note.

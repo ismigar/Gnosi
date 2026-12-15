@@ -971,6 +971,10 @@ Els enllaços interns mostren els títols actuals de les pàgines als editors, r
 
 Les previsualitzacions de lectura oculten els comentaris HTML de processament, inclosos els límits `<!-- ... -->`. Els comentaris literals dels blocs de codi i del codi en línia continuen visibles; el Markdown desat es conserva.
 
+Per proposar connexions amb IA, Gnosi selecciona localment notes de lectura i notes permanents. N’exclou les plantilles, les notes substituïdes i les lectures pendents de revisió. Si el conjunt supera els 32 KiB, Gnosi alterna recursos i prioritza les paraules poc freqüents que tenen en comú. Algunes connexions poden quedar fora de la selecció. Gnosi fa com a màxim una petició de generació i se l’estalvia si no hi ha cap comparació possible.
+
+Cada proposta nova relaciona dues o tres notes de recursos coneguts diferents o inclou una nota permanent. Ha d’explicar la relació i citar un fragment de cada nota en el mateix ordre. Gnosi comprova que els fragments apareguin a les notes corresponents. El lector valora la interpretació. A cada revisió s’afegeixen com a màxim vuit propostes noves a la safata.
+
 Les connexions del Coneixement demanen els textos en l'idioma actiu mitjançant el paràmetre de consulta opcional `locale`. L'agent del Coneixement tradueix només els títols i les explicacions i desa cada idioma per proposta. Les evidències i els identificadors de les notes es conserven. La lectura de la memòria cau evita noves crides al model, i una proposta descartada durant la traducció no es restaura.
 
 El diàleg de revisió agrupa les notes i els recursos afectats en categories desplegables amb enllaços per títol i lots de vint entrades. Obrir un resultat tanca el diàleg i obre el registre. La comprovació de notes òrfenes reconeix tant `[[id|title]]` com `[[title|id]]`. La revisió no reprocessa recursos automàticament ni crea notes permanents.
