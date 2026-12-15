@@ -12,6 +12,42 @@ from backend.agent import model_catalog, model_router
 from backend.services import ai_usage_ledger, ai_usage_transport, reading_budget
 
 
+@pytest.mark.parametrize("online", [True, False])
+def test_pre_output_limit_catalog_refreshes_even_inside_ttl(tmp_path, monkeypatch, online):
+    identifier = "gpt-6.2-sol"
+    old = {"schema": 4, "fetched_at": datetime.now(timezone.utc).isoformat(),
+           "providers": [{"id": "openai", "models": [{"id": identifier, "context_window": 1050000}]}]}
+    path = tmp_path / "catalog.json"
+    path.write_text(json.dumps(old))
+    monkeypatch.setattr(model_catalog, "_cache_path", lambda: path)
+    monkeypatch.setattr(model_catalog, "_live_ollama_models", lambda: [])
+    monkeypatch.setattr(model_catalog, "_mem_cache", None)
+    monkeypatch.setattr(model_catalog, "_mem_cached_at", 0)
+    fetched = []
+
+    def discover():
+        fetched.append(True)
+        if online:
+            model = {"id": identifier, "limit": {"context": 1050000, "output": 128000}}
+            return model_catalog.build_catalog({"openai": {"models": {identifier: model}}})
+        return None
+
+    monkeypatch.setattr(model_catalog, "_fetch_remote", discover)
+    assert model_catalog.published_cloud_model("openai", identifier) is None
+    catalog = model_catalog.load_catalog()
+    route = model_catalog.build_model_metadata_index(catalog)[f"openai:{identifier}"]
+    assert route["context_window"] == 1050000
+    assert route.get("max_output_tokens") == (128000 if online else None)
+    assert model_catalog.load_catalog() is catalog and len(fetched) == 1
+    if online:
+        monkeypatch.setattr(model_catalog, "_mem_cache", None)
+        assert model_catalog.published_cloud_model("openai", identifier)["max_output_tokens"] == 128000
+        model_catalog.load_catalog()
+        assert len(fetched) == 1
+    else:
+        assert json.loads(path.read_text()) == old
+
+
 def test_current_cloud_tariff_needs_no_live_discovery(tmp_path, monkeypatch):
     path = tmp_path / "catalog.json"
     monkeypatch.setattr(model_catalog, "_cache_path", lambda: path)

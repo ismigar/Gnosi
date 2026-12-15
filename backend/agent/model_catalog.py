@@ -41,7 +41,7 @@ MODELS_DEV_URL = "https://models.dev/api.json"
 # Bump when the compact schema gains fields: caches with an older schema are
 # treated as stale so the new fields appear right after a deploy, without
 # waiting out the TTL.
-CATALOG_SCHEMA = 4
+CATALOG_SCHEMA = 5  # Older snapshots can omit published output limits.
 _CACHE_TTL = 24 * 3600  # refresh the remote snapshot at most once a day
 _REMOTE_TIMEOUT = 8     # seconds; UI must never hang on models.dev
 _OLLAMA_TIMEOUT = 1.5   # seconds; local daemon answers instantly or not at all
