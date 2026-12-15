@@ -162,10 +162,17 @@ def offer(payload: dict[str, Any], pairs: list[list[dict[str, Any]]], *,
     schema = obj({"summary": TEXT, "combine": choices, "covered": choices, "edits": edits_schema(len(pairs), questions=questions)})
     schema["required"] = ["summary"]  # A legacy answer abstains from every rewrite.
     blocks = [view(pair) for pair in pairs]
+    guidance = ""
+    if questions and any("_idea_field" in pair[0] for pair in pairs):
+        from backend.domains.llm_wiki.editorial_classification import GUIDANCE as type_rule, PROOF
+        schema["properties"]["edits"]["items"]["properties"]["reason"] = {"anyOf": [TEXT, PROOF]}
+        guidance = type_rule
     shared = False
     for pair, block in zip(pairs, blocks, strict=True):
         seen: dict[str, int] = {}
         for note, item in zip(pair, block, strict=True):
+            if "_idea_type" in note:
+                item["idea_type"] = note["_idea_type"]
             for source, citation in zip(note["citations"], item["citations"], strict=True):
                 key = encoded(source)
                 if key in seen and len(citation["quote"]) > 32:
@@ -181,13 +188,13 @@ def offer(payload: dict[str, Any], pairs: list[list[dict[str, Any]]], *,
             " List the distinct questions answered before editing. One for same_claim, two in output order"
             " for redistribute_examples. Keep the supported principle over a case title.") + GUIDANCE
     return {**payload, "output_schema": schema, "possible_equivalents": blocks,
-            "instruction": payload["instruction"] + (INDEPENDENT if questions else INSTRUCTION) + hint +
+            "instruction": payload["instruction"] + (INDEPENDENT if questions else INSTRUCTION) + hint + guidance +
                 " Leave covered empty. Use combine only for identical titles and bodies, otherwise leave it empty."}
 
 
 def review_decisions(pairs: list[list[dict[str, Any]]], answer: dict[str, Any], language: str) -> list[list[Any]]:
     # Legacy choices cannot authorize new concatenation or deletion of distinct prose.
-    duplicates = [i for i in answer.get("combine", []) if all(
+    duplicates = [i for i in answer.get("combine", []) if "_idea_field" not in pairs[i - 1][0] and all(
         pairs[i - 1][0][k] == pairs[i - 1][1][k] for k in ("title", "body_md"))]
     return decisions(pairs, {"combine": duplicates, "edits": answer.get("edits", [])}, language=language)
 
@@ -198,7 +205,9 @@ def decisions(pairs: list[list[dict[str, Any]]], answer: dict[str, Any], *, lang
                               for kind in ("combine", "covered") for i in dict.fromkeys(answer.get(kind, []))]
     for edit in records(answer.get("edits")):
         pair = pairs[int(str(edit["pair"])) - 1]
-        resolved = resolve_titles(pair, edit)
+        from backend.domains.llm_wiki.editorial_classification import resolve
+        checked = resolve(pair, edit)
+        resolved = resolve_titles(pair, checked) if checked is not None else None
         if resolved is not None and approved(pair, resolved, language):
             result.append([signature(pair[0]), signature(pair[1]), "rewrite", resolved])
     return result
@@ -290,7 +299,13 @@ def consolidate(notes: list[dict[str, Any]], joins: list[list[Any]],
         if first == second or counts[first] != 1 or counts[second] != 1 or used.intersection((first, second)):
             continue
         pair = [index[first], index[second]]
-        changed = _apply(pair, decision, multi)
+        inputs = pair
+        if decision[2] == "rewrite" and "_classification" in decision[3]:
+            from backend.domains.llm_wiki.editorial_classification import reconcile
+            inputs = reconcile(pair, decision[3], dimensions)
+            if not inputs:
+                continue
+        changed = _apply(inputs, decision, multi)
         if not _safe(pair, changed, list(index.values())):
             continue
         index[first] = changed[0]

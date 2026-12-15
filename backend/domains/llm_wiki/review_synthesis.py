@@ -112,14 +112,48 @@ def _select_pairs(source: dict[str, Any], original: list[list[dict[str, Any]]], 
                 chosen, output = positions, candidate
         return chosen, output
 
-    selected, payload = select(list(range(len(original))))
-    if selected and pairs != original:
-        by_id = {id(pair): i for i, pair in enumerate(original)}
-        ordered = [by_id[id(pair)] for pair in pairs]
-        preferred, candidate = select(ordered, reviewer.count_tokens(encoded(payload)))
+    ordinary = [i for i, pair in enumerate(original) if "_idea_field" not in pair[0]]
+    selected, payload = select(ordinary)
+    by_id = {id(pair): i for i, pair in enumerate(original)}
+    order = [by_id[id(pair)] for pair in pairs if "_idea_field" not in pair[0]]
+    if selected and order != ordinary:
+        preferred, candidate = select(order, reviewer.count_tokens(encoded(payload)))
         if len(preferred) >= len(selected):
             selected, payload = preferred, candidate
+    if len(ordinary) < len(original):
+        from backend.domains.llm_wiki.cross_fragment_units import _quotes, signature
+        # The extra candidate can overlap an ordinary nomination. Keep the
+        # reserved distant pair and as many top-ranked comparisons as fit.
+        ids = {signature(n) for n in original[-1]}
+        eligible = [i for i in order if not ids.intersection(map(signature, original[i]))]
+        distant = bool(order and not _quotes(original[order[0]][0]) & _quotes(original[order[0]][1]))
+        if distant and order[0] not in eligible:
+            return selected, payload
+        limit = reviewer.count_tokens(encoded(payload)) if selected else None
+        def size(i: int) -> int:
+            block = offer({"instruction": ""}, [original[i]], questions=True)["possible_equivalents"]
+            return len(encoded(block).encode())
+        for keep in dict.fromkeys((len(eligible), min(len(eligible), 3), int(distant))):
+            alternatives = eligible[:keep] + sorted(eligible[keep:], key=size)
+            alternatives.insert(int(distant), len(original) - 1)
+            preferred, candidate = select(alternatives, limit)
+            if len(original) - 1 in preferred and len(preferred) >= len(selected):
+                return preferred, candidate
     return selected, payload
+
+
+def _nominations(engine: SemanticReader, worker: ContextualReader,
+                 reviewed: list[tuple[dict[str, object], dict[str, object]]] | None,
+                 questions: bool) -> list[list[dict[str, Any]]]:
+    from backend.domains.llm_wiki.cross_fragment_units import _candidates, proposals
+    from backend.domains.llm_wiki.editorial_classification import nominate
+    if not reviewed:
+        return []
+    pairs = proposals(reviewed, worker.dimensions, questions)
+    if questions and engine.state.get("review_planning"):
+        if candidate := nominate(_candidates(reviewed), worker.dimensions):
+            pairs.append(candidate)
+    return pairs
 
 
 def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: ReviewRuntime, global_map: str,
@@ -141,7 +175,7 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
         return str(saved["answer"]["summary"]).strip()
     material_ready = reviewed if engine.state.get("units_prepared") else None
     questions = bool(engine.state.get("hierarchical_reading"))
-    pairs = proposals(material_ready, worker.dimensions, questions) if material_ready else []
+    pairs = _nominations(engine, worker, material_ready, questions)
 
     def receipt(options: list[list[dict[str, Any]]], *, legacy: bool) -> str:
         shown = offer({"instruction": ""}, options, questions=questions and not legacy)
