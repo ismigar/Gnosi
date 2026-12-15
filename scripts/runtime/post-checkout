@@ -1,5 +1,5 @@
 #!/bin/bash
-# Gnosi worktree setup v2
+# Gnosi worktree setup v3
 set -euo pipefail
 [[ ${3:-} == 1 && ${1:-} =~ ^0{40}(0{24})?$ ]] || exit 0
 [[ ${GNOSI_SKIP_WORKTREE_SETUP:-} != 1 && ${GNOSI_VERIFY_ONLY:-} != 1 ]] || exit 0
@@ -10,26 +10,73 @@ common=$(git rev-parse --path-format=absolute --git-common-dir)
 # Never auto-execute checkout scripts from an unknown pull request.
 approved=$(git rev-parse --verify refs/gnosi/setup-source)
 trusted=false
+bases=()
 for tip in refs/remotes/origin/main "$approved" $(git config --local --get-all gnosi.trustedSetupCommit || :); do
+    if git rev-parse --verify --quiet "$tip^{commit}" >/dev/null; then
+        bases+=("$tip")
+    fi
     if git merge-base --is-ancestor "$2" "$tip" 2>/dev/null; then
         trusted=true
         break
     fi
 done
-# Resolve the exact local batch tip at checkout time. A remote-tracking
-# branch, a topic based on the batch or a merge's side parent is not a tip.
+# A reviewed daily tip can also be the base of a new development branch.
+# Only include it when the target actually descends from that integration.
 if [[ $trusted != true ]]; then
-    while read -r ref symbolic; do
+    while read -r ref oid symbolic; do
         [[ -z $symbolic && $ref =~ ^refs/heads/daily/[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || continue
         # A newly created tracking branch can just be a renamed external PR.
         # Require a local integration on this branch before running its code.
         entry=$(git reflog show -1 --format='%H %gs' "$ref")
         case "$entry" in
-            "$2 commit:"*|"$2 commit ("*|"$2 merge "*|"$2 cherry-pick:"*|"$2 rebase (finish):"*)
-                trusted=true
-                break ;;
+            "$oid commit:"*|"$oid commit ("*|"$oid merge "*|"$oid cherry-pick:"*|"$oid rebase (finish):"*)
+                if [[ $oid == "$2" ]]; then
+                    trusted=true
+                    break
+                fi
+                bases+=("$oid") ;;
         esac
-    done < <(git for-each-ref --points-at "$2" --format='%(refname) %(symref)' refs/heads/daily/)
+    done < <(git for-each-ref --merged="$2" --format='%(refname) %(objectname) %(symref)' refs/heads/daily/)
+fi
+# Require a real local branch and an unbroken chain of locally created
+# commits. Checking just the last reflog entry would let one local edit hide
+# a fetched parent. Include every parent of merges, not just the first.
+local_history() {
+    local target=$1
+    git for-each-ref --points-at "$target" --format='%(refname) %(symref)' refs/heads/ |
+        awk 'NF == 1 && /^refs\/heads\// { found=1 } END { exit !found }' || return 1
+    [[ ${#bases[@]} -gt 0 ]] || return 1
+    # Reflogs are local. Fetch, reset, branch creation, cherry-pick and
+    # fast-forward records alone are not evidence of local authorship.
+    {
+        git rev-list "$target" --not "${bases[@]}" &&
+        git log -g --all --no-notes --no-show-signature --format='%H %gD %gs'
+    } | awk '
+        NF == 1 { ids[++n]=$1; next }
+        $2 ~ /^(HEAD|worktrees\/[^\/]+\/HEAD|refs\/heads\/.*)@\{[0-9]+\}$/ {
+            ref=$2
+            sub(/@\{[0-9]+\}$/, "", ref)
+            if ($3 == "commit:" || ($3 == "commit" && $4 == "(merge):") ||
+                ($3 == "merge" && /: Merge made by the /)) made[$1]=1
+            if (ref in amend) previous[amend[ref]]=$1
+            delete amend[ref]
+            if ($3 == "commit" && $4 == "(amend):") amend[ref]=$1
+        }
+        END {
+            if (!n) exit 1
+            for (i=1; i<=n; i++) {
+                id=ids[i]
+                while (!(id in made) && (id in previous)) {
+                    if (seen[id] == i) exit 1
+                    seen[id]=i
+                    id=previous[id]
+                }
+                if (!(id in made)) exit 1
+            }
+        }'
+}
+if [[ $trusted != true ]] && local_history "$2"; then
+    trusted=true
 fi
 if [[ $trusted != true ]]; then
     echo "Gnosi: unreviewed checkout. Skipping automatic dependency installation." >&2

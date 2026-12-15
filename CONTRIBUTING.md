@@ -57,8 +57,12 @@ It leaves custom hooks alone and skips ordinary switches and checkouts without
 files. In addition to the history of origin/main and the approved installer,
 it accepts the current tip of each local `daily/YYYY-MM-DD` after a local
 commit, merge, cherry-pick or completed rebase recorded in its reflog.
-No push is needed. Integrating code into the batch authorizes running its
-setup scripts. Remote-only refs and creating a branch from a PR do not
+Local development branches of any name also qualify before integration
+when the checkout matches a local branch tip and Git records local creation
+of every commit beyond those bases, including both sides of merges.
+No push is needed. A fetched parent, unverified rewrite or expired reflog
+can prevent automatic setup. Integrating code into the batch authorizes
+running its setup scripts. Remote-only refs and creating a branch from a PR do not
 grant this trust. An additional reviewed tip can be approved with
 `git config --local --add gnosi.trustedSetupCommit "$(git rev-parse HEAD)"`.
 Use `GNOSI_SKIP_WORKTREE_SETUP=1` for a source-only worktree. A failed

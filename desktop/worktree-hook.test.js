@@ -17,7 +17,7 @@ case "$*" in
   *refs/gnosi/setup-source) echo approved ;;
   *--local-env-vars) echo GIT_DIR ;;
   merge-base*) test "$TRUSTED" = yes ;;
-  for-each-ref*) echo "$DAILY" ;;
+  for-each-ref*) echo "$DAILY current" ;;
   reflog*) echo "$ENTRY" ;;
   *) exit 1 ;;
 esac`, { mode: 0o755 });
@@ -101,4 +101,52 @@ test('legacy retry repairs missing bridge or SDK but reuses a complete setup', {
     assert.equal(result.status, 0, result.stderr);
     assert.equal(fs.readFileSync(path.join(root, 'calls'), 'utf8'), expected);
   }
+});
+
+test('local branches require creation evidence for every pending parent', { skip: process.platform === 'win32' }, t => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'gnosi-local-tip-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1',
+    GNOSI_VERIFY_ONLY: '0', GNOSI_SKIP_WORKTREE_SETUP: '0' };
+  const git = (...args) => {
+    const result = spawnSync('git', args, { cwd, env, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  git('init', '-q');
+  git('config', 'user.name', 'test');
+  git('config', 'user.email', 'test@example.invalid');
+  git('commit', '--allow-empty', '-qm', 'base');
+  const base = git('rev-parse', 'HEAD');
+  git('update-ref', 'refs/gnosi/setup-source', base);
+  fs.mkdirSync(path.join(cwd, 'scripts/runtime'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, 'scripts/runtime/setup-worktree.sh'), 'echo setup-ran');
+  // Simulate only the linked-worktree path check. Use real Git history and reflogs.
+  fs.writeFileSync(path.join(cwd, 'git'), `#!/bin/bash
+if [[ $* == 'rev-parse --absolute-git-dir' ]]; then echo "$PWD/.git/worktrees/test"; exit; fi
+PATH=$ORIGINAL_PATH exec git "$@"
+`, { mode: 0o755 });
+  function check(expected) {
+    const hook = path.resolve(__dirname, '../scripts/runtime/post-checkout');
+    const result = spawnSync('/bin/bash', [hook, '0'.repeat(40), git('rev-parse', 'HEAD'), '1'], {
+      cwd, encoding: 'utf8', env: { ...env, ORIGINAL_PATH: env.PATH, PATH: cwd + ':' + env.PATH },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.includes('setup-ran'), expected, result.stdout + result.stderr);
+  }
+  git('checkout', '-qb', 'experiments/unsent');
+  git('commit', '--allow-empty', '-qm', 'one');
+  git('commit', '--allow-empty', '-qm', 'two');
+  check(true);
+  git('commit', '--amend', '--allow-empty', '-qm', 'rewrite two');
+  check(true);
+  const external = git('commit-tree', 'HEAD^{tree}', '-p', base, '-m', 'external');
+  git('update-ref', 'refs/remotes/vendor/topic', external);
+  git('checkout', '-qb', 'feature/copied', external);
+  check(false);
+  git('commit', '--allow-empty', '-qm', 'local edit after external commit');
+  check(false);
+  git('checkout', '-q', 'experiments/unsent');
+  git('merge', '--no-ff', '-qm', 'merge external', external);
+  check(false);
 });
