@@ -135,3 +135,44 @@ def test_expensive_section_does_not_veto_independent_complete_sections():
     assert _allocate(costs, 11) == {"c1", "c2"}
     assert _allocate(costs, 4) == set()
     assert len(_allocate(costs, 17)) == 5
+
+
+def test_visual_constraint_allows_moving_a_different_break():
+    from backend.domains.llm_wiki.adaptive_sections import adaptive_batches, _panels
+    from backend.domains.llm_wiki.semantic_context import chunk_view
+
+    items = [chunk(i, "Parent", "Heading" if i <= 5 else "Next") for i in range(1, 9)]
+    views = list(map(chunk_view, items))
+    baseline = [views[:4], views[4:]]
+    visual = {"book": {i: ("image",) for i in (1, 2, 3, 5, 6, 7, 8)}}
+    planned = adaptive_batches(items, views, len, 40000, baseline, visual)
+    assert list(map(len, planned)) == [5, 3]
+    assert _panels(items, planned, visual) == _panels(items, baseline, visual)
+
+
+def test_implicit_units_continue_under_parent_and_leave_evidence_unchanged():
+    reader, _, _ = setup(count=1)
+    reader.dependencies.input_budget = 200000
+    items = [chunk(i, "Book", "Sources", text=t) for i, t in enumerate([
+        "Las revistas — La fecha es necesaria.", "Un detalle.",
+        "Citas de diarios — La fecha importa.", "Originales y traducciones — En rigor hay dos casos.",
+        "El ejemplo de las ediciones lo aclara."], 1)]
+    items.append(chunk(6, "Book", "Index", text="Otro ejemplo — El índice respeta los títulos."))
+    reader.chunks = items
+    before = deepcopy(items)
+    engine = SemanticReader(reader)
+    _, request = engine.prepare_interpretation(items[1:], "M")
+    assert request["payload"]["implicit_subsection"] == [
+        [1, 1, "Las revistas"], [2, 2, "Citas de diarios"], [3, 4, "Originales y traducciones"]]
+    assert items == before
+
+
+def test_keep_visual_pages_on_one_panel_if_split_would_require_another_image():
+    from backend.domains.llm_wiki.reading_hierarchy import section_batches
+    from backend.domains.llm_wiki.semantic_context import chunk_view
+
+    items = [chunk(i, "Parent", "Heading" if i <= 5 else "Next", text="A" * 6000 + ".")
+             for i in range(1, 9)]
+    views = list(map(chunk_view, items))
+    visual = {"book": {i: ("image",) for i in (5, 6)}}
+    assert list(map(len, section_batches(items, views, len, 40000, 4, visual))) == [4, 4]

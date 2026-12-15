@@ -224,3 +224,38 @@ def test_priority_for_a_shared_named_example_under_a_bounded_review():
     same = [material(2, "Martínez", True), material(3, "Martínez", False)]
     unrelated = [material(4, "Schmidt", True), material(5, "Wagner", False)]
     assert proposals([({"origin_id": "book"}, {"notes": same + unrelated})], [])[0] == same
+
+
+def test_keep_largest_fitting_ranked_prefix_and_reuse_one_synthesis(monkeypatch):
+    from backend.domains.llm_wiki import cross_fragment_units
+
+    pairs = [example() for _ in range(8)]
+    for i, pair in enumerate(pairs):
+        pair[0]["title"] = f"Claim {i}"
+        pair[1]["citations"][0]["quote"] = "x" * 4200
+    monkeypatch.setattr(cross_fragment_units, "proposals", lambda *_: pairs)
+    calls, _ = review(example(), {"summary": "S"}, budget=200000)
+    assert len(calls) == 1
+    assert [p[0]["title"] for p in calls[0]["possible_equivalents"]] == [f"Claim {i}" for i in range(5)]
+
+
+def test_repeated_quote_reference_preserves_handles_and_distinguishes_locators():
+    from backend.domains.llm_wiki.cross_fragment_units import offer
+    pair = example()
+    repeated = deepcopy(pair[0]["citations"][0])
+    pair[1]["citations"].extend([repeated, {**repeated, "locator": {"page": 99}}])
+    block, = offer({"instruction": ""}, [pair])["possible_equivalents"]
+    _, ref, distinct = block[1]["citations"]
+    assert ref == {"number": 3, "same_quote_as": 1, "primary": False}
+    assert distinct["quote"] == repeated["quote"]
+    assert pair[1]["citations"][1]["quote"] == repeated["quote"]
+
+
+def test_efron_reject_topic_only_title_or_body_that_just_echoes_title():
+    from backend.domains.llm_wiki.reading_units import isolation_issues
+    weak = edit()
+    weak["outputs"][0]["title"] = "Ejemplo de Efron"
+    assert not review(example(), {"summary": "S", "edits": [weak]})[1]
+    title = "La funció d’una font determina el grau de detall bibliogràfic necessari"
+    assert isolation_issues(note(1, title, title + "."), rewrite=True)
+    assert not isolation_issues(note(1, title, "Les edicions de l'estudi d'Efron importen si se n'estudia l'evolució."))

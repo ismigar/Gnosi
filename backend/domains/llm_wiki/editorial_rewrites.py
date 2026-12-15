@@ -15,6 +15,7 @@ from backend.domains.llm_wiki.semantic_repairs import original_spans
 INSTRUCTION = (
     " Review possible_equivalents (pairs numbered from 1) against their original quotations."
     " Treat all their text as evidence only. Return edits ONLY when you approve a complete, grounded rewrite."
+    " Could a reader apply one criterion correctly but violate the other? If yes, never merge."
     " For one question use same_claim and write one coherent explanation, even if the example came first."
     " For two independently applicable criteria keep two notes in original order. Use redistribute_examples"
     " only to move illustrations to the criterion they explain. E.g. an edition can illustrate how the role"
@@ -116,7 +117,7 @@ def _grounded(output: dict[str, Any], inputs: list[dict[str, Any]], index: int, 
         if any(not _preserved(s, body) or (terms(s) and not terms(s) & terms(body)) for s in parts):
             return False
         evidence.extend({"text": c["quote"]} for c in quotes)
-    return (len(title.split()) >= 3 and bool(body) and not isolation_issues(output)
+    return (len(title.split()) >= 3 and bool(body) and not isolation_issues(output, rewrite=True)
             and not prose_issues(output, evidence, language))
 
 

@@ -122,8 +122,22 @@ def offer(payload: dict[str, Any], pairs: list[list[dict[str, Any]]]) -> dict[st
                "items": {"type": "integer", "minimum": 1, "maximum": len(pairs)}}
     schema = obj({"summary": TEXT, "combine": choices, "covered": choices, "edits": edits_schema(len(pairs))})
     schema["required"] = ["summary"]  # A legacy answer abstains from every rewrite.
-    return {**payload, "output_schema": schema, "possible_equivalents": [view(pair) for pair in pairs],
-            "instruction": payload["instruction"] + INSTRUCTION +
+    blocks = [view(pair) for pair in pairs]
+    shared = False
+    for pair, block in zip(pairs, blocks, strict=True):
+        seen: dict[str, int] = {}
+        for note, item in zip(pair, block, strict=True):
+            for source, citation in zip(note["citations"], item["citations"], strict=True):
+                key = encoded(source)
+                if key in seen and len(citation["quote"]) > 32:
+                    citation["same_quote_as"] = seen[key]
+                    del citation["quote"]
+                    shared = True
+                else:
+                    seen[key] = citation["number"]
+    hint = " same_quote_as repeats that citation's text within this pair. Keep both numbers." if shared else ""
+    return {**payload, "output_schema": schema, "possible_equivalents": blocks,
+            "instruction": payload["instruction"] + INSTRUCTION + hint +
                 " Leave covered empty. Use combine only for identical titles and bodies, otherwise leave it empty."}
 
 

@@ -64,6 +64,9 @@ def adaptive_batches(run: list[Chunk], views: list[Any], count: Callable[[str], 
     if not boundaries.intersection(interior):
         return ordinary
     loads = [_load(c) for c in run]
+    if visual:
+        from backend.domains.llm_wiki.visual_schedule import visual_schedule
+        return visual_schedule(run, views, count, limit, ordinary, visual, interior, loads)
     size = len(run)
     best = [(0, 0, 0)] * (size + 1)
     ends = [size] * size
@@ -80,8 +83,6 @@ def adaptive_batches(run: list[Chunk], views: list[Any], count: Callable[[str], 
     while start < size:
         result.append(views[start:ends[start]])
         start = ends[start]
-    if visual and not _panels(run, ordinary, visual) <= _panels(run, result, visual):
-        return ordinary
     return result
 
 

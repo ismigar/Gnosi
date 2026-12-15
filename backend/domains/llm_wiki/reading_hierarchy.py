@@ -171,6 +171,9 @@ def orient(engine: Any, selected: list[Chunk], payload: dict[str, Any]) -> None:
                           engine.state, count, extra)
         if local:
             payload["section_maps"] = local
+            extra -= count(encoded(local))
+        from backend.domains.llm_wiki.implicit_sections import orient_units
+        orient_units(engine, selected, payload, extra)
     if not hasattr(engine, "_opening_index"):
         engine._opening_index = opening_index(engine.reader.chunks)
     if roles := opening_roles(selected, index=engine._opening_index):

@@ -23,7 +23,8 @@ PLAN = (
     " Reassign an illustration to the claim it actually clarifies. The source remains authoritative."
 )
 CHECK = (
-    " Correct titles and bodies that fail this isolation test. Check that the body actually explains"
+    " For each draft ask whether its title answers a question and its body explains that answer"
+    " without the title. If the body echoes the title, develop it using available evidence. Correct failures. Check that the body actually explains"
     " each absorbed original, including how each example supports the principle. If evidence cannot"
     " resolve a defect, request it or report the affected note in unresolved_issues."
 )
@@ -40,13 +41,18 @@ JOIN = (
     " position. Use disjoint pairs. Keep separate if either idea is independently useful or uncertain."
 )
 _DEPENDENT = re.compile(
-    r"^(?:as (?:noted|explained) above|as in the previous note|com (?:hem vist|s.ha dit) abans|"
+    r"^(?:com a la nota anterior|como en la nota anterior|comme dans la note précédente|as (?:noted|explained) above|as in the previous note|com (?:hem vist|s.ha dit) abans|"
     r"como (?:vimos|se dijo) antes|comme indiqué plus haut|(?:aquesta|esta|this|cette) (?:nota|note) anterior)\b", re.I)
 _EXAMPLE = re.compile(r"\b(?:ejemplo|exemple|example|ilustra|illustrates?|il·lustra|exemplifica|muestra con)\b", re.I)
 
 
-def isolation_issues(note: dict[str, Any]) -> list[str]:
+def isolation_issues(note: dict[str, Any], *, rewrite: bool = False) -> list[str]:
     title, body = (str(note.get(k, "")).strip() for k in ("title", "body_md"))
+    if rewrite and title and re.sub(r"[\W_]+", "", title.casefold()) == re.sub(r"[\W_]+", "", body.casefold()):
+        return ["Explain the claim in the body instead of repeating the title."]
+    if re.fullmatch(r"(?i:exemple (?:de|d[’'])|ejemplo de|example of|exemple d[eu])\s*"
+                    r"[A-ZÀ-Þ][^\W\d_]*(?:\s+[A-ZÀ-Þ][^\W\d_]*){0,3}[.:]?", title):
+        return ["State the lesson of the example in the title."]
     if _DEPENDENT.search(title) or _DEPENDENT.search(body):
         return ["Replace the opening reference to previous material with the actual subject and claim."]
     if re.fullmatch(r"(?:exemple|ejemplo|example|conclusió|conclusión|conclusion|introducció|introducción|introduction|"

@@ -107,12 +107,14 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
         summaries = reduce_for_context(worker, reviewer, material, complete_fits)
         payload = {**base, "reviewed_evidence": summaries, "instruction": instruction}
     # Offer edits only in space left after accounting for *all* review findings.
-    while pairs:
-        candidate = offer(payload, pairs)
+    for size in range(len(pairs), 0, -1):
+        candidate = offer(payload, pairs[:size])
         if (len(encoded(candidate["possible_equivalents"]).encode()) <= 25000 and fits("source-synthesis", candidate)):
             payload = candidate
+            pairs = pairs[:size]
             break
-        pairs = pairs[:len(pairs) // 2]
+    else:
+        pairs = []
     schema = payload["output_schema"]
 
     def validate(answer: dict[str, object]) -> None:
