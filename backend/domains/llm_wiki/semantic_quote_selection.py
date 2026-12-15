@@ -30,6 +30,7 @@ class QuoteSelection:
 
     categories: Choices = field(default_factory=dict)
     original: QuoteSelection | None = None
+    review_titles: tuple[str, ...] = ()
 
     def restore(self, text: str, *, draft_schema: dict[str, Any] | None = None) -> str:
         """Validate provider-local IDs before copying the original characters."""
@@ -157,6 +158,9 @@ class QuoteSelection:
             note["quote_source_keys"] = [self.quote_sources[c["source"]] for c in citations]
 
     def _review_note(self, note: dict[str, Any], index: int) -> dict[str, Any]:
+        if self.review_titles:
+            from backend.domains.llm_wiki.review_transport import restore_review_fields
+            note = restore_review_fields(note, self.review_titles, index)
         if self.own_primary_ids and not set(note["primary_quote_ids"]).intersection(self.own_primary_ids[index]):
             raise ValueError("A linked citation must keep an exact anchor from the note's own original")
         return decode_categories(restore_note(note, self.quotes, self.quote_sources), self.categories)
@@ -417,8 +421,10 @@ def quote_selection(request: dict[str, Any], *, number_audit_evidence: bool = Tr
         share_provisional(payload, quotes, quote_sources)
     from backend.domains.llm_wiki.reading_references_compact import compact_catalog
     compact_catalog(payload)
+    from backend.domains.llm_wiki.review_transport import review_fields
+    titles = review_fields(payload, schema)
     selection = QuoteSelection(encoded(payload), schema, quotes, str(phase), primary_ids, quote_sources,
-                               own_primary_ids=own_primary_ids, categories=categories)
+                               own_primary_ids=own_primary_ids, categories=categories, review_titles=titles)
     compact = payload.get("whole_section") or payload.get("compact_response")
     return compact_selection(selection) if compact else selection
 

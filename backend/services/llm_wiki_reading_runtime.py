@@ -504,7 +504,7 @@ class ReadingRuntime:
             try:
                 if selection and selection.phase == "verify":
                     from backend.domains.llm_wiki.review_categories import category_repair
-                    semantic_repair = (category_repair(text, selection.schema, selection.categories)
+                    semantic_repair = (category_repair(text, selection.schema, selection.categories, selection.review_titles)
                                        or selection.review_repair(text, error))
                 else:
                     draft = selection.draft_for_repair(text) if selection else text

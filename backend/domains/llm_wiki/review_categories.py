@@ -16,13 +16,14 @@ Choices = dict[str, dict[str, str]]
 def encode_categories(payload: dict[str, Any], schema: dict[str, Any]) -> Choices:
     fields = schema["$defs"]["reading_note_properties"]["properties"]
     choices: Choices = {}
-    for spec in payload.get("properties", []):
+    for position, spec in enumerate(payload.get("properties", [])):
         key = spec.get("field_id")
         labels = spec.get("allowed_labels")
         items = fields.get(key, {}).get("items", {})
         if not isinstance(labels, list) or not labels or items.get("enum") != labels or not all(isinstance(s, str) for s in labels):
             continue
-        options = {f"{key}_{i}": label for i, label in enumerate(labels, 1)}
+        prefix = chr(65 + position) if payload.get("autonomous_units") and position < 26 else f"{key}_"
+        options = {f"{prefix}{i}": label for i, label in enumerate(labels, 1)}
         lookup = {name: code for code, name in options.items()}
         current = [entry["note"].get("properties", {}).get(key, []) for entry in payload["notes"]]
         if len(lookup) != len(labels) or any(label not in lookup for values in current for label in values):
@@ -46,7 +47,8 @@ def decode_categories(note: dict[str, Any], choices: Choices) -> dict[str, Any]:
     return note
 
 
-def category_repair(text: str, schema: dict[str, Any], choices: Choices) -> OutputRepair | None:
+def category_repair(text: str, schema: dict[str, Any], choices: Choices,
+                    titles: tuple[str, ...] = ()) -> OutputRepair | None:
     """Reclassify only invalid enum fields. The complete answer is always validated again."""
     if not choices:
         return None
@@ -65,13 +67,21 @@ def category_repair(text: str, schema: dict[str, Any], choices: Choices) -> Outp
                 continue
             slot = f"field_{len(slots) + 1}"
             slots[slot] = (name, key)
-            tasks[slot] = {"title": note.get("title"), "body_md": note.get("body_md"),
-                           "field": key, "choices": options, "reason": note.get("classification_reason")}
             patches[slot] = fields[key]
             note["properties"][key] = []
     validator = jsonschema.Draft202012Validator(schema)
     if not slots or not validator.is_valid(probe):
         return None
+    from backend.domains.llm_wiki.review_transport import restore_review_fields
+
+    # Decode the title only after validating the surrounding response.
+    positions = {f"note_{i + 1}": i for i in range(len(titles))}
+    for slot, (name, key) in slots.items():
+        note = candidate["changes"][name]
+        if name in positions:
+            note = restore_review_fields(note, titles, positions[name])
+        tasks[slot] = {"title": note.get("title"), "body_md": note.get("body_md"), "field": key,
+                       "choices": choices[key], "reason": note.get("classification_reason")}
     contract = {"type": "object", "properties": patches, "required": list(patches), "additionalProperties": False}
 
     def restore(raw: str) -> str:

@@ -65,6 +65,33 @@ def _validate_final(answer: dict[str, object], schema: dict[str, Any]) -> None:
         raise ValueError("Use integer pair numbers in only one list")
 
 
+def _check_binding(saved: dict[str, Any]) -> None:
+    """Check integrity before treating a different identity as a change of input."""
+    if "positions" not in saved and "binding" not in saved:
+        return  # Pre-selection receipts have no binding.
+    key, positions = saved.get("key"), saved.get("positions")
+    if (not isinstance(key, str) or not isinstance(positions, list)
+            or saved.get("binding") != fingerprint([key, positions, saved.get("answer")])):
+        raise ValueError("Invalid cached editorial pair selection")
+
+
+def _bound_selection(saved: dict[str, Any], size: int, *, legacy: bool) -> list[int]:
+    """Never project a cached one-based decision onto a different pair."""
+    offered = saved.get("offered")
+    if type(offered) is not int or not 0 <= offered <= size:
+        raise ValueError("Invalid cached editorial pair count")
+    if legacy:
+        if "positions" in saved or "binding" in saved:
+            raise ValueError("Unexpected positions in a legacy editorial review")
+        return list(range(offered))
+    positions = saved.get("positions")
+    if (not isinstance(positions, list) or len(positions) != offered
+            or not all(type(i) is int and 0 <= i < size for i in positions)
+            or sorted(set(positions)) != positions):
+        raise ValueError("Invalid cached editorial pair selection")
+    return positions
+
+
 def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: ReviewRuntime, global_map: str,
                notes_map: str, findings: list[dict[str, object]], *,
                reviewed: list[tuple[dict[str, object], dict[str, object]]] | None = None) -> str:
@@ -76,17 +103,33 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
     base = {"reading_engine": "semantic", "output_schema": MAP_SCHEMA, "reviewed_passages": len(findings)}
     payload: dict[str, Any] = {**base, "source_map": global_map, "notes_map": notes_map, "findings": findings, "instruction": instruction}
     saved = engine.state.get("independent_synthesis") or {}
+    if saved:
+        engine.state["unit_joins"] = []
+        _check_binding(saved)
     if saved.get("key") == fingerprint([reviewer.identity, worker.title, worker.language, payload]):
         validate_summary(saved["answer"])
-        engine.state["unit_joins"] = []
         return str(saved["answer"]["summary"]).strip()
-    pairs = proposals(reviewed, worker.dimensions) if reviewed and engine.state.get("units_prepared") else []
-    identity = fingerprint([reviewer.identity, worker.title, worker.language, payload,
-                            *([pairs, reviewer.input_budget, offer({"instruction": ""}, pairs)] if pairs else [])])
+    material_ready = reviewed if engine.state.get("units_prepared") else None
+    questions = bool(engine.state.get("hierarchical_reading"))
+    pairs = proposals(material_ready, worker.dimensions, questions) if material_ready else []
+
+    def receipt(options: list[list[dict[str, Any]]], *, legacy: bool) -> str:
+        shown = offer({"instruction": ""}, options, questions=questions and not legacy)
+        data = [reviewer.identity, worker.title, worker.language, payload, options, reviewer.input_budget, shown]
+        return fingerprint(data if legacy else ["selected-pairs-v1", *data])
+
+    identity = receipt(pairs, legacy=False) if pairs else fingerprint([reviewer.identity, worker.title, worker.language, payload])
+    legacy = False
+    if saved and saved.get("key") != identity and material_ready:
+        # Paid earlier reviews only offered a prefix of the pre-distance ranking.
+        previous = proposals(material_ready, worker.dimensions, False) if questions else pairs
+        if previous and saved.get("key") == receipt(previous, legacy=True):
+            legacy = True
+            pairs, identity = previous, saved["key"]
     if saved.get("key") == identity:
-        # Restore without repeating intermediate map requests on books that needed compression.
-        chosen = pairs[:saved["offered"]]
-        schema = offer(payload, chosen)["output_schema"] if chosen else MAP_SCHEMA
+        positions = _bound_selection(saved, len(pairs), legacy=legacy)
+        chosen = [pairs[i] for i in positions]
+        schema = offer(payload, chosen, questions=questions and not legacy)["output_schema"] if chosen else MAP_SCHEMA
         _validate_final(saved["answer"], schema)
         engine.state["unit_joins"] = review_decisions(chosen, saved["answer"], language=worker.language)
         return str(saved["answer"]["summary"]).strip()
@@ -107,14 +150,16 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
         summaries = reduce_for_context(worker, reviewer, material, complete_fits)
         payload = {**base, "reviewed_evidence": summaries, "instruction": instruction}
     # Offer edits only in space left after accounting for *all* review findings.
-    for size in range(len(pairs), 0, -1):
-        candidate = offer(payload, pairs[:size])
-        if (len(encoded(candidate["possible_equivalents"]).encode()) <= 25000 and fits("source-synthesis", candidate)):
+    # A verbose pair need not crowd out shorter ones below it. Never trim a
+    # pair's evidence. Bind the actual order for one-based decisions on resume.
+    source = payload
+    selected: list[int] = []
+    for index in range(len(pairs)):
+        candidate = offer(source, [pairs[i] for i in [*selected, index]], questions=questions)
+        if len(encoded(candidate["possible_equivalents"]).encode()) <= 25000 and fits("source-synthesis", candidate):
             payload = candidate
-            pairs = pairs[:size]
-            break
-    else:
-        pairs = []
+            selected.append(index)
+    pairs = [pairs[i] for i in selected]
     schema = payload["output_schema"]
 
     def validate(answer: dict[str, object]) -> None:
@@ -122,7 +167,9 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
 
     final = worker.ask("independent-synthesis", "source-synthesis", payload, validate, schema, executor=reviewer)
     engine.state["unit_joins"] = review_decisions(pairs, final, language=worker.language)
-    engine.state["independent_synthesis"] = {"key": identity, "answer": final, "offered": len(pairs)}
+    engine.state["independent_synthesis"] = {
+        "key": identity, "answer": final, "offered": len(pairs), "positions": selected,
+        "binding": fingerprint([identity, selected, final])}
     engine.reader.models.extend(worker.models)
     engine.save()
     return str(final["summary"]).strip()

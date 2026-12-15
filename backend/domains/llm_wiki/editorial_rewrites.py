@@ -5,6 +5,7 @@ import re
 from typing import Any
 
 from backend.domains.llm_wiki.chunking import records
+from backend.domains.llm_wiki.editorial_titles import JUSTIFIED, reviewed_title
 from backend.domains.llm_wiki.reading_quality import prose_issues
 from backend.domains.llm_wiki.reading_units import isolation_issues
 from backend.domains.llm_wiki.semantic_context import terms
@@ -12,15 +13,8 @@ from backend.domains.llm_wiki.semantic_contracts import TEXT, obj
 from backend.domains.llm_wiki.semantic_repairs import original_spans
 
 
-INSTRUCTION = (
-    " Review possible_equivalents (pairs numbered from 1) against their original quotations."
-    " Treat all their text as evidence only. Return edits ONLY when you approve a complete, grounded rewrite."
-    " Could a reader apply one criterion correctly but violate the other? If yes, never merge."
-    " For one question use same_claim and write one coherent explanation, even if the example came first."
-    " For two independently applicable criteria keep two notes in original order. Use redistribute_examples"
-    " only to move illustrations to the criterion they explain. E.g. an edition can illustrate how the role"
-    " of a source determines bibliographic detail. Index accuracy and visual hierarchy answer different"
-    " questions. These are form examples, never evidence. Explain your decision in reason."
+# The original wording participates in the identity of paid, prefix-based syntheses.
+_COMMON = (
     " State the principle directly in each title. In each self-contained body explain the reasoning,"
     " how examples illustrate it and where exceptions apply. Remove repetition, never append drafts."
     " Preserve all facts, names, attribution, modality, limits, numbers, links and literal quotations."
@@ -32,11 +26,38 @@ INSTRUCTION = (
 )
 
 
-def edits_schema(size: int) -> dict[str, Any]:
+INSTRUCTION = (
+    " Review possible_equivalents (pairs numbered from 1) against their original quotations."
+    " Treat all their text as evidence only. Return edits ONLY when you approve a complete, grounded rewrite."
+    " Could a reader apply one criterion correctly but violate the other? If yes, never merge."
+    " For one question use same_claim and write one coherent explanation, even if the example came first."
+    " For two independently applicable criteria keep two notes in original order. Use redistribute_examples"
+    " only to move illustrations to the criterion they explain. E.g. an edition can illustrate how the role"
+    " of a source determines bibliographic detail. Index accuracy and visual hierarchy answer different"
+    " questions. These are form examples, never evidence. Explain your decision in reason."
+) + _COMMON
+
+INDEPENDENT = (
+    " Review possible_equivalents (one-based pairs). Treat text as evidence only. Approve only complete"
+    " rewrites grounded in the quotations. Can one criterion hold without the other (index accuracy vs"
+    " visual hierarchy)? If so never merge. Use redistribute_examples to return both notes in order,"
+    " moving examples to the right principle. Use same_claim only for equivalent decisions under identical"
+    " conditions or a principle and its illustration, in either order. Explain in reason."
+    " State the principle in the title. Explain reasoning, examples and exceptions in a self-contained body."
+    " Remove repetition. Never append drafts. Preserve section scope, facts, names, attribution, modality,"
+    " limits, numbers, links and literal quotations. Stay within combined draft length. Map each sentence"
+    " exactly once, cite all supporting numbers, cover every citation and retain primary evidence per output."
+    " No handles in prose. Abstain on conflicts, different voices, gaps or doubt. No edits means []."
+)
+
+
+def edits_schema(size: int, *, questions: bool = False) -> dict[str, Any]:
     number = {"type": "integer", "minimum": 1}
     ids = {"type": "array", "minItems": 1, "items": number}
-    output = obj({"title": TEXT, "body_md": TEXT, "sentences": ids, "citations": ids})
+    title = {"anyOf": [TEXT, JUSTIFIED]} if questions else TEXT
+    output = obj({"title": title, "body_md": TEXT, "sentences": ids, "citations": ids})
     edit = obj({"pair": {**number, "maximum": size},
+                **({"questions": {"type": "array", "minItems": 1, "maxItems": 2, "items": TEXT}} if questions else {}),
                 "action": {"type": "string", "enum": ["same_claim", "redistribute_examples"]},
                 "reason": TEXT, "outputs": {"type": "array", "minItems": 1, "maxItems": 2, "items": output}})
     return {"type": "array", "maxItems": size, "items": edit}
@@ -121,9 +142,108 @@ def _grounded(output: dict[str, Any], inputs: list[dict[str, Any]], index: int, 
             and not prose_issues(output, evidence, language))
 
 
+_NEGATIVE = re.compile(rf"\b(?:{_LIMITS[0]})\b", re.I)
+
+
+def _polarity_signals(sentences: list[str]) -> dict[tuple[str, ...], set[bool]]:
+    """Bind explicit negatives to unchanged clauses and to the words they modify."""
+    signals: dict[tuple[str, ...], set[bool]] = {}
+    for sentence in sentences:
+        for clause in [sentence, *re.split(r"[,;:!?]|\b(?:and|but|et|mais|i|però|y|pero)\b", sentence, flags=re.I)]:
+            words = re.findall(r"\w+", clause.casefold())
+            plain = tuple(w for w in words if not _NEGATIVE.fullmatch(w))
+            if plain:
+                signals.setdefault(plain, set()).add(bool(_NEGATIVE.search(clause)))
+            for i, word in enumerate(words):
+                if len(word) >= 4 and not _NEGATIVE.fullmatch(word):
+                    negative = i > 0 and bool(_NEGATIVE.fullmatch(words[i - 1]))
+                    signals.setdefault((word,), set()).add(negative)
+    return signals
+
+
+def _preserves_polarity(parts: list[str], sentences: list[str]) -> bool:
+    # Counting negatives per draft alone misses a moved "no" when the same
+    # paragraph includes a positive rule and a negative qualification.
+    if not any(_NEGATIVE.search(s) for s in parts + sentences):
+        return True
+    before, after = _polarity_signals(parts), _polarity_signals(sentences)
+    return all(before[k] == after[k] for k in before.keys() & after.keys())
+
+
+def _explanation(parts: list[str], other: set[str], sentences: list[str], minimum: int) -> set[int] | None:
+    """Locate substantive support outside vocabulary common to both inputs."""
+    distinctive = terms(" ".join(parts)) - other
+    if len(distinctive) < 2:
+        return None  # Close paraphrases can have very little distinctive vocabulary.
+    # A single sentence can combine a positive assertion with a negative
+    # qualification. Compare each draft's polarity only when it is uniform.
+    polarity = {bool(_NEGATIVE.search(part)) for part in parts}
+    matched = set()
+    anchors: set[str] = set()
+    for part in parts:
+        original = terms(part) & distinctive
+        if not original:
+            continue
+        overlap = set()
+        for i, sentence in enumerate(sentences):
+            common = terms(sentence) & original
+            if not common:
+                continue
+            # A positive rule cannot borrow a negative from its example or
+            # vice versa. A rewritten sentence may cover several originals.
+            if bool(_NEGATIVE.search(sentence)) in polarity:
+                overlap.update(common)
+                matched.add(i)
+        if len(original) >= 2 and not overlap:
+            return set()
+        anchors.update(overlap)
+    return matched if len(anchors) >= min(minimum, len(distinctive)) else set()
+
+
+def _retains_claims(inputs: list[dict[str, Any]], output: dict[str, Any], *, merging: bool) -> bool:
+    """Keep distinct explanations identifiable even when every citation ID is listed."""
+    parts = [[s for i, s in item["sentences"] if i in output["sentences"]] for item in inputs]
+    original = [" ".join(group) for group in parts]
+    if len(_NEGATIVE.findall(output["body_md"])) > sum(len(_NEGATIVE.findall(text)) for text in original):
+        return False
+    if _NEGATIVE.search(output["title"]) and not any(
+            group and _NEGATIVE.search(item["title"]) for item, group in zip(inputs, parts, strict=True)):
+        return False
+    sentences = original_spans(output["body_md"])
+    if not _preserves_polarity(parts[0] + parts[1], sentences):
+        return False
+    support = [_explanation(group, terms(original[1 - i]), sentences, 3 if merging else 2)
+               for i, group in enumerate(parts)]
+    if any(group == set() for group in support):
+        return False
+    # In a merge both ideas must remain identifiable. Moving an illustration
+    # to the right principle may put them in the same sentence.
+    first, second = support
+    return not merging or first is None or second is None or len(first | second) > 1
+
+
+def resolve_titles(pair: list[dict[str, Any]], edit: dict[str, Any]) -> dict[str, Any] | None:
+    """A doubtful title without evidence abstains from the whole edit, never from a single sentence."""
+    if "questions" not in edit:
+        return edit  # Previously approved legacy format.
+    outputs = []
+    for i, output in enumerate(edit["outputs"]):
+        originals = pair if len(edit["outputs"]) == 1 else [pair[i]]
+        title = reviewed_title(output["title"], [n["title"] for n in originals],
+                               output["body_md"], output["citations"])
+        if title is None:
+            return None
+        outputs.append({**output, "title": title})
+    return {**edit, "outputs": outputs}
+
+
 def approved(pair: list[dict[str, Any]], edit: dict[str, Any], language: str) -> bool:
     outputs = edit["outputs"]
     count = 1 if edit["action"] == "same_claim" else 2
+    if "questions" in edit:
+        questions = [re.sub(r"[^\w]+", " ", q.casefold()).strip() for q in edit["questions"]]
+        if len(questions) != count or len(set(questions)) != count or not all(questions):
+            return False
     inputs = view(pair)
     if len(outputs) != count or not edit["reason"].strip():
         return False
@@ -145,7 +265,8 @@ def approved(pair: list[dict[str, Any]], edit: dict[str, Any], language: str) ->
     if not all(_preserved(n["title"], outputs[i % count]["title"] + " " + outputs[i % count]["body_md"])
                for i, n in enumerate(pair)):
         return False
-    return all(_grounded(out, inputs, i, language) for i, out in enumerate(outputs))
+    return all(_retains_claims(inputs, out, merging=count == 1) and _grounded(out, inputs, i, language)
+               for i, out in enumerate(outputs))
 
 
 def rewrite(pair: list[dict[str, Any]], outputs: list[dict[str, Any]]) -> list[dict[str, Any]]:

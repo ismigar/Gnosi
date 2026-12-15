@@ -292,6 +292,7 @@ class ContextualReader:
         checkpoint_scope: CheckpointScope | None = None,
         checkpoint_jobs: tuple[str, ...] = (),
         prior_review_issue: str = "",
+        validate_cached: Callable[[dict[str, object]], None] | None = None,
     ) -> dict[str, object]:
         contract = contract or (MAP_CONTRACT if phase in {"overview", "synthesis"} else NOTE_CONTRACT)
         request = {
@@ -325,8 +326,9 @@ class ContextualReader:
                 prompt,
             ]
         )
+        check_saved = validate_cached or validate
         recovered = self._restore_checkpoint((key, context_key, legacy_context_key, legacy_key), identity, request,
-                                             validate, checkpoint_scope, restore_legacy, checkpoint_jobs)
+                                             check_saved, checkpoint_scope, restore_legacy, checkpoint_jobs)
         if recovered is None and phase == "verify" and not request.get("layout_evidence"):
             from backend.domains.llm_wiki.semantic_attribution import legacy_verify_request
 
@@ -337,7 +339,7 @@ class ContextualReader:
                     [origin.get("content_hash") for origin in self.origins], encoded(legacy),
                 ])
                 recovered = self._restore_checkpoint((key, context_key, legacy_context_key, legacy_key), legacy_identity,
-                                                     legacy, validate, checkpoint_scope, restore_legacy, checkpoint_jobs)
+                                                     legacy, check_saved, checkpoint_scope, restore_legacy, checkpoint_jobs)
         if recovered is not None:
             return recovered
         recover_paid = getattr(executor, "recover_audit", None) if checkpoint_only and recover_governed else None

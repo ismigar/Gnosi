@@ -7,7 +7,10 @@ from typing import Any
 
 from backend.domains.llm_wiki.chunking import encoded, record, records
 from backend.domains.llm_wiki.contextual_reading import fingerprint
-from backend.domains.llm_wiki.editorial_rewrites import INSTRUCTION, approved, edits_schema, rewrite, view
+from backend.domains.llm_wiki.editorial_rewrites import INDEPENDENT, INSTRUCTION, approved, edits_schema, resolve_titles, rewrite, view
+from backend.domains.llm_wiki.editorial_similarity import related_claims
+from backend.domains.llm_wiki.editorial_titles import GUIDANCE
+from backend.domains.llm_wiki.review_transport import pack_pairs
 from backend.domains.llm_wiki.semantic_context import terms
 from backend.domains.llm_wiki.semantic_contracts import TEXT, obj
 from backend.domains.llm_wiki.source_structure import section_path
@@ -48,15 +51,16 @@ def _candidates(reviewed: list[tuple[dict[str, object], dict[str, object]]]) -> 
         origin = chunk.get("origin_id")
         if not origin:
             continue
-        paths = {s["id"]: [level["title"] for level in section_path(s.get("locator"))]
-                 for s in records(chunk.get("segments"))}
+        paths = {s["id"]: section_path(s.get("locator")) for s in records(chunk.get("segments"))}
         for note in records(plan["notes"]):
             if not _eligible(note) or note.get("origin_id", origin) != origin:
                 continue
             if any(c["segment_id"] in protected for c in records(note["citations"])):
                 continue
             path = paths.get(note["source_segment_id"])
-            items.append((origin, {**note, "origin_id": origin, **({"_section": path} if path else {})}))
+            section = {"_section": [level["title"] for level in path],
+                       "_section_key": [level["key"] for level in path]} if path else {}
+            items.append((origin, {**note, "origin_id": origin, **section}))
     return items
 
 
@@ -98,13 +102,19 @@ def _ranked(items: list[tuple[object, dict[str, Any]]], single: set[str]) -> lis
 
 
 def proposals(reviewed: list[tuple[dict[str, object], dict[str, object]]],
-              dimensions: list[dict[str, object]]) -> list[list[dict[str, Any]]]:
+              dimensions: list[dict[str, object]], distant_sections: bool = True) -> list[list[dict[str, Any]]]:
     """The review windows can split even one chunk. Search within each origin, in both directions."""
     items = _candidates(reviewed)
     single = {str(d["field_id"]) for d in dimensions if not d.get("multiple") or d.get("value_schema")}
     selected = []
     used: set[int] = set()
-    for _, first, second in sorted(_ranked(items, single), reverse=True):
+    ranked = sorted(_ranked(items, single), reverse=True)
+    # Reserve one opportunity for a distant restatement. Sharing literal
+    # quotations strongly favours local pairs in the usual ranking.
+    distant = related_claims(items, single, [_quotes(n) for _, n in items]) if distant_sections else []
+    for _, item in items:
+        item.pop("_section_key", None)  # Ranking only. Keep the original display and checkpoint shape.
+    for _, first, second in [*distant[:1], *ranked, *distant[1:]]:
         if first in used or second in used:
             continue
         pair = [items[first][1], items[second][1]]
@@ -117,10 +127,11 @@ def proposals(reviewed: list[tuple[dict[str, object], dict[str, object]]],
     return selected
 
 
-def offer(payload: dict[str, Any], pairs: list[list[dict[str, Any]]]) -> dict[str, Any]:
+def offer(payload: dict[str, Any], pairs: list[list[dict[str, Any]]], *,
+          questions: bool = False) -> dict[str, Any]:
     choices = {"type": "array", "maxItems": len(pairs),
                "items": {"type": "integer", "minimum": 1, "maximum": len(pairs)}}
-    schema = obj({"summary": TEXT, "combine": choices, "covered": choices, "edits": edits_schema(len(pairs))})
+    schema = obj({"summary": TEXT, "combine": choices, "covered": choices, "edits": edits_schema(len(pairs), questions=questions)})
     schema["required"] = ["summary"]  # A legacy answer abstains from every rewrite.
     blocks = [view(pair) for pair in pairs]
     shared = False
@@ -136,8 +147,13 @@ def offer(payload: dict[str, Any], pairs: list[list[dict[str, Any]]]) -> dict[st
                 else:
                     seen[key] = citation["number"]
     hint = " same_quote_as repeats that citation's text within this pair. Keep both numbers." if shared else ""
+    if questions:
+        blocks, rule = pack_pairs(blocks)
+        hint += rule + (
+            " List the distinct questions answered before editing. One for same_claim, two in output order"
+            " for redistribute_examples. Keep the supported principle over a case title.") + GUIDANCE
     return {**payload, "output_schema": schema, "possible_equivalents": blocks,
-            "instruction": payload["instruction"] + INSTRUCTION + hint +
+            "instruction": payload["instruction"] + (INDEPENDENT if questions else INSTRUCTION) + hint +
                 " Leave covered empty. Use combine only for identical titles and bodies, otherwise leave it empty."}
 
 
@@ -154,8 +170,9 @@ def decisions(pairs: list[list[dict[str, Any]]], answer: dict[str, Any], *, lang
                               for kind in ("combine", "covered") for i in dict.fromkeys(answer.get(kind, []))]
     for edit in records(answer.get("edits")):
         pair = pairs[int(str(edit["pair"])) - 1]
-        if approved(pair, edit, language):
-            result.append([signature(pair[0]), signature(pair[1]), "rewrite", edit])
+        resolved = resolve_titles(pair, edit)
+        if resolved is not None and approved(pair, resolved, language):
+            result.append([signature(pair[0]), signature(pair[1]), "rewrite", resolved])
     return result
 
 

@@ -97,6 +97,8 @@ def check_units(batch: Any, notes: list[dict[str, object]]) -> None:
             if re.search(r"(?i)\b(?:consolid\w*|covered by|duplicat\w*|redundan\w*|integrat\w*|merged|absor\w*)\b", reason):
                 raise ValueError("A consolidation requires an explicit JOIN and a grounded replacement.")
             continue
+        if getattr(batch, "defer_joins", False):
+            raise ValueError("Keep both candidates for the independent editorial decision.")
         match = re.fullmatch(r"JOIN ([1-9][0-9]{0,5})", reason)
         target = int(match[1]) if match else 0
         pair = sorted((pos, target))
