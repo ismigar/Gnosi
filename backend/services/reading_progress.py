@@ -33,8 +33,9 @@ def baseline(estimate: dict[str, Any]) -> dict[str, Any]:
 
 
 def model_usage(identifier: str) -> list[dict[str, Any]]:
+    from backend.services import ai_usage_ledger as ledger
     from backend.services import reading_budget as budget
-    with budget.ledger.connect() as db:
+    with ledger.connect() as db:
         row = db.execute("SELECT book_key FROM reading_budget_books WHERE budget_id=?", (identifier,)).fetchone()
         members = {identifier}
         if row:
@@ -76,7 +77,7 @@ def _progress(job: dict[str, Any], plan: dict[str, Any]) -> float:
             audit_calls = max(0, phases.get("independent_review", 0) - plan.get("synthesis", 0))
             completed += audit_calls * min(1.0, audits / passages) * (audit_price / max(1, audit) if weighted else 1.0)
     # Keep the final synthesis outstanding until completion.
-    return min(0.99, completed / (quoted if weighted else plan["calls"]))
+    return min(0.99, float(completed / (quoted if weighted else plan["calls"])))
 
 
 def forecast(job: dict[str, Any], budget: dict[str, Any], plan: dict[str, Any]) -> dict[str, Any]:
