@@ -24,7 +24,8 @@ def _rename(schema: dict[str, Any], names: dict[str, str]) -> None:
 def compact_selection(selection: QuoteSelection) -> QuoteSelection:
     """Keep the original contract for validation, partial repairs and literal restoration."""
     payload = json.loads(selection.input)
-    if payload.get("phase") != "interpret" or not payload.pop("whole_section", False):
+    compact = payload.pop("compact_response", False)
+    if payload.get("phase") != "interpret" or not (payload.pop("whole_section", False) or compact):
         return selection
     schema = deepcopy(selection.schema)
     defs = schema["$defs"]
@@ -47,6 +48,8 @@ def compact_selection(selection: QuoteSelection) -> QuoteSelection:
         del names["needs_specialist"]
     # Instructions are Gnosi-owned. Never replace keys inside source prose, quoted text or user properties.
     instruction = payload["instruction"]
+    if compact:
+        instruction = instruction.replace("other previously cited excerpts", "additional exact excerpts")
     for field, alias in names.items():
         instruction = instruction.replace(field, alias)
     payload["instruction"] = instruction + " For the response use " + ", ".join(

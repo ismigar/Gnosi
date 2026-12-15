@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
+from collections.abc import Iterable
 from typing import Any
 
 from backend.domains.llm_wiki.chunking import records
@@ -66,20 +67,25 @@ def section_links(chunks: list[Chunk], citations: dict[Citation, None]) -> Links
 
 def include_support(links: Links, selected: list[Chunk], payload: dict[str, Any],
                     evidence: list[Chunk]) -> list[tuple[str, str]]:
+    targets = (pair for chunk in selected for primary in records(chunk["segments"])
+               for pair in links.get(str(primary["id"]), []))
+    return append_support(targets, payload, evidence)
+
+
+def append_support(targets: Iterable[tuple[Chunk, str]], payload: dict[str, Any],
+                   evidence: list[Chunk]) -> list[tuple[str, str]]:
     """Append originals only as context, and re-check non-standard spans against the PDF."""
     seen = {(s["id"], s["text"]) for s in evidence}
     partials: dict[tuple[str, str], None] = {}
     spans: dict[str, list[str]] = {}
-    for chunk in selected:
-        for primary in records(chunk["segments"]):
-            for target, quote in links.get(str(primary["id"]), []):
-                key, text = str(target["id"]), str(target["text"])
-                if (key, text) not in seen:
-                    payload["retrieved_originals"].append(source_view(target))
-                    evidence.append(target)
-                    seen.add((key, text))
-                if key not in spans:
-                    spans[key] = original_spans(text)
-                if quote and quote not in spans[key]:
-                    partials[key, quote] = None
+    for target, quote in targets:
+        key, text = str(target["id"]), str(target["text"])
+        if (key, text) not in seen:
+            payload["retrieved_originals"].append(source_view(target))
+            evidence.append(target)
+            seen.add((key, text))
+        if key not in spans:
+            spans[key] = original_spans(text)
+        if quote and quote not in spans[key]:
+            partials[key, quote] = None
     return list(partials)

@@ -533,6 +533,8 @@ class SemanticReader:
         if settled_front_matter:
             self.order_extraction()
             self.save()
+        from backend.domains.llm_wiki.topic_budget import TopicBudget
+        support = TopicBudget()
         requests = self.state.setdefault("extraction_requests", {})
         while True:
             if not requests:
@@ -546,7 +548,10 @@ class SemanticReader:
                 # Save their actual inputs before payment so a resume also sees
                 # precisely that context, even if a sibling was already merged.
                 for view in views:
-                    key, prepared = self.prepare_interpretation(remaining[offset:offset + len(view)], global_map)
+                    selected = remaining[offset:offset + len(view)]
+                    key, prepared = self.prepare_interpretation(selected, global_map)
+                    if cap == 4:
+                        prepared = support.enrich(self, selected, prepared)
                     self.state["observation_span"] = max(len(view), self.state.get("observation_span", 4))
                     self.state["effective_span"] = len(view)
                     requests[key] = prepared

@@ -419,7 +419,8 @@ def quote_selection(request: dict[str, Any], *, number_audit_evidence: bool = Tr
     compact_catalog(payload)
     selection = QuoteSelection(encoded(payload), schema, quotes, str(phase), primary_ids, quote_sources,
                                own_primary_ids=own_primary_ids, categories=categories)
-    return compact_selection(selection) if payload.get("whole_section") else selection
+    compact = payload.get("whole_section") or payload.get("compact_response")
+    return compact_selection(selection) if compact else selection
 
 
 def _audit_selection(request: dict[str, Any], number_evidence: bool) -> QuoteSelection | None:

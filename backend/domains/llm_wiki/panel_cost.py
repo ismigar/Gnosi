@@ -39,16 +39,62 @@ def check_dispatch(runtime: Any, envelope: Any, wire: str, schema: dict[str, Any
     check_capacity(capacity, runtime.input_budget, pages, _price(wire, schema, panels, measure))
 
 
-def _estimate(engine: Any, run: list[Chunk], groups: list[list[Any]], measure: Any,
-              planned: dict[object, list[int]] | None, cache: dict[tuple[object, int, bool], int]) -> int:
+def _check_visual_input(engine: Any, request: dict[str, Any], pages: int) -> None:
+    """Panel attachment precedes geometry, which can later remove entire note schemas."""
+    from backend.services.agent_context_budget import _IMAGE_TOKEN_ALLOWANCE
+
+    runtime = engine.deps.generate_structured.__self__
+    # Match the order at attachment. Reserve room for the actual panel digests.
+    wire = encoded({"phase": "interpret", "resource": engine.reader.title, "language": engine.reader.language,
+                    "reading_engine": "semantic", **request})
+    size = runtime.count_structured_tokens(wire) + _IMAGE_TOKEN_ALLOWANCE * pages + 256
+    if size + 1024 > min(runtime.input_budget, engine.reader.budget):
+        raise ReadingInputTooLarge("Optional support exceeds the visual attachment capacity")
+
+
+def prepared_price(engine: Any, prepared: dict[str, Any], visual: dict[int, tuple[str, ...]],
+                   pages: list[int], measure: Callable[[str], int], *, planned: bool, reserve: int | None = None) -> int:
+    """Compare the same interpretation envelope with or without extra local support."""
+    from backend.domains.llm_wiki.pdf_review_excerpts import quote_bindings
     from backend.services.llm_wiki_reading_runtime import compact_structured_input
     from backend.domains.llm_wiki.pdf_visual_pages import _MAX_PAGES_PER_PANEL
 
     reader = engine.reader
+    request = {**prepared["payload"], "phase": "interpret", "reading_engine": "semantic",
+               "resource": reader.title, "language": reader.language, "output_schema": prepared["schema"]}
+    panels = (len(pages) + _MAX_PAGES_PER_PANEL - 1) // _MAX_PAGES_PER_PANEL
+    if panels:
+        digest = "f1b3d5a7" * 8
+        request = panel_request(request, pages, visual, digest, [digest] * panels)
+        # Recheck both the original and the proposed request when funding
+        # support. Layout probes run before that step and have no reserve.
+        if reserve is not None:
+            _check_visual_input(engine, request, len(pages))
+    evidence = prepared["evidence"]
+    bindings = quote_bindings(evidence)
+    if len({visible for visible, _ in bindings}) < len(set(bindings)):
+        request["pdf_quote_sources"] = bindings
+    request = reader._review_request(request, "interpret", None, evidence, bindings, False, prepared.get("pdf_citations"))
+    selection = quote_selection(request)
+    if selection is None:
+        raise ReadingInputTooLarge("Cannot forecast quote selection")
+    wire = compact_structured_input(selection.input)
+    # No credit for caching, omitted responses or shorter notes.
+    price = _price(wire, selection.schema, panels, measure)
+    if planned:
+        count = engine.deps.count_tokens
+        capacity = max(count(encoded(request)), count(wire, output_schema=selection.schema))
+        check_capacity(capacity + (reserve or 0), reader.budget, len(pages), price)
+    return price
+
+
+def _estimate(engine: Any, run: list[Chunk], groups: list[list[Any]], measure: Any,
+              planned: dict[object, list[int]] | None, cache: dict[tuple[object, int, bool], int]) -> int:
+    from backend.domains.llm_wiki.pdf_visual_pages import _MAX_PAGES_PER_PANEL
+    reader = engine.reader
     visual = reader.pdf_visual_pages.get(str(run[0]["origin_id"]), {})
     trial = copy(engine)
     trial._planned_pages = planned or {}
-    from backend.domains.llm_wiki.pdf_review_excerpts import quote_bindings
     start = total = 0
     for group in groups:
         key = (run[start]["id"], len(group), planned is not None)
@@ -59,30 +105,10 @@ def _estimate(engine: Any, run: list[Chunk], groups: list[list[Any]], measure: A
         batch = run[start:start + len(group)]
         start += len(group)
         _, prepared = trial.prepare_interpretation(batch, engine.state["global_map"])
-        request = {**prepared["payload"], "phase": "interpret", "reading_engine": "semantic",
-                   "resource": reader.title, "language": reader.language, "output_schema": prepared["schema"]}
         pages = (planned[batch[0]["id"]] if planned is not None else list(dict.fromkeys(
             s["location"]["page"] for v in group for s in v["passages"]
             if s["location"].get("page") in visual))[:_MAX_PAGES_PER_PANEL])
-        panels = (len(pages) + _MAX_PAGES_PER_PANEL - 1) // _MAX_PAGES_PER_PANEL
-        if panels:
-            digest = "f1b3d5a7" * 8
-            request = panel_request(request, pages, visual, digest, [digest] * panels)
-        evidence = prepared["evidence"]
-        bindings = quote_bindings(evidence)
-        if len({visible for visible, _ in bindings}) < len(set(bindings)):
-            request["pdf_quote_sources"] = bindings
-        request = reader._review_request(request, "interpret", None, evidence, bindings, False, prepared.get("pdf_citations"))
-        selection = quote_selection(request)
-        if selection is None:
-            raise ReadingInputTooLarge("Cannot forecast quote selection")
-        wire = compact_structured_input(selection.input)
-        # No credit for caching, omitted responses or shorter notes.
-        price = _price(wire, selection.schema, panels, measure)
-        if planned is not None:
-            count = engine.deps.count_tokens
-            capacity = max(count(encoded(request)), count(wire, output_schema=selection.schema))
-            check_capacity(capacity, reader.budget, len(pages), price)
+        price = prepared_price(engine, prepared, visual, pages, measure, planned=planned is not None)
         cache[key] = price
         total += price
     return total
