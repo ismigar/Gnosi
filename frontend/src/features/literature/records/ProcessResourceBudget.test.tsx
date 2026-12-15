@@ -1,6 +1,5 @@
 import React, { act, type ReactElement } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assert, describe, expect, it, vi } from 'vitest';
 
 import {
     estimateResourceProcessing,
@@ -9,12 +8,11 @@ import {
     fetchResourceProcessingStatus,
     publishSavedResourceProcessing,
     startResourceProcessing,
-    type ResourceProcessingJob,
-    type ResourceProcessingStart,
 } from '../../../shared/api/resource-processing';
 import { ProcessResourceModal } from './ProcessResourceModal';
-import { resetResourceProcessingTasks } from './process-resource/resourceProcessingTasks';
 
+
+import { flushProcessing, render, runningJob, started } from './resourceProcessing.test-utils';
 
 vi.mock('../../../shared/i18n/useLocaleSettings', () => ({ useLocaleSettings: () => ({ numberLocale: 'en-US' }) }));
 
@@ -61,63 +59,8 @@ vi.mock('react-i18next', () => {
     return { useTranslation: () => ({ t }) };
 });
 
-
-const reactTestGlobal = globalThis as typeof globalThis & {
-    IS_REACT_ACT_ENVIRONMENT: boolean;
-};
-reactTestGlobal.IS_REACT_ACT_ENVIRONMENT = true;
-
-
-const runningJob: ResourceProcessingJob = {
-    created: ['First note'],
-    job_id: 'job-1',
-    phase: 'planning',
-    progress: 25,
-    resource_id: 'note-1',
-    running: true,
-    source_table_id: 'resources',
-    updated: [],
-};
-const started: ResourceProcessingStart = {
-    item_id: 'note-1',
-    job: runningJob,
-    job_id: 'job-1',
-    resource_id: 'note-1',
-    source_table_id: 'resources',
-    status: 'started',
-};
-let container: HTMLDivElement;
-let root: Root;
-
-
-beforeEach(() => {
-    vi.useFakeTimers();
-    resetResourceProcessingTasks();
-    vi.resetAllMocks();
-    container = document.createElement('div');
-    document.body.appendChild(container);
-    root = createRoot(container);
-    vi.mocked(estimateResourceProcessing).mockResolvedValue({ estimate_id: 'estimate-1', granularity: 'balanced', provider: 'test', model: 'test-model', processing_tier: 'default', currency: 'USD', priced: true, chunks_total: 8, saved_chunks: 0, incompatible_saved_chunks: 0, remaining_chunks: 8, batch_size: 4, planned_calls: 3, memory_restore_calls: 0, source_token_bound: 1000, input_token_bound: 4000, output_tokens_assumed: 1000, output_token_bound: 49152, cost_usd: 0.02, cost_with_repairs_usd: 0.1, budget: null, warnings: [] });
-    vi.mocked(startResourceProcessing).mockResolvedValue(started);
-    vi.mocked(fetchResourceProcessingStatus).mockResolvedValue(runningJob);
-});
-
-
-afterEach(() => {
-    act(() => {
-        root.unmount();
-        resetResourceProcessingTasks();
-    });
-    container.remove();
-    vi.useRealTimers();
-});
-
-
 async function renderDialog(element: ReactElement): Promise<HTMLElement> {
-    await act(async () => {
-        root.render(element);
-        await Promise.resolve();
-    });
+    await render(element);
     const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]');
     if (!dialog) throw new Error('Missing resource processing dialog');
     return dialog;
@@ -130,16 +73,6 @@ function buttonWithText(dialog: HTMLElement, label: string): HTMLButtonElement {
     if (!button) throw new Error(`Missing button: ${label}`);
     return button;
 }
-
-
-async function flushProcessing(): Promise<void> {
-    await act(async () => {
-        await Promise.resolve();
-        await Promise.resolve();
-        await Promise.resolve();
-    });
-}
-
 
 describe('Book budget currency', () => {
 

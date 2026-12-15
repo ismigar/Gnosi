@@ -1,7 +1,6 @@
-import React, { act, type ReactElement } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
+import React, { act } from 'react';
 import { createInstance } from 'i18next';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
     estimateResourceProcessing,
@@ -16,8 +15,10 @@ import { changeReadingQueue, fetchReadingQueue } from '../../../shared/api/readi
 import { ProcessResourceModal } from './ProcessResourceModal';
 import { toast } from '../../../shared/notifications/toast';
 import { defineStorageKey, listStorageKeyNames, removeStorage, stringStorageCodec } from '../../../shared/platform/browser-storage';
-import { getResourceProcessingTasks, resetResourceProcessingTasks, restoreResourceProcessingTask } from './process-resource/resourceProcessingTasks';
+import { getResourceProcessingTasks, restoreResourceProcessingTask } from './process-resource/resourceProcessingTasks';
 
+
+import { buttonWithText, container, doneJob, flushProcessing, render, runningJob, started } from './resourceProcessing.test-utils';
 
 vi.mock('../../../shared/i18n/useLocaleSettings', () => ({ useLocaleSettings: () => ({ numberLocale: 'en-US' }) }));
 
@@ -61,99 +62,13 @@ vi.mock('react-i18next', () => {
     return { useTranslation: () => ({ t }) };
 });
 
-
-const reactTestGlobal = globalThis as typeof globalThis & {
-    IS_REACT_ACT_ENVIRONMENT: boolean;
-};
-reactTestGlobal.IS_REACT_ACT_ENVIRONMENT = true;
-
-
-const runningJob: ResourceProcessingJob = {
-    created: ['First note'],
-    job_id: 'job-1',
-    phase: 'planning',
-    progress: 25,
-    resource_id: 'note-1',
-    running: true,
-    source_table_id: 'resources',
-    updated: [],
-};
-const started: ResourceProcessingStart = {
-    item_id: 'note-1',
-    job: runningJob,
-    job_id: 'job-1',
-    resource_id: 'note-1',
-    source_table_id: 'resources',
-    status: 'started',
-};
-const doneJob: ResourceProcessingJob = {
-    created: ['First note'],
-    job_id: 'job-1',
-    phase: 'done',
-    progress: 100,
-    resource_id: 'note-1',
-    running: false,
-    source_table_id: 'resources',
-    updated: ['Existing note'],
-};
-
-
-let container: HTMLDivElement;
-let root: Root;
-
-
 beforeEach(() => {
-    vi.useFakeTimers();
     for (const name of listStorageKeyNames('local', 'gnosi-resource-processing-dismissed:')) {
         removeStorage(defineStorageKey(name, stringStorageCodec));
     }
-    resetResourceProcessingTasks();
-    vi.resetAllMocks();
     vi.mocked(fetchReadingQueue).mockResolvedValue({ concurrency: 1, limit_usd: null, spent_usd: 0, paused: false, items: [] });
-    container = document.createElement('div');
-    document.body.appendChild(container);
-    root = createRoot(container);
-    vi.mocked(estimateResourceProcessing).mockResolvedValue({ estimate_id: 'estimate-1', granularity: 'balanced', provider: 'test', model: 'test-model', processing_tier: 'default', currency: 'USD', priced: true, chunks_total: 8, saved_chunks: 0, incompatible_saved_chunks: 0, remaining_chunks: 8, batch_size: 4, planned_calls: 3, memory_restore_calls: 0, source_token_bound: 1000, input_token_bound: 4000, output_tokens_assumed: 1000, output_token_bound: 49152, cost_usd: 0.02, cost_with_repairs_usd: 0.1, budget: null, warnings: [] });
     vi.mocked(findResumableResourceProcessing).mockResolvedValue(null);
-    vi.mocked(startResourceProcessing).mockResolvedValue(started);
-    vi.mocked(fetchResourceProcessingStatus).mockResolvedValue(runningJob);
 });
-
-
-afterEach(() => {
-    act(() => {
-        root.unmount();
-        resetResourceProcessingTasks();
-    });
-    container.remove();
-    vi.useRealTimers();
-});
-
-
-async function render(element: ReactElement): Promise<void> {
-    await act(async () => {
-        root.render(element);
-        await Promise.resolve();
-    });
-}
-
-
-function buttonWithText(label: string): HTMLButtonElement {
-    const button = [...document.body.querySelectorAll('button')]
-        .find((candidate) => candidate.textContent.includes(label));
-    if (!button) throw new Error(`Missing button: ${label}`);
-    return button;
-}
-
-
-async function flushProcessing(): Promise<void> {
-    await act(async () => {
-        await Promise.resolve();
-        await Promise.resolve();
-        await Promise.resolve();
-    });
-}
-
 
 import { ResourceProcessingMonitor } from './process-resource/ResourceProcessingMonitor';
 
