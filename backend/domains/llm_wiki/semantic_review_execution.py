@@ -5,6 +5,9 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from typing import Any, TYPE_CHECKING, cast
 
+from backend.domains.llm_wiki.review_followup import (
+    authorize_scope, isolate_request, next_request, rejected_followup, reported_issues, resume_request, unscoped,
+)
 from backend.domains.llm_wiki.review_prefix import InterruptedReview, recover_review
 from backend.domains.llm_wiki.audit_findings import validate_resolution_proofs
 from backend.domains.llm_wiki.chunking import encoded, record, records
@@ -13,7 +16,7 @@ from backend.domains.llm_wiki.pdf_page_context import PageContext, page_context
 from backend.domains.llm_wiki.reading_batch_recovery import (
     PassageReviewIssue, PendingPassagesRemaining, ReadingInputTooLarge, _has_answer_tokens,
 )
-from backend.domains.llm_wiki.semantic_review_findings import ReportedJointIssues, defer_review, disputed_pdf, include_prior_findings, isolate_findings, pending_windows
+from backend.domains.llm_wiki.semantic_review_findings import PartialJointReview, ReportedJointIssues, defer_review, disputed_pdf, include_prior_findings, isolate_findings, pending_windows
 from backend.domains.llm_wiki.reading_concurrency import is_sibling_stop, reading_queue, reading_worker
 from backend.domains.llm_wiki.pdf_review_excerpts import partial_citations
 from backend.domains.llm_wiki.semantic_context import auxiliary_limit, iter_groups, relevant, source_view
@@ -42,6 +45,8 @@ class ReviewBatch:
     checkpoint_owners: tuple[str, ...] = ()
     assessment_eligible: bool = False
     defer_joins: bool = False
+    continuity: bool = False
+    request_history: tuple[str, ...] = ()
 
     def for_replay(self) -> ReviewBatch:
         # A paid, fully grounded legacy JOIN still has to pass every original
@@ -207,36 +212,42 @@ def prepare_batch(engine: SemanticReader, entries: list[dict[str, object]], dest
         " A following truncated list does not erase a preceding complete, supported claim; do not invent its missing items."
         " Correct supported points missing from the bodies, and preserve them when editing wording, citations or links."
         " Another supplied note may cover the point, but verify that its body actually explains it.")
-    if disputed:
-        payload["instruction"] = str(payload["instruction"]) + (
+    extra = (
             " Check retrieved_originals in page and paragraph order for the missing context. Prose may continue"
             " after an intervening table or illustration. Verify the actual link, cite each passage separately,"
-            " and never treat non-adjacent pages as one literal quote. Keep unresolved issues if still uncertain.")
+            " and never treat non-adjacent pages as one literal quote. Keep unresolved issues if still uncertain.") if disputed else ""
+    if not engine.state.get("review_continuity"):
+        payload["instruction"] = str(payload["instruction"]) + extra
     if engine.state.get("autonomous_units"):
         from backend.domains.llm_wiki.reading_granularity import granularity_review_instruction, normalize_granularity
-        from backend.domains.llm_wiki.reading_units import AUTONOMY, CHECK, JOIN, candidates
+        from backend.domains.llm_wiki.reading_units import AUTONOMY, CHECK, JOIN, REVIEW_SUMMARY, candidates
         mode = normalize_granularity(reader.granularity)
         payload["autonomous_units"] = True
         payload["instruction"] = str(payload["instruction"]) + granularity_review_instruction(mode) + AUTONOMY + CHECK
-        payload["instruction"] = str(payload["instruction"]) + (
-            " Keep assessment concise: give decisions and reasons for corrections and findings."
-            " Do not repeat unchanged note bodies or quote catalogs in assessment. Preserve all proofs.")
-        if mode == "balanced" and getattr(engine.deps, "reviewer", None) and (pairs := candidates(batch, targets)):
-            payload["unit_candidates"] = pairs
-            if engine.state.get("hierarchical_reading"):
+        payload["instruction"] = str(payload["instruction"]) + REVIEW_SUMMARY
+        if mode == "balanced" and getattr(engine.deps, "reviewer", None):
+            pairs = candidates(batch, targets)
+            if pairs:
+                payload["unit_candidates"] = pairs
+            if engine.state.get("hierarchical_reading") and (pairs or engine.state.get("review_continuity")):
                 payload["instruction"] = str(payload["instruction"]) + (
                     " For unit_candidates check each distinct claim and its scope. Keep both drafts for"
                     " independent editorial synthesis. Do not remove, concatenate or repeat examples.")
-            else:
+            elif pairs:
                 payload["instruction"] = str(payload["instruction"]) + JOIN
+    if engine.state.get("review_continuity"):
+        payload["instruction"] = str(payload["instruction"]) + extra
     key = checkpoints.key(offset, len(batch))
     owners = tuple(dict.fromkeys(job for item in pending.values()
                                 if item["offset"] <= offset < item["offset"] + item["size"]
                                 for job in item.get("review_jobs", [])))
-    return ReviewBatch(offset, batch, targets, retrieved, payload,
-                       review_schema(len(batch), reader.dimensions, require_resolution=True, allow_requests=True),
+    schema = review_schema(len(batch), reader.dimensions, require_resolution=True, allow_requests=True)
+    if engine.state.get("review_continuity"):
+        authorize_scope(schema, payload)
+    return ReviewBatch(offset, batch, targets, retrieved, payload, schema,
                        key, specialist,
-                       owners, eligible, defer_joins=bool(engine.state.get("hierarchical_reading")))
+                       owners, eligible, defer_joins=bool(engine.state.get("hierarchical_reading")),
+                       continuity=bool(engine.state.get("review_continuity") and kind == "pdf"))
 
 
 def review_page_context(reader: ContextualReader, batch: ReviewBatch) -> PageContext:
@@ -270,7 +281,7 @@ def validate_answer(answer: dict[str, object], batch: ReviewBatch, reader: Conte
         requests = records(answer.get("evidence_requests"))
         if any(not str(r["query"]).strip() and not r["pages"] for r in requests):
             raise ValueError("Evidence requests need a query or concrete pages")
-        notes = bind_review(canonical, batch.evidence_targets, reader.dimensions, shared_evidence=batch.evidence)
+        notes = bind_review(unscoped(canonical), batch.evidence_targets, reader.dimensions, shared_evidence=batch.evidence)
         if not requests:
             from backend.domains.llm_wiki.reading_units import check_units
             check_units(batch, notes)
@@ -317,32 +328,61 @@ def validate_answer(answer: dict[str, object], batch: ReviewBatch, reader: Conte
 def ask_batch(reader: ContextualReader, batch: ReviewBatch,
               report: Callable[[list[str]], None] | None = None,
               ) -> tuple[dict[str, object], list[str], list[dict[str, object]]]:
-    from backend.domains.llm_wiki.disputed_review import proposal, finish, preload
+    from backend.domains.llm_wiki.disputed_review import preload
+    from backend.domains.llm_wiki.review_continuity import complete_edges
     # Only this isolated reader writes its unique phase checkpoint. Shared state,
     # progress, warnings and the final note order belong to the coordinator.
     worker = reading_worker(reader, owners=batch.checkpoint_owners)
-    batch = preload(worker, batch)
-    reviewer = getattr(reader.dependencies, "reviewer", None)
+    baseline = preload(worker, batch)
+    batch = complete_edges(worker, baseline)
+    try:
+        return _ask_rounds(worker, batch, report, enriched=batch is not baseline)
+    except _OptionalContextTooLarge:
+        return _ask_rounds(worker, baseline, report)
+
+
+class _OptionalContextTooLarge(Exception):
+    """The first local preflight rejected an optional continuation."""
+
+
+def _round_validator(worker: ContextualReader, proposed: ReviewBatch, round_number: int, seen: set[str],
+                     failed_answers: list[tuple[dict[str, object], PassageReviewIssue]]) -> Callable[..., None]:
+    def check_round(value: dict[str, object], *, replay: bool = False) -> None:
+        try:
+            validate_answer(value, proposed.for_replay() if replay else proposed, worker)
+        except PassageReviewIssue as issue:
+            if (proposed.request_history and not isinstance(issue, ReportedJointIssues)
+                    and (value.get("evidence_requests") or reported_issues(value))):
+                raise rejected_followup(value, issue) from issue
+            failed_answers.append((value, issue))
+            raise
+        requested = records(unscoped(value).get("evidence_requests"))
+        if requested and (round_number == evidence_lookup.MAX_EVIDENCE_ROUNDS or fingerprint(requested) in seen):
+            if proposed.request_history:
+                raise rejected_followup(value)
+            raise ReportedJointIssues(reported_issues(value),
+                                      "reading_quality_unresolved: evidence requests did not converge: " + encoded(requested))
+
+    return check_round
+
+
+def _ask_rounds(worker: ContextualReader, batch: ReviewBatch, report: Callable[[list[str]], None] | None,
+                *, enriched: bool = False) -> tuple[dict[str, object], list[str], list[dict[str, object]]]:
+    from backend.domains.llm_wiki.disputed_review import proposal, finish
+    reviewer = getattr(worker.dependencies, "reviewer", None)
     retained = partial_citations([t[2] for t in batch.targets], batch.evidence) if reviewer else []
-    seen: set[str] = set()
-    for round_number in range(evidence_lookup.MAX_EVIDENCE_ROUNDS + 1):
+    seen = set(batch.request_history)
+    maximum = evidence_lookup.MAX_EVIDENCE_ROUNDS
+    remaining = int(str(batch.payload.get("evidence_rounds_remaining", maximum)))
+    for round_number in range(maximum - remaining, maximum + 1):
         # Bind physical page links for textual reviewers too. Vision is a
         # separate capability: it is not required for a readable page break.
-        candidate_context = review_page_context(reader, batch)
+        candidate_context = review_page_context(worker, batch)
         context = candidate_context if candidate_context.pairs or candidate_context.additions else None
         expanded = replace(batch, retrieved=[*batch.retrieved, *context.additions]) if context else batch
         proposed = proposal(expanded)
         failed_answers: list[tuple[dict[str, object], PassageReviewIssue]] = []
-        def check_round(value: dict[str, object], *, replay: bool = False) -> None:
-            try:
-                validate_answer(value, proposed.for_replay() if replay else proposed, worker)
-            except PassageReviewIssue as issue:
-                failed_answers.append((value, issue))
-                raise
-            requested = records(value.get("evidence_requests"))
-            if requested and (round_number == evidence_lookup.MAX_EVIDENCE_ROUNDS or fingerprint(requested) in seen):
-                raise PassageReviewIssue("reading_quality_unresolved: evidence requests did not converge: " + encoded(requested))
-
+        check_round = _round_validator(worker, proposed, round_number, seen, failed_answers)
         payload = {"reading_engine": "semantic", **proposed.payload, "output_schema": proposed.schema}
         from backend.domains.llm_wiki.citation_continuity import slice_continuities
 
@@ -351,17 +391,22 @@ def ask_batch(reader: ContextualReader, batch: ReviewBatch,
             payload["source_continuity_pairs"] = [[original_positions[a], original_positions[b]]
                                                   for a, b in sorted(offset_pairs)]
         executor = reviewer if batch.pdf_reviewer else None
-        if executor is not None:
-            from backend.services.reading_correction_facsimile import attach_review_visual_pages
-
-            executor, payload = attach_review_visual_pages(executor, reader, [t[3] for t in batch.targets], payload)
         try:
+            if executor is not None:
+                from backend.services.reading_correction_facsimile import attach_review_visual_pages
+
+                executor, payload = attach_review_visual_pages(executor, worker, [t[3] for t in batch.targets], payload)
             slot = "joint-proposal" if proposed.payload.get("separate_pdf_assessment") else "semantic-review"
             answer = worker.ask(f"{slot}-{batch.key[:20]}-v{REVIEW_QUALITY_VERSION}-evidence-{round_number}", "verify",
                                 payload, check_round, batch.schema, validate_cached=lambda answer: check_round(answer, replay=True),
                                 executor=executor,
                                 quote_evidence=batch.evidence, offer_excerpts=batch.pdf_reviewer or bool(retained),
                                 pdf_citations=retained, page_context=context)
+        except ReadingInputTooLarge:
+            # The exact request (including visual evidence) failed local preflight.
+            if round_number == 0 and enriched:
+                raise _OptionalContextTooLarge from None
+            raise
         except InterruptedReview as error:
             if round_number == 0:
                 recover_review(error, expanded, worker)
@@ -379,10 +424,16 @@ def ask_batch(reader: ContextualReader, batch: ReviewBatch,
                 raise PassageReviewIssue("reading_quality_unresolved: " + encoded(answer["unresolved_issues"]))
             answer = finish(worker, executor, batch, answer, payload.get("visual_pages"))
             return answer, worker.models, batch.retrieved
+        if batch.request_history:
+            raise next_request(batch, answer)
+        if round_number == 0 and (partial := isolate_request(answer, batch, worker)):
+            raise partial
+        answer = unscoped(answer)
+        requests = records(answer["evidence_requests"])
         batch = retain_round_findings(batch, answer, report)
         seen.add(fingerprint(requests))
-        found, reports = evidence_lookup.retrieve(evidence_lookup.originals(reader.chunks), requests, batch.evidence,
-                                                  reader.dependencies.count_tokens, reader.budget // 4)
+        found, reports = evidence_lookup.retrieve(evidence_lookup.originals(worker.chunks), requests, batch.evidence,
+                                                  worker.dependencies.count_tokens, worker.budget // 4)
         retrieved = list({segment_source_key(s): s for s in [*batch.retrieved, *found]}.values())
         batch = replace(batch, retrieved=retrieved, payload={**batch.payload,
             "retrieved_originals": [source_view(s) for s in retrieved], "evidence_lookup": reports,
@@ -412,6 +463,7 @@ def store_result(engine: SemanticReader, batch: ReviewBatch,
         engine.state.setdefault("resolved_review_findings", {})[batch.key] = {
             "findings": answer.get("_prior_findings", batch.payload.get("prior_findings", {})), "proofs": proofs,
         }
+    engine.state.get("review_window_origins", {}).pop(batch.key, None)
     engine.state["reviewed_groups"][batch.key] = {k: v for k, v in answer.items() if k not in ("resolution_proofs", "_prior_findings")}
     if batch.pdf_reviewer or record(proofs).get("assessment"):
         reviewer = engine.deps.reviewer
@@ -472,10 +524,21 @@ def stage_evidence_findings(engine: SemanticReader, batch: ReviewBatch, findings
     engine.save()
 
 
+def _fatal_error(batch: ReviewBatch, error: Exception) -> bool:
+    from backend.services.reading_budget import ReadingBudgetError
+    if isinstance(error, PassageReviewIssue):
+        return False
+    if isinstance(error, ReadingBudgetError):
+        if str(error) == "reading_budget_pending_cost":
+            return False
+        return len(batch.entries) == 1 or str(error) != "reading_budget_exhausted"
+    if isinstance(error, ReadingInputTooLarge) or _has_answer_tokens(error):
+        return len(batch.entries) == 1
+    return True
+
+
 def run_review_queue(engine: SemanticReader, batches: Iterator[ReviewBatch], deferred: set[str],
                      checkpoints: evidence_lookup.ReviewCheckpointKeys) -> bool:
-    from backend.services.reading_budget import ReadingBudgetError
-
     def pending_batches() -> Iterator[ReviewBatch]:
         prior = engine.state.setdefault("pending_review_groups", {})
         for batch in batches:
@@ -488,31 +551,25 @@ def run_review_queue(engine: SemanticReader, batches: Iterator[ReviewBatch], def
             # The same range replays its paid evidence round before injecting
             # its new findings. A split range still inherits those findings.
             inherited = {key: value for key, value in round_findings.items() if key != batch.key}
-            yield include_prior_findings(checked, {**inherited, **prior})
-
-    def fatal_error(batch: ReviewBatch, error: Exception) -> bool:
-        if isinstance(error, PassageReviewIssue):
-            return False
-        if isinstance(error, ReadingBudgetError):
-            if str(error) == "reading_budget_pending_cost":
-                return False
-            return len(batch.entries) == 1 or str(error) != "reading_budget_exhausted"
-        if isinstance(error, ReadingInputTooLarge) or _has_answer_tokens(error):
-            return len(batch.entries) == 1
-        return True
+            prepared = resume_request(engine.reader, checked, prior)
+            yield include_prior_findings(prepared, {**inherited, **prior})
 
     engine.state.update(last_action={"phase": "verify"}, last_result={})
     engine.save()
     failures: list[tuple[ReviewBatch, Exception]] = []
     completed = 0
+    continued = False
     for outcome in reading_queue(
         pending_batches(), lambda batch, report: ask_batch(engine.reader, batch, report), workers=REVIEW_WORKERS,
         pause_on_error=lambda error: not isinstance(error, PassageReviewIssue),
-        stop_on_error=fatal_error,
+        stop_on_error=_fatal_error,
         on_findings=lambda batch, findings: stage_evidence_findings(engine, batch, findings),
     ):
         batch, error = outcome.item, outcome.error
-        if isinstance(error, PassageReviewIssue):
+        if isinstance(error, PartialJointReview) and error.followup:
+            defer_review(engine, batch, error, set(), checkpoints)
+            continued = True
+        elif isinstance(error, PassageReviewIssue):
             defer_review(engine, batch, error, deferred, checkpoints)
         elif error is not None:
             if isinstance(error, InterruptedReview) and error.recovered:
@@ -523,7 +580,7 @@ def run_review_queue(engine: SemanticReader, batches: Iterator[ReviewBatch], def
         else:
             store_result(engine, batch, outcome.future.result())
             completed += 1
-    return recover_wave(engine, failures, completed)
+    return recover_wave(engine, failures, completed) and not continued
 
 
 def stale_review(state: dict[str, Any], key: str, specialist: bool, revision: str | None) -> bool:

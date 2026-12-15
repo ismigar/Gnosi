@@ -55,6 +55,7 @@ def _labelled_chunks(chunks: list[dict[str, object]]) -> list[dict[str, object]]
 class SemanticReader:
     def __init__(self, reader: ContextualReader) -> None:
         self.reader = reader
+        self.review_windows: dict[str, str] = {}
         self.deps = reader.dependencies
         identity = reading_identity(
             self.deps.execution_revision, reader.chunks, reader.dimensions, reader.brain_index,
@@ -104,6 +105,13 @@ class SemanticReader:
                 raise RuntimeError("reading_estimate_changed")
             self._source_citations.update(saved_citations(previous_state))
             self.state.update(drafts)
+        from backend.domains.llm_wiki.reading_language import AUTO, reading_language
+        if reader.language == AUTO:
+            previous = self.state if selected_resume or self.state["plans"] else {}
+            reader.language = reading_language(reader.language, reader.chunks, previous)
+            self.state["resolved_language"] = reader.language
+        if not selected_resume:
+            self.state["review_continuity"] = 1
         for plan in self.state['plans'].values():
             for row in records(plan.get('coverage')):
                 validate_boundary_coverage(row.get('reason', ''))

@@ -35,6 +35,7 @@ class PartialJointReview(PassageReviewIssue):
         super().__init__(reason)
         self.accepted = accepted
         self.pending = pending
+        self.followup: dict[str, Any] | None = None
         self.objections: dict[int, list[str]] = {}
 
 
@@ -201,11 +202,15 @@ def defer_review(engine: SemanticReader, batch: ReviewBatch, issue: PassageRevie
         for index, reason in issue.pending.items():
             offset = batch.offset + index
             specific = {message: [offset] for message in issue.objections.get(index, [])}
-            hold(keys.individual_key(offset), offset, [batch.targets[index]], reason, specific or {reason: [offset]})
+            child = keys.individual_key(offset)
+            hold(child, offset, [batch.targets[index]], reason, specific if issue.followup else specific or {reason: [offset]})
+            if issue.followup:
+                pending[child]["evidence_followup"] = issue.followup
         for index, (answer, sources) in issue.accepted.items():
             offset = batch.offset + index
             key = keys.individual_key(offset)
             state["reviewed_groups"][key] = answer
+            state.setdefault("review_window_origins", {})[key] = batch.key
             if batch.pdf_reviewer:
                 reviewer = engine.deps.reviewer
                 assert reviewer is not None
@@ -229,7 +234,12 @@ def defer_review(engine: SemanticReader, batch: ReviewBatch, issue: PassageRevie
         reported = issue.findings if isinstance(issue, ReportedJointIssues) else []
         for finding in reported:
             found.setdefault(finding, sorted(_finding_offsets({}, finding, batch.offset, len(batch.targets))))
+        followup = prior.get("evidence_followup")
+        if followup and not found:
+            found[str(issue)] = [batch.offset]
         hold(batch.key, batch.offset, batch.targets, str(issue), found)
+        if followup:
+            pending[batch.key]["evidence_followup"] = {**followup, "closed": True}
     state["completed"] = False
     engine.save()
 

@@ -22,6 +22,9 @@ PLAN = (
     " Point directly to the note that explains and cites the passage, never a chain of omissions."
     " Reassign an illustration to the claim it actually clarifies. The source remains authoritative."
 )
+REVIEW_SUMMARY = (
+    " Keep assessment concise: give decisions and reasons for corrections and findings."
+    " Do not repeat unchanged note bodies or quote catalogs in assessment. Preserve all proofs.")
 CHECK = (
     " For each draft ask whether its title answers a question and its body explains that answer"
     " without the title. If the body echoes the title, develop it using available evidence. Correct failures. Check that the body actually explains"

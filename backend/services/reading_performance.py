@@ -68,7 +68,10 @@ def _shared_input(content: str) -> list[dict[str, Any]] | None:
             return None
     except (ValueError, KeyError, TypeError):
         return None
-    shared = {key: inner[key] for key in READING_PREFIX if key in inner}
+    from backend.services.reading_cache_transport import REVIEW_PREFIX
+    review = inner.get("phase") == "verify" and bool(inner.get("global_map"))
+    keys = REVIEW_PREFIX if review else READING_PREFIX
+    shared = {key: inner[key] for key in keys if key in inner}
     rest = {key: value for key, value in inner.items() if key not in shared}
     if not shared or not rest:
         return None
@@ -78,6 +81,17 @@ def _shared_input(content: str) -> list[dict[str, Any]] | None:
     # complete operation envelope with exactly the same parsed values.
     common = encode(shared)[:-1] + ","
     suffix = encode(rest)[1:]
+    if review and isinstance(instruction := rest.get("instruction"), str):
+        from backend.domains.llm_wiki.reading_units import REVIEW_SUMMARY
+        # The transport adds page-, label- and repair-specific rules after
+        # this invariant. Split inside the encoded string, before those tails.
+        rules, end, _ = instruction.partition(REVIEW_SUMMARY)
+        if end:
+            fixed = '"instruction":' + encode(rules + end)[:-1]
+            rest_json = encode({"instruction": instruction, **rest})[1:]
+            if rest_json.startswith(fixed):
+                common += fixed
+                suffix = rest_json[len(fixed):]
     prefix = '{"operation":' + encode(outer["operation"]) + ',"input":"' + encode(common)[1:-1]
     tail = encode(suffix)[1:-1] + '"'
     tail += "".join("," + encode(key) + ":" + encode(value) for key, value in outer.items()

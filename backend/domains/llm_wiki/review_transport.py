@@ -62,11 +62,12 @@ def review_fields(payload: dict[str, Any], schema: dict[str, Any]) -> tuple[str,
             fields["title"] = {"anyOf": [fields["title"], {"type": "null"}, {"$ref": "#/$defs/title_change"}]}
             if compact:
                 _rename(spec, _NOTE)
-    payload["instruction"] += (
-        " title=null keeps that draft's title. Prefer it if accurate, informative and in the requested language."
+    # Stable rules precede optional visual, repair and classification hints.
+    payload["instruction"] = (
+        "title=null keeps that draft's title. Prefer it if accurate, informative and in the requested language."
         " Preserve the supported lesson and limits. Keep illustrative names in the body unless they are the subject."
         " Never generalize from a case alone. Separate independently applicable criteria."
-        + GUIDANCE + " Without proof the draft title stays. If inaccurate, correct it or report the issue.")
+        + GUIDANCE + " Without proof the draft title stays. If inaccurate, correct it or report the issue. " + payload["instruction"])
     if compact:
         payload["instruction"] += (
             " In replacement fields only, body=body_md, why=classification_reason, own=primary_quote_ids,"

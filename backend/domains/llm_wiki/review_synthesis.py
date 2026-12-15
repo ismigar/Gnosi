@@ -92,6 +92,36 @@ def _bound_selection(saved: dict[str, Any], size: int, *, legacy: bool) -> list[
     return positions
 
 
+def _select_pairs(source: dict[str, Any], original: list[list[dict[str, Any]]], pairs: list[list[dict[str, Any]]],
+                  questions: bool, reviewer: ReviewRuntime, fits: Callable[[str, dict[str, object]], bool],
+                  ) -> tuple[list[int], dict[str, Any]]:
+    """Use the original offer as the ceiling and maintain ascending checkpoint positions."""
+    from backend.domains.llm_wiki.cross_fragment_units import offer
+
+    def select(order: list[int], limit: int | None = None) -> tuple[list[int], dict[str, Any]]:
+        chosen: list[int] = []
+        output = source
+        for index in order:
+            positions = sorted([*chosen, index])
+            candidate = offer(source, [original[i] for i in positions], questions=questions)
+            if len(encoded(candidate["possible_equivalents"]).encode()) > 25000:
+                continue
+            if limit is not None and reviewer.count_tokens(encoded(candidate)) > limit:
+                continue
+            if fits("source-synthesis", candidate):
+                chosen, output = positions, candidate
+        return chosen, output
+
+    selected, payload = select(list(range(len(original))))
+    if selected and pairs != original:
+        by_id = {id(pair): i for i, pair in enumerate(original)}
+        ordered = [by_id[id(pair)] for pair in pairs]
+        preferred, candidate = select(ordered, reviewer.count_tokens(encoded(payload)))
+        if len(preferred) >= len(selected):
+            selected, payload = preferred, candidate
+    return selected, payload
+
+
 def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: ReviewRuntime, global_map: str,
                notes_map: str, findings: list[dict[str, object]], *,
                reviewed: list[tuple[dict[str, object], dict[str, object]]] | None = None) -> str:
@@ -134,6 +164,10 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
         engine.state["unit_joins"] = review_decisions(chosen, saved["answer"], language=worker.language)
         return str(saved["answer"]["summary"]).strip()
 
+    original = pairs
+    if questions and material_ready:
+        from backend.domains.llm_wiki.cross_fragment_units import across_reviews
+        pairs = across_reviews(pairs, getattr(engine, "review_windows", {}), material_ready)
     def fits(phase: str, value: dict[str, object]) -> bool:
         return fits_review(reviewer, phase, worker.title, worker.language, value)
 
@@ -152,14 +186,8 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
     # Offer edits only in space left after accounting for *all* review findings.
     # A verbose pair need not crowd out shorter ones below it. Never trim a
     # pair's evidence. Bind the actual order for one-based decisions on resume.
-    source = payload
-    selected: list[int] = []
-    for index in range(len(pairs)):
-        candidate = offer(source, [pairs[i] for i in [*selected, index]], questions=questions)
-        if len(encoded(candidate["possible_equivalents"]).encode()) <= 25000 and fits("source-synthesis", candidate):
-            payload = candidate
-            selected.append(index)
-    pairs = [pairs[i] for i in selected]
+    selected, payload = _select_pairs(payload, original, pairs, questions, reviewer, fits)
+    pairs = [original[i] for i in selected]
     schema = payload["output_schema"]
 
     def validate(answer: dict[str, object]) -> None:

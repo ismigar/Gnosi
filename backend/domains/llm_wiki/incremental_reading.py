@@ -105,4 +105,5 @@ def reusable_drafts(saved: Any, parts: dict[str, str], context: str, origins: li
                 plans[key] = draft
         except (KeyError, TypeError, IndexError, ValueError, RuntimeError):
             continue
-    return {"plans": plans, "observations": observations} if plans else {}
+    language = {"resolved_language": saved["resolved_language"]} if "resolved_language" in saved else {}
+    return {"plans": plans, "observations": observations, **language} if plans else {}

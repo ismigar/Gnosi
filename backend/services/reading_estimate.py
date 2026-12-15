@@ -70,7 +70,9 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
         if reviewer is None:
             return planned, 0
         # Only the read-only token counter and context budget are used during planning.
-        reader = ContextualReader(cast(IngestionDependencies, runtime), chunks, origins, source_title, language, index, dimensions)
+        from backend.domains.llm_wiki.reading_language import reading_language
+        prose = reading_language(language, chunks, saved)
+        reader = ContextualReader(cast(IngestionDependencies, runtime), chunks, origins, source_title, prose, index, dimensions)
         from backend.services.reading_coverage_forecast import projected_state
         projected = projected_state(reader, saved, reviewer.identity)
         regular, joint = reading_review_forecast.allocate(reader, reviewer, saved, planned,

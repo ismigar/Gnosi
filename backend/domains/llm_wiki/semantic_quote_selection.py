@@ -224,8 +224,13 @@ def selection_contract(schema: dict[str, Any], phase: str, primary_ids: list[lis
             result["required"].append("evidence_requests")
             # Upstage's strict output subset rejects uniqueItems. Keep that
             # constraint in the canonical validator, outside provider transport.
-            pages = result["properties"]["evidence_requests"]["items"]["properties"]["pages"]
-            pages.pop("uniqueItems", None)
+            evidence = result["properties"]["evidence_requests"]["items"]
+            evidence["properties"]["pages"].pop("uniqueItems", None)
+            if "others_final" in evidence["properties"]:
+                # Keep both shapes strict. A legacy request cannot certify siblings.
+                original = {k: v for k, v in evidence["properties"].items() if k != "others_final"}
+                result["properties"]["evidence_requests"]["items"] = {
+                    "anyOf": [obj(evidence["properties"]), obj(original)]}
         note, definitions = shared_note_schema(result["properties"]["changes"]["items"]["properties"]["replacement"])
         contracts: dict[tuple[int, ...], str] = {}
         changes = {}

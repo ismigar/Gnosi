@@ -107,6 +107,7 @@ def review_material(reader: ContextualReader, plans: dict[str, Any]) -> tuple[
 def review_plans(engine: SemanticReader, global_map: str, notes_map: str, *,
                  checkpoints_only: bool = False, allow_unverified: bool = False) -> list[tuple[dict[str, object], dict[str, object]]]:
     reader = engine.reader
+    engine.review_windows = {}
     _prepare_review_state(engine)
     reviewed, entries, destinations = review_material(reader, engine.state["plans"])
     pdf_repairs = citation_findings(engine, entries, [target[2] for target in destinations])
@@ -126,6 +127,13 @@ def review_plans(engine: SemanticReader, global_map: str, notes_map: str, *,
                     if row["segment_id"] == note["source_segment_id"]:
                         row["unit_anchor"] = [str(reviewed[ci][0]["id"]), anchor["id"], anchor.get("locator")]
                 note = {**note, "_review_omission": "Consolidated: " + str(validated[slot]["title"])}
+            if "_review_omission" not in note and engine.state.get("units_prepared"):
+                from backend.domains.llm_wiki.cross_fragment_units import signature
+                key = signature({**note, "origin_id": reviewed[ci][0].get("origin_id")})
+                # An indistinguishable occurrence is not evidence of a separate review.
+                windows = engine.review_windows
+                origin = engine.state.get("review_window_origins", {}).get(batch.key, batch.key)
+                windows[key] = origin if windows.get(key, origin) == origin else ""
             updated = records(reviewed[ci][1]["notes"])
             updated[ni] = note
             reviewed[ci][1]["notes"] = updated

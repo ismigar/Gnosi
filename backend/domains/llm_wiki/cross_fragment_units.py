@@ -16,7 +16,7 @@ from backend.domains.llm_wiki.semantic_contracts import TEXT, obj
 from backend.domains.llm_wiki.source_structure import section_path
 
 
-def signature(note: dict[str, Any]) -> str:
+def _evidence(note: dict[str, Any]) -> list[list[object]]:
     # Reduction normalizes whitespace and enriches citation locators. Bind each
     # choice to its original position, passage, words and any slice offsets.
     evidence = []
@@ -24,7 +24,11 @@ def signature(note: dict[str, Any]) -> str:
         locator = record(c.get("source_locator") or c.get("locator"))
         evidence.append([c["segment_id"], " ".join(str(c["quote"]).split()),
                          locator.get("char_start"), locator.get("char_end")])
-    return fingerprint([note.get("origin_id"), note["source_segment_id"], note["title"], note["body_md"], evidence])
+    return evidence
+
+
+def signature(note: dict[str, Any]) -> str:
+    return fingerprint([note.get("origin_id"), note["source_segment_id"], note["title"], note["body_md"], _evidence(note)])
 
 
 def _quotes(note: dict[str, Any]) -> set[tuple[str, str]]:
@@ -125,6 +129,30 @@ def proposals(reviewed: list[tuple[dict[str, object], dict[str, object]]],
         if len(selected) == 24:
             break
     return selected
+
+
+def across_reviews(pairs: list[list[dict[str, Any]]], windows: dict[str, str],
+                   reviewed: list[tuple[dict[str, object], dict[str, object]]]) -> list[list[dict[str, Any]]]:
+    """Promote eligible pairs converging on the same evidence, never authorize a merge."""
+    from backend.domains.llm_wiki.editorial_similarity import prose_vectors
+    if not windows or len(pairs) < 2:
+        return pairs
+    items = _candidates(reviewed)
+    vectors, _ = prose_vectors(items)
+    by_note = {signature(note): vector for (_, note), vector in zip(items, vectors, strict=True)}
+
+    def priority(pair: list[dict[str, Any]]) -> float:
+        first, second = map(signature, pair)
+        if not windows.get(first) or not windows.get(second) or windows[first] == windows[second]:
+            return -1
+        # A repeated phrase at another offset is not the same piece of evidence.
+        if len(_quotes(pair[0])) < 2 or sorted(map(encoded, _evidence(pair[0]))) != sorted(map(encoded, _evidence(pair[1]))):
+            return -1
+        return sum(w * by_note[second].get(k, 0) for k, w in by_note[first].items())
+
+    # Keep the reserved opportunity to compare distant claims with disjoint evidence.
+    start = int(not (_quotes(pairs[0][0]) & _quotes(pairs[0][1])))
+    return pairs[:start] + sorted(pairs[start:], key=priority, reverse=True)
 
 
 def offer(payload: dict[str, Any], pairs: list[list[dict[str, Any]]], *,

@@ -37,6 +37,9 @@ def _without_repeated_contract(item: Any, output: dict[str, Any], *, explicit_ca
     return {**item, "content": [{**block, "type": "input_text"} for block in blocks]} if blocks else item
 
 
+# Keep variable schemas, note windows, layout hints and evidence rounds after the book context.
+REVIEW_PREFIX = ("reading_engine", "phase", "resource", "language", "global_map", "all_notes_map", "properties",
+                 "source_document", "available_originals")
 _STANDARD_PREFIX_MODELS = frozenset({"gpt-5.6-luna", "gpt-6.2-sol"})
 
 
@@ -133,8 +136,7 @@ def _review_context(item: Any, output: dict[str, Any]) -> tuple[dict[str, Any], 
         return None
     if not isinstance(payload, dict) or payload.get("phase") != "verify" or not payload.get("global_map"):
         return None
-    keys = ("reading_engine", "phase", "resource", "language", "global_map", "all_notes_map", "properties",
-            "source_document", "available_originals", "instruction")
+    keys = (*REVIEW_PREFIX, "instruction")
     shared = {key: payload[key] for key in keys if key in payload}
     if envelope.get("output_schema") == output.get("schema"):
         envelope.pop("output_schema", None)
