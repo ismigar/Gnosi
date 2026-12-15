@@ -1,5 +1,7 @@
 # Gnosi
 
+[Support Gnosi on GitHub Sponsors](https://github.com/sponsors/ismigar?metadata_source=readme&metadata_campaign=gnosi)
+
 **From source to manuscript, with your knowledge always yours.**
 
 Gnosi is a local-first, open-source research workspace. It connects references,

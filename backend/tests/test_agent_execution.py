@@ -1594,3 +1594,46 @@ def test_semantic_finding_survives_the_governed_format_repair_boundary(runtime, 
     state = checkpoints["new", "semantic-state"]
     assert len(calls) == 1 and not state["reviewed_groups"]
     assert finding in json.dumps(state["pending_review_groups"])
+
+
+def test_aggregate_avoids_rescanning_history_for_each_child(runtime, monkeypatch):
+    from contextlib import contextmanager
+    from backend.services.agent_execution_models import AgentRun
+
+    scope, snapshot = runtime
+
+    def add(identifier, parent="", mode="phase", owner=scope):
+        run = AgentRun(run_id=identifier, parent_run_id=parent, agent_id=snapshot.agent_id,
+                       skill_id=snapshot.skill_ids[0], operation="reading", origin="worker",
+                       status="completed", created_at=1, updated_at=1, input_tokens=2,
+                       output_tokens=3, model_calls=1, usage_available=True)
+        store.create(run, owner, {"mode": mode}, snapshot.model_dump())
+
+    add("root", mode="job")
+    add("nested", "root", "job")
+    add("foreign", "root", owner=scope.model_copy(update={"workspace_id": "elsewhere"}))
+    for i in range(60):
+        add(f"child-{i}", "nested")
+        add(f"other-{i}")
+
+    original = store.connect
+    ticks = 0
+
+    def progress():
+        nonlocal ticks
+        ticks += 1
+        return 0
+
+    @contextmanager
+    def measured():
+        with original() as db:
+            db.set_progress_handler(progress, 1000)
+            yield db
+
+    monkeypatch.setattr(store, "connect", measured)
+    store.aggregate(scope, "root")
+    parent = store.read(scope, "root")
+    assert (parent.model_calls, parent.input_tokens, parent.output_tokens) == (60, 120, 180)
+    assert parent.usage_available
+    # A full table scan per child exceeds this SQLite instruction budget.
+    assert ticks < 20

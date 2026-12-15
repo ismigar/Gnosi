@@ -452,6 +452,8 @@ páginas con imágenes es un error explícito; las páginas en blanco son válid
 Los recursos nativos se cierran incluso ante errores. La caché conserva la
 evidencia, pero no certifica la precisión del OCR.
 
+Si una página con imágenes carece de texto incrustado y el OCR termina correctamente sin detectar texto, la extracción solo continúa si todo el interior de la página renderizada es blanco. A 144 ppp, la comprobación excluye una franja de hasta ocho píxeles (1,4 mm) a cada lado para tolerar las sombras del escáner. Las marcas limitadas a esa franja pueden pasar inadvertidas. Las páginas siguientes conservan la numeración original.
+
 La geometría de citas indexa los caracteres nativos una sola vez por página y
 sincronización. Los índices no se comparten entre archivos ni sobreviven a la
 sincronización. Se mantienen las comprobaciones de la cita completa, las letras

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, Menu, protocol, net, shell, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, protocol, net, shell, dialog, powerMonitor } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { launchBackend, stopBackend } = require('./backend-process');
@@ -304,6 +304,8 @@ function closeActiveTabOrWindow(targetWindow) {
   window.webContents.send('close-active-tab');
 }
 
+let usage;
+
 function installApplicationMenu(labels, locale = app.getLocale()) {
   const openHelp = (topic = '', engineering = false) => {
     void shell.openExternal(documentationUrl(locale, topic, engineering)).catch((err) => {
@@ -322,6 +324,7 @@ function installApplicationMenu(labels, locale = app.getLocale()) {
     onOpenDocumentation: () => openHelp(),
     onOpenSettings: () => sendToMainWindow('open-settings'),
   });
+  if (usage) template.find(item => item.role === 'help').submenu.push(usage.menu(locale));
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
@@ -362,6 +365,7 @@ function createWindow() {
   const showLoadedWindow = () => {
     if (shown || !canUseMainWindows() || window.isDestroyed()) return;
     shown = true;
+    void usage?.report();
     window.show();
     if (isDev) window.webContents.openDevTools();
   };
@@ -606,6 +610,15 @@ function setupIPC() {
 if (startupAllowed) app.whenReady().then(async () => {
   if (quitting) return;
   log('App ready');
+  const platform = { darwin: 'macos', win32: 'windows', linux: 'linux' }[process.platform];
+  if (app.isPackaged && !isDev && platform) {
+    usage = require('./usage').createUsage({
+      directory: app.getPath('userData'), version: app.getVersion(), platform, dialog,
+    });
+    app.on('browser-window-focus', (_, window) => {
+      if (mainWindows.has(window)) void usage.report();
+    });
+  }
 
   // Replace Electron's English development menu immediately. The renderer
   // synchronizes translated labels after its configured interface language is
@@ -632,6 +645,11 @@ if (startupAllowed) app.whenReady().then(async () => {
 
   openMainWindow();
   setupAutoUpdater();
+  if (usage) setInterval(() => {
+    if (mainWindows.has(BrowserWindow.getFocusedWindow()) && powerMonitor.getSystemIdleTime() < 300) {
+      void usage.report();
+    }
+  }, 3600000).unref();
   if (!isDev) void offerInstallerCleanup({ platform: process.platform,
     isInstalled: app.isInApplicationsFolder?.() === true,
     installedApp: path.resolve(path.dirname(process.execPath), '../..'),

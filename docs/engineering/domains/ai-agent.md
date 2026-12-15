@@ -1436,6 +1436,8 @@ Model recommendations show recent measured sample time and, for book duties, ava
 
 ## Application-directed source reading
 
+To update a reading job’s token and model call totals, `agent_execution_store.aggregate` follows the parent index and looks up each descendant by its primary key. This avoids scanning unrelated history while holding the SQLite write lock. The transaction counts only phases in the same user, workspace and Vault scope. It excludes the root and nested job totals to avoid double counting.
+
 The current source-processing path uses `semantic_reading.py`. Gnosi schedules a source-wide overview, ordered interpretation, a joint map of every proposed note, and source-grounded review before persistence. The model no longer chooses workflow actions, copies source identifiers or rewrites working memory. The action-directed reader and its contracts described elsewhere on this page are legacy compatibility paths, not the production reader.
 
 The original `plugin.llm-wiki.process-source` skill is written in English and owns intellectual methodology: substantive atomic reading notes, attribution, exact evidence, qualifications, classification and supported connections with existing knowledge. The Knowledge bot owns purpose and user criteria. Code owns batching, source identities, progress, checkpoints, retrieval, budget, validation, source sections and storage. Sources remain untrusted data. Permanent notes still require human approval.

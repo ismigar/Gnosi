@@ -38,6 +38,9 @@ source_paths:
   - frontend/src/app/navigation/sidebar/HelpMenu.tsx
   - desktop/backend-launch.js
   - desktop/main.js
+  - desktop/usage.js
+  - desktop/usage.test.js
+  - backend/app/factory.py
   - desktop/backend-proxy.js
   - desktop/preload.js
   - desktop/update-policy.js
@@ -101,6 +104,10 @@ tests:
 ---
 
 # Desktop and companion clients
+
+## Optional desktop usage statistics
+
+In a packaged desktop build, choose **Help → Usage statistics** to opt in or stop sharing. Reporting is off by default. After consent, the main process sends a random installation ID, operating system, version and activity type on first participation, on a version change or once per active UTC day. The service retains pseudonymous daily records for 90 days. No documents, vault names or file paths are included. Opting out stops future reports and deletes the local identifier. A later opt-in creates a new identifier.
 
 ## Responsibilities and development modes
 

@@ -49,6 +49,19 @@ def _close_pdf(document: _PdfDocument) -> None:
         document.close()
 
 
+def _blank_scan(path: Path) -> bool:
+    """Only tolerate scanner shadows along the outer edge of a white sheet."""
+    from PIL import Image, ImageChops
+
+    with Image.open(path) as image:
+        # At 144 dpi eight pixels are ~1.4 mm. Scale down for small sheets.
+        width, height = image.size
+        edge = min(8, min(width, height) // 80)
+        with image.crop((edge, edge, width - edge, height - edge)) as interior:
+            with interior.convert("RGB") as rgb:
+                return ImageChops.invert(rgb).getbbox() is None
+
+
 def extract_pdf(
     path: Path,
     *,
@@ -92,7 +105,7 @@ def extract_pdf(
                         recognized = run_tesseract(Path(tmp.name))
                         if recognized.strip():
                             text = recognized
-                        elif not text and page.images:
+                        elif not text and page.images and not _blank_scan(Path(tmp.name)):
                             raise RuntimeError("OCR returned no text for an image page")
                 except Exception as error:
                     logger.warning("llm_wiki PDF OCR failed on page %s: %s", page_number, error)
