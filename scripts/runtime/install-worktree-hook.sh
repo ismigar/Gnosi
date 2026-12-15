@@ -8,16 +8,30 @@ if git config --get core.hooksPath >/dev/null; then
 fi
 hook="$(git rev-parse --path-format=absolute --git-common-dir)/hooks/post-checkout"
 mkdir -p "$(dirname "$hook")"
-if [[ -L $hook || -e $hook ]] && ! cmp -s scripts/runtime/post-checkout "$hook"; then
+# Only migrate the byte-identical shipped v1 hook, never a customization.
+v1=d82f1c5ae4c0d7833b119c1ec942f5816c227958
+upgrade=false
+if [[ ! -L $hook && -f $hook && $(git hash-object --no-filters "$hook") == "$v1" ]]; then
+    upgrade=true
+elif [[ -L $hook ]] || { [[ -e $hook ]] && ! cmp -s scripts/runtime/post-checkout "$hook"; }; then
     echo "Refusing to overwrite $hook" >&2
     exit 1
 fi
 git diff --exit-code HEAD -- scripts/runtime/post-checkout scripts/runtime/setup-worktree.sh
-git update-ref refs/gnosi/setup-source HEAD
-if [[ ! -e $hook ]]; then
+if [[ $upgrade == false ]]; then
+    git update-ref refs/gnosi/setup-source HEAD
+else
+    git rev-parse --verify refs/gnosi/setup-source >/dev/null
+fi
+if [[ ! -e $hook || $upgrade == true ]]; then
     tmp=$(mktemp "$hook.XXXXXX")
     trap 'rm -f "$tmp"' EXIT
     install -m 755 scripts/runtime/post-checkout "$tmp"
-    ln "$tmp" "$hook"
+    if [[ $upgrade == true ]]; then
+        [[ ! -L $hook && $(git hash-object --no-filters "$hook") == "$v1" ]]
+        mv "$tmp" "$hook"
+    else
+        ln "$tmp" "$hook"
+    fi
 fi
 test -x "$hook"

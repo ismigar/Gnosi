@@ -17,6 +17,8 @@ case "$*" in
   *refs/gnosi/setup-source) echo approved ;;
   *--local-env-vars) echo GIT_DIR ;;
   merge-base*) test "$TRUSTED" = yes ;;
+  for-each-ref*) echo "$DAILY" ;;
+  reflog*) echo "$ENTRY" ;;
   *) exit 1 ;;
 esac`, { mode: 0o755 });
   fs.mkdirSync(path.join(root, 'scripts/runtime'), { recursive: true });
@@ -35,10 +37,28 @@ esac`, { mode: 0o755 });
     run({ GNOSI_SKIP_WORKTREE_SETUP: '1' }), run({}, '1'.repeat(40)), run({}, undefined, '0')]) {
     assert.equal(result.status, 0, result.stderr);
   }
+  const daily = { TRUSTED: 'no', DAILY: 'refs/heads/daily/2026-12-14', ENTRY: 'current commit: local' };
+  for (const override of [
+    { DAILY: 'refs/remotes/origin/daily/2026-12-14' },
+    { DAILY: 'refs/heads/daily/2026-12-14-topic' },
+    { DAILY: 'refs/heads/daily/2026-12-14 refs/heads/topic' },
+    { ENTRY: 'current branch: Created from refs/remotes/origin/pr' },
+    { ENTRY: 'other commit: changed during checkout' },
+    { ENTRY: '' },
+  ]) {
+    const skipped = run({ ...daily, ...override });
+    assert.equal(skipped.status, 0, skipped.stderr);
+  }
   assert.ok(!fs.existsSync(marker));
   const result = run();
   assert.equal(result.status, 0, result.stderr);
   assert.equal(fs.readFileSync(marker, 'utf8'), 'run\n');
+  for (const entry of ['commit: local', 'merge feature: Fast-forward', 'commit (amend): local',
+    'cherry-pick: topic', 'rebase (finish): refs/heads/daily/2026-12-14 onto main']) {
+    const accepted = run({ ...daily, ENTRY: 'current ' + entry });
+    assert.equal(accepted.status, 0, accepted.stderr);
+  }
+  assert.equal(fs.readFileSync(marker, 'utf8'), 'run\n'.repeat(6));
   const failure = run({ RESULT: '7' });
   assert.equal(failure.status, 7);
   assert.match(failure.stderr, /setup failed/);

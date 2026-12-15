@@ -1,5 +1,5 @@
 #!/bin/bash
-# Gnosi worktree setup v1
+# Gnosi worktree setup v2
 set -euo pipefail
 [[ ${3:-} == 1 && ${1:-} =~ ^0{40}(0{24})?$ ]] || exit 0
 [[ ${GNOSI_SKIP_WORKTREE_SETUP:-} != 1 && ${GNOSI_VERIFY_ONLY:-} != 1 ]] || exit 0
@@ -16,6 +16,21 @@ for tip in refs/remotes/origin/main "$approved" $(git config --local --get-all g
         break
     fi
 done
+# Resolve the exact local batch tip at checkout time. A remote-tracking
+# branch, a topic based on the batch or a merge's side parent is not a tip.
+if [[ $trusted != true ]]; then
+    while read -r ref symbolic; do
+        [[ -z $symbolic && $ref =~ ^refs/heads/daily/[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || continue
+        # A newly created tracking branch can just be a renamed external PR.
+        # Require a local integration on this branch before running its code.
+        entry=$(git reflog show -1 --format='%H %gs' "$ref")
+        case "$entry" in
+            "$2 commit:"*|"$2 commit ("*|"$2 merge "*|"$2 cherry-pick:"*|"$2 rebase (finish):"*)
+                trusted=true
+                break ;;
+        esac
+    done < <(git for-each-ref --points-at "$2" --format='%(refname) %(symref)' refs/heads/daily/)
+fi
 if [[ $trusted != true ]]; then
     echo "Gnosi: unreviewed checkout. Skipping automatic dependency installation." >&2
     exit 0
