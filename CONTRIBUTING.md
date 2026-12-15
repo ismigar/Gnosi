@@ -50,7 +50,17 @@ pnpm docs:build
 
 ### First-time setup (fresh clone)
 
-For a new worktree that will run the full validation suite, use
+Run `bash scripts/runtime/install-worktree-hook.sh` once per trusted local
+clone to enable automatic setup on `git worktree add`. The shared Git
+post-checkout hook runs synchronously on the initial linked checkout only.
+It leaves custom hooks alone and skips ordinary switches, checkouts without
+files, and revisions outside the history of origin/main or the approved
+installer commit. An additional reviewed tip can be approved with
+`git config --local --add gnosi.trustedSetupCommit "$(git rev-parse HEAD)"`.
+Use `GNOSI_SKIP_WORKTREE_SETUP=1` for a source-only worktree. A failed
+setup leaves the checkout in place. Correct the error and retry from there.
+
+For manual setup or a retry, use
 `bash scripts/runtime/setup-worktree.sh` (or `pnpm setup:worktree`).
 It installs the locked workspace and Python dependencies including docs-ci,
 prepares the reader, warms the Playwright Chromium cache and verifies the
