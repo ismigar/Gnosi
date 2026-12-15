@@ -152,7 +152,7 @@ class ReadingRuntime:
     reuse_results: bool = True
     skill_id: str = SKILL_ID
     provider_base_url: str | None = None
-    correction_crop: bytes | None = None
+    correction_crop: bytes | tuple[bytes, bytes] | None = None
 
     @property
     def audit_batch_size(self) -> int:

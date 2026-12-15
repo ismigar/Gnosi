@@ -30,3 +30,25 @@ def test_review_receives_only_its_bound_image(runtime, monkeypatch):
     text, image = calls[0]['messages'][0].content
     assert 'Read the excerpt' in text['text']
     assert base64.b64decode(image['image_url']['url'].split(',')[1]) == png
+
+
+def test_both_images_arrive_in_order_and_are_bound_to_operation(runtime, monkeypatch):
+    from backend.services.reading_visual_message import crop_digest
+    parts = []
+    for color in [0, 255]:
+        output = BytesIO()
+        Image.new("L", (40, 20), color).save(output, "PNG")
+        parts.append(output.getvalue())
+    panels = tuple(parts)
+    scope, snapshot = runtime
+    calls = install_workflow(monkeypatch, ['{"answer":"legible"}'])
+    request = AgentOperation(skill_id=snapshot.skill_ids[0], operation="knowledge.process-source.phase",
+                             input="Read both images", max_model_calls=1,
+                             data={"reading_crop_sha256": crop_digest(panels)})
+    with execution_scope(scope):
+        with pytest.raises(ValueError):
+            run_sync(request, snapshot=snapshot, reading_crop=panels[::-1])
+        assert not calls
+        run_sync(request, snapshot=snapshot, reading_crop=panels)
+    _, *images = calls[0]["messages"][0].content
+    assert [base64.b64decode(im["image_url"]["url"].split(",")[1]) for im in images] == parts

@@ -405,8 +405,8 @@ def quote_selection(request: dict[str, Any], *, number_audit_evidence: bool = Tr
         categories = encode_categories(payload, schema)
         share_observations(payload)
         share_provisional(payload, quotes, quote_sources)
-    from backend.domains.llm_wiki.semantic_quote_contracts import share_review_sections
-    share_review_sections(payload)
+    from backend.domains.llm_wiki.reading_references_compact import compact_catalog
+    compact_catalog(payload)
     return QuoteSelection(encoded(payload), schema, quotes, str(phase), primary_ids, quote_sources,
                           own_primary_ids=own_primary_ids, categories=categories)
 

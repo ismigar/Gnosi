@@ -253,9 +253,15 @@ class SemanticReader:
                 "missing evidence or a difficult inference needs an independent check. An open question from the author "
                 "that the draft faithfully preserves need not trigger another review.")
         from backend.domains.llm_wiki.adaptive_sections import expand_interpretation
-        payload, evidence = expand_interpretation(self, selected, payload, evidence, schema)
+        pages = getattr(self, "_planned_pages", {}).get(selected[0]["id"])
+        if pages is not None:
+            from backend.domains.llm_wiki.panel_planning import whole_evidence
+            payload, evidence = whole_evidence(self.reader.chunks, selected, evidence, payload, self.reader.budget)
+        else:
+            payload, evidence = expand_interpretation(self, selected, payload, evidence, schema)
         key = "semantic-extract-" + fingerprint([c["id"] for c in selected])[:20]
         return key, {"chunks": [str(c["id"]) for c in selected], "payload": payload,
+                     **({"panel_pages": pages} if pages is not None else {}),
                      "schema": schema, "evidence": evidence, "paired": paired}
 
     @staticmethod
@@ -276,7 +282,13 @@ class SemanticReader:
         request_payload: dict[str, object] = {"reading_engine": "semantic", **prepared["payload"], "output_schema": schema}
         executor: Any = None
         reader_runtime = getattr(getattr(reader.dependencies, "generate_structured", None), "__self__", None)
-        if reader_runtime is not None and hasattr(reader_runtime, "correction_crop") and hasattr(reader_runtime, "generate_structured"):
+        if "panel_pages" in prepared:
+            if prepared["panel_pages"]:
+                from backend.services.reading_correction_facsimile import planned_panels
+                origin = str(selected[0]["origin_id"])
+                executor, request_payload = planned_panels(reader_runtime, reader, origin, prepared["panel_pages"],
+                                                           request_payload, reader.pdf_visual_pages[origin])
+        elif reader_runtime is not None and hasattr(reader_runtime, "correction_crop") and hasattr(reader_runtime, "generate_structured"):
             pdf_origins = {
                 str(c.get("origin_id") or "")
                 for c in selected

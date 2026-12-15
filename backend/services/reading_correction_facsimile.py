@@ -220,7 +220,7 @@ def attach_review_visual_pages(
     return with_visual_pages(reviewer, reader, origin_id, pages, enriched, phase="verify", reasons=reasons)
 
 
-def bind_image(operation: AgentOperation, envelope: Any, png: bytes | None) -> None:
+def bind_image(operation: AgentOperation, envelope: Any, png: bytes | tuple[bytes, bytes] | None) -> None:
     manifest = envelope.get('facsimile') if isinstance(envelope, dict) else None
     visual = envelope.get('visual_pages') if isinstance(envelope, dict) else None
     if png is None and manifest is None and visual is None:
@@ -229,12 +229,18 @@ def bind_image(operation: AgentOperation, envelope: Any, png: bytes | None) -> N
         phase = envelope.get('phase') if isinstance(envelope, dict) else None
         if not png or phase not in {'interpret', 'source-repair', 'source-assessment', 'verify'}:
             raise ValueError('Visual page request requires the bound visual evidence')
-        digest = sha256(png).hexdigest()
+        from backend.services.reading_visual_message import crop_digest
+        if isinstance(png, tuple):
+            if phase != "interpret" or visual.get("panel_sha256") != [sha256(part).hexdigest() for part in png]:
+                raise ValueError("Changed visual page panel")
+        elif "panel_sha256" in visual:
+            raise ValueError("Missing visual page panel")
+        digest = crop_digest(png)
         if visual.get('png_sha256') != digest:
             raise ValueError('Changed visual page facsimile')
         operation.data['reading_crop_sha256'] = digest
         return
-    if not png or not isinstance(manifest, dict) or envelope.get('phase') != 'source-audit-batch':
+    if not isinstance(png, bytes) or not png or not isinstance(manifest, dict) or envelope.get('phase') != 'source-audit-batch':
         raise ValueError('Correction request requires the bound visual evidence')
     digest = sha256(png).hexdigest()
     if manifest.get('png_sha256') != digest:
@@ -268,3 +274,33 @@ def recover_batch(reviewer: ReadingRuntime, prompt: str, envelope: dict[str, Any
         check_previous(operation, snapshot, result_key(operation, snapshot, ai.get('providers')),
                        {'provider': reviewer.provider, 'model': reviewer.model}, snapshot.parent_run_id)
     raise ReadingCheckpointUnavailable('No earlier grouped correction')
+
+
+def planned_panels(runtime: Any, reader: ContextualReader, origin_id: str, pages: list[int],
+                   payload: dict[str, Any], reasons: dict[int, tuple[str, ...]]) -> tuple[Any, dict[str, Any]]:
+    """Bind all planned images or reject the unsent request for smaller-batch recovery."""
+    from pathlib import Path
+    from backend.domains.llm_wiki.chunking import encoded
+    from backend.domains.llm_wiki.pdf_visual_pages import _MAX_PAGES_PER_PANEL, render_visual_pages
+    from backend.domains.llm_wiki.reading_batch_recovery import ReadingInputTooLarge
+    from backend.services.reading_visual_message import ReadingCrop, crop_digest
+    from backend.domains.llm_wiki.panel_planning import panel_request
+
+    origin = reader.pdf_origin_file(origin_id)
+    if not origin or not 1 <= len(pages) <= 2 * _MAX_PAGES_PER_PANEL:
+        raise ReadingInputTooLarge("Cannot bind planned PDF panels")
+    images = []
+    for i in range(0, len(pages), _MAX_PAGES_PER_PANEL):
+        group = pages[i:i + _MAX_PAGES_PER_PANEL]
+        result = render_visual_pages(Path(origin[0]), origin[1], group, reasons=reasons)
+        if result is None or result[1].get("pages") != group:
+            raise ReadingInputTooLarge("Incomplete planned PDF panel")
+        if result[1].get("png_sha256") != sha256(result[0]).hexdigest():
+            raise ValueError("Changed visual page panel")
+        images.append(result[0])
+    crop: ReadingCrop = images[0] if len(images) == 1 else (images[0], images[1])
+    updated = panel_request(payload, pages, reasons, crop_digest(crop), [sha256(x).hexdigest() for x in images])
+    wire = encoded({"phase": "interpret", "resource": reader.title, "language": reader.language, **updated})
+    if runtime.count_structured_tokens(wire) + 2048 * len(pages) + 256 > runtime.input_budget:
+        raise ReadingInputTooLarge("Planned PDF panels exceed capacity")
+    return replace(runtime, correction_crop=crop), updated

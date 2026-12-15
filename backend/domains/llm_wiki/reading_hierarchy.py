@@ -197,6 +197,10 @@ def interpretation_wave(engine: Any, remaining: list[Chunk], cap: int, workers: 
         from backend.domains.llm_wiki.adaptive_sections import funded_context
         engine._context_batches = funded_context(engine.reader.chunks, remaining, groups,
                                                  engine.deps.count_tokens, engine.reader.budget) if cap == 4 else set()
+        from backend.domains.llm_wiki.panel_cost import choose_layout
+        engine._planned_pages = {}
+        if cap == 4:
+            groups = choose_layout(engine, remaining, groups)
     else:
         groups = schedule[2]
     selected: list[list[Any]] = groups[:workers]

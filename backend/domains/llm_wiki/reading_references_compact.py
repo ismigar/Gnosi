@@ -76,3 +76,31 @@ def compact_section_quotes(payload: dict[str, Any]) -> None:
     if len(encoded(compact)) + len(rule) < len(encoded(original)):
         payload["source_quotes"] = compact
         payload["instruction"] += rule
+
+
+def pack_interpretation(payload: dict[str, Any]) -> None:
+    """Shorten the wire after constructing authoritative source and quote bindings."""
+    packed = []
+    for item in payload["source_quotes"]:
+        if set(item) != {"source", "location", "quotes"}:
+            return
+        loc = dict(item["location"])
+        row = [item["source"], loc.pop("page", None), loc.pop("paragraph", None),
+               loc.pop("section_path_ref", None), item["quotes"]]
+        if loc:
+            row.append(loc)
+        packed.append(row)
+    payload["source_quotes"] = packed
+    payload["primary_passages"] = [p["source"] for p in payload["primary_passages"].values()]
+    payload["instruction"] += (
+        " primary_passages lists source numbers for passage_1 onward in order. Each source_quotes row is"
+        " [source_number,page,paragraph,section_path_ref,quotes,optional_other_location_fields]."
+        " A null field is unavailable. Use quote IDs for citations, never page or source numbers.")
+
+
+def compact_catalog(payload: dict[str, Any]) -> None:
+    from backend.domains.llm_wiki.semantic_quote_contracts import share_review_sections
+
+    share_review_sections(payload)
+    if payload.get("phase") == "interpret" and payload.pop("compact_reading_units", False):
+        pack_interpretation(payload)
