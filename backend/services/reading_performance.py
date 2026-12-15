@@ -35,8 +35,12 @@ def output_allowance(request: AgentOperation) -> int:
         if isinstance(envelope, dict) and envelope.get("phase") == "verify":
             review_output = 8192
     planned = request.options.get("reading_review_output")
+    # Only a prepriced, single-call visual redistribution can borrow one
+    # extra block of 2048 tokens from the eliminated middle request.
+    borrowed = (planned == 18432 and review_count >= 2 and request.max_model_calls == 1
+                and request.options.get("reading_review_redistribution") is True)
     if (request.operation == "knowledge.process-source.phase" and request.options.get("reading_pinned")
-            and 1 <= review_count <= 12 and type(planned) is int and review_output < planned <= 16384):
+            and 1 <= review_count <= 12 and type(planned) is int and review_output < planned and (planned <= 16384 or borrowed)):
         try:
             envelope = json.loads(request.input)
         except ValueError:

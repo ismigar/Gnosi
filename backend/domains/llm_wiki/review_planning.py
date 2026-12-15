@@ -1,13 +1,14 @@
 """Plan whole, adjacent first-pass PDF reviews. Never regroup a paid or disputed range."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, TYPE_CHECKING
 
 from backend.domains.llm_wiki.chunking import encoded, records
 from backend.domains.llm_wiki.contextual_reading import fingerprint
 from backend.domains.llm_wiki.review_sizing import review_output_limit, rewrite_cost
 from backend.domains.llm_wiki.source_structure import section_path
+from backend.domains.llm_wiki.reading_batch_recovery import ReadingInputTooLarge, _has_answer_tokens
 
 if TYPE_CHECKING:
     from backend.domains.llm_wiki.contextual_reading import ContextualReader
@@ -132,12 +133,12 @@ def _choose(reader: ContextualReader, windows: list[Window], entries: list[Row])
 
 
 def install_plan(reader: ContextualReader, state: Row, entries: list[Row], targets: list[Target],
-                 repairs: set[int], keys: ReviewCheckpointKeys, layout: Layout) -> None:
+                 repairs: set[int], keys: ReviewCheckpointKeys, layout: Layout) -> bool:
     if (not state.get("review_planning") or "review_pool" in state or not layout
             or not state.get("hierarchical_reading") or not state.get("review_continuity")
             or any(state.get(field) for field in ("reviewed_groups", "pending_review_groups", "review_range_limits",
                                                  "review_size_limit", "evidence_round_findings"))):
-        return
+        return False
     windows = _baseline(reader, state, entries, targets, repairs, keys, layout)
     choices = _choose(reader, windows, entries)
     plan: dict[str, Row] = {}
@@ -160,21 +161,25 @@ def install_plan(reader: ContextualReader, state: Row, entries: list[Row], targe
         state["review_baseline"] = {str(w.offset): [w.width, keys.key(w.offset, w.width)] for w in windows if w.pages}
     if shortfalls and plan:
         state["review_shortfalls"] = shortfalls
+    return bool(plan)
 
 
 def _savings(state: Row) -> int:
+    accepted = {slot["key"]: slot for start, slot in state["review_pool"].items()
+                if slot["key"] in state["reviewed_groups"]
+                and state.get("reviewed_ranges", {}).get(start) == sum(slot["widths"])}
     spare = 0
-    for start, slot in state["review_pool"].items():
-        widths = slot["widths"]
-        if (slot["key"] in state["reviewed_groups"]
-                and state.get("reviewed_ranges", {}).get(start) == sum(widths)):
-            spare += sum(map(review_output_limit, widths)) - slot["output"]
+    for slot in accepted.values():
+        if "joint" in slot:
+            other, borrowed = slot["joint"]
+            spare += slot["credit"] + (borrowed if other in accepted else 0)
+        else:
+            spare += sum(map(review_output_limit, slot["widths"])) - slot["output"]
     return spare
 
 
 def funded_batches(state: Row, waiting: list[ReviewBatch]) -> Iterator[ReviewBatch]:
     """Only accepted groups can fund page-trim deficits. Bind allocations before dispatch."""
-    from dataclasses import replace
     spare = _savings(state)
     pending = state.pop("review_shortfalls")
     for item in sorted(waiting, key=lambda b: pending[str(b.offset)]["extra"]):
@@ -205,24 +210,35 @@ def _recheck_margins(state: Row) -> None:
 
 
 def dispatch(engine: SemanticReader, batches: Iterator[ReviewBatch], deferred: set[str],
-             keys: ReviewCheckpointKeys) -> bool:
+             keys: ReviewCheckpointKeys, previous: dict[int, Row] | None = None) -> bool:
     from backend.domains.llm_wiki.semantic_review_execution import run_review_queue
     _recheck_margins(engine.state)
     pending = engine.state.get("review_shortfalls", {})
-    if not pending:
+    if not pending and not previous:
         return run_review_queue(engine, batches, deferred, keys)
     waiting = []
+    following = []
+    held: set[int] = set()
 
     def initial() -> Iterator[ReviewBatch]:
         for batch in batches:
             slot = pending.get(str(batch.offset))
-            if slot and slot["key"] == batch.key and batch.key not in engine.state["reviewed_groups"]:
+            if batch.offset in held:
+                following.append(batch)
+            elif previous and batch.offset in previous and batch.redistribution:
+                held.add(batch.offset + len(batch.entries))
+                yield replace(batch, rollback=previous[batch.offset])
+            elif slot and slot["key"] == batch.key and batch.key not in engine.state["reviewed_groups"]:
                 waiting.append(batch)
             else:
                 yield batch
 
     if not run_review_queue(engine, initial(), deferred, keys):
         return False
+    if following and not run_review_queue(engine, iter(following), deferred, keys):
+        return False
+    if not pending:
+        return True
     # The entire first wave has drained, including capacity and budget
     # rejections. Requests may run out of order, results are read in order.
     remaining = list(funded_batches(engine.state, waiting))
@@ -252,3 +268,58 @@ def restore_parts(state: Row, start: int, widths: tuple[int, ...]) -> None:
     for width in widths:
         boundaries[str(start)] = width
         start += width
+
+
+def recover_wave(engine: SemanticReader, failures: list[tuple[ReviewBatch, Exception]], completed: int) -> bool:
+    from backend.services.reading_budget import ReadingBudgetError
+    fatal = []
+    limits = []
+    declined = []
+    revert = []
+    for batch, error in sorted(failures, key=lambda item: item[0].offset):
+        reservation_rejected = isinstance(error, ReadingBudgetError) and str(error) in {
+            "reading_budget_pending_cost", "reading_budget_exhausted"}
+        preflight = reservation_rejected or isinstance(error, ReadingInputTooLarge)
+        if preflight and batch.rollback:
+            revert.append(batch)
+        elif reservation_rejected and str(error) == "reading_budget_pending_cost" and completed:
+            # An overlapping request may have held the remaining allowance.
+            # Retry after it settles, with its result cached. No paid blind retry:
+            # the SDK must reserve again; a wave without new progress splits.
+            continue
+        elif preflight and batch.redistribution:
+            # A sibling may already be paid. Pause at this exact range.
+            fatal.append(error)
+        elif preflight and batch.has_margin:
+            declined.append(batch.offset)
+        elif len(batch.entries) > 1 and (_has_answer_tokens(error) or preflight):
+            # A pre-transmission reservation can reject a large group while a
+            # complete smaller group fits. Keep every note and its full maps;
+            # halve only unsaved work, ending at one note if the cap still blocks.
+            limits.append((batch, max(1, len(batch.entries) // 2), reservation_rejected))
+        else:
+            fatal.append(error)
+    if not fatal:
+        # A sibling split must not change the key of a possibly paid review.
+        # Classify the complete drained wave before mutating shared grouping.
+        for batch in revert:
+            assert batch.rollback
+            pool = engine.state["review_pool"]
+            pool.pop(str(batch.offset + len(batch.entries)))
+            pool.update(batch.rollback)
+        for offset in declined:
+            engine.state["review_pool"].pop(str(offset), None)
+        for failed, limit, reservation in limits:
+            if failed.parts:
+                restore_parts(engine.state, failed.offset, failed.parts)
+                continue
+            if reservation and not failed.pdf_reviewer:
+                engine.state["review_size_limit"] = min(limit, engine.state.get("review_size_limit", limit))
+                continue
+            local = engine.state.setdefault("review_range_limits", {})
+            for position in range(failed.offset, failed.offset + len(failed.entries)):
+                local[str(position)] = min(limit, local.get(str(position), limit))
+    engine.save()
+    if fatal:
+        raise fatal[0]
+    return not failures

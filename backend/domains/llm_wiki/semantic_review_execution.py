@@ -8,7 +8,7 @@ from typing import Any, TYPE_CHECKING, cast
 from backend.domains.llm_wiki.review_followup import (
     authorize_scope, isolate_request, next_request, rejected_followup, reported_issues, resume_request, unscoped,
 )
-from backend.domains.llm_wiki.review_planning import dispatch, install_plan, planned, restore_parts, window_size
+from backend.domains.llm_wiki.review_planning import dispatch, planned, recover_wave as recover_wave, restore_parts, window_size
 from backend.domains.llm_wiki.review_prefix import InterruptedReview, recover_review
 from backend.domains.llm_wiki.audit_findings import validate_resolution_proofs
 from backend.domains.llm_wiki.chunking import encoded, record, records
@@ -19,7 +19,6 @@ from backend.domains.llm_wiki.reading_batch_recovery import (
 )
 from backend.domains.llm_wiki.semantic_review_findings import PartialJointReview, ReportedJointIssues, defer_review, disputed_pdf, include_prior_findings, isolate_findings, pending_windows
 from backend.domains.llm_wiki.reading_concurrency import is_sibling_stop, reading_queue, reading_worker
-from backend.domains.llm_wiki.pdf_review_excerpts import partial_citations
 from backend.domains.llm_wiki.semantic_context import auxiliary_limit, iter_groups, relevant, source_view
 from backend.domains.llm_wiki.semantic_contracts import bind_review, fields, review_schema
 from backend.domains.llm_wiki.semantic_quote_contracts import segment_source_key
@@ -50,6 +49,8 @@ class ReviewBatch:
     request_history: tuple[str, ...] = ()
     parts: tuple[int, ...] = ()
     receipt_only: bool = False
+    redistribution: dict[str, Any] | None = None
+    rollback: dict[str, Any] | None = None
 
     @property
     def has_margin(self) -> bool:
@@ -198,7 +199,11 @@ def prepare_batch(engine: SemanticReader, entries: list[dict[str, object]], dest
     prepared = base(offset, batch, pooled=len(widths) > 1)
     if slot and prepared.key in engine.state["reviewed_groups"]:
         # Revalidate before new pooling or margin allocation, even on resume.
-        return replace(prepared, parts=widths if len(widths) > 1 else (), continuity=False, receipt_only=True)
+        return replace(prepared, parts=widths if len(widths) > 1 else (), continuity=False, receipt_only=True,
+                       redistribution=slot.get("redistribution"))
+    if slot and "redistribution" in slot:
+        from backend.domains.llm_wiki.review_boundary import restore
+        return restore(reader, prepared, slot)
     if len(widths) > 1:
         from backend.domains.llm_wiki.review_pool import pool
         parts = []
@@ -304,7 +309,11 @@ def review_page_context(reader: ContextualReader, batch: ReviewBatch) -> PageCon
     available = batch.evidence
     cited = {c["segment_id"] for target in batch.targets for c in records(target[2].get("citations"))}
     anchors = [target[3] for target in batch.targets] + [source for source in available if source["id"] in cited]
-    return page_context(reader.pdf_edges, available, anchors)
+    context = page_context(reader.pdf_edges, available, anchors)
+    if batch.redistribution:
+        from backend.domains.llm_wiki.review_boundary import preserve_links
+        return preserve_links(batch, context)
+    return context
 
 
 def restore_review_sources(reader: ContextualReader, saved: Any) -> list[dict[str, object]]:
@@ -423,7 +432,8 @@ def _ask_rounds(worker: ContextualReader, batch: ReviewBatch, report: Callable[[
                 *, enriched: bool = False) -> tuple[dict[str, object], list[str], list[dict[str, object]]]:
     from backend.domains.llm_wiki.disputed_review import proposal, finish
     reviewer = getattr(worker.dependencies, "reviewer", None)
-    retained = partial_citations([t[2] for t in batch.targets], batch.evidence) if reviewer else []
+    from backend.domains.llm_wiki.review_pool import retained_citations
+    retained = retained_citations(batch) if reviewer else []
     seen = set(batch.request_history)
     maximum = evidence_lookup.MAX_EVIDENCE_ROUNDS
     remaining = int(str(batch.payload.get("evidence_rounds_remaining", maximum)))
@@ -436,18 +446,9 @@ def _ask_rounds(worker: ContextualReader, batch: ReviewBatch, report: Callable[[
         proposed = proposal(expanded)
         failed_answers: list[tuple[dict[str, object], PassageReviewIssue]] = []
         check_round = _round_validator(worker, proposed, round_number, seen, failed_answers)
-        payload = {"reading_engine": "semantic", **proposed.payload, "output_schema": proposed.schema}
-        from backend.domains.llm_wiki.citation_continuity import slice_continuities
-
-        original_positions = {segment_source_key(original): i for i, original in enumerate(batch.evidence, 1)}
-        if offset_pairs := slice_continuities(batch.evidence):
-            payload["source_continuity_pairs"] = [[original_positions[a], original_positions[b]]
-                                                  for a, b in sorted(offset_pairs)]
-        executor = reviewer if batch.pdf_reviewer else None
+        from backend.domains.llm_wiki.review_pool import review_payload
         try:
-            if executor is not None:
-                from backend.services.reading_correction_facsimile import attach_review_panels
-                executor, payload = attach_review_panels(executor, worker, [t[3] for t in batch.targets], payload, batch.parts)
+            executor, payload = review_payload(worker, proposed, originals=batch.evidence)
             slot = "joint-proposal" if proposed.payload.get("separate_pdf_assessment") else "semantic-review"
             answer = worker.ask(f"{slot}-{batch.key[:20]}-v{REVIEW_QUALITY_VERSION}-evidence-{round_number}", "verify",
                                 payload, check_round, batch.schema, validate_cached=lambda answer: check_round(answer, replay=True),
@@ -528,50 +529,6 @@ def store_result(engine: SemanticReader, batch: ReviewBatch,
     engine.save()
 
 
-def recover_wave(engine: SemanticReader, failures: list[tuple[ReviewBatch, Exception]], completed: int) -> bool:
-    from backend.services.reading_budget import ReadingBudgetError
-    fatal = []
-    limits = []
-    declined = []
-    for batch, error in sorted(failures, key=lambda item: item[0].offset):
-        reservation_rejected = isinstance(error, ReadingBudgetError) and str(error) in {
-            "reading_budget_pending_cost", "reading_budget_exhausted"}
-        preflight = reservation_rejected or isinstance(error, ReadingInputTooLarge)
-        if reservation_rejected and str(error) == "reading_budget_pending_cost" and completed:
-            # An overlapping request may have held the remaining allowance.
-            # Retry after it settles, with its result cached. No paid blind retry:
-            # the SDK must reserve again; a wave without new progress splits.
-            continue
-        elif preflight and batch.has_margin:
-            declined.append(batch.offset)
-        elif len(batch.entries) > 1 and (_has_answer_tokens(error) or preflight):
-            # A pre-transmission reservation can reject a large group while a
-            # complete smaller group fits. Keep every note and its full maps;
-            # halve only unsaved work, ending at one note if the cap still blocks.
-            limits.append((batch, max(1, len(batch.entries) // 2), reservation_rejected))
-        else:
-            fatal.append(error)
-    if not fatal:
-        # A sibling split must not change the key of a possibly paid review.
-        # Classify the complete drained wave before mutating shared grouping.
-        for offset in declined:
-            engine.state["review_pool"].pop(str(offset), None)
-        for failed, limit, reservation in limits:
-            if failed.parts:
-                restore_parts(engine.state, failed.offset, failed.parts)
-                continue
-            if reservation and not failed.pdf_reviewer:
-                engine.state["review_size_limit"] = min(limit, engine.state.get("review_size_limit", limit))
-                continue
-            local = engine.state.setdefault("review_range_limits", {})
-            for position in range(failed.offset, failed.offset + len(failed.entries)):
-                local[str(position)] = min(limit, local.get(str(position), limit))
-    engine.save()
-    if fatal:
-        raise fatal[0]
-    return not failures
-
-
 def stage_evidence_findings(engine: SemanticReader, batch: ReviewBatch, findings: list[str]) -> None:
     staged = engine.state.setdefault("evidence_round_findings", {})
     prior = staged.get(batch.key, {}).get("prior_findings", [])
@@ -624,8 +581,21 @@ def run_review_queue(engine: SemanticReader, batches: Iterator[ReviewBatch], def
     engine.save()
     failures: list[tuple[ReviewBatch, Exception]] = []
     completed = 0
+    def send(batch: ReviewBatch, report: Callable[[list[str]], None]) -> tuple[dict[str, object], list[str], list[dict[str, object]]]:
+        from backend.services.reading_budget import attempted_requests
+        if not batch.rollback:
+            return ask_batch(engine.reader, batch, report)
+        # A later evidence round can fail its reservation after an earlier
+        # paid answer. Only an entirely unsent pair can revert to three groups.
+        with attempted_requests() as attempted:
+            try:
+                return ask_batch(engine.reader, batch, report)
+            finally:
+                if attempted:
+                    batch.rollback.clear()
+
     for outcome in reading_queue(
-        pending_batches(), lambda batch, report: ask_batch(engine.reader, batch, report), workers=REVIEW_WORKERS,
+        pending_batches(), send, workers=REVIEW_WORKERS,
         pause_on_error=lambda error: not isinstance(error, PassageReviewIssue),
         stop_on_error=_fatal_error,
         on_findings=lambda batch, findings: stage_evidence_findings(engine, batch, findings),
@@ -780,9 +750,10 @@ def review_batches(engine: SemanticReader, entries: list[dict[str, object]], des
     # queue to shrink unaccepted ranges. Accepted siblings stay addressable.
     if not checkpoints_only:
         localize_legacy_limit(engine.state, len(entries))
-        install_plan(engine.reader, engine.state, entries, destinations, pdf_repairs, checkpoints, layout_pages or {})
-        while not dispatch(engine, batches(schedule=True), deferred, checkpoints):
-            pass
+        from backend.domains.llm_wiki.review_boundary import plan_reviews
+        previous = plan_reviews(engine, entries, destinations, global_map, notes_map, pdf_repairs, checkpoints, layout_pages or {})
+        while not dispatch(engine, batches(schedule=True), deferred, checkpoints, previous):
+            previous = {}  # Rollback authority is never persisted or reused after an interruption.
     for batch in batches():
         if batch.key in deferred:
             continue

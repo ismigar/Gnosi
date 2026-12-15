@@ -30,6 +30,7 @@ def compact_structured_input(prompt: str) -> str:
     payload = json.loads(prompt)
     payload.pop("output_schema", None)
     payload.pop("_review_output_tokens", None)
+    payload.pop("_review_redistribution", None)
     payload["instruction"] = str(payload.get("instruction", "")) + (
         " Serialize the JSON response without indentation or whitespace outside string values."
         " Preserve all substantive content, explanations, qualifications and evidence selections;"
@@ -364,6 +365,8 @@ class ReadingRuntime:
             options["reading_review_notes"] = len(data.get("notes", []))
             if "_review_output_tokens" in data:
                 options["reading_review_output"] = data["_review_output_tokens"]
+                if data.get("_review_redistribution") is True and data.get("visual_pages"):
+                    options["reading_review_redistribution"] = True
             if isinstance(data.get("visual_pages"), dict) or data.get("corroborated_scan"):
                 calls = 1
         elif data.get("phase") == "source-assessment":

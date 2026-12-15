@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from backend.domains.llm_wiki.chunking import encoded, records
 from backend.domains.llm_wiki.review_continuity import _catalog_size, _excerpts, complete_edges
@@ -51,3 +51,31 @@ def pool(reader: ContextualReader, batch: ReviewBatch, parts: list[ReviewBatch])
                     return None
         separate += _catalog_size([s for t in part.targets for s in t[4]], part.retrieved, count, before)
     return combined if total < separate else None
+
+
+def review_payload(reader: ContextualReader, batch: ReviewBatch, *,
+                   originals: list[dict[str, object]] | None = None) -> tuple[Any, dict[str, Any]]:
+    """Construct the same visual and source envelope for costing and dispatch."""
+    from backend.domains.llm_wiki.citation_continuity import slice_continuities
+    from backend.services.reading_correction_facsimile import attach_review_panels
+    payload: dict[str, Any] = {"reading_engine": "semantic", **batch.payload, "output_schema": batch.schema}
+    originals = batch.evidence if originals is None else originals
+    if links := slice_continuities(originals):
+        positions = {segment_source_key(original): i for i, original in enumerate(originals, 1)}
+        payload["source_continuity_pairs"] = [[positions[a], positions[b]] for a, b in sorted(links)]
+    reviewer = getattr(reader.dependencies, "reviewer", None) if batch.pdf_reviewer else None
+    if reviewer is None:
+        return None, payload
+    if batch.redistribution:
+        from backend.services.reading_review_boundary import attach
+        return attach(reviewer, reader, batch.redistribution, payload)
+    return attach_review_panels(reviewer, reader, [t[3] for t in batch.targets], payload, batch.parts)
+
+
+def retained_citations(batch: ReviewBatch) -> list[tuple[str, str]]:
+    from backend.domains.llm_wiki.pdf_review_excerpts import partial_citations
+    retained = partial_citations([t[2] for t in batch.targets], batch.evidence)
+    if batch.redistribution:
+        retained.extend((sid, quote) for sid, quote in batch.redistribution["retained"])
+        return list(dict.fromkeys(retained))
+    return retained
