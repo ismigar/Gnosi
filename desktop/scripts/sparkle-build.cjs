@@ -9,18 +9,58 @@ const root = path.resolve(__dirname, '..');
 const output = path.join(root, 'native-build');
 const archive = path.join(root, '.sparkle-sdk', `Sparkle-${VERSION}.tar.xz`);
 
-function prepare({ download = false } = {}) {
-  if (process.platform !== 'darwin') throw new Error('Build the Sparkle bridge on macOS.');
-  if (!fs.existsSync(archive) && download) {
-    fs.mkdirSync(path.dirname(archive), { recursive: true });
-    execFileSync('/usr/bin/curl', ['--fail', '--location', '--silent', '--show-error',
-      `https://github.com/sparkle-project/Sparkle/releases/download/${VERSION}/Sparkle-${VERSION}.tar.xz`, '-o', archive], { stdio: 'inherit' });
+const cache = path.join(require('node:os').homedir(), 'Library', 'Caches', 'Gnosi', path.basename(archive));
+
+function publish(file, bytes) {
+  const dir = path.dirname(file);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmp = fs.mkdtempSync(path.join(dir, '.sparkle-'));
+  try {
+    const staged = path.join(tmp, 'sdk');
+    fs.writeFileSync(staged, bytes);
+    fs.renameSync(staged, file);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
   }
-  if (!fs.existsSync(archive)) throw new Error('Run pnpm --filter @gnosi/desktop install:sparkle to provision the pinned SDK before offline packaging.');
-  if (createHash('sha256').update(fs.readFileSync(archive)).digest('hex') !== SHA256) throw new Error('Sparkle SDK checksum mismatch.');
-  fs.mkdirSync(output, { recursive: true });
-  // Always consume the verified upstream archive, not an unchecked cache stamp.
-  execFileSync('/usr/bin/tar', ['-xf', archive, '-C', output], { stdio: 'inherit' });
+}
+
+function sdk({ local = archive, shared = cache, checksum = SHA256, fetch = downloadSDK,
+  offline = process.env.npm_config_offline === 'true' || process.env.GNOSI_SPARKLE_OFFLINE === '1' } = {}) {
+  const valid = bytes => createHash('sha256').update(bytes).digest('hex') === checksum;
+  const cached = fs.existsSync(shared) && fs.readFileSync(shared);
+  const own = fs.existsSync(local) && fs.readFileSync(local);
+  if (cached && valid(cached)) {
+    if (!own || !valid(own)) publish(local, cached);
+    return cached;
+  }
+  let bytes = own;
+  if (!bytes || !valid(bytes)) {
+    if (offline) throw new Error('No verified Sparkle SDK available offline. Run install:sparkle online.');
+    bytes = fetch();
+    if (!valid(bytes)) throw new Error('Sparkle SDK checksum mismatch.');
+    publish(local, bytes);
+  }
+  publish(shared, bytes);
+  return bytes;
+}
+
+function downloadSDK() {
+  return execFileSync('/usr/bin/curl', ['--fail', '--location', '--silent', '--show-error',
+    '--proto', '=https', '--max-time', '120', '--retry', '2',
+    `https://github.com/sparkle-project/Sparkle/releases/download/${VERSION}/Sparkle-${VERSION}.tar.xz`],
+    { maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] });
+}
+
+function extractSDK(directory, members = []) {
+  if (process.platform !== 'darwin') throw new Error('Build the Sparkle bridge on macOS.');
+  const input = sdk();
+  fs.mkdirSync(directory, { recursive: true });
+  execFileSync('/usr/bin/tar', ['-xf', '-', '-C', directory, ...members],
+    { input, stdio: ['pipe', 'inherit', 'inherit'] });
+}
+
+function prepare() {
+  extractSDK(output);
   execFileSync('/usr/bin/xcrun', ['clang', '-dynamiclib', '-fobjc-arc', '-fblocks', '-Wall', '-Werror',
     '-Wno-unused-parameter', '-mmacosx-version-min=12.0', '-arch', 'arm64', '-arch', 'x86_64',
     '-framework', 'Foundation', '-framework', 'AppKit', '-framework', 'Sparkle', '-F', output,
@@ -44,8 +84,8 @@ function beforePack(context) {
     `https://github.com/ismigar/Gnosi/releases/latest/download/appcast-${arch}.xml`;
   prepare();
 }
-module.exports = { prepare, publicKey, VERSION, SHA256, output, archive, default: beforePack };
+module.exports = { sdk, extractSDK, prepare, publicKey, VERSION, SHA256, output, archive, default: beforePack };
 if (require.main === module) {
-  try { prepare({ download: process.argv.includes('--download') }); }
+  try { prepare(); }
   catch (error) { console.error(error.message); process.exitCode = 1; }
 }

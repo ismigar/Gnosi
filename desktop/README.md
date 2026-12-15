@@ -215,7 +215,11 @@ signed apps. No Apple Developer subscription is needed for this update route.
 The existing Koffi runtime calls the bridge; no additional npm dependency or
 third-party Electron bridge is installed.
 
-Provision the checksum-verified SDK before offline release packaging:
+On macOS, the signing test and builds automatically provision the SDK on
+first use. Each checkout reuses the verified archive in `~/Library/Caches/Gnosi`.
+The test extracts only the signer into a temporary directory. Missing or invalid
+downloads fail the test. Set `GNOSI_SPARKLE_OFFLINE=1` to forbid downloads.
+To prewarm the cache before offline release packaging:
 
 ```bash
 pnpm --filter @gnosi/desktop install:sparkle
