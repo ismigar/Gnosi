@@ -297,6 +297,31 @@ it('explains the OCR failure separately from an omitted cover', async () => {
     expect(publishSavedResourceProcessing).not.toHaveBeenCalled();
 });
 
+it('localizes internal English review diagnostics into clear user-facing messages', async () => {
+    const defaults = await vi.mocked(estimateResourceProcessing)({});
+    vi.mocked(estimateResourceProcessing).mockResolvedValue({
+        ...defaults, saved_chunks: 28, remaining_chunks: 0, can_publish_saved_review: true,
+        pending_verifications: [
+            {
+                fragment: '21', page: '39', paragraph: '1', section: 'OPCIONES DE SOFTWARE',
+                excerpt: 'fundamental para garantizar la flexibilidad',
+                reason: 'Substantiate issue_1 for every affected note, with a changed claim or newly bound original evidence: note_1: La guia formula recomanacions pràctiques sense evidència empírica.',
+            },
+            {
+                fragment: '21', page: '38', paragraph: '6',
+                excerpt: 'Independientemente del software elegido',
+                reason: 'Substantiate the correction while preserving its previous source evidence: keep the exact quoted excerpt from the previous draft inside body_md as well as in citations',
+            },
+        ],
+    });
+    const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="resources" onClose={vi.fn()} />);
+    expect(dialog.textContent).toContain('Review observation to confirm against the original text: La guia formula recomanacions pràctiques sense evidència empírica.');
+    expect(dialog.textContent).toContain('The proposed correction did not keep every literal quotation from the previous draft.');
+    expect(dialog.textContent).not.toContain('Substantiate issue_1');
+    expect(dialog.textContent).not.toContain('note_1:');
+    expect(dialog.textContent).not.toContain('inside body_md');
+});
+
 it('publishes saved review notes without AI calls even when budget is exhausted', async () => {
     const defaults = await vi.mocked(estimateResourceProcessing)({});
     vi.mocked(estimateResourceProcessing).mockResolvedValue({
