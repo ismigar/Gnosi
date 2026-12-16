@@ -438,3 +438,15 @@ def test_pending_checks_match_exact_source_occurrences_and_preserve_unmatched_lo
         {"fragment": "", "page": "4", "excerpt": "", "reason": "Check evidence"},
     ]
     assert pending_passages({}, chunks, set()) == []
+
+
+def test_pending_verification_preserves_the_whole_original_passage():
+    from backend.domains.llm_wiki.review_selection import passage_occurrence
+    from backend.services.reading_pending_passages import pending_passages
+
+    text = "  First line.\n" + "Context. " * 50 + "\nThe disputed quotation.  "
+    source = {"id": "p", "text": text}
+    chunk = {"id": "chunk-1", "segments": [source]}
+    key = passage_occurrence(chunk, source)
+    details = pending_passages({"pending_audits": {key: {"reason": "Check the last line"}}}, [chunk], {key})
+    assert details[0]["excerpt"] == text

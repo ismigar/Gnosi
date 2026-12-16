@@ -4,6 +4,15 @@ import type { ResourceProcessingEstimate } from '../../../../shared/api/resource
 
 type Checks = NonNullable<ResourceProcessingEstimate['pending_verifications']>;
 
+// Only mark a verbatim, unique match. Never reconstruct source text from a diagnostic.
+function passageText(text: string, reason: string) {
+    const quote = /unambiguous highlight: (['"])(.*?)\1\. Select a meaningful exact original quote/u.exec(reason)?.[2];
+    if (!quote) return text;
+    const start = text.indexOf(quote);
+    if (start < 0 || start !== text.lastIndexOf(quote)) return text;
+    return <>{text.slice(0, start)}<mark className="bg-amber-400/30 text-inherit font-semibold">{quote}</mark>{text.slice(start + quote.length)}</>;
+}
+
 export function PendingVerifications({ checks, publishing }: { checks: Checks; publishing: boolean }) {
     const { t } = useTranslation();
     return (
@@ -27,7 +36,7 @@ export function PendingVerifications({ checks, publishing }: { checks: Checks; p
                     return (
                         <li key={index} className="space-y-1 border-t border-amber-500/30 pt-2">
                             <p className="font-semibold">{location || t('llm_wiki.pending_location_unknown', { defaultValue: 'Location unavailable' })}</p>
-                            {excerpt && <blockquote className="text-[var(--text-secondary)]" dir="auto">“{excerpt}”</blockquote>}
+                            {excerpt && <blockquote className="whitespace-pre-wrap border-s-2 border-amber-500/60 ps-2" dir="auto">{pdf ? passageText(excerpt, reason) : excerpt}</blockquote>}
                             <p>{pdf ? t('llm_wiki.pending_pdf_match', {
                                 defaultValue: 'Gnosi could not find a single exact match for the quotation to highlight it in the PDF.',
                             }) : reason || t('llm_wiki.pending_reason_unknown', { defaultValue: 'Verification has not finished for this passage.' })}</p>

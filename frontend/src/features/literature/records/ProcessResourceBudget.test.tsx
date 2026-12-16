@@ -256,11 +256,12 @@ it('displays fragment, call, and token counters cleanly', async () => {
 
 it('identifies pending passages before publishing without claiming all checks are complete', async () => {
     const defaults = await vi.mocked(estimateResourceProcessing)({});
+    const passage = 'Context. '.repeat(50) + '\nA title on the cover';
     vi.mocked(estimateResourceProcessing).mockResolvedValue({
         ...defaults, saved_chunks: 8, remaining_chunks: 0, can_publish_saved_review: true,
         pending_verifications: [
-            { fragment: '1', page: '1', paragraph: '3', excerpt: 'A title on the cover',
-                reason: 'PDF citation on page 1 cannot be located as one complete, unambiguous highlight' },
+            { fragment: '1', page: '1', paragraph: '3', excerpt: passage,
+                reason: "PDF citation on page 1 cannot be located as one complete, unambiguous highlight: 'title on the cover'. Select a meaningful exact original quote" },
             { fragment: '4', page: '16', excerpt: 'Another passage', reason: 'Missing evidence' },
         ],
     });
@@ -268,7 +269,8 @@ it('identifies pending passages before publishing without claiming all checks ar
     const content = dialog.textContent;
     expect(content).toContain('Pending verifications (2)');
     expect(content).toContain('Page 1 · Paragraph 3');
-    expect(content).toContain('A title on the cover');
+    expect(dialog.querySelector('blockquote')?.textContent).toBe(passage);
+    expect(dialog.querySelector('blockquote mark')?.textContent).toBe('title on the cover');
     expect(content).toContain('single exact match');
     expect(content).toContain('Another passage');
     expect(content).toContain('Missing evidence');

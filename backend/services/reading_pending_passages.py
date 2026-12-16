@@ -27,10 +27,10 @@ def pending_passages(saved: dict[str, Any], chunks: list[dict[str, object]],
 
 def _detail(item: dict[str, Any], segment: dict[str, object], number: int | None) -> dict[str, object]:
     location = segment.get("locator") or item.get("locator") or {}
-    text = str(segment.get("text") or "").strip()
+    text = str(segment.get("text") or "")
     detail: dict[str, object] = {
         "fragment": str(number or item.get("chunk_id") or ""),
-        "excerpt": text[:320] + ("…" if len(text) > 320 else ""),
+        "excerpt": text,
         "reason": str(item.get("reason") or " ".join(item.get("audit_findings") or [])).strip(),
     }
     if isinstance(location, dict):
