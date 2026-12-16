@@ -53,13 +53,19 @@ def _has_answer_tokens(error: Exception | str) -> bool:
         if usage and details and details.reasoning_tokens is not None:
             return usage.completion_tokens > details.reasoning_tokens
         return any(bool(choice.message.content) for choice in error.completion.choices)
-    # Older jobs persist the SDK diagnostic, not the exception object. Accept
-    # only its exact prefix and measured usage; other errors must still stop.
-    if not isinstance(error, str) or not error.startswith("Could not parse response content as the length limit was reached - CompletionUsage("):
+    # Older jobs persist the SDK diagnostic or parser error, not the exception
+    # object. Accept only exact prefixes with measured output; other errors must
+    # still stop.
+    if not isinstance(error, str):
         return False
-    total = re.search(r"\bcompletion_tokens=(\d+)", error)
-    reasoning = re.search(r"\breasoning_tokens=(\d+)", error)
-    return bool(total and reasoning and int(total[1]) > int(reasoning[1]))
+    if error.startswith("Could not parse response content as the length limit was reached - CompletionUsage("):
+        total = re.search(r"\bcompletion_tokens=(\d+)", error)
+        reasoning = re.search(r"\breasoning_tokens=(\d+)", error)
+        return bool(total and reasoning and int(total[1]) > int(reasoning[1]))
+    if error.startswith("Unterminated string starting at:"):
+        pos = re.search(r"\(char (\d+)\)", error)
+        return bool(pos and int(pos[1]) >= 4096)
+    return False
 
 
 def reduce_batch(state: dict[str, Any], error: Exception | str) -> bool:

@@ -91,7 +91,12 @@ class SemanticReader:
                 reader.resume_job_id = candidate
                 if self.deps.resume_job_status:
                     error = str(self.deps.resume_job_status(candidate).get("error") or "")
-                    reduce_batch(self.state, error)
+                    if reduce_batch(self.state, error):
+                        cap = batch_limit(self.deps.batch_size, self.state)
+                        requests = self.state.get("extraction_requests")
+                        if isinstance(requests, dict):
+                            for key in [k for k, req in requests.items() if len(req.get("chunks", ())) > cap]:
+                                del requests[key]
                     resume_incomplete_review(self.state, error)
         from backend.domains.llm_wiki.front_matter import exclude_cover_audits
         exclude_cover_audits(reader.chunks, self.state)
