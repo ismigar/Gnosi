@@ -195,7 +195,19 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
                                      and _can_publish_with_warnings(semantic, remaining, saved))
     from backend.services.reading_pending_passages import pending_passages
     from backend.services.reading_progress import coverage
-    return {"_draft_source": draft_source, "_reviewed": coverage(saved)["review_done"] if semantic else 0, **semantic_cost, **review_fields, "_reading_identity": identity, "estimate_id": fingerprint([identity, source_title, language, rates, batch_size, *([draft_source] if draft_source else []), len(saved.get("plans", {})), previous_plans, token_method, input_bound, output_assumed, low, high, flex, *([granularity] if granularity != "balanced" else [])]),
+    checks = pending_passages(saved, chunks, outstanding if saved.get("independent_revision") else set())
+    resume = None
+    if (previous.get("published_with_warnings") and not force and reviewer and not remaining
+            and chunks and previous_plans <= len(saved.get("plans", {}))):
+        phases = semantic_cost["phase_calls"]
+        steps = [key for key in ("overview", "joint_map", "review") if phases[key]]
+        if checks or outstanding or phases["independent_review"] > review_fields["_synthesis"]:
+            steps.append("audit")
+        if review_fields["_synthesis"]:
+            steps.append("synthesis")
+        resume = steps or ["publication"]
+    binding = [review_checkpoint_job_id, resume, sorted(outstanding), checks] if resume else []
+    return {"_draft_source": draft_source, "_reviewed": coverage(saved)["review_done"] if semantic else 0, **semantic_cost, **review_fields, "_reading_identity": identity, "estimate_id": fingerprint([identity, source_title, language, rates, batch_size, *([draft_source] if draft_source else []), len(saved.get("plans", {})), previous_plans, token_method, input_bound, output_assumed, low, high, flex, *binding, *([granularity] if granularity != "balanced" else [])]),
             "granularity": granularity,
             "agent_id": agent_id, "agent_name": agent_name, "agent_managed_by": agent_managed_by,
             "provider": runtime.provider, "model": runtime.model, "currency": "USD", "priced": priced,
@@ -209,7 +221,7 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
             "source_token_bound": source_tokens, "token_count_method": token_method, "input_token_bound": input_bound,
             "output_tokens_assumed": output_assumed, "output_token_bound": output_bound,
             "cost_usd": low, "cost_with_repairs_usd": high, "budget": budget, "warnings": warnings,
-            "pending_verifications": pending_passages(saved, chunks, outstanding if saved.get("independent_revision") else set()),
+            "pending_verifications": checks, "pending_review_steps": resume,
             "can_publish_saved_review": _can_publish_saved(semantic, remaining, saved),
             "can_publish_with_warnings": can_publish_with_warnings,
             "review_checkpoint_job_id": review_checkpoint_job_id if can_publish_with_warnings else None}

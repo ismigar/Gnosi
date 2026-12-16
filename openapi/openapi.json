@@ -21420,6 +21420,28 @@
             "title": "Output Tokens Assumed",
             "type": "integer"
           },
+          "pending_review_steps": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "overview",
+                    "joint_map",
+                    "review",
+                    "audit",
+                    "synthesis",
+                    "publication"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Review Steps"
+          },
           "pending_verifications": {
             "items": {
               "$ref": "#/components/schemas/PendingReadingVerification"

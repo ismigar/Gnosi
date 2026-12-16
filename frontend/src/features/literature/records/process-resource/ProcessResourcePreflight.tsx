@@ -1,3 +1,4 @@
+import { PendingReviewSteps } from './PendingReviewSteps';
 import { PendingVerifications } from './PendingVerifications';
 import { BudgetExtension } from './BudgetExtension';
 import { LoadingIndicator } from '../../../../shared/ui/loading/ActivityIndicator';
@@ -55,8 +56,7 @@ const GRANULARITY_OPTIONS: readonly {
 
 export function ProcessResourcePreflight({
     estimate, estimateError, budgetLimit, onBudgetLimit,
-    granularity, onGranularity, resumePublished = false,
-    extendingBudget = false, extendBudgetError = '', onExtendBudget,
+    granularity, onGranularity, resumePublished = false, extendingBudget = false, extendBudgetError = '', onExtendBudget,
 }: Props) {
     const { t } = useTranslation();
     const { numberLocale } = useLocaleSettings();
@@ -129,11 +129,13 @@ export function ProcessResourcePreflight({
     const readerRoute = estimate
         ? `${estimate.model} · ${estimate.provider}${estimate.processing_tier === 'flex' ? ` · ${translate('processing_tier_flex', 'Flex')}` : ''}`
         : '';
+    const steps = resumePublished && estimate?.pending_review_steps;
     const reviewerRoute = estimate?.review_model
         ? `${estimate.review_model}${estimate.review_provider ? ` · ${estimate.review_provider}` : ''}`
         : '';
 
     return <div className="space-y-3 text-xs text-[var(--text-secondary)]">
+        {steps && steps.length > 0 && <PendingReviewSteps steps={steps} />}
         {estimate?.warnings.includes('pdf_cover_omitted') && (
             <p className="text-[var(--text-secondary)]">{translate('pdf_check_cover', 'Cover detected. It has no notes and is excluded from content verification.')}</p>
         )}

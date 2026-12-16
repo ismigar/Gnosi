@@ -91,6 +91,11 @@ export function ProcessResourceModalView({
     const progress = getProgressPercent(job);
     const existingLinkedNotes = estimate?.existing_linked_notes ?? 0;
     const publishedWithWarnings = state === 'done' && job?.published_with_warnings === true;
+    const steps = estimate?.pending_review_steps;
+    const resumeLabel = steps?.length === 1 && steps[0] === 'synthesis'
+        ? translate('complete_synthesis', 'Complete the final synthesis')
+        : steps?.length ? translate('complete_remaining', 'Complete only what remains')
+            : translate('resume_published_review', 'Resume verification');
     const canStartFromScratch = !pause && !incompatible
         && !fresh
         && (
@@ -210,7 +215,7 @@ export function ProcessResourceModalView({
                         </div>
                     ) : null}
 
-                    {state === 'done' ? <ProcessResourceResult job={job} /> : null}
+                    {state === 'done' ? <ProcessResourceResult job={job} historical={publishedWithWarnings && !fresh && Boolean(steps?.length)} /> : null}
 
                     {state === 'error' && (!pause || error !== t('llm_wiki.reading_budget_forecast_exceeded')) && !checkingBudget && !budgetRestored ? (
                         <div className="flex items-start gap-3 rounded-lg border border-red-500/30 bg-red-500/5 p-3">
@@ -306,7 +311,7 @@ export function ProcessResourceModalView({
                             className="px-4 py-2 rounded-md text-sm font-bold text-white bg-[var(--gnosi-primary)] hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
                             onClick={onStart}
                         >
-                            {fresh ? translate('reprocess', 'Reprocess') : translate('resume_published_review', 'Resume verification')}
+                            {fresh ? translate('reprocess', 'Reprocess') : resumeLabel}
                         </button>
                     ) : null}
                     {state === 'error' && !pause?.gap ? (

@@ -20696,6 +20696,8 @@ export interface components {
             output_token_bound: number;
             /** Output Tokens Assumed */
             output_tokens_assumed: number;
+            /** Pending Review Steps */
+            pending_review_steps?: ("overview" | "joint_map" | "review" | "audit" | "synthesis" | "publication")[] | null;
             /** Pending Verifications */
             pending_verifications?: components["schemas"]["PendingReadingVerification"][];
             phase_costs?: components["schemas"]["ReadingPhaseCosts"] | null;

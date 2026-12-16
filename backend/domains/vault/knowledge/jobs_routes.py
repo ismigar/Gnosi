@@ -92,6 +92,7 @@ class PendingReadingVerification(BaseModel):
 
 
 class LlmWikiEstimateResponse(BaseModel):
+    pending_review_steps: list[Literal["overview", "joint_map", "review", "audit", "synthesis", "publication"]] | None = None
     pending_verifications: list[PendingReadingVerification] = Field(default_factory=list)
     agent_id: str | None = None
     agent_name: str | None = None

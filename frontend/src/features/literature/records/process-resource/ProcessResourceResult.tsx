@@ -3,7 +3,7 @@ import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ResourceProcessingJob } from '../../../../shared/api/resource-processing';
 
-export function ProcessResourceResult({ job }: { readonly job: ResourceProcessingJob | null }) {
+export function ProcessResourceResult({ job, historical = false }: { readonly historical?: boolean; readonly job: ResourceProcessingJob | null }) {
     const { t } = useTranslation();
     const translate = (key: string, defaultValue: string): string => t(`llm_wiki.${key}`, { defaultValue });
     const created = job?.created ?? [];
@@ -15,7 +15,7 @@ export function ProcessResourceResult({ job }: { readonly job: ResourceProcessin
     const publishedWithWarnings = job?.published_with_warnings === true;
     const showResultWarning = publishedWithWarnings || warnings.length > 0;
     const ResultIcon = showResultWarning ? AlertTriangle : CheckCircle2;
-    return (
+    const result = (
             <div className={`flex items-start gap-3 rounded-lg border p-3 ${showResultWarning ? 'border-[var(--status-warning)]' : 'border-green-500/30 bg-green-500/5'}`}>
                 <ResultIcon
                     className={`shrink-0 mt-0.5 ${showResultWarning ? 'text-[var(--status-warning)]' : 'text-green-500'}`}
@@ -36,7 +36,7 @@ export function ProcessResourceResult({ job }: { readonly job: ResourceProcessin
                     {publishedWithWarnings && typeof job.omitted_notes === 'number' ? (
                         <div>{translate('published_omitted_notes', 'Notes not published')}: {job.omitted_notes}</div>
                     ) : null}
-                    {publishedWithWarnings ? (
+                    {publishedWithWarnings && !historical ? (
                         <p className="mt-2">{translate('resume_published_review_hint',
                             'Resume the remaining verification when ready. This uses AI and keeps the existing notes.')}</p>
                     ) : null}
@@ -65,4 +65,8 @@ export function ProcessResourceResult({ job }: { readonly job: ResourceProcessin
                 </div>
             </div>
     );
+    return historical ? <details className="text-xs text-[var(--text-secondary)]">
+        <summary className="cursor-pointer">{translate('publication_history', 'Previous publication and warnings at that time')}</summary>
+        {result}
+    </details> : result;
 }

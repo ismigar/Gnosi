@@ -340,6 +340,29 @@ describe('existing backend resource jobs', () => {
         expect(toast.success).not.toHaveBeenCalled();
     });
 
+    it('offers just the current synthesis and keeps old warnings in the publication history', async () => {
+        const defaults = await vi.mocked(estimateResourceProcessing)({});
+        vi.mocked(findResumableResourceProcessing).mockResolvedValue({
+            ...doneJob, published_with_warnings: true, pending_notes: 1, warnings: ['Old cover finding'],
+        });
+        vi.mocked(estimateResourceProcessing).mockResolvedValue({
+            ...defaults, saved_chunks: 8, remaining_chunks: 0, pending_review_steps: ['synthesis'],
+            pending_verifications: [], planned_calls: 1, estimate_id: 'only-synthesis',
+        });
+        await render(<ProcessResourceModal isOpen force noteId="note-1" title="Book" sourceTableId="resources" onClose={vi.fn()} />);
+        await flushProcessing();
+        expect(document.body.textContent).toContain('No passages need verification');
+        expect(document.body.textContent).toContain('Final synthesis of the independent review');
+        expect([...document.querySelectorAll('details')].some(item => !item.open && item.textContent.includes('Old cover finding'))).toBe(true);
+        expect(startResourceProcessing).not.toHaveBeenCalled();
+        act(() => { buttonWithText('Complete the final synthesis').click(); });
+        await flushProcessing();
+        expect(startResourceProcessing).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+            force: false, estimate_id: 'only-synthesis', resource_id: 'note-1',
+        }));
+        expect(publishSavedResourceProcessing).not.toHaveBeenCalled();
+    });
+
     it('reopens a result published with warnings and only resumes compatible saved review explicitly', async () => {
         const defaults = await vi.mocked(estimateResourceProcessing)({});
         const published = { ...doneJob, published_with_warnings: true, pending_notes: 3, omitted_notes: 2 };

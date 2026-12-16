@@ -381,7 +381,8 @@ def _source_preflight(item_id: str, metadata: dict[str, object], body: str, vr: 
         if not preflight["priced"]:
             raise LlmWikiActionError(409, "reading_budget_unknown_price_or_output_limit")
         from backend.services.reading_progress import baseline
-        return {"_reading_identity": expected_reading_identity, "_plan": baseline(preflight)}
+        return {"_reading_identity": expected_reading_identity, "_plan": {**baseline(preflight),
+                "synthesis_only": preflight.get("pending_review_steps") == ["synthesis"]}}
     return {"_reading_identity": expected_reading_identity}
 
 

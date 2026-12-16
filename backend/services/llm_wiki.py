@@ -391,6 +391,7 @@ def process_resource(
     reuse_results: bool = True, draft_source: object = None,
     review_runtime: ReadingRuntime | None = None,
     check_write: Callable[[], None] | None = None,
+    synthesis_only: bool = False,
     offline_only: bool = False,
 ) -> Dict[str, object]:
     """Run a complete blocking ingest. Call from :func:`start_ingest`."""
@@ -404,6 +405,10 @@ def process_resource(
         review_runtime = prepare_review_runtime(vault_root, runtime.snapshot)
     if review_runtime:
         review_runtime.reuse_results = reuse_results
+    if synthesis_only:
+        if not review_runtime:
+            raise RuntimeError("reading_estimate_changed")
+        runtime.synthesis_only = review_runtime.synthesis_only = True
     execution = dict(runtime.metadata)
     if review_runtime:
         execution["reviewer"] = review_runtime.metadata
@@ -642,6 +647,7 @@ def start_ingest(
                     expected_reading_identity=expected_reading_identity,
                     reuse_results=not force, draft_source=(reading_plan or {}).get("draft_source"),
                     review_runtime=review_runtime,
+                    synthesis_only=(reading_plan or {}).get("synthesis_only") is True,
                     check_write=check_write,
                 ),
                 job_id=job_id,

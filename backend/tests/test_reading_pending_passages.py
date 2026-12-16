@@ -817,3 +817,74 @@ def test_scoped_body_repair_keeps_bound_adjoining_context_in_source_order(mode):
     else:
         with pytest.raises(UnresolvedPriorFindings):
             validate_resolution_proofs(proof, findings, [corrected], [primary], [before], sources)
+
+
+def test_resume_after_audits_only_requests_final_synthesis(monkeypatch, tmp_path):
+    reader, _, checkpoints = setup(count=4)
+
+    def audit(prompt, validate, timeout):
+        request = json.loads(prompt)
+        if request["phase"] == "source-synthesis":
+            raise RuntimeError("interrupted before synthesis")
+        answer = {"assessment": "The source supports the claim.", "evidence_quote": request["original"]["text"],
+                  "unresolved_issues": [], "changes": []}
+        validate(answer)
+        return encoded(answer), "reviewer-model"
+
+    attach_reviewer(reader, audit)
+    with pytest.raises(RuntimeError, match="interrupted before synthesis"):
+        reader.run()
+    from types import SimpleNamespace
+    from backend.agent import model_catalog
+    from backend.services import reading_estimate as estimate
+
+    saved = checkpoints["new", "semantic-state"]
+    runtime = SimpleNamespace(provider="openai", model="test", identity="semantic-v1", reading_engine="semantic",
+                              snapshot=object(), instructions="Preserve evidence.", input_budget=48000,
+                              count_tokens=reader.dependencies.count_tokens)
+    reviewer = reader.dependencies.reviewer
+    reviewer.provider, reviewer.model, reviewer.instructions = "openai", "reviewer", "Check citations."
+    monkeypatch.setattr(estimate, "prepare_reading_runtime", lambda *_: runtime)
+    monkeypatch.setattr("backend.services.llm_wiki_reading_runtime.prepare_review_runtime", lambda *_: reviewer)
+    monkeypatch.setattr(estimate.llm_wiki_extractors, "extract_resource_sources", lambda *_: (reader.origins, []))
+    monkeypatch.setattr(estimate, "reading_chunks", lambda *_, **kw: reader.chunks)
+    monkeypatch.setattr(estimate.llm_wiki_config, "load_config", lambda: {})
+    monkeypatch.setattr(estimate.llm_wiki, "_dimension_context", lambda *_: ({}, []))
+    monkeypatch.setattr(estimate.llm_wiki, "_load_brain_index", lambda *_: [])
+    monkeypatch.setattr(estimate.llm_wiki_storage, "get_job_status", lambda *_: {"published_with_warnings": True})
+    monkeypatch.setattr(estimate, "_saved_state", lambda *_: (deepcopy(saved), len(saved["plans"])))
+    monkeypatch.setattr(model_catalog, "catalog_model_cost", lambda *_: {"cost_in": .1, "cost_out": .5})
+    def forecast():
+        return estimate.estimate("book", {}, "", tmp_path, {"id": "table"}, {}, "brain", source_title="Book", language="Catalan")
+    quote = forecast()
+    assert quote["pending_review_steps"] == ["synthesis"] and quote["planned_calls"] == 1
+    key, receipt = saved["independent_reviews"].popitem()
+    outstanding = forecast()
+    assert outstanding["pending_review_steps"] == ["audit", "synthesis"]
+    assert outstanding["estimate_id"] != quote["estimate_id"]
+    saved["independent_reviews"][key] = receipt
+
+    resumed, calls, _ = setup(count=4, checkpoints=checkpoints, resume="new")
+    resumed.job_id = "after"
+    phases = []
+
+    def finish(prompt, validate, timeout):
+        phases.append(json.loads(prompt)["phase"])
+        answer = {"summary": "The four passages were checked."}
+        validate(answer)
+        return encoded(answer), "reviewer-model"
+
+    attach_reviewer(resumed, finish)
+    result, _ = resumed.run()
+    assert result["reviewed"] and phases == ["source-synthesis"] and not calls
+
+
+def test_synthesis_only_blocks_unplanned_generation_before_dispatch():
+    from backend.services.llm_wiki_reading_runtime import ReadingRuntime
+    runtime = ReadingRuntime("reader", "test", "model", "", 5000, None, synthesis_only=True)
+    with pytest.raises(RuntimeError, match="reading_estimate_changed"):
+        runtime.generate_structured('{"phase":"source-audit"}', lambda _: None, 1)
+    with pytest.raises(RuntimeError, match="reading_estimate_changed"):
+        runtime.generate_prose("new overview", str, 1)
+    with pytest.raises(RuntimeError, match="reading_estimate_changed"):
+        runtime.generate("new reading")

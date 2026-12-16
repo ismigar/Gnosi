@@ -157,6 +157,7 @@ class ReadingRuntime:
     correction_crop: bytes | tuple[bytes, ...] | None = None
     section_reservation: dict[str, str] | None = None
     section_panels: str | None = None
+    synthesis_only: bool = False
 
     @property
     def audit_batch_size(self) -> int:
@@ -266,6 +267,8 @@ class ReadingRuntime:
     ) -> tuple[str, str]:
         from backend.services.agent_execution import run_sync
 
+        if self.synthesis_only:
+            raise RuntimeError("reading_estimate_changed")
         if self.count_tokens(prompt) > self.input_budget:
             raise RuntimeError("The reading input exceeds the selected model's context budget")
         result = run_sync(AgentOperation(
@@ -408,6 +411,8 @@ class ReadingRuntime:
             envelope = json.loads(prompt)
         except ValueError:
             envelope = None
+        if self.synthesis_only and (not isinstance(envelope, dict) or envelope.get("phase") != "source-synthesis"):
+            raise RuntimeError("reading_estimate_changed")
         selection, operation_prompt, schema, size = self._structured_input(prompt, envelope)
         from backend.domains.llm_wiki.panel_cost import check_dispatch
         check_dispatch(self, envelope, operation_prompt, schema, size)
@@ -545,6 +550,8 @@ class ReadingRuntime:
 
     def generate_prose(self, prompt: str, validate: Callable[[str], str], timeout: int) -> tuple[str, str]:
         """Argument maps are prose; the application serializes their checkpoint."""
+        if self.synthesis_only:
+            raise RuntimeError("reading_estimate_changed")
         from backend.services.agent_execution import run_sync
         if self.count_tokens(prompt) > self.input_budget:
             raise RuntimeError("The reading input exceeds the selected model's context budget")
