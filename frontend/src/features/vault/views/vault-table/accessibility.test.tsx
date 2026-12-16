@@ -33,7 +33,7 @@ it.each([
  const model={isPluginEnabled:()=>true,schema:{},navRowIndexById:new Map([['a',0],['source',0]]),t:i18n.t,i18n,selectedIds:new Set(),isSelected:()=>false,toggleSelect:vi.fn(),tableFunctionalities:[],hasOpenableResource:()=>false,onNoteSelect:vi.fn(),setPendingAction,isLlmWikiTable:true,llmWikiTableId:'resources',llmWikiJobs:{resources:{source:{phase,running:false}}},llmWikiConfig:{processed_resources:{}}} as unknown as TableController;
  const note={id:'source',title:'Book',metadata:processed?{'Processat pel Cervell':'2026-09-28'}:{}};
  const view=mountTestComponent(<table><tbody><tr><RowActions model={model} note={note} isChild={false}/></tr></tbody></table>);
- const label=i18n.t(phase==='partial'||phase==='error'?'table.reprocess_resource_error':processed?'table.reprocess_resource':'table.process_resource',{date:'2026-09-28'});
+ const label=i18n.t('table.process_resource_menu');
  const trigger=view.container.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]');
  if(!trigger)throw new Error('Missing row action menu');
  act(()=>{trigger.click();});

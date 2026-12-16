@@ -42,8 +42,8 @@ it.each([
         await act(async () => { root.render(<Harness />); await Promise.resolve(); });
         const process = actions?.recordActions.find(item => item.key === 'process_resource');
         expect(process?.disabled).toBe(false);
+        expect(process?.label).toBe('Resource processing…');
         if (phase === 'error' || phase === 'partial') {
-            expect(process?.label).toBe('Resume interrupted processing');
             expect(getResourceProcessingTasks()).toEqual([expect.objectContaining({
                 noteId: 'source', state: 'error', background: true, error: 'Durable processing failure',
             })]);

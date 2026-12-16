@@ -732,6 +732,7 @@
     "no_group_value": "No value",
     "agg_count": "Count",
     "process_resource": "Process resource (Knowledge)",
+    "process_resource_menu": "Resource processing…",
     "process_resource_done": "Already processed on {{date}}",
     "reprocess_resource": "Reprocess resource (processed on {{date}})",
     "process_resource_running": "Processing…",
@@ -6696,6 +6697,7 @@
   "llm_wiki": {
     "reading_checkpoint_incompatible": "saved fragments cannot be reused with the current source or processing settings. They remain saved. Resuming is blocked to avoid paying for a fresh reading. Review the settings or explicitly request reprocessing.",
     "reprocess": "Reprocess",
+    "start_from_scratch": "Start from scratch",
     "checkpoint_incompatible_details": "{{count}} saved fragments cannot be reused with the current source or processing settings. They remain saved. Choose Reprocess to review a fresh estimate before starting again.",
     "budget_limit": "Spending limit ({{currency}})",
     "budget_extend_gap": "Exact gap",

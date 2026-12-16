@@ -29,7 +29,8 @@ export function useProcessResourceController({ force = false, isOpen, noteId, on
     const taskState = task?.state;
     const statusKey = useMemo(() => Symbol(JSON.stringify([isOpen, id])), [isOpen, id]);
     const [statusChecked, setStatusChecked] = useState<symbol | null>(null);
-    const resumePublished = taskState === 'done' && task?.job?.published_with_warnings === true;
+    const isPublishedWithWarnings = taskState === 'done' && task?.job?.published_with_warnings === true;
+    const resumePublished = !reprocess && isPublishedWithWarnings;
     const checkingStatus = isOpen && !hasTask && statusChecked !== statusKey;
     useEffect(() => {
         if (!isOpen || taskState === 'running') return;
@@ -51,7 +52,7 @@ export function useProcessResourceController({ force = false, isOpen, noteId, on
         const timer = setInterval(() => { void discover(); }, POLL_INTERVAL_MS);
         return () => { request.abort(); clearInterval(timer); };
     }, [isOpen, taskState, hasTask, noteId, sourceTableId, title, reprocess, t, statusKey]);
-    const needsEstimate = isOpen && !checkingStatus && (!task || task.state === 'error' || resumePublished);
+    const needsEstimate = isOpen && !checkingStatus && (!task || task.state === 'error' || isPublishedWithWarnings);
     const estimateKey = useMemo(() => Symbol(JSON.stringify([isOpen, noteId, sourceTableId, processingForce, reprocess, batchSize, granularity, hasTask, taskState, estimateNonce])), [isOpen, noteId, sourceTableId, processingForce, reprocess, batchSize, granularity, hasTask, taskState, estimateNonce]);
     const [preflight, setPreflight] = useState<{ key: symbol; result: ResourceProcessingEstimate | null; error: string } | null>(null);
     const estimate = preflight?.key === estimateKey ? preflight.result : null;

@@ -688,6 +688,7 @@
     "no_group_value": "Sin valor",
     "agg_count": "Recuento",
     "process_resource": "Procesar recurso (Conocimiento)",
+    "process_resource_menu": "Procesamiento…",
     "process_resource_done": "Ya procesado el {{date}}",
     "reprocess_resource": "Reprocesar recurso (procesado el {{date}})",
     "process_resource_running": "Procesando…",
@@ -7259,6 +7260,7 @@
   "llm_wiki": {
     "reading_checkpoint_incompatible": "Los fragmentos guardados no se pueden reutilizar con la fuente o los ajustes actuales. Se conservan. Reanudar queda bloqueado para evitar pagar otra lectura. Revisa los ajustes o solicita expresamente volver a procesar.",
     "reprocess": "Reprocesar",
+    "start_from_scratch": "Empezar desde cero",
     "checkpoint_incompatible_details": "Los {{count}} fragmentos guardados no se pueden reutilizar con la fuente o los ajustes actuales. Se conservan. Elige Reprocesar para revisar una nueva estimación antes de empezar de cero.",
     "budget_limit": "Límite de gasto ({{currency}})",
     "budget_extend_gap": "Ajustado",

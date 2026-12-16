@@ -87,6 +87,13 @@ export function ProcessResourceModalView({
     const touched = countTouchedPages(job);
     const progress = getProgressPercent(job);
     const publishedWithWarnings = state === 'done' && job?.published_with_warnings === true;
+    const canStartFromScratch = !incompatible
+        && !fresh
+        && (
+            ((state === 'confirm' || state === 'error')
+                && ((estimate?.saved_chunks ?? 0) > 0 || (state === 'error' && !estimate && (job?.chunks_done ?? 0) > 0)))
+            || publishedWithWarnings
+        );
     const [warningConfirmation, setWarningConfirmation] = useState<ResourceProcessingEstimate | null>(null);
     const showWarningAction = Boolean((state === 'confirm' || state === 'error') && estimate
         && canPublishWithWarnings && !canPublishSaved && onPublishWithWarnings);
@@ -135,7 +142,7 @@ export function ProcessResourceModalView({
                         </p>
                     ) : null}
 
-                    {state === 'confirm' && force ? (
+                    {(state === 'confirm' || state === 'error' || publishedWithWarnings) && force ? (
                         <p className="text-xs font-semibold text-[var(--text-secondary)] leading-relaxed">
                             {translate(
                                 'modal_reprocess_intro',
@@ -148,7 +155,7 @@ export function ProcessResourceModalView({
                         <ProcessResourcePreflight estimate={estimate} estimateError={estimateError}
                             budgetLimit={budgetLimit} onBudgetLimit={onBudgetLimit}
                             granularity={granularity} onGranularity={onGranularity}
-                            resumePublished={publishedWithWarnings}
+                            resumePublished={publishedWithWarnings && !fresh}
                             extendingBudget={extendingBudget} extendBudgetError={extendBudgetError}
                             onExtendBudget={onExtendBudget} />
                     ) : null}
@@ -211,7 +218,7 @@ export function ProcessResourceModalView({
                                         <p className="mt-2 whitespace-pre-wrap">{job.error}</p>
                                     </details>
                                 ) : null}
-                                {(job?.chunks_done ?? 0) > 0 ? (
+                                {!fresh && (job?.chunks_done ?? 0) > 0 ? (
                                     <p className="mt-2">
                                         {translate(
                                             'resume_hint',
@@ -241,6 +248,15 @@ export function ProcessResourceModalView({
                             onClick={() => { setWarningConfirmation(estimate); }}
                         >
                             {warningAction}
+                        </button>
+                    ) : null}
+                    {canStartFromScratch ? (
+                        <button
+                            type="button"
+                            className="px-4 py-2 border border-[var(--border-primary)] rounded-md text-sm font-bold text-[var(--text-secondary)]/80 hover:bg-[var(--bg-primary)] transition-colors"
+                            onClick={onReprocess}
+                        >
+                            {translate('start_from_scratch', 'Start from scratch')}
                         </button>
                     ) : null}
                     {state === 'confirm' ? (
@@ -276,7 +292,7 @@ export function ProcessResourceModalView({
                             className="px-4 py-2 rounded-md text-sm font-bold text-white bg-[var(--gnosi-primary)] hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
                             onClick={onStart}
                         >
-                            {translate('resume_published_review', 'Resume verification')}
+                            {fresh ? translate('reprocess', 'Reprocess') : translate('resume_published_review', 'Resume verification')}
                         </button>
                     ) : null}
                     {state === 'error' ? (

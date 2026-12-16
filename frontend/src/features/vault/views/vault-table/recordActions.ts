@@ -80,11 +80,7 @@ export function buildRecordActions(input: RecordActionsInput): PageActionItem[] 
     return config.system === true && /xxss|social/i.test(name);
   })) add('publish_social', t('table.publish_social', 'Publish to social'));
   if (!has('process_resource') && supports('process_resource')) {
-    const date = typeof processed === 'number' ? new Date(processed * 1000).toLocaleDateString(input.language) : processed;
-    add('process_resource', publishedWithWarnings ? t('llm_wiki.resume_published_review', 'Resume verification')
-      : retryable ? t('table.reprocess_resource_error', 'Resume interrupted processing')
-      : processed ? t('table.reprocess_resource', 'Reprocess resource (processed on {{date}})', { date })
-      : t('table.process_resource', 'Process resource (Brain)'));
+    add('process_resource', t('table.process_resource_menu', 'Resource processing…'));
   }
   if (isPluginEnabled('web-publishing') && input.websiteDestinations?.length) {
     if (input.websiteDestinations.some(destination => (destination.published_page_ids ?? []).includes(note.id))) {
