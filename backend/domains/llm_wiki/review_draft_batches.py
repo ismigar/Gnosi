@@ -68,9 +68,10 @@ def check_draft_capacity(reviewer: ReviewRuntime, chunks: list[dict[str, object]
             continue
         originals = {s["id"]: {**s, "origin_label": chunk.get("origin_label", "")} for s in records(chunk.get("segments"))}
         reasons = {r["segment_id"]: r["reason"] for r in records(plan.get("coverage"))}
+        evidence = records(plan.get("evidence_segments"))
         for note in records(plan.get("notes")):
             identifier = note["source_segment_id"]
-            check_note_capacity(reviewer, originals[identifier], note, records(plan.get("evidence_segments")),
+            check_note_capacity(reviewer, originals[identifier], note, evidence,
                                 reasons.get(identifier, ""), dimensions, title, language)
 
 
@@ -101,16 +102,29 @@ def additional_review_calls(reviewer: ReviewRuntime, chunks: list[dict[str, obje
         plan = record(plans.get(str(chunk["id"])))
         if not plan:
             continue
+        plan_notes = records(plan.get("notes"))
+        notes_by_segment: dict[object, list[dict[str, object]]] = {}
+        for note in plan_notes:
+            notes_by_segment.setdefault(note["source_segment_id"], []).append(note)
+        coverage_by_segment: dict[object, list[object]] = {}
+        for row in records(plan.get("coverage")):
+            coverage_by_segment.setdefault(row["segment_id"], []).append(row["reason"])
+        evidence_segments = records(plan.get("evidence_segments"))
+        origin_label = chunk.get("origin_label", "")
         for segment in records(chunk["segments"]):
             if passage_key(segment) not in selected:
                 continue
-            primary = {**segment, "origin_label": chunk.get("origin_label", "")}
-            drafts = [n for n in records(plan.get("notes")) if n["source_segment_id"] == segment["id"]]
-            coverage = [r["reason"] for r in records(plan.get("coverage")) if r["segment_id"] == segment["id"]]
+            primary = {**segment, "origin_label": origin_label}
+            seg_id = segment["id"]
+            drafts = notes_by_segment.get(seg_id, [])
+            coverage = coverage_by_segment.get(seg_id, [])
             cited = {c["segment_id"] for n in drafts for c in records(n.get("citations"))}
             primary_key = segment_source_key(primary)
-            support = [s for s in records(plan.get("evidence_segments"))
-                       if s["id"] in cited and segment_source_key(s) != primary_key]
+            support = (
+                [s for s in evidence_segments if s["id"] in cited and segment_source_key(s) != primary_key]
+                if cited
+                else []
+            )
             originals = [primary, *support]
             payload = audit_payload(primary, [semantic_note(n, dimensions) for n in drafts], support, coverage, dimensions)
             if fits(page_context(edges, originals, originals).prompt(payload, audit=True)):

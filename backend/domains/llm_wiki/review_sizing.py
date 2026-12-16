@@ -13,6 +13,8 @@ def response_group_size(entries: list[dict[str, object]]) -> int:
         cost += rewrite_cost(entry)
         if cost <= review_output_limit(index):
             size = index
+        elif cost > 16384:
+            break
     return size
 
 

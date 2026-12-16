@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from collections.abc import Callable
@@ -142,6 +143,29 @@ def _retain_reading_findings(envelope: Any, text: str, error: Exception) -> None
         raise ReportedAuditIssues(issues, str(error)) from error
 
 
+_CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f]")
+_DEFAULT_ENVELOPE_BASE_BYTES: dict[str, int] = {}
+
+
+def _default_envelope_base_bytes(skill_id: str) -> int:
+    cached = _DEFAULT_ENVELOPE_BASE_BYTES.get(skill_id)
+    if cached is not None:
+        return cached
+    from backend.services.agent_behavior import operation_input
+    from langchain_core.messages import HumanMessage
+
+    req = AgentOperation(
+        skill_id=skill_id,
+        operation="knowledge.process-source.phase",
+        input="",
+        output_schema={"type": "object"},
+    )
+    msg = HumanMessage(content=operation_input(req))
+    base = len(json.dumps([msg.model_dump(mode="json")], ensure_ascii=False).encode("utf-8"))
+    _DEFAULT_ENVELOPE_BASE_BYTES[skill_id] = base
+    return base
+
+
 @dataclass
 class ReadingRuntime:
     agent_id: str
@@ -175,7 +199,7 @@ class ReadingRuntime:
                 **({"reading_performance": self.cost_optimization} if override else {})}
 
     def count_tokens(self, text: str, *, output_schema: dict[str, object] | None = None) -> int:
-        from backend.services.agent_context_budget import count_tokens
+        from backend.services.agent_context_budget import _available_encoding, count_tokens
         from backend.services.agent_behavior import operation_input
         from langchain_core.messages import HumanMessage
 
@@ -183,18 +207,42 @@ class ReadingRuntime:
         # then the central budget measures serialized messages. Counting only
         # the raw prompt misses escaping and the repeated output schema, which
         # can reject a whole-source delivery before its first model call.
-        try:
-            envelope = json.loads(text)
-        except ValueError:
-            envelope = None
-        schema = output_schema if output_schema is not None else envelope.get("output_schema") if isinstance(envelope, dict) else None
+        schema = output_schema
+        if schema is None and text.startswith("{") and '"output_schema"' in text:
+            try:
+                envelope = json.loads(text)
+            except ValueError:
+                envelope = None
+            if isinstance(envelope, dict):
+                schema = envelope.get("output_schema")
+        effective_schema = schema if isinstance(schema, dict) else {"type": "object"}
+        target_model = self.model if self.snapshot.behavior_resources else ""
+        # Exact O(n) UTF-8 byte-count fast path when no local tiktoken encoding
+        # applies and the default wrapper has no dict-key reordering or raw controls.
+        if (
+            effective_schema == {"type": "object"}
+            and not text.startswith("{")
+            and not _CONTROL_CHAR_RE.search(text)
+        ):
+            encoding = None
+            if target_model:
+                try:
+                    encoding = _available_encoding(target_model)
+                except (ImportError, KeyError, ValueError, OSError):
+                    encoding = None
+            if encoding is None:
+                return (
+                    _default_envelope_base_bytes(self.skill_id)
+                    + len(text.encode("utf-8"))
+                    + (text.count('"') + text.count("\\")) * 3
+                )
         request = AgentOperation(
             skill_id=self.skill_id, operation="knowledge.process-source.phase", input=text,
-            output_schema=schema if isinstance(schema, dict) else {"type": "object"},
+            output_schema=effective_schema,
         )
         message = HumanMessage(content=operation_input(request))
         serialized = json.dumps([message.model_dump(mode="json")], ensure_ascii=False)
-        return count_tokens(serialized, self.model if self.snapshot.behavior_resources else "").tokens
+        return count_tokens(serialized, target_model).tokens
 
     def count_structured_tokens(self, prompt: str) -> int:
         """Size the available audit wire or conservatively bound other reading phases."""

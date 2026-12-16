@@ -8,10 +8,11 @@ import math
 from backend.services.reading_cost_observations import Observation, observations
 from typing import Any
 
+from backend.domains.llm_wiki.chunking import encoded
 from backend.domains.llm_wiki.contextual_reading import ContextualReader
 from backend.domains.llm_wiki.reading_quality import REVIEW_QUALITY_VERSION
 from backend.domains.llm_wiki.semantic_review_evidence import MAX_EVIDENCE_ROUNDS, ReviewCheckpointKeys, originals
-from backend.domains.llm_wiki.semantic_review_execution import layout_range_end, localize_legacy_limit, review_window, stale_review
+from backend.domains.llm_wiki.semantic_review_execution import _saved_windows, layout_range_end, localize_legacy_limit, review_window, stale_review
 from backend.services.agent_context_budget import _IMAGE_TOKEN_ALLOWANCE
 from backend.services.reading_correction_facsimile import review_layout_locations
 
@@ -67,9 +68,18 @@ def _known(reader: ContextualReader, saved: dict[str, Any], revision: str) -> tu
     localize_legacy_limit(state, len(entries))
     special: Counter[Group] = Counter()
     pending = {**state.get("evidence_round_findings", {}), **state.get("pending_review_groups", {})}
+    ranges = _saved_windows(state, len(entries), keys)
+    all_accepted_ranged = not accepted or sum(
+        1 for pos, sz in ranges.items() if keys.key(pos, sz) in accepted
+    ) >= len(accepted)
+    encoded_entries = [encoded(entry) for entry in entries]
     offset = total = 0
     while offset < len(entries):
-        batch, routed = review_window(reader, state, entries, offset, repairs, keys, layout)
+        batch, routed = review_window(
+            reader, state, entries, offset, repairs, keys, layout,
+            saved_windows=ranges, all_accepted_ranged=all_accepted_ranged,
+            encoded_entries=encoded_entries,
+        )
         key = keys.key(offset, len(batch))
         if key not in accepted or stale_review(state, key, routed, revision):
             total += 1

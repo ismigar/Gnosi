@@ -142,12 +142,14 @@ def _saved_windows(state: dict[str, Any], count: int, checkpoints: evidence_look
 
 def review_window(reader: ContextualReader, state: dict[str, Any], entries: list[dict[str, object]],
                   offset: int, pdf_repairs: set[int], checkpoints: evidence_lookup.ReviewCheckpointKeys,
-                  layout_pages: dict[int, tuple[str, int]] | None) -> tuple[list[dict[str, object]], bool]:
+                  layout_pages: dict[int, tuple[str, int]] | None,
+                  *, saved_windows: dict[int, int] | None = None,
+                  all_accepted_ranged: bool | None = None,
+                  encoded_entries: list[str] | None = None) -> tuple[list[dict[str, object]], bool]:
     from backend.domains.llm_wiki.review_page_planning import page_boundary
     layout_pages = layout_pages or {}
     maximum = review_capacity(state, offset, len(entries))
-    batch = next(iter_groups(entries[offset:offset + maximum], reader.dependencies.count_tokens, reader.budget // 3, maximum))
-    ranges = _saved_windows(state, len(entries), checkpoints)
+    ranges = _saved_windows(state, len(entries), checkpoints) if saved_windows is None else saved_windows
     accepted = state["reviewed_groups"]
     width = window_size(state, offset, maximum, checkpoints)
     from backend.domains.llm_wiki.review_cohesion import section_window
@@ -161,17 +163,38 @@ def review_window(reader: ContextualReader, state: dict[str, Any], entries: list
     if offset in ranges:
         batch = entries[offset:offset + ranges[offset]]
     else:
+        bound = maximum
         for position in ranges:
-            if offset < position < offset + len(batch):
-                batch = batch[:position - offset]
-        for position in range(offset + 1, offset + len(batch)):
+            if offset < position < offset + bound:
+                bound = position - offset
+        for position in range(offset + 1, offset + bound):
             # Same-page visual notes already share the specialist. Preserve
             # every citation finding and its individual validation.
             if state.get("page_planning") and offset in layout_pages and layout_pages.get(position) == layout_pages[offset]:
                 continue
             if (position in pdf_repairs) != (offset in pdf_repairs):
-                batch = batch[:position - offset]
+                bound = position - offset
                 break
+        if all_accepted_ranged is None:
+            all_accepted_ranged = not accepted or sum(
+                1 for pos, sz in ranges.items() if checkpoints.key(pos, sz) in accepted
+            ) >= len(accepted)
+        if all_accepted_ranged:
+            # No unrecorded accepted group can match at this offset, so final
+            # layout and response-size bounds can cap iter_groups up front.
+            end = layout_range_end(offset, offset + bound, layout_pages)
+            from backend.domains.llm_wiki.review_sizing import response_group_size
+            end = offset + response_group_size(entries[offset:end])
+            if state.get("page_planning"):
+                end = page_boundary(offset, end, layout_pages)
+            bound = max(1, min(bound, end - offset))
+        batch = next(iter_groups(
+            entries[offset:offset + bound],
+            reader.dependencies.count_tokens,
+            reader.budget // 3,
+            bound,
+            encoded_values=encoded_entries[offset:offset + bound] if encoded_entries is not None else None,
+        ))
     existing = checkpoints.key(offset, len(batch)) in accepted
     # Keep validated ranges at their existing identities, regardless of new
     # visual-routing rules. Only unsaved work gets a new specialist boundary.

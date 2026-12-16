@@ -450,3 +450,111 @@ def test_pending_verification_preserves_the_whole_original_passage():
     key = passage_occurrence(chunk, source)
     details = pending_passages({"pending_audits": {key: {"reason": "Check the last line"}}}, [chunk], {key})
     assert details[0]["excerpt"] == text
+
+
+def test_iter_groups_galloping_matches_linear_grouping_and_rejects_oversize():
+    from backend.domains.llm_wiki.chunking import encoded
+    from backend.domains.llm_wiki.semantic_context import groups
+
+    items = [{"id": i, "text": "x" * ((i % 7 + 1) * 15)} for i in range(45)]
+    count = lambda text: len(text.encode("utf-8"))
+
+    def linear(values, limit, maximum):
+        out, cur = [], []
+        for value in values:
+            if cur and (len(cur) >= maximum or count(encoded([*cur, value])) > limit):
+                out.append(cur)
+                cur = []
+            assert count(encoded([value])) <= limit
+            cur.append(value)
+        if cur:
+            out.append(cur)
+        return out
+
+    assert groups([], count, 200, 10) == []
+    for limit, maximum in ((150, 1), (250, 4), (400, 12), (2000, 100)):
+        assert groups(items, count, limit, maximum) == linear(items, limit, maximum)
+
+    with pytest.raises(RuntimeError, match="exceeds the selected model's context budget"):
+        groups([{"text": "x" * 500}], count, 100, 4)
+
+
+def test_reading_runtime_count_tokens_fast_path_matches_exact_envelope():
+    import json
+    from langchain_core.messages import HumanMessage
+    from backend.services.agent_behavior import operation_input
+    from backend.services.agent_execution_models import AgentOperation
+    from backend.services.llm_wiki_reading_runtime import ReadingRuntime
+
+    snap = SimpleNamespace(behavior_resources={"skill": "v1"}, profile={})
+    rt = ReadingRuntime("agent-1", "openai", "gpt-unknown-byte-fallback", "Instr", 100_000, snap)
+    samples = [
+        json.dumps([{"text": 'Quote "A" and \\ slash', "page": 1}], ensure_ascii=False, separators=(",", ":")),
+        json.dumps([{"text": "Català: ç, à, è, í, ò, ú, l·l"}], ensure_ascii=False, separators=(",", ":")),
+    ]
+    for sample in samples:
+        req = AgentOperation(
+            skill_id=rt.skill_id,
+            operation="knowledge.process-source.phase",
+            input=sample,
+            output_schema={"type": "object"},
+        )
+        msg = HumanMessage(content=operation_input(req))
+        expected = len(json.dumps([msg.model_dump(mode="json")], ensure_ascii=False).encode("utf-8"))
+        assert rt.count_tokens(sample) == expected
+
+
+def test_detect_visual_pdf_pages_caches_by_digest_and_invalidates_on_byte_change(monkeypatch, tmp_path):
+    import hashlib
+    from pypdf import PdfWriter
+    from backend.domains.llm_wiki import pdf_visual_pages
+
+    pdf_path = tmp_path / "sample.pdf"
+    writer = PdfWriter()
+    writer.add_blank_page(width=612, height=792)
+    with pdf_path.open("wb") as handle:
+        writer.write(handle)
+    digest = hashlib.sha256(pdf_path.read_bytes()).hexdigest()
+
+    monkeypatch.setattr("backend.config.data_dir.resolve_data_dir", lambda: tmp_path / "data")
+    pdf_visual_pages._VISUAL_MEMORY_CACHE.clear()
+    calls = 0
+    real_sample = pdf_visual_pages._sample_page_images
+
+    def counting_sample(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return real_sample(*args, **kwargs)
+
+    monkeypatch.setattr(pdf_visual_pages, "_sample_page_images", counting_sample)
+    first = pdf_visual_pages.detect_visual_pdf_pages(pdf_path, digest)
+    second = pdf_visual_pages.detect_visual_pdf_pages(pdf_path, digest)
+    assert first == second == {}
+    assert calls == 1
+
+    # Clear in-memory cache and verify disk cache avoids reparsing the PDF.
+    pdf_visual_pages._VISUAL_MEMORY_CACHE.clear()
+    third = pdf_visual_pages.detect_visual_pdf_pages(pdf_path, digest)
+    assert third == {}
+    assert calls == 1
+
+    # Modifying the file must invalidate against the old digest.
+    pdf_path.write_bytes(pdf_path.read_bytes() + b"\n%changed\n")
+    assert pdf_visual_pages.detect_visual_pdf_pages(pdf_path, digest) == {}
+
+
+def test_without_pdf_margins_skips_margin_capture_during_preflight(monkeypatch, tmp_path):
+    from backend.services import llm_wiki_extractors
+
+    called = False
+
+    def fail_margins(*_args, **_kwargs):
+        nonlocal called
+        called = True
+        raise AssertionError("printed_pdf_margins must not run inside without_pdf_margins()")
+
+    monkeypatch.setattr("backend.domains.llm_wiki.pdf_page_context.printed_pdf_margins", fail_margins)
+    origins = [{"kind": "pdf", "_annotation_pdf_sha256": "abc", "segments": [{"locator": {"page": 1}}, {"locator": {"page": 2}}]}]
+    with llm_wiki_extractors.without_pdf_margins():
+        llm_wiki_extractors._capture_pdf_margins(origins, tmp_path / "book.pdf")
+    assert not called

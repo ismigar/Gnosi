@@ -57,6 +57,7 @@ class OfflineTranscriptionRequired(ExtractionError):
 
 
 _ALLOW_TRANSCRIPTION = ContextVar("llm_wiki_allow_source_transcription", default=True)
+_INCLUDE_PDF_MARGINS = ContextVar("llm_wiki_include_pdf_margins", default=True)
 
 
 @contextmanager
@@ -66,6 +67,15 @@ def without_transcription() -> Iterator[None]:
         yield
     finally:
         _ALLOW_TRANSCRIPTION.reset(token)
+
+
+@contextmanager
+def without_pdf_margins() -> Iterator[None]:
+    token = _INCLUDE_PDF_MARGINS.set(False)
+    try:
+        yield
+    finally:
+        _INCLUDE_PDF_MARGINS.reset(token)
 
 
 def capability_report() -> dict[str, object]:
@@ -251,6 +261,8 @@ def _extract_attachment(value: str, vault: Path, order: int) -> list[dict[str, o
 
 
 def _capture_pdf_margins(origins: list[dict[str, object]], path: Path) -> None:
+    if not _INCLUDE_PDF_MARGINS.get():
+        return
     from backend.domains.llm_wiki.chunking import record, records
     from backend.domains.llm_wiki.pdf_page_context import printed_pdf_margins
 

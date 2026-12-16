@@ -16,7 +16,7 @@ from backend.services import reading_budget, reading_review_forecast
 from backend.services.ai_usage_dashboard import currency_context
 from backend.domains.llm_wiki.reading_batch_recovery import batch_limit, reduce_batch
 from backend.domains.llm_wiki.semantic_context import state_progress
-from backend.domains.llm_wiki.reading_identity import job_identity, reading_identity, identity_parts, resume_semantic_state
+from backend.domains.llm_wiki.reading_identity import canonical_hash, job_identity, identity_parts, resume_semantic_state
 
 
 def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_root: Path,
@@ -26,7 +26,8 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
     granularity = normalize_granularity(granularity)
     factors = granularity_estimate_factors(granularity)
     runtime = prepare_reading_runtime(vault_root)
-    origins, warnings = llm_wiki_extractors.extract_resource_sources(metadata, body, vault_root, source_table, source_config)
+    with llm_wiki_extractors.without_pdf_margins():
+        origins, warnings = llm_wiki_extractors.extract_resource_sources(metadata, body, vault_root, source_table, source_config)
     if not origins:
         raise ValueError("No readable configured attachment or URL was found")
     semantic = getattr(runtime, "reading_engine", "legacy") == "semantic"
@@ -36,10 +37,10 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
     chunks = reading_chunks(origins, budget=reading_chunk_budget(capacity), count=runtime.count_tokens)
     _, dimensions = llm_wiki._dimension_context(llm_wiki_config.load_config(), source_table, source_config, metadata)
     index = llm_wiki._load_brain_index(brain_table_id, resource_id)
-    identity = (reading_identity(runtime.identity, chunks, dimensions, index, granularity=granularity) if semantic else
+    parts = identity_parts(runtime.identity, chunks, dimensions, index, granularity=granularity) if semantic else {}
+    identity = (canonical_hash(parts) if semantic else
                 fingerprint([runtime.identity, chunks, dimensions, index]))
     previous = llm_wiki_storage.get_job_status(resource_id, str(source_table.get("id") or ""))
-    parts = identity_parts(runtime.identity, chunks, dimensions, index, granularity=granularity) if semantic else {}
     saved, previous_plans = _saved_state(previous, identity, semantic, force, source_title, language, parts,
                                          getattr(runtime, "compatible_legacy_revision", None))
     draft_source = None
