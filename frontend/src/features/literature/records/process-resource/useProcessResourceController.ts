@@ -10,8 +10,9 @@ import { DEFAULT_SPENDING_LIMIT_USD, POLL_INTERVAL_MS, remainingBookBudget } fro
 export function useProcessResourceController({ force = false, isOpen, noteId, onClose, onContinueInBackground, onJobUpdate, onProcessed, sourceTableId, title, keepBackground = false }: ProcessResourceModalProps & { readonly keepBackground?: boolean }) {
     const { t } = useTranslation();
     const id = processingTaskId(noteId, sourceTableId);
-    const [freshTarget, setFreshTarget] = useState<string | null>(null);
-    const reprocess = freshTarget === id;
+    const [freshTarget, setFreshTarget] = useState<{ readonly id: string; readonly deleteExistingNotes: boolean } | null>(null);
+    const reprocess = freshTarget?.id === id;
+    const deleteExistingNotes = reprocess && freshTarget.deleteExistingNotes;
     const processingForce = force || reprocess;
     const tasks = useResourceProcessingTasks();
     const task = tasks.find(item => item.id === id);
@@ -100,9 +101,12 @@ export function useProcessResourceController({ force = false, isOpen, noteId, on
     };
     return {
         dismiss,
-        reprocess: () => { if (task?.state !== 'running') setFreshTarget(id); },
+        reprocess: (options?: { readonly deleteExistingNotes?: boolean }) => {
+            if (task?.state !== 'running') setFreshTarget({ id, deleteExistingNotes: Boolean(options?.deleteExistingNotes) });
+        },
         force: processingForce,
         fresh: reprocess,
+        deleteExistingNotes,
         error: task?.error ?? '',
         job: task?.job ?? null,
         estimate, estimateError, budgetLimit, setBudgetLimit, batchSize, setBatchSize, granularity, setGranularity, canStart, canPublishSaved, canPublishWithWarnings,
@@ -153,6 +157,7 @@ export function useProcessResourceController({ force = false, isOpen, noteId, on
             if (!canStart) return Promise.resolve();
             setFreshTarget(null);
             return startResourceProcessingTask({ noteId, sourceTableId, title, reprocess: !resumePublished && reprocess,
+                deleteExistingNotes: !resumePublished && deleteExistingNotes,
                 budgetLimit, batchSize, granularity, estimateId: estimate?.estimate_id }, !resumePublished && processingForce, t);
         },
         state: task?.state ?? 'confirm',

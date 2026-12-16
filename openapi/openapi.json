@@ -21380,6 +21380,11 @@
             "title": "Estimate Id",
             "type": "string"
           },
+          "existing_linked_notes": {
+            "default": 0,
+            "title": "Existing Linked Notes",
+            "type": "integer"
+          },
           "granularity": {
             "default": "balanced",
             "enum": [
@@ -22306,6 +22311,11 @@
             "minimum": 1.0,
             "title": "Batch Size",
             "type": "integer"
+          },
+          "delete_existing_notes": {
+            "default": false,
+            "title": "Delete Existing Notes",
+            "type": "boolean"
           },
           "estimate_id": {
             "default": "",

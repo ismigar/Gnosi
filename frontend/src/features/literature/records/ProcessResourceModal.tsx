@@ -54,6 +54,7 @@ export function ProcessResourceModal(
             error={processState.error}
             force={processState.force}
             fresh={processState.fresh}
+            deleteExistingNotes={processState.deleteExistingNotes}
             onReprocess={processState.reprocess}
             job={processState.job}
             modalRef={modalRef}

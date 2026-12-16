@@ -108,6 +108,48 @@ def _source_language(language: str, source_config: dict[str, object], source_tab
     return resolved_language
 
 
+def linked_brain_notes(resource_id: str, brain_table_id: str) -> list[tuple[str, Path]]:
+    """Return non-system Brain notes linked to one source resource."""
+    from backend.domains.llm_wiki import brain_fields, legacy_ports
+    from backend.services import llm_wiki_storage
+
+    wanted = str(resource_id or "").strip()
+    if not wanted or not brain_table_id:
+        return []
+    brain_table = legacy_ports.table_by_id(brain_table_id)
+    matches: list[tuple[str, Path]] = []
+    for page in legacy_ports.table_pages(brain_table_id):
+        page_id = str(getattr(page, "id", "") or "").strip()
+        file_path = getattr(page, "path", None)
+        if not page_id or not isinstance(file_path, Path) or not file_path.exists():
+            continue
+        meta = llm_wiki_storage.page_metadata(page)
+        if meta.get("llm_wiki_role"):
+            continue
+        source_owner = str(meta.get("llm_wiki_resource_id") or "").strip()
+        linked = brain_fields.fonts_ids(meta, brain_table)
+        if source_owner == wanted or (wanted in linked and len(linked) == 1):
+            matches.append((page_id, file_path))
+    return matches
+
+
+def trash_linked_brain_notes(resource_id: str, brain_table_id: str) -> list[str]:
+    """Soft-delete existing Brain notes linked to one resource (moves to Trash)."""
+    from backend.api import vault_routes as legacy_vault_routes
+    from backend.domains.vault.files import route_composition
+
+    trashed: list[str] = []
+    for page_id, file_path in linked_brain_notes(resource_id, brain_table_id):
+        if not file_path.exists():
+            continue
+        legacy_vault_routes._move_page_to_trash(page_id, file_path)  # noqa: SLF001
+        legacy_vault_routes.remove_from_link_index(page_id)
+        route_composition._remove_page_from_index_cache(page_id, file_path)  # noqa: SLF001
+        route_composition._emit_page_deleted_event(page_id)  # noqa: SLF001
+        trashed.append(page_id)
+    return trashed
+
+
 def start_source_process(
     resource_id: str,
     *,
@@ -118,6 +160,7 @@ def start_source_process(
     batch_size: int = 4,
     granularity: str = "balanced",
     estimate_id: str = "",
+    delete_existing_notes: bool = False,
     estimate_only: bool = False,
     _queue_token: str = "",
 ) -> Dict[str, object]:
@@ -177,6 +220,12 @@ def start_source_process(
             f"Already processed on {processed_value}; use force to reprocess",
         )
 
+    if delete_existing_notes and not force:
+        raise LlmWikiActionError(
+            400,
+            "delete_existing_notes requires force",
+        )
+
     title = vr._llm_wiki_source_title(  # noqa: SLF001
         metadata,
         path,
@@ -187,12 +236,15 @@ def start_source_process(
                                  brain_table_id, force=force, batch_size=batch_size, granularity=granularity,
                                  estimate_id=estimate_id, estimate_only=estimate_only, source_title=title, language=resolved_language)
     if estimate_only:
+        preflight["existing_linked_notes"] = len(linked_brain_notes(item_id, brain_table_id))
         return preflight
     from backend.services import reading_queue
 
     def launch(token: str) -> dict[str, object]:
         expected_reading_identity = str(preflight["_reading_identity"])
         from backend.services.reading_budget import ReadingBudgetError
+        if delete_existing_notes:
+            trash_linked_brain_notes(item_id, brain_table_id)
         try:
             job = llm_wiki.start_ingest(
                 item_id,
@@ -228,7 +280,7 @@ def start_source_process(
     return reading_queue.submit(title, dict(
         resource_id=item_id, source_table_id=resolved_source_table_id, language=resolved_language,
         force=force, max_cost_usd=max_cost_usd, batch_size=batch_size, granularity=granularity,
-        estimate_id=estimate_id,
+        estimate_id=estimate_id, delete_existing_notes=delete_existing_notes,
     ), launch)
 
 

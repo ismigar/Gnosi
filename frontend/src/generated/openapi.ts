@@ -20671,6 +20671,11 @@ export interface components {
             /** Estimate Id */
             estimate_id: string;
             /**
+             * Existing Linked Notes
+             * @default 0
+             */
+            existing_linked_notes: number;
+            /**
              * Granularity
              * @default balanced
              * @enum {string}
@@ -20958,6 +20963,11 @@ export interface components {
              * @default 4
              */
             batch_size: number;
+            /**
+             * Delete Existing Notes
+             * @default false
+             */
+            delete_existing_notes: boolean;
             /**
              * Estimate Id
              * @default

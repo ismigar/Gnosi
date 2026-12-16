@@ -37,7 +37,8 @@ interface ProcessResourceModalViewProps {
     readonly canPublishWithWarnings?: boolean;
     readonly onPublishWithWarnings?: () => Promise<void>;
     readonly fresh: boolean;
-    readonly onReprocess: () => void;
+    readonly deleteExistingNotes?: boolean;
+    readonly onReprocess: (options?: { readonly deleteExistingNotes?: boolean }) => void;
     readonly error: string;
     readonly force: boolean;
     readonly job: ResourceProcessingJob | null;
@@ -56,7 +57,7 @@ export function ProcessResourceModalView({
     extendingBudget, extendBudgetError, onExtendBudget, canStart,
     canPublishSaved = false, onPublishSaved,
     canPublishWithWarnings = false, onPublishWithWarnings,
-    fresh, onReprocess,
+    fresh, deleteExistingNotes = false, onReprocess,
     error,
     force,
     job,
@@ -86,20 +87,22 @@ export function ProcessResourceModalView({
     const phase = getProcessPhase(job);
     const touched = countTouchedPages(job);
     const progress = getProgressPercent(job);
+    const existingLinkedNotes = estimate?.existing_linked_notes ?? 0;
     const publishedWithWarnings = state === 'done' && job?.published_with_warnings === true;
     const canStartFromScratch = !incompatible
         && !fresh
         && (
             ((state === 'confirm' || state === 'error')
-                && ((estimate?.saved_chunks ?? 0) > 0 || (state === 'error' && !estimate && (job?.chunks_done ?? 0) > 0)))
+                && ((estimate?.saved_chunks ?? 0) > 0
+                    || existingLinkedNotes > 0
+                    || (state === 'error' && !estimate && (job?.chunks_done ?? 0) > 0)))
             || publishedWithWarnings
         );
     const [warningConfirmation, setWarningConfirmation] = useState<ResourceProcessingEstimate | null>(null);
+    const [startFromScratchConfirmOpen, setStartFromScratchConfirmOpen] = useState(false);
     const showWarningAction = Boolean((state === 'confirm' || state === 'error') && estimate
         && canPublishWithWarnings && !canPublishSaved && onPublishWithWarnings);
     const warningAction = translate('publish_with_warnings_action', 'Publish with warnings');
-    const warningExplanation = translate('publish_with_warnings_message',
-        'Pending notes will be marked “Pending verification” with the reason and source. No additional AI calls will be made.');
 
     return createPanePortal(
         <><ModalPortal><div
@@ -143,11 +146,17 @@ export function ProcessResourceModalView({
                     ) : null}
 
                     {(state === 'confirm' || state === 'error' || publishedWithWarnings) && force ? (
-                        <p className="text-xs font-semibold text-[var(--text-secondary)] leading-relaxed">
-                            {translate(
-                                'modal_reprocess_intro',
-                                'All configured sources will be processed again without duplicating managed notes.',
-                            )}
+                        <p className={`text-xs font-semibold leading-relaxed ${deleteExistingNotes ? 'text-red-600 dark:text-red-400' : 'text-[var(--text-secondary)]'}`}>
+                            {deleteExistingNotes && existingLinkedNotes > 0
+                                ? translate(
+                                    'modal_reprocess_delete_intro',
+                                    'The {{count}} existing notes linked to this resource will be moved to the trash and all configured sources will be processed from scratch.',
+                                    { count: existingLinkedNotes },
+                                )
+                                : translate(
+                                    'modal_reprocess_intro',
+                                    'All configured sources will be processed again without duplicating managed notes.',
+                                )}
                         </p>
                     ) : null}
 
@@ -254,7 +263,7 @@ export function ProcessResourceModalView({
                         <button
                             type="button"
                             className="px-4 py-2 border border-[var(--border-primary)] rounded-md text-sm font-bold text-[var(--text-secondary)]/80 hover:bg-[var(--bg-primary)] transition-colors"
-                            onClick={onReprocess}
+                            onClick={() => { setStartFromScratchConfirmOpen(true); }}
                         >
                             {translate('start_from_scratch', 'Start from scratch')}
                         </button>
@@ -271,7 +280,7 @@ export function ProcessResourceModalView({
                                 className="px-4 py-2 rounded-md text-sm font-bold text-white bg-[var(--gnosi-primary)] hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
                                 disabled={!incompatible && !canStart}
                                 data-autofocus="true"
-                                onClick={incompatible ? onReprocess : onStart}
+                                onClick={() => { if (incompatible) onReprocess(); else onStart(); }}
                             >
                                 {incompatible || fresh ? translate('reprocess', 'Reprocess') : translate('modal_confirm', 'Process')}
                             </button>
@@ -299,7 +308,7 @@ export function ProcessResourceModalView({
                         <button
                             disabled={!incompatible && !canStart}
                             className="px-4 py-2 rounded-md text-sm font-bold text-white bg-[var(--gnosi-primary)] hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
-                            onClick={incompatible ? onReprocess : onStart}
+                            onClick={() => { if (incompatible) onReprocess(); else onStart(); }}
                         >
                             {incompatible || fresh ? translate('reprocess', 'Reprocess') : translate('retry', 'Retry')}
                         </button>
@@ -315,21 +324,78 @@ export function ProcessResourceModalView({
                 </div>
             </div>
         </div></ModalPortal>
-            {showWarningAction && warningConfirmation === estimate ? (
-                <ConfirmModal
-                    isOpen
-                    title={translate('publish_with_warnings_confirm', 'Publish notes pending verification?')}
-                    message={warningExplanation}
-                    confirmText={warningAction}
-                    autofocusConfirm={false}
-                    confirmOnEnter={false}
-                    isDestructive={false}
-                    onClose={() => { setWarningConfirmation(null); }}
-                    onConfirm={async () => {
-                        setWarningConfirmation(null);
-                        await onPublishWithWarnings?.();
-                    }}
-                />
-            ) : null}
+            <ProcessResourceConfirmations
+                existingLinkedNotes={existingLinkedNotes}
+                onCloseStartFromScratch={() => { setStartFromScratchConfirmOpen(false); }}
+                onCloseWarning={() => { setWarningConfirmation(null); }}
+                onConfirmStartFromScratch={() => {
+                    setStartFromScratchConfirmOpen(false);
+                    onReprocess({ deleteExistingNotes: true });
+                }}
+                onConfirmWarning={async () => {
+                    setWarningConfirmation(null);
+                    await onPublishWithWarnings?.();
+                }}
+                showStartFromScratch={startFromScratchConfirmOpen}
+                showWarning={showWarningAction && warningConfirmation === estimate}
+                translate={translate}
+                warningAction={warningAction}
+            />
         </>, document.body);
+}
+
+interface ConfirmationsProps {
+    readonly existingLinkedNotes: number;
+    readonly showWarning: boolean;
+    readonly showStartFromScratch: boolean;
+    readonly warningAction: string;
+    readonly translate: (key: string, defaultValue: string, values?: Readonly<Record<string, string | number>>) => string;
+    readonly onCloseWarning: () => void;
+    readonly onConfirmWarning: () => Promise<void>;
+    readonly onCloseStartFromScratch: () => void;
+    readonly onConfirmStartFromScratch: () => void;
+}
+
+function ProcessResourceConfirmations({
+    existingLinkedNotes, showWarning, showStartFromScratch, warningAction,
+    translate, onCloseWarning, onConfirmWarning, onCloseStartFromScratch, onConfirmStartFromScratch,
+}: ConfirmationsProps) {
+    return <>
+        {showWarning ? (
+            <ConfirmModal
+                isOpen
+                title={translate('publish_with_warnings_confirm', 'Publish notes pending verification?')}
+                message={translate('publish_with_warnings_message',
+                    'Pending notes will be marked “Pending verification” with the reason and source. No additional AI calls will be made.')}
+                confirmText={warningAction}
+                autofocusConfirm={false}
+                confirmOnEnter={false}
+                isDestructive={false}
+                onClose={onCloseWarning}
+                onConfirm={onConfirmWarning}
+            />
+        ) : null}
+        {showStartFromScratch ? (
+            <ConfirmModal
+                isOpen
+                title={translate('start_from_scratch_confirm_title', 'Start from scratch?')}
+                message={existingLinkedNotes > 0
+                    ? translate(
+                        'start_from_scratch_confirm_with_notes',
+                        'The {{count}} existing notes linked to this resource will be moved to the trash and saved progress will be discarded when processing starts. Continue?',
+                        { count: existingLinkedNotes },
+                    )
+                    : translate(
+                        'start_from_scratch_confirm_no_notes',
+                        'Saved progress for this resource will be discarded and processing will start from the beginning. Continue?',
+                    )}
+                confirmText={translate('start_from_scratch', 'Start from scratch')}
+                autofocusConfirm={false}
+                confirmOnEnter={false}
+                isDestructive={true}
+                onClose={onCloseStartFromScratch}
+                onConfirm={onConfirmStartFromScratch}
+            />
+        ) : null}
+    </>;
 }

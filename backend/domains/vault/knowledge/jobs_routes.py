@@ -62,6 +62,7 @@ class LlmWikiProcessRequest(BaseModel):
     batch_size: int = Field(default=4, ge=1, le=4)
     granularity: ReadingGranularity = "balanced"
     estimate_id: str = ""
+    delete_existing_notes: bool = False
 
 
 class LlmWikiBudgetExtendRequest(BaseModel):
@@ -105,6 +106,7 @@ class LlmWikiEstimateResponse(BaseModel):
     chunks_total: int
     saved_chunks: int
     incompatible_saved_chunks: int = 0
+    existing_linked_notes: int = 0
     remaining_chunks: int
     batch_size: int
     planned_calls: int
@@ -489,6 +491,7 @@ async def llm_wiki_process(
             batch_size=payload.batch_size,
             granularity=payload.granularity,
             estimate_id=payload.estimate_id,
+            delete_existing_notes=payload.delete_existing_notes,
         )
     except LlmWikiActionError as exc:
         raise _legacy.HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
