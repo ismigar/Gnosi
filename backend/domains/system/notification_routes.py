@@ -152,7 +152,7 @@ async def mark_notification_read(
     )
     if notif is None:
         raise HTTPException(status_code=404, detail="Notification not found")
-    notif.is_read = True
+    setattr(notif, "is_read", True)
     db.commit()
     return {"success": True, "id": notif.id, "is_read": True}
 

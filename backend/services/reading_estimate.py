@@ -184,7 +184,9 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
     resume = None
     if (previous.get("published_with_warnings") and not force and reviewer and not remaining
             and chunks and previous_plans <= len(saved.get("plans", {}))):
-        resume = _pending_steps(semantic_cost["phase_calls"], review_fields["_synthesis"], bool(checks or outstanding))
+        raw_synthesis = review_fields.get("_synthesis")
+        synthesis_steps = raw_synthesis if isinstance(raw_synthesis, int) else 0
+        resume = _pending_steps(semantic_cost["phase_calls"], synthesis_steps, bool(checks or outstanding))
     binding = [review_checkpoint_job_id, resume, sorted(outstanding), checks] if resume else []
     return {"_draft_source": draft_source, "_reviewed": coverage(saved)["review_done"] if semantic else 0, **semantic_cost, **review_fields, "_reading_identity": identity, "estimate_id": fingerprint([identity, source_title, language, rates, batch_size, *([draft_source] if draft_source else []), len(saved.get("plans", {})), previous_plans, token_method, input_bound, output_assumed, low, high, flex, *binding, *([granularity] if granularity != "balanced" else [])]),
             "granularity": granularity,

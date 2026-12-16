@@ -52,10 +52,12 @@ class ForecastGuard:
         if self.paused_total is not None:
             raise ReadingBudgetError(FORECAST_PAUSE)
         job = llm_wiki_storage.get_job_status(self.job_id)
+        raw_plan = job.get("reading_plan")
+        plan = raw_plan if isinstance(raw_plan, dict) else {}
         projection = reading_progress.forecast(job, {
             "spent_usd": float(balance.spent), "reserved_usd": float(balance.held),
             "remaining_usd": float(balance.remaining),
-        }, job.get("reading_plan") or {})
+        }, plan)
         total = projection.get("forecast_total_usd")
         ceiling = balance.spent + balance.held + balance.remaining
         if total is not None and total > float(ceiling) + 1e-12:
