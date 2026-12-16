@@ -282,3 +282,49 @@ def test_concurrent_review_serializes_pdfium_until_document_close(tmp_path: Path
     with ThreadPoolExecutor(max_workers=4) as pool:
         list(pool.map(review, range(1, 5)))
     assert not overlap.is_set()
+
+
+def test_omitted_pdf_cover_cannot_reenter_sampling_or_pending_repairs():
+    from backend.domains.llm_wiki.audit_groups import review_passages
+    from backend.domains.llm_wiki.front_matter import exclude_cover_audits, omitted_cover_ids
+    from backend.domains.llm_wiki.review_selection import passage_occurrence
+    from backend.services.reading_semantic_estimate import independent_work
+
+    cover = _pdf_chunk("c1", 1, ["A book title", "A short subtitle", "Author Name"])
+    chunks = [cover, *[_pdf_chunk(f"c{i}", i, ["A substantive argument."]) for i in range(2, 9)]]
+    plan = build_omitted_chunk_plan(cover, classify_non_substantive_chunks(chunks)["c1"])
+    occurrence = passage_occurrence(cover, cover["segments"][1])
+    old = {occurrence: {"reason": "Ambiguous citation"}, "unrelated": {"reason": "Needs evidence"}}
+    state = {"plans": {"c1": plan}, "pending_audits": old, "unit_audits": ["seg-p1-2"]}
+    exclude_cover_audits(chunks, state)
+    assert occurrence in old and list(state["pending_audits"]) == ["unrelated"]
+    engine = SimpleNamespace(reader=SimpleNamespace(chunks=chunks), state=state)
+    assert not review_passages(engine, [(cover, plan)])
+    assert occurrence not in independent_work(chunks, state, "review")[1]
+    assert not omitted_cover_ids(cover, {**plan, "notes": [{"title": "Original argument"}]})
+    assert not omitted_cover_ids(chunks[1], plan)
+
+
+def test_mixed_front_matter_chunk_only_excludes_first_page_cover_occurrences():
+    from backend.domains.llm_wiki.audit_groups import review_passages
+    from backend.domains.llm_wiki.chunking import reading_chunks
+    from backend.domains.llm_wiki.front_matter import exclude_cover_audits
+    from backend.domains.llm_wiki.review_selection import passage_occurrence
+    from backend.services.reading_semantic_estimate import independent_work
+
+    segments = [s for page in (1, 2) for s in _pdf_chunk("c", page, ["A book title", "Author Name"])["segments"]]
+    for page in range(3, 9):
+        segment = _pdf_chunk("c", page, ["A substantive argument."])["segments"][0]
+        segment["locator"]["section"] = "Chapter 1"
+        segments.append(segment)
+    chunks = reading_chunks([{"origin_id": "book", "kind": "pdf", "segments": segments}], budget=5000, count=len)
+    first = chunks[0]
+    assert [s["locator"]["page"] for s in first["segments"]] == [1, 1, 2, 2]
+    plan = build_omitted_chunk_plan(first, classify_non_substantive_chunks(chunks)["chunk-1"])
+    keys = [passage_occurrence(first, s) for s in first["segments"]]
+    state = {"plans": {"chunk-1": plan}, "pending_audits": {k: {"reason": "Check"} for k in keys}}
+    exclude_cover_audits(chunks, state)
+    assert set(state["pending_audits"]) == set(keys[2:])
+    engine = SimpleNamespace(reader=SimpleNamespace(chunks=chunks), state=state)
+    assert [case.occurrence for case in review_passages(engine, [(first, plan)])] == keys[2:]
+    assert independent_work(chunks, state, "review")[1].intersection(keys) == set(keys[2:])

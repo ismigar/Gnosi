@@ -1,6 +1,8 @@
 """Managed PDF highlights created from grounded Brain citations."""
 from __future__ import annotations
 
+import json
+
 import ctypes
 import json
 import sqlite3
@@ -295,3 +297,37 @@ def test_partial_publication_adds_only_validated_highlights_without_replacing_pr
     assert publish("pending")["removed"] == 0
     assert session.query(PdfAnnotation).count() == 2
     assert previous in session.query(PdfAnnotation).all()
+
+
+def test_scanned_page_uses_identical_word_geometry_for_verification_and_storage(tmp_path, monkeypatch):
+    from PIL import Image
+    from backend.domains.llm_wiki import pdf_ocr_geometry as ocr
+    path = tmp_path / "scan.pdf"
+    Image.new("RGB", (400, 600), "white").save(path, "PDF", resolution=72)
+    quote = "Persistent highlights locate complete scanned quotations"
+    words = [ocr.Word(word, (str(i // 3),), (10 + 60 * (i % 3), 20 + 40 * (i // 3),
+                                             60 + 60 * (i % 3), 40 + 40 * (i // 3)))
+             for i, word in enumerate(quote.split())]
+    words += [ocr.Word("background", ("3",), (10, 100, 30, 120))] * 40
+    calls = []
+    recognize = ocr.recognize
+    monkeypatch.setattr(ocr, "recognize", lambda png: calls.append(len(png)) or words)
+    origin = {**_origin(path), "segments": [{"id": "segment-1", "text": quote, "locator": {"page": 1}}]}
+    notes = [{"citations": [{**_citation(), "quote": value}]} for value in (quote, "background", quote + " invented")]
+    issues = llm_wiki_pdf_annotations.reading_citation_issues(notes, [origin])
+    assert len(calls) == 1 and not issues[0]
+    assert "[pdf:ocr_ambiguous]" in issues[1][0]
+    assert "[pdf:ocr_missing]" in issues[2][0]
+    session = _session()
+    report = llm_wiki_pdf_annotations.sync_generated_pdf_annotations(notes[:1], [origin], "resource", session=session)
+    assert report["matched"] == report["created"] == 1
+    item = session.query(PdfAnnotation).one()
+    assert item.text == quote
+    assert json.loads(item.comment.removeprefix("__ZOTERO_JSON__"))["position"]["rects"] == [
+        [5, 580, 90, 590], [5, 560, 90, 570],
+    ]
+    monkeypatch.setattr(ocr, "recognize", recognize)
+    monkeypatch.setattr(ocr.shutil, "which", lambda _: None)
+    assert "[pdf:ocr_unavailable]" in llm_wiki_pdf_annotations.reading_citation_issues(notes[:1], [origin])[0][0]
+    report = llm_wiki_pdf_annotations.sync_generated_pdf_annotations(notes[:1], [origin], "resource", session=session)
+    assert report["removed"] == 0 and session.query(PdfAnnotation).count() == 1

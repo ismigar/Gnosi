@@ -1,3 +1,4 @@
+import { pdfCheckReason } from './pdfCheckReason';
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ResourceProcessingJob } from '../../../../shared/api/resource-processing';
@@ -7,7 +8,10 @@ export function ProcessResourceResult({ job }: { readonly job: ResourceProcessin
     const translate = (key: string, defaultValue: string): string => t(`llm_wiki.${key}`, { defaultValue });
     const created = job?.created ?? [];
     const updated = job?.updated ?? [];
-    const warnings = [...new Set(job?.warnings ?? [])];
+    const warnings = [...new Set(job?.warnings ?? [])].map(warning => {
+        const reason = pdfCheckReason(warning, t);
+        return reason ? [reason, ...warning.split(' · ').slice(1)].join(' · ') : warning;
+    });
     const publishedWithWarnings = job?.published_with_warnings === true;
     const showResultWarning = publishedWithWarnings || warnings.length > 0;
     const ResultIcon = showResultWarning ? AlertTriangle : CheckCircle2;

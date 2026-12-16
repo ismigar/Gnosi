@@ -9,6 +9,8 @@ import unicodedata
 from backend.domains.llm_wiki.chunking import record, records
 from backend.domains.llm_wiki.semantic_quote_contracts import segment_source_key
 
+COVER_REASON = "Non-substantive cover or title page omitted automatically."
+
 _TOC_HEADING = re.compile(
     r"^(?:table\s+of\s+contents|contents|sommaire|table\s+des\s+matieres|"
     r"indice(?:\s+general|\s+de\s+contenidos)?|index(?:\s+general)?|"
@@ -119,7 +121,7 @@ def _classify_page(
     ):
         return "Non-substantive dedication omitted automatically."
     if page_number <= 4 and total_pages >= 8 and len(combined) < 320 and sentence_count == 0 and len(texts) >= 2:
-        return "Non-substantive cover or title page omitted automatically."
+        return COVER_REASON
     return None
 
 
@@ -265,3 +267,28 @@ _DEFERRED = re.compile(
 def unverified_deferral(opening: bool, reason: object) -> bool:
     """A promise of coverage elsewhere is not evidence that a substantive idea survived."""
     return opening and bool(_DEFERRED.search(_fold(str(reason))))
+
+
+def omitted_cover_ids(chunk: dict[str, object], plan: dict[str, object]) -> set[str]:
+    """Only exempt first-page cover segments, even when later pages share a plan."""
+    if chunk.get("kind") != "pdf" or plan.get("notes") != []:
+        return set()
+    covered = {str(row["segment_id"]) for row in records(plan.get("coverage"))
+               if row.get("reason") == COVER_REASON and row.get("segment_id")}
+    return {str(s["id"]) for s in records(chunk.get("segments"))
+            if _page_number(s) == 1 and str(s.get("id")) in covered}
+
+
+def exclude_cover_audits(chunks: list[dict[str, object]], state: dict[str, object]) -> None:
+    """Remove obsolete sampling obligations from a working copy, never the saved job."""
+    from backend.domains.llm_wiki.review_selection import passage_occurrence
+
+    pending = record(state.get("pending_audits"))
+    if not pending:
+        return
+    plans = record(state.get("plans"))
+    covers = {passage_occurrence(chunk, segment) for chunk in chunks
+              if (ids := omitted_cover_ids(chunk, record(plans.get(str(chunk["id"])))))
+              for segment in records(chunk.get("segments")) if str(segment["id"]) in ids}
+    if covers:
+        state["pending_audits"] = {key: value for key, value in pending.items() if key not in covers}

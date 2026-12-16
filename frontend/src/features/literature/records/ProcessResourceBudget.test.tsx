@@ -279,6 +279,24 @@ it('identifies pending passages before publishing without claiming all checks ar
     expect(publishSavedResourceProcessing).not.toHaveBeenCalled();
 });
 
+it('explains the OCR failure separately from an omitted cover', async () => {
+    const defaults = await vi.mocked(estimateResourceProcessing)({});
+    vi.mocked(estimateResourceProcessing).mockResolvedValue({
+        ...defaults, warnings: ['pdf_cover_omitted'], saved_chunks: 8, remaining_chunks: 0, can_publish_saved_review: true,
+        pending_verifications: [
+            { fragment: '3', page: '7', paragraph: '2', excerpt: 'A line from the chapter',
+                reason: '[pdf:ocr_empty] PDF citation on page 7 cannot be located as one complete, unambiguous highlight' },
+            { fragment: '4', page: '8', excerpt: 'A repeated quotation', reason: '[pdf:ocr_ambiguous] Repeated' },
+        ],
+    });
+    const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="resources" onClose={vi.fn()} />);
+    expect(dialog.textContent).toContain('Cover detected');
+    expect(dialog.textContent).toContain('OCR detected no words');
+    expect(dialog.textContent).toContain('OCR found several matches');
+    expect(dialog.textContent).not.toContain('[pdf:');
+    expect(publishSavedResourceProcessing).not.toHaveBeenCalled();
+});
+
 it('publishes saved review notes without AI calls even when budget is exhausted', async () => {
     const defaults = await vi.mocked(estimateResourceProcessing)({});
     vi.mocked(estimateResourceProcessing).mockResolvedValue({

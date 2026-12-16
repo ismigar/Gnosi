@@ -49,6 +49,10 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
         saved = reusable_drafts(prior, parts, fingerprint([source_title, language]), origins, chunks,
                                 dimensions, reviewer.identity)
         draft_source = _draft_reference(previous, saved)
+    from backend.domains.llm_wiki.front_matter import exclude_cover_audits, omitted_cover_ids
+    exclude_cover_audits(chunks, saved)
+    if any(omitted_cover_ids(c, saved.get("plans", {}).get(str(c["id"]), {})) for c in chunks):
+        warnings = [*warnings, "pdf_cover_omitted"]
     count, token_method = reading_price_counter(runtime.provider, runtime.model)
     batch_size = batch_limit(batch_size, saved)
     remaining = [chunk for chunk in chunks if str(chunk["id"]) not in saved.get("plans", {})]

@@ -134,6 +134,9 @@ export function ProcessResourcePreflight({
         : '';
 
     return <div className="space-y-3 text-xs text-[var(--text-secondary)]">
+        {estimate?.warnings.includes('pdf_cover_omitted') && (
+            <p className="text-[var(--text-secondary)]">{translate('pdf_check_cover', 'Cover detected. It has no notes and is excluded from content verification.')}</p>
+        )}
         {estimate?.pending_verifications?.length ? (
             <PendingVerifications checks={estimate.pending_verifications}
                 publishing={!resumePublished && Boolean(estimate.can_publish_saved_review || estimate.can_publish_with_warnings)} />

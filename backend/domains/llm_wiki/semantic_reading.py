@@ -93,6 +93,8 @@ class SemanticReader:
                     error = str(self.deps.resume_job_status(candidate).get("error") or "")
                     reduce_batch(self.state, error)
                     resume_incomplete_review(self.state, error)
+        from backend.domains.llm_wiki.front_matter import exclude_cover_audits
+        exclude_cover_audits(reader.chunks, self.state)
         reader.legacy_review = not self.state.get("page_planning")
         source = getattr(self.deps, "draft_source", None)
         if not selected_resume and isinstance(source, dict) and source:

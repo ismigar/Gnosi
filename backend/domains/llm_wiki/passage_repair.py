@@ -274,8 +274,9 @@ def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: d
                                 notes, previous, mapped, unsupported_positions, context)
         if citation_issues:
             anchors = [*notes, {"citations": passage["_coverage_citations"]}] if assessment else notes
-            if any(citation_issues(anchors, reader.origins)):
-                raise ValueError("The corrected reading must cite valid locations in its originals")
+            problems = [problem for errors in citation_issues(anchors, reader.origins) for problem in errors]
+            if problems:
+                raise ValueError("The corrected reading must cite valid locations in its originals. " + " ".join(problems))
         return passage, notes, mapped
 
     def validate(answer: dict[str, object]) -> None:

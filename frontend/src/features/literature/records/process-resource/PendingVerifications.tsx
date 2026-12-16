@@ -1,3 +1,4 @@
+import { pdfCheckReason } from './pdfCheckReason';
 import { AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ResourceProcessingEstimate } from '../../../../shared/api/resource-processing';
@@ -32,14 +33,15 @@ export function PendingVerifications({ checks, publishing }: { checks: Checks; p
                         paragraph && t('llm_wiki.pending_paragraph', { defaultValue: 'Paragraph {{value}}', value: paragraph }),
                         section,
                     ].filter(Boolean).join(' · ');
+                    const explanation = pdfCheckReason(reason, t);
                     const pdf = reason.includes('cannot be located as one complete, unambiguous highlight');
                     return (
                         <li key={index} className="space-y-1 border-t border-amber-500/30 pt-2">
                             <p className="font-semibold">{location || t('llm_wiki.pending_location_unknown', { defaultValue: 'Location unavailable' })}</p>
                             {excerpt && <blockquote className="whitespace-pre-wrap border-s-2 border-amber-500/60 ps-2" dir="auto">{pdf ? passageText(excerpt, reason) : excerpt}</blockquote>}
-                            <p>{pdf ? t('llm_wiki.pending_pdf_match', {
+                            <p>{explanation ?? (pdf ? t('llm_wiki.pending_pdf_match', {
                                 defaultValue: 'Gnosi could not find a single exact match for the quotation to highlight it in the PDF.',
-                            }) : reason || t('llm_wiki.pending_reason_unknown', { defaultValue: 'Verification has not finished for this passage.' })}</p>
+                            }) : reason || t('llm_wiki.pending_reason_unknown', { defaultValue: 'Verification has not finished for this passage.' }))}</p>
                         </li>
                     );
                 })}

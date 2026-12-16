@@ -120,6 +120,7 @@ def independent_work(chunks: list[dict[str, object]], saved: dict[str, Any], rev
     from collections import Counter
     from backend.domains.llm_wiki.chunking import records
     from backend.domains.llm_wiki.review_selection import passage_key, passage_occurrence, selected_passages
+    from backend.domains.llm_wiki.front_matter import omitted_cover_ids
     selected = selected_passages(chunks, saved, granularity)
     counts = Counter(passage_key(s) for c in chunks for s in records(c["segments"]))
     receipts = saved.get("independent_reviews", {}) if saved.get("independent_revision") == revision else {}
@@ -128,7 +129,10 @@ def independent_work(chunks: list[dict[str, object]], saved: dict[str, Any], rev
     outstanding: set[str] = set()
     targeted = 0
     for chunk in chunks:
+        cover = omitted_cover_ids(chunk, saved.get("plans", {}).get(str(chunk["id"]), {}))
         for source in records(chunk["segments"]):
+            if str(source["id"]) in cover:
+                continue
             key = passage_key(source)
             occurrence = passage_occurrence(chunk, source)
             receipt = occurrence if counts[key] > 1 else key
