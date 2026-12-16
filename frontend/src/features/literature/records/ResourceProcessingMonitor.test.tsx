@@ -293,7 +293,7 @@ describe('existing backend resource jobs', () => {
         act(() => { container.querySelector<HTMLButtonElement>('.resource-processing-card-open')?.click(); });
         await flushProcessing();
         vi.mocked(fetchResourceProcessingStatus).mockResolvedValueOnce(doneJob);
-        act(() => { buttonWithText('Publish now (no AI)').click(); });
+        act(() => { buttonWithText('Publish now').click(); });
         await flushProcessing();
         expect(publishSavedResourceProcessing).toHaveBeenCalledWith({ resource_id: 'note-1', source_table_id: 'resources' });
     });

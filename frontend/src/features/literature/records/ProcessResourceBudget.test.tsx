@@ -269,7 +269,7 @@ it('publishes saved review notes without AI calls even when budget is exhausted'
     expect(buttonWithText(dialog, 'Process').disabled).toBe(true);
     expect(dialog.textContent).toContain('publish the reviewed notes now without additional AI calls');
     expect(dialog.textContent).not.toContain('Publish with warnings');
-    act(() => { buttonWithText(dialog, 'Publish now (no AI)').click(); });
+    act(() => { buttonWithText(dialog, 'Publish now').click(); });
     await flushProcessing();
     expect(publishSavedResourceProcessing).toHaveBeenCalledWith({ resource_id: 'note-1', source_table_id: 'resources' });
     expect(startResourceProcessing).not.toHaveBeenCalled();
@@ -282,7 +282,7 @@ it('sends an explicit no-AI override only after confirming warning publication',
     vi.mocked(estimateResourceProcessing).mockResolvedValue(estimate);
     vi.mocked(publishSavedResourceProcessing).mockResolvedValue(started);
     const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="resources" onClose={vi.fn()} />);
-    expect(dialog.textContent).not.toContain('Publish now (no AI)');
+    expect(dialog.textContent).not.toContain('Publish now');
     act(() => { buttonWithText(dialog, 'Publish with warnings').click(); });
     const readConfirmation = () => {
         const confirm = [...document.body.querySelectorAll<HTMLElement>('[role="dialog"]')]

@@ -6736,7 +6736,7 @@
     "estimate_failed": "Could not estimate processing. Close and reopen to retry.",
     "estimate_progress": "{{saved}} saved fragments; {{remaining}} remaining; about {{calls}} calls.",
     "publish_saved_hint": "All fragments and the joint review are complete. You can publish the reviewed notes now without additional AI calls.",
-    "publish_saved_action": "Publish now (no AI)",
+    "publish_saved_action": "Publish now",
     "publish_with_warnings_action": "Publish with warnings",
     "publish_with_warnings_confirm": "Publish notes pending verification?",
     "publish_with_warnings_message": "Pending notes will be marked “Pending verification” with the reason and source. No additional AI calls will be made.",

@@ -247,7 +247,7 @@ export function ProcessResourceModalView({
                             className="px-3 py-2 border border-emerald-500/50 rounded-md text-sm font-bold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 transition-colors mr-auto"
                             onClick={onPublishSaved}
                         >
-                            {translate('publish_saved_action', 'Publish now (no AI)')}
+                            {translate('publish_saved_action', 'Publish now')}
                         </button>
                     ) : null}
                     {showWarningAction ? (

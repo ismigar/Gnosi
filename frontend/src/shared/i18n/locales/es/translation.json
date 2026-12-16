@@ -7299,7 +7299,7 @@
     "estimate_failed": "No se pudo calcular la estimación. Cierra y vuelve a abrir para reintentar.",
     "estimate_progress": "{{saved}} fragmentos guardados; {{remaining}} pendientes; unas {{calls}} llamadas.",
     "publish_saved_hint": "Todos los fragmentos y la revisión conjunta están completados. Puedes publicar ya las notas revisadas en el Conocimiento sin más llamadas de IA.",
-    "publish_saved_action": "Publicar ahora (sin IA)",
+    "publish_saved_action": "Publicar ahora",
     "publish_with_warnings_action": "Publicar con avisos",
     "publish_with_warnings_confirm": "¿Publicar notas pendientes de verificación?",
     "publish_with_warnings_message": "Las notas pendientes se marcarán como «Pendiente de verificación» con el motivo y la fuente. No se harán más llamadas de IA.",

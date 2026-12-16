@@ -7299,7 +7299,7 @@
     "estimate_failed": "No s’ha pogut calcular l’estimació. Tanca i torna a obrir per reintentar-ho.",
     "estimate_progress": "{{saved}} fragments desats; {{remaining}} pendents; unes {{calls}} crides.",
     "publish_saved_hint": "Tots els fragments i la revisió conjunta estan completats. Pots publicar ja les notes revisades al Coneixement sense més crides d’IA.",
-    "publish_saved_action": "Publicar ara (sense IA)",
+    "publish_saved_action": "Publicar ara",
     "publish_with_warnings_action": "Publica amb avisos",
     "publish_with_warnings_confirm": "Vols publicar notes pendents de verificació?",
     "publish_with_warnings_message": "Les notes pendents es marcaran com a «Pendent de verificació», amb el motiu i la font. No es faran més crides d’IA.",

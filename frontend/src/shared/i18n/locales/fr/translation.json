@@ -7299,7 +7299,7 @@
     "estimate_failed": "Impossible de calculer l’estimation. Fermez puis rouvrez pour réessayer.",
     "estimate_progress": "{{saved}} fragments enregistrés ; {{remaining}} restants ; environ {{calls}} appels.",
     "publish_saved_hint": "Tous les fragments et la révision conjointe sont terminés. Vous pouvez publier les notes révisées maintenant sans appels d’IA supplémentaires.",
-    "publish_saved_action": "Publier maintenant (sans IA)",
+    "publish_saved_action": "Publier maintenant",
     "publish_with_warnings_action": "Publier avec avertissements",
     "publish_with_warnings_confirm": "Publier les notes en attente de vérification ?",
     "publish_with_warnings_message": "Les notes concernées porteront la mention « En attente de vérification », avec le motif et la source. Aucun appel à l’IA supplémentaire ne sera effectué.",
