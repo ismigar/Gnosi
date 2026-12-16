@@ -18,7 +18,7 @@ import re
 import threading
 import time
 import uuid
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from functools import partial, wraps
 from pathlib import Path
 from typing import Dict, List, Optional, ParamSpec, TypeVar
@@ -722,6 +722,12 @@ def start_ingest(
                 status=run_status,
                 error=str(status.get("error") or ""),
             )
+            notify_resource_processing_outcome(
+                job_id,
+                source_title,
+                status,
+                cancelled=run_status == "cancelled",
+            )
 
     from contextvars import copy_context
 
@@ -819,3 +825,62 @@ def _normalized_text(value: object) -> str:
 def _page_path(page: object) -> Optional[Path]:
     value = page.get("path") if isinstance(page, dict) else getattr(page, "path", None)
     return Path(value) if value else None
+
+
+_BUDGET_ATTENTION_ERRORS = frozenset({
+    "reading_budget_forecast_exceeded",
+    "reading_budget_exhausted",
+    "reading_budget_pending_cost",
+})
+
+
+def notify_resource_processing_outcome(
+    job_id: str,
+    title: str,
+    status: Mapping[str, object],
+    *,
+    cancelled: bool = False,
+    language: str | None = None,
+) -> None:
+    """Emit a localized OS + in-app notification when processing finishes or needs attention."""
+    if cancelled:
+        return
+    phase = str(status.get("phase") or "")
+    error = str(status.get("error") or "")
+    warnings = status.get("warnings")
+    has_warnings = bool(
+        status.get("published_with_warnings") is True
+        or (isinstance(warnings, list) and len(warnings) > 0)
+    )
+    if phase == PHASE_DONE:
+        if has_warnings:
+            level, title_key, body_key = "WARNING", "llm_wiki.warnings.title", "llm_wiki.warnings.body"
+        else:
+            level, title_key, body_key = "INFO", "llm_wiki.done.title", "llm_wiki.done.body"
+    elif phase in {PHASE_PARTIAL, PHASE_ERROR}:
+        if error in _BUDGET_ATTENTION_ERRORS:
+            level, title_key, body_key = "WARNING", "llm_wiki.budget_paused.title", "llm_wiki.budget_paused.body"
+        else:
+            level = "WARNING" if phase == PHASE_PARTIAL else "ERROR"
+            title_key, body_key = "llm_wiki.attention.title", "llm_wiki.attention.body"
+    else:
+        return
+
+    try:
+        from backend.platform import notifications
+        from backend.platform.notification_i18n import notification_text
+
+        display_title = str(title or "").strip() or notification_text(
+            "llm_wiki.default_resource", language=language
+        )
+        notifications.notify(
+            notification_text(title_key, language=language, title=display_title),
+            notification_text(body_key, language=language, title=display_title),
+            level=level,
+            category="agent",
+            deliver_os=True,
+            action_target={"view": "vault"},
+            dedup_key=f"llm-wiki:{job_id}:{phase}:{error or 'ok'}",
+        )
+    except Exception:  # noqa: BLE001 - notification delivery never breaks ingestion
+        logger.debug("Skipping resource processing notification for %s", job_id, exc_info=True)

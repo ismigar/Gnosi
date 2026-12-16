@@ -229,3 +229,44 @@ def test_system_notification_routes_read_filter_and_settings(tmp_path: Path, mon
         assert settings_put.json()["tray_on_close"] is True
     finally:
         engine.dispose()
+
+
+def test_resource_processing_outcome_notifications(monkeypatch) -> None:
+    from backend.platform import notifications
+    from backend.services import llm_wiki
+
+    sent: list[dict[str, object]] = []
+
+    def _capture(title: str, message: str, level: str = "INFO", workspace_id: str = "default", **kwargs):
+        sent.append({"title": title, "message": message, "level": level, "workspace_id": workspace_id, **kwargs})
+        return None
+
+    monkeypatch.setattr(notifications, "notify", _capture)
+
+    llm_wiki.notify_resource_processing_outcome(
+        "job-done", "Zettelkasten", {"phase": "done", "warnings": []}, language="ca"
+    )
+    llm_wiki.notify_resource_processing_outcome(
+        "job-warn", "Zettelkasten", {"phase": "done", "published_with_warnings": True}, language="en"
+    )
+    llm_wiki.notify_resource_processing_outcome(
+        "job-budget", "Zettelkasten", {"phase": "partial", "error": "reading_budget_forecast_exceeded"}, language="es"
+    )
+    llm_wiki.notify_resource_processing_outcome(
+        "job-err", "Zettelkasten", {"phase": "error", "error": "Provider unavailable"}, language="fr"
+    )
+    llm_wiki.notify_resource_processing_outcome(
+        "job-cancel", "Zettelkasten", {"phase": "error", "error": "Cancelled"}, cancelled=True, language="ca"
+    )
+
+    assert len(sent) == 4
+    assert sent[0]["level"] == "INFO"
+    assert sent[0]["deliver_os"] is True
+    assert sent[0]["category"] == "agent"
+    assert "Processament completat: Zettelkasten" == sent[0]["title"]
+    assert sent[1]["level"] == "WARNING"
+    assert "observations" in str(sent[1]["title"])
+    assert sent[2]["level"] == "WARNING"
+    assert "Procesamiento en pausa: Zettelkasten" == sent[2]["title"]
+    assert sent[3]["level"] == "ERROR"
+    assert "attention" in str(sent[3]["title"])

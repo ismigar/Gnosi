@@ -411,11 +411,17 @@ def _execute_publish_worker(
         )
     finally:
         final_status = llm_wiki_storage.get_job_status(job_id)
+        final_run_status = "completed" if final_status.get("phase") == llm_wiki.PHASE_DONE else "failed"
         agent_execution_store.update(
             snap.scope,
             job_id,
-            status="completed" if final_status.get("phase") == llm_wiki.PHASE_DONE else "failed",
+            status=final_run_status,
             error=str(final_status.get("error") or ""),
+        )
+        llm_wiki.notify_resource_processing_outcome(
+            job_id,
+            source_title,
+            final_status,
         )
         if budget_id:
             try:

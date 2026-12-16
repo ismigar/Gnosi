@@ -101,6 +101,60 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "es": "Las notificaciones nativas funcionan correctamente en este dispositivo.",
         "fr": "Les notifications natives fonctionnent correctement sur cet appareil.",
     },
+    "llm_wiki.default_resource": {
+        "ca": "Recurs",
+        "en": "Resource",
+        "es": "Recurso",
+        "fr": "Ressource",
+    },
+    "llm_wiki.done.title": {
+        "ca": "Processament completat: {title}",
+        "en": "Processing completed: {title}",
+        "es": "Procesamiento completado: {title}",
+        "fr": "Traitement terminé : {title}",
+    },
+    "llm_wiki.done.body": {
+        "ca": "Les notes del recurs ja s'han desat al cervell.",
+        "en": "The resource notes have been saved to the Brain.",
+        "es": "Las notas del recurso ya se han guardado en el cerebro.",
+        "fr": "Les notes de la ressource ont été enregistrées dans le cerveau.",
+    },
+    "llm_wiki.warnings.title": {
+        "ca": "Processament amb observacions: {title}",
+        "en": "Processing finished with observations: {title}",
+        "es": "Procesamiento con observaciones: {title}",
+        "fr": "Traitement avec observations : {title}",
+    },
+    "llm_wiki.warnings.body": {
+        "ca": "El recurs ha acabat, però requereix revisió.",
+        "en": "The resource finished, but requires review.",
+        "es": "El recurso ha terminado, pero requiere revisión.",
+        "fr": "La ressource est terminée, mais nécessite une vérification.",
+    },
+    "llm_wiki.budget_paused.title": {
+        "ca": "Processament en pausa: {title}",
+        "en": "Processing paused: {title}",
+        "es": "Procesamiento en pausa: {title}",
+        "fr": "Traitement en pause : {title}",
+    },
+    "llm_wiki.budget_paused.body": {
+        "ca": "Cal revisar el pressupost per continuar processant aquest recurs.",
+        "en": "Review the budget to continue processing this resource.",
+        "es": "Es necesario revisar el presupuesto para continuar procesando este recurso.",
+        "fr": "Vérifiez le budget pour continuer le traitement de cette ressource.",
+    },
+    "llm_wiki.attention.title": {
+        "ca": "El processament requereix atenció: {title}",
+        "en": "Processing needs attention: {title}",
+        "es": "El procesamiento requiere atención: {title}",
+        "fr": "Le traitement nécessite votre attention : {title}",
+    },
+    "llm_wiki.attention.body": {
+        "ca": "S'ha aturat el processament del recurs. Obre'l per revisar-lo.",
+        "en": "Resource processing stopped. Open it to review.",
+        "es": "Se ha detenido el procesamiento del recurso. Ábrelo para revisarlo.",
+        "fr": "Le traitement de la ressource s'est arrêté. Ouvrez-la pour la vérifier.",
+    },
 }
 
 

@@ -88,6 +88,13 @@ function closeDialog(): void {
     act(() => { close.click(); });
 }
 
+function expandMonitor(): void {
+    if (container.querySelector('.resource-processing-popover')) return;
+    const donut = container.querySelector<HTMLButtonElement>('.resource-processing-donut');
+    if (!donut) throw new Error('Missing resource processing donut trigger');
+    act(() => { donut.click(); });
+}
+
 async function expectOnlyIdleQueueRefresh() {
     const statusRequests = vi.mocked(fetchResourceProcessingStatus).mock.calls.length;
     const queueRequests = vi.mocked(fetchReadingQueue).mock.calls.length;
@@ -105,6 +112,9 @@ describe('resource processing corner monitor', () => {
         closeDialog();
         vi.mocked(fetchResourceProcessingStatus).mockResolvedValueOnce({ ...doneJob, warnings: ['Missing PDF highlight', 'Missing PDF highlight'] });
         await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+        expect(container.querySelector('.resource-processing-donut--attention')).not.toBeNull();
+        expect(container.querySelector('.resource-processing-popover')).toBeNull();
+        expandMonitor();
         expect(container.querySelector('.resource-processing-monitor')?.textContent).toContain('Saved with observations to review');
         expect(toast.success).not.toHaveBeenCalled();
         expect(toast).toHaveBeenCalled();
@@ -119,6 +129,9 @@ describe('resource processing corner monitor', () => {
         await flushProcessing();
         closeDialog();
         expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+        expect(container.querySelector('.resource-processing-popover')).toBeNull();
+        expect(container.querySelector('.resource-processing-donut')?.textContent).toContain('25%');
+        expandMonitor();
         expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('25');
         act(() => { buttonWithText('Keep working').focus(); });
         expect(document.activeElement?.textContent).toBe('Keep working');
@@ -131,6 +144,8 @@ describe('resource processing corner monitor', () => {
         closeDialog();
         vi.mocked(fetchResourceProcessingStatus).mockResolvedValueOnce(doneJob);
         await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+        expect(container.querySelector('.resource-processing-donut--done')).not.toBeNull();
+        expandMonitor();
         expect(container.querySelector('.resource-processing-monitor')?.textContent).toContain('Resource processed');
         await expectOnlyIdleQueueRefresh();
         act(() => { container.querySelector<HTMLButtonElement>('[aria-label="Dismiss processing result: A long book"]')?.click(); });
@@ -143,6 +158,7 @@ describe('resource processing corner monitor', () => {
         await render(<ProcessingScreen />);
         act(() => { buttonWithText('Process').click(); });
         closeDialog();
+        expandMonitor();
         expect(container.querySelector('.resource-processing-monitor')?.textContent).toContain('A long book');
         expect(container.querySelector('[role="progressbar"]')).toBeNull();
         expect(container.querySelector('.resource-processing-monitor .gnosi-busy-spinner')).not.toBeNull();
@@ -157,6 +173,7 @@ describe('resource processing corner monitor', () => {
         act(() => { buttonWithText('Process').click(); });
         await flushProcessing();
         await render(<ProcessingScreen visible={false} />);
+        expandMonitor();
         expect(container.querySelector('.resource-processing-monitor')?.textContent).toContain('A long book');
         vi.mocked(fetchResourceProcessingStatus).mockResolvedValueOnce({ ...runningJob, progress: 60 });
         await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
@@ -171,6 +188,7 @@ describe('resource processing corner monitor', () => {
         const interrupted = { ...runningJob, phase: 'partial', running: false, error: 'Provider unavailable' };
         vi.mocked(fetchResourceProcessingStatus).mockResolvedValueOnce(interrupted);
         await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+        expandMonitor();
         expect(container.querySelector('.resource-processing-monitor')?.textContent).toContain('Processing needs attention');
         await expectOnlyIdleQueueRefresh();
         vi.mocked(findResumableResourceProcessing).mockResolvedValue(interrupted);
@@ -185,6 +203,26 @@ describe('resource processing corner monitor', () => {
         await flushProcessing();
         expect(startResourceProcessing).toHaveBeenLastCalledWith({ force: false, resource_id: 'note-1', source_table_id: 'resources', max_cost_usd: 5, batch_size: 4, granularity: 'balanced', estimate_id: 'estimate-1' });
         expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Resource processed');
+    });
+
+    it('expands on donut click and collapses on Escape or outside click', async () => {
+        await render(<ProcessingScreen />);
+        act(() => { buttonWithText('Process').click(); });
+        await flushProcessing();
+        closeDialog();
+        const donut = container.querySelector<HTMLButtonElement>('.resource-processing-donut');
+        expect(donut?.getAttribute('aria-expanded')).toBe('false');
+        expect(container.querySelector('.resource-processing-popover')).toBeNull();
+        act(() => { donut?.click(); });
+        expect(donut?.getAttribute('aria-expanded')).toBe('true');
+        expect(container.querySelector('.resource-processing-popover')).not.toBeNull();
+        act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+        expect(donut?.getAttribute('aria-expanded')).toBe('false');
+        expect(container.querySelector('.resource-processing-popover')).toBeNull();
+        act(() => { donut?.click(); });
+        expect(container.querySelector('.resource-processing-popover')).not.toBeNull();
+        act(() => { document.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })); });
+        expect(container.querySelector('.resource-processing-popover')).toBeNull();
     });
 
     it('ignores a pending start from a previous Vault after the monitor resets', async () => {
@@ -214,26 +252,28 @@ describe('existing backend resource jobs', () => {
         const card = () => container.querySelector('.resource-processing-card');
         await render(<ResourceProcessingMonitor />);
         restore(interrupted);
+        expandMonitor();
         const dismiss = card()?.querySelector<HTMLButtonElement>('.gnosi-close-btn');
         expect(dismiss).not.toBeNull();
         act(() => { dismiss?.click(); });
         expect(card()).toBeNull();
 
         restore(interrupted);
-        expect(card()).toBeNull();
+        expect(container.querySelector('.resource-processing-monitor')).toBeNull();
         await render(<div />);
         await render(<ResourceProcessingMonitor />);
         restore(interrupted);
-        expect(card()).toBeNull();
+        expect(container.querySelector('.resource-processing-monitor')).toBeNull();
 
         vi.mocked(findResumableResourceProcessing).mockResolvedValue(interrupted);
         await render(<><ResourceProcessingMonitor /><ProcessResourceModal isOpen {...input} onClose={vi.fn()} /></>);
         await flushProcessing();
         expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Connection error.');
         await render(<ResourceProcessingMonitor />);
-        expect(card()).toBeNull();
+        expect(container.querySelector('.resource-processing-monitor')).toBeNull();
 
         restore({ ...interrupted, job_id: 'job-2' });
+        expandMonitor();
         expect(card()?.textContent).toContain('Processing needs attention');
         expect(startResourceProcessing).not.toHaveBeenCalled();
     });
@@ -249,6 +289,7 @@ describe('existing backend resource jobs', () => {
         closeDialog();
         vi.mocked(fetchResourceProcessingStatus).mockResolvedValueOnce({ ...runningJob, progress: 60 });
         await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+        expandMonitor();
         expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('60');
     });
 
@@ -290,6 +331,7 @@ describe('existing backend resource jobs', () => {
         vi.mocked(fetchResourceProcessingStatus).mockResolvedValueOnce(interrupted);
         await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
         vi.mocked(findResumableResourceProcessing).mockResolvedValue(interrupted);
+        expandMonitor();
         act(() => { container.querySelector<HTMLButtonElement>('.resource-processing-card-open')?.click(); });
         await flushProcessing();
         vi.mocked(fetchResourceProcessingStatus).mockResolvedValueOnce(doneJob);
@@ -315,6 +357,7 @@ describe('existing backend resource jobs', () => {
         vi.mocked(fetchResourceProcessingStatus).mockResolvedValueOnce(interrupted);
         await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
         vi.mocked(findResumableResourceProcessing).mockResolvedValue(interrupted);
+        expandMonitor();
         act(() => { container.querySelector<HTMLButtonElement>('.resource-processing-card-open')?.click(); });
         await flushProcessing();
         act(() => { buttonWithText('Publish with warnings').click(); });
@@ -336,6 +379,7 @@ describe('existing backend resource jobs', () => {
         expect(dialog?.textContent).toContain('Notes not published: 2');
         expect(dialog?.textContent).not.toContain('Resource processed');
         expect(dialog?.textContent).not.toContain('Publish with warnings');
+        expandMonitor();
         expect(container.querySelector('.resource-processing-monitor')?.textContent).toContain('Published with warnings');
         expect(toast.success).not.toHaveBeenCalled();
     });
@@ -445,6 +489,7 @@ describe('durable resource queue', () => {
         expect(fetchReadingQueue).toHaveBeenCalledTimes(2);
         vi.mocked(fetchReadingQueue).mockResolvedValue(queue);
         await act(async () => { await vi.advanceTimersByTimeAsync(30000); });
+        expandMonitor();
         expect(container.textContent).toContain('Book one');
         expect(startResourceProcessing).not.toHaveBeenCalled();
     });
@@ -452,6 +497,7 @@ describe('durable resource queue', () => {
     it('recovers the ordered list after restart and applies moves, pauses, resumes and removals from the server', async () => {
         vi.mocked(fetchReadingQueue).mockResolvedValue(queue);
         await render(<ResourceProcessingMonitor />);
+        expandMonitor();
         const rows = () => [...container.querySelectorAll('li')].map(row => row.textContent);
         expect(rows()).toEqual(['Book oneWaiting in queue', 'Book twoPaused']);
         expect(container.querySelector<HTMLButtonElement>('[aria-label="Move earlier: Book one"]')?.disabled).toBe(true);
@@ -485,6 +531,8 @@ describe('durable resource queue', () => {
         await render(<ResourceProcessingMonitor key="old" />);
         await render(<ResourceProcessingMonitor key="new" />);
         await act(async () => { finish(queue); await Promise.resolve(); });
+        expect(container.querySelector('.resource-processing-donut--paused')).not.toBeNull();
+        expandMonitor();
         expect(container.textContent).not.toContain('Book one');
         expect(container.textContent).toContain('Queue paused');
         vi.mocked(changeReadingQueue).mockResolvedValueOnce({ ...queue, items: [] });
@@ -524,6 +572,7 @@ describe('durable resource queue', () => {
         await act(async () => { buttonWithText('Process').click(); await Promise.resolve(); });
         expect(fetchResourceProcessingStatus).toHaveBeenCalledWith('note-1', 'resources', expect.any(AbortSignal));
         closeDialog();
+        expandMonitor();
         expect(container.textContent).toContain('Waiting in queue');
         vi.mocked(changeReadingQueue).mockResolvedValueOnce({ ...queue, items: [second] });
         await click('Remove from queue: Book one');
