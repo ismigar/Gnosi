@@ -727,6 +727,7 @@ def start_ingest(
                 source_title,
                 status,
                 cancelled=run_status == "cancelled",
+                workspace_id=snapshot.scope.workspace_id,
             )
 
     from contextvars import copy_context
@@ -841,6 +842,7 @@ def notify_resource_processing_outcome(
     *,
     cancelled: bool = False,
     language: str | None = None,
+    workspace_id: str | None = None,
 ) -> None:
     """Emit a localized OS + in-app notification when processing finishes or needs attention."""
     if cancelled:
@@ -877,6 +879,7 @@ def notify_resource_processing_outcome(
             notification_text(title_key, language=language, title=display_title),
             notification_text(body_key, language=language, title=display_title),
             level=level,
+            workspace_id=workspace_id or "default",
             category="agent",
             deliver_os=True,
             action_target={"view": "vault"},

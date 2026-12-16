@@ -270,3 +270,71 @@ def test_resource_processing_outcome_notifications(monkeypatch) -> None:
     assert "Procesamiento en pausa: Zettelkasten" == sent[2]["title"]
     assert sent[3]["level"] == "ERROR"
     assert "attention" in str(sent[3]["title"])
+
+
+def test_personal_mode_routes_default_workspace_notifications_to_personal_sse(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Background notifications without an explicit workspace_id must reach personal-mode OS subscribers."""
+    from types import SimpleNamespace
+    from backend.platform.notification_broker import NotificationBroker
+    from backend.platform.notifications import NotificationDispatcher, SSEChannel
+
+    broker = NotificationBroker()
+    monkeypatch.setattr(
+        "backend.config.app_config.load_params",
+        lambda strict_env=False: SimpleNamespace(gnosi_mode="personal"),
+    )
+
+    dispatcher = NotificationDispatcher(
+        channels={"sse": SSEChannel(broker=broker)},
+        data_dir=tmp_path,
+    )
+
+    async def _run() -> dict[str, object] | None:
+        sub = broker.subscribe(workspace_id="personal")
+        event = dispatcher.notify(
+            "Processament en pausa: Llibre",
+            "Cal revisar el pressupost.",
+            level="WARNING",
+            category="agent",
+            deliver_os=True,
+        )
+        assert event is not None
+        assert event.workspace_id == "personal"
+        received = await sub.pop(timeout=1.0)
+        broker.unsubscribe(sub)
+        return received
+
+    payload = asyncio.run(_run())
+    assert payload is not None
+    assert payload["type"] == "notification"
+    data = payload["data"]
+    assert isinstance(data, dict)
+    assert data["workspace_id"] == "personal"
+    assert data["deliver_os"] is True
+
+
+def test_notify_resource_processing_outcome_forwards_workspace_id(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from backend.platform import notifications
+    from backend.services import llm_wiki
+
+    captured: list[dict[str, object]] = []
+
+    def _capture(title: str, message: str, level: str = "INFO", workspace_id: str = "default", **kwargs):
+        captured.append({"workspace_id": workspace_id, **kwargs})
+        return None
+
+    monkeypatch.setattr(notifications, "notify", _capture)
+    llm_wiki.notify_resource_processing_outcome(
+        "job-ws",
+        "Zettelkasten",
+        {"phase": "partial", "error": "reading_budget_forecast_exceeded"},
+        language="ca",
+        workspace_id="personal",
+    )
+    assert len(captured) == 1
+    assert captured[0]["workspace_id"] == "personal"
+    assert captured[0]["deliver_os"] is True

@@ -422,6 +422,7 @@ def _execute_publish_worker(
             job_id,
             source_title,
             final_status,
+            workspace_id=snap.scope.workspace_id,
         )
         if budget_id:
             try:

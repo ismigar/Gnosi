@@ -266,6 +266,21 @@ class MacOSChannel(BaseNotificationChannel):
         return self.send(event.title, event.message, event.level, event.workspace_id)
 
 
+def _resolve_notification_workspace_id(workspace_id: str) -> str:
+    """Map the legacy 'default' workspace to 'personal' in personal desktop mode."""
+    cleaned = str(workspace_id or "").strip()
+    if cleaned and cleaned != "default":
+        return cleaned
+    try:
+        from backend.config.app_config import load_params
+
+        if load_params(strict_env=False).gnosi_mode == "personal":
+            return "personal"
+    except Exception:  # noqa: BLE001
+        pass
+    return "default"
+
+
 class NotificationDispatcher:
     """Fan out one event while isolating failures between channels."""
 
@@ -323,6 +338,7 @@ class NotificationDispatcher:
         if self._is_duplicate(dedup_key):
             return None
 
+        resolved_workspace = _resolve_notification_workspace_id(workspace_id)
         normalized_category = category if category in VALID_CATEGORIES else "system"
         settings = get_notification_settings(self._data_dir)
         effective_deliver_os = (
@@ -343,7 +359,7 @@ class NotificationDispatcher:
             title=title,
             message=message,
             level=level,
-            workspace_id=workspace_id,
+            workspace_id=resolved_workspace,
             category=normalized_category,
             deliver_os=bool(deliver_os),
             only_when_unfocused=resolved_unfocused,
