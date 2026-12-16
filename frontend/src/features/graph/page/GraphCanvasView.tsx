@@ -22,6 +22,8 @@ export function GraphCanvasView({
   graphViewerRef,
 }: GraphCanvasViewProps) {
   const { t } = useTranslation();
+  const skippedFolders = controller.graphData?.skipped_dirs ?? [];
+  const count = skippedFolders.length;
   const selectedAttributes = controller.selectedNode && controller.graphInstance
     ? controller.graphInstance.getNodeAttributes(controller.selectedNode)
     : null;
@@ -30,7 +32,7 @@ export function GraphCanvasView({
       {controller.graphData?.partial && (
         <div
           className="absolute top-4 left-1/2 -translate-x-1/2 z-30 max-w-xl px-4 py-2 bg-amber-50 dark:bg-amber-900/40 border border-amber-300 dark:border-amber-700 rounded-lg shadow-md flex items-center gap-3"
-          title={(controller.graphData.skipped_dirs ?? []).join('\n')}
+          title={count > 0 ? skippedFolders.join('\n') : undefined}
         >
           <AlertTriangle
             size={18}
@@ -38,10 +40,9 @@ export function GraphCanvasView({
           />
           <span className="text-sm text-amber-800 dark:text-amber-200">
             <strong>{t('graph.partial_warning.title', 'Partial graph')}:</strong>{' '}
-            {t('graph.partial_warning.message', {
-              count: (controller.graphData.skipped_dirs ?? []).length,
-              defaultValue: '{{count}} vault folders could not be read (cloud still syncing); the graph is incomplete.',
-            })}
+            {count > 0
+              ? t('graph.partial_warning.message', { count, defaultValue: '{{count}} vault folders could not be read; the graph is incomplete.' })
+              : t('graph.partial_warning.metadata', 'Some graph metadata could not be read; the graph is incomplete.')}
           </span>
           <button
             onClick={() => { void controller.fetchGraphData(); }}

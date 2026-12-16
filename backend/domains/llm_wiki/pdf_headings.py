@@ -160,7 +160,7 @@ def detect_pdf_typographic_headings(reader: object) -> dict[int, dict[str, int]]
     if not tiers:
         return {}
     ordered_tiers = sorted(tiers, key=lambda item: (item[0], item[1]), reverse=True)
-    tier_level = {tier: min(index + 1, 4) for index, tier in enumerate(ordered_tiers)}
+    tier_level = {tier: index + 1 for index, tier in enumerate(ordered_tiers)}
     return {
         page_number: {normalized: tier_level[(size, bold)] for normalized, size, bold in entries}
         for page_number, entries in raw_matches.items()

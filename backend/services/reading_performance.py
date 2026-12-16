@@ -9,9 +9,49 @@ from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
 from backend.agent.reading_model_catalog import FLEX_MODELS
 from backend.services.agent_behavior import READING_PREFIX
+from backend.services.agent_execution_models import AgentOperation
 
 MODEL = "gpt-6.1-sol"
 CACHE_OPTIONS = {"mode": "explicit", "ttl": "30m"}
+
+
+def output_allowance(request: AgentOperation) -> int:
+    """Bound a single reader response, including reserved whole-section capacity."""
+    if request.options.get("reading_full_review"):
+        from backend.services.reading_section_capacity import section_output
+        if (bound := section_output(request)) is not None:
+            return bound
+    review_size = request.options.get("reading_review_notes")
+    review_count = review_size if isinstance(review_size, int) and not isinstance(review_size, bool) else 0
+    small_review = 0 < review_count <= 10
+    review_output = 4096 if small_review and review_count <= 4 else 8192 if small_review else 16384
+    if (request.operation == "knowledge.process-source.phase" and request.max_model_calls == 1
+            and request.options.get("reading_pinned") and request.options.get("reading_whole_section") is True):
+        # The section planner has reserved two ordinary interpretation slots.
+        review_output = 32768
+    if request.operation == "knowledge.process-source.phase" and review_count == 1:
+        # A single note cannot split further. Evidence and resolution proofs
+        # can exceed the small first-pass allowance even for one note.
+        try:
+            envelope = json.loads(request.input)
+        except ValueError:
+            envelope = None
+        if isinstance(envelope, dict) and envelope.get("phase") == "verify":
+            review_output = 8192
+    planned = request.options.get("reading_review_output")
+    # Only a prepriced, single-call visual redistribution can borrow one
+    # extra block of 2048 tokens from the eliminated middle request.
+    borrowed = (planned == 18432 and review_count >= 2 and request.max_model_calls == 1
+                and request.options.get("reading_review_redistribution") is True)
+    if (request.operation == "knowledge.process-source.phase" and request.options.get("reading_pinned")
+            and 1 <= review_count <= 12 and type(planned) is int and review_output < planned and (planned <= 16384 or borrowed)):
+        try:
+            envelope = json.loads(request.input)
+        except ValueError:
+            envelope = None
+        if isinstance(envelope, dict) and envelope.get("phase") == "verify":
+            return planned
+    return review_output
 
 
 def direct_endpoint(base_url: str | None) -> bool:
@@ -45,7 +85,10 @@ def _shared_input(content: str) -> list[dict[str, Any]] | None:
             return None
     except (ValueError, KeyError, TypeError):
         return None
-    shared = {key: inner[key] for key in READING_PREFIX if key in inner}
+    from backend.services.reading_cache_transport import REVIEW_PREFIX
+    review = inner.get("phase") == "verify" and bool(inner.get("global_map"))
+    keys = REVIEW_PREFIX if review else READING_PREFIX
+    shared = {key: inner[key] for key in keys if key in inner}
     rest = {key: value for key, value in inner.items() if key not in shared}
     if not shared or not rest:
         return None
@@ -55,6 +98,17 @@ def _shared_input(content: str) -> list[dict[str, Any]] | None:
     # complete operation envelope with exactly the same parsed values.
     common = encode(shared)[:-1] + ","
     suffix = encode(rest)[1:]
+    if review and isinstance(instruction := rest.get("instruction"), str):
+        from backend.domains.llm_wiki.reading_units import REVIEW_SUMMARY
+        # The transport adds page-, label- and repair-specific rules after
+        # this invariant. Split inside the encoded string, before those tails.
+        rules, end, _ = instruction.partition(REVIEW_SUMMARY)
+        if end:
+            fixed = '"instruction":' + encode(rules + end)[:-1]
+            rest_json = encode({"instruction": instruction, **rest})[1:]
+            if rest_json.startswith(fixed):
+                common += fixed
+                suffix = rest_json[len(fixed):]
     prefix = '{"operation":' + encode(outer["operation"]) + ',"input":"' + encode(common)[1:-1]
     tail = encode(suffix)[1:-1] + '"'
     tail += "".join("," + encode(key) + ":" + encode(value) for key, value in outer.items()

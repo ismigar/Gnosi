@@ -12,6 +12,8 @@ from backend.domains.llm_wiki.semantic_quote_contracts import segment_source_key
 
 MAX_EVIDENCE_ROUNDS = 2
 
+PROVISIONAL = "When evidence_requests is nonempty, changes are provisional and nothing is published."
+
 REVIEW_CONTEXT_INSTRUCTION = (
     "This is one batch of a book-wide review. Assess only the supplied notes; other batches cover the other notes. "
     "The global_map and all_notes_map are fallible navigation, not claims to independently certify in this batch. "
@@ -23,7 +25,7 @@ REVIEW_CONTEXT_INSTRUCTION = (
     "Use exact document labels (empty for all documents), concrete page numbers and/or source-language search terms. "
     "Gnosi retrieves complete local originals, then asks you to finish this same batch. "
     "There are at most two retrieval rounds. Request only evidence needed for supplied notes, not every chapter mentioned in a map. "
-    "When evidence_requests is nonempty, changes are provisional and nothing is published. "
+    f"{PROVISIONAL} "
     "After retrieval, return the complete final set of changes relative to the ORIGINAL supplied notes, including any earlier "
     "provisional changes that remain valid. Empty evidence_requests ends retrieval; unresolved_issues must still identify "
     "any genuine defect preventing reliable notes. Do not claim an unfulfilled request has been resolved. "

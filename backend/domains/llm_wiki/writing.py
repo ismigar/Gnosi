@@ -210,7 +210,8 @@ def apply_plan(
     notes = raw_notes if isinstance(raw_notes, list) else []
     notes = [dict(note) for note in notes if isinstance(note, dict)]
     if plan.get("reviewed") is True:
-        notes = [{**note, "review_status": "validated"} for note in notes]
+        notes = [note if note.get("review_status") == "pending" else {**note, "review_status": "validated"}
+                 for note in notes]
     _bind_note_sections(plan, notes, context)
     progress = 75
     for position, note in enumerate(notes, 1):
@@ -240,7 +241,7 @@ def apply_plan(
         "index_resource_ids": sorted(resource_ids | set(created_ids) | set(updated_ids)),
         "index_prior_groups": {key: sorted(values) for key, values in prior_groups.items() if values},
     }
-    if plan.get("published_with_warnings") is True:
+    if plan.get("published_with_warnings") is True or pending_review_titles:
         result["pending_review_titles"] = pending_review_titles
     return result
 
@@ -383,6 +384,9 @@ def _pending_excerpt_text(note: dict[str, object]) -> tuple[str, str]:
 
 def _pending_review_reason(note: dict[str, object]) -> str:
     _, generic, removed = _pending_review_labels(note)
+    if note.get("review_stage") == "editorial":
+        from backend.domains.llm_wiki.editorial_pending import reason
+        generic = reason(note, _pending_language(note))
     if note.get("review_stage") == "independent":
         generic = {
             _PENDING_REVIEW_TEXT["ca"][1]: "La revisió independent no s’ha completat per a aquesta nota.",
@@ -402,6 +406,17 @@ def _pending_review_notice(note: dict[str, object]) -> str:
     label, _, _ = _pending_review_labels(note)
     reason = re.sub(r"([\\`*_{}\[\]<>|~])", r"\\\1", _pending_review_reason({**note, "review_placeholder": False}))
     return f"> **{label}.** {reason}\n\n"
+
+
+def editorial_warnings(notes: list[dict[str, object]], language: str) -> list[str]:
+    """Keep the original title searchable even when a previous verified page is protected."""
+    from backend.domains.llm_wiki.editorial_pending import pending
+    result = []
+    for note in notes:
+        if pending(note):
+            note["review_language"] = language
+            result.append(f"{_pending_review_labels(note)[0]} · {note['title']} — {_pending_review_reason(note)}")
+    return result
 
 
 def _build_note_metadata(

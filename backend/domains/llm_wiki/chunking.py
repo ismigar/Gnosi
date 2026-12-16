@@ -32,6 +32,10 @@ def encoded(value: object) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
+class _OversizeLocator(RuntimeError):
+    """The full locator and one character cannot fit this window."""
+
+
 def split_segment(
     segment: dict[str, object], budget: int, count: Callable[[str], int]
 ) -> list[dict[str, object]]:
@@ -56,7 +60,7 @@ def split_segment(
             }
 
         if count(encoded(part(low))) > budget:
-            raise RuntimeError("A source locator exceeds the reading context budget")
+            raise _OversizeLocator("A source locator exceeds the reading context budget")
         while low < high:
             mid = (low + high + 1) // 2
             if count(encoded(part(mid))) <= budget:
@@ -84,6 +88,39 @@ def _section(segment: dict[str, object]) -> str:
         # A title can recur in different parts of a document.
         return "/".join(str(node.get("key")) for node in path)
     return str(locator.get("section") or locator.get("chapter") or "")
+
+
+def section_material(segments: list[dict[str, object]]) -> tuple[dict[str, object], list[dict[str, object]]]:
+    """Factor an identical deep heading path out of consecutive transport records."""
+    if len(segments) < 2:
+        return {}, segments
+    path = record(segments[0].get("locator")).get("section_path")
+    if not isinstance(path, list) or len(path) < 2 or any(
+        record(s.get("locator")).get("section_path") != path for s in segments[1:]
+    ):
+        return {}, segments
+    return {"section_path": path}, [
+        {**s, "locator": {k: v for k, v in record(s.get("locator")).items() if k != "section_path"}}
+        for s in segments
+    ]
+
+
+def _delivery(segments: list[dict[str, object]]) -> str:
+    shared, items = section_material(segments)
+    return encoded({**shared, "segments": items} if shared else items)
+
+
+def _previews(neighbours: list[dict[str, object]], index: int, limit: int,
+              count: Callable[[str], int]) -> list[dict[str, object]]:
+    previews = []
+    for i, segment in enumerate(neighbours):
+        # A long ancestry may alone exceed the optional preview. Its
+        # primary still carries the original, complete locator and text.
+        try:
+            previews.append(split_segment(segment, limit, count)[-1 if i == 0 and index else 0])
+        except _OversizeLocator:
+            continue
+    return previews
 
 
 def reading_chunks(
@@ -114,7 +151,9 @@ def reading_chunks(
             for segment in split_segment(raw, max(256, budget - 512), count):
                 if current and (
                     _section(segment) != _section(current[-1])
-                    or count(encoded(current + [segment])) > budget - 256
+                    or count(_delivery(current + [segment])) > budget - 256
+                    # The preflight validates full locators before quote binding.
+                    or count(encoded(current + [segment])) > 2 * budget
                 ):
                     flush()
                 current.append(segment)
@@ -126,9 +165,6 @@ def reading_chunks(
             if index + 1 < len(local):
                 neighbours.append(records(local[index + 1]["segments"])[0])
             # Full original ids/locators are retained even for bounded previews.
-            chunk["context_segments"] = [
-                split_segment(segment, max(256, budget // 4), count)[-1 if i == 0 and index else 0]
-                for i, segment in enumerate(neighbours)
-            ]
+            chunk["context_segments"] = _previews(neighbours, index, max(256, budget // 4), count)
         chunks.extend(local)
     return chunks

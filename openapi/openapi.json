@@ -21415,6 +21415,16 @@
             "title": "Output Tokens Assumed",
             "type": "integer"
           },
+          "phase_costs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingPhaseCosts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "planned_calls": {
             "title": "Planned Calls",
             "type": "integer"
@@ -21862,6 +21872,27 @@
             ],
             "title": "Published With Warnings"
           },
+          "reading_cost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingCostProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reading_stop_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading Stop Reason"
+          },
           "resource_id": {
             "anyOf": [
               {
@@ -21872,6 +21903,28 @@
               }
             ],
             "title": "Resource Id"
+          },
+          "review_done": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Done"
+          },
+          "review_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Total"
           },
           "running": {
             "anyOf": [
@@ -33907,6 +33960,262 @@
           }
         },
         "title": "ReaderScopeResponse",
+        "type": "object"
+      },
+      "ReadingCostProgress": {
+        "properties": {
+          "currency": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyInfoResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "forecast_remaining_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forecast Remaining Usd"
+          },
+          "forecast_total_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forecast Total Usd"
+          },
+          "forecast_warning": {
+            "default": false,
+            "title": "Forecast Warning",
+            "type": "boolean"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ReadingModelSpend"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "review_alert": {
+            "anyOf": [
+              {
+                "enum": [
+                  "cost",
+                  "evidence"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Alert"
+          }
+        },
+        "required": [
+          "models"
+        ],
+        "title": "ReadingCostProgress",
+        "type": "object"
+      },
+      "ReadingModelSpend": {
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "calls",
+          "cost_usd"
+        ],
+        "title": "ReadingModelSpend",
+        "type": "object"
+      },
+      "ReadingPhaseCosts": {
+        "properties": {
+          "audit_samples": {
+            "title": "Audit Samples",
+            "type": "integer"
+          },
+          "audit_usd": {
+            "title": "Audit Usd",
+            "type": "number"
+          },
+          "contingency_usd": {
+            "default": 0.0,
+            "title": "Contingency Usd",
+            "type": "number"
+          },
+          "corrections_usd": {
+            "title": "Corrections Usd",
+            "type": "number"
+          },
+          "reading_usd": {
+            "title": "Reading Usd",
+            "type": "number"
+          },
+          "visual_usd": {
+            "title": "Visual Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "reading_usd",
+          "visual_usd",
+          "corrections_usd",
+          "audit_usd",
+          "audit_samples"
+        ],
+        "title": "ReadingPhaseCosts",
+        "type": "object"
+      },
+      "ReadingQueueCommand": {
+        "properties": {
+          "action": {
+            "enum": [
+              "pause",
+              "resume",
+              "remove",
+              "up",
+              "down",
+              "configure"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "concurrency": {
+            "anyOf": [
+              {
+                "maximum": 8.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concurrency"
+          },
+          "item_id": {
+            "default": "",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "limit_usd": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit Usd"
+          },
+          "source_table_id": {
+            "default": "",
+            "title": "Source Table Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "ReadingQueueCommand",
+        "type": "object"
+      },
+      "ReadingQueueItem": {
+        "properties": {
+          "item_id": {
+            "title": "Item Id",
+            "type": "string"
+          },
+          "source_table_id": {
+            "title": "Source Table Id",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "source_table_id",
+          "title",
+          "state"
+        ],
+        "title": "ReadingQueueItem",
+        "type": "object"
+      },
+      "ReadingQueueResponse": {
+        "properties": {
+          "concurrency": {
+            "title": "Concurrency",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReadingQueueItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit Usd"
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "spent_usd": {
+            "title": "Spent Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "paused",
+          "concurrency",
+          "limit_usd",
+          "spent_usd"
+        ],
+        "title": "ReadingQueueResponse",
         "type": "object"
       },
       "RecalculatePayload": {
@@ -99362,6 +99671,240 @@
         ]
       }
     },
+    "/api/vault/knowledge/queue": {
+      "get": {
+        "operationId": "knowledge_reading_queue_status_llm_wiki_queue_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-vault-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Vault-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "gnosi_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gnosi Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingQueueResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Knowledge Reading Queue Status",
+        "tags": [
+          "Knowledge"
+        ]
+      },
+      "post": {
+        "operationId": "knowledge_reading_queue_change_llm_wiki_queue_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-vault-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Vault-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "gnosi_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gnosi Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingQueueCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingQueueResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Knowledge Reading Queue Change",
+        "tags": [
+          "Knowledge"
+        ]
+      }
+    },
     "/api/vault/knowledge/status/{item_id}": {
       "get": {
         "description": "Non-blocking status of a resource's ongoing/last ingest (for polling).",
@@ -107938,6 +108481,240 @@
           }
         },
         "summary": "Llm Wiki Publish Saved",
+        "tags": [
+          "Vault"
+        ]
+      }
+    },
+    "/api/vault/llm-wiki/queue": {
+      "get": {
+        "operationId": "reading_queue_status_api_vault_llm_wiki_queue_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-vault-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Vault-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "gnosi_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gnosi Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingQueueResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reading Queue Status",
+        "tags": [
+          "Vault"
+        ]
+      },
+      "post": {
+        "operationId": "reading_queue_change_api_vault_llm_wiki_queue_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-vault-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Vault-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "gnosi_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gnosi Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingQueueCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingQueueResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reading Queue Change",
         "tags": [
           "Vault"
         ]

@@ -382,6 +382,7 @@ def test_attached_page_editing_request_exposes_page_read_and_write_tools_without
             {"name": "read_context_source", "effects": ["read"], "dynamic_context": True},
             {"name": "read_page", "effects": ["read"]},
             {"name": "update_page", "effects": ["local_write"], "confirmation": "explicit_request"},
+            {"name": "replace_in_page", "effects": ["local_write"], "confirmation": "explicit_request"},
             {"name": "append_to_page", "effects": ["local_write"], "confirmation": "explicit_request"},
             {"name": "delete_page", "effects": ["destructive"], "confirmation": "always"},
             {"name": "inventory_context", "effects": ["read"], "dynamic_context": True},
@@ -395,6 +396,8 @@ def test_attached_page_editing_request_exposes_page_read_and_write_tools_without
     assert {"read_context_source", "read_page", "update_page", "append_to_page"} <= set(
         plan["allowed_tool_names"]
     )
+    tools = plan["allowed_tool_names"]
+    assert tools.index("read_page") < tools.index("replace_in_page") < tools.index("update_page")
     assert "delete_page" not in plan["allowed_tool_names"]
 
 

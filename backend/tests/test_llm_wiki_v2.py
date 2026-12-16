@@ -1051,7 +1051,7 @@ def test_connection_queue_is_the_canonical_graph_overlay(monkeypatch, tmp_path: 
 
 
 @pytest.mark.parametrize("semantic", [False, True])
-@pytest.mark.parametrize("pending", [False, True])
+@pytest.mark.parametrize("pending", [False, True, "editorial"])
 def test_matching_checkpoint_resumes_writing_without_another_llm_call(monkeypatch, tmp_path: Path, pending, semantic):
     from backend.domains.llm_wiki.reading_quality import REVIEW_QUALITY_VERSION
 
@@ -1082,6 +1082,8 @@ def test_matching_checkpoint_resumes_writing_without_another_llm_call(monkeypatc
             "dimensions": {},
         }],
     }
+    if pending == "editorial":
+        plan["notes"][0].update(review_status="pending", review_stage="editorial", editorial_issue="pair")
     config = {
         "version": 2,
         "brain_table_id": "brain",
@@ -1131,7 +1133,7 @@ def test_matching_checkpoint_resumes_writing_without_another_llm_call(monkeypatc
             "removed": 0,
             "matched": 0,
             "requested": 0,
-            "warnings": ["Unresolved citation."] if pending else [],
+            "warnings": ["Unresolved citation."] if pending is True else [],
         },
     )
     monkeypatch.setattr(llm_wiki.llm_wiki_storage, "load_manifest", lambda *_args: {})
@@ -1198,9 +1200,14 @@ def test_matching_checkpoint_resumes_writing_without_another_llm_call(monkeypatc
     assert manifests[0]["managed_keys"] == ["stable-key"]
     assert report["review_completed"] is True
     assert report["reviewed"] is (not pending)
-    assert report["quality_status"] == ("needs_review" if pending else "validated")
+    expected_status = "editorial_review" if pending == "editorial" else ("needs_review" if pending else "validated")
+    assert report["quality_status"] == expected_status
     assert manifests[0]["reviewed"] is (not pending)
     assert manifests[0]["quality_status"] == report["quality_status"]
+    if pending == "editorial":
+        assert not report.get("published_with_warnings") and not manifests[0]["published_with_warnings"]
+        assert report["pending_notes"] == manifests[0]["pending_notes"] == 1
+        assert any("Review pending" in w and "Stored atomic idea" in w for w in report["warnings"])
 
 
 def test_jobs_snapshots_and_manifests_are_persistent(monkeypatch, tmp_path: Path):

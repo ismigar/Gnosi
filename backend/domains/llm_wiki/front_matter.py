@@ -69,17 +69,21 @@ def _classify_front_or_back(
     texts: list[str], combined: str, first: str, section: str, sentence_count: int,
 ) -> str | None:
     total_chars = len(combined)
-    if _TOC_HEADING.search(first) or _TOC_HEADING.search(section):
-        return "Non-substantive table of contents omitted automatically."
     toc_hits = sum(1 for t in texts if _TOC_ENTRY.search(t))
-    if len(texts) >= 4 and toc_hits >= max(3, len(texts) // 2) and sentence_count <= 2:
+    if sentence_count == 0 and toc_hits >= 2 and (
+        _TOC_HEADING.fullmatch(first) or _TOC_HEADING.fullmatch(section)
+        or (len(texts) >= 4 and toc_hits >= max(3, len(texts) // 2))
+    ):
         return "Non-substantive table of contents omitted automatically."
-    if _COPYRIGHT_MARKER.search(combined) and total_chars < 2200:
+    if _COPYRIGHT_MARKER.search(combined) and total_chars < 2200 and all(
+        _COPYRIGHT_MARKER.search(t) or not _SENTENCE_END.search(t) for t in texts
+    ):
         return "Non-substantive publication and copyright metadata omitted automatically."
-    if (_ACKNOWLEDGEMENTS_HEADING.search(first) or _ACKNOWLEDGEMENTS_HEADING.search(section)) and total_chars < 2600:
-        return "Non-substantive acknowledgements omitted automatically."
-    if (_COLOPHON_HEADING.search(first) or _COLOPHON_HEADING.search(section)) and total_chars < 2200:
-        return "Non-substantive editorial or colophon metadata omitted automatically."
+    if sentence_count <= 1 and total_chars < 500:
+        if _ACKNOWLEDGEMENTS_HEADING.search(first) or _ACKNOWLEDGEMENTS_HEADING.search(section):
+            return "Non-substantive acknowledgements omitted automatically."
+        if _COLOPHON_HEADING.search(first) or _COLOPHON_HEADING.search(section):
+            return "Non-substantive editorial or colophon metadata omitted automatically."
     return None
 
 
@@ -100,14 +104,21 @@ def _classify_page(
     first, section = texts[0], _section_title(body_segments)
     sentence_count = len(_SENTENCE_END.findall(combined))
 
+    # A short preface, quotation or mixed page needs semantic triage, even
+    # when it shares a page with copyright, a dedication or the contents.
+    if opening_roles([{"segments": body_segments}]) or any(_QUOTE.match(t) for t in texts):
+        if not (_TOC_HEADING.fullmatch(first) and sentence_count == 0):
+            return None
     if in_front_zone or in_back_zone:
         if shared := _classify_front_or_back(texts, combined, first, section, sentence_count):
             return shared
     if not in_front_zone:
         return None
-    if (_DEDICATION_HEADING.search(first) or _DEDICATION_HEADING.search(section)) and len(combined) < 900:
+    if (_DEDICATION_HEADING.search(first) or _DEDICATION_HEADING.search(section)) and (
+        len(combined) < 320 and sentence_count <= 1 and not re.match(r"^(?:a|para)\s", first, re.I)
+    ):
         return "Non-substantive dedication omitted automatically."
-    if page_number <= 4 and total_pages >= 8 and len(combined) < 320 and sentence_count <= 1:
+    if page_number <= 4 and total_pages >= 8 and len(combined) < 320 and sentence_count == 0 and len(texts) >= 2:
         return "Non-substantive cover or title page omitted automatically."
     return None
 
@@ -203,3 +214,54 @@ def build_omitted_chunk_plan(chunk: dict[str, object], reason: str) -> dict[str,
         "warnings": [],
         "evidence_segments": segments,
     }
+
+
+_OPENING = re.compile(
+    r"^(?:(?:[ivxlcdm]+|\d+)[.\s]+)?(?:proleg|prologo|prologue|prefaci|prefacio|preface|foreword|"
+    r"avant[- ]propos|preliminars?|introduccio|introduccion|introduction|presentacio|presentacion|"
+    r"nota (?:del|dels|de los|de l)|translator.s note|epigraf|epigrafe|epigraph|exergue)\b", re.I)
+_QUOTE = re.compile(r'^[«“"‘„].+?[»”"’](?:\s*[-—–]?\s*.{0,90})?$', re.S)
+
+
+def opening_index(chunks: list[dict[str, object]]) -> dict[tuple[str, int], str]:
+    """Route possible paratext to the existing interpretation, never suppress it by position."""
+    from backend.domains.llm_wiki.source_structure import section_path
+
+    roles = {}
+    continuation: tuple[str, int] | None = None
+    for chunk in chunks:
+        unheaded = False
+        for offset, segment in enumerate(records(chunk.get("segments"))):
+            key = (str(chunk.get("id")), offset)
+            text = _fold(str(segment.get("text", "")))
+            titles = [_fold(str(node["title"])) for node in section_path(segment.get("locator"))]
+            page = _page_number(segment)
+            order = segment.get("order")
+            here = (str(chunk.get("origin_id")), page)
+            unheaded = not titles and (unheaded or continuation == here)
+            if _OPENING.match(text) or any(_OPENING.match(t) for t in titles):
+                unheaded = not titles
+                roles[key] = "opening"
+            elif (page or (order if type(order) is int else 1)) <= 12 and _QUOTE.match(text):
+                roles[key] = "possible epigraph"
+            elif unheaded:
+                roles[key] = "opening context"
+            continuation = here if unheaded and page else None
+    return roles
+
+
+def opening_roles(chunks: list[dict[str, object]], *,
+                  index: dict[tuple[str, int], str] | None = None) -> dict[str, str]:
+    roles = index if index is not None else opening_index(chunks)
+    keys = ((str(c.get("id")), i) for c in chunks for i, _ in enumerate(records(c.get("segments"))))
+    return {f"passage_{i}": roles[k] for i, k in enumerate(keys, 1) if k in roles}
+
+
+_DEFERRED = re.compile(
+    r"\b(?:later|elsewhere|redundant|repetit\w*|reiter\w*|duplicate\w*|mes endavant|mes tard|"
+    r"mas adelante|despues|posteri\w*|plus loin|plus tard|repetid\w*|duplicad\w*)\b", re.I)
+
+
+def unverified_deferral(opening: bool, reason: object) -> bool:
+    """A promise of coverage elsewhere is not evidence that a substantive idea survived."""
+    return opening and bool(_DEFERRED.search(_fold(str(reason))))

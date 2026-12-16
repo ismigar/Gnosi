@@ -234,6 +234,7 @@ _NEGATED_ACTION_RE = re.compile(
 _ATTACHED_PAGE_PRIORITY_TOOLS = (
     "read_context_source",
     "read_page",
+    "replace_in_page",
     "update_page",
     "append_to_page",
     "search_context",

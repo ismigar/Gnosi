@@ -7,8 +7,10 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 from backend.domains.configuration.ai.contracts import CurrencyInfoResponse
+from backend.domains.vault.knowledge.reading_cost_contracts import LlmWikiBudgetResponse, ReadingCostProgress, ReadingPhaseCosts
 from backend.domains.llm_wiki.lint_contracts import LintReport
 from backend.domains.llm_wiki.reading_granularity import ReadingGranularity
+from backend.domains.vault.knowledge.queue_routes import register_queue_routes
 from backend.domains.vault.knowledge.native_calls import capture_append
 from backend.domains.vault.pages.foundation_values import PageMetadata
 from backend.domains.vault.registry.records import is_record
@@ -22,6 +24,7 @@ if TYPE_CHECKING:
 else:
     _legacy = _legacy_importlib.import_module("backend.api.vault_routes")
 router: APIRouter = _legacy.router
+register_queue_routes(router, _legacy.require_role("editor"))
 LLM_WIKI_PROCESSED_COL = "Processat pel Cervell"
 
 
@@ -78,16 +81,6 @@ class LlmWikiPublishSavedRequest(BaseModel):
     review_checkpoint_job_id: str | None = None
 
 
-class LlmWikiBudgetResponse(BaseModel):
-    id: str
-    limit_usd: float
-    spent_usd: float
-    reserved_usd: float
-    remaining_usd: float
-    authorized_limit_usd: float | None = None
-    additional_remaining_usd: float | None = None
-
-
 class LlmWikiEstimateResponse(BaseModel):
     agent_id: str | None = None
     agent_name: str | None = None
@@ -126,6 +119,7 @@ class LlmWikiEstimateResponse(BaseModel):
     output_token_bound: int
     cost_usd: float | None
     cost_with_repairs_usd: float | None
+    phase_costs: ReadingPhaseCosts | None = None
     budget: LlmWikiBudgetResponse | None
     warnings: list[str]
 
@@ -146,6 +140,10 @@ class LlmWikiJobResponse(BaseModel):
     chunks_total: int | None = None
     chunks_done: int | None = None
     pending_passages: int | None = None
+    reading_stop_reason: str | None = None
+    review_total: int | None = None
+    review_done: int | None = None
+    reading_cost: ReadingCostProgress | None = None
     published_with_warnings: bool | None = None
     pending_notes: int | None = None
     omitted_notes: int | None = None

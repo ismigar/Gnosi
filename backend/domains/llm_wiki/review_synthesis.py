@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
-from backend.domains.llm_wiki.chunking import encoded
+from backend.domains.llm_wiki.chunking import encoded, records
 from backend.domains.llm_wiki.contextual_reading import ContextualReader, fingerprint
 from backend.domains.llm_wiki.independent_review import fits_review
 from backend.domains.llm_wiki.semantic_contracts import MAP_SCHEMA, validate_schema
@@ -53,18 +53,170 @@ def reduce_for_context(worker: ContextualReader, reviewer: ReviewRuntime, materi
     return material
 
 
+def _validate_final(answer: dict[str, object], schema: dict[str, Any]) -> None:
+    validate_schema(answer, schema)
+    validate_summary({"summary": answer["summary"]})
+    ids = [row["pair"] for row in records(answer.get("edits"))]
+    for kind in ("combine", "covered"):
+        values = answer.get(kind)
+        if isinstance(values, list):
+            ids.extend(values)
+    if not all(type(i) is int for i in ids) or len(set(ids)) != len(ids):
+        raise ValueError("Use integer pair numbers in only one list")
+
+
+def _check_binding(saved: dict[str, Any]) -> None:
+    """Check integrity before treating a different identity as a change of input."""
+    if "positions" not in saved and "binding" not in saved:
+        return  # Pre-selection receipts have no binding.
+    key, positions = saved.get("key"), saved.get("positions")
+    if (not isinstance(key, str) or not isinstance(positions, list)
+            or saved.get("binding") != fingerprint([key, positions, saved.get("answer")])):
+        raise ValueError("Invalid cached editorial pair selection")
+
+
+def _bound_selection(saved: dict[str, Any], size: int, *, legacy: bool) -> list[int]:
+    """Never project a cached one-based decision onto a different pair."""
+    offered = saved.get("offered")
+    if type(offered) is not int or not 0 <= offered <= size:
+        raise ValueError("Invalid cached editorial pair count")
+    if legacy:
+        if "positions" in saved or "binding" in saved:
+            raise ValueError("Unexpected positions in a legacy editorial review")
+        return list(range(offered))
+    positions = saved.get("positions")
+    if (not isinstance(positions, list) or len(positions) != offered
+            or not all(type(i) is int and 0 <= i < size for i in positions)
+            or sorted(set(positions)) != positions):
+        raise ValueError("Invalid cached editorial pair selection")
+    return positions
+
+
+def _select_pairs(source: dict[str, Any], original: list[list[dict[str, Any]]], pairs: list[list[dict[str, Any]]],
+                  questions: bool, reviewer: ReviewRuntime, fits: Callable[[str, dict[str, object]], bool],
+                  ) -> tuple[list[int], dict[str, Any]]:
+    """Use the original offer as the ceiling and maintain ascending checkpoint positions."""
+    from backend.domains.llm_wiki.cross_fragment_units import offer
+
+    def select(order: list[int], limit: int | None = None) -> tuple[list[int], dict[str, Any]]:
+        chosen: list[int] = []
+        output = source
+        for index in order:
+            positions = sorted([*chosen, index])
+            candidate = offer(source, [original[i] for i in positions], questions=questions)
+            if len(encoded(candidate["possible_equivalents"]).encode()) > 25000:
+                continue
+            if limit is not None and reviewer.count_tokens(encoded(candidate)) > limit:
+                continue
+            if fits("source-synthesis", candidate):
+                chosen, output = positions, candidate
+        return chosen, output
+
+    ordinary = [i for i, pair in enumerate(original) if "_idea_field" not in pair[0]]
+    selected, payload = select(ordinary)
+    # Keep already fitting rule/example comparisons through both reorderings.
+    # These are drawn from the initial selection under the same evidence budget.
+    protected = {i for i in selected if original[i][0].get("_question_pair")}
+    def preserves(chosen: list[int]) -> bool:
+        return len(chosen) >= len(selected) and protected.issubset(chosen)
+    by_id = {id(pair): i for i, pair in enumerate(original)}
+    order = [by_id[id(pair)] for pair in pairs if "_idea_field" not in pair[0]]
+    if selected and order != ordinary:
+        preferred, candidate = select(order, reviewer.count_tokens(encoded(payload)))
+        if preserves(preferred):
+            selected, payload = preferred, candidate
+    if len(ordinary) < len(original):
+        from backend.domains.llm_wiki.cross_fragment_units import _quotes, signature
+        # The extra candidate can overlap an ordinary nomination. Keep the
+        # reserved distant pair and as many top-ranked comparisons as fit.
+        ids = {signature(n) for n in original[-1]}
+        eligible = [i for i in order if not ids.intersection(map(signature, original[i]))]
+        distant = bool(order and not _quotes(original[order[0]][0]) & _quotes(original[order[0]][1]))
+        if distant and order[0] not in eligible:
+            return selected, payload
+        limit = reviewer.count_tokens(encoded(payload)) if selected else None
+        def size(i: int) -> int:
+            block = offer({"instruction": ""}, [original[i]], questions=True)["possible_equivalents"]
+            return len(encoded(block).encode())
+        for keep in dict.fromkeys((len(eligible), min(len(eligible), 3), int(distant))):
+            alternatives = eligible[:keep] + sorted(eligible[keep:], key=lambda i: (i not in protected, size(i)))
+            alternatives.insert(int(distant), len(original) - 1)
+            preferred, candidate = select(alternatives, limit)
+            if len(original) - 1 in preferred and preserves(preferred):
+                return preferred, candidate
+    return selected, payload
+
+
+def _nominations(engine: SemanticReader, worker: ContextualReader,
+                 reviewed: list[tuple[dict[str, object], dict[str, object]]] | None,
+                 questions: bool) -> list[list[dict[str, Any]]]:
+    from backend.domains.llm_wiki.cross_fragment_units import _candidates, proposals
+    from backend.domains.llm_wiki.editorial_classification import nominate
+    if not reviewed:
+        return []
+    if questions and "review_pair_hints" in engine.state:
+        pairs = proposals(reviewed, worker.dimensions, claims=engine.review_claims)
+    else:
+        pairs = proposals(reviewed, worker.dimensions, questions)
+    if questions and engine.state.get("review_planning"):
+        if candidate := nominate(_candidates(reviewed), worker.dimensions):
+            pairs.append(candidate)
+    return pairs
+
+
 def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: ReviewRuntime, global_map: str,
-               notes_map: str, findings: list[dict[str, object]]) -> str:
+               notes_map: str, findings: list[dict[str, object]], *,
+               reviewed: list[tuple[dict[str, object], dict[str, object]]] | None = None,
+               sections: list[dict[str, Any]] | None = None) -> str:
+    from backend.domains.llm_wiki.cross_fragment_units import offer, proposals, review_decisions
     instruction = ("Write the final synthesis in the requested language. Apply the accepted corrections and their evidence "
-                   "to the source and note maps. Preserve attribution, disagreement, qualifications and the limits of the sample.")
+                   "to the source and note maps. Reconcile from the passages upward: revise section conclusions and the "
+                   "overall thesis wherever a reviewed detail narrows, contradicts or corrects a higher-level map. "
+                   "Preserve attribution, disagreement, qualifications and the limits of the sample.")
     base = {"reading_engine": "semantic", "output_schema": MAP_SCHEMA, "reviewed_passages": len(findings)}
-    payload = {**base, "source_map": global_map, "notes_map": notes_map, "findings": findings, "instruction": instruction}
-    identity = fingerprint([reviewer.identity, worker.title, worker.language, payload])
+    payload: dict[str, Any] = {**base, "source_map": global_map, "notes_map": notes_map, "findings": findings, "instruction": instruction}
     saved = engine.state.get("independent_synthesis") or {}
-    if saved.get("key") == identity:
+    if saved:
+        engine.state["unit_joins"] = []
+        _check_binding(saved)
+    inputs: list[Any] = [reviewer.identity, worker.title, worker.language, payload]
+    if sections:
+        inputs.append(sections)
+    if saved.get("key") == fingerprint(inputs):
         validate_summary(saved["answer"])
         return str(saved["answer"]["summary"]).strip()
+    material_ready = reviewed if engine.state.get("units_prepared") else None
+    questions = bool(engine.state.get("hierarchical_reading"))
+    # Replaying the same paid answer must not authorize an edit rejected by the original rules.
+    standalone = "review_pair_hints" in engine.state
+    pairs = _nominations(engine, worker, material_ready, questions)
 
+    def receipt(options: list[list[dict[str, Any]]], *, legacy: bool) -> str:
+        shown = offer({"instruction": ""}, options, questions=questions and not legacy)
+        data = [*inputs, options, reviewer.input_budget, shown]
+        return fingerprint(data if legacy else ["selected-pairs-v1", *data])
+
+    identity = receipt(pairs, legacy=False) if pairs else fingerprint(inputs)
+    legacy = False
+    if saved and saved.get("key") != identity and material_ready:
+        # Paid earlier reviews only offered a prefix of the pre-distance ranking.
+        previous = proposals(material_ready, worker.dimensions, False) if questions else pairs
+        if previous and saved.get("key") == receipt(previous, legacy=True):
+            legacy = True
+            pairs, identity = previous, saved["key"]
+    if saved.get("key") == identity:
+        positions = _bound_selection(saved, len(pairs), legacy=legacy)
+        chosen = [pairs[i] for i in positions]
+        schema = offer(payload, chosen, questions=questions and not legacy)["output_schema"] if chosen else MAP_SCHEMA
+        _validate_final(saved["answer"], schema)
+        engine.state["unit_joins"] = review_decisions(chosen, saved["answer"], language=worker.language,
+                                                      standalone=standalone, flag_declined=standalone)
+        return str(saved["answer"]["summary"]).strip()
+
+    original = pairs
+    if questions and material_ready:
+        from backend.domains.llm_wiki.cross_fragment_units import across_reviews
+        pairs = across_reviews(pairs, getattr(engine, "review_windows", {}), material_ready)
     def fits(phase: str, value: dict[str, object]) -> bool:
         return fits_review(reviewer, phase, worker.title, worker.language, value)
 
@@ -80,8 +232,24 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
             return fits("source-synthesis", {**base, "reviewed_evidence": items, "instruction": instruction})
         summaries = reduce_for_context(worker, reviewer, material, complete_fits)
         payload = {**base, "reviewed_evidence": summaries, "instruction": instruction}
-    final = worker.ask("independent-synthesis", "source-synthesis", payload, validate_summary, MAP_SCHEMA, executor=reviewer)
-    engine.state["independent_synthesis"] = {"key": identity, "answer": final}
+    # Offer edits only in space left after accounting for *all* review findings.
+    # A verbose pair need not crowd out shorter ones below it. Never trim a
+    # pair's evidence. Bind the actual order for one-based decisions on resume.
+    selected, payload = _select_pairs(payload, original, pairs, questions, reviewer, fits)
+    pairs = [original[i] for i in selected]
+    from backend.domains.llm_wiki.review_section_context import reconcile
+    payload = reconcile(engine, worker, reviewer, payload, sections or [])
+    schema = payload["output_schema"]
+
+    def validate(answer: dict[str, object]) -> None:
+        _validate_final(answer, schema)
+
+    final = worker.ask("independent-synthesis", "source-synthesis", payload, validate, schema, executor=reviewer)
+    engine.state["unit_joins"] = review_decisions(pairs, final, language=worker.language, standalone=standalone,
+                                                  flag_declined=standalone)
+    engine.state["independent_synthesis"] = {
+        "key": identity, "answer": final, "offered": len(pairs), "positions": selected,
+        "binding": fingerprint([identity, selected, final])}
     engine.reader.models.extend(worker.models)
     engine.save()
     return str(final["summary"]).strip()

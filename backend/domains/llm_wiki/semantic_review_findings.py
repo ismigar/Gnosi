@@ -35,6 +35,8 @@ class PartialJointReview(PassageReviewIssue):
         super().__init__(reason)
         self.accepted = accepted
         self.pending = pending
+        self.followup: dict[str, Any] | None = None
+        self.objections: dict[int, list[str]] = {}
 
 
 def notes_with_findings(answer: dict[str, object], size: int) -> dict[int, list[str]] | None:
@@ -53,11 +55,26 @@ def notes_with_findings(answer: dict[str, object], size: int) -> dict[int, list[
     return findings
 
 
+def _assign_prior(prior: dict[str, object], size: int, findings: dict[int, list[str]]) -> bool:
+    for binding in prior.values():
+        positions = record(binding).get("notes")
+        if not isinstance(positions, list) or len(positions) != 1:
+            return False
+        number = positions[0]
+        text = str(record(binding).get("finding", ""))
+        if type(number) is not int or not 1 <= number <= size or not text or len(_NOTE.findall(text)) > 1:
+            return False
+        findings.setdefault(number, []).append(text)
+    return True
+
+
 def isolate_findings(answer: dict[str, object], batch: ReviewBatch, reader: ContextualReader,
                      check: Callable[[dict[str, object], ReviewBatch, ContextualReader], None],
                      issue: PassageReviewIssue) -> PartialJointReview | None:
     size = len(batch.targets)
-    if size <= 1 or answer.get("evidence_requests") or batch.payload.get("prior_findings"):
+    from backend.domains.llm_wiki.audit_findings import UnresolvedPriorFindings
+    prior = record(batch.payload.get("prior_findings"))
+    if size <= 1 or answer.get("evidence_requests") or (prior and not isinstance(issue, UnresolvedPriorFindings)):
         return None
     try:
         validate_schema(answer, batch.schema)
@@ -66,8 +83,13 @@ def isolate_findings(answer: dict[str, object], batch: ReviewBatch, reader: Cont
     findings = notes_with_findings(answer, size)
     if findings is None:
         return None  # A finding about the whole batch still requires a joint review.
+    if not _assign_prior(prior, size, findings):
+        return None
     changes = records(answer["changes"])
-    schema = review_schema(1, reader.dimensions, require_resolution=True, allow_requests=True)
+    if any(str(c.get("omit_reason", "")).strip().upper().startswith("JOIN") for c in changes):
+        return None  # The replacement and its dependent coverage must be validated together.
+    schema = review_schema(1, reader.dimensions, require_resolution=True, allow_requests=True,
+                           standalone=bool(batch.payload.get("standalone_review")))
     accepted: dict[int, Accepted] = {}
     pending: dict[int, str] = {}
     for index, target in enumerate(batch.targets):
@@ -77,6 +99,8 @@ def isolate_findings(answer: dict[str, object], batch: ReviewBatch, reader: Cont
             continue
         local = [{**change, "note": 1} for change in changes if change["note"] == number]
         projected = {**answer, "changes": local, "unresolved_issues": [], "warnings": []}
+        projected.pop("resolution_proofs", None)
+        projected.pop("same_claims", None)
         if "source_limitations" in answer:
             projected["source_limitations"] = [{**item, "note": 1} for item in records(answer["source_limitations"])
                                                 if item.get("note") == number]
@@ -86,7 +110,12 @@ def isolate_findings(answer: dict[str, object], batch: ReviewBatch, reader: Cont
         sources = batch.evidence if bound else batch.retrieved
         own = {segment_source_key(s) for s in target[4]}
         extra = list({segment_source_key(s): s for s in sources if segment_source_key(s) not in own}.values())
-        individual = replace(batch, offset=batch.offset + index, entries=[batch.entries[index]],
+        local_payload = {k: v for k, v in batch.payload.items() if k != "prior_findings"}
+        if (any("omit_reason" in c for c in local)
+                and any(number in pair for pair in cast(list[list[int]], batch.payload.get("unit_candidates", [])))):
+            return None
+        local_payload.pop("unit_candidates", None)
+        individual = replace(batch, offset=batch.offset + index, entries=[batch.entries[index]], payload=local_payload,
                              targets=[target], retrieved=extra, schema=schema)
         try:
             check(projected, individual, reader)
@@ -94,7 +123,11 @@ def isolate_findings(answer: dict[str, object], batch: ReviewBatch, reader: Cont
             pending[index] = str(error)
         else:
             accepted[index] = projected, extra
-    return PartialJointReview(str(issue), accepted, pending) if accepted and pending else None
+    if not accepted or not pending:
+        return None
+    partial = PartialJointReview(str(issue), accepted, pending)
+    partial.objections = {number - 1: messages for number, messages in findings.items()}
+    return partial
 
 
 def _finding_offsets(item: dict[str, Any], finding: str, start: int, size: int) -> set[int]:
@@ -103,6 +136,39 @@ def _finding_offsets(item: dict[str, Any], finding: str, start: int, size: int) 
         return {offset for offset in saved if type(offset) is int and start <= offset < start + size}
     labels = {start + int(number) - 1 for number in _NOTE.findall(finding) if 1 <= int(number) <= size}
     return labels or set(range(start, start + size))
+
+
+def disputed_pdf(kind: object, offset: int, pending: dict[str, Any]) -> bool:
+    if kind != "pdf":
+        return False
+    for item in pending.values():
+        start, size = item["offset"], item["size"]
+        if start <= offset < start + size:
+            for finding in issue_texts(item.get("prior_findings", item.get("reason"))):
+                if offset in _finding_offsets(item, finding, start, size):
+                    return True
+    return False
+
+
+def _child_finding(batch: ReviewBatch, item: dict[str, Any], finding: str) -> str:
+    """Keep local note numbers resolvable even after a joint evidence round splits."""
+    if len(batch.targets) != 1:
+        return finding
+    start = item["offset"]
+    child = (item["size"] == 1 and record(item.get("prior_finding_offsets")).get(finding) == [start]
+             and _NOTE.match(finding) and len(_NOTE.findall(finding)) == 1)
+    if child or batch.offset in scoped_offsets(item):
+        return _NOTE.sub("note_1", finding, count=1)
+    if not batch.assessment_eligible or item["size"] == 1:
+        return finding
+    return _project_finding(finding, batch.offset - start + 1)
+
+
+def _project_finding(finding: str, number: int) -> str:
+    """Localize each child before discarding the parent's note numbers."""
+    def local(match: re.Match[str]) -> str:
+        return "note_1" if int(match[1]) == number else f"other note (parent #{match[1]})"
+    return _NOTE.sub(local, finding)
 
 
 def include_prior_findings(batch: ReviewBatch, pending: dict[str, Any]) -> ReviewBatch:
@@ -116,14 +182,23 @@ def include_prior_findings(batch: ReviewBatch, pending: dict[str, Any]) -> Revie
                 offsets = _finding_offsets(item, finding, start, size)
                 local = [i - batch.offset + 1 for i in common if i in offsets]
                 if local:
+                    finding = _child_finding(batch, item, finding)
                     positions = findings.setdefault(finding, [])
                     positions.extend(number for number in local if number not in positions)
     if not findings:
         return batch
     payload, schema = dict(batch.payload), deepcopy(batch.schema)
-    if existing:
+    if existing and "resolution_proofs" in schema["required"]:
         schema["required"].remove("resolution_proofs")
-    add_resolution_proofs(payload, schema, findings, note_count=len(batch.targets))
+    from itertools import accumulate
+    singles = {pos for pos, width in zip(accumulate(batch.parts), batch.parts, strict=True) if width == 1}
+    if batch.assessment_eligible or any(singles.intersection(row) for row in findings.values()):
+        batch = replace(batch, pdf_reviewer=True)
+        payload["prior_findings"] = {f"issue_{i}": {"finding": text, "notes": positions}
+                                     for i, (text, positions) in enumerate(findings.items(), 1)}
+        payload["separate_pdf_assessment"] = True
+    else:
+        add_resolution_proofs(payload, schema, findings, note_count=len(batch.targets))
     return replace(batch, payload=payload, schema=schema)
 
 
@@ -143,13 +218,23 @@ def defer_review(engine: SemanticReader, batch: ReviewBatch, issue: PassageRevie
     deferred.add(batch.key)
     if isinstance(issue, PartialJointReview):
         pending.pop(batch.key, None)
+        state.get("evidence_round_findings", {}).pop(batch.key, None)
         for index, reason in issue.pending.items():
             offset = batch.offset + index
-            hold(keys.individual_key(offset), offset, [batch.targets[index]], reason, {reason: [offset]})
+            specific = {message: [offset] for message in issue.objections.get(index, [])}
+            if batch.pdf_reviewer and len(batch.targets) > 1:
+                # The original reason stays on record. Only each child's own
+                # obligations are used when its independent assessor resumes.
+                specific = {_project_finding(message, index + 1): [offset] for message in specific}
+            child = keys.individual_key(offset)
+            hold(child, offset, [batch.targets[index]], reason, specific if issue.followup else specific or {reason: [offset]})
+            if issue.followup:
+                pending[child]["evidence_followup"] = issue.followup
         for index, (answer, sources) in issue.accepted.items():
             offset = batch.offset + index
             key = keys.individual_key(offset)
             state["reviewed_groups"][key] = answer
+            state.setdefault("review_window_origins", {})[key] = batch.key
             if batch.pdf_reviewer:
                 reviewer = engine.deps.reviewer
                 assert reviewer is not None
@@ -173,6 +258,47 @@ def defer_review(engine: SemanticReader, batch: ReviewBatch, issue: PassageRevie
         reported = issue.findings if isinstance(issue, ReportedJointIssues) else []
         for finding in reported:
             found.setdefault(finding, sorted(_finding_offsets({}, finding, batch.offset, len(batch.targets))))
+        followup = prior.get("evidence_followup")
+        if followup and not found:
+            found[str(issue)] = [batch.offset]
         hold(batch.key, batch.offset, batch.targets, str(issue), found)
+        if followup:
+            pending[batch.key]["evidence_followup"] = {**followup, "closed": True}
     state["completed"] = False
     engine.save()
+
+
+def scoped_offsets(item: dict[str, Any]) -> set[int]:
+    """Split only explicit one-note findings whose text agrees with their durable offsets."""
+    found = item.get("prior_finding_offsets")
+    if not isinstance(found, dict) or set(found) != set(item.get("prior_findings", [])):
+        return set()
+    affected = set()
+    for message, positions in found.items():
+        match = _NOTE.match(message)
+        if not match or not message[match.end():].lstrip().startswith(":") or len(_NOTE.findall(message)) != 1:
+            return set()
+        number = int(match[1])
+        offset = item["offset"] + number - 1
+        if number > item["size"] or positions != [offset]:
+            return set()
+        affected.add(offset)
+    return affected
+
+
+def pending_windows(item: dict[str, Any]) -> dict[int, int]:
+    """Leave uncertain decisions together. Every affected note gets its own fresh proof."""
+    start, size = item["offset"], item["size"]
+    affected = scoped_offsets(item)
+    if not affected:
+        return {start: size}
+    windows: dict[int, int] = {}
+    for position in sorted(affected):
+        if start < position:
+            windows[start] = position - start
+        windows[position] = 1
+        start = position + 1
+    end = item["offset"] + size
+    if start < end:
+        windows[start] = end - start
+    return windows

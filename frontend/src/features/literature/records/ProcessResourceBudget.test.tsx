@@ -1,6 +1,5 @@
 import React, { act, type ReactElement } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assert, describe, expect, it, vi } from 'vitest';
 
 import {
     estimateResourceProcessing,
@@ -9,12 +8,11 @@ import {
     fetchResourceProcessingStatus,
     publishSavedResourceProcessing,
     startResourceProcessing,
-    type ResourceProcessingJob,
-    type ResourceProcessingStart,
 } from '../../../shared/api/resource-processing';
 import { ProcessResourceModal } from './ProcessResourceModal';
-import { resetResourceProcessingTasks } from './process-resource/resourceProcessingTasks';
 
+
+import { flushProcessing, render, runningJob, started } from './resourceProcessing.test-utils';
 
 vi.mock('../../../shared/i18n/useLocaleSettings', () => ({ useLocaleSettings: () => ({ numberLocale: 'en-US' }) }));
 
@@ -27,6 +25,10 @@ vi.mock('../../../shared/notifications/toast', () => ({
     toast: { error: vi.fn(), success: vi.fn() },
 }));
 
+
+vi.mock('../../../shared/api/reading-queue', () => ({
+    fetchReadingQueue: () => Promise.resolve({ concurrency: 1, limit_usd: null, spent_usd: 0, paused: false, items: [] }),
+}));
 
 vi.mock('../../../shared/api/resource-processing', () => ({
     estimateResourceProcessing: vi.fn(),
@@ -57,63 +59,8 @@ vi.mock('react-i18next', () => {
     return { useTranslation: () => ({ t }) };
 });
 
-
-const reactTestGlobal = globalThis as typeof globalThis & {
-    IS_REACT_ACT_ENVIRONMENT: boolean;
-};
-reactTestGlobal.IS_REACT_ACT_ENVIRONMENT = true;
-
-
-const runningJob: ResourceProcessingJob = {
-    created: ['First note'],
-    job_id: 'job-1',
-    phase: 'planning',
-    progress: 25,
-    resource_id: 'note-1',
-    running: true,
-    source_table_id: 'resources',
-    updated: [],
-};
-const started: ResourceProcessingStart = {
-    item_id: 'note-1',
-    job: runningJob,
-    job_id: 'job-1',
-    resource_id: 'note-1',
-    source_table_id: 'resources',
-    status: 'started',
-};
-let container: HTMLDivElement;
-let root: Root;
-
-
-beforeEach(() => {
-    vi.useFakeTimers();
-    resetResourceProcessingTasks();
-    vi.resetAllMocks();
-    container = document.createElement('div');
-    document.body.appendChild(container);
-    root = createRoot(container);
-    vi.mocked(estimateResourceProcessing).mockResolvedValue({ estimate_id: 'estimate-1', granularity: 'balanced', provider: 'test', model: 'test-model', processing_tier: 'default', currency: 'USD', priced: true, chunks_total: 8, saved_chunks: 0, incompatible_saved_chunks: 0, remaining_chunks: 8, batch_size: 4, planned_calls: 3, memory_restore_calls: 0, source_token_bound: 1000, input_token_bound: 4000, output_tokens_assumed: 1000, output_token_bound: 49152, cost_usd: 0.02, cost_with_repairs_usd: 0.1, budget: null, warnings: [] });
-    vi.mocked(startResourceProcessing).mockResolvedValue(started);
-    vi.mocked(fetchResourceProcessingStatus).mockResolvedValue(runningJob);
-});
-
-
-afterEach(() => {
-    act(() => {
-        root.unmount();
-        resetResourceProcessingTasks();
-    });
-    container.remove();
-    vi.useRealTimers();
-});
-
-
 async function renderDialog(element: ReactElement): Promise<HTMLElement> {
-    await act(async () => {
-        root.render(element);
-        await Promise.resolve();
-    });
+    await render(element);
     const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]');
     if (!dialog) throw new Error('Missing resource processing dialog');
     return dialog;
@@ -126,16 +73,6 @@ function buttonWithText(dialog: HTMLElement, label: string): HTMLButtonElement {
     if (!button) throw new Error(`Missing button: ${label}`);
     return button;
 }
-
-
-async function flushProcessing(): Promise<void> {
-    await act(async () => {
-        await Promise.resolve();
-        await Promise.resolve();
-        await Promise.resolve();
-    });
-}
-
 
 describe('Book budget currency', () => {
 
@@ -427,7 +364,7 @@ it('allows authorizing an additional budget extension when the estimate exceeds 
     expect(payload).toEqual({
         resource_id: 'note-1',
         source_table_id: 'table-1',
-        additional_usd: 9,
+        additional_usd: 8.9,
     });
     expect(dialog.querySelector<HTMLInputElement>('input[inputmode="decimal"]')?.value).toBe('70.00');
     expect(dialog.textContent).not.toContain('reading_budget_exhausted');
@@ -457,4 +394,89 @@ it('waits for the refreshed balance before showing a saved budget refusal and re
     act(() => { buttonWithText(dialog, 'Retry').click(); });
     await flushProcessing();
     expect(startResourceProcessing).toHaveBeenCalledWith(expect.objectContaining({ max_cost_usd: budget.limit_usd }));
+});
+
+it('separates saved fragments, reviewer progress, settled model costs and projections after a stop', async () => {
+    vi.mocked(findResumableResourceProcessing).mockResolvedValue({
+        ...runningJob, running: false, phase: 'partial', error: 'reading_batch_response_incomplete',
+        reading_stop_reason: 'review_output_limit', chunks_done: 124, chunks_total: 124,
+        review_done: 411, review_total: 529,
+        reading_cost: {
+            currency: { code: 'EUR', symbol: '€', usd_rate: 0.9, source: 'test', fetched_at: 'today' },
+            models: [{ model: 'reviewer', calls: 277, cost_usd: 10 }],
+            forecast_total_usd: 15, forecast_remaining_usd: 5, forecast_warning: true,
+        },
+    });
+    const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="table-1" onClose={vi.fn()} />);
+    await flushProcessing();
+    for (const phrase of ['124 of 124', '411 of 529', 'reviewer · 277', '€9.00', '€4.50', '€13.50',
+        'forecast exceeds', 'reviewer reached its response limit']) {
+        expect(dialog.textContent).toContain(phrase);
+    }
+    expect(startResourceProcessing).not.toHaveBeenCalled();
+});
+
+it.each([['gap', 1.91], ['prudent', 2.30], ['custom', 0.41]] as const)(
+    'authorizes only the selected %s amount in the displayed currency', async (choice, euros) => {
+        const defaults = await vi.mocked(estimateResourceProcessing)({});
+        const budget = { id: 'book', limit_usd: 17.984062, spent_usd: 17.303703, reserved_usd: 0, remaining_usd: 0.680359 };
+        const rate = 0.92421;
+        vi.mocked(estimateResourceProcessing).mockResolvedValue({
+            ...defaults, budget, cost_usd: 2.7458076,
+            display_currency: { code: 'EUR', symbol: '€', usd_rate: rate, source: 'test', fetched_at: 'today' },
+        });
+        vi.mocked(extendResourceProcessingBudget).mockResolvedValue(budget);
+        const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="table-1" onClose={vi.fn()} />);
+        await flushProcessing();
+        const button = buttonWithText(dialog, 'Authorize extension');
+        expect(button.textContent).toContain('€1.91');
+        const radio = dialog.querySelector<HTMLInputElement>(`input[value="${choice}"]`);
+        assert(radio);
+        act(() => { radio.click(); });
+        if (choice === 'custom') {
+            const field = dialog.querySelector<HTMLInputElement>('input[aria-label="Additional budget (€)"]');
+            assert(field);
+            for (const value of ['', '0', '-1', '1.234', '462.11', '0,41']) {
+                act(() => {
+                    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, value);
+                    field.dispatchEvent(new Event('input', { bubbles: true }));
+                });
+                expect(button.disabled).toBe(value !== '0,41');
+            }
+        }
+        expect(button.textContent).toContain('€' + euros.toFixed(2));
+        expect(extendResourceProcessingBudget).not.toHaveBeenCalled();
+        act(() => { button.click(); });
+        await flushProcessing();
+        expect(extendResourceProcessingBudget).toHaveBeenCalledTimes(1);
+        expect(vi.mocked(extendResourceProcessingBudget).mock.calls[0]?.[0].additional_usd).toBeCloseTo(euros / rate, 10);
+        expect(startResourceProcessing).not.toHaveBeenCalled();
+    },
+);
+
+it.each([0, 7])('shows estimated phases in the display currency with %i audit samples', async samples => {
+    const defaults = await vi.mocked(estimateResourceProcessing)({});
+    vi.mocked(estimateResourceProcessing).mockResolvedValue({
+        ...defaults, cost_usd: 10.5,
+        display_currency: { code: 'EUR', symbol: '€', usd_rate: 0.9, source: 'test', fetched_at: 'today' },
+        phase_costs: { reading_usd: 1, visual_usd: 2, corrections_usd: 3, audit_usd: 4, contingency_usd: 0.5, audit_samples: samples },
+    });
+    const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
+    await flushProcessing();
+    const details = dialog.querySelector('summary')?.parentElement;
+    expect(details?.textContent).toContain('Estimated cost by phase');
+    for (const value of ['€0.90', '€1.80', '€2.70', '€3.60', '€9.00', '€0.45', samples ? '7 comparable calls' : 'general estimate']) {
+        expect(details?.textContent).toContain(value);
+    }
+    expect(startResourceProcessing).not.toHaveBeenCalled();
+});
+
+it.each(['cost', 'evidence'] as const)('shows a live %s warning without restarting the book', async review_alert => {
+    const job = { ...runningJob, chunks_total: 12, reading_cost: { review_alert, forecast_warning: false, models: [] } };
+    vi.mocked(findResumableResourceProcessing).mockResolvedValue(job);
+    vi.mocked(fetchResourceProcessingStatus).mockResolvedValue(job);
+    const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="table-1" onClose={vi.fn()} />);
+    await flushProcessing();
+    expect(dialog.textContent).toContain(review_alert === 'cost' ? 'more than doubled' : 'requested more evidence');
+    expect(startResourceProcessing).not.toHaveBeenCalled();
 });

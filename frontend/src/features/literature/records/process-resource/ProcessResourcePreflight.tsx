@@ -1,3 +1,4 @@
+import { BudgetExtension } from './BudgetExtension';
 import { LoadingIndicator } from '../../../../shared/ui/loading/ActivityIndicator';
 import { useId, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
@@ -105,15 +106,9 @@ export function ProcessResourcePreflight({
         && estimate.cost_usd !== null
         && (available < estimate.cost_usd || (Number.isFinite(budgetLimit) && budgetLimit < estimate.cost_usd)),
     );
-    const canExtend = Boolean(estimate?.budget && onExtendBudget && (available <= 0 || insufficient));
-    const suggestedAdditionalDisplay = Math.max(5, Math.ceil(Math.max(0, (estimate?.cost_usd ?? 5) - available) * rate));
-    const [extendDisplayInput, setExtendDisplayInput] = useState<string>('');
     const [limitDraft, setLimitDraft] = useState<string | null>(null);
     const formattedLimit = Number.isFinite(budgetLimit) ? plainAmount(budgetLimit) : '';
     const limitValue = limitDraft ?? formattedLimit;
-    const extendDisplayValue = extendDisplayInput !== '' ? Number(extendDisplayInput) : suggestedAdditionalDisplay;
-    const extendUsd = Number.isFinite(extendDisplayValue) && extendDisplayValue > 0 ? extendDisplayValue / rate : 0;
-    const extendLabel = translate('budget_extend_label', 'Additional budget ({{currency}})', { currency: currencySymbol });
     const activeGranularity = GRANULARITY_OPTIONS.find(option => option.value === granularity) ?? GRANULARITY_OPTIONS[1];
 
     const readerProfileName = estimate
@@ -203,6 +198,43 @@ export function ProcessResourcePreflight({
                             </div>
                         ) : (
                             <p className="text-red-500">{translate('estimate_unpriced', 'The selected model has no verified tariff. Processing is blocked until its price is configured.')}</p>
+                        )}
+
+                        {estimate.priced && estimate.phase_costs && (
+                            <details className="text-[var(--text-secondary)]">
+                                <summary className="cursor-pointer py-1 text-[var(--text-primary)]">
+                                    {translate('estimate_phase_details', 'Estimated cost by phase')}
+                                </summary>
+                                <dl className="space-y-1 py-1 tabular-nums">
+                                    {[
+                                        [translate('estimate_phase_reading', 'Reading and text review'), estimate.phase_costs.reading_usd],
+                                        [translate('estimate_phase_visual', 'Visual review'), estimate.phase_costs.visual_usd],
+                                        [translate('estimate_phase_repairs', 'Corrections and extra evidence'), estimate.phase_costs.corrections_usd],
+                                        [translate('estimate_phase_audit', 'Final audit'), estimate.phase_costs.audit_usd],
+                                    ].map(([label, amount]) => (
+                                        <div key={label} className="flex items-baseline justify-between gap-2">
+                                            <dt>{label}</dt><dd className="shrink-0">{money(Number(amount))}</dd>
+                                        </div>
+                                    ))}
+                                    {estimate.phase_costs.contingency_usd > 0 && (
+                                        <>
+                                            <div className="flex items-baseline justify-between gap-2 border-t border-[var(--border)] pt-1">
+                                                <dt>{translate('estimate_before_contingency', 'Subtotal before possible audit corrections')}</dt>
+                                                <dd>{money((estimate.cost_usd ?? 0) - estimate.phase_costs.contingency_usd)}</dd>
+                                            </div>
+                                            <div className="flex items-baseline justify-between gap-2">
+                                                <dt>{translate('estimate_contingency', 'Possible audit corrections included in estimate')}</dt>
+                                                <dd>{money(estimate.phase_costs.contingency_usd)}</dd>
+                                            </div>
+                                        </>
+                                    )}
+                                </dl>
+                                <p className="text-xs leading-relaxed">
+                                    {estimate.phase_costs.audit_samples > 0
+                                        ? translate('audit_history', 'Audit adjusted using {{samples}} comparable calls for this book.', { samples: estimate.phase_costs.audit_samples })
+                                        : translate('audit_standard', 'The audit uses a general estimate until enough comparable calls are available.')}
+                                </p>
+                            </details>
                         )}
 
                         {estimate.budget && (spent > 0 || held > 0) && (
@@ -312,36 +344,13 @@ export function ProcessResourcePreflight({
                     </div>
                 </div>
 
-                {estimate.priced && estimate.cost_usd !== null && canExtend && (
-                    <div className="space-y-2 rounded border border-[var(--border-primary)] bg-[var(--bg-secondary)]/50 p-2.5">
-                        <div className="flex items-center justify-between gap-2">
-                            <label className="flex items-center gap-2 min-w-0">
-                                <span>{extendLabel}</span>
-                                <input
-                                    aria-label={extendLabel}
-                                    type="number"
-                                    min="1"
-                                    max={500 * rate}
-                                    step="any"
-                                    disabled={extendingBudget}
-                                    value={extendDisplayInput !== '' ? extendDisplayInput : String(suggestedAdditionalDisplay)}
-                                    onChange={event => { setExtendDisplayInput(event.target.value); }}
-                                    className="w-20 rounded border border-[var(--border-primary)] bg-[var(--bg-primary)] p-1.5 text-[var(--text-primary)]"
-                                />
-                            </label>
-                            <button
-                                type="button"
-                                disabled={extendingBudget || extendUsd <= 0}
-                                onClick={() => { if (extendUsd > 0) onExtendBudget?.(extendUsd); }}
-                                className="rounded bg-[var(--gnosi-primary)] px-2.5 py-1.5 font-medium text-white disabled:opacity-50"
-                            >
-                                {extendingBudget
-                                    ? translate('budget_extend_busy', 'Authorizing…')
-                                    : translate('budget_extend_action', 'Authorize extension')}
-                            </button>
-                        </div>
-                        {extendBudgetError && <p role="alert" className="text-red-500">{extendBudgetError}</p>}
-                    </div>
+                {estimate.priced && estimate.cost_usd != null && estimate.budget && onExtendBudget && (
+                    <BudgetExtension
+                        key={JSON.stringify([estimate.budget.id, currency, rate, estimate.estimate_id])}
+                        gapUsd={estimate.cost_usd - remainingBookBudget(estimate, estimate.budget.limit_usd)}
+                        rate={rate} money={money} currencySymbol={currencySymbol}
+                        busy={extendingBudget} error={extendBudgetError} authorize={onExtendBudget}
+                    />
                 )}
                 </>
             )}

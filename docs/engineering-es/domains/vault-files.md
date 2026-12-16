@@ -977,6 +977,10 @@ Los enlaces internos muestran los títulos actuales en editores, relaciones, tab
 
 Las previsualizaciones de lectura ocultan los comentarios HTML de procesamiento, incluidos los límites `<!-- ... -->`. Los comentarios literales de bloques de código y código en línea siguen visibles; el Markdown guardado se conserva.
 
+Para proponer conexiones con IA, Gnosi selecciona localmente notas de lectura y notas permanentes. Excluye las plantillas, las notas sustituidas y las lecturas pendientes de revisión. Si el conjunto supera los 32 KiB, Gnosi alterna recursos y da prioridad a las palabras poco frecuentes que tienen en común. Algunas conexiones pueden quedar fuera de la selección. Gnosi realiza como máximo una petición de generación y la omite si no hay ninguna comparación posible.
+
+Cada propuesta nueva relaciona dos o tres notas de recursos conocidos distintos o incluye una nota permanente. Debe explicar la relación y citar un fragmento de cada nota en el mismo orden. Gnosi comprueba que los fragmentos aparezcan en las notas correspondientes. El lector valora la interpretación. Cada revisión añade como máximo ocho propuestas nuevas a la bandeja.
+
 Las conexiones del Conocimiento solicitan sus textos en el idioma activo mediante el parámetro de consulta opcional `locale`. El agente del Conocimiento traduce solo títulos y explicaciones y guarda cada idioma por propuesta. Se conservan las evidencias y los identificadores de las notas. Las lecturas de caché evitan otra llamada al modelo y una propuesta descartada durante la traducción no se restaura.
 
 El diálogo de revisión agrupa notas y recursos afectados en categorías desplegables con enlaces por título y lotes de veinte entradas. Abrir un resultado cierra el diálogo y abre su registro. La comprobación de notas huérfanas reconoce tanto `[[id|title]]` como `[[title|id]]`. La revisión no reprocesa recursos automáticamente ni crea notas permanentes.

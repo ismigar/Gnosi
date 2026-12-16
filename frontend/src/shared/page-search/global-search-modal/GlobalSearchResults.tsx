@@ -4,6 +4,7 @@ import {
   FolderClosed,
   Hash,
 } from 'lucide-react';
+import { useLayoutEffect, useRef } from 'react';
 
 import { IconRenderer } from '../../ui/previews/IconRenderer';
 
@@ -45,6 +46,16 @@ export function GlobalSearchResults({
   onOpen,
   selectedIndex,
 }: GlobalSearchResultsProps): React.JSX.Element {
+  const selectedButton = useRef<HTMLButtonElement>(null);
+  const hoveredIndex = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    if (hoveredIndex.current !== selectedIndex) {
+      selectedButton.current?.scrollIntoView({ block: 'nearest' });
+    }
+    hoveredIndex.current = null;
+  }, [selectedIndex]);
+
   return (
     <div className="p-2 space-y-1">
       {items.map((item, index) => {
@@ -52,10 +63,13 @@ export function GlobalSearchResults({
         return (
           <button
             key={item.id}
+            ref={isSelected ? selectedButton : null}
             onClick={() => {
               onOpen(index);
             }}
-            onMouseEnter={() => {
+            onMouseMove={() => {
+              if (isSelected) return;
+              hoveredIndex.current = index;
               onHover(index);
             }}
             className={`w-full flex items-center justify-between p-3 rounded-lg text-left transition-colors ${isSelected ? 'bg-[var(--gnosi-primary)]/10' : 'hover:bg-[var(--bg-secondary)]'}`}

@@ -15,6 +15,9 @@ import pytest
 from backend.domains.graph import cache_inputs, service
 
 
+_CAPTURE_INPUTS = service.GraphService._capture_inputs
+
+
 class Config(SimpleNamespace):
     def get(self, key, default=None):
         return getattr(self, key, default)
@@ -108,6 +111,36 @@ def test_incomplete_inputs_never_publish_a_response_or_persistent_marker(graph_s
     monkeypatch.setattr(cls, "_add_page_nodes", populate)
     assert cls().build_unified_graph()["partial"] is True
     assert cls._graph_cache == {} and cls._graph_input_revisions == {}
+    save.assert_not_called()
+
+
+def test_interactive_graph_returns_available_nodes_without_downloading_sidecars(graph_state, monkeypatch):
+    cls, _, _, save, _, vault = graph_state
+    cfg = Config(paths={"GNOSI_CONFIG": vault / ".gnosi"}, colors={}, app={})
+    directory = vault / ".gnosi" / "llm_wiki" / "pages"
+    directory.mkdir(parents=True)
+    (directory / "remote.json").write_text('{"metadata":{}}')
+    monkeypatch.setattr(cache_inputs, "is_cloud_placeholder", lambda *_: True)
+    scan = Mock(side_effect=AssertionError("Interactive graph must not open cloud files"))
+    monkeypatch.setattr(cache_inputs, "capture_managed_state", scan)
+    monkeypatch.setattr(service, "capture_managed_state", scan)
+    monkeypatch.setattr(service, "load_params", lambda **_: cfg)
+    monkeypatch.setattr(service, "indexed_markdown_files", lambda _: [])
+    with pytest.raises(cache_inputs.GraphMetadataPending):
+        cache_inputs.capture_graph_inputs(cfg, [], {}, defer_cloud=True)
+    monkeypatch.setattr(cls, "_capture_inputs", _CAPTURE_INPUTS)
+
+    def populate(instance, graph):
+        assert instance._managed_states == {}
+        graph.add_node("page", label="Available")
+        return [], []
+
+    monkeypatch.setattr(cls, "_add_page_nodes", populate)
+    result = cls().build_unified_graph()
+    assert result["partial"] and result["nodes"][0]["label"] == "Available"
+    assert result["skipped_dirs"] == []
+    assert cls._graph_cache == {}
+    scan.assert_not_called()
     save.assert_not_called()
 
 
@@ -481,6 +514,40 @@ def test_sidecar_changed_during_read_is_not_memorized(monkeypatch, tmp_path):
     assert cache_inputs._MANAGED_STATE_CACHE == {}
     monkeypatch.setattr(Path, "read_text", read_text)
     assert cache_inputs.capture_managed_state(cfg)[1]["one"]["title"] == "Replacement"
+
+
+@pytest.mark.parametrize("changes_after_open", [False, True])
+def test_native_sidecar_hydration_uses_opened_revision(monkeypatch, tmp_path, changes_after_open):
+    directory = tmp_path / ".gnosi" / "llm_wiki" / "pages"
+    directory.mkdir(parents=True)
+    file = directory / "one.json"
+    payload = '{"metadata":{"title":"Downloaded"}}'
+    file.write_text(payload)
+    previous = file.stat()
+    monkeypatch.setattr(cache_inputs, "is_native_vault_file", lambda *args: True)
+
+    def download(path, encoding, root):
+        assert path == file and encoding == "utf-8" and root == tmp_path
+        # Simulate provider hydration changing ctime, without a content change.
+        os.utime(file, ns=(previous.st_atime_ns, previous.st_mtime_ns))
+        opened = file.stat()
+        assert opened.st_ctime_ns != previous.st_ctime_ns
+        if changes_after_open:
+            # Even same-size content with restored mtime must not be cached.
+            file.write_text('{"metadata":{"title":"Alteration"}}')
+            os.utime(file, ns=(opened.st_atime_ns, opened.st_mtime_ns))
+        return payload, opened
+
+    monkeypatch.setattr(cache_inputs, "read_vault_text_with_stat", download)
+    cfg = Config(paths={"GNOSI_CONFIG": tmp_path / ".gnosi"}, colors={}, app={})
+    if changes_after_open:
+        with pytest.raises(BlockingIOError):
+            cache_inputs.capture_managed_state(cfg)
+        assert not cache_inputs._MANAGED_STATE_CACHE
+    else:
+        _, states = cache_inputs.capture_managed_state(cfg)
+        assert states["one"]["title"] == "Downloaded"
+        assert next(iter(cache_inputs._MANAGED_STATE_CACHE.values()))[0] == cache_inputs._managed_signature(file.stat())
 
 
 def test_oversized_valid_sidecars_are_used_without_retaining_them(monkeypatch, tmp_path):

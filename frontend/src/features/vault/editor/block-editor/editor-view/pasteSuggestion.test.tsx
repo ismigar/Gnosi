@@ -25,6 +25,19 @@ function renderNotification() {
 }
 
 describe('editor text-paste frame suggestion', () => {
+    it('leaves PDF URLs pasted in a link field to the field', () => {
+        const inputs = viewInputs();
+        inputs.detectEmbeddableUrl.mockReturnValue('pdf');
+        const { container } = mountTestComponent(
+            <div onPaste={event => { suggestPastedFrame(event, inputs); }}><input /></div>
+        );
+        const wrapper = container.querySelector('div');
+        if (!wrapper) throw new Error('Missing editor wrapper');
+        const event = paste(wrapper, 'https://example.test/document.pdf');
+        expect(event.defaultPrevented).toBe(false);
+        expect(inputs.detectEmbeddableUrl).not.toHaveBeenCalled();
+    });
+
     it('does not block text paste and inserts only after confirmation, using the current cursor', () => {
         const inputs = viewInputs(); inputs.detectEmbeddableUrl.mockReturnValue('pdf');
         const insert = vi.spyOn(inputs.editor, 'insertBlocks').mockImplementation(() => []);

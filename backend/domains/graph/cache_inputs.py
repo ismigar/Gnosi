@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from backend.utils.metadata_io import MetadataUnavailable, read_metadata_text
+from backend.utils.metadata_io import (
+    MetadataUnavailable, is_native_vault_file, read_metadata_text, read_vault_text_with_stat,
+)
 
 import errno
 import hashlib
@@ -19,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from backend.domains.graph.timing import graph_phase
+from backend.platform.files.coordinated import is_cloud_placeholder
 from backend.utils.open_values import iterable_values
 
 log = logging.getLogger(__name__)
@@ -70,7 +73,8 @@ def _managed_signature(stat: os.stat_result) -> _ManagedSignature:
 
 def _read_managed_metadata(scope: str, entry: os.DirEntry[str]) -> tuple[_ManagedSignature, dict[str, Any]]:
     """Reuse only strict reads of the same file, including ctime and identity."""
-    signature = _managed_signature(entry.stat())
+    before = entry.stat()
+    signature = _managed_signature(before)
     key = (scope, entry.name)
     with _MANAGED_CACHE_LOCK:
         cached = _MANAGED_STATE_CACHE.get(key)
@@ -82,7 +86,13 @@ def _read_managed_metadata(scope: str, entry: os.DirEntry[str]) -> tuple[_Manage
     if cached is not None:
         return signature, deepcopy(cached[1])
     path = Path(entry.path)
-    raw = read_metadata_text(path, encoding="utf-8")
+    if is_native_vault_file(path, before):
+        # The provider can allocate the source while opening it. Validate the
+        # exact opened revision, not the pre-download directory entry.
+        raw, opened = read_vault_text_with_stat(path, encoding="utf-8", root=Path(scope).parent)
+        signature = _managed_signature(opened)
+    else:
+        raw = read_metadata_text(path, encoding="utf-8")
     payload = json.loads(raw)
     if not isinstance(payload, dict) or not isinstance(payload.get("metadata"), dict):
         raise ValueError("Managed graph page state is invalid")
@@ -110,6 +120,24 @@ def _prune_managed_snapshots(scope: str, present: set[str]) -> None:
         for key in list(_MANAGED_STATE_CACHE):
             if key[0] == scope and key[1] not in present:
                 _MANAGED_STATE_CACHE.pop(key, None)
+
+
+class GraphMetadataPending(MetadataUnavailable):
+    """The interactive graph must not block on a bulk OneDrive download."""
+
+
+def require_local_managed_state(cfg: Any) -> None:
+    config_dir = cfg.paths.get("GNOSI_CONFIG")
+    if not isinstance(config_dir, Path):
+        return
+    try:
+        entries = os.scandir(config_dir / "llm_wiki" / "pages")
+    except FileNotFoundError:
+        return
+    with entries:
+        for entry in entries:
+            if entry.name.endswith(".json") and is_cloud_placeholder(Path(entry.path), entry.stat()):
+                raise GraphMetadataPending("Graph metadata is online-only", reason="pending")
 
 
 @graph_input_source("sidecars")
@@ -216,8 +244,10 @@ class GraphInputs:
 
 
 def capture_graph_inputs(
-    cfg: Any, files: list[tuple[Path, float]], registry: dict[str, Any],
+    cfg: Any, files: list[tuple[Path, float]], registry: dict[str, Any], *, defer_cloud: bool = False,
 ) -> GraphInputs:
+    if defer_cloud:
+        require_local_managed_state(cfg)
     semantic, managed_states = capture_managed_state(cfg)
     contacts = read_contact_nodes(cfg)
     suggestions = read_suggestion_edges(cfg)

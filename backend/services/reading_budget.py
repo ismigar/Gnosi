@@ -14,6 +14,7 @@ from backend.services import ai_usage_ledger as ledger
 from backend.services import reading_budget_grant as grants
 
 DEFAULT_LIMIT_USD = 0.50  # Separate limit for note migration.
+_owner: ContextVar[str] = ContextVar("reading_queue_owner", default="")
 _current: ContextVar[str] = ContextVar("reading_budget", default="")
 _attempts: ContextVar[tuple[list[str], ...]] = ContextVar("reading_request_attempts", default=())
 
@@ -196,12 +197,14 @@ def configure(limit: float, identifier: str = "", *, book: BookAccount | None = 
 
 
 @contextmanager
-def session(identifier: str) -> Iterator[None]:
+def session(identifier: str, *, queue_owner: str = "") -> Iterator[None]:
+    owner_token = _owner.set(queue_owner)
     token = _current.set(identifier)
     try:
         yield
     finally:
         _current.reset(token)
+        _owner.reset(owner_token)
 
 
 def active() -> bool:
@@ -225,53 +228,73 @@ def _record_attempt(call_id: str, amount: Decimal) -> None:
             requests.append(call_id)
 
 
+@dataclass(frozen=True)
+class ReservationQuote:
+    amount: Decimal
+    text_bound: int
+
+
+def reservation_quote(messages: Any, parameters: dict[str, Any], rates: dict[str, Any] | None,
+                       provider: str, model: str = "", *, direct_openai: bool = True) -> ReservationQuote:
+    """Quote an operation without opening a reservation or recording an attempt."""
+    output = parameters.get("max_completion_tokens", parameters.get("max_tokens", parameters.get("max_output_tokens")))
+    if provider in {"local", "ollama", "lmstudio", "llama-cpp", "llama.cpp"}:
+        return ReservationQuote(Decimal(0), 0)
+    if not rates or not isinstance(output, int) or isinstance(output, bool) or output <= 0:
+        raise ReadingBudgetError("reading_budget_unknown_price_or_output_limit")
+    cost_in, cost_out = ledger.decimal_cost(rates.get("cost_in")), ledger.decimal_cost(rates.get("cost_out"))
+    if cost_in is None or cost_out is None:
+        raise ReadingBudgetError("reading_budget_unknown_price_or_output_limit")
+    # Strip base64 image data URLs (including nested LangChain message batches) and
+    # reserve a conservative vision-token allowance per image. Use the offline
+    # tokenizer when available so text prompts do not falsely trigger LONG_INPUT.
+    from backend.services.agent_context_budget import (
+        _IMAGE_TOKEN_ALLOWANCE,
+        _strip_data_url_images,
+        reading_price_counter,
+    )
+    sanitized_messages, image_count = _strip_data_url_images(messages)
+    payload = json.dumps([sanitized_messages, parameters], default=lambda v: v.model_dump() if hasattr(v, "model_dump") else str(v), ensure_ascii=False)
+    counter, method = reading_price_counter(provider, model)
+    text_bound = int(counter(payload) * 1.15) if method != "utf8-conservative-upper-bound" else len(payload.encode("utf-8"))
+    input_bound = text_bound + image_count * _IMAGE_TOKEN_ALLOWANCE + 4096
+    from backend.services.openai_usage_pricing import LONG_INPUT, reading_model
+    direct_model = reading_model(provider, model) if direct_openai else ""
+    if direct_model:
+        options = parameters.get("prompt_cache_options") or {}
+        # Reserve cache writes as well as ordinary input; never assume hits.
+        # The explicitly bound native tier determines the quoted tariff.
+        cost_in *= Decimal("2.5") if options.get("ttl") == "12h" else Decimal("1.25")
+        if input_bound > LONG_INPUT:
+            cost_in *= 2
+            cost_out *= Decimal("1.5")
+        from backend.services.reading_performance import eligible
+        if parameters.get("service_tier") == "flex" and eligible(provider, model):
+            # Native Flex is explicitly bound, with no automatic Standard
+            # fallback. Reserve its published tariff, including every write.
+            # A body override must never invalidate the priced request.
+            if parameters.get("extra_body"):
+                raise ReadingBudgetError("reading_budget_body_override")
+            cost_in *= Decimal("0.5")
+            cost_out *= Decimal("0.5")
+    amount = (Decimal(input_bound)*cost_in + Decimal(output)*cost_out) / Decimal(1_000_000) * Decimal("1.10")
+    return ReservationQuote(amount, text_bound)
+
+
+def fits_remaining(amount: Decimal) -> bool:
+    """Advisory only. Each real request must still reserve atomically."""
+    if not (identifier := _current.get()):
+        return True
+    with ledger.connect() as db:
+        return amount <= _balance(db, identifier).remaining
+
+
 def reserve(call_id: str, messages: Any, parameters: dict[str, Any], rates: dict[str, Any] | None,
             provider: str, model: str = "", *, direct_openai: bool = True) -> None:
     identifier = _current.get()
     if not identifier:
         return
-    output = parameters.get("max_completion_tokens", parameters.get("max_tokens", parameters.get("max_output_tokens")))
-    if provider in {"local", "ollama", "lmstudio", "llama-cpp", "llama.cpp"}:
-        amount = Decimal(0)
-    else:
-        if not rates or not isinstance(output, int) or isinstance(output, bool) or output <= 0:
-            raise ReadingBudgetError("reading_budget_unknown_price_or_output_limit")
-        cost_in, cost_out = ledger.decimal_cost(rates.get("cost_in")), ledger.decimal_cost(rates.get("cost_out"))
-        if cost_in is None or cost_out is None:
-            raise ReadingBudgetError("reading_budget_unknown_price_or_output_limit")
-        # Strip base64 image data URLs (including nested LangChain message batches) and
-        # reserve a conservative vision-token allowance per image. Use the offline
-        # tokenizer when available so text prompts do not falsely trigger LONG_INPUT.
-        from backend.services.agent_context_budget import (
-            _IMAGE_TOKEN_ALLOWANCE,
-            _strip_data_url_images,
-            reading_price_counter,
-        )
-        sanitized_messages, image_count = _strip_data_url_images(messages)
-        payload = json.dumps([sanitized_messages, parameters], default=lambda v: v.model_dump() if hasattr(v, "model_dump") else str(v), ensure_ascii=False)
-        counter, method = reading_price_counter(provider, model)
-        text_bound = int(counter(payload) * 1.15) if method != "utf8-conservative-upper-bound" else len(payload.encode("utf-8"))
-        input_bound = text_bound + image_count * _IMAGE_TOKEN_ALLOWANCE + 4096
-        from backend.services.openai_usage_pricing import LONG_INPUT, reading_model
-        direct_model = reading_model(provider, model) if direct_openai else ""
-        if direct_model:
-            options = parameters.get("prompt_cache_options") or {}
-            # Reserve cache writes as well as ordinary input; never assume hits.
-            # The explicitly bound native tier determines the quoted tariff.
-            cost_in *= Decimal("2.5") if options.get("ttl") == "12h" else Decimal("1.25")
-            if input_bound > LONG_INPUT:
-                cost_in *= 2
-                cost_out *= Decimal("1.5")
-            from backend.services.reading_performance import eligible
-            if parameters.get("service_tier") == "flex" and eligible(provider, model):
-                # Native Flex is explicitly bound, with no automatic Standard
-                # fallback. Reserve its published tariff, including every write.
-                # A body override must never invalidate the priced request.
-                if parameters.get("extra_body"):
-                    raise ReadingBudgetError("reading_budget_body_override")
-                cost_in *= Decimal("0.5")
-                cost_out *= Decimal("0.5")
-        amount = (Decimal(input_bound)*cost_in + Decimal(output)*cost_out) / Decimal(1_000_000) * Decimal("1.10")
+    amount = reservation_quote(messages, parameters, rates, provider, model, direct_openai=direct_openai).amount
     with ledger.connect() as db:
         schema(db)
         db.execute("BEGIN IMMEDIATE")
@@ -284,6 +307,12 @@ def reserve(call_id: str, messages: Any, parameters: dict[str, Any], rates: dict
         if amount > balance.remaining:
             reason = "reading_budget_pending_cost" if balance.held else "reading_budget_exhausted"
             raise ReadingReservationDeclined(reason, identifier, amount)
+        if owner := _owner.get():
+            from backend.services import reading_queue
+            if not reading_queue.try_reserve(db, owner, call_id, amount):
+                # Commit only the queue pause before refusing the unreserved call.
+                db.commit()
+                raise ReadingBudgetError("reading_queue_budget_exhausted")
         db.execute("INSERT INTO reading_reservations VALUES (?,?,?,NULL)", (call_id, identifier, str(amount)))
         _record_attempt(call_id, amount)
 

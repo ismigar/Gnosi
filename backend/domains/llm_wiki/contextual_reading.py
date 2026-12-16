@@ -89,6 +89,7 @@ class ContextualReader:
     models: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     report_progress: bool = True
+    legacy_review: bool = False
     checkpoint_owners: tuple[str, ...] = ()
     on_audit_findings: Callable[[list[str]], None] | None = None
     historical_audits: dict[str, dict[str, HistoricalAudit]] = field(default_factory=dict, init=False, repr=False)
@@ -137,20 +138,8 @@ class ContextualReader:
 
     @cached_property
     def pdf_visual_pages(self) -> dict[str, dict[int, tuple[str, ...]]]:
-        from pathlib import Path
-        from backend.domains.llm_wiki.pdf_visual_pages import detect_visual_pdf_pages
-
-        result: dict[str, dict[int, tuple[str, ...]]] = {}
-        for origin in self.origins:
-            if str(origin.get("kind", "")).lower() != "pdf":
-                continue
-            origin_id = str(origin.get("origin_id") or "")
-            path, digest = origin.get("_annotation_pdf_path"), origin.get("_annotation_pdf_sha256")
-            if origin_id and isinstance(path, str) and isinstance(digest, str):
-                detected = detect_visual_pdf_pages(Path(path), digest)
-                if detected:
-                    result[origin_id] = detected
-        return result
+        from backend.domains.llm_wiki.pdf_visual_pages import visual_pages_for_origins
+        return visual_pages_for_origins(self.origins)
 
     def pdf_origin_file(self, origin_id: str) -> tuple[str, str] | None:
         for origin in self.origins:
@@ -274,9 +263,12 @@ class ContextualReader:
         if phase == "interpret" and quote_evidence and getattr(self.dependencies, "reviewer", None):
             # This goes on the fresh provider request, after looking up the
             # original paid phase. Remove one field to recover its former wire.
-            ranges = finder(quote_evidence, self.origins, []) if finder else {}
+            ranges = finder(quote_evidence, self.origins, pdf_citations or []) if finder else {}
             enriched = {**request, "initial_passage_context": {
                 "verified_pdf_excerpts": ranges, "bindings": bindings if ranges else []}}
+            # Recheck the priced interpretation with its full evidence at dispatch.
+            if request.get("compact_reading_units"):
+                return enriched
             return enriched if self.dependencies.count_tokens(encoded(enriched)) <= self.budget else request
         if offer_excerpts and quote_evidence and finder:
             excerpts = finder(quote_evidence, self.origins, pdf_citations or [])
@@ -300,6 +292,7 @@ class ContextualReader:
         checkpoint_scope: CheckpointScope | None = None,
         checkpoint_jobs: tuple[str, ...] = (),
         prior_review_issue: str = "",
+        validate_cached: Callable[[dict[str, object]], None] | None = None,
     ) -> dict[str, object]:
         contract = contract or (MAP_CONTRACT if phase in {"overview", "synthesis"} else NOTE_CONTRACT)
         request = {
@@ -333,8 +326,9 @@ class ContextualReader:
                 prompt,
             ]
         )
+        check_saved = validate_cached or validate
         recovered = self._restore_checkpoint((key, context_key, legacy_context_key, legacy_key), identity, request,
-                                             validate, checkpoint_scope, restore_legacy, checkpoint_jobs)
+                                             check_saved, checkpoint_scope, restore_legacy, checkpoint_jobs)
         if recovered is None and phase == "verify" and not request.get("layout_evidence"):
             from backend.domains.llm_wiki.semantic_attribution import legacy_verify_request
 
@@ -345,7 +339,7 @@ class ContextualReader:
                     [origin.get("content_hash") for origin in self.origins], encoded(legacy),
                 ])
                 recovered = self._restore_checkpoint((key, context_key, legacy_context_key, legacy_key), legacy_identity,
-                                                     legacy, validate, checkpoint_scope, restore_legacy, checkpoint_jobs)
+                                                     legacy, check_saved, checkpoint_scope, restore_legacy, checkpoint_jobs)
         if recovered is not None:
             return recovered
         recover_paid = getattr(executor, "recover_audit", None) if checkpoint_only and recover_governed else None

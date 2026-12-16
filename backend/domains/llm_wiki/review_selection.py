@@ -66,6 +66,7 @@ def flagged_passages(passages: list[dict[str, object]], observations: dict[str, 
 
 def selected_passages(chunks: list[dict[str, object]], state: dict[str, Any], granularity: str | None = None) -> set[str]:
     selected = sample_passages(chunks, granularity=granularity)
+    selected.update(state.get("unit_audits", []))
     observations = state.get("observations", {})
     if not observations:
         return selected
@@ -73,7 +74,7 @@ def selected_passages(chunks: list[dict[str, object]], state: dict[str, Any], gr
     # contiguous chunk IDs. Recover that association on upgrade without new calls.
     for start in range(len(chunks)):
         ids: list[object] = []
-        for chunk in chunks[start:start + 4]:
+        for chunk in chunks[start:start + state.get("observation_span", 4)]:
             ids.append(chunk["id"])
             key = "semantic-extract-" + fingerprint(ids)[:20]
             if key in observations:

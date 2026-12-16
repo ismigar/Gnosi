@@ -126,6 +126,9 @@ def apply_changes(answer: dict[str, object], drafts: list[dict[str, object]], pr
         note = bind_note(replacement, primary, evidence, dimensions,
                          verified_segment_ids=identifiers if isinstance(identifiers, list) else None)
         if position:
+            from backend.domains.llm_wiki.editorial_pending import flag, pending
+            if pending(drafts[position - 1]):
+                note = flag(note, str(drafts[position - 1]["editorial_issue"]))
             revised[position - 1] = note
             replaced.add(position)
         else:
@@ -465,4 +468,6 @@ def review_reading(engine: SemanticReader, reviewed: list[tuple[dict[str, object
                                           for i, issue in enumerate(outstanding_findings, 1)]
         findings.append(summary)
     from backend.domains.llm_wiki.review_synthesis import synthesize
-    return synthesize(engine, worker, reviewer, global_map, notes_map, findings)
+    from backend.domains.llm_wiki.review_section_context import reviewed_sections
+    checks = reviewed_sections(engine.state.get("review_sections", []), reviewed, [case.primary for case in cases])
+    return synthesize(engine, worker, reviewer, global_map, notes_map, findings, reviewed=reviewed, sections=checks)
