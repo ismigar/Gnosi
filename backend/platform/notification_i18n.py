@@ -5,11 +5,41 @@ from __future__ import annotations
 _SUPPORTED = ("ca", "en", "es", "fr")
 
 _MESSAGES: dict[str, dict[str, str]] = {
+    "scheduler.started.title": {
+        "ca": "En curs: {task}",
+        "en": "Running: {task}",
+        "es": "En curso: {task}",
+        "fr": "En cours : {task}",
+    },
+    "scheduler.started.body": {
+        "ca": "S'ha iniciat aquesta tasca automàtica.",
+        "en": "This automatic task has started.",
+        "es": "Se ha iniciado esta tarea automática.",
+        "fr": "Cette tâche automatique a démarré.",
+    },
     "scheduler.finished.title": {
-        "ca": "Tasca finalitzada: {task}",
+        "ca": "Tasca completada: {task}",
         "en": "Task finished: {task}",
-        "es": "Tarea finalizada: {task}",
+        "es": "Tarea completada: {task}",
         "fr": "Tâche terminée : {task}",
+    },
+    "scheduler.finished.body": {
+        "ca": "Ha acabat correctament.",
+        "en": "Finished successfully.",
+        "es": "Ha finalizado correctamente.",
+        "fr": "S'est terminée correctement.",
+    },
+    "scheduler.finished.subtasks_all": {
+        "ca": "S'han completat {successful} de {total} passos correctament.",
+        "en": "Completed {successful} of {total} steps successfully.",
+        "es": "Se han completado {successful} de {total} pasos correctamente.",
+        "fr": "{successful} étapes sur {total} terminées avec succès.",
+    },
+    "scheduler.finished.subtasks_partial": {
+        "ca": "S'han completat {successful} de {total} passos.",
+        "en": "Completed {successful} of {total} steps.",
+        "es": "Se han completado {successful} de {total} pasos.",
+        "fr": "{successful} étapes sur {total} terminées.",
     },
     "scheduler.error.title": {
         "ca": "Error a la tasca: {task}",
@@ -177,6 +207,139 @@ def resolve_language(language: str | None = None) -> str:
     except Exception:  # noqa: BLE001 - config lookup never breaks notifications
         pass
     return "ca"
+
+
+_SCHEDULER_TASK_LABELS: dict[str, dict[str, str]] = {
+    "refresh_model_parameters": {
+        "ca": "Actualització de models d'IA",
+        "en": "AI model metadata refresh",
+        "es": "Actualización de modelos de IA",
+        "fr": "Mise à jour des modèles d'IA",
+    },
+    "fetch_feeds": {
+        "ca": "Actualització de feeds",
+        "en": "Feed refresh",
+        "es": "Actualización de feeds",
+        "fr": "Mise à jour des flux",
+    },
+    "fetch_newsletters": {
+        "ca": "Butlletins de correu",
+        "en": "Newsletters",
+        "es": "Boletines de correo",
+        "fr": "Newsletters",
+    },
+    "generate_podcast": {
+        "ca": "Generació del podcast",
+        "en": "Podcast generation",
+        "es": "Generación del pódcast",
+        "fr": "Génération du podcast",
+    },
+    "system_maintenance": {
+        "ca": "Manteniment del sistema",
+        "en": "System maintenance",
+        "es": "Mantenimiento del sistema",
+        "fr": "Maintenance du système",
+    },
+    "llm_wiki_maintenance": {
+        "ca": "Manteniment del cervell",
+        "en": "Brain maintenance",
+        "es": "Mantenimiento del cerebro",
+        "fr": "Maintenance du cerveau",
+    },
+    "academic_repository_sync": {
+        "ca": "Sincronització acadèmica",
+        "en": "Academic sync",
+        "es": "Sincronización académica",
+        "fr": "Synchronisation académique",
+    },
+    "academic_review_updates": {
+        "ca": "Actualització de revisions",
+        "en": "Review updates",
+        "es": "Actualización de revisiones",
+        "fr": "Mise à jour des revues",
+    },
+    "update_analytics": {
+        "ca": "Actualització d'estadístiques",
+        "en": "Statistics update",
+        "es": "Actualización de estadísticas",
+        "fr": "Mise à jour des statistiques",
+    },
+    "suggest_connections": {
+        "ca": "Suggeriments de connexions",
+        "en": "Connection suggestions",
+        "es": "Sugerencias de conexiones",
+        "fr": "Suggestions de connexions",
+    },
+    "fetch_calendar": {
+        "ca": "Sincronització del calendari",
+        "en": "Calendar sync",
+        "es": "Sincronización del calendario",
+        "fr": "Synchronisation du calendrier",
+    },
+    "fetch_mail": {
+        "ca": "Sincronització del correu",
+        "en": "Mail sync",
+        "es": "Sincronización del correo",
+        "fr": "Synchronisation de la messagerie",
+    },
+    "fetch_contacts": {
+        "ca": "Sincronització de contactes",
+        "en": "Contacts sync",
+        "es": "Sincronización de contactos",
+        "fr": "Synchronisation des contacts",
+    },
+    "update_memories": {
+        "ca": "Actualització de memòria",
+        "en": "Memory update",
+        "es": "Actualización de memoria",
+        "fr": "Mise à jour de la mémoire",
+    },
+    "purge_trash": {
+        "ca": "Neteja de la paperera",
+        "en": "Trash cleanup",
+        "es": "Limpieza de la papelera",
+        "fr": "Nettoyage de la corbeille",
+    },
+    "publish_scheduled_social": {
+        "ca": "Publicacions programades",
+        "en": "Scheduled posts",
+        "es": "Publicaciones programadas",
+        "fr": "Publications programmées",
+    },
+    "materialize_view_snapshots": {
+        "ca": "Còpia de vistes",
+        "en": "View snapshots",
+        "es": "Copia de vistas",
+        "fr": "Instantanés de vues",
+    },
+    "meeting_reminders": {
+        "ca": "Recordatoris de reunions",
+        "en": "Meeting reminders",
+        "es": "Recordatorios de reuniones",
+        "fr": "Rappels de réunions",
+    },
+    "task_reminders": {
+        "ca": "Recordatoris de tasques",
+        "en": "Task reminders",
+        "es": "Recordatorios de tareas",
+        "fr": "Rappels de tâches",
+    },
+    "run_capability_automations": {
+        "ca": "Automatitzacions",
+        "en": "Automations",
+        "es": "Automatizaciones",
+        "fr": "Automatisations",
+    },
+}
+
+
+def scheduler_task_label(task_name: str, *, language: str | None = None) -> str:
+    """Return a clear, localized user-facing label for a scheduled task."""
+    lang = resolve_language(language)
+    variants = _SCHEDULER_TASK_LABELS.get(task_name)
+    if variants:
+        return variants.get(lang) or variants.get("en") or task_name.replace("_", " ").capitalize()
+    return task_name.replace("_", " ").capitalize()
 
 
 def notification_text(key: str, *, language: str | None = None, **kwargs: object) -> str:

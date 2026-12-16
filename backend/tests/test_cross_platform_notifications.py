@@ -338,3 +338,60 @@ def test_notify_resource_processing_outcome_forwards_workspace_id(
     assert len(captured) == 1
     assert captured[0]["workspace_id"] == "personal"
     assert captured[0]["deliver_os"] is True
+
+
+def test_scheduler_notifications_use_clear_localized_task_names_and_messages(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from backend.scheduler import execution
+    from backend.scheduler.contracts import ScheduledTask
+
+    captured: list[dict[str, object]] = []
+
+    def _capture(title: str, message: str, **kwargs):
+        captured.append({"title": title, "message": message, **kwargs})
+        return None
+
+    monkeypatch.setattr(execution, "notify", _capture)
+    monkeypatch.setattr(execution, "_start_history", lambda *args, **kwargs: None)
+    monkeypatch.setattr(execution, "_finish_history", lambda *args, **kwargs: None)
+
+    cal_task = ScheduledTask(
+        name="fetch_calendar",
+        description="Calendar sync",
+        enabled=True,
+        interval_minutes=60,
+    )
+    execution.run_task(
+        cal_task,
+        None,
+        execute=lambda _name: {"new_events": 0, "message": "hybrid mode — no vault sync"},
+        save_config=lambda: None,
+        quiet=False,
+        language="ca",
+    )
+
+    assert len(captured) == 2
+    assert captured[0]["title"] == "En curs: Sincronització del calendari"
+    assert captured[0]["message"] == "S'ha iniciat aquesta tasca automàtica."
+    assert captured[1]["title"] == "Tasca completada: Sincronització del calendari"
+    assert captured[1]["message"] == "Ha acabat correctament."
+    assert "hybrid mode" not in str(captured[1]["message"])
+    assert "fetch_calendar" not in str(captured[1]["message"])
+
+    mail_task = ScheduledTask(
+        name="fetch_mail",
+        description="Mail sync",
+        enabled=True,
+        interval_minutes=30,
+    )
+    execution.run_task(
+        mail_task,
+        None,
+        execute=lambda _name: {"details": [{"success": True}, {"success": True}, {"success": True}]},
+        save_config=lambda: None,
+        quiet=False,
+        language="ca",
+    )
+    assert captured[-1]["title"] == "Tasca completada: Sincronització del correu"
+    assert captured[-1]["message"] == "S'han completat 3 de 3 passos correctament."
