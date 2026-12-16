@@ -322,6 +322,32 @@ it('localizes internal English review diagnostics into clear user-facing message
     expect(dialog.textContent).not.toContain('inside body_md');
 });
 
+it('renders controlled reading pauses with warning tone', async () => {
+    vi.mocked(findResumableResourceProcessing).mockResolvedValueOnce({
+        ...runningJob, running: false, phase: 'partial', chunks_done: 28, chunks_total: 28,
+        error: 'reading_passages_pending: 16',
+    });
+    const pendingDialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="resources" onClose={vi.fn()} />);
+    const warningBox = pendingDialog.querySelector('[data-tone="warning"]');
+    expect(warningBox).not.toBeNull();
+    expect(warningBox?.getAttribute('role')).toBe('status');
+    expect(warningBox?.className).toContain('border-amber-500/40');
+    expect(pendingDialog.querySelector('[data-tone="error"]')).toBeNull();
+});
+
+it('renders hard processing failures with error tone', async () => {
+    vi.mocked(findResumableResourceProcessing).mockResolvedValueOnce({
+        ...runningJob, running: false, phase: 'error', chunks_done: 5, chunks_total: 28,
+        error: 'Unexpected provider failure',
+    });
+    const errorDialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="resources" onClose={vi.fn()} />);
+    const errorBox = errorDialog.querySelector('[data-tone="error"]');
+    expect(errorBox).not.toBeNull();
+    expect(errorBox?.getAttribute('role')).toBe('alert');
+    expect(errorBox?.className).toContain('border-red-500/30');
+    expect(errorDialog.querySelector('[data-tone="warning"]')).toBeNull();
+});
+
 it('publishes saved review notes without AI calls even when budget is exhausted', async () => {
     const defaults = await vi.mocked(estimateResourceProcessing)({});
     vi.mocked(estimateResourceProcessing).mockResolvedValue({

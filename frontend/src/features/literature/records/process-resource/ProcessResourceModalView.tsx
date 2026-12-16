@@ -52,6 +52,27 @@ interface ProcessResourceModalViewProps {
 }
 
 
+function isReadingWarningNotice(job: ResourceProcessingJob | null): boolean {
+    return job?.reading_stop_reason === 'review_output_limit'
+        || Boolean(job?.error?.startsWith('reading_passages_pending:'))
+        || job?.error === 'reading_budget_exhausted'
+        || job?.error === 'reading_budget_pending_cost'
+        || job?.error === 'reading_budget_forecast_exceeded';
+}
+
+const NOTICE_STYLES = {
+    warning: {
+        box: 'flex items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3',
+        icon: 'text-amber-600 dark:text-amber-400 shrink-0 mt-0.5',
+        text: 'text-xs text-amber-700 dark:text-amber-300 min-w-0 flex-1 [overflow-wrap:anywhere]',
+    },
+    error: {
+        box: 'flex items-start gap-3 rounded-lg border border-red-500/30 bg-red-500/5 p-3',
+        icon: 'text-red-500 shrink-0 mt-0.5',
+        text: 'text-xs text-red-500 min-w-0 flex-1 [overflow-wrap:anywhere]',
+    },
+} as const;
+
 export function ProcessResourceModalView({
     estimate, estimateError, budgetLimit, onBudgetLimit,
     granularity, onGranularity,
@@ -111,13 +132,12 @@ export function ProcessResourceModalView({
     const [startFromScratchConfirmOpen, setStartFromScratchConfirmOpen] = useState(false);
     const showWarningAction = Boolean((state === 'confirm' || state === 'error') && estimate
         && !extendingBudget && canPublishWithWarnings && !canPublishSaved && onPublishWithWarnings);
+    const warning = isReadingWarningNotice(job);
+    const noticeStyle = warning ? NOTICE_STYLES.warning : NOTICE_STYLES.error;
     const failure = state === 'error' && (!pause || error !== t('llm_wiki.reading_budget_forecast_exceeded')) && !checkingBudget && !budgetRestored ? (
-        <div className="flex items-start gap-3 rounded-lg border border-red-500/30 bg-red-500/5 p-3">
-            <AlertTriangle
-                className="text-red-500 shrink-0 mt-0.5"
-                size={18}
-            />
-            <div className="text-xs text-red-500 min-w-0 flex-1 [overflow-wrap:anywhere]">
+        <div role={warning ? 'status' : 'alert'} data-tone={warning ? 'warning' : 'error'} className={noticeStyle.box}>
+            <AlertTriangle className={noticeStyle.icon} size={18} />
+            <div className={noticeStyle.text}>
                 {job?.reading_stop_reason === 'review_output_limit' ? translate(
                     'review_output_limit',
                     'The reviewer reached its response limit. Validated notes are saved. Resume to review the remaining notes.',
