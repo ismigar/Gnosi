@@ -379,6 +379,10 @@ describe('existing backend resource jobs', () => {
         expect(dialog?.textContent).toContain('Notes not published: 2');
         expect(dialog?.textContent).not.toContain('Resource processed');
         expect(dialog?.textContent).not.toContain('Publish with warnings');
+        expect(dialog?.textContent).not.toContain('Resume verification');
+        expect(dialog?.textContent).not.toContain('Start from scratch');
+        expect(dialog?.textContent).not.toContain('Reading depth');
+        expect([...(dialog?.querySelectorAll('button') ?? [])].map(b => b.textContent.trim()).filter(Boolean)).toEqual(['Close']);
         expandMonitor();
         expect(container.querySelector('.resource-processing-monitor')?.textContent).toContain('Published with warnings');
         expect(toast.success).not.toHaveBeenCalled();

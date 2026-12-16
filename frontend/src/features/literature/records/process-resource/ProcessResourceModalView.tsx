@@ -111,7 +111,9 @@ export function ProcessResourceModalView({
     const touched = countTouchedPages(job);
     const progress = getProgressPercent(job);
     const existingLinkedNotes = estimate?.existing_linked_notes ?? 0;
+    const [justPublished, setJustPublished] = useState(false);
     const publishedWithWarnings = state === 'done' && job?.published_with_warnings === true;
+    const showPublishedResume = publishedWithWarnings && !justPublished;
     const retryPublished = state === 'error' && job?.published_with_warnings === true && !fresh;
     const restartRequired = incompatible && !retryPublished;
     const steps = estimate?.pending_review_steps;
@@ -126,7 +128,7 @@ export function ProcessResourceModalView({
                 && ((estimate?.saved_chunks ?? 0) > 0
                     || existingLinkedNotes > 0
                     || (state === 'error' && !estimate && (job?.chunks_done ?? 0) > 0)))
-            || publishedWithWarnings
+            || showPublishedResume
         );
     const [warningConfirmation, setWarningConfirmation] = useState<ResourceProcessingEstimate | null>(null);
     const [startFromScratchConfirmOpen, setStartFromScratchConfirmOpen] = useState(false);
@@ -205,7 +207,7 @@ export function ProcessResourceModalView({
                         </p>
                     ) : null}
 
-                    {(state === 'confirm' || state === 'error' || publishedWithWarnings) && force && !pause ? (
+                    {(state === 'confirm' || state === 'error' || showPublishedResume) && force && !pause ? (
                         <p className={`text-xs font-semibold leading-relaxed ${deleteExistingNotes ? 'text-red-600 dark:text-red-400' : 'text-[var(--text-secondary)]'}`}>
                             {deleteExistingNotes && existingLinkedNotes > 0
                                 ? translate(
@@ -224,11 +226,11 @@ export function ProcessResourceModalView({
                     {pause && estimate && onExtendBudget ? (
                         <ForecastPause pause={pause} estimate={estimate} busy={extendingBudget ?? false}
                             error={extendBudgetError ?? ""} authorize={onExtendBudget} />
-                    ) : state === 'confirm' || state === 'error' || publishedWithWarnings ? (
+                    ) : state === 'confirm' || state === 'error' || showPublishedResume ? (
                         <ProcessResourcePreflight estimate={estimate} estimateError={estimateError}
                             budgetLimit={budgetLimit} onBudgetLimit={onBudgetLimit}
                             granularity={granularity} onGranularity={onGranularity}
-                            resumePublished={retryPublished || (publishedWithWarnings && !fresh)}
+                            resumePublished={retryPublished || (showPublishedResume && !fresh)}
                             extendingBudget={extendingBudget} extendBudgetError={extendBudgetError}
                             onExtendBudget={onExtendBudget} />
                     ) : null}
@@ -269,7 +271,7 @@ export function ProcessResourceModalView({
                         </div>
                     ) : null}
 
-                    {state === 'done' ? <ProcessResourceResult job={job} historical={publishedWithWarnings && !fresh && Boolean(steps?.length)} /> : null}
+                    {state === 'done' ? <ProcessResourceResult job={job} historical={showPublishedResume && !fresh && Boolean(steps?.length)} /> : null}
 
                     {!retryPublished && failure}
                 </div>
@@ -328,7 +330,7 @@ export function ProcessResourceModalView({
                             {pause ? translate('forecast_leave_paused', 'Leave paused') : t('common.close', 'Close')}
                         </button>
                     ) : null}
-                    {publishedWithWarnings ? (
+                    {showPublishedResume ? (
                         <button
                             type="button"
                             disabled={!canStart}
@@ -368,6 +370,7 @@ export function ProcessResourceModalView({
                 }}
                 onConfirmWarning={async () => {
                     setWarningConfirmation(null);
+                    setJustPublished(true);
                     await onPublishWithWarnings?.();
                 }}
                 showStartFromScratch={startFromScratchConfirmOpen}
