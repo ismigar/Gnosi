@@ -120,6 +120,7 @@ MIGRATIONS = (
     "management_0005",
     "management_0006",
     "management_0007",
+    "management_0008",
     "notebooks_0001",
     "notebooks_0002",
     "notebooks_0003",
