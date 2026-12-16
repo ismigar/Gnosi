@@ -254,6 +254,29 @@ it('displays fragment, call, and token counters cleanly', async () => {
     expect(startResourceProcessing).not.toHaveBeenCalled();
 });
 
+it('identifies pending passages before publishing without claiming all checks are complete', async () => {
+    const defaults = await vi.mocked(estimateResourceProcessing)({});
+    vi.mocked(estimateResourceProcessing).mockResolvedValue({
+        ...defaults, saved_chunks: 8, remaining_chunks: 0, can_publish_saved_review: true,
+        pending_verifications: [
+            { fragment: '1', page: '1', paragraph: '3', excerpt: 'A title on the cover',
+                reason: 'PDF citation on page 1 cannot be located as one complete, unambiguous highlight' },
+            { fragment: '4', page: '16', excerpt: 'Another passage', reason: 'Missing evidence' },
+        ],
+    });
+    const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="resources" onClose={vi.fn()} />);
+    const content = dialog.textContent;
+    expect(content).toContain('Pending verifications (2)');
+    expect(content).toContain('Page 1 · Paragraph 3');
+    expect(content).toContain('A title on the cover');
+    expect(content).toContain('single exact match');
+    expect(content).toContain('Another passage');
+    expect(content).toContain('Missing evidence');
+    expect(content).not.toContain('publish the reviewed notes now');
+    expect(buttonWithText(dialog, 'Publish now').disabled).toBe(false);
+    expect(publishSavedResourceProcessing).not.toHaveBeenCalled();
+});
+
 it('publishes saved review notes without AI calls even when budget is exhausted', async () => {
     const defaults = await vi.mocked(estimateResourceProcessing)({});
     vi.mocked(estimateResourceProcessing).mockResolvedValue({

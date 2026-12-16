@@ -21420,6 +21420,13 @@
             "title": "Output Tokens Assumed",
             "type": "integer"
           },
+          "pending_verifications": {
+            "items": {
+              "$ref": "#/components/schemas/PendingReadingVerification"
+            },
+            "title": "Pending Verifications",
+            "type": "array"
+          },
           "phase_costs": {
             "anyOf": [
               {
@@ -31236,6 +31243,62 @@
           "error"
         ],
         "title": "PdfRecognitionResponse",
+        "type": "object"
+      },
+      "PendingReadingVerification": {
+        "properties": {
+          "excerpt": {
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "fragment": {
+            "title": "Fragment",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "paragraph": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paragraph"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section"
+          }
+        },
+        "required": [
+          "fragment",
+          "excerpt",
+          "reason"
+        ],
+        "title": "PendingReadingVerification",
         "type": "object"
       },
       "PersonalMemoriesResponse": {

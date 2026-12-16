@@ -1,3 +1,4 @@
+import { PendingVerifications } from './PendingVerifications';
 import { BudgetExtension } from './BudgetExtension';
 import { LoadingIndicator } from '../../../../shared/ui/loading/ActivityIndicator';
 import { useId, useState } from 'react';
@@ -133,6 +134,10 @@ export function ProcessResourcePreflight({
         : '';
 
     return <div className="space-y-3 text-xs text-[var(--text-secondary)]">
+        {estimate?.pending_verifications?.length ? (
+            <PendingVerifications checks={estimate.pending_verifications}
+                publishing={!resumePublished && Boolean(estimate.can_publish_saved_review || estimate.can_publish_with_warnings)} />
+        ) : null}
         <fieldset className="space-y-2 rounded-lg border border-[var(--border-primary)] p-3">
             <legend className="px-1 text-xs font-semibold text-[var(--text-primary)]">
                 {translate('granularity_label', 'Reading depth')}
@@ -304,9 +309,9 @@ export function ProcessResourcePreflight({
                     </p>
                 )}
 
-                {!resumePublished && estimate.can_publish_saved_review && (
+                {!resumePublished && estimate.can_publish_saved_review && !estimate.pending_verifications?.length && (
                     <p className="rounded border border-emerald-500/30 bg-emerald-500/5 p-2 text-[var(--text-primary)]">
-                        {translate('publish_saved_hint', 'All fragments and the joint review are complete. You can publish the reviewed notes now without additional AI calls.')}
+                        {translate('publish_saved_hint', 'You can publish the reviewed notes now without additional AI calls.')}
                     </p>
                 )}
 

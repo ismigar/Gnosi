@@ -115,7 +115,7 @@ def phase_estimate(runtime: Any, chunks: list[dict[str, object]], remaining: lis
 
 
 def independent_work(chunks: list[dict[str, object]], saved: dict[str, Any], revision: str,
-                     *, granularity: str | None = None) -> tuple[set[str], int, int]:
+                     *, granularity: str | None = None) -> tuple[set[str], set[str], int]:
     """Price the same chosen occurrences and outstanding findings as the reader."""
     from collections import Counter
     from backend.domains.llm_wiki.chunking import records
@@ -125,7 +125,8 @@ def independent_work(chunks: list[dict[str, object]], saved: dict[str, Any], rev
     receipts = saved.get("independent_reviews", {}) if saved.get("independent_revision") == revision else {}
     pending = saved.get("pending_audits", {})
     remaining: set[str] = set()
-    count = targeted = 0
+    outstanding: set[str] = set()
+    targeted = 0
     for chunk in chunks:
         for source in records(chunk["segments"]):
             key = passage_key(source)
@@ -133,9 +134,9 @@ def independent_work(chunks: list[dict[str, object]], saved: dict[str, Any], rev
             receipt = occurrence if counts[key] > 1 else key
             if (key in selected and receipt not in receipts) or occurrence in pending:
                 remaining.add(key)
-                count += 1
+                outstanding.add(occurrence)
                 targeted += int(occurrence in pending)
-    return remaining, count, targeted
+    return remaining, outstanding, targeted
 
 
 @dataclass(frozen=True)

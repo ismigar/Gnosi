@@ -82,7 +82,17 @@ class LlmWikiPublishSavedRequest(BaseModel):
     review_checkpoint_job_id: str | None = None
 
 
+class PendingReadingVerification(BaseModel):
+    fragment: str
+    page: str | None = None
+    paragraph: str | None = None
+    section: str | None = None
+    excerpt: str
+    reason: str
+
+
 class LlmWikiEstimateResponse(BaseModel):
+    pending_verifications: list[PendingReadingVerification] = Field(default_factory=list)
     agent_id: str | None = None
     agent_name: str | None = None
     agent_managed_by: str | None = None

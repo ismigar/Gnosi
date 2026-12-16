@@ -20696,6 +20696,8 @@ export interface components {
             output_token_bound: number;
             /** Output Tokens Assumed */
             output_tokens_assumed: number;
+            /** Pending Verifications */
+            pending_verifications?: components["schemas"]["PendingReadingVerification"][];
             phase_costs?: components["schemas"]["ReadingPhaseCosts"] | null;
             /** Planned Calls */
             planned_calls: number;
@@ -24292,6 +24294,21 @@ export interface components {
             suggested: {
                 [key: string]: unknown;
             };
+        };
+        /** PendingReadingVerification */
+        PendingReadingVerification: {
+            /** Excerpt */
+            excerpt: string;
+            /** Fragment */
+            fragment: string;
+            /** Page */
+            page?: string | null;
+            /** Paragraph */
+            paragraph?: string | null;
+            /** Reason */
+            reason: string;
+            /** Section */
+            section?: string | null;
         };
         /** PersonalMemoriesResponse */
         PersonalMemoriesResponse: {

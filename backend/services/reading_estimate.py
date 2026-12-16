@@ -113,6 +113,7 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
     low, high, flex = _quote(runtime, rates, semantic, input_bound, output_assumed, output_bound, semantic_cost)
     priced = rates is not None
     review_fields = {}
+    outstanding: set[str] = set()
     if reviewer is not None:
         from backend.domains.llm_wiki.independent_review import validate_review_capacity
         from backend.services.reading_semantic_estimate import independent_estimate, independent_work
@@ -120,7 +121,8 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
         from backend.domains.llm_wiki.review_draft_batches import additional_review_calls, check_draft_capacity
         check_draft_capacity(reviewer, chunks, saved.get("plans", {}), dimensions, source_title, language)
         review_rates = _rates(reviewer)
-        sampled, sample_count, targeted = independent_work(chunks, projected, reviewer.identity, granularity=granularity)
+        sampled, outstanding, targeted = independent_work(chunks, projected, reviewer.identity, granularity=granularity)
+        sample_count = len(outstanding)
         # Forecast one extra flagged passage per remaining extraction batch. Allow
         # every remaining passage and additional map reductions in the upper projection.
         remaining_segments = sum(len(records(c.get("segments"))) for c in remaining)
@@ -187,6 +189,7 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
     can_publish_with_warnings = bool(review_checkpoint_job_id and previous.get("published_with_warnings") is not True
                                      and not any(origin.get("kind") in {"audio", "video"} for origin in origins)
                                      and _can_publish_with_warnings(semantic, remaining, saved))
+    from backend.services.reading_pending_passages import pending_passages
     from backend.services.reading_progress import coverage
     return {"_draft_source": draft_source, "_reviewed": coverage(saved)["review_done"] if semantic else 0, **semantic_cost, **review_fields, "_reading_identity": identity, "estimate_id": fingerprint([identity, source_title, language, rates, batch_size, *([draft_source] if draft_source else []), len(saved.get("plans", {})), previous_plans, token_method, input_bound, output_assumed, low, high, flex, *([granularity] if granularity != "balanced" else [])]),
             "granularity": granularity,
@@ -202,6 +205,7 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
             "source_token_bound": source_tokens, "token_count_method": token_method, "input_token_bound": input_bound,
             "output_tokens_assumed": output_assumed, "output_token_bound": output_bound,
             "cost_usd": low, "cost_with_repairs_usd": high, "budget": budget, "warnings": warnings,
+            "pending_verifications": pending_passages(saved, chunks, outstanding if saved.get("independent_revision") else set()),
             "can_publish_saved_review": _can_publish_saved(semantic, remaining, saved),
             "can_publish_with_warnings": can_publish_with_warnings,
             "review_checkpoint_job_id": review_checkpoint_job_id if can_publish_with_warnings else None}

@@ -420,3 +420,21 @@ def test_granularity_scales_semantic_estimate_cost_and_exposes_agent_profiles(mo
     assert balanced['review_agent_id'] == 'builtin.llm-wiki.reviewer'
     assert balanced['review_agent_name'] == 'Reading reviewer'
     assert balanced['review_agent_managed_by'] == 'builtin:llm-wiki'
+
+
+def test_pending_checks_match_exact_source_occurrences_and_preserve_unmatched_locations():
+    from backend.domains.llm_wiki.review_selection import passage_occurrence
+    from backend.services.reading_pending_passages import pending_passages
+
+    locator = {"page": 1, "paragraph": 3}
+    first = {"id": "a", "text": "Other source", "locator": locator}
+    second = {"id": "b", "text": "Title on cover", "locator": locator}
+    chunks = [{"id": "chunk-1", "segments": [first]}, {"id": "chunk-2", "segments": [second]}]
+    key = passage_occurrence(chunks[1], second)
+    saved = {"pending_audits": {key: {"locator": locator, "reason": "Ambiguous quote", "review_jobs": ["private"]}},
+             "pending_review_groups": {"g": {"passages": {"missing": {"page": 4}}, "reason": "Check evidence"}}}
+    assert pending_passages(saved, chunks, {key}) == [
+        {"fragment": "2", "page": "1", "paragraph": "3", "excerpt": "Title on cover", "reason": "Ambiguous quote"},
+        {"fragment": "", "page": "4", "excerpt": "", "reason": "Check evidence"},
+    ]
+    assert pending_passages({}, chunks, set()) == []
