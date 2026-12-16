@@ -310,12 +310,22 @@ def test_unavailable_panel_stops_before_transmission_and_resumes_exact_range(mon
     assert sorted(sent) == [[1, 2, 3], [2, 3, 4, 5]]
 
 
-@pytest.mark.parametrize(("rates", "allowed"), [((2, 10), True), ((2.5, 12.5), False), (None, False)])
-def test_budget_uses_active_catalog_for_both_requests_without_spending(monkeypatch, rates, allowed):
+@pytest.mark.parametrize(("rates", "tokenizer", "allowed"), [
+    ((2, 10), True, True),
+    ((2.5, 12.5), True, False),
+    (None, True, False),
+    ((2, 10), False, False),
+])
+def test_budget_uses_active_catalog_for_both_requests_without_spending(monkeypatch, rates, tokenizer, allowed):
     from backend.agent import model_catalog
+    from backend.services import agent_context_budget
     from contextlib import closing
     import sqlite3
 
+    # Keep the tariff comparison independent of the runner's tokenizer cache.
+    # Without an encoding the conservative UTF-8 quote exceeds the same budget.
+    encoding = SimpleNamespace(name="fixture", encode=lambda text, **kw: range(len(text) // 4))
+    monkeypatch.setattr(agent_context_budget, "_available_encoding", lambda *a, **kw: encoding if tokenizer else None)
     case = example(monkeypatch)
     plan(case)
     row = {"id": "gpt-6.2-sol", "pricing_known": False}
