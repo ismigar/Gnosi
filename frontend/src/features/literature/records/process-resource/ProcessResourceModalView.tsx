@@ -1,3 +1,4 @@
+import { ForecastPause } from './ForecastPause';
 import { ReadingProgressDetails } from './ReadingProgressDetails';
 import { BusySpinner, ProgressBar } from '../../../../shared/ui/loading/ActivityIndicator';
 import { ModalPortal } from '../../../../shared/ui/ModalPortal';
@@ -16,7 +17,7 @@ import {
     getProcessPhase,
     getProgressPercent,
     isProviderRateLimit,
-    remainingBookBudget,
+    forecastPause, remainingBookBudget,
     type ProcessResourceState,
 } from './processResourceModel';
 
@@ -75,6 +76,7 @@ export function ProcessResourceModalView({
         values: Readonly<Record<string, string | number>> = {},
     ): string => t(`llm_wiki.${key}`, { defaultValue, ...values });
     const incompatible = (estimate?.incompatible_saved_chunks ?? 0) > 0;
+    const pause = state === 'error' && !fresh ? forecastPause(job, estimate) : null;
     const stopped = job?.budget;
     const available = remainingBookBudget(estimate, budgetLimit);
     const previousBudgetWarning = (job?.error === 'reading_budget_exhausted' || job?.error === 'reading_budget_pending_cost')
@@ -89,7 +91,7 @@ export function ProcessResourceModalView({
     const progress = getProgressPercent(job);
     const existingLinkedNotes = estimate?.existing_linked_notes ?? 0;
     const publishedWithWarnings = state === 'done' && job?.published_with_warnings === true;
-    const canStartFromScratch = !incompatible
+    const canStartFromScratch = !pause && !incompatible
         && !fresh
         && (
             ((state === 'confirm' || state === 'error')
@@ -101,7 +103,7 @@ export function ProcessResourceModalView({
     const [warningConfirmation, setWarningConfirmation] = useState<ResourceProcessingEstimate | null>(null);
     const [startFromScratchConfirmOpen, setStartFromScratchConfirmOpen] = useState(false);
     const showWarningAction = Boolean((state === 'confirm' || state === 'error') && estimate
-        && canPublishWithWarnings && !canPublishSaved && onPublishWithWarnings);
+        && !extendingBudget && canPublishWithWarnings && !canPublishSaved && onPublishWithWarnings);
     const warningAction = translate('publish_with_warnings_action', 'Publish with warnings');
 
     return createPanePortal(
@@ -130,7 +132,7 @@ export function ProcessResourceModalView({
                         )}
                     </h2>
                     <button
-                        aria-label={t('common.close', 'Close')}
+                        aria-label={pause ? translate('forecast_leave_paused', 'Leave paused') : t('common.close', 'Close')}
                         className="gnosi-close-btn"
                         onClick={onDismiss}
                     >
@@ -145,7 +147,7 @@ export function ProcessResourceModalView({
                         </p>
                     ) : null}
 
-                    {(state === 'confirm' || state === 'error' || publishedWithWarnings) && force ? (
+                    {(state === 'confirm' || state === 'error' || publishedWithWarnings) && force && !pause ? (
                         <p className={`text-xs font-semibold leading-relaxed ${deleteExistingNotes ? 'text-red-600 dark:text-red-400' : 'text-[var(--text-secondary)]'}`}>
                             {deleteExistingNotes && existingLinkedNotes > 0
                                 ? translate(
@@ -160,7 +162,10 @@ export function ProcessResourceModalView({
                         </p>
                     ) : null}
 
-                    {state === 'confirm' || state === 'error' || publishedWithWarnings ? (
+                    {pause && estimate && onExtendBudget ? (
+                        <ForecastPause pause={pause} estimate={estimate} busy={extendingBudget ?? false}
+                            error={extendBudgetError ?? ""} authorize={onExtendBudget} />
+                    ) : state === 'confirm' || state === 'error' || publishedWithWarnings ? (
                         <ProcessResourcePreflight estimate={estimate} estimateError={estimateError}
                             budgetLimit={budgetLimit} onBudgetLimit={onBudgetLimit}
                             granularity={granularity} onGranularity={onGranularity}
@@ -171,7 +176,7 @@ export function ProcessResourceModalView({
 
                     {(state === 'confirm' || state === 'error') && <QueuePreflight />}
 
-                    {job && <ReadingProgressDetails job={job} estimate={estimate} />}
+                    {job && !pause && <ReadingProgressDetails job={job} estimate={estimate} />}
                     {state === 'running' ? (
                         <div className="flex items-center gap-3 rounded-lg border border-[var(--border-primary)] p-3">
                             {progress === null && <BusySpinner className="text-[var(--gnosi-primary)]" size={18} />}
@@ -207,7 +212,7 @@ export function ProcessResourceModalView({
 
                     {state === 'done' ? <ProcessResourceResult job={job} /> : null}
 
-                    {state === 'error' && !checkingBudget && !budgetRestored ? (
+                    {state === 'error' && (!pause || error !== t('llm_wiki.reading_budget_forecast_exceeded')) && !checkingBudget && !budgetRestored ? (
                         <div className="flex items-start gap-3 rounded-lg border border-red-500/30 bg-red-500/5 p-3">
                             <AlertTriangle
                                 className="text-red-500 shrink-0 mt-0.5"
@@ -241,7 +246,7 @@ export function ProcessResourceModalView({
                 </div>
 
                 <div className="px-5 py-3 border-t border-[var(--border-primary)] bg-[var(--bg-secondary)] flex flex-wrap justify-end gap-2">
-                    {(state === 'confirm' || state === 'error') && canPublishSaved && onPublishSaved ? (
+                    {(state === 'confirm' || state === 'error') && !extendingBudget && canPublishSaved && onPublishSaved ? (
                         <button
                             type="button"
                             className="px-3 py-2 border border-emerald-500/50 rounded-md text-sm font-bold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 transition-colors mr-auto"
@@ -291,7 +296,7 @@ export function ProcessResourceModalView({
                             className="px-4 py-2 rounded-md text-sm font-bold text-white bg-[var(--gnosi-primary)] hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
                             onClick={onCancel}
                         >
-                            {t('common.close', 'Close')}
+                            {pause ? translate('forecast_leave_paused', 'Leave paused') : t('common.close', 'Close')}
                         </button>
                     ) : null}
                     {publishedWithWarnings ? (
@@ -304,13 +309,13 @@ export function ProcessResourceModalView({
                             {fresh ? translate('reprocess', 'Reprocess') : translate('resume_published_review', 'Resume verification')}
                         </button>
                     ) : null}
-                    {state === 'error' ? (
+                    {state === 'error' && !pause?.gap ? (
                         <button
                             disabled={!incompatible && !canStart}
                             className="px-4 py-2 rounded-md text-sm font-bold text-white bg-[var(--gnosi-primary)] hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
                             onClick={() => { if (incompatible) onReprocess(); else onStart(); }}
                         >
-                            {incompatible || fresh ? translate('reprocess', 'Reprocess') : translate('retry', 'Retry')}
+                            {incompatible || fresh ? translate('reprocess', 'Reprocess') : pause ? translate('forecast_resume', 'Resume processing') : translate('retry', 'Retry')}
                         </button>
                     ) : null}
                     {state === 'running' ? (

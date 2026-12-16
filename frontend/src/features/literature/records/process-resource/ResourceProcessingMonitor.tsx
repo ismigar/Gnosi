@@ -40,6 +40,7 @@ function ProcessingCard({ task, onOpen }: { readonly task: ResourceProcessingTas
     const status = running ? t(`llm_wiki.phase_${phase.key}`, phase.defaultLabel)
         : publishedWithWarnings ? t('llm_wiki.published_with_warnings_title', 'Published with warnings')
             : task.state === 'done' ? needsReview ? t('llm_wiki.done_with_warnings', 'Saved with observations to review') : t('llm_wiki.done_title', 'Resource processed')
+            : task.job?.error === 'reading_budget_forecast_exceeded' ? t('llm_wiki.forecast_paused', 'Paused · Review budget')
             : t('llm_wiki.background_error', 'Processing needs attention');
     return <article className="resource-processing-card">
         <button type="button" className="resource-processing-card-open" onClick={onOpen}

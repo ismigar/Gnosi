@@ -595,6 +595,11 @@ def start_ingest(
     from backend.services.llm_wiki_reading_runtime import prepare_review_runtime
     review_runtime = prepare_review_runtime(vault_root, snapshot) if snapshot.behavior_resources else None
     account = reading_budget.book_account(vault_root, source_table_id, source_page_id)
+    if resume_job_id and previous.get("error") == reading_budget.FORECAST_PAUSE:
+        balance = reading_budget.status(str(previous["budget_id"]))
+        required = float(str(previous["paused_forecast_usd"]))
+        if min(balance["limit_usd"], max_cost_usd) + 1e-12 < required:
+            raise reading_budget.ReadingBudgetError(reading_budget.FORECAST_PAUSE)
     budget_id = reading_budget.configure(max_cost_usd, str(previous.get("budget_id") or "") if resume_job_id else "", book=account)
     job = llm_wiki_storage.create_job(source_table_id, source_page_id, queue_token=queue_token)
     job_id = str(job["job_id"])
@@ -602,6 +607,7 @@ def start_ingest(
     llm_wiki_storage.update_job(
         job_id, budget_id=budget_id, reading_plan=reading_plan or {}, batch_size=batch_size, granularity=granularity, resume_lineage=previous.get("resume_lineage") if resume_job_id else job_id,
     )
+    guard = reading_budget.ForecastGuard(job_id)
     snapshot = create_job_run(snapshot, job_id, "knowledge.process-source")
     if review_runtime:
         review_runtime.snapshot = review_runtime.snapshot.model_copy(update={"parent_run_id": job_id})
@@ -643,6 +649,8 @@ def start_ingest(
                 resume_checkpoint=resume_checkpoint,
                 resume_job_id=resume_job_id,
             )
+            if guard.paused_total is not None:
+                raise reading_budget.ReadingBudgetError(reading_budget.FORECAST_PAUSE)
             check_write()
             llm_wiki_storage.update_job(job_id, phase=PHASE_INDEXING, progress=90)
             from backend.services import llm_wiki_index_jobs
@@ -672,6 +680,13 @@ def start_ingest(
             from backend.domains.llm_wiki.recovery import processing_error_message
 
             from backend.domains.llm_wiki.review_prefix import InterruptedReview
+            if guard.paused_total is not None:
+                llm_wiki_storage.finish_job(
+                    job_id, phase=PHASE_PARTIAL, error=reading_budget.FORECAST_PAUSE,
+                    paused_forecast_usd=guard.paused_total, budget=reading_budget.status(budget_id),
+                    progress=llm_wiki_storage.get_job_status(job_id).get("progress", 0),
+                )
+                return
             error_message = processing_error_message(exc)
             logger.exception("llm_wiki ingest failed for %s: %s", source_page_id, error_message)
             checkpoint = llm_wiki_storage.load_checkpoint(job_id, "reduced-plan")
@@ -688,7 +703,7 @@ def start_ingest(
                 cv.active_vault_path.reset(token)
 
     def _run(owner: str) -> None:
-        with operation_session(snapshot), reading_budget.session(budget_id, queue_owner=owner):
+        with operation_session(snapshot), reading_budget.session(budget_id, queue_owner=owner, forecast=guard):
             agent_execution_store.update(snapshot.scope, job_id, status="running")
             _worker()
             status = llm_wiki_storage.get_job_status(job_id)

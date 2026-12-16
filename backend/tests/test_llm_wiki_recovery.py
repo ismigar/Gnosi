@@ -452,14 +452,9 @@ def test_failed_resume_carries_reused_fragments_into_the_next_job(monkeypatch, c
     apply.assert_not_called()
 
 
-@pytest.mark.parametrize("force", [False, True])
-@pytest.mark.parametrize("pending_quality", [False, True])
-@pytest.mark.parametrize("failure,expected_error", [
-    (provider_error(), "Rate limit"),
-    (TimeoutError(), recovery.PROVIDER_TIMEOUT_MESSAGE),
-])
-def test_worker_resumes_a_failed_job_unless_forced(monkeypatch, clock, ingest, tmp_path, force, pending_quality, failure, expected_error) -> None:
-    _run, _apply, _chunks = ingest
+@pytest.fixture
+def inline_worker(monkeypatch, tmp_path):
+    monkeypatch.setenv("GNOSI_DATA_DIR", str(tmp_path))
     from backend.services import agent_execution, agent_execution_store
     from backend.services.agent_execution_models import AgentExecutionSnapshot, ExecutionScope
     snapshot = AgentExecutionSnapshot(scope=ExecutionScope(user_id="test", workspace_id="test", vault_path=str(tmp_path), role="owner"), agent_id="principal", profile={"id":"principal"}, skill_ids=["plugin.llm-wiki.process-source"], instructions=[], catalog_revision="test", revision="test")
@@ -476,6 +471,16 @@ def test_worker_resumes_a_failed_job_unless_forced(monkeypatch, clock, ingest, t
     monkeypatch.setattr(llm_wiki, "threading", SimpleNamespace(Thread=InlineThread))
     assert threading.Thread is not InlineThread
     monkeypatch.setattr("backend.services.context_vars.get_active_vault_path", lambda: None)
+
+
+@pytest.mark.parametrize("force", [False, True])
+@pytest.mark.parametrize("pending_quality", [False, True])
+@pytest.mark.parametrize("failure,expected_error", [
+    (provider_error(), "Rate limit"),
+    (TimeoutError(), recovery.PROVIDER_TIMEOUT_MESSAGE),
+])
+def test_worker_resumes_a_failed_job_unless_forced(inline_worker, monkeypatch, clock, ingest, tmp_path, force, pending_quality, failure, expected_error) -> None:
+    _run, _apply, _chunks = ingest
     generate = Mock(side_effect=[answer("one"), *[failure for _ in range(5)]])
     monkeypatch.setattr("backend.services.llm_wiki_generation.generate_text", generate)
     kwargs = dict(
@@ -550,3 +555,41 @@ def test_resume_candidates_respect_resource_and_forced_restart_lineage(ingest):
     fresh = str(llm_wiki_storage.create_job("sources", "resource")["job_id"])
     llm_wiki_storage.update_job(fresh, running=False, phase="partial", resume_lineage=fresh)
     assert llm_wiki_storage.resume_checkpoint_jobs(fresh) == [fresh]
+
+
+def test_forecast_pause_preserves_work_until_authorized(inline_worker, monkeypatch, clock, ingest, tmp_path):
+    from decimal import Decimal
+    from backend.services import ai_usage_ledger, reading_budget, reading_budget_grant, reading_progress
+
+    calls = []
+
+    def generate(*args, **kwargs):
+        key = ("one", "two")[len(calls)]
+        reading_budget.reserve(key, "text", {"max_tokens": 10}, {"cost_in": 1, "cost_out": 1}, "openrouter")
+        calls.append(key)
+        with ai_usage_ledger.connect() as db:
+            reading_budget.settle(db, key, .5)
+        return answer(key)
+
+    monkeypatch.setattr("backend.services.llm_wiki_generation.generate_text", generate)
+
+    def start(limit, quote, spent):
+        return llm_wiki.start_ingest(
+            "resource", "Book", {}, "", "brain", tmp_path, source_table_id="sources",
+            source_table={"id": "sources"}, source_config={"table_id": "sources"},
+            max_cost_usd=limit, reading_plan=reading_progress.baseline(
+                {"cost_usd": quote, "budget": {"spent_usd": spent}}))
+
+    first = start(1, .9, 0)
+    status = llm_wiki_storage.get_job_status(first["job_id"])
+    assert calls == ["one"]
+    assert status["phase"] == "partial" and status["error"] == "reading_budget_forecast_exceeded"
+    assert status["paused_forecast_usd"] > 1
+    assert status["budget"]["spent_usd"] == .5 and status["budget"]["reserved_usd"] == 0
+    with pytest.raises(reading_budget.ReadingBudgetError, match="forecast_exceeded"):
+        start(2, .5, .5)
+    reading_budget_grant.extend(reading_budget.book_account(tmp_path, "sources", "resource"),
+                                status["budget_id"], additional_usd=Decimal("1"), operation_id="approval")
+    second = start(2, .5, .5)
+    assert llm_wiki_storage.get_job_status(second["job_id"])["phase"] == "done"
+    assert calls == ["one", "two"]

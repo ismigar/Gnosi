@@ -491,3 +491,44 @@ it('keeps a live forecast warning distinct from a request to resume', async () =
     expect(dialog.textContent).not.toContain('Check spending before continuing');
     expect(startResourceProcessing).not.toHaveBeenCalled();
 });
+
+it.each(['leave', 'approve', 'failure'] as const)('handles a forecast pause when the user chooses %s', async choice => {
+    const defaults = await vi.mocked(estimateResourceProcessing)({});
+    const budget = { id: 'book', limit_usd: 1, spent_usd: 0.61, remaining_usd: 0.39, reserved_usd: 0 };
+    vi.mocked(findResumableResourceProcessing).mockResolvedValue({
+        ...runningJob, running: false, phase: 'partial', error: 'reading_budget_forecast_exceeded',
+        budget, chunks_done: 28, chunks_total: 28, granularity: 'essential',
+        reading_cost: { forecast_total_usd: 1.11, forecast_remaining_usd: 0.50, forecast_warning: true, models: [] },
+    });
+    vi.mocked(estimateResourceProcessing).mockResolvedValue({ ...defaults, budget, cost_usd: 0.04 });
+    if (choice === 'failure') vi.mocked(extendResourceProcessingBudget).mockRejectedValueOnce(new Error('offline'));
+    else vi.mocked(extendResourceProcessingBudget).mockResolvedValue({ ...budget, limit_usd: 1.11, remaining_usd: 0.5 });
+    const close = vi.fn();
+    const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="resources" onClose={close} />);
+    await flushProcessing();
+    for (const value of ['Processing paused', '$0.61', '$1.00', '$1.11', '$0.11']) expect(dialog.textContent).toContain(value);
+    expect(dialog.textContent).not.toContain('Retry');
+    expect(startResourceProcessing).not.toHaveBeenCalled();
+    if (choice === 'leave') {
+        act(() => { buttonWithText(dialog, 'Leave paused').click(); });
+        await flushProcessing();
+        expect(close).toHaveBeenCalled();
+        expect(extendResourceProcessingBudget).not.toHaveBeenCalled();
+        expect(startResourceProcessing).not.toHaveBeenCalled();
+        return;
+    }
+    const button = buttonWithText(dialog, 'Increase budget and continue');
+    act(() => { button.click(); button.click(); });
+    await flushProcessing();
+    expect(extendResourceProcessingBudget).toHaveBeenCalledTimes(1);
+    expect(extendResourceProcessingBudget).toHaveBeenCalledWith(expect.objectContaining({ additional_usd: 0.11 }));
+    if (choice === 'failure') {
+        expect(startResourceProcessing).not.toHaveBeenCalled();
+        expect(dialog.textContent).toContain('Could not extend');
+    } else {
+        expect(startResourceProcessing).toHaveBeenCalledTimes(1);
+        expect(startResourceProcessing).toHaveBeenCalledWith(expect.objectContaining({
+            max_cost_usd: 1.11, force: false, granularity: 'essential', estimate_id: 'estimate-1',
+        }));
+    }
+});

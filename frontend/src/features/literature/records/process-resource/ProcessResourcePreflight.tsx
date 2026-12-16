@@ -290,7 +290,7 @@ export function ProcessResourcePreflight({
                         <span>
                             {translate(
                                 'budget_below_estimate',
-                                'Available balance or spending limit is below the estimate. Processing will pause and save progress if it runs out.',
+                                'Available balance or spending limit is below the estimate. Gnosi will pause before the next request if the forecast exceeds the limit.',
                             )}
                         </span>
                     </div>

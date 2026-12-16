@@ -300,7 +300,7 @@ def process_status(item_id: str, *, source_table_id: str = "") -> Dict[str, obje
     job = llm_wiki.get_job_status(normalized, str(source_table_id or "").strip())
     # Preserve the balance at refusal. The dialog obtains today's balance
     # separately from the estimate, including after closing and reopening.
-    if (job.get("error") in ("reading_budget_exhausted", "reading_budget_pending_cost")
+    if (job.get("error") in ("reading_budget_exhausted", "reading_budget_pending_cost", "reading_budget_forecast_exceeded")
             and job.get("budget") and not job.get("running")):
         return reading_progress.enrich(job)
     if job.get("budget_id") or job.get("job_id"):

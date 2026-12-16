@@ -100,7 +100,7 @@ def forecast(job: dict[str, Any], budget: dict[str, Any], plan: dict[str, Any]) 
     remaining = max(held, untouched, expected * (1 - ratio))
     total = spent + remaining
     return {"forecast_total_usd": total, "forecast_remaining_usd": remaining,
-            "forecast_warning": remaining > budget["remaining_usd"] + held + 0.005
+            "forecast_warning": remaining > budget["remaining_usd"] + held + 1e-12
             or total > plan["before_usd"] + quote * 1.15 + 0.005}
 
 
@@ -118,7 +118,14 @@ def enrich(job: dict[str, Any]) -> dict[str, Any]:
     plan = job.pop("reading_plan", None) or {}
     from backend.services.reading_cost_observations import live_alert
     alert = live_alert(plan, budget["id"]) if job.get("running") else None
+    projection = forecast(job, budget, plan)
+    # Parallel requests already in flight may have settled since the refusal.
+    paused = job.pop("paused_forecast_usd", None)
+    if paused is not None:
+        total = max(paused, budget["spent_usd"] + budget.get("reserved_usd", 0))
+        projection = {"forecast_total_usd": total, "forecast_remaining_usd": total - budget["spent_usd"],
+                      "forecast_warning": True}
     job["reading_cost"] = {"review_alert": alert, "models": model_usage(budget["id"]),
                            "currency": plan.get("currency") or currency_context(),
-                           **forecast(job, budget, plan)}
+                           **projection}
     return job

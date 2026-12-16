@@ -36,6 +36,36 @@ class ReadingReservationDeclined(ReadingBudgetError):
             return _balance(db, self.budget_id).remaining
 
 
+FORECAST_PAUSE = "reading_budget_forecast_exceeded"
+
+
+@dataclass
+class ForecastGuard:
+    """One latch shared by the worker and its copied parallel contexts."""
+
+    job_id: str
+    paused_total: float | None = None
+
+    def check(self, balance: _Balance) -> None:
+        from backend.services import llm_wiki_storage, reading_progress
+
+        if self.paused_total is not None:
+            raise ReadingBudgetError(FORECAST_PAUSE)
+        job = llm_wiki_storage.get_job_status(self.job_id)
+        projection = reading_progress.forecast(job, {
+            "spent_usd": float(balance.spent), "reserved_usd": float(balance.held),
+            "remaining_usd": float(balance.remaining),
+        }, job.get("reading_plan") or {})
+        total = projection.get("forecast_total_usd")
+        ceiling = balance.spent + balance.held + balance.remaining
+        if total is not None and total > float(ceiling) + 1e-12:
+            self.paused_total = total
+            raise ReadingBudgetError(FORECAST_PAUSE)
+
+
+_forecast: ContextVar[ForecastGuard | None] = ContextVar("reading_forecast", default=None)
+
+
 def schema(db: Any) -> None:
     db.execute("CREATE TABLE IF NOT EXISTS reading_budgets (id TEXT PRIMARY KEY, limit_usd TEXT NOT NULL)")
     db.execute("""CREATE TABLE IF NOT EXISTS reading_reservations (
@@ -197,7 +227,8 @@ def configure(limit: float, identifier: str = "", *, book: BookAccount | None = 
 
 
 @contextmanager
-def session(identifier: str, *, queue_owner: str = "") -> Iterator[None]:
+def session(identifier: str, *, queue_owner: str = "", forecast: ForecastGuard | None = None) -> Iterator[None]:
+    forecast_token = _forecast.set(forecast)
     owner_token = _owner.set(queue_owner)
     token = _current.set(identifier)
     try:
@@ -205,6 +236,7 @@ def session(identifier: str, *, queue_owner: str = "") -> Iterator[None]:
     finally:
         _current.reset(token)
         _owner.reset(owner_token)
+        _forecast.reset(forecast_token)
 
 
 def active() -> bool:
@@ -304,6 +336,8 @@ def reserve(call_id: str, messages: Any, parameters: dict[str, Any], rates: dict
             _record_attempt(call_id, amount)
             return
         balance = _balance(db, identifier)
+        if guard := _forecast.get():
+            guard.check(balance)
         if amount > balance.remaining:
             reason = "reading_budget_pending_cost" if balance.held else "reading_budget_exhausted"
             raise ReadingReservationDeclined(reason, identifier, amount)
