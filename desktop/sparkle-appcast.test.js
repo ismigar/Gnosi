@@ -35,14 +35,16 @@ test(`archive and feed identities are verified with ${pairedTags ? 'paired' : 's
 });
 }
 
-const signingTool = path.join(__dirname, 'native-build/bin/sign_update');
+const { extractSDK } = require('./scripts/sparkle-build.cjs');
 test('the official Sparkle signing tool produces a feed accepted by the independent verifier', {
-  skip: process.platform !== 'darwin' || !fs.existsSync(signingTool) ? 'Requires the provisioned macOS Sparkle SDK' : false,
+  skip: process.platform !== 'darwin' ? 'Requires macOS' : false,
 }, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gnosi-native-feed-test-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const keys = generateKeyPairSync('ed25519');
   const key = keys.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('base64');
+  extractSDK(root, ['./bin/sign_update']);
+  const signingTool = path.join(root, 'bin/sign_update');
   const seed = path.join(root, 'ephemeral-test-key');
   fs.writeFileSync(seed, keys.privateKey.export({ type: 'pkcs8', format: 'der' }).subarray(-32).toString('base64'), { mode: 0o600 });
   const archive = path.join(root, 'Gnosi-3.0.1-arm64.zip');

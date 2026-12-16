@@ -10,10 +10,6 @@ the vault). The graph reads this canonical queue directly.
 
 from __future__ import annotations
 
-from backend.utils.metadata_io import MetadataUnavailable, read_metadata_text
-
-from backend.services.agent_behavior import task_input
-
 import json
 import threading
 import uuid
@@ -21,7 +17,9 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from backend.config.logger_config import get_logger
-from backend.domains.llm_wiki import legacy_ports
+from backend.domains.llm_wiki import connection_proposals, legacy_ports
+from backend.services.agent_behavior import task_input
+from backend.utils.metadata_io import MetadataUnavailable, read_metadata_text
 from backend.utils.open_values import iterable_values
 
 logger = get_logger(__name__)
@@ -175,46 +173,53 @@ def list_graph_edges() -> List[Dict[str, object]]:
 
 
 # ---------------------------------------------------------------------------
-# LLM pass — propose permanent notes from cross-source reading notes
+# LLM pass — grounded, read-only connection proposals
 # ---------------------------------------------------------------------------
 
 
-def _suggest_prompt(reading_notes: List[Dict[str, str]], language: str) -> str:
-    return task_input("knowledge.connections", notes=reading_notes, language=language,
-                      maximum_proposals=MAX_SUGGESTIONS_PER_PASS)
+def _suggest_prompt(
+    notes: list[connection_proposals.Note], language: str,
+    focus: set[str], pending: set[frozenset[str]],
+) -> str:
+    ids = {n["id"] for n in notes}
+    excluded = sorted(sorted(group) for group in pending if group <= ids)
+    return task_input(
+        "knowledge.connections", notes=notes, language=language,
+        maximum_proposals=MAX_SUGGESTIONS_PER_PASS, focus_ids=sorted(focus & ids),
+        pending_groups=excluded[:3 * MAX_SUGGESTIONS_PER_PASS],
+    )
 
 
 def generate_suggestions(
     brain_table_id: str, language: str | None = None, focus_ids: Optional[List[str]] = None
 ) -> int:
-    """Run the LLM pass over the Brain's reading notes and queue proposals.
-
-    ``focus_ids`` (post-ingest mode) limits proposals to groups touching at
-    least one of the given notes; None (lint mode) scans everything. Degrades
-    gracefully: no provider / no parseable plan → 0 added, never raises to the
-    caller's flow.
-    """
+    """Compare eligible notes in a single request, optionally around a focus."""
     try:
         from backend.domains.llm_wiki.suggestion_localization import LANGUAGES, locale_code
         from backend.services import llm_wiki_config
-        locale = locale_code(str(llm_wiki_config.load_config().get("ui_locale") or "en"))
-        language = language or LANGUAGES[locale]
-        locale = next((code for code, name in LANGUAGES.items() if name.casefold() == language.casefold()), locale)
-        notes = _reading_notes_digest(brain_table_id)
-        if len(notes) < 2:
-            return 0
-        from functools import partial
         from backend.services.agent_execution import generate_for
 
-        generate_text = partial(generate_for, "knowledge")
-
-        raw, _model = generate_text(_suggest_prompt(notes, language), timeout=120)
-        parsed = _parse_suggestions(raw, {n["id"] for n in notes}, {n["id"]: n for n in notes})
+        config = llm_wiki_config.load_config()
+        locale = locale_code(str(config.get("ui_locale") or "en"))
+        language = language or LANGUAGES[locale]
+        locale = next((code for code, name in LANGUAGES.items() if name.casefold() == language.casefold()), locale)
+        focus = set(focus_ids or [])
+        digest = _reading_notes_digest(brain_table_id, config, focus)
+        notes = connection_proposals.select_notes(digest, focus)
+        if not notes:
+            return 0
+        by_id = {n["id"]: n for n in notes}
+        pending = {
+            frozenset(str(key) for key in members)
+            for item in load_queue() if isinstance(members := item.get("member_ids"), list)
+        }
+        if not connection_proposals.has_new_group(notes, focus, pending):
+            return 0
+        prompt = _suggest_prompt(notes, language, focus, pending)
+        raw, _model = generate_for("knowledge", prompt, timeout=120)
+        parsed = _parse_suggestions(raw, set(by_id), by_id, focus=focus, pending=pending)
         for suggestion in parsed:
             suggestion["source_locale"] = locale
-        if focus_ids:
-            focus = set(focus_ids)
-            parsed = [s for s in parsed if focus & set(iterable_values(s["member_ids"]))]
         return add_suggestions(parsed)
     except MetadataUnavailable:
         raise
@@ -223,91 +228,87 @@ def generate_suggestions(
         return 0
 
 
-def _reading_notes_digest(brain_table_id: str) -> List[Dict[str, str]]:
-    """Compact digest of readings and existing manual permanent notes."""
+def _reading_notes_digest(
+    brain_table_id: str, config: dict[str, object], focus: set[str],
+) -> list[connection_proposals.Note]:
+    """Check metadata before opening potentially cloud-backed note bodies."""
+    from backend.domains.llm_wiki.brain_fields import role_value
     from backend.services import llm_wiki_config, llm_wiki_storage
-    from backend.services.llm_wiki import _fonts_ids
 
-    out: List[Dict[str, str]] = []
-    for p in legacy_ports.table_pages(brain_table_id):
-        meta = llm_wiki_storage.page_metadata(p)
-        if meta.get("is_template"):
+    table = legacy_ports.table_by_id(brain_table_id) or {}
+    fields = connection_proposals.source_fields(table, config)
+    pages = legacy_ports.table_pages(brain_table_id)
+    notes: list[connection_proposals.Note] = []
+    paths: dict[str, Path] = {}
+    for page, meta in zip(pages, llm_wiki_storage.page_metadata_batch(pages), strict=True):
+        if (meta.get("is_template") or meta.get("llm_wiki_stale") or meta.get("llm_wiki_role")
+                or meta.get("llm_wiki_review_status") == "pending"):
             continue
-        note_type = llm_wiki_config.metadata_note_type(meta)
+        note_type = llm_wiki_config.metadata_note_type(meta) or llm_wiki_config.note_type_kind(
+            role_value(meta, table, config, "note_type")
+        )
         if note_type not in {"lectura", "permanent"}:
             continue
-        if meta.get("llm_wiki_stale"):
+        key = page.get("id") if isinstance(page, dict) else getattr(page, "id", None)
+        identifier = str(key or meta.get("id") or "").strip()
+        path = page.get("path") if isinstance(page, dict) else getattr(page, "path", None)
+        if not identifier or not path or identifier in paths:
             continue
-        body = ""
-        path = getattr(p, "path", None)
-        if path:
-            try:
-                raw = read_metadata_text(Path(path), encoding="utf-8")
-                body = raw.split("---", 2)[2] if raw.startswith("---") else raw
-            except MetadataUnavailable:
-                raise
-            except Exception:  # noqa: BLE001
-                body = ""
-        fonts = _fonts_ids(meta)
-        out.append(
-            {
-                "id": str(getattr(p, "id", "") or meta.get("id") or ""),
-                "title": str(getattr(p, "title", "") or ""),
-                "source": fonts[0] if fonts else "?",
-                "excerpt": body,
-                "note_type": note_type,
-            }
-        )
-    return out
+        title = page.get("title") if isinstance(page, dict) else getattr(page, "title", None)
+        paths[identifier] = Path(path)
+        notes.append({
+            "id": identifier,
+            "title": str(title or meta.get("title") or ""),
+            "source": connection_proposals.source_id(meta, table, fields),
+            "note_type": note_type,
+        })
+    if not connection_proposals.comparable(notes) or (focus and focus.isdisjoint(paths)):
+        return []
+    return _with_excerpts(notes, paths)
+
+
+def _with_excerpts(
+    notes: list[connection_proposals.Note], paths: dict[str, Path],
+) -> list[connection_proposals.Note]:
+    result = []
+    for note in notes:
+        try:
+            raw = read_metadata_text(paths[note["id"]], encoding="utf-8")
+        except MetadataUnavailable:
+            raise
+        except (OSError, UnicodeError):
+            continue
+        body = connection_proposals.excerpt(raw)
+        if body:
+            result.append({**note, "excerpt": body})
+    return result
 
 
 def _parse_suggestions(
-    raw: str,
-    valid_ids: set[str],
-    notes_by_id: Dict[str, Dict[str, str]],
-) -> List[Dict[str, object]]:
-    """Tolerant parse + validation: members must exist, be ≥2, and span ≥2
-    DIFFERENT sources (the whole point of a permanent note)."""
-    import re
-
-    cleaned = re.sub(r"^```(?:json)?|```$", "", (raw or "").strip(), flags=re.MULTILINE).strip()
-    start, end = cleaned.find("{"), cleaned.rfind("}")
+    raw: str, valid_ids: set[str], notes_by_id: dict[str, connection_proposals.Note],
+    *, focus: set[str] | None = None, pending: set[frozenset[str]] | None = None,
+) -> list[dict[str, object]]:
+    """Apply the review cap only to new, grounded proposals in scope."""
+    start, end = raw.find("{"), raw.rfind("}")
     try:
-        data = json.loads(cleaned[start : end + 1] if (start != -1 and end > start) else cleaned)
-    except MetadataUnavailable:
-        raise
-    except Exception:  # noqa: BLE001
+        data = json.loads(raw[start : end + 1] if start != -1 and end > start else raw)
+    except ValueError:
         logger.warning("llm_wiki: could not parse suggestions JSON")
         return []
     items = data.get("suggestions") if isinstance(data, dict) else None
-    out: List[Dict[str, object]] = []
-    for s in items if isinstance(items, list) else []:
-        if not isinstance(s, dict):
+    out: list[dict[str, object]] = []
+    seen = set(pending or ())
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
             continue
-        members = [
-            str(m).strip() for m in (s.get("member_ids") or []) if str(m).strip() in valid_ids
-        ]
-        members = list(dict.fromkeys(members))
-        sources = {notes_by_id[m]["source"] for m in members if notes_by_id[m]["source"] != "?"}
-        has_manual_permanent = any(notes_by_id[m].get("note_type") == "permanent" for m in members)
-        if len(members) < 2 or (len(sources) < 2 and not has_manual_permanent):
+        proposal = connection_proposals.validate(item, notes_by_id)
+        if proposal is None:
             continue
-        title = str(s.get("title") or "").strip()
-        if not title:
+        members = frozenset(str(m) for m in iterable_values(proposal["member_ids"]))
+        if members in seen or not members <= valid_ids or (focus and not focus & members):
             continue
-        out.append(
-            {
-                "id": str(uuid.uuid4()),
-                "title": title,
-                "kind": str(s.get("kind") or "connection").strip().lower(),
-                "why": str(s.get("why") or "").strip(),
-                "evidence": [
-                    str(item).strip() for item in (s.get("evidence") or []) if str(item).strip()
-                ][:3],
-                "member_ids": members,
-                "member_titles": [notes_by_id[m]["title"] for m in members],
-            }
-        )
+        seen.add(members)
+        out.append(proposal)
         if len(out) >= MAX_SUGGESTIONS_PER_PASS:
             break
     return out

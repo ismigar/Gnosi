@@ -348,6 +348,21 @@ describe('GlobalSearchModal', () => {
   });
 
 
+  it('scrolls the selected result into view in both directions', async () => {
+    renderModal({});
+    await setInputValue(requiredInput(), 'note');
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
+    for (const [key, title] of [['ArrowDown', 'Gamma'], ['ArrowUp', 'Beta note']] as const) {
+      scroll.mockClear();
+      act(() => {
+        dispatchWindowEvent(new KeyboardEvent('keydown', { bubbles: true, key }));
+      });
+      expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+      expect(scroll.mock.contexts[0]).toBe(buttonWithText(title));
+    }
+  });
+
+
   it('moves the selection with arrows and opens it with Enter', async () => {
     const onClose = vi.fn();
     const onNoteSelect = vi.fn();

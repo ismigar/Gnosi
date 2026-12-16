@@ -113,6 +113,7 @@ def isolated_environment(parent: Mapping[str, str], temporary: Path) -> dict[str
             "GNOSI_BASE_URL": "http://127.0.0.1:9",
             "GNOSI_API_TOKEN": "",
             "GNOSI_TEST_STORAGE_STATE": str(temporary / "unused-auth-state.json"),
+            "GNOSI_VERIFY_ONLY": "1",
             "UV_NO_SYNC": "1",
             "UV_FROZEN": "1",
             "UV_CACHE_DIR": str(temporary / "cache" / "uv"),

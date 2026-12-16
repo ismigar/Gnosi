@@ -255,6 +255,12 @@ describe('GraphPage', () => {
     expect(container.querySelector('.gnosi-busy-spinner')).not.toBeNull();
     expect(container.querySelector('[role="progressbar"]')).toBeNull();
   });
+  it('explains partial metadata without reporting zero unreadable folders', async () => {
+    mockedFetchGraph.mockResolvedValue({ edges: [], legend: { clusters: [], kinds: [] }, nodes: [], partial: true, skipped_dirs: [] });
+    await renderLoadedPage();
+    expect(container.textContent).toContain('Some graph metadata could not be read');
+    expect(container.textContent).not.toContain('vault folders could not be read');
+  });
   it('shows available graph data without an artificial loading delay', async () => {
     await renderLoadedPage();
     expect(container.querySelector('[data-testid="graph-viewer"]')).not.toBeNull();

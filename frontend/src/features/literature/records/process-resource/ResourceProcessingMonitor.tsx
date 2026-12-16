@@ -7,6 +7,8 @@ import { useProcessResourceController } from './useProcessResourceController';
 import { ProcessResourceModalView } from './ProcessResourceModalView';
 import { getProcessPhase, getProgressPercent } from './processResourceModel';
 import { dismissResourceProcessingTask, resetResourceProcessingTasks, useResourceProcessingTasks, type ResourceProcessingTask } from './resourceProcessingTasks';
+import { ReadingQueuePanel } from './ReadingQueuePanel';
+import { useReadingQueue } from './useReadingQueue';
 import './resource-processing-monitor.css';
 
 function ProcessingDetails({ task, onClose }: { readonly task: ResourceProcessingTask; readonly onClose: () => void }) {
@@ -67,12 +69,24 @@ export function ResourceProcessingMonitor() {
     const tasks = useResourceProcessingTasks();
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const selected = tasks.find(task => task.id === selectedId && task.background);
-    const background = tasks.filter(task => task.background);
+    const controls = useReadingQueue(tasks.some(task => task.state === 'running'), true);
+    const queue = controls.queue;
+    const background = tasks.filter(task => task.background && !(task.job?.phase === 'queued'
+        && queue?.items.some(item => item.item_id === task.noteId && item.source_table_id === (task.sourceTableId ?? task.job?.source_table_id))));
+    const showQueue = Boolean(queue?.items.length || queue?.paused);
+    const visibleItems = queue?.items.filter(item => item.state !== 'running' || !background.some(task =>
+        task.state === 'running' && task.noteId === item.item_id && (task.sourceTableId ?? task.job?.source_table_id) === item.source_table_id));
     // The shell remounts this monitor on Vault or account changes, never on navigation.
     useEffect(() => () => { resetResourceProcessingTasks(); }, []);
     return <>
-        {background.length > 0 && <section className="resource-processing-monitor" aria-label={t('llm_wiki.background_title', 'Resource processing')}>
-            {background.map(task => <ProcessingCard key={task.id} task={task} onOpen={() => { setSelectedId(task.id); }} />)}
+        {(showQueue || background.length > 0) && <section className="resource-processing-monitor" aria-label={t('llm_wiki.background_title', 'Resource processing')}>
+            {background.filter(task => task.state === 'running').map(task =>
+                <ProcessingCard key={task.id} task={task} onOpen={() => { setSelectedId(task.id); }} />)}
+            {showQueue && queue && visibleItems && <div className="resource-processing-card">
+                <ReadingQueuePanel controls={{ ...controls, queue: { ...queue, items: visibleItems } }} />
+            </div>}
+            {background.filter(task => task.state !== 'running').map(task =>
+                <ProcessingCard key={task.id} task={task} onOpen={() => { setSelectedId(task.id); }} />)}
         </section>}
         {selected && <ProcessingDetails task={selected} onClose={() => { setSelectedId(null); }} />}
     </>;

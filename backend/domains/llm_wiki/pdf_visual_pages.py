@@ -180,9 +180,8 @@ def _has_positioned_labels(page: Any) -> bool:
 
 def _sample_page_images(
     reader: Any, target_pages: list[int], total_pages: int,
-) -> tuple[dict[int, list[tuple[str, int, int]]], Counter[str], set[tuple[int, int]]]:
+) -> tuple[dict[int, list[tuple[str, int, int]]], Counter[str]]:
     image_hash_counts: Counter[str] = Counter()
-    image_size_counts: Counter[tuple[int, int]] = Counter()
     page_images: dict[int, list[tuple[str, int, int]]] = defaultdict(list)
     sample_pages = sorted(set(target_pages) | set(range(1, min(total_pages, 12) + 1)))
     target_set = set(target_pages)
@@ -195,23 +194,17 @@ def _sample_page_images(
         if number in target_set:
             page_images[number] = sigs
         image_hash_counts.update({key for key, _, _ in sigs})
-        image_size_counts.update({(w, h) for _, w, h in sigs})
-    sample_count = len(sample_pages)
-    backdrop_sizes = {
-        size for size, count in image_size_counts.items()
-        if sample_count >= 4 and count >= max(4, int(sample_count * 0.6))
-    }
-    return page_images, image_hash_counts, backdrop_sizes
+    # Different scans often share dimensions. Only identical content can be a repeated backdrop.
+    return page_images, image_hash_counts
 
 
 def _page_visual_reasons(
     page: Any,
     images: list[tuple[str, int, int]],
     hash_counts: Counter[str],
-    backdrop_sizes: set[tuple[int, int]],
 ) -> tuple[str, ...]:
     reasons: list[str] = []
-    if any(w >= _MIN_IMAGE_PX and h >= _MIN_IMAGE_PX and hash_counts[key] < 3 and (w, h) not in backdrop_sizes
+    if any(w >= _MIN_IMAGE_PX and h >= _MIN_IMAGE_PX and hash_counts[key] < 3
            for key, w, h in images):
         reasons.append("image")
     if _has_multicolumn_or_table_layout(page):
@@ -220,6 +213,13 @@ def _page_visual_reasons(
         reasons.append("diagram_or_chart")
     elif _has_positioned_labels(page):
         reasons.append("positioned_labels")
+    if reasons == ["image"]:
+        from backend.domains.llm_wiki.review_page_planning import scanned_prose
+        try:
+            if scanned_prose(page.extract_text() or "", images, float(page.cropbox.width), float(page.cropbox.height)):
+                return ("scanned_prose",)
+        except (AttributeError, TypeError, ValueError, OSError):
+            pass
     return tuple(reasons)
 
 
@@ -242,12 +242,12 @@ def detect_visual_pdf_pages(
             target_pages = sorted(p for p in (pages or range(1, total_pages + 1)) if 1 <= p <= total_pages)
             if not target_pages:
                 return {}
-            page_images, hash_counts, backdrop_sizes = _sample_page_images(reader, target_pages, total_pages)
+            page_images, hash_counts = _sample_page_images(reader, target_pages, total_pages)
             return {
                 number: reasons
                 for number in target_pages
                 if (reasons := _page_visual_reasons(
-                    reader.pages[number - 1], page_images.get(number, []), hash_counts, backdrop_sizes,
+                    reader.pages[number - 1], page_images.get(number, []), hash_counts,
                 ))
             }
     except (OSError, ValueError, IndexError, KeyError, TypeError, PdfReadError):
@@ -342,3 +342,17 @@ def _encode_bounded_png(image: Image.Image) -> bytes | None:
             break
         current = current.resize((next_w, next_h), Image.Resampling.LANCZOS)
     return None
+
+
+def visual_pages_for_origins(origins: list[dict[str, object]]) -> dict[str, dict[int, tuple[str, ...]]]:
+    result: dict[str, dict[int, tuple[str, ...]]] = {}
+    for origin in origins:
+        if str(origin.get("kind", "")).lower() != "pdf":
+            continue
+        origin_id = str(origin.get("origin_id") or "")
+        path, digest = origin.get("_annotation_pdf_path"), origin.get("_annotation_pdf_sha256")
+        if origin_id and isinstance(path, str) and isinstance(digest, str):
+            detected = detect_visual_pdf_pages(Path(path), digest)
+            if detected:
+                result[origin_id] = detected
+    return result

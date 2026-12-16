@@ -1,7 +1,9 @@
+import { ReadingProgressDetails } from './ReadingProgressDetails';
 import { BusySpinner, ProgressBar } from '../../../../shared/ui/loading/ActivityIndicator';
 import { ModalPortal } from '../../../../shared/ui/ModalPortal';
 import { useState, type RefObject } from 'react';
 import { ConfirmModal } from '../../../../shared/ui/dialogs/ConfirmModal';
+import { QueuePreflight } from './ReadingQueuePanel';
 import { ProcessResourcePreflight } from './ProcessResourcePreflight';
 import { ProcessResourceResult } from './ProcessResourceResult';
 import { AlertTriangle, BrainCircuit, X } from 'lucide-react';
@@ -151,6 +153,9 @@ export function ProcessResourceModalView({
                             onExtendBudget={onExtendBudget} />
                     ) : null}
 
+                    {(state === 'confirm' || state === 'error') && <QueuePreflight />}
+
+                    {job && <ReadingProgressDetails job={job} estimate={estimate} />}
                     {state === 'running' ? (
                         <div className="flex items-center gap-3 rounded-lg border border-[var(--border-primary)] p-3">
                             {progress === null && <BusySpinner className="text-[var(--gnosi-primary)]" size={18} />}
@@ -162,15 +167,6 @@ export function ProcessResourceModalView({
                                     )}</span>
                                     {progress !== null && <span className="text-[var(--text-secondary)] tabular-nums">{progress}%</span>}
                                 </div>
-                                {(job?.chunks_total ?? 0) > 0 ? (
-                                    <div className="text-xs text-[var(--text-secondary)]/70">
-                                        {translate(
-                                            'fragments_progress',
-                                            '{{count}} of {{total}} fragments completed',
-                                            { count: job?.chunks_done ?? 0, total: job?.chunks_total ?? 0 },
-                                        )}
-                                    </div>
-                                ) : null}
                                 {(job?.pending_passages ?? 0) > 0 ? (
                                     <div className="text-xs text-[var(--text-secondary)]">
                                         {translate('reading_pending_count', '{{count}} passages awaiting review', { count: job?.pending_passages ?? 0 })}
@@ -202,7 +198,10 @@ export function ProcessResourceModalView({
                                 size={18}
                             />
                             <div className="text-xs text-red-500 min-w-0 flex-1 [overflow-wrap:anywhere]">
-                                {isProviderRateLimit(error) ? translate(
+                                {job?.reading_stop_reason === 'review_output_limit' ? translate(
+                                    'review_output_limit',
+                                    'The reviewer reached its response limit. Validated notes are saved. Resume to review the remaining notes.',
+                                ) : isProviderRateLimit(error) ? translate(
                                     'error_rate_limit',
                                     'The AI provider is limiting requests. Wait a few minutes or check your account limits, then retry.',
                                 ) : error}

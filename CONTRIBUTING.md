@@ -50,14 +50,38 @@ pnpm docs:build
 
 ### First-time setup (fresh clone)
 
-Build the bundled PDF/EPUB reader once (the build artifacts are not committed):
+Run `bash scripts/runtime/install-worktree-hook.sh` once per trusted local
+clone to enable automatic setup on `git worktree add`. The shared Git
+post-checkout hook runs synchronously on the initial linked checkout only.
+It leaves custom hooks alone and skips ordinary switches and checkouts without
+files. In addition to the history of origin/main and the approved installer,
+it accepts the current tip of each local `daily/YYYY-MM-DD` after a local
+commit, merge, cherry-pick or completed rebase recorded in its reflog.
+Local development branches of any name also qualify before integration
+when the checkout matches a local branch tip and Git records local creation
+of every commit beyond those bases, including both sides of merges.
+No push is needed. A fetched parent, unverified rewrite or expired reflog
+can prevent automatic setup. Integrating code into the batch authorizes
+running its setup scripts. Remote-only refs and creating a branch from a PR do not
+grant this trust. An additional reviewed tip can be approved with
+`git config --local --add gnosi.trustedSetupCommit "$(git rev-parse HEAD)"`.
+Use `GNOSI_SKIP_WORKTREE_SETUP=1` for a source-only worktree. A failed
+setup leaves the checkout in place. Correct the error and retry from there.
 
-```bash
-git submodule update --init --recursive
-scripts/runtime/build-zotero-reader.sh
-```
+For manual setup or a retry, use
+`bash scripts/runtime/setup-worktree.sh` (or `pnpm setup:worktree`).
+It installs the locked workspace and Python dependencies including docs-ci,
+prepares the reader, warms the Playwright Chromium cache and verifies the
+Sparkle archive on macOS. Run this before the validation gate, which never
+downloads these tools. No global installation is needed for them.
 
-Without this step, documents in the vault return 404 in the reader. Re-run it whenever you update the submodule.
+For ordinary development, frontend dev and build prepare missing PDF/EPUB
+reader assets on demand. The POSIX build initializes only missing reader
+submodules. Resolve checkout mismatches yourself and run
+`bash scripts/runtime/build-zotero-reader.sh` again after updating the reader.
+Set `GNOSI_VERIFY_ONLY=1` to prevent automatic reader, browser and Sparkle
+downloads on every platform. pnpm 11 does not export command-line offline
+flags to child scripts. Detection of those flags is best-effort on POSIX.
 
 ### Run natively (recommended)
 
@@ -207,13 +231,9 @@ pnpm lint:frontend
 uv run pytest
 ```
 
-**End-to-end** — Playwright tests live in `tests/e2e/`. First time:
-
-```bash
-pnpm test:e2e:install
-```
-
-Then run them against the running app:
+**End-to-end** — Playwright tests live in `tests/e2e/`. The test commands
+prepare Chromium on demand. Use `pnpm test:e2e:install` to prewarm it.
+Run against the running app:
 
 ```bash
 pnpm test:e2e

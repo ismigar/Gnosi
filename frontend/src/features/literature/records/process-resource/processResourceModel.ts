@@ -23,6 +23,7 @@ export const NO_BRAIN_TABLE_ERROR = 'No Brain table is configured';
 
 
 export const PHASE_LABELS = {
+    queued: 'Waiting in queue',
     done: 'Done',
     error: 'Error',
     indexing: 'Updating indexes and log…',
@@ -114,7 +115,7 @@ export function getPollingIdentifier(
     response: ResourceProcessingStart,
     noteId: string,
 ): string {
-    return response.job_id || noteId;
+    return response.job.phase === 'queued' ? noteId : response.job_id || noteId;
 }
 
 

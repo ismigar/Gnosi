@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from backend.domains.llm_wiki.chunking import encoded, reading_chunk_budget, reading_chunks, records
 from backend.domains.llm_wiki.contextual_reading import fingerprint
@@ -12,7 +12,7 @@ from backend.domains.llm_wiki.reading_action_contracts import action_schemas
 from backend.services import llm_wiki, llm_wiki_config, llm_wiki_extractors, llm_wiki_storage
 from backend.services.llm_wiki_reading_runtime import prepare_reading_runtime
 from backend.services.agent_context_budget import reading_price_counter
-from backend.services import reading_budget
+from backend.services import reading_budget, reading_review_forecast
 from backend.services.ai_usage_dashboard import currency_context
 from backend.domains.llm_wiki.reading_batch_recovery import batch_limit, reduce_batch
 from backend.domains.llm_wiki.semantic_context import state_progress
@@ -42,15 +42,48 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
     parts = identity_parts(runtime.identity, chunks, dimensions, index, granularity=granularity) if semantic else {}
     saved, previous_plans = _saved_state(previous, identity, semantic, force, source_title, language, parts,
                                          getattr(runtime, "compatible_legacy_revision", None))
+    draft_source = None
+    if force and reviewer and previous.get("phase") == "done" and previous.get("job_id"):
+        from backend.domains.llm_wiki.incremental_reading import reusable_drafts
+        prior = llm_wiki_storage.load_checkpoint(str(previous["job_id"]), "semantic-state")
+        saved = reusable_drafts(prior, parts, fingerprint([source_title, language]), origins, chunks,
+                                dimensions, reviewer.identity)
+        draft_source = _draft_reference(previous, saved)
     count, token_method = reading_price_counter(runtime.provider, runtime.model)
     batch_size = batch_limit(batch_size, saved)
     remaining = [chunk for chunk in chunks if str(chunk["id"]) not in saved.get("plans", {})]
     source_tokens = sum(count(str(segment.get("text", ""))) for origin in origins for segment in records(origin.get("segments")))
+    budget = None
+    if previous.get("job_id") or previous.get("budget_id"):
+        budget = reading_budget.book_status(str(previous.get("budget_id") or ""), vault_root, str(source_table.get("id") or ""), resource_id)
     semantic_cost = {}
+    from backend.services.reading_cost_observations import observations
+    budget_id = str((budget or {}).get("id") or "")
+    scope = getattr(getattr(reviewer, "snapshot", None), "scope", None)
+    history = observations(scope, budget_id, reviewer.provider, reviewer.model) if reviewer else []
+    joint = reading_review_forecast.Work()
+    projected = saved
+    def route_review(planned: int) -> tuple[int, int]:
+        nonlocal joint, projected
+        from backend.domains.llm_wiki.contextual_reading import ContextualReader
+        from backend.domains.llm_wiki.ingestion import IngestionDependencies
+        if reviewer is None:
+            return planned, 0
+        # Only the read-only token counter and context budget are used during planning.
+        from backend.domains.llm_wiki.reading_language import reading_language
+        prose = reading_language(language, chunks, saved)
+        reader = ContextualReader(cast(IngestionDependencies, runtime), chunks, origins, source_title, prose, index, dimensions)
+        from backend.services.reading_coverage_forecast import projected_state
+        projected = projected_state(reader, saved, reviewer.identity)
+        regular, joint = reading_review_forecast.allocate(reader, reviewer, saved, planned,
+            budget_id, factors.review_escalation_rate, history)
+        return regular, joint.calls - joint.followups
     if semantic:
+        from backend.domains.llm_wiki.pdf_visual_pages import visual_pages_for_origins
         from backend.services.reading_semantic_estimate import phase_estimate
         semantic_cost = phase_estimate(runtime, chunks, remaining, dimensions, saved, batch_size,
-                                       price_count=count, granularity=granularity)
+                                       visual=visual_pages_for_origins(origins) if remaining else {},
+                                       price_count=count, granularity=granularity, route_review=route_review)
         calls = semantic_cost["planned_calls"]
         restore_calls = 0
         input_bound = semantic_cost["input_token_bound"]
@@ -87,7 +120,7 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
         from backend.domains.llm_wiki.review_draft_batches import additional_review_calls, check_draft_capacity
         check_draft_capacity(reviewer, chunks, saved.get("plans", {}), dimensions, source_title, language)
         review_rates = _rates(reviewer)
-        sampled, sample_count, targeted = independent_work(chunks, saved, reviewer.identity, granularity=granularity)
+        sampled, sample_count, targeted = independent_work(chunks, projected, reviewer.identity, granularity=granularity)
         # Forecast one extra flagged passage per remaining extraction batch. Allow
         # every remaining passage and additional map reductions in the upper projection.
         remaining_segments = sum(len(records(c.get("segments"))) for c in remaining)
@@ -101,9 +134,10 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
         typical_passage = max(1, sum(review_count(encoded(segment)) for chunk in chunks for segment in records(chunk.get("segments")))
                               // max(1, sum(len(records(c.get("segments"))) for c in chunks)))
         input_per_call = review_count(reviewer.instructions) + 6 * typical_passage + 4096
-        review_calls, review_input, review_output, review_bound = independent_estimate(
+        audit = independent_estimate(
             reviewer, review_count, expected_passages, targeted, extra_batches, int(not completed), typical_passage,
-            granularity=granularity)
+            granularity=granularity, history=tuple(history))
+        review_calls, review_input, review_output, review_bound = audit.calls, audit.inputs, audit.outputs, 16384 * audit.calls
         possible_reviews = min(passages, sample_count + remaining_segments)
         extra_calls = max(0, possible_reviews + extra_batches + int(not completed) - review_calls)
         if possible_reviews > 1:
@@ -111,8 +145,25 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
         # Each remaining passage can also need a source-grounded correction
         # during extraction, before its independent final audit.
         review_low, review_high, _ = _quote(reviewer, review_rates, True, review_input, review_output, review_bound,
-            {"evidence_input_token_bound": extra_calls * input_per_call + remaining_segments * reviewer.input_budget,
+            {"evidence_input_token_bound": extra_calls * input_per_call + remaining_segments * reviewer.input_budget + max(0, audit.original_inputs - review_input),
              "evidence_output_token_bound": (extra_calls + remaining_segments) * 16384})
+        if review_low is not None and review_high is not None:
+            measured, _, _ = _quote(reviewer, review_rates, True, audit.observed_inputs, audit.observed_outputs, 0, {})
+            review_low += max(0.0, audit.observed_usd - (measured or 0))
+            review_high = max(review_low, review_high)
+        audit_cost = review_low
+        joint_low: float | None = 0.0
+        if joint.calls:
+            joint_low, joint_high = _joint_quote(reviewer, review_rates, joint)
+            if review_low is not None and review_high is not None and joint_low is not None and joint_high is not None:
+                review_low += joint_low
+                review_high += joint_high
+            semantic_cost["phase_calls"]["review"] += joint.calls
+            calls += joint.calls
+            input_bound += joint.inputs
+            output_assumed += joint.outputs
+            output_bound += joint.calls * 16384
+        breakdown = _breakdown(reviewer, review_rates, low, joint, joint_low, audit, audit_cost)
         low = low + review_low if low is not None and review_low is not None else None
         high = high + review_high if high is not None and review_high is not None else None
         priced = priced and review_rates is not None
@@ -122,21 +173,22 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
         output_bound += review_bound
         semantic_cost["phase_calls"]["independent_review"] = review_calls
         review_agent_id, review_agent_name, review_agent_managed_by = _agent_identity(reviewer)
-        review_fields = {"review_provider": reviewer.provider, "review_model": reviewer.model,
+        review_fields = {"phase_costs": breakdown, "_joint_cost": joint_low, "_joint_calls": joint.calls, "_audit_cost": audit_cost,
+            "_audits": len(saved.get("independent_reviews", {})) if saved.get("independent_revision") == reviewer.identity else 0,
+            "_audit_passages": expected_passages, "_synthesis": int(not completed),
+            "review_provider": reviewer.provider, "review_model": reviewer.model,
             "review_agent_id": review_agent_id, "review_agent_name": review_agent_name,
             "review_agent_managed_by": review_agent_managed_by,
             "review_cost_in_per_million_usd": review_rates["cost_in"] if review_rates else None,
             "review_cost_out_per_million_usd": review_rates["cost_out"] if review_rates else None}
         identity = job_identity(identity, reviewer.identity)
-    budget = None
-    if previous.get("job_id") or previous.get("budget_id"):
-        budget = reading_budget.book_status(str(previous.get("budget_id") or ""), vault_root, str(source_table.get("id") or ""), resource_id)
     agent_id, agent_name, agent_managed_by = _agent_identity(runtime)
     review_checkpoint_job_id = str(previous.get("job_id") or "").strip()
     can_publish_with_warnings = bool(review_checkpoint_job_id and previous.get("published_with_warnings") is not True
                                      and not any(origin.get("kind") in {"audio", "video"} for origin in origins)
                                      and _can_publish_with_warnings(semantic, remaining, saved))
-    return {**semantic_cost, **review_fields, "_reading_identity": identity, "estimate_id": fingerprint([identity, source_title, language, rates, batch_size, len(saved.get("plans", {})), previous_plans, token_method, input_bound, output_assumed, high, flex, *([granularity] if granularity != "balanced" else [])]),
+    from backend.services.reading_progress import coverage
+    return {"_draft_source": draft_source, "_reviewed": coverage(saved)["review_done"] if semantic else 0, **semantic_cost, **review_fields, "_reading_identity": identity, "estimate_id": fingerprint([identity, source_title, language, rates, batch_size, *([draft_source] if draft_source else []), len(saved.get("plans", {})), previous_plans, token_method, input_bound, output_assumed, low, high, flex, *([granularity] if granularity != "balanced" else [])]),
             "granularity": granularity,
             "agent_id": agent_id, "agent_name": agent_name, "agent_managed_by": agent_managed_by,
             "provider": runtime.provider, "model": runtime.model, "currency": "USD", "priced": priced,
@@ -153,6 +205,11 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
             "can_publish_saved_review": _can_publish_saved(semantic, remaining, saved),
             "can_publish_with_warnings": can_publish_with_warnings,
             "review_checkpoint_job_id": review_checkpoint_job_id if can_publish_with_warnings else None}
+
+
+def _draft_reference(previous: dict[str, Any], saved: dict[str, Any]) -> dict[str, str] | None:
+    from backend.domains.llm_wiki.reading_identity import canonical_hash
+    return {"job": str(previous["job_id"]), "digest": canonical_hash(saved)} if saved else None
 
 
 def _agent_identity(runtime: Any) -> tuple[str | None, str | None, str | None]:
@@ -232,6 +289,43 @@ def _quote(runtime: Any, rates: Any, semantic: bool, input_bound: int, output_as
             high_out *= 1.5
         high = (2 if semantic else 3)*(repair_input*high_in+repair_output*high_out)/1_000_000*1.10
     return low, high, flex
+
+
+def _breakdown(reviewer: Any, rates: Any, reading: float | None, joint: reading_review_forecast.Work,
+               joint_cost: float | None, audit: Any, audit_cost: float | None) -> dict[str, Any] | None:
+    if reading is None or joint_cost is None or audit_cost is None:
+        return None
+    corrections, _, _ = _quote(reviewer, rates, True, audit.correction_inputs, audit.correction_outputs, 0, {})
+    repairs = min(corrections or 0.0, audit_cost)
+    contingent, _, _ = _quote(reviewer, rates, True, audit.contingency_inputs, audit.contingency_outputs, 0, {})
+    allowance = min(repairs, contingent or 0.0)
+    visual = total = 0.0
+    for group, part in joint.parts:
+        amount = _joint_quote(reviewer, rates, part)[0] or 0.0
+        total += amount
+        # Evidence requests share the observed group average. Nonvisual PDF
+        # repairs are corrections even on their first call.
+        if group.visual:
+            visual += amount * (part.calls - part.followups) / max(1, part.calls)
+    visual = joint_cost * visual / total if total else 0.0
+    return {"reading_usd": reading, "visual_usd": visual, "contingency_usd": allowance,
+            "corrections_usd": repairs - allowance + max(0, joint_cost - visual),
+            "audit_usd": audit_cost - repairs, "audit_samples": audit.samples}
+
+
+def _joint_quote(reviewer: Any, rates: Any, work: reading_review_forecast.Work) -> tuple[float | None, float | None]:
+    from backend.domains.llm_wiki.semantic_review_evidence import MAX_EVIDENCE_ROUNDS
+    rounds = MAX_EVIDENCE_ROUNDS * (work.calls - work.followups) - work.followups
+    low, high, _ = _quote(reviewer, rates, True, work.inputs, work.outputs, 16384 * work.calls,
+                          {"evidence_input_token_bound": rounds * reviewer.input_budget,
+                           "evidence_output_token_bound": rounds * 16384})
+    if low is None or high is None:
+        return None, None
+    # Reprice settled token volumes at the current tariff. Keep historical
+    # spend as a floor when the ledger includes extra provider charges.
+    observed, _, _ = _quote(reviewer, rates, True, work.observed_inputs, work.observed_outputs, 0, {})
+    low += max(0, work.observed_usd - (observed or 0))
+    return low, max(high, low)
 
 
 def _saved_state(previous: dict[str, Any], identity: str, semantic: bool, force: bool,

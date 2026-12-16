@@ -6,18 +6,52 @@ from backend.domains.llm_wiki.semantic_review_evidence import MAX_EVIDENCE_ROUND
 
 import math
 from collections.abc import Callable
+from dataclasses import dataclass
+from backend.services.reading_cost_observations import Observation
 from typing import Any
 
 from backend.domains.llm_wiki.chunking import encoded
 from backend.domains.llm_wiki.reading_granularity import granularity_estimate_factors
-from backend.domains.llm_wiki.semantic_context import chunk_view, groups, overview_groups
+from backend.domains.llm_wiki.semantic_context import chunk_view, extraction_groups, overview_groups
 from backend.domains.llm_wiki.semantic_contracts import interpretation_schema
 from backend.domains.llm_wiki.semantic_map_reduction import map_limit, reduction_groups
 
 
+def _unfinished_reviews(saved: dict[str, Any], count: int, planned: int) -> int:
+    """Forecast outstanding ranges without treating a paid group as one note."""
+    from backend.domains.llm_wiki.semantic_review_execution import localize_legacy_limit, review_capacity
+
+    current = saved.get("review_quality_version") == REVIEW_QUALITY_VERSION
+    groups = saved.get("reviewed_groups", {}) if current else {}
+    ranges = saved.get("reviewed_ranges", {}) if current else {}
+    if len(ranges) != len(groups):
+        return max(0, planned - len(groups))
+    state = {**saved, "review_range_limits": dict(saved.get("review_range_limits", {}))}
+    localize_legacy_limit(state, count)
+    covered = {i for start, size in ranges.items() for i in range(int(start), min(count, int(start) + size))}
+    # Use the book's observed multi-note batch size for untouched ranges.
+    sizes = [size for size in ranges.values() if size > 1]
+    typical = max(1, sum(sizes) // len(sizes)) if sizes else max(1, count // max(1, planned))
+    calls = position = 0
+    while position < count:
+        if position in covered:
+            position += 1
+            continue
+        size = min(typical, review_capacity(state, position, count))
+        calls += 1
+        position += 1
+        for _ in range(size - 1):
+            if position in covered:
+                break
+            position += 1
+    return calls
+
+
 def phase_estimate(runtime: Any, chunks: list[dict[str, object]], remaining: list[dict[str, object]],
                    dimensions: list[dict[str, object]], saved: dict[str, Any], batch_size: int,
-                   *, price_count: Callable[[str], int] | None = None,
+                   *, visual: dict[str, dict[int, tuple[str, ...]]] | None = None,
+                   price_count: Callable[[str], int] | None = None,
+                   route_review: Callable[[int], tuple[int, int]] | None = None,
                    granularity: str = "balanced") -> dict[str, Any]:
     factors = granularity_estimate_factors(granularity)
     budget = runtime.input_budget
@@ -41,7 +75,7 @@ def phase_estimate(runtime: Any, chunks: list[dict[str, object]], remaining: lis
         synthesis += count
     if saved.get("global_map") and runtime.count_tokens(saved["global_map"]) <= map_size:
         synthesis = 0
-    extract = len(groups([chunk_view(c) for c in remaining], runtime.count_tokens, budget // 5, batch_size))
+    extract = len(extraction_groups(chunks, remaining, runtime.count_tokens, budget, batch_size, visual))
     measure = price_count or runtime.count_tokens
     source_views = [encoded(chunk_view(c)) for c in chunks]
     source = sum(measure(view) for view in source_views)
@@ -60,12 +94,16 @@ def phase_estimate(runtime: Any, chunks: list[dict[str, object]], remaining: lis
         planned_reviews = max(planned_reviews, math.ceil(len(known_notes) / max(1, saved["review_size_limit"])))
     valid_reviews = len(saved.get("reviewed_groups", {})) if saved.get("review_quality_version") == REVIEW_QUALITY_VERSION else 0
     review = max(0, planned_reviews - valid_reviews)
+    if known_notes and not remaining and (saved.get("review_size_limit") or saved.get("review_range_limits")):
+        review = _unfinished_reviews(saved, len(known_notes), planned_reviews)
+    review, specialist = route_review(review) if route_review else (review, 0)
+    review_source = math.ceil(2 * source * review / max(1, review + specialist))
     calls = overview + synthesis + extract + note_maps + review
     schema = interpretation_schema(1, dimensions)
     # Full source maps stay in checkpoints. Only the two contracted navigation
     # maps recur in interpretation/review; originals remain separately priced.
     repeated = calls * (2 * measure(runtime.instructions) + 3 * measure(encoded(schema)) + 2 * map_size + 2048)
-    inputs = 2 * pending + (source if overview else 0) + 2 * source * bool(review) + expected_notes * bool(note_maps) + repeated + 4000 * review
+    inputs = 2 * pending + (source if overview else 0) + review_source + expected_notes * bool(note_maps) + repeated + 4000 * review
     return {"planned_calls": calls, "memory_restore_calls": 0, "input_token_bound": inputs,
             "evidence_round_calls": MAX_EVIDENCE_ROUNDS * review,
             "evidence_input_token_bound": MAX_EVIDENCE_ROUNDS * review * budget,
@@ -100,9 +138,25 @@ def independent_work(chunks: list[dict[str, object]], saved: dict[str, Any], rev
     return remaining, count, targeted
 
 
+@dataclass(frozen=True)
+class AuditPlan:
+    calls: int
+    inputs: int
+    outputs: int
+    correction_inputs: int
+    correction_outputs: int
+    samples: int
+    observed_usd: float
+    observed_inputs: int
+    observed_outputs: int
+    original_inputs: int
+    contingency_inputs: int
+    contingency_outputs: int
+
+
 def independent_estimate(reviewer: Any, count: Callable[[str], int], passages: int, targeted: int,
                          extra: int, synthesis: int, typical: int,
-                         *, granularity: str = "balanced") -> tuple[int, int, int, int]:
+                         *, granularity: str = "balanced", history: tuple[Observation, ...] = ()) -> AuditPlan:
     """Count shared framing once per group, but price the evidence for every selected primary."""
     from backend.domains.llm_wiki.audit_corrections import MAX_CORRECTION_BATCH_SIZE
     factors = granularity_estimate_factors(granularity)
@@ -122,4 +176,25 @@ def independent_estimate(reviewer: Any, count: Callable[[str], int], passages: i
     inputs += synthesis * (material + 128 * passages)
     base_outputs = (128 if size > 1 else 768) * grouped + 768 * (repairs + extra + synthesis)
     outputs = int(round(base_outputs * factors.review_output_factor))
-    return calls, inputs, outputs, 16384 * calls
+    correction_inputs = corrections * framing + repairs * material
+    correction_outputs = min(outputs, round(768 * repairs * factors.review_output_factor))
+    # Calibrate only full groups of the same size. Partial groups, corrections,
+    # split passages and synthesis retain their own independent allowances.
+    kind = "audit" if getattr(reviewer, "audit_batch_size", 1) > 1 else "single"
+    comparable = [r for r in history if r.phase == kind and r.size == size]
+    full = grouped // size
+    n = len(comparable) if full and len(comparable) >= 5 else 0
+    weight = min(.75, n / (n + 5))
+    scale = full * weight / max(n, 1)
+    measured_in = math.ceil(sum(r.inputs for r in comparable) * scale)
+    measured_out = math.ceil(sum(r.outputs for r in comparable) * scale)
+    spent = sum(r.cost for r in comparable) * scale
+    original = inputs
+    inputs += measured_in - int(full * (framing + size * material) * weight)
+    outputs += measured_out - int(full * size * (128 if size > 1 else 768) * factors.review_output_factor * weight)
+    # Pending repairs are known work. Only additional groups and material are speculative.
+    known_groups = math.ceil(targeted / min(MAX_CORRECTION_BATCH_SIZE, size))
+    contingency_inputs = (corrections - known_groups) * framing + escalation * material
+    contingency_outputs = round(768 * escalation * factors.review_output_factor)
+    return AuditPlan(calls, inputs, outputs, correction_inputs, correction_outputs, n, spent, measured_in, measured_out, original,
+                     contingency_inputs, contingency_outputs)

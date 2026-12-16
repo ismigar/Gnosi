@@ -41,7 +41,7 @@ MODELS_DEV_URL = "https://models.dev/api.json"
 # Bump when the compact schema gains fields: caches with an older schema are
 # treated as stale so the new fields appear right after a deploy, without
 # waiting out the TTL.
-CATALOG_SCHEMA = 4
+CATALOG_SCHEMA = 5  # Older snapshots can omit published output limits.
 _CACHE_TTL = 24 * 3600  # refresh the remote snapshot at most once a day
 _REMOTE_TIMEOUT = 8     # seconds; UI must never hang on models.dev
 _OLLAMA_TIMEOUT = 1.5   # seconds; local daemon answers instantly or not at all
@@ -171,8 +171,10 @@ def build_catalog(models_dev: Dict[str, Any]) -> Dict[str, Any]:
             if not model.get("id") or not _text_output(model):
                 continue
             cost = model.get("cost") or {}
+            output = (model.get("limit") or {}).get("output")
             models.append({
                 "id": model["id"],
+                **({"max_output_tokens": output} if type(output) is int and output > 0 else {}),
                 "name": model.get("name") or model["id"],
                 "pricing_known": all(isinstance(cost.get(key), (int, float)) and not isinstance(cost.get(key), bool) and math.isfinite(cost[key]) and cost[key] >= 0 for key in ("input", "output")),
                 "cost_in": round(float(cost.get("input") or 0), 4),
@@ -560,7 +562,9 @@ def build_model_metadata_index(catalog: Dict[str, Any]) -> Dict[str, Dict[str, A
             model_id = str(model.get("id") or "").strip()
             if not model_id:
                 continue
+            output = model.get("max_output_tokens")
             index[f"{provider_id}:{model_id}"] = {
+                **({"max_output_tokens": output} if type(output) is int and output > 0 else {}),
                 "is_local": bool(provider.get("is_local", False)),
                 "cost_in": float(model.get("cost_in") or 0),
                 "cost_out": float(model.get("cost_out") or 0),

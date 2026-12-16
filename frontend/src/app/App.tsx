@@ -236,7 +236,9 @@ function ApplicationShell() {
       </main>
       {/* Toasts use the registered global notification layer. */}
       <Toaster position="bottom-right" containerStyle={{ zIndex: 'var(--z-toast)' }} />
-      <ResourceProcessingMonitor key={`processing-${String(vaultRevision)}-${user?.id || 'personal'}`} />
+      <Suspense fallback={null}>
+        <ResourceProcessingMonitor key={`processing-${String(vaultRevision)}-${user?.id || 'personal'}`} />
+      </Suspense>
       <DesktopUpdateNotice />
       <CommandPalette />
       <PageOutline key={`outline-${String(vaultRevision)}`} />

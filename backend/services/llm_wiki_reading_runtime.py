@@ -29,6 +29,8 @@ def compact_structured_input(prompt: str) -> str:
     """Remove transport whitespace only; evidence and saved contracts stay exact."""
     payload = json.loads(prompt)
     payload.pop("output_schema", None)
+    payload.pop("_review_output_tokens", None)
+    payload.pop("_review_redistribution", None)
     payload["instruction"] = str(payload.get("instruction", "")) + (
         " Serialize the JSON response without indentation or whitespace outside string values."
         " Preserve all substantive content, explanations, qualifications and evidence selections;"
@@ -96,6 +98,9 @@ def _structured_error(error: Exception, issues: dict[str, None], source_review: 
     from backend.domains.llm_wiki.audit_findings import ReportedAuditIssues
     from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue
     from backend.services.structured_output_diagnostics import ModelOutputError, repair_diagnostic
+    from backend.domains.llm_wiki.review_prefix import InterruptedReview
+    if isinstance(error, InterruptedReview):
+        error.selection = selection
     if issues:
         raise ReportedAuditIssues(list(issues), repair_diagnostic(error)) from error
     if isinstance(error, (ModelOutputError, jsonschema.ValidationError)) and source_review:
@@ -149,7 +154,9 @@ class ReadingRuntime:
     reuse_results: bool = True
     skill_id: str = SKILL_ID
     provider_base_url: str | None = None
-    correction_crop: bytes | None = None
+    correction_crop: bytes | tuple[bytes, ...] | None = None
+    section_reservation: dict[str, str] | None = None
+    section_panels: str | None = None
 
     @property
     def audit_batch_size(self) -> int:
@@ -277,14 +284,21 @@ class ReadingRuntime:
             selection = quote_selection(envelope, number_audit_evidence=numbered) if isinstance(envelope, dict) else None
             operation_input = compact_structured_input(selection.input) if selection else prompt
             if isinstance(envelope, dict) and envelope.get("phase") in {"source-assessment", "source-audit-batch"}:
-                operation_input = compact_structured_input(prompt)
+                from backend.domains.llm_wiki.audit_transport import compact_batch
+                operation_input = compact_batch(compact_structured_input(prompt), envelope)
             schema = selection.schema if selection else canonical
             size = self.count_tokens(operation_input, output_schema=schema)
             if size <= self.input_budget or not selection or not selection.audit_evidence:
                 break
-        if size > self.input_budget and isinstance(envelope, dict) and "initial_passage_context" in envelope:
+        if (size > self.input_budget and isinstance(envelope, dict) and "initial_passage_context" in envelope
+                and not envelope.get("compact_reading_units")):
             prior = {k: v for k, v in envelope.items() if k != "initial_passage_context"}
             return self._structured_input(json.dumps(prior, ensure_ascii=False), prior)
+        if isinstance(envelope, dict) and (self.section_panels or (
+                envelope.get("phase") == "verify" and "_review_output_tokens" in envelope)):
+            visual = envelope.get("visual_pages", {})
+            panels = visual.get("panel_pages", [visual.get("pages", [])])
+            size = max(size, self.count_tokens(prompt)) + sum(2048 * len(group) for group in panels) + 256
         return selection, operation_input, schema, size
 
     def _structured_operation(self, prompt: str, schema: dict[str, Any], timeout: int, max_calls: int,
@@ -344,17 +358,29 @@ class ReadingRuntime:
         data = envelope if isinstance(envelope, dict) else {}
         options: dict[str, object] = {}
         calls = 2 if data.get("reading_engine") == "semantic" else 3
-        if data.get("phase") == "source-audit-batch":
+        if data.get("phase") == "interpret" and data.get("whole_section") is True:
+            options["reading_whole_section"] = True
+            calls = 1
+        elif data.get("phase") == "source-audit-batch":
             options["reading_review_notes"] = len(data["passages"])
             calls = 1
         elif data.get("phase") == "verify" and data.get("reading_engine") == "semantic":
             options["reading_review_notes"] = len(data.get("notes", []))
-            if isinstance(data.get("visual_pages"), dict):
+            if "_review_output_tokens" in data:
+                options["reading_review_output"] = data["_review_output_tokens"]
+                if data.get("_review_redistribution") is True and data.get("visual_pages"):
+                    options["reading_review_redistribution"] = True
+                    if data.get("review_units"):
+                        options["reading_full_review"] = True
+                        timeout = max(timeout, min(3600, int(data["_review_output_tokens"]) // 32))
+            if isinstance(data.get("visual_pages"), dict) or data.get("corroborated_scan"):
                 calls = 1
         elif data.get("phase") == "source-assessment":
             options["reading_review_notes"] = max(len(data["findings"]), len(data["proposed_notes"]))
             if isinstance(data.get("visual_pages"), dict):
                 calls = 1
+                if self.section_panels and data.get("original_note_positions"):
+                    options["reading_section_assessment"] = self.section_panels
         elif isinstance(data.get("visual_pages"), dict) and data.get("phase") in {"interpret", "source-repair"}:
             calls = 1
         return self._structured_operation(prompt, schema, timeout, calls, options)
@@ -383,6 +409,8 @@ class ReadingRuntime:
         except ValueError:
             envelope = None
         selection, operation_prompt, schema, size = self._structured_input(prompt, envelope)
+        from backend.domains.llm_wiki.panel_cost import check_dispatch
+        check_dispatch(self, envelope, operation_prompt, schema, size)
         if size > self.input_budget:
             raise ReadingInputTooLarge("The reading input exceeds the selected model's context budget")
         paired_reader = (selection is not None and self.skill_id == SKILL_ID and envelope["phase"] == "interpret"
@@ -406,7 +434,9 @@ class ReadingRuntime:
                 old_draft = self._recover_reader_draft(envelope, validate, timeout, operation_prompt)
                 if old_draft is not None:
                     return old_draft
-            if selection and selection.audit_evidence:
+            changed_batch = (source_review and envelope["phase"] == "source-audit-batch"
+                             and envelope.get("source_binding") and operation_prompt != compact_structured_input(prompt))
+            if changed_batch or (selection and selection.audit_evidence):
                 try:
                     return self.recover_audit(prompt, validate, timeout, literal_only=True)
                 except ReadingCheckpointUnavailable:
@@ -414,6 +444,8 @@ class ReadingRuntime:
             options: _OutputOptions = {}
             from backend.services.reading_correction_facsimile import bind_image
             bind_image(operation, envelope, self.correction_crop)
+            from backend.services.reading_section_capacity import check_price
+            check_price(self, operation, schema)
             if draft_schema is not None:
                 options["draft_schema"] = draft_schema
             if individual:
@@ -475,6 +507,10 @@ class ReadingRuntime:
             # ends inside a value, including short review prefixes. Retrying
             # the complete batch repeats all
             # originals; let the reader split it inside the same book cap.
+            if selection and selection.phase == "verify" and text.lstrip().startswith("{"):
+                from backend.domains.llm_wiki.review_prefix import InterruptedReview, cut_json
+                if cut_json(error):
+                    raise InterruptedReview(text, confirmed_limit=False) from error
             incomplete = error.msg.startswith("Unterminated string") or error.pos >= len(text.rstrip()) - 1
             review_started = (assessment or (selection and selection.phase == "verify")) and text.lstrip().startswith("{")
             if incomplete and (len(text.encode()) >= 4096 or review_started):
@@ -487,7 +523,7 @@ class ReadingRuntime:
             semantic_repair: OutputRepair | None
             try:
                 if selection and selection.phase == "verify":
-                    semantic_repair = selection.review_repair(text, error)
+                    semantic_repair = selection.repair_categories(text) or selection.review_repair(text, error)
                 else:
                     draft = selection.draft_for_repair(text) if selection else text
                     semantic_repair = build_semantic_repair(prompt, draft)

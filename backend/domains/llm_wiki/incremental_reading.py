@@ -1,0 +1,109 @@
+"""Reuse only source-bound drafts on explicit reprocessing of a changed book.
+
+A draft is not a review receipt. Rebuild all global context, joint verification,
+independent checks and synthesis before anything can be published.
+"""
+from __future__ import annotations
+
+from collections import Counter
+from copy import deepcopy
+from typing import Any
+
+from backend.domains.llm_wiki.chunking import records
+from backend.domains.llm_wiki.contextual_reading import fingerprint
+from backend.domains.llm_wiki.reading_action_contracts import validate_note_dimensions
+from backend.domains.llm_wiki.reading_contracts import validate_notes
+from backend.domains.llm_wiki.reading_identity import canonical_hash
+from backend.domains.llm_wiki.reading_quality import REVIEW_QUALITY_VERSION, validate_coverage_rows
+from backend.domains.llm_wiki.review_selection import passage_key, selected_passages
+
+
+def _anchor(segment: dict[str, Any]) -> str:
+    return canonical_hash({k: v for k, v in segment.items() if k != "id"})
+
+
+def _chunk_binding(chunk: dict[str, Any]) -> str:
+    return canonical_hash([chunk.get("kind"), chunk.get("origin_label"), chunk.get("section"),
+                           [_anchor(s) for s in records(chunk.get("segments"))],
+                           [_anchor(s) for s in records(chunk.get("context_segments"))]])
+
+
+def _documents(origins: list[dict[str, object]]) -> str:
+    return canonical_hash([[o.get("kind"), o.get("label"), o.get("source_url")] for o in origins])
+
+
+def seal_drafts(state: dict[str, Any], chunks: list[dict[str, object]], origins: list[dict[str, object]],
+                reviewer: str, granularity: str) -> None:
+    selected = selected_passages(chunks, state, granularity)
+    state["draft_bindings"] = {
+        "documents": _documents(origins), "reviewer": reviewer,
+        "chunks": {str(c["id"]): [_chunk_binding(c), canonical_hash(state["plans"][str(c["id"])]),
+                                [i for i, s in enumerate(records(c["segments"])) if passage_key(s) in selected]]
+                   for c in chunks},
+    }
+
+
+def _rebind(plan: dict[str, Any], chunk: dict[str, Any], index: dict[str, dict[str, Any]],
+            dimensions: list[dict[str, object]]) -> dict[str, Any] | None:
+    draft = deepcopy(plan)
+    ids: dict[str, str] = {}
+    evidence = []
+    for old in records(draft["evidence_segments"]):
+        current = index.get(_anchor(old))
+        if not current or ids.setdefault(str(old["id"]), current["id"]) != current["id"]:
+            return None
+        evidence.append(current)
+    draft["evidence_segments"] = evidence
+    for row in draft["coverage"]:
+        row["segment_id"] = ids[row["segment_id"]]
+    for note in draft["notes"]:
+        note["source_segment_id"] = ids[note["source_segment_id"]]
+        for citation in note["citations"]:
+            citation["segment_id"] = ids[citation["segment_id"]]
+    # An omitted passage might acquire meaning in the new argument.
+    primary = records(chunk["segments"])
+    if {n["source_segment_id"] for n in draft["notes"]} != {s["id"] for s in primary}:
+        return None
+    validate_coverage_rows(draft["coverage"])
+    validate_notes(draft, primary, evidence)
+    validate_note_dimensions(draft, dimensions)
+    return draft
+
+
+def _eligible(saved: dict[str, Any], parts: dict[str, str], context: str,
+              origins: list[dict[str, object]], reviewer: str) -> bool:
+    prior = saved.get("identity_parts") or {}
+    bindings = saved.get("draft_bindings") or {}
+    labels = [str(o.get("label", "")) for o in origins]
+    return (saved.get("engine") == 2 and saved.get("completed") is True
+            and saved.get("review_quality_version") == REVIEW_QUALITY_VERSION
+            and saved.get("reading_context") == context and bool(reviewer)
+            and bindings.get("reviewer") == reviewer and bindings.get("documents") == _documents(origins)
+            and len(labels) == len(set(labels)) and prior.get("sources") != parts.get("sources")
+            and all(prior.get(k) == parts.get(k) for k in ("execution", "classification", "granularity")))
+
+
+def reusable_drafts(saved: Any, parts: dict[str, str], context: str, origins: list[dict[str, object]],
+                    chunks: list[dict[str, object]], dimensions: list[dict[str, object]], reviewer: str) -> dict[str, Any]:
+    if not isinstance(saved, dict) or not _eligible(saved, parts, context, origins, reviewer):
+        return {}
+    segments = [{**s, "origin_label": c.get("origin_label")} for c in chunks for s in records(c["segments"])]
+    counts = Counter(_anchor(s) for s in segments)
+    index = {_anchor(s): s for s in segments if counts[_anchor(s)] == 1}
+    plans, observations = {}, {}
+    for chunk in chunks:
+        key = str(chunk["id"])
+        try:
+            binding, digest, positions = saved["draft_bindings"]["chunks"][key]
+            prior = saved["plans"][key]
+            if binding != _chunk_binding(chunk) or canonical_hash(prior) != digest:
+                continue
+            draft = _rebind(prior, chunk, index, dimensions)
+            if draft:
+                flags = [passage_key(records(chunk["segments"])[i]) for i in positions]
+                observations["semantic-extract-" + fingerprint([key])[:20]] = {"review_passages": flags}
+                plans[key] = draft
+        except (KeyError, TypeError, IndexError, ValueError, RuntimeError):
+            continue
+    language = {"resolved_language": saved["resolved_language"]} if "resolved_language" in saved else {}
+    return {"plans": plans, "observations": observations, **language} if plans else {}

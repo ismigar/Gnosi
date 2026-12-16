@@ -155,6 +155,9 @@ async function syntheticApi(
     return json(route, { links: [], relations: [], unresolved: [] });
   }
   if (pathname === '/api/vault/unlinked-mentions') return json(route, []);
+  if (pathname === '/api/vault/llm-wiki/queue' && request.method() === 'GET') {
+    return json(route, { concurrency: 1, items: [], limit_usd: null, paused: false, spent_usd: 0 });
+  }
   if (pathname === '/api/vault/favorites') return json(route, []);
   if (pathname === '/api/vault/recent') return json(route, []);
   if (pathname === '/api/vault/trash') return json(route, []);

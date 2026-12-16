@@ -22,9 +22,9 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from backend.services import agent_execution_store as store
 from backend.services.agent_run_middleware import report_run
 from backend.services.agent_execution_models import AgentExecutionSnapshot, AgentOperation, AgentRun, ExecutionOrigin, ExecutionScope
-from backend.services.agent_execution_scope import current_origin, current_scope, execution_scope, revalidate_scope, revalidate_scope_async
+from backend.services.agent_execution_scope import current_origin, current_scope, execution_scope, revalidate_scope as revalidate_scope, revalidate_scope_async
 from backend.services.agent_operation_catalog import skill_id
-from backend.services.reading_visual_message import reading_message, validate_reading_crop
+from backend.services.reading_visual_message import ReadingCrop, reading_message, validate_reading_crop
 from backend.services.agent_behavior import operation_input, resource, inventory, frozen_resources
 from backend.services.agent_output_repair import OutputRepair, RepairBuilder
 from backend.services.agent_operation_retry import provider_attempt_limit, retry_provider_failure
@@ -424,7 +424,7 @@ async def _checked_checkpoint(schema: dict[str, Any] | None, snapshot: AgentExec
 
 
 async def _operation_response(application: Any, inputs: dict[str, Any], request: AgentOperation,
-                              previous_text: str, repair_error: str = "") -> str:
+                              previous_text: str, repair_error: str = "", initial: bool = True) -> str:
     from backend.services import agent_team_store as team_artifacts
     if repair_error and team_artifacts.list_artifacts(current_scope(), "plan", _run.get()):
         from backend.services.agent_team_runtime import repair_output
@@ -443,7 +443,7 @@ async def _operation_response(application: Any, inputs: dict[str, Any], request:
                     if request.operation == "knowledge.process-source.phase":
                         from backend.services.reading_truncated_cache import check_completion
                         await asyncio.to_thread(check_completion, request, text, getattr(message, "response_metadata", {}) or {},
-                                                _snapshot.get(), _run.get())
+                                                _snapshot.get(), _run.get(), initial=initial)
     # Keep source evidence for a format repair. Dropping these messages makes
     # the repair repeat the original read and spend its last call on a tool.
     inputs["messages"].extend(tool_history)
@@ -452,11 +452,8 @@ async def _operation_response(application: Any, inputs: dict[str, Any], request:
 
 async def _operation_application(request: AgentOperation, snapshot: AgentExecutionSnapshot, ai: Any, runtime: Any, *, validation_retry: bool = False) -> tuple[Any, Any]:
     from backend.agent.factory import create_agent_workflow
-    from backend.services.reading_performance import eligible
-    review_size = request.options.get("reading_review_notes")
-    review_count = review_size if isinstance(review_size, int) and not isinstance(review_size, bool) else 0
-    small_review = 0 < review_count <= 10
-    review_output = 4096 if small_review and review_count <= 4 else 8192 if small_review else 16384
+    from backend.services.reading_performance import eligible, output_allowance
+    review_output = output_allowance(request)
     classifying_notes = request.operation == "knowledge" and request.data.get("task") == "knowledge.classify"
     workflow, selection = await create_agent_workflow(
         [], None, agent_id=snapshot.agent_id, user_message=operation_input(request),
@@ -526,7 +523,7 @@ async def _build_output_repair(request: AgentOperation, builder: RepairBuilder |
         await require_active()
 
 
-async def execute_operation(request: AgentOperation, *, snapshot: AgentExecutionSnapshot | None = None, output_validator: Callable[[str], str] | None = None, output_repair: RepairBuilder | None = None, private_result: bool = False, draft_schema: dict[str, Any] | None = None, observe_model_output: Callable[[str, bool], None] | None = None, reading_crop: bytes | None = None) -> AgentRun:
+async def execute_operation(request: AgentOperation, *, snapshot: AgentExecutionSnapshot | None = None, output_validator: Callable[[str], str] | None = None, output_repair: RepairBuilder | None = None, private_result: bool = False, draft_schema: dict[str, Any] | None = None, observe_model_output: Callable[[str, bool], None] | None = None, reading_crop: ReadingCrop | None = None) -> AgentRun:
     from backend.domains.agent.team_help import OptionalTeamHelpDeclined
     from backend.services.agent_cancellation import AgentTurnCancelled, create_cancel_token, release, cancel
 
@@ -596,7 +593,7 @@ async def execute_operation(request: AgentOperation, *, snapshot: AgentExecution
             try:
                 async with asyncio.timeout(max(0.0, deadline - time.monotonic())):
                     text = await _operation_response(application, inputs, request, previous_text,
-                                                     str(messages[-1].content) if attempt and partial_repair is None else "")
+                                                     str(messages[-1].content) if attempt and partial_repair is None else "", attempt == 0)
             except (RateLimitError, InternalServerError, APIConnectionError) as error:
                 retried_reading_socket = await retry_provider_failure(
                     error, request, calls_left=attempt_limit - attempt - 1,
@@ -678,7 +675,7 @@ async def execute_operation(request: AgentOperation, *, snapshot: AgentExecution
             _run.reset(run_token)
 
 
-def run_sync(request: AgentOperation, *, snapshot: AgentExecutionSnapshot | None = None, output_validator: Callable[[str], str] | None = None, output_repair: RepairBuilder | None = None, draft_schema: dict[str, Any] | None = None, observe_model_output: Callable[[str, bool], None] | None = None, reading_crop: bytes | None = None) -> AgentRun:
+def run_sync(request: AgentOperation, *, snapshot: AgentExecutionSnapshot | None = None, output_validator: Callable[[str], str] | None = None, output_repair: RepairBuilder | None = None, draft_schema: dict[str, Any] | None = None, observe_model_output: Callable[[str, bool], None] | None = None, reading_crop: ReadingCrop | None = None) -> AgentRun:
     # Sync services run in worker threads. Reject accidental event-loop blocking.
     try:
         asyncio.get_running_loop()

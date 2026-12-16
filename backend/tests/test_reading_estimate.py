@@ -98,6 +98,12 @@ def test_semantic_preflight_does_not_prepare_the_unused_legacy_workflow(monkeypa
     assert repriced["review_cost_in_per_million_usd"] == 11 and repriced["review_cost_out_per_million_usd"] == 55
     assert repriced["cost_usd"] > result["cost_usd"]
     assert repriced["estimate_id"] != result["estimate_id"]
+    origin["kind"] = "pdf"
+    monkeypatch.setattr("backend.services.reading_review_forecast.review_layout_locations", lambda *_: {0: ("book", 1)})
+    visual = estimate.estimate('book', {}, '', tmp_path, {'id': 'table'}, {}, 'brain')
+    assert visual["_joint_calls"] == visual["phase_calls"]["review"] > 0
+    assert visual["planned_calls"] == sum(visual["phase_calls"].values())
+    assert visual["_joint_cost"] > 0 and visual["cost_usd"] > repriced["cost_usd"]
     legacy_schema.assert_not_called()
 
 

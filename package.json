@@ -10,10 +10,11 @@
     "pnpm": "11.19.0"
   },
   "scripts": {
+    "setup:worktree": "bash scripts/runtime/setup-worktree.sh",
     "preinstall": "node scripts/verify-toolchain.mjs",
     "verify:toolchain": "node scripts/verify-toolchain.mjs",
     "dev": "concurrently --kill-others-on-fail --names backend,frontend --prefix-colors blue,magenta \"pnpm dev:backend\" \"pnpm dev:frontend\"",
-    "dev:backend": "uv run --frozen --no-sync uvicorn backend.server:app --reload --host 127.0.0.1 --port 5002",
+    "dev:backend": "uv run --frozen uvicorn backend.server:app --reload --host 127.0.0.1 --port 5002",
     "dev:frontend": "pnpm --filter @gnosi/frontend dev",
     "build": "pnpm build:frontend",
     "build:frontend": "pnpm --filter @gnosi/frontend build",
@@ -56,7 +57,7 @@
     "desktop:dev": "pnpm --filter @gnosi/desktop dev",
     "package:desktop": "pnpm --filter @gnosi/desktop build",
     "docs:build": "uv run --group docs mkdocs build --strict",
-    "test:e2e:acceptance": "uv run --frozen --no-sync python scripts/ci/browser_acceptance.py"
+    "test:e2e:acceptance": "pnpm --filter @gnosi/e2e test:acceptance"
   },
   "devDependencies": {
     "concurrently": "^9.2.1"

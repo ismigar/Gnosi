@@ -18,8 +18,8 @@ from backend.utils.metadata_io import MetadataUnavailable
 from backend.config.app_config import load_params
 from backend.domains.graph.adapters import Graph, directed_graph
 from backend.domains.graph.cache_inputs import (
-    GraphInputs, capture_graph_inputs, capture_managed_state, log_graph_input_failure,
-    scope_graph_config, semantic_revision,
+    GraphInputs, GraphMetadataPending, capture_graph_inputs, capture_managed_state, log_graph_input_failure,
+    require_local_managed_state, scope_graph_config, semantic_revision,
 )
 from backend.domains.graph.edges import add_body_edges, add_frontmatter_edges
 from backend.domains.graph.nodes import (
@@ -61,6 +61,7 @@ class GraphService:
         self._registry: Dict[str, Any] | None = None
         self._inputs: GraphInputs | None = None
         self._input_read_failed = False
+        self._managed_metadata_pending = False
         self._managed_states: Dict[str, Dict[str, Any]] | None = None
 
     @property
@@ -249,7 +250,10 @@ class GraphService:
             if self._input_read_failed:
                 return None
             source = "sources"
-            return capture_graph_inputs(cfg, files, registry)
+            return capture_graph_inputs(cfg, files, registry, defer_cloud=True)
+        except GraphMetadataPending:
+            self._input_read_failed = self._managed_metadata_pending = True
+            return None
         except Exception as error:
             self._input_read_failed = True
             if source != "sources":
@@ -267,6 +271,10 @@ class GraphService:
 
     def _capture_build_semantics(self, vault_path: Path | None) -> str | None:
         """Capture managed metadata before building, including standalone fallbacks."""
+        if self._managed_metadata_pending:
+            # Use page data already available, without opening sidecars per node.
+            self._managed_states = {}
+            return None
         build_semantic = self._inputs.semantic if self._inputs is not None else None
         self._managed_states = self._inputs.managed_states if self._inputs is not None else None
         if build_semantic is None:
@@ -275,7 +283,12 @@ class GraphService:
                 semantic_cfg = load_params(strict_env=False)
                 if vault_path is not None:
                     semantic_cfg = scope_graph_config(semantic_cfg, vault_path)
+                if isinstance(getattr(semantic_cfg, "paths", {}).get("GNOSI_CONFIG"), Path):
+                    require_local_managed_state(semantic_cfg)
                 build_semantic, self._managed_states = capture_managed_state(semantic_cfg)
+            except GraphMetadataPending:
+                self._input_read_failed = True
+                self._managed_states = {}
             except Exception:
                 if (callable(getattr(semantic_cfg, "get", None)) and hasattr(semantic_cfg, "colors")
                         and isinstance(getattr(semantic_cfg, "paths", {}).get("GNOSI_CONFIG"), Path)):
@@ -319,6 +332,7 @@ class GraphService:
             return cached
 
         self._input_read_failed = False
+        self._managed_metadata_pending = False
         with graph_phase("revalidate"):
             self._inputs = self._capture_inputs(vault_path)
         previous_inputs = GraphService._graph_input_revisions.get(vault_key)

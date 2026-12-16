@@ -34,7 +34,7 @@ export function resourceProcessingError(error: string | null | undefined, t: TFu
     if (error?.includes('memory_edit_anchor_required')) return t('llm_wiki.error_reading_memory');
     if (error?.includes('reading_map_synthesis_incomplete')) return t('llm_wiki.error_map_synthesis');
     if (error?.trim() === 'Connection error.' || error?.includes('OpenAIConnectionError:')) return t('llm_wiki.error_provider_connection');
-    for (const key of ['reading_budget_exceeds_book_limit', 'reading_budget_exhausted', 'reading_budget_pending_cost', 'reading_budget_unknown_price_or_output_limit', 'reading_estimate_changed', 'reading_checkpoint_incompatible']) {
+    for (const key of ['reading_queue_budget_exhausted', 'reading_queue_start_failed', 'reading_budget_below_committed_cost', 'reading_budget_exceeds_book_limit', 'reading_budget_exhausted', 'reading_budget_pending_cost', 'reading_budget_unknown_price_or_output_limit', 'reading_estimate_changed', 'reading_checkpoint_incompatible']) {
         if (error?.includes(key)) return t(`llm_wiki.${key}`);
     }
     if (error === PROVIDER_TIMEOUT) {

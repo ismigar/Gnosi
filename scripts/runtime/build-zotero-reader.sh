@@ -20,13 +20,20 @@ READER_DIR="$FRONTEND_DIR/vendor/zotero-reader"
 PUBLIC_TARGET="$FRONTEND_DIR/public/zotero-reader"
 HOST_HTML_SOURCE="$READER_DIR/build/web/host.html"
 
-if [ ! -d "$READER_DIR/src" ]; then
-    echo "Submodule no inicialitzat. Llançant: git submodule update --init --recursive"
-    (cd "$(git -C "$READER_DIR" rev-parse --show-superproject-working-tree 2>/dev/null || \
-            git -C "$FRONTEND_DIR/.." rev-parse --show-toplevel)" && \
-     git submodule update --init --recursive)
+# Docker supplies a complete source tree without Git metadata. In a linked
+# worktree the empty submodule directory can resolve to the parent repository.
+ROOT="$FRONTEND_DIR/.."
+if [ -e "$ROOT/.git" ]; then
+    reader=frontend/vendor/zotero-reader
+    state=$(git -C "$ROOT" submodule status --recursive -- "$reader")
+    if grep -qE '^[+U]' <<< "$state"; then
+        echo "Resolve the Zotero reader revision mismatch before building." >&2
+        exit 1
+    fi
+    if grep -q '^-' <<< "$state"; then
+        git -C "$ROOT" submodule update --init --recursive -- "$reader"
+    fi
 fi
-
 cd "$READER_DIR"
 
 # Keep the checked-in dependency resolution and the caller's memory bound.

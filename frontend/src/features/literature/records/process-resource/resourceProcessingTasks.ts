@@ -82,6 +82,14 @@ export function dismissResourceProcessingTask(id: string, acknowledgeResult = fa
     tasks = tasks.filter(item => item.id !== id);
     publish();
 }
+export function forgetWaitingTask(noteId: string, tableId: string): void {
+    const task = tasks.find(candidate => candidate.noteId === noteId
+        && (candidate.sourceTableId ?? candidate.job?.source_table_id) === tableId);
+    if (task?.job?.phase !== 'queued') return;
+    stop(task.id);
+    tasks = tasks.filter(candidate => candidate.id !== task.id);
+    publish();
+}
 export function resetResourceProcessingTasks(): void {
     for (const id of pollers.keys()) stop(id);
     tasks = [];
@@ -147,7 +155,7 @@ export function restoreResourceProcessingTask(input: TaskInput, job: ResourcePro
     if (state === 'running') {
         const poller: Poller = {};
         pollers.set(id, poller);
-        watch(id, job.job_id || input.noteId, input.sourceTableId, t, poller, false);
+        watch(id, job.phase === 'queued' ? input.noteId : job.job_id || input.noteId, input.sourceTableId, t, poller, false);
     }
 }
 
