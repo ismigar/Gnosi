@@ -214,7 +214,12 @@ def start_source_process(
     processed_value = vr._resource_processed_value(metadata)  # noqa: SLF001
     previous = llm_wiki.get_job_status(item_id, resolved_source_table_id)
     resumable = previous.get("phase") in {llm_wiki.PHASE_PARTIAL, llm_wiki.PHASE_ERROR}
-    if not force and processed_value and not resumable:
+    # Older saved publications wrote a processing date even with outstanding
+    # checks. Allow inspection and the UI's estimate-bound verification retry.
+    pending_review = (previous.get("phase") == llm_wiki.PHASE_DONE
+                      and previous.get("published_with_warnings") is True
+                      and (estimate_only or bool(estimate_id)))
+    if not force and processed_value and not resumable and not pending_review:
         raise LlmWikiActionError(
             409,
             f"Already processed on {processed_value}; use force to reprocess",

@@ -5,7 +5,7 @@ import pytest
 
 
 @pytest.mark.parametrize('phase,force,allowed', [
-    ('partial', False, True), ('error', False, True),
+    ('published', False, False), ('partial', False, True), ('error', False, True),
     ('done', False, False), ('idle', False, False), ('done', True, True),
 ])
 def test_processed_resource_resumes_interrupted_work(monkeypatch, tmp_path, phase, force, allowed):
@@ -24,7 +24,9 @@ def test_processed_resource_resumes_interrupted_work(monkeypatch, tmp_path, phas
     monkeypatch.setattr(config, 'load_config', lambda: {'brain_table_id': 'brain'})
     monkeypatch.setattr(config, 'get_source_config', lambda _: {'table_id': 'resources'})
     monkeypatch.setattr(llm_wiki, 'is_running', lambda *_: False)
-    monkeypatch.setattr(llm_wiki, 'get_job_status', lambda *_: {'phase': phase, 'job_id': 'saved'})
+    status = {'phase': 'done' if phase == 'published' else phase, 'job_id': 'saved',
+              'published_with_warnings': phase == 'published'}
+    monkeypatch.setattr(llm_wiki, 'get_job_status', lambda *_: status)
     start = Mock(return_value={'job_id': 'next'})
     monkeypatch.setattr(llm_wiki, 'start_ingest', start)
     if allowed:
@@ -33,4 +35,17 @@ def test_processed_resource_resumes_interrupted_work(monkeypatch, tmp_path, phas
     else:
         with pytest.raises(actions.LlmWikiActionError, match='Already processed'):
             actions.start_source_process('resource', source_table_id='resources', force=force)
+        start.assert_not_called()
+
+    if phase == "published":
+        from backend.services import reading_estimate
+        details = [{"fragment": "1", "excerpt": "Cover", "reason": "Ambiguous quotation"}]
+        monkeypatch.setattr(actions, "linked_brain_notes", lambda *_: [])
+        monkeypatch.setattr(reading_estimate, "estimate", lambda *_a, **_kw: {
+            "pending_verifications": details, "estimate_id": "current",
+        })
+        result = actions.start_source_process("resource", source_table_id="resources", estimate_only=True)
+        assert result["pending_verifications"] == details
+        with pytest.raises(actions.LlmWikiActionError, match="reading_estimate_changed"):
+            actions.start_source_process("resource", source_table_id="resources", estimate_id="stale")
         start.assert_not_called()
