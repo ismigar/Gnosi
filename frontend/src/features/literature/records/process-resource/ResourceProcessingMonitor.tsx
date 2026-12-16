@@ -41,12 +41,14 @@ function summarizeMonitor(
     const running = background.filter(task => task.state === 'running');
     const attention = background.filter(taskNeedsAttention);
     const budgetExhausted = Boolean(queue && queue.limit_usd != null && queue.spent_usd >= queue.limit_usd);
-    const hasAttention = attention.length > 0 || budgetExhausted;
-    const queueActive = Boolean(queue?.items.some(item => item.state === 'running' || item.state === 'waiting'));
+    const queueFailed = queue?.items.some(item => item.state === 'error' || item.state === 'interrupted');
+    const hasAttention = attention.length > 0 || budgetExhausted || Boolean(queueFailed);
+    const queueRunning = queue?.items.some(item => item.state === 'running');
+    const queueWaiting = !queue?.paused && queue?.items.some(item => item.state === 'waiting');
     const itemCount = background.length + visibleQueueCount;
     const baseTitle = t('llm_wiki.background_title', 'Resource processing');
 
-    if (running.length > 0) {
+    if (running.length > 0 || queueRunning) {
         const values = running
             .map(task => getProgressPercent(task.job))
             .filter((value): value is number => value !== null);
@@ -62,13 +64,13 @@ function summarizeMonitor(
             label: t('llm_wiki.monitor_donut_attention', { defaultValue: '{{title}}: needs attention', title: baseTitle }),
         };
     }
-    if (queueActive) {
+    if (queueWaiting) {
         return {
             tone: 'running', progress: null, ringValue: 28, indeterminate: true, hasAttention: false, itemCount,
             label: t('llm_wiki.monitor_donut_running', { defaultValue: '{{title}}: in progress', title: baseTitle }),
         };
     }
-    if (queue?.paused) {
+    if (queue?.paused || queue?.items.some(item => item.state === 'paused')) {
         return {
             tone: 'paused', progress: null, ringValue: 100, indeterminate: false, hasAttention: false, itemCount,
             label: t('llm_wiki.queue_stopped', 'Queue paused'),

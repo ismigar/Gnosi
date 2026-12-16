@@ -89,7 +89,11 @@ body[data-gnosi-floating-panel]:not([data-gnosi-floating-panel="resource-process
 }
 
 .resource-processing-donut-ring::-webkit-progress-bar,
-.resource-processing-donut-ring::-webkit-progress-value,
+.resource-processing-donut-ring::-webkit-progress-value {
+    display: none;
+    background: none;
+}
+
 .resource-processing-donut-ring::-moz-progress-bar {
     display: none;
     background: none;

@@ -15,6 +15,19 @@ describe('durable resource queue', () => {
     const second = { ...first, item_id: 'note-2', title: 'Book two', state: 'paused' };
     const queue = { concurrency: 1, limit_usd: 10, spent_usd: 0.75, paused: false, items: [first, second] };
 
+    it.each([
+        ['error', false, 'attention'],
+        ['interrupted', false, 'attention'],
+        ['paused', false, 'paused'],
+        ['waiting', true, 'paused'],
+        ['running', true, 'running'],
+        ['waiting', false, 'running'],
+    ] as const)('reports a %s item when queue pause is %s', async (state, paused, tone) => {
+        vi.mocked(fetchReadingQueue).mockResolvedValue({ ...queue, paused, items: [{ ...first, state }] });
+        await render(<ResourceProcessingMonitor />);
+        expect(container.querySelector(`.resource-processing-donut--${tone}`)).not.toBeNull();
+    });
+
     async function click(label: string) {
         const button = container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
         expect(button).toBeTruthy();
