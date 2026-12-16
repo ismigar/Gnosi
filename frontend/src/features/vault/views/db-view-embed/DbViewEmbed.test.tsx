@@ -29,7 +29,7 @@ vi.mock('./api', () => ({
 }));
 vi.mock('./diagnostics', () => ({ reportEmbedError: vi.fn() }));
 vi.mock('../../../literature/records/ReferenceImportExport', () => ({ ReferenceImportExport: () => <span>Reference IO</span> }));
-vi.mock('../../../agent/inbox/BrainTools', () => ({ BrainTools: ({ tableId, onChanged }: { readonly tableId: string; readonly onChanged: () => void }) => <button data-testid="brain-tools" onClick={onChanged}>{tableId}</button> }));
+vi.mock('../../../agent/inbox/BrainTools', () => ({ BrainTools: ({ tableId, onChanged, noteIds }: { readonly noteIds: readonly string[]; readonly tableId: string; readonly onChanged: () => void }) => <button data-testid="brain-tools" data-notes={noteIds.join()} onClick={onChanged}>{tableId}</button> }));
 vi.mock('../../../../shared/ui/previews/IconRenderer', () => ({ IconRenderer: () => <span aria-hidden="true">icon</span> }));
 vi.mock('../VaultViewBody', () => ({
     VaultViewBody: (props: VaultViewBodyProps) => {
@@ -202,9 +202,11 @@ describe('embedded view data and editor navigation', () => {
 
     it('provides Brain tools on the configured embedded table and refreshes its records', async () => {
         context = { ...context, brainTableId: 'books' };
+        writeText(selectedKey('page', 'anchor'), 'other');
         await render();
         const tools = container.querySelector('[data-testid="brain-tools"]');
         expect(tools?.textContent).toBe('books');
+        expect(tools?.getAttribute('data-notes')).toBe('b');
         await click(tools);
         expect(api.fetchVaultPagesByTable).toHaveBeenCalledTimes(2);
     });

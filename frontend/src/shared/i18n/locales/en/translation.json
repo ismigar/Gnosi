@@ -6836,7 +6836,7 @@
       "title": "Knowledge connections",
       "readonly_help": "These proposals do not modify any note. Permanent notes remain manual.",
       "loading": "Loading connections…",
-      "empty": "No pending connections. New ones are proposed after processing or auditing the Knowledge.",
+      "empty": "No pending connections in this view.",
       "dismissed": "Connection dismissed",
       "dismiss_error": "The connection could not be dismissed",
       "dismiss": "Dismiss",

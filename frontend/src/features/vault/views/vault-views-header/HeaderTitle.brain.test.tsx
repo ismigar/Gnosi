@@ -18,7 +18,7 @@ const changed = vi.fn();
 const report = { lint: { note_count: 12, counts: { orphans: 3, broken_cites: 2, index_drift: 1, reprocess: 4 } }, suggestions_pending: 1, suggestions_queued: 1 };
 const render = async (brainTableId: string | undefined = 'brain'): Promise<void> => {
     await act(async () => { await Promise.resolve();
-        root.render(<HeaderTitle brainTableId={brainTableId} tableName="Notes" recordCount={12} viewRecordCount={12} isFilteredView={false} onReferencesImported={changed} />);
+        root.render(<HeaderTitle brainTableId={brainTableId} noteIds={['visible']} tableName="Notes" recordCount={12} viewRecordCount={12} isFilteredView={false} onReferencesImported={changed} />);
     });
 };
 const click = async (text: string): Promise<void> => {
@@ -70,7 +70,7 @@ it('runs the deterministic review and keeps its result available in the header',
 
 it('opens freshly generated connections after an AI audit', async () => {
     await render();
-    api.suggestions.mockResolvedValue({ suggestions: [{ id: 'new', title: 'New connection', member_ids: [], kind: 'connection' }] });
+    api.suggestions.mockResolvedValue({ suggestions: [{ id: 'new', title: 'New connection', member_ids: ['visible', 'outside'], kind: 'connection' }] });
     await start(true);
     expect(api.maintenance).toHaveBeenCalledWith(true, expect.any(AbortSignal));
     expect(api.suggestions.mock.calls.length).toBeGreaterThan(1);

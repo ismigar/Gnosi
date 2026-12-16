@@ -7401,7 +7401,7 @@
       "title": "Connexions du Connaissance",
       "readonly_help": "Ces propositions ne modifient aucune note. Les notes permanentes restent manuelles.",
       "loading": "Chargement des connexions…",
-      "empty": "Aucune connexion en attente. De nouvelles propositions apparaissent après le traitement ou l’audit du Connaissance.",
+      "empty": "Aucune connexion en attente dans cette vue.",
       "dismissed": "Connexion écartée",
       "dismiss_error": "La connexion n’a pas pu être écartée",
       "dismiss": "Écarter",

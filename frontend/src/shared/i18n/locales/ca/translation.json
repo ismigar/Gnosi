@@ -7401,7 +7401,7 @@
       "title": "Connexions del Coneixement",
       "readonly_help": "Aquestes propostes no modifiquen cap nota. Les notes permanents continuen sent manuals.",
       "loading": "Carregant connexions…",
-      "empty": "Cap connexió pendent. Se’n proposen després de processar o auditar el Coneixement.",
+      "empty": "No hi ha connexions pendents en aquesta vista.",
       "dismissed": "Connexió descartada",
       "dismiss_error": "No s’ha pogut descartar la connexió",
       "dismiss": "Descarta",

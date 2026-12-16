@@ -8,26 +8,25 @@ import { isMainView, isViewHidden } from '../viewConstants';
 import type { HeaderTemplate, HeaderView } from './types';
 import { searchesWholeTable, type ViewSearchScope } from '../../../../shared/records/hooks/useViewSearch';
 
-export function activeViewRecordCount(
-    notes: readonly FilterItem[],
+export function activeViewRecords<T extends FilterItem>(
+    notes: readonly T[],
     views: readonly HeaderView[],
     activeViewId: string | null | undefined,
-    recordCount: number,
     searchTerm = '',
     searchScope: ViewSearchScope = 'view',
-): number {
+): readonly T[] {
     const activeView = views.find((view) => view.id === activeViewId);
     if (searchTerm.trim()) {
         return notes.filter(note => matchesSearch(note, searchTerm)
-            && (searchesWholeTable(searchTerm, searchScope) || viewMatchesFilters(note, activeView))).length;
+            && (searchesWholeTable(searchTerm, searchScope) || viewMatchesFilters(note, activeView)));
     }
-    if (!activeView) return recordCount;
+    if (!activeView) return notes;
     const hasActiveFilter = isFilterGroup(activeView.filterTree)
         ? activeView.filterTree.rules.length > 0
         : (activeView.filters?.length ?? 0) > 0;
     return hasActiveFilter
-        ? notes.filter((note) => viewMatchesFilters(note, activeView)).length
-        : recordCount;
+        ? notes.filter((note) => viewMatchesFilters(note, activeView))
+        : notes;
 }
 
 export function visibleTabViews(

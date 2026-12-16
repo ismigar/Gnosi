@@ -13,7 +13,7 @@ import { applyDashboardJoins } from './joins';
 import type { DashboardController } from './useDashboardController';
 import { tableBodyCallbacks } from './table-callbacks';
 import { searchesWholeTable } from '../../../shared/records/hooks/useViewSearch';
-import { activeViewRecordCount } from '../views/vault-views-header/viewModel';
+import { activeViewRecords } from '../views/vault-views-header/viewModel';
 import { ViewSearchEmptyState } from '../views/ViewSearchScope';
 interface Props {
   dashboard: DashboardController;
@@ -39,9 +39,9 @@ export function TablePane({ dashboard: d, tableId, mode }: Props) {
   const wholeTable = searchesWholeTable(d.searchTerm, d.searchScope);
   const searchView = { ...mergedView, enableSubitems: resolveSubitemsEnabled(view, views, tableId), filters: wholeTable ? [] : [exposedFilters.filterTree], filterTree: wholeTable ? undefined : exposedFilters.filterTree };
   const bodyNotes = wholeTable ? notes : applyDashboardJoins(notes, view.joins, d.pages, d.resolvePageTableId);
-  const resultCount = activeViewRecordCount(bodyNotes, [searchView], view.id, bodyNotes.length, d.searchTerm, d.searchScope);
+  const results = activeViewRecords(bodyNotes, [searchView], view.id, d.searchTerm, d.searchScope);
   const noSearchResults = Boolean(d.searchTerm.trim()) && view.type !== 'graph' && view.type !== 'genogram'
-    && resultCount === 0;
+    && results.length === 0;
   const selectTable = () => {
     if (!inline)
       d.setActiveTableId(tableId);
@@ -110,7 +110,7 @@ export function TablePane({ dashboard: d, tableId, mode }: Props) {
       {...headerExtra}
       tableName={table?.title || table?.name || d.t('common.table')}
       recordCount={notes.length}
-      filteredRecordCount={resultCount}
+      filteredRecords={results}
       notes={bodyNotes}
       referenceTableId={d.refTableId === tableId ? tableId : undefined}
       brainTableId={d.brainTableId === tableId ? tableId : undefined}

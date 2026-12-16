@@ -7401,7 +7401,7 @@
       "title": "Conexiones del Conocimiento",
       "readonly_help": "Estas propuestas no modifican ninguna nota. Las notas permanentes siguen siendo manuales.",
       "loading": "Cargando conexiones…",
-      "empty": "No hay conexiones pendientes. Se proponen después de procesar o auditar el Conocimiento.",
+      "empty": "No hay conexiones pendientes en esta vista.",
       "dismissed": "Conexión descartada",
       "dismiss_error": "No se ha podido descartar la conexión",
       "dismiss": "Descartar",
