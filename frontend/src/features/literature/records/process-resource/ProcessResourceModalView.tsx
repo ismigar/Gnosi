@@ -91,6 +91,8 @@ export function ProcessResourceModalView({
     const progress = getProgressPercent(job);
     const existingLinkedNotes = estimate?.existing_linked_notes ?? 0;
     const publishedWithWarnings = state === 'done' && job?.published_with_warnings === true;
+    const retryPublished = state === 'error' && job?.published_with_warnings === true && !fresh;
+    const restartRequired = incompatible && !retryPublished;
     const steps = estimate?.pending_review_steps;
     const resumeLabel = steps?.length === 1 && steps[0] === 'synthesis'
         ? translate('complete_synthesis', 'Complete the final synthesis')
@@ -109,6 +111,37 @@ export function ProcessResourceModalView({
     const [startFromScratchConfirmOpen, setStartFromScratchConfirmOpen] = useState(false);
     const showWarningAction = Boolean((state === 'confirm' || state === 'error') && estimate
         && !extendingBudget && canPublishWithWarnings && !canPublishSaved && onPublishWithWarnings);
+    const failure = state === 'error' && (!pause || error !== t('llm_wiki.reading_budget_forecast_exceeded')) && !checkingBudget && !budgetRestored ? (
+        <div className="flex items-start gap-3 rounded-lg border border-red-500/30 bg-red-500/5 p-3">
+            <AlertTriangle
+                className="text-red-500 shrink-0 mt-0.5"
+                size={18}
+            />
+            <div className="text-xs text-red-500 min-w-0 flex-1 [overflow-wrap:anywhere]">
+                {job?.reading_stop_reason === 'review_output_limit' ? translate(
+                    'review_output_limit',
+                    'The reviewer reached its response limit. Validated notes are saved. Resume to review the remaining notes.',
+                ) : isProviderRateLimit(error) ? translate(
+                    'error_rate_limit',
+                    'The AI provider is limiting requests. Wait a few minutes or check your account limits, then retry.',
+                ) : error}
+                {job?.error && job.error !== error ? (
+                    <details className="mt-2">
+                        <summary>{translate('error_details', 'Technical details')}</summary>
+                        <p className="mt-2 whitespace-pre-wrap">{job.error}</p>
+                    </details>
+                ) : null}
+                {!fresh && !retryPublished && (job?.chunks_done ?? 0) > 0 ? (
+                    <p className="mt-2">
+                        {translate(
+                            'resume_hint',
+                            'Completed fragments are saved and will be reused if the source and processing instructions have not changed.',
+                        )}
+                    </p>
+                ) : null}
+            </div>
+        </div>
+    ) : null;
     const warningAction = translate('publish_with_warnings_action', 'Publish with warnings');
 
     return createPanePortal(
@@ -167,6 +200,7 @@ export function ProcessResourceModalView({
                         </p>
                     ) : null}
 
+                    {retryPublished && failure}
                     {pause && estimate && onExtendBudget ? (
                         <ForecastPause pause={pause} estimate={estimate} busy={extendingBudget ?? false}
                             error={extendBudgetError ?? ""} authorize={onExtendBudget} />
@@ -174,7 +208,7 @@ export function ProcessResourceModalView({
                         <ProcessResourcePreflight estimate={estimate} estimateError={estimateError}
                             budgetLimit={budgetLimit} onBudgetLimit={onBudgetLimit}
                             granularity={granularity} onGranularity={onGranularity}
-                            resumePublished={publishedWithWarnings && !fresh}
+                            resumePublished={retryPublished || (publishedWithWarnings && !fresh)}
                             extendingBudget={extendingBudget} extendBudgetError={extendBudgetError}
                             onExtendBudget={onExtendBudget} />
                     ) : null}
@@ -217,37 +251,7 @@ export function ProcessResourceModalView({
 
                     {state === 'done' ? <ProcessResourceResult job={job} historical={publishedWithWarnings && !fresh && Boolean(steps?.length)} /> : null}
 
-                    {state === 'error' && (!pause || error !== t('llm_wiki.reading_budget_forecast_exceeded')) && !checkingBudget && !budgetRestored ? (
-                        <div className="flex items-start gap-3 rounded-lg border border-red-500/30 bg-red-500/5 p-3">
-                            <AlertTriangle
-                                className="text-red-500 shrink-0 mt-0.5"
-                                size={18}
-                            />
-                            <div className="text-xs text-red-500 min-w-0 flex-1 [overflow-wrap:anywhere]">
-                                {job?.reading_stop_reason === 'review_output_limit' ? translate(
-                                    'review_output_limit',
-                                    'The reviewer reached its response limit. Validated notes are saved. Resume to review the remaining notes.',
-                                ) : isProviderRateLimit(error) ? translate(
-                                    'error_rate_limit',
-                                    'The AI provider is limiting requests. Wait a few minutes or check your account limits, then retry.',
-                                ) : error}
-                                {job?.error && job.error !== error ? (
-                                    <details className="mt-2">
-                                        <summary>{translate('error_details', 'Technical details')}</summary>
-                                        <p className="mt-2 whitespace-pre-wrap">{job.error}</p>
-                                    </details>
-                                ) : null}
-                                {!fresh && (job?.chunks_done ?? 0) > 0 ? (
-                                    <p className="mt-2">
-                                        {translate(
-                                            'resume_hint',
-                                            'Completed fragments are saved and will be reused if the source and processing instructions have not changed.',
-                                        )}
-                                    </p>
-                                ) : null}
-                            </div>
-                        </div>
-                    ) : null}
+                    {!retryPublished && failure}
                 </div>
 
                 <div className="px-5 py-3 border-t border-[var(--border-primary)] bg-[var(--bg-secondary)] flex flex-wrap justify-end gap-2">
@@ -316,11 +320,11 @@ export function ProcessResourceModalView({
                     ) : null}
                     {state === 'error' && !pause?.gap ? (
                         <button
-                            disabled={!incompatible && !canStart}
+                            disabled={!restartRequired && !canStart}
                             className="px-4 py-2 rounded-md text-sm font-bold text-white bg-[var(--gnosi-primary)] hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
-                            onClick={() => { if (incompatible) onReprocess(); else onStart(); }}
+                            onClick={() => { if (restartRequired) onReprocess(); else onStart(); }}
                         >
-                            {incompatible || fresh ? translate('reprocess', 'Reprocess') : pause ? translate('forecast_resume', 'Resume processing') : translate('retry', 'Retry')}
+                            {restartRequired || fresh ? translate('reprocess', 'Reprocess') : pause ? translate('forecast_resume', 'Resume processing') : retryPublished ? resumeLabel : translate('retry', 'Retry')}
                         </button>
                     ) : null}
                     {state === 'running' ? (

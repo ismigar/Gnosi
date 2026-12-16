@@ -38,7 +38,7 @@ export function useProcessResourceController({ force = false, isOpen, noteId, on
     const taskState = task?.state;
     const statusKey = useMemo(() => Symbol(JSON.stringify([isOpen, id])), [isOpen, id]);
     const [statusChecked, setStatusChecked] = useState<symbol | null>(null);
-    const isPublishedWithWarnings = taskState === 'done' && task?.job?.published_with_warnings === true;
+    const isPublishedWithWarnings = (taskState === 'done' || taskState === 'error') && task?.job?.published_with_warnings === true;
     const resumePublished = !reprocess && isPublishedWithWarnings;
     const checkingStatus = isOpen && !hasTask && statusChecked !== statusKey;
     useEffect(() => {
@@ -114,7 +114,7 @@ export function useProcessResourceController({ force = false, isOpen, noteId, on
         reprocess: (options?: { readonly deleteExistingNotes?: boolean }) => {
             if (task?.state !== 'running') setFreshTarget({ id, deleteExistingNotes: Boolean(options?.deleteExistingNotes) });
         },
-        force: processingForce,
+        force: !resumePublished && processingForce,
         fresh: reprocess,
         deleteExistingNotes,
         error: task?.error ?? '',

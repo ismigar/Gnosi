@@ -612,3 +612,20 @@ def test_forecast_pause_preserves_work_until_authorized(inline_worker, monkeypat
     second = start(2, .5, .5)
     assert llm_wiki_storage.get_job_status(second["job_id"])["phase"] == "done"
     assert calls == ["one", "two"]
+
+
+@pytest.mark.parametrize("phase", ["partial", "error"])
+def test_failed_synthesis_preserves_publication_and_blocks_republication(ingest, monkeypatch, phase):
+    from backend.services.llm_wiki_actions import LlmWikiActionError
+    from backend.services.llm_wiki_publish_saved import _confirmed_review_checkpoint
+
+    job = llm_wiki_storage.create_job("sources", "resource")
+    identifier = str(job["job_id"])
+    llm_wiki_storage.finish_job(identifier, phase=phase, error="provider refused synthesis",
+                                reading_plan={"synthesis_only": True})
+    monkeypatch.setattr(llm_wiki_storage, "_JOBS", {})
+    status = llm_wiki_storage.get_job_status("resource", "sources")
+    assert status["published_with_warnings"] and status["phase"] == phase
+    assert status["error"] == "provider refused synthesis"
+    with pytest.raises(LlmWikiActionError):
+        _confirmed_review_checkpoint(status, None, False)

@@ -429,6 +429,8 @@ def _execute_publish_worker(
 def _confirmed_review_checkpoint(previous: dict[str, object], requested: str | None, allowed: bool) -> str:
     from backend.services.llm_wiki_actions import LlmWikiActionError
 
+    if previous.get("published_with_warnings") is True:
+        raise LlmWikiActionError(409, "These notes are already published. Resume the remaining review.")
     current = str(previous.get("job_id") or "").strip()
     if allowed and (not current or not isinstance(requested, str) or requested != current):
         raise LlmWikiActionError(409, "The confirmed reading checkpoint changed. Refresh preflight before publishing with warnings.")

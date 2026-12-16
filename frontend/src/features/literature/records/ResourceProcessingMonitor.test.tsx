@@ -340,6 +340,28 @@ describe('existing backend resource jobs', () => {
         expect(toast.success).not.toHaveBeenCalled();
     });
 
+    it('retries a failed synthesis without offering to publish the same notes again', async () => {
+        const defaults = await vi.mocked(estimateResourceProcessing)({});
+        vi.mocked(findResumableResourceProcessing).mockResolvedValue({
+            ...runningJob, phase: 'partial', running: false, error: 'Synthesis rejected', published_with_warnings: true,
+        });
+        vi.mocked(estimateResourceProcessing).mockResolvedValue({
+            ...defaults, saved_chunks: 8, remaining_chunks: 0, pending_review_steps: ['synthesis'],
+            can_publish_saved_review: true, estimate_id: 'retry-synthesis',
+        });
+        await render(<ProcessResourceModal isOpen force noteId="note-1" title="Book" sourceTableId="resources" onClose={vi.fn()} />);
+        await flushProcessing();
+        expect(document.body.textContent).toContain('Synthesis rejected');
+        expect(document.body.textContent).toContain('No passages need verification');
+        expect(document.body.textContent).not.toContain('Publish now');
+        act(() => { buttonWithText('Complete the final synthesis').click(); });
+        await flushProcessing();
+        expect(startResourceProcessing).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+            force: false, estimate_id: 'retry-synthesis', resource_id: 'note-1',
+        }));
+        expect(publishSavedResourceProcessing).not.toHaveBeenCalled();
+    });
+
     it('offers just the current synthesis and keeps old warnings in the publication history', async () => {
         const defaults = await vi.mocked(estimateResourceProcessing)({});
         vi.mocked(findResumableResourceProcessing).mockResolvedValue({

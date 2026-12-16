@@ -499,3 +499,25 @@ def test_openai_safe_enums_and_literal_enum_data_are_preserved():
     schema = {'type': 'object', 'properties': {'choice': {'type': 'string', 'enum': ['a', 'b']},
         'literal': {'enum': [{'enum': ['quoted "data"']}]}}}
     assert _native_schema(schema, openai_literals=True) == schema
+
+
+@pytest.mark.parametrize("responses", [True, False])
+def test_synthesis_json_mode_includes_an_explicit_input_instruction(monkeypatch, responses):
+    from backend.domains.agent import operation_graph
+    sent = []
+    def capture(model, messages, state):
+        from langchain_core.messages import AIMessage
+        sent.append(model.bound._get_request_payload(messages, **model.kwargs))
+        return AIMessage(content='{"summary":"Checked"}')
+    monkeypatch.setattr(operation_graph, "_invoke_agent_model", capture)
+    model = ChatOpenAI(model="gpt-6.2-sol", api_key="fixture", use_responses_api=responses)
+    schema = {"type": "object", "properties": {"summary": {"type": "string"}, "extra": {"type": "object"}}}
+    graph = operation_graph.operation_workflow(model, "Review the evidence.", 32000,
+        provider="openai", output_schema=schema).compile()
+    prompt = '{"phase":"source-synthesis","reviewed_passages":57}'
+    graph.invoke({"messages": [HumanMessage(content=prompt)]})
+    payload, = sent
+    assert (payload["text"]["format"] if responses else payload["response_format"]) == {"type": "json_object"}
+    inputs = payload["input" if responses else "messages"]
+    assert "JSON" in str(inputs[0]["content"])
+    assert prompt in str(inputs[-1]["content"])

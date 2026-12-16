@@ -57,6 +57,13 @@ def operation_workflow(model: Any, instructions: str, context_window: int, *, te
         # outer transport contract.
         if not tools or isinstance(active_model, JsonToolModel):
             active_model = constrain_output(active_model, provider, output_schema)
+            # OpenAI JSON mode requires an explicit instruction in the input,
+            # even when the response format and local schema are already set.
+            transport = active_model.model if isinstance(active_model, JsonToolModel) else active_model
+            output = getattr(transport, "kwargs", {}).get("response_format")
+            if (provider == "openai" and isinstance(output, dict) and output.get("type") == "json_object"
+                    and "json" not in instructions.lower()):
+                messages[0] = SystemMessage(content=instructions + "\nReturn a valid JSON object.")
         if max_output_tokens is not None:
             active_model = active_model.bind(max_tokens=max_output_tokens)
         active_model = constrain_default_reasoning(active_model, provider, default_reasoning_effort)

@@ -222,7 +222,7 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
             "output_tokens_assumed": output_assumed, "output_token_bound": output_bound,
             "cost_usd": low, "cost_with_repairs_usd": high, "budget": budget, "warnings": warnings,
             "pending_verifications": checks, "pending_review_steps": resume,
-            "can_publish_saved_review": _can_publish_saved(semantic, remaining, saved),
+            "can_publish_saved_review": previous.get("published_with_warnings") is not True and _can_publish_saved(semantic, remaining, saved),
             "can_publish_with_warnings": can_publish_with_warnings,
             "review_checkpoint_job_id": review_checkpoint_job_id if can_publish_with_warnings else None}
 
