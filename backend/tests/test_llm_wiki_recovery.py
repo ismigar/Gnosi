@@ -629,3 +629,36 @@ def test_failed_synthesis_preserves_publication_and_blocks_republication(ingest,
     assert status["error"] == "provider refused synthesis"
     with pytest.raises(LlmWikiActionError):
         _confirmed_review_checkpoint(status, None, False)
+
+
+@pytest.mark.parametrize("changed", [False, True])
+def test_replace_notes_only_after_validated_reading(inline_worker, ingest, monkeypatch, tmp_path, changed):
+    from backend.domains.llm_wiki.contextual_reading import fingerprint
+
+    _, apply, chunks = ingest
+    index = [{"id": "linked", "same_source": True}]
+    expected = fingerprint(["skill-v2", chunks, [], index])
+    monkeypatch.setattr(llm_wiki, "_load_brain_index", lambda *_: list(index))
+    monkeypatch.setattr("backend.services.llm_wiki_generation.generate_text",
+                        Mock(side_effect=[answer("one"), answer("two")]))
+    if changed:
+        index.append({"id": "other", "same_source": False})
+
+    def replace_notes():
+        apply.assert_not_called()
+        index.clear()
+
+    job = llm_wiki.start_ingest(
+        "resource", "Book", {}, "", "brain", tmp_path, force=True,
+        source_table_id="sources", source_table={"id": "sources"}, source_config={"table_id": "sources"},
+        expected_reading_identity=expected, before_publication=replace_notes,
+    )
+    status = llm_wiki_storage.get_job_status(str(job["job_id"]))
+    if changed:
+        assert status["error"] == "reading_estimate_changed"
+        assert index[0]["id"] == "linked"
+        apply.assert_not_called()
+    else:
+        assert status["phase"] == "done"
+        assert not index
+        apply.assert_called_once()

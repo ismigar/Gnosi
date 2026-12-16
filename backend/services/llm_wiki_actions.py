@@ -133,14 +133,15 @@ def linked_brain_notes(resource_id: str, brain_table_id: str) -> list[tuple[str,
     return matches
 
 
-def trash_linked_brain_notes(resource_id: str, brain_table_id: str) -> list[str]:
+def trash_linked_brain_notes(resource_id: str, brain_table_id: str, *,
+                             confirmed: set[tuple[str, Path]] | None = None) -> list[str]:
     """Soft-delete existing Brain notes linked to one resource (moves to Trash)."""
     from backend.api import vault_routes as legacy_vault_routes
     from backend.domains.vault.files import route_composition
 
     trashed: list[str] = []
     for page_id, file_path in linked_brain_notes(resource_id, brain_table_id):
-        if not file_path.exists():
+        if not file_path.exists() or (confirmed is not None and (page_id, file_path) not in confirmed):
             continue
         legacy_vault_routes._move_page_to_trash(page_id, file_path)  # noqa: SLF001
         legacy_vault_routes.remove_from_link_index(page_id)
@@ -255,8 +256,11 @@ def start_source_process(
     def launch(token: str) -> dict[str, object]:
         expected_reading_identity = str(preflight["_reading_identity"])
         from backend.services.reading_budget import ReadingBudgetError
-        if delete_existing_notes:
-            trash_linked_brain_notes(item_id, brain_table_id)
+        confirmed = set(linked_brain_notes(item_id, brain_table_id)) if delete_existing_notes else set()
+
+        def replace_notes() -> None:
+            trash_linked_brain_notes(item_id, brain_table_id, confirmed=confirmed)
+
         try:
             job = llm_wiki.start_ingest(
                 item_id,
@@ -274,6 +278,7 @@ def start_source_process(
                 batch_size=batch_size,
                 granularity=granularity,
                 expected_reading_identity=expected_reading_identity,
+                before_publication=replace_notes if confirmed else None,
                 queue_token=token, reading_plan=cast(dict[str, object], preflight.get("_plan", {})),
             )
         except ReadingBudgetError as error:

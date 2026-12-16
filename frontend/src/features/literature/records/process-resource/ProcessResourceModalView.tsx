@@ -212,7 +212,7 @@ export function ProcessResourceModalView({
                             {deleteExistingNotes && existingLinkedNotes > 0
                                 ? translate(
                                     'modal_reprocess_delete_intro',
-                                    'The {{count}} existing notes linked to this resource will be moved to the trash and all configured sources will be processed from scratch.',
+                                    'All configured sources will be processed from scratch. The {{count}} existing notes linked to this resource will be moved to the trash just before the new notes are written.',
                                     { count: existingLinkedNotes },
                                 )
                                 : translate(
@@ -419,7 +419,7 @@ function ProcessResourceConfirmations({
                 message={existingLinkedNotes > 0
                     ? translate(
                         'start_from_scratch_confirm_with_notes',
-                        'The {{count}} existing notes linked to this resource will be moved to the trash and saved progress will be discarded when processing starts. Continue?',
+                        'Saved progress will be discarded when processing starts. The {{count}} existing notes linked to this resource will be moved to the trash just before the new notes are written. Continue?',
                         { count: existingLinkedNotes },
                     )
                     : translate(

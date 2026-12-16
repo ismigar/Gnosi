@@ -383,6 +383,7 @@ def process_resource(
     batch_size: int = 4,
     granularity: str = "balanced",
     expected_reading_identity: str = "",
+    before_publication: Callable[[], None] | None = None,
     reuse_results: bool = True, draft_source: object = None,
     review_runtime: ReadingRuntime | None = None,
     check_write: Callable[[], None] | None = None,
@@ -447,6 +448,7 @@ def process_resource(
         resume_job_status=llm_wiki_storage.get_job_status,
         reduce_plans=_validate_and_reduce_plans,
         apply_plan=_apply_plan,
+        before_publication=before_publication,
         check_write=check_write,
         sync_annotations=llm_wiki_pdf_annotations.sync_generated_pdf_annotations,
         citation_issues=llm_wiki_pdf_annotations.reading_citation_issues,
@@ -554,6 +556,7 @@ def start_ingest(
     batch_size: int = 4,
     granularity: str = "balanced",
     expected_reading_identity: str = "",
+    before_publication: Callable[[], None] | None = None,
     queue_token: str = "", reading_plan: dict[str, object] | None = None,
 ) -> dict[str, object]:
     """Start a durable background job and return its initial state."""
@@ -622,6 +625,7 @@ def start_ingest(
                     batch_size=batch_size,
                     granularity=granularity,
                     expected_reading_identity=expected_reading_identity,
+                    before_publication=before_publication,
                     reuse_results=not force, draft_source=(reading_plan or {}).get("draft_source"),
                     review_runtime=review_runtime,
                     synthesis_only=(reading_plan or {}).get("synthesis_only") is True,

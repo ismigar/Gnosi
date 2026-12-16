@@ -274,7 +274,8 @@ describe('ProcessResourceModal', () => {
             expect.objectContaining({ force: true, resource_id: 'note-1', source_table_id: 'resources' }),
             expect.any(AbortSignal),
         );
-        expect(document.body.textContent).toContain('12 existing notes linked to this resource will be moved to the trash and all configured sources will be processed from scratch');
+        expect(document.body.textContent).toContain('All configured sources will be processed from scratch');
+        expect(document.body.textContent).toContain('12 existing notes linked to this resource will be moved to the trash just before the new notes are written');
         expect(document.body.textContent).not.toContain('Completed fragments are saved and will be reused');
         await act(async () => { buttonWithText('Reprocess').click(); await Promise.resolve(); });
         expect(startResourceProcessing).toHaveBeenCalledWith(expect.objectContaining({

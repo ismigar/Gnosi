@@ -131,6 +131,7 @@ class IngestionDependencies:
     semantic_reading: bool = False
     agent_directed: bool = False
     expected_reading_identity: str = ""
+    before_publication: Callable[[], None] | None = None
     draft_source: object = None
     batch_size: int = 1
     granularity: str = "balanced"
@@ -242,6 +243,13 @@ def process_resource(
         dependencies,
         reading_revision,
     )
+    # Keep the original index until the estimate and replacement plan are
+    # validated. A refused start or failed read must leave existing notes intact.
+    if dependencies.before_publication is not None:
+        if dependencies.check_write is not None:
+            dependencies.check_write()
+        dependencies.before_publication()
+        brain_index = dependencies.load_brain_index(brain_table_id, source_page_id)
     if dependencies.semantic_reading:
         from backend.domains.llm_wiki.reading_links import refresh_reading_links
 

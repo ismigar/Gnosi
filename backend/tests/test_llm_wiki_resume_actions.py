@@ -37,6 +37,19 @@ def test_processed_resource_resumes_interrupted_work(monkeypatch, tmp_path, phas
             actions.start_source_process('resource', source_table_id='resources', force=force)
         start.assert_not_called()
 
+    if force:
+        from backend.services.reading_budget import ReadingBudgetError
+
+        trash = Mock()
+        monkeypatch.setattr(actions, "linked_brain_notes", lambda *_: [("old", tmp_path / "old.md")])
+        monkeypatch.setattr(actions, "trash_linked_brain_notes", trash)
+        start.side_effect = ReadingBudgetError("reading_budget_missing")
+        with pytest.raises(actions.LlmWikiActionError, match="reading_budget_missing") as rejection:
+            actions.start_source_process("resource", source_table_id="resources", force=True,
+                                         delete_existing_notes=True, _queue_token="test")
+        assert rejection.value.status_code == 409
+        trash.assert_not_called()
+
     if phase == "published":
         from backend.services import reading_estimate
         details = [{"fragment": "1", "excerpt": "Cover", "reason": "Ambiguous quotation"}]
