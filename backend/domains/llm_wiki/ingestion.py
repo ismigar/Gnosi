@@ -302,6 +302,9 @@ def process_resource(
         report["pending_notes"] = len(editorial)
         if report["review_completed"] and set(sources.warnings) == set(editorial):
             report["quality_status"] = "editorial_review"
+    # Writing succeeded even when the operator skipped an independent audit.
+    if plan.get("operator_published") is True and not report["review_completed"]:
+        report["published_with_warnings"] = True
     _save_manifest(
         resolved_table_id,
         source_page_id,
@@ -393,8 +396,7 @@ def _resolve_plan(
     if (checkpoint_plan and checkpoint_hashes == current_hashes
             and resume_checkpoint is not None
             and resume_checkpoint.get("reading_revision") in reading_revisions
-            and (checkpoint_plan.get("reviewed") is True or (checkpoint_plan.get("operator_published") is True
-                 and (offline_only or checkpoint_plan.get("published_with_warnings") is not True)))
+            and (checkpoint_plan.get("reviewed") is True or (offline_only and checkpoint_plan.get("operator_published") is True))
             and (not dependencies.semantic_reading or checkpoint_plan.get("quality_review_version") == REVIEW_QUALITY_VERSION)):
         model = str(resume_checkpoint.get("model") or "") if resume_checkpoint else ""
         if job_id:

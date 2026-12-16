@@ -507,6 +507,12 @@ def get_job_status(identifier: str, source_table_id: str = "") -> dict[str, obje
                         and job.get("quality_review_version") != REVIEW_QUALITY_VERSION)
         if (job.get("phase") == "done" and job.get("published_with_warnings") is not True
                 and (job.get("quality_status") == "needs_review" or stale_review)):
+            # Older offline publications recorded the explicit decision only in
+            # the writing checkpoint. Preserve their audit and pending review.
+            checkpoint = _string_record(load_checkpoint(str(job["job_id"]), "reduced-plan"))
+            plan = _string_record(checkpoint.get("plan")) if checkpoint else None
+            if plan and plan.get("operator_published") is True and plan.get("reviewed") is False:
+                return deepcopy({**job, "published_with_warnings": True, "reviewed": False})
             # Older jobs finished writing but still failed acceptance. Expose
             # the existing resumable state everywhere (UI, estimate and worker)
             # without rewriting their audit record or creating a fresh budget.

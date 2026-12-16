@@ -505,6 +505,25 @@ def test_worker_resumes_a_failed_job_unless_forced(inline_worker, monkeypatch, c
     assert (second_status['budget_id'] == status['budget_id']) is not force
 
 
+@pytest.mark.parametrize("phase,expected", [("done", "done"), ("partial", "partial")])
+def test_saved_publication_status_after_restart(ingest, monkeypatch, phase, expected):
+    job = llm_wiki_storage.create_job("sources", "resource")
+    identifier = str(job["job_id"])
+    llm_wiki_storage.save_checkpoint(identifier, "reduced-plan", {
+        "plan": {"operator_published": True, "reviewed": False},
+    })
+    llm_wiki_storage.finish_job(identifier, phase=phase, quality_status="needs_review",
+                               pages_touched=192, reviewed=False, published_with_warnings=False)
+    raw = llm_wiki_storage._job_path(identifier).read_bytes()
+    monkeypatch.setattr(llm_wiki_storage, "_JOBS", {})
+    for lookup, table in [(identifier, ""), ("resource", "sources")]:
+        status = llm_wiki_storage.get_job_status(lookup, table)
+        assert status["phase"] == expected
+        assert status["published_with_warnings"] is (phase == "done")
+        assert status["reviewed"] is False and status["pages_touched"] == 192
+    assert llm_wiki_storage._job_path(identifier).read_bytes() == raw
+
+
 def test_quality_pending_status_remains_resumable_after_restart_without_rewriting_audit(ingest, monkeypatch):
     job = llm_wiki_storage.create_job('sources', 'resource')
     identifier = str(job['job_id'])

@@ -128,6 +128,8 @@ def test_resolve_plan_accepts_operator_published_checkpoint_without_rereading(mo
             deps, offline_only=True,  # type: ignore[arg-type]
         )
     reader.assert_not_called()
+    checkpoint["reading_revision"] = saved_revision
+    # Explicit verification must not replay the unverified offline plan.
     llm_wiki_ingestion._resolve_plan(
         "Ethics", "ca", sources, [], [], revisions, checkpoint, "job-1", "job-2",
         deps,  # type: ignore[arg-type]

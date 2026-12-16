@@ -1051,7 +1051,7 @@ def test_connection_queue_is_the_canonical_graph_overlay(monkeypatch, tmp_path: 
 
 
 @pytest.mark.parametrize("semantic", [False, True])
-@pytest.mark.parametrize("pending", [False, True, "editorial"])
+@pytest.mark.parametrize("pending", [False, True, "editorial", "operator"])
 def test_matching_checkpoint_resumes_writing_without_another_llm_call(monkeypatch, tmp_path: Path, pending, semantic):
     from backend.domains.llm_wiki.reading_quality import REVIEW_QUALITY_VERSION
 
@@ -1082,6 +1082,8 @@ def test_matching_checkpoint_resumes_writing_without_another_llm_call(monkeypatc
             "dimensions": {},
         }],
     }
+    if pending == "operator":
+        plan.update(operator_published=True, reviewed=False)
     if pending == "editorial":
         plan["notes"][0].update(review_status="pending", review_stage="editorial", editorial_issue="pair")
     config = {
@@ -1177,6 +1179,7 @@ def test_matching_checkpoint_resumes_writing_without_another_llm_call(monkeypatc
         source_table={"id": "sources", "properties": []},
         source_config={"table_id": "sources"},
         job_id="write-job",
+        offline_only=pending == "operator",
         review_runtime=reviewer,
         resume_checkpoint={
             "plan": plan,
@@ -1198,8 +1201,10 @@ def test_matching_checkpoint_resumes_writing_without_another_llm_call(monkeypatc
     assert report["model"] == "stored-model"
     assert report["updated"] == ["Stored atomic idea"]
     assert manifests[0]["managed_keys"] == ["stable-key"]
-    assert report["review_completed"] is True
+    assert report["review_completed"] is (pending != "operator")
     assert report["reviewed"] is (not pending)
+    if pending == "operator":
+        assert report["published_with_warnings"] is manifests[0]["published_with_warnings"] is True
     expected_status = "editorial_review" if pending == "editorial" else ("needs_review" if pending else "validated")
     assert report["quality_status"] == expected_status
     assert manifests[0]["reviewed"] is (not pending)
