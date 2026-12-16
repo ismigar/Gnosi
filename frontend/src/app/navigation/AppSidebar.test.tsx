@@ -40,6 +40,10 @@ vi.mock('../../shared/notifications/toast', () => ({
 
 vi.mock('../../shared/api/system', () => ({
     fetchSystemHealth: systemApi.fetchSystemHealth,
+    fetchSystemNotifications: () => Promise.resolve({ items: [], total: 0, unread_count: 0, limit: 20, offset: 0, has_more: false }),
+    markSystemNotificationRead: () => Promise.resolve({ success: true, id: '', is_read: true }),
+    markAllSystemNotificationsRead: () => Promise.resolve({ success: true, updated: 0 }),
+    subscribeNotificationEvents: () => () => undefined,
 }));
 
 vi.mock('../../shared/plugins/usePlugins', () => ({

@@ -36,6 +36,7 @@ function getPackagedBackendEnvironment(baseEnvironment, userDataPath, backendPor
     GNOSI_LOCAL_DATA: baseEnvironment.GNOSI_LOCAL_DATA || dataDirectory,
     BACKEND_PORT: String(backendPort),
     LOGGING_LEVEL: 'info',
+    GNOSI_NATIVE_NOTIFIER: 'electron',
   };
 }
 

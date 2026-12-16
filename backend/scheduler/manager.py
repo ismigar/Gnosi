@@ -105,6 +105,12 @@ class SchedulerManager:
             "default_interval": 1,  # every minute
             "quiet": True,
         },
+        "task_reminders": {
+            "description": "Upcoming Vault task due-date and reminder notifications",
+            "default_interval": 5,
+            "default_enabled": True,
+            "quiet": True,
+        },
         "run_capability_automations": {
             "description": "Run due governed capability automations",
             "default_interval": 1,
@@ -652,6 +658,12 @@ class SchedulerManager:
         from backend.services.meeting_reminders import scan_and_notify
 
         return dict(run_personal_schedule(scan_and_notify))
+
+    def _task_task_reminders(self) -> dict[str, Any]:
+        """Scan Vault tasks with timed due/reminder fields and notify once per occurrence."""
+        from backend.services.task_reminders import scan_and_notify_tasks
+
+        return dict(run_personal_schedule(scan_and_notify_tasks))
 
     def _task_fetch_mail(self) -> dict[str, Any]:
         """Sync mail from all configured accounts (Gmail + IMAP)."""

@@ -579,7 +579,14 @@
     "reorder_completed": "Aplicación colocada",
     "no_matching_applications": "No hay aplicaciones coincidentes.",
     "add_bookmark": "Añadir a marcadores",
-    "remove_bookmark": "Quitar de marcadores"
+    "remove_bookmark": "Quitar de marcadores",
+    "notifications": {
+      "title": "Notificaciones",
+      "unread_count": "{{count}} sin leer",
+      "mark_all_read": "Marcar todas como leídas",
+      "open_settings": "Configuración de notificaciones",
+      "empty": "Todavía no hay notificaciones"
+    }
   },
   "shell": {
     "view_more": "Más",
@@ -1941,7 +1948,8 @@
       "translate": "Traducción",
       "profile": "Perfil",
       "account": "Cuenta",
-      "hotkeys": "Atajos de teclado"
+      "hotkeys": "Atajos de teclado",
+      "notifications": "Notificaciones"
     },
     "menu": {
       "title": "Menú de aplicaciones",
@@ -3669,6 +3677,30 @@
       "too_long": "Cada entrada CSS debe tener menos de 50.000 caracteres.",
       "name_required": "Introduce un nombre.",
       "save_error": "No se ha podido guardar la apariencia personalizada en este dispositivo."
+    },
+    "notifications": {
+      "description": "Controla las notificaciones nativas de macOS, Windows y Linux, y los avisos en el navegador.",
+      "master_toggle": "Activar notificaciones nativas del sistema",
+      "sound_toggle": "Reproducir sonido al recibir una notificación",
+      "unfocused_only": "Mostrar avisos emergentes solo cuando Gnosi esté en segundo plano",
+      "tray_on_close": "Mantener Gnosi en la bandeja del sistema al cerrar la ventana (Windows/Linux)",
+      "enable_browser": "Permitir notificaciones del navegador",
+      "categories_title": "Categorías de notificación",
+      "category_calendar": "Calendario y reuniones",
+      "category_tasks": "Tareas y recordatorios del Vault",
+      "category_agent": "Agente IA (tareas finalizadas y aprobaciones)",
+      "category_scheduler": "Automatizaciones y podcasts",
+      "category_mail": "Correo nuevo (IMAP IDLE)",
+      "category_system": "Sistema",
+      "quiet_hours_title": "Modo No molestar",
+      "quiet_hours_toggle": "Silenciar avisos emergentes durante el horario silencioso",
+      "quiet_start": "Desde",
+      "quiet_end": "Hasta",
+      "send_test": "Enviar notificación de prueba",
+      "test_sent": "Notificación de prueba enviada",
+      "test_error": "No se pudo enviar la notificación de prueba",
+      "load_error": "No se pudieron cargar las preferencias de notificaciones",
+      "save_error": "No se pudieron guardar las preferencias de notificaciones"
     }
   },
   "contacts": {
@@ -8373,7 +8405,7 @@
       "positions": "Clasificar estudios seleccionados",
       "snowball_suggestions": "Proponer búsquedas de citas",
       "ai_positions": "Posición de los estudios",
-      "ai_snowball": "Búsquedas de citas propuestas",
+      "ai_snowball": "Propuesta de citas",
       "analysis_summary": "Resumen generado",
       "analysis_claims": "Afirmaciones con citas literales",
       "no_verified_claims": "Ninguna afirmación con cita verificable.",
@@ -8393,7 +8425,6 @@
       "analysis_cautions": "Observaciones",
       "ai_synthesize": "Síntesis asistida",
       "ai_screen": "Sugerencias de cribado",
-      "ai_snowball": "Propuesta de citas",
       "schedule_updates": "Actualizaciones programadas",
       "every_days": "Cada (días)",
       "schedule_help": "Repite la estrategia guardada y solo añade candidatos nuevos.",

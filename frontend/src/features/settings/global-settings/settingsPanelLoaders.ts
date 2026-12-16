@@ -6,6 +6,7 @@ export const settingsPanelLoaders = {
   ai: () => import('./AiPanel').then(module => ({ default: module.AiPanel })),
   api: () => import('../../auth/settings/ApiTokensSettings'),
   menu: () => import('../AppSidebarSettings').then(module => ({ default: module.AppSidebarSettings })),
+  notifications: () => import('./NotificationsPanel').then(module => ({ default: module.NotificationsPanel })),
   graph: () => import('./GraphPanel').then(module => ({ default: module.GraphPanel })),
   profile: () => import('../identity/IdentityProfile'),
   notion: () => import('../../notion-import/NotionImportSettings'),

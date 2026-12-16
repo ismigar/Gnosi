@@ -28,6 +28,13 @@ EXPECTED_EXEMPTIONS: Counter[Exemption] = Counter(
             "StreamingResponse",
         ): 1,
         (
+            "backend/domains/system/notification_routes.py",
+            "GET",
+            "/notifications/events",
+            "notification_events",
+            "StreamingResponse",
+        ): 1,
+        (
             "backend/domains/mail/routes/attachments.py",
             "GET",
             "/messages/{message_id}/attachments/{att_id:path}",

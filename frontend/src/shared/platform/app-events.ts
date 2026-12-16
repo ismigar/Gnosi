@@ -46,6 +46,12 @@ export type OpenSettingsEventDetail =
       readonly tab: string;
     };
 
+export interface NavigateNotificationEventDetail {
+  readonly id?: string;
+  readonly category?: string;
+  readonly actionTarget: Readonly<Record<string, unknown>>;
+}
+
 export interface DocumentLocationEventDetail {
   readonly [key: string]: unknown;
   readonly highlightText?: unknown;
@@ -115,6 +121,7 @@ export interface AppEventMap {
     readonly name: string;
     readonly slug: string;
   };
+  readonly 'navigate-notification': NavigateNotificationEventDetail;
   readonly 'open-settings': OpenSettingsEventDetail;
   readonly pageEtagConflict: PageEtagConflictEventDetail;
 }

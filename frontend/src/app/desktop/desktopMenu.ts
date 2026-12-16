@@ -82,6 +82,9 @@ export function installDesktopApplicationMenu(i18n: DesktopMenuI18n): void {
 
     window.electronAPI.onOpenSettings?.(openSettings);
     window.electronAPI.onCloseActiveTab?.(closeActiveTab);
+    window.electronAPI.onNavigateNotification?.((payload) => {
+        emitAppEvent('navigate-notification', payload);
+    });
     i18n.on('languageChanged', sync);
     sync();
 }

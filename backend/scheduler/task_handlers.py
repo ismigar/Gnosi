@@ -58,6 +58,8 @@ class SchedulerTaskPort(Protocol):
 
     def _task_meeting_reminders(self) -> TaskResult: ...
 
+    def _task_task_reminders(self) -> TaskResult: ...
+
     def _task_run_capability_automations(self) -> TaskResult: ...
 
 
@@ -108,6 +110,7 @@ def execute_task(
         "publish_scheduled_social": manager._task_publish_scheduled_social,
         "materialize_view_snapshots": manager._task_materialize_view_snapshots,
         "meeting_reminders": manager._task_meeting_reminders,
+        "task_reminders": manager._task_task_reminders,
         "run_capability_automations": manager._task_run_capability_automations,
     }
     handler = handlers.get(name)

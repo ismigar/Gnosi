@@ -627,7 +627,14 @@
     "reorder_completed": "Application placed",
     "no_matching_applications": "No matching applications.",
     "add_bookmark": "Add to bookmarks",
-    "remove_bookmark": "Remove from bookmarks"
+    "remove_bookmark": "Remove from bookmarks",
+    "notifications": {
+      "title": "Notifications",
+      "unread_count": "{{count}} unread",
+      "mark_all_read": "Mark all as read",
+      "open_settings": "Notification settings",
+      "empty": "No notifications yet"
+    }
   },
   "shell": {
     "view_more": "More",
@@ -1980,7 +1987,8 @@
       "translate": "Translation",
       "profile": "Profile",
       "account": "Account",
-      "hotkeys": "Keyboard shortcuts"
+      "hotkeys": "Keyboard shortcuts",
+      "notifications": "Notifications"
     },
     "menu": {
       "title": "Application menu",
@@ -3702,6 +3710,30 @@
       "too_long": "Keep each CSS entry under 50,000 characters.",
       "name_required": "Enter a name.",
       "save_error": "Custom appearance could not be saved on this device."
+    },
+    "notifications": {
+      "description": "Control native desktop notifications on macOS, Windows, and Linux, as well as browser alerts.",
+      "master_toggle": "Enable native system notifications",
+      "sound_toggle": "Play notification sound",
+      "unfocused_only": "Only show popups when Gnosi is in the background",
+      "tray_on_close": "Keep Gnosi running in the system tray when closing the window (Windows/Linux)",
+      "enable_browser": "Allow browser notifications",
+      "categories_title": "Notification categories",
+      "category_calendar": "Calendar and meetings",
+      "category_tasks": "Vault tasks and reminders",
+      "category_agent": "AI agent (finished tasks and approvals)",
+      "category_scheduler": "Automations and podcasts",
+      "category_mail": "New mail (IMAP IDLE)",
+      "category_system": "System",
+      "quiet_hours_title": "Quiet Hours",
+      "quiet_hours_toggle": "Silence native popups during Quiet Hours",
+      "quiet_start": "From",
+      "quiet_end": "To",
+      "send_test": "Send test notification",
+      "test_sent": "Test notification sent",
+      "test_error": "Could not send test notification",
+      "load_error": "Could not load notification settings",
+      "save_error": "Could not save notification settings"
     }
   },
   "contacts": {
@@ -8311,7 +8343,7 @@
       "positions": "Classify selected studies",
       "snowball_suggestions": "Suggest citation searches",
       "ai_positions": "Study positions",
-      "ai_snowball": "Suggested citation searches",
+      "ai_snowball": "Citation proposal",
       "analysis_summary": "Generated summary",
       "analysis_claims": "Claims with exact quotations",
       "no_verified_claims": "No claims with a verifiable quotation.",
@@ -8331,7 +8363,6 @@
       "analysis_cautions": "Notes",
       "ai_synthesize": "Assisted synthesis",
       "ai_screen": "Screening suggestions",
-      "ai_snowball": "Citation proposal",
       "schedule_updates": "Scheduled updates",
       "every_days": "Every (days)",
       "schedule_help": "Repeats the saved strategy and adds only new candidates.",

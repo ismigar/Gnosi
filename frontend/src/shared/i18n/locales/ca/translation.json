@@ -579,7 +579,14 @@
     "reorder_completed": "Aplicació col·locada",
     "no_matching_applications": "No hi ha aplicacions coincidents.",
     "add_bookmark": "Afegeix a marcadors",
-    "remove_bookmark": "Treu dels marcadors"
+    "remove_bookmark": "Treu dels marcadors",
+    "notifications": {
+      "title": "Notificacions",
+      "unread_count": "{{count}} sense llegir",
+      "mark_all_read": "Marcar-les totes com a llegides",
+      "open_settings": "Configuració de notificacions",
+      "empty": "Encara no hi ha notificacions"
+    }
   },
   "shell": {
     "view_more": "Més",
@@ -1995,7 +2002,8 @@
       "translate": "Traducció",
       "profile": "Perfil",
       "account": "Compte",
-      "hotkeys": "Dreceres de teclat"
+      "hotkeys": "Dreceres de teclat",
+      "notifications": "Notificacions"
     },
     "menu": {
       "title": "Menú d’aplicacions",
@@ -3723,6 +3731,30 @@
       "too_long": "Cada entrada CSS ha de tenir menys de 50.000 caràcters.",
       "name_required": "Introdueix un nom.",
       "save_error": "No s’ha pogut desar l’aparença personalitzada en aquest dispositiu."
+    },
+    "notifications": {
+      "description": "Controla les notificacions natives de macOS, Windows i Linux, i els avisos al navegador.",
+      "master_toggle": "Activar notificacions natives del sistema",
+      "sound_toggle": "Reproduir so en rebre una notificació",
+      "unfocused_only": "Mostrar avisos emergents només quan Gnosi estigui en segon pla",
+      "tray_on_close": "Mantenir Gnosi obert a la safata del sistema en tancar la finestra (Windows/Linux)",
+      "enable_browser": "Permetre notificacions del navegador",
+      "categories_title": "Categories de notificació",
+      "category_calendar": "Calendari i reunions",
+      "category_tasks": "Tasques i recordatoris del Vault",
+      "category_agent": "Agent IA (tasques finalitzades i aprovacions)",
+      "category_scheduler": "Automatitzacions i podcasts",
+      "category_mail": "Correu nou (IMAP IDLE)",
+      "category_system": "Sistema",
+      "quiet_hours_title": "Mode No molestar",
+      "quiet_hours_toggle": "Silenciar avisos emergents durant l’horari silenciós",
+      "quiet_start": "Des de",
+      "quiet_end": "Fins a",
+      "send_test": "Enviar notificació de prova",
+      "test_sent": "Notificació de prova enviada",
+      "test_error": "No s’ha pogut enviar la notificació de prova",
+      "load_error": "No s’han pogut carregar les preferències de notificacions",
+      "save_error": "No s’han pogut desar les preferències de notificacions"
     }
   },
   "contacts": {
@@ -8373,7 +8405,7 @@
       "positions": "Classifica els estudis seleccionats",
       "snowball_suggestions": "Proposa cerques de citacions",
       "ai_positions": "Posició dels estudis",
-      "ai_snowball": "Cerques de citacions proposades",
+      "ai_snowball": "Proposta de citacions",
       "analysis_summary": "Resum generat",
       "analysis_claims": "Afirmacions amb citació literal",
       "no_verified_claims": "Cap afirmació amb una citació literal verificable.",
@@ -8393,7 +8425,6 @@
       "analysis_cautions": "Observacions",
       "ai_synthesize": "Síntesi assistida",
       "ai_screen": "Suggeriments de cribratge",
-      "ai_snowball": "Proposta de citacions",
       "schedule_updates": "Actualitzacions programades",
       "every_days": "Cada (dies)",
       "schedule_help": "Repeteix l'estratègia desada i només afegeix candidats nous.",

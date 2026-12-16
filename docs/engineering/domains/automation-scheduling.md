@@ -91,12 +91,22 @@ history. `task_handlers.py` owns dispatch policy and the larger operational task
 bodies, including bounded maintenance. This keeps task execution reusable and
 strictly typed without coupling it back to the scheduler thread lifecycle.
 
-Operational notifications are dispatched through a provider-neutral platform
-boundary. Database and per-device Markdown persistence remain available on
-every host; native macOS alerts are best effort. Markdown logs live below
-`GNOSI_DATA_DIR`, never inside a OneDrive-, Google Drive-, Nextcloud-, Dropbox-
-or other provider-specific Vault path, and one failed channel cannot block the
-others. The historical notification skill path is a compatibility facade only.
+Operational and user-facing notifications are dispatched through a provider-neutral
+platform boundary (`backend/platform/notifications.py`) with per-device preferences,
+Quiet Hours, category toggles, and deduplication (`notification_settings.py`), plus
+a workspace-scoped Server-Sent Events stream (`GET /api/system/notifications/events`,
+`backend/domains/system/notification_routes.py`, schema revision `mgmt_0008`).
+Database and per-device Markdown persistence remain available on every host; in
+Electron Desktop, the main process (`desktop/native-notifications.js`) subscribes
+directly to the local SSE stream to deliver native macOS, Windows (`AppUserModelId`),
+and Linux notifications with click deep-linking and optional Windows/Linux System
+Tray retention (`tray_on_close`), while browser sessions use the in-app sidebar
+notification bell with optional Web Notification fallback. `task_reminders` scans
+indexed Vault pages with timed due/reminder metadata alongside `meeting_reminders`,
+localized scheduler completion/error alerts, long-running AI agent turns/approvals,
+and opt-in IMAP IDLE mail alerts. Markdown logs live below `GNOSI_DATA_DIR`, never
+inside a cloud-synced Vault path, and one failed channel cannot block the others.
+The historical notification skill path is a compatibility facade only.
 
 ## Academic synchronization and review updates
 

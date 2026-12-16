@@ -3,6 +3,7 @@ import { bootstrapQueryKeys } from './bootstrap-query-keys';
 import { fetchCachedQuery, invalidateCachedQuery } from './cached-query';
 import { apiClient } from './client';
 import { unwrapApiResult } from './errors';
+import { openEventStream, supportsEventStreams } from './specialized-transports';
 
 
 export type SystemNotification = components['schemas']['NotificationResponse'];
@@ -13,6 +14,19 @@ export type SystemNotificationPage =
   components['schemas']['NotificationPageResponse'];
 export type ClearSystemNotificationsResult =
   components['schemas']['ClearNotificationsResponse'];
+export type NotificationReadResult =
+  components['schemas']['NotificationReadResponse'];
+export type NotificationReadAllResult =
+  components['schemas']['NotificationReadAllResponse'];
+export type NotificationSettings =
+  components['schemas']['NotificationSettingsResponse'];
+export type NotificationSettingsUpdate =
+  components['schemas']['NotificationSettingsUpdate'];
+export type NotificationTestResult =
+  components['schemas']['NotificationTestResponse'];
+export type LiveSystemNotification = SystemNotification & {
+  readonly silent?: boolean;
+};
 export type FilesystemBrowseResult =
   components['schemas']['FilesystemBrowseResponse'];
 export type FilesystemSearchResult =
@@ -30,6 +44,8 @@ export type SystemGraphVisualization =
 export interface SystemNotificationsQuery {
   readonly limit?: number;
   readonly offset?: number;
+  readonly category?: string;
+  readonly unread_only?: boolean;
 }
 
 
@@ -60,6 +76,9 @@ export async function createSystemNotification(
         level: 'INFO',
         message: '',
         workspace_id: 'default',
+        category: 'system',
+        deliver_os: false,
+        only_when_unfocused: false,
         ...input,
       },
       keepalive,
@@ -72,6 +91,101 @@ export async function clearSystemNotifications(): Promise<ClearSystemNotificatio
   return unwrapApiResult<ClearSystemNotificationsResult, unknown>(
     await apiClient.DELETE('/api/system/notifications'),
   );
+}
+
+
+export async function markSystemNotificationRead(
+  notificationId: string,
+): Promise<NotificationReadResult> {
+  return unwrapApiResult<NotificationReadResult, unknown>(
+    await apiClient.PATCH('/api/system/notifications/{notification_id}/read', {
+      params: { path: { notification_id: notificationId } },
+    }),
+  );
+}
+
+
+export async function markAllSystemNotificationsRead(
+  category?: string,
+): Promise<NotificationReadAllResult> {
+  return unwrapApiResult<NotificationReadAllResult, unknown>(
+    await apiClient.POST('/api/system/notifications/read-all', {
+      params: { query: category ? { category } : undefined },
+    }),
+  );
+}
+
+
+export async function fetchNotificationSettings(): Promise<NotificationSettings> {
+  return unwrapApiResult<NotificationSettings, unknown>(
+    await apiClient.GET('/api/system/notifications/settings'),
+  );
+}
+
+
+export async function updateNotificationSettings(
+  patch: NotificationSettingsUpdate,
+): Promise<NotificationSettings> {
+  return unwrapApiResult<NotificationSettings, unknown>(
+    await apiClient.PUT('/api/system/notifications/settings', {
+      body: patch,
+    }),
+  );
+}
+
+
+export async function sendTestNotification(
+  language?: string,
+): Promise<NotificationTestResult> {
+  return unwrapApiResult<NotificationTestResult, unknown>(
+    await apiClient.POST('/api/system/notifications/test', {
+      params: { query: language ? { language } : undefined },
+    }),
+  );
+}
+
+
+export interface NotificationStreamHandlers {
+  readonly onNotification?: (notification: LiveSystemNotification) => void;
+  readonly onSettingsUpdated?: (settings: NotificationSettings) => void;
+}
+
+
+export function subscribeNotificationEvents(
+  handlers: NotificationStreamHandlers,
+): () => void {
+  if (!supportsEventStreams()) {
+    return () => undefined;
+  }
+  const source = openEventStream('/api/system/notifications/events', {
+    withCredentials: true,
+  });
+
+  const handleNotification = (event: MessageEvent) => {
+    try {
+      const parsed = JSON.parse(String(event.data)) as LiveSystemNotification;
+      handlers.onNotification?.(parsed);
+    } catch {
+      // Ignore malformed SSE frames.
+    }
+  };
+  const handleSettings = (event: MessageEvent) => {
+    try {
+      const parsed = JSON.parse(String(event.data)) as NotificationSettings;
+      handlers.onSettingsUpdated?.(parsed);
+    } catch {
+      // Ignore malformed SSE frames.
+    }
+  };
+
+  source.addEventListener('notification', handleNotification as EventListener);
+  source.addEventListener('settings_updated', handleSettings as EventListener);
+
+  return () => {
+    source.removeEventListener('notification', handleNotification as EventListener);
+    source.removeEventListener('settings_updated', handleSettings as EventListener);
+    source.close();
+  };
 }
 
 

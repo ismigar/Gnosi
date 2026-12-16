@@ -2097,7 +2097,8 @@
       "notion": "Importer Notion",
       "translate": "Traduction",
       "account": "Compte",
-      "hotkeys": "Raccourcis clavier"
+      "hotkeys": "Raccourcis clavier",
+      "notifications": "Notifications"
     },
     "menu": {
       "title": "Menu des applications",
@@ -2515,6 +2516,30 @@
       "too_long": "Chaque entrée CSS doit contenir moins de 50 000 caractères.",
       "name_required": "Saisissez un nom.",
       "save_error": "Impossible d’enregistrer l’apparence personnalisée sur cet appareil."
+    },
+    "notifications": {
+      "description": "Contrôlez les notifications natives sur macOS, Windows et Linux ainsi que les alertes du navigateur.",
+      "master_toggle": "Activer les notifications système natives",
+      "sound_toggle": "Jouer un son lors d’une notification",
+      "unfocused_only": "Afficher les alertes uniquement lorsque Gnosi est en arrière-plan",
+      "tray_on_close": "Maintenir Gnosi dans la zone de notification à la fermeture (Windows/Linux)",
+      "enable_browser": "Autoriser les notifications du navigateur",
+      "categories_title": "Catégories de notifications",
+      "category_calendar": "Calendrier et réunions",
+      "category_tasks": "Tâches et rappels du Vault",
+      "category_agent": "Agent IA (tâches terminées et approbations)",
+      "category_scheduler": "Automatisations et podcasts",
+      "category_mail": "Nouveaux e-mails (IMAP IDLE)",
+      "category_system": "Système",
+      "quiet_hours_title": "Heures silencieuses",
+      "quiet_hours_toggle": "Couper les notifications pendant les heures silencieuses",
+      "quiet_start": "De",
+      "quiet_end": "À",
+      "send_test": "Envoyer une notification de test",
+      "test_sent": "Notification de test envoyée",
+      "test_error": "Impossible d’envoyer la notification de test",
+      "load_error": "Impossible de charger les préférences de notifications",
+      "save_error": "Impossible d’enregistrer les préférences de notifications"
     }
   },
   "schema": {
@@ -3419,7 +3444,14 @@
     "reorder_completed": "Application déplacée",
     "no_matching_applications": "Aucune application correspondante.",
     "add_bookmark": "Ajouter aux signets",
-    "remove_bookmark": "Retirer des signets"
+    "remove_bookmark": "Retirer des signets",
+    "notifications": {
+      "title": "Notifications",
+      "unread_count": "{{count}} non lues",
+      "mark_all_read": "Tout marquer comme lu",
+      "open_settings": "Paramètres des notifications",
+      "empty": "Aucune notification pour le moment"
+    }
   },
   "shell": {
     "view_more": "Plus",
@@ -8373,7 +8405,7 @@
       "positions": "Classer les études sélectionnées",
       "snowball_suggestions": "Proposer des recherches de citations",
       "ai_positions": "Position des études",
-      "ai_snowball": "Recherches de citations proposées",
+      "ai_snowball": "Proposition de citations",
       "analysis_summary": "Résumé généré",
       "analysis_claims": "Affirmations avec citations exactes",
       "no_verified_claims": "Aucune affirmation avec une citation vérifiable.",
@@ -8393,7 +8425,6 @@
       "analysis_cautions": "Observations",
       "ai_synthesize": "Synthèse assistée",
       "ai_screen": "Suggestions de sélection",
-      "ai_snowball": "Proposition de citations",
       "schedule_updates": "Mises à jour planifiées",
       "every_days": "Tous les (jours)",
       "schedule_help": "Répète la stratégie enregistrée et ajoute uniquement les nouveaux candidats.",

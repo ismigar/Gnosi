@@ -6105,25 +6105,124 @@ export interface paths {
         };
         /**
          * Get Notifications
-         * @description Returns system notifications with pagination.
+         * @description Return system notifications for the caller's workspace with pagination and filters.
          */
         get: operations["get_notifications_api_system_notifications_get"];
         put?: never;
         /**
          * Create Notification
-         * @description Persist a notification to the central log.
-         *
-         *     Clients (frontend, scripts) write here so that errors,
-         *     successes, and warnings end up in the Control Center and not only as ephemeral
-         *     toasts. No role protection: any authenticated caller can
-         *     log entries here (it's a log, not a destructive action).
+         * @description Persist a notification to the central log for the caller's workspace.
          */
         post: operations["create_notification_api_system_notifications_post"];
         /**
          * Clear Notifications
-         * @description Deletes all system notifications.
+         * @description Delete all system notifications for the caller's workspace.
          */
         delete: operations["clear_notifications_api_system_notifications_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/notifications/{notification_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Mark Notification Read
+         * @description Mark a single notification in the caller's workspace as read.
+         */
+        patch: operations["mark_notification_read_api_system_notifications__notification_id__read_patch"];
+        trace?: never;
+    };
+    "/api/system/notifications/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Notification Events
+         * @description Server-Sent Events stream delivering live notifications and settings updates.
+         */
+        get: operations["notification_events_api_system_notifications_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark All Notifications Read
+         * @description Mark all unread notifications in the caller's workspace as read.
+         */
+        post: operations["mark_all_notifications_read_api_system_notifications_read_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/notifications/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get System Notification Settings
+         * @description Return current per-device notification settings.
+         */
+        get: operations["get_system_notification_settings_api_system_notifications_settings_get"];
+        /**
+         * Update System Notification Settings
+         * @description Update per-device notification settings and notify live desktop clients.
+         */
+        put: operations["update_system_notification_settings_api_system_notifications_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/notifications/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Test Notification
+         * @description Dispatch a native test notification bypassing Quiet Hours and category toggles.
+         */
+        post: operations["send_test_notification_api_system_notifications_test_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -23459,10 +23558,80 @@ export interface components {
             workspace_id: string;
         };
         /**
+         * NotificationCategoriesSettings
+         * @description Per-category enable switches for native OS delivery.
+         */
+        NotificationCategoriesSettings: {
+            /**
+             * Agent
+             * @default true
+             */
+            agent: boolean;
+            /**
+             * Calendar
+             * @default true
+             */
+            calendar: boolean;
+            /**
+             * Mail
+             * @default false
+             */
+            mail: boolean;
+            /**
+             * Scheduler
+             * @default true
+             */
+            scheduler: boolean;
+            /**
+             * System
+             * @default true
+             */
+            system: boolean;
+            /**
+             * Tasks
+             * @default true
+             */
+            tasks: boolean;
+        };
+        /**
+         * NotificationCategoriesUpdate
+         * @description Partial per-category toggle update.
+         */
+        NotificationCategoriesUpdate: {
+            /** Agent */
+            agent?: boolean | null;
+            /** Calendar */
+            calendar?: boolean | null;
+            /** Mail */
+            mail?: boolean | null;
+            /** Scheduler */
+            scheduler?: boolean | null;
+            /** System */
+            system?: boolean | null;
+            /** Tasks */
+            tasks?: boolean | null;
+        };
+        /**
          * NotificationCreate
          * @description Payload accepted by the durable system notification log.
          */
         NotificationCreate: {
+            /** Action Target */
+            action_target?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Category
+             * @default system
+             */
+            category: string;
+            /** Dedup Key */
+            dedup_key?: string | null;
+            /**
+             * Deliver Os
+             * @default false
+             */
+            deliver_os: boolean;
             /**
              * Level
              * @default INFO
@@ -23473,6 +23642,11 @@ export interface components {
              * @default
              */
             message: string;
+            /**
+             * Only When Unfocused
+             * @default false
+             */
+            only_when_unfocused: boolean;
             /** Title */
             title: string;
             /**
@@ -23496,11 +23670,87 @@ export interface components {
             offset: number;
             /** Total */
             total: number;
+            /**
+             * Unread Count
+             * @default 0
+             */
+            unread_count: number;
+        };
+        /**
+         * NotificationQuietHours
+         * @description Local Quiet Hours window during which native OS popups are suppressed.
+         */
+        NotificationQuietHours: {
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled: boolean;
+            /**
+             * End
+             * @default 08:00
+             */
+            end: string;
+            /**
+             * Start
+             * @default 22:00
+             */
+            start: string;
+        };
+        /**
+         * NotificationQuietHoursUpdate
+         * @description Partial Quiet Hours update.
+         */
+        NotificationQuietHoursUpdate: {
+            /** Enabled */
+            enabled?: boolean | null;
+            /** End */
+            end?: string | null;
+            /** Start */
+            start?: string | null;
+        };
+        /**
+         * NotificationReadAllResponse
+         * @description Acknowledgement after marking unread notifications as read.
+         */
+        NotificationReadAllResponse: {
+            /** Success */
+            success: boolean;
+            /** Updated */
+            updated: number;
+        };
+        /**
+         * NotificationReadResponse
+         * @description Acknowledgement after marking one notification as read.
+         */
+        NotificationReadResponse: {
+            /** Id */
+            id: string;
+            /** Is Read */
+            is_read: boolean;
+            /** Success */
+            success: boolean;
         };
         /** NotificationResponse */
         NotificationResponse: {
+            /** Action Target */
+            action_target?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Category
+             * @default system
+             */
+            category: string;
             /** Created At */
             created_at: string;
+            /** Dedup Key */
+            dedup_key?: string | null;
+            /**
+             * Deliver Os
+             * @default false
+             */
+            deliver_os: boolean;
             /** Id */
             id: string;
             /** Is Read */
@@ -23512,10 +23762,73 @@ export interface components {
             level: string;
             /** Message */
             message: string;
+            /**
+             * Only When Unfocused
+             * @default false
+             */
+            only_when_unfocused: boolean;
             /** Title */
             title: string;
             /** Workspace Id */
             workspace_id: string;
+        };
+        /**
+         * NotificationSettingsResponse
+         * @description Current per-device notification settings.
+         */
+        NotificationSettingsResponse: {
+            categories?: components["schemas"]["NotificationCategoriesSettings"];
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * Only When Unfocused Default
+             * @default false
+             */
+            only_when_unfocused_default: boolean;
+            quiet_hours?: components["schemas"]["NotificationQuietHours"];
+            /**
+             * Sound
+             * @default true
+             */
+            sound: boolean;
+            /**
+             * Tray On Close
+             * @default false
+             */
+            tray_on_close: boolean;
+        };
+        /**
+         * NotificationSettingsUpdate
+         * @description Partial update payload for per-device notification settings.
+         */
+        NotificationSettingsUpdate: {
+            categories?: components["schemas"]["NotificationCategoriesUpdate"] | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Only When Unfocused Default */
+            only_when_unfocused_default?: boolean | null;
+            quiet_hours?: components["schemas"]["NotificationQuietHoursUpdate"] | null;
+            /** Sound */
+            sound?: boolean | null;
+            /** Tray On Close */
+            tray_on_close?: boolean | null;
+        };
+        /**
+         * NotificationTestResponse
+         * @description Result after triggering a native test notification.
+         */
+        NotificationTestResponse: {
+            /** Id */
+            id?: string | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Title */
+            title: string;
         };
         /** NotionCloneAbortResponse */
         NotionCloneAbortResponse: {
@@ -44543,12 +44856,21 @@ export interface operations {
     get_notifications_api_system_notifications_get: {
         parameters: {
             query?: {
+                category?: string | null;
                 limit?: number;
                 offset?: number;
+                unread_only?: boolean;
             };
-            header?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
             path?: never;
-            cookie?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -44575,9 +44897,16 @@ export interface operations {
     create_notification_api_system_notifications_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
             path?: never;
-            cookie?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
         };
         requestBody: {
             content: {
@@ -44628,6 +44957,214 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClearNotificationsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_notification_read_api_system_notifications__notification_id__read_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                notification_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationReadResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    notification_events_api_system_notifications_events_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_all_notifications_read_api_system_notifications_read_all_post: {
+        parameters: {
+            query?: {
+                category?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationReadAllResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_system_notification_settings_api_system_notifications_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettingsResponse"];
+                };
+            };
+        };
+    };
+    update_system_notification_settings_api_system_notifications_settings_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_test_notification_api_system_notifications_test_post: {
+        parameters: {
+            query?: {
+                language?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTestResponse"];
                 };
             };
             /** @description Validation Error */

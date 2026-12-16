@@ -109,6 +109,13 @@ function loadMainRuntime({
       return new Response('{"status":"ok"}', { headers: { 'content-type': 'application/json' } });
     } },
     shell: { openExternal: async (url) => { calls.push({ external: url }); } },
+    Notification: Object.assign(function FakeNotification(opts) {
+      return Object.assign(new EventEmitter(), { options: opts, show() { calls.push({ notification: opts }); } });
+    }, { isSupported: () => true }),
+    Tray: function FakeTray() {
+      return Object.assign(new EventEmitter(), { setToolTip() {}, setContextMenu() {}, destroy() {} });
+    },
+    nativeImage: { createFromPath: (p) => p },
   };
   const updater = Object.assign(new EventEmitter(), {
     downloadUpdate: async () => { calls.push('download'); },
@@ -143,7 +150,7 @@ function loadMainRuntime({
         statSync: file => file.startsWith('/fixture/resources/python/')
           ? { isFile: () => bundleExists } : fs.statSync(file),
       };
-      if (['./usage', './agent-workspace', './application-menu', './backend-launch', './vault-startup', './vault-folders', './update-policy', './sparkle-updater', './ipc-security', './ipc-handlers', './startup-errors', './renderer-recovery', './backend-proxy', './google-sign-in', './microsoft-sign-in'].includes(name)) {
+      if (['./usage', './agent-workspace', './application-menu', './backend-launch', './vault-startup', './vault-folders', './update-policy', './sparkle-updater', './ipc-security', './ipc-handlers', './native-notifications', './startup-errors', './renderer-recovery', './backend-proxy', './google-sign-in', './microsoft-sign-in'].includes(name)) {
         return require(path.join(desktopRoot, name));
       }
       throw new Error(`Unexpected main-process dependency: ${name}`);

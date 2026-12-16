@@ -146,8 +146,17 @@ def _failure(task: ScheduledTask, episode: episodes.Episode | None, error: Excep
     if episode is None:
         _finish_history(history_id, task, message)
     if not quiet and task.status == "error":
-        notify(f"Task error: {task.name.replace('_', ' ').title()}",
-               f"An execution error occurred: {message}", level="ERROR")
+        from backend.platform.notification_i18n import notification_text
+
+        task_title = task.name.replace("_", " ").title()
+        notify(
+            notification_text("scheduler.error.title", language=language, task=task_title),
+            notification_text("scheduler.error.body", language=language, error=message),
+            level="ERROR",
+            category="scheduler",
+            deliver_os=True,
+            action_target={"view": "automations", "task": task.name},
+        )
     return {"success": False, "status": task.status, "error": message}
 
 
@@ -161,7 +170,13 @@ def run_task(
     task.last_run = started.isoformat()
     title = task.name.replace("_", " ").title()
     if not quiet and (episode is None or not episode.attempts):
-        notify(f"Task started: {title}", f"Started the {task.description.lower()} process.", level="INFO")
+        notify(
+            f"Task started: {title}",
+            f"Started the {task.description.lower()} process.",
+            level="INFO",
+            category="scheduler",
+            deliver_os=False,
+        )
     save_config()
     history_id = _start_history(task, episode)
     try:
@@ -182,7 +197,21 @@ def run_task(
         if episode is None:
             _finish_history(history_id, task, message, duration)
         if not quiet:
-            notify(f"Tasca Finalitzada: {title}", message, level="SUCCESS")
+            from backend.platform.notification_i18n import notification_text
+
+            action_target = (
+                {"view": "reader", "tab": "podcasts"}
+                if task.name == "generate_podcast"
+                else {"view": "automations", "task": task.name}
+            )
+            notify(
+                notification_text("scheduler.finished.title", language=language, task=title),
+                message,
+                level="SUCCESS",
+                category="scheduler",
+                deliver_os=True,
+                action_target=action_target,
+            )
         outcome = {"success": True, "result": result}
     except Exception as error:
         outcome = _failure(task, episode, error, history_id=history_id, quiet=quiet, language=language)

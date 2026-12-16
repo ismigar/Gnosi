@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from pathlib import Path
 from typing import Any, AsyncIterator, Dict
 
@@ -274,6 +275,29 @@ async def stream_agent_events(
             )
             + "\n"
         )
+        elapsed_seconds = time.perf_counter() - request_started_at
+        if state.answer_count > 0 and elapsed_seconds >= 15.0:
+            try:
+                from backend.platform.notification_i18n import notification_text
+                from backend.platform.notifications import notify
+
+                await asyncio.to_thread(
+                    notify,
+                    notification_text("agent.finished.title", language=preferred_language),
+                    str(chat_req.message or "").strip()[:160],
+                    level="SUCCESS",
+                    category="agent",
+                    deliver_os=True,
+                    only_when_unfocused=True,
+                    action_target={
+                        "view": "agent",
+                        "session_id": session_id,
+                        "agent_id": agent_id,
+                    },
+                    dedup_key=f"agent-done:{trace_id}",
+                )
+            except Exception:  # noqa: BLE001 - notification failure never breaks streaming
+                pass
     except Exception as error:
         async for event in stream_error_events(
             error,

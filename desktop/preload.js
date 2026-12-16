@@ -103,8 +103,20 @@ async function invoke(channel, decode, ...args) {
   return decode(value);
 }
 
+/** @param {unknown} value @returns {import('./ipc-contract').NotificationNavigatePayload} */
+function readNotificationNavigate(value) {
+  if (!isRecord(value) || !isRecord(value.actionTarget)) {
+    throw new TypeError('Invalid notification navigation payload');
+  }
+  return {
+    ...(typeof value.id === 'string' ? { id: value.id } : {}),
+    ...(typeof value.category === 'string' ? { category: value.category } : {}),
+    actionTarget: value.actionTarget,
+  };
+}
+
 /**
- * @param {'open-settings' | 'update-status' | 'close-active-tab'} channel
+ * @param {'open-settings' | 'update-status' | 'close-active-tab' | 'navigate-notification'} channel
  * @param {(_event: Electron.IpcRendererEvent, payload: unknown) => void} listener
  * @returns {import('./ipc-contract').DesktopSubscription}
  */
@@ -163,6 +175,15 @@ const electronAPI = {
 
   removeCloseActiveTabListener: () => {
     ipcRenderer.removeAllListeners('close-active-tab');
+  },
+
+  onNavigateNotification: (callback) => {
+    if (typeof callback !== 'function') throw new TypeError('Expected a notification navigation callback');
+    return subscribe('navigate-notification', (_event, data) => callback(readNotificationNavigate(data)));
+  },
+
+  removeNavigateNotificationListener: () => {
+    ipcRenderer.removeAllListeners('navigate-notification');
   },
 };
 

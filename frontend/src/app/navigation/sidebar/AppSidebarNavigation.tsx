@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { legacyBrowserPathToCanonical } from '../../../shared/routing/vaultRouting';
 import { preloadApplicationRoute } from '../../routePreload';
 import { HelpMenu } from './HelpMenu';
+import { NotificationBellMenu } from './NotificationBellMenu';
 import VaultMenu from '../../../features/vault-management/VaultMenu';
 import {
     type SidebarNavItem,
@@ -98,6 +99,7 @@ export function SidebarFooter({
     const logoutLabel = userLabel ? t('sidebar.logout_tooltip_label', 'Sign out ({{user}})', { user: userLabel }) : null;
     return <div className="app-sidebar__footer">
         {isPersonal ? <VaultMenu /> : null}
+        <NotificationBellMenu />
         <HelpMenu onSelect={onSelect} />
         <NavLink
             to="/dashboard"
