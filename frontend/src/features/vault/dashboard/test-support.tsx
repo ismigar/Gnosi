@@ -49,6 +49,7 @@ export function installApiDefaults() {
     vi.mocked(vault.fetchVaultRegistry).mockResolvedValue({ ...CATALOG });
     vi.mocked(vault.fetchVaultGlobalIndex).mockResolvedValue({ [PAGE_ID]: 'Page' });
     vi.mocked(vault.fetchVaultAliasIndex).mockResolvedValue({});
+    vi.mocked(vault.fetchTableCandidates).mockResolvedValue({ table_id: 'table', pages: [PAGE], templates: [], raw_count: 1, visible_count: 1 });
     vi.mocked(vault.fetchVaultTablePagesSnapshot).mockResolvedValue({ table_id: 'table', pages: [PAGE], raw_count: 1, visible_count: 1 });
     vi.mocked(vault.createVaultPage).mockResolvedValue(CREATED);
     vi.mocked(vault.patchVaultPage).mockResolvedValue(CREATED);

@@ -4,7 +4,7 @@ import { GnosiToggle } from '../../../shared/ui/settings/SettingsPrimitives';
 import type { VaultSchema } from '../../../shared/records/model/schemaTypes';
 import type { ExposedFilterControls } from '../../../shared/filtering/useExposedFilters';
 import { resolveFieldRef } from '../../../shared/records/model/schemaUtils';
-import { fetchVaultPagesByTable } from '../../../shared/api/vaults';
+import { fetchVaultPageReferencesByTable } from '../../../shared/api/vaults';
 import { FilterValueControl } from '../view-config/page-view-modal/FilterValueControl';
 import { decodeView, isRecord } from '../view-config/page-view-modal/decode';
 import type { Field, RelationOption } from '../view-config/page-view-modal/types';
@@ -31,8 +31,8 @@ export function ExposedFilters({ controls, schema, disabled = false }: {
         const parsed: unknown = JSON.parse(targets);
         const tables = Array.isArray(parsed) ? parsed.filter((value): value is string => typeof value === 'string') : [];
         for (const table of tables) {
-            void fetchVaultPagesByTable(table).then(rows => {
-                if (!cancelled) setRelations(previous => ({ ...previous, [table]: rows.filter(row => !row.metadata.is_template)
+            void fetchVaultPageReferencesByTable(table, { include_templates: false }).then(rows => {
+                if (!cancelled) setRelations(previous => ({ ...previous, [table]: rows
                     .map(row => ({ value: row.id, label: row.title || row.id })) }));
             }).catch(() => { if (!cancelled) setRelations(previous => ({ ...previous, [table]: [] })); });
         }

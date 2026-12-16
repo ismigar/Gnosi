@@ -1,3 +1,6 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
+import { RefreshButton } from '../../../shared/ui/actions/RefreshButton';
+import { useTableRows } from './useTableRows';
 import { usePaneVisibility } from '../../../shared/ui/PaneVisibility';
 import { TableFormsButton } from '../../forms';
 import { resolveSubitemsEnabled } from '../../../shared/records/model/subitems';
@@ -25,8 +28,6 @@ export function TablePane({ dashboard: d, tableId, mode }: Props) {
   const inline = mode === 'inline';
   const visible = usePaneVisibility();
   const split = mode === 'split';
-  const notes = inline && visible ? d.tableNotes : d.getTableVisibleRecords(tableId);
-  const templates = inline ? d.tableTemplates : d.pages.filter(page => d.resolvePageTableId(page) === tableId && page.metadata?.is_template);
   const views = d.getTableViews(tableId);
   // The catalog always supplies a virtual main view for an empty table.
   const first = views[0];
@@ -34,11 +35,15 @@ export function TablePane({ dashboard: d, tableId, mode }: Props) {
     : d.activeTableId === tableId ? (d.activeViewId || first?.id) : first?.id;
   const view = views.find(candidate => candidate.id === currentViewId) || first;
   const exposedFilters = useExposedFilters(view || {}, `${tableId}:${view?.id || ''}`);
-  if (!view) return null;
-  const { mergedView, mergedSchema } = prepareDashboardViewContext(view, table, d.registry.tables);
   const wholeTable = searchesWholeTable(d.searchTerm, d.searchScope);
-  const searchView = { ...mergedView, enableSubitems: resolveSubitemsEnabled(view, views, tableId), filters: wholeTable ? [] : [exposedFilters.filterTree], filterTree: wholeTable ? undefined : exposedFilters.filterTree };
-  const bodyNotes = wholeTable ? notes : applyDashboardJoins(notes, view.joins, d.pages, d.resolvePageTableId);
+  const { current, pending, failed, displayTree, displayWhole } = useTableRows(d, tableId, view, exposedFilters.filterTree, wholeTable, visible);
+  if (!view) return null;
+  const notes = current?.rows ?? [];
+  const templates = current?.templates ?? [];
+  const createRecord = (templateId?: string | null) => d.handleAddNewNote(tableId, templateId ?? null, templates);
+  const { mergedView, mergedSchema } = prepareDashboardViewContext(view, table, d.registry.tables);
+  const searchView = { ...mergedView, enableSubitems: resolveSubitemsEnabled(view, views, tableId), filters: displayWhole ? [] : [displayTree], filterTree: displayWhole ? undefined : displayTree };
+  const bodyNotes = displayWhole ? notes : applyDashboardJoins(notes, view.joins, current?.joined ?? [], d.resolvePageTableId);
   const results = activeViewRecords(bodyNotes, [searchView], view.id, d.searchTerm, d.searchScope);
   const noSearchResults = Boolean(d.searchTerm.trim()) && view.type !== 'graph' && view.type !== 'genogram'
     && results.length === 0;
@@ -70,7 +75,7 @@ export function TablePane({ dashboard: d, tableId, mode }: Props) {
   const bodyExtra = inline ? {
     onCreateTemplate: createTemplate,
     onDuplicateTemplate: d.handleDuplicateTemplate,
-    onSetDefaultTemplate: d.handleSetDefaultTemplate,
+    onSetDefaultTemplate: (template: Parameters<typeof d.handleSetDefaultTemplate>[0]) => d.handleSetDefaultTemplate(template, templates),
   } : {};
   const body = noSearchResults ? <ViewSearchEmptyState scope={d.searchScope} onScopeChange={d.setSearchScope} />
   : view.type === 'graph' ? (<RecordSubitemProvider key={`subitems:${view.id}`}
@@ -84,6 +89,7 @@ export function TablePane({ dashboard: d, tableId, mode }: Props) {
   /></RecordSubitemProvider>) : (<VaultViewBody
     {...bodyExtra}
     {...tableBodyCallbacks(d, tableId, view.id, split)}
+    onCreateRecord={() => { void createRecord(); }}
     onUpdateView={value => d.handleUpdateView({ ...readViewDraft(value), filters: view.filters, filterTree: view.filterTree })}
     type={mergedView.type}
     functionalities={table?.functionalities}
@@ -109,12 +115,12 @@ export function TablePane({ dashboard: d, tableId, mode }: Props) {
     <VaultViewsHeader
       {...headerExtra}
       tableName={table?.title || table?.name || d.t('common.table')}
-      recordCount={notes.length}
+      recordCount={current?.total ?? 0}
       filteredRecords={results}
       notes={bodyNotes}
       referenceTableId={d.refTableId === tableId ? tableId : undefined}
-      brainTableId={d.brainTableId === tableId ? tableId : undefined}
-      onReferencesImported={d.fetchPages}
+      brainTableId={!pending && !failed && d.brainTableId === tableId ? tableId : undefined}
+      onReferencesImported={() => Promise.all([d.fetchPages(), d.fetchGlobalIndex(), d.fetchPagesByTable(tableId)])}
       onCreateFromSource={() => { d.setCreateSourceTableId(tableId); }}
       views={views}
       activeViewId={currentViewId}
@@ -135,11 +141,11 @@ export function TablePane({ dashboard: d, tableId, mode }: Props) {
           d.setViewConfigTab(section === 'filters' ? 'filters' : 'sort');
         }
       }}
-      onCreateRecord={templateId => d.handleAddNewNote(tableId, templateId)}
+      onCreateRecord={createRecord}
       onCreateTemplate={mode === 'tab' ? createTemplate : () => { d.handleAddView('template'); }}
       onEditTemplate={template => d.loadPage(template.id)}
       onDuplicateTemplate={template => d.handleDuplicateTemplate(readPage(template))}
-      onSetDefaultTemplate={template => d.handleSetDefaultTemplate(readPage(template))}
+      onSetDefaultTemplate={template => d.handleSetDefaultTemplate(readPage(template), templates)}
       onDeleteTemplate={template => { d.setTemplateToDelete(readPage(template)); }}
       searchTerm={d.searchTerm}
       searchScope={d.searchScope}
@@ -150,8 +156,11 @@ export function TablePane({ dashboard: d, tableId, mode }: Props) {
     />
     <TableFormsButton tableId={tableId} tableName={table?.title || table?.name || d.t('common.table')} />
     <ExposedFilters controls={exposedFilters} schema={mergedSchema} disabled={wholeTable} />
-    <div className={inline ? 'flex-1 overflow-hidden' : 'flex-1 overflow-hidden flex flex-col'}>
-      {view.type === 'graph' ? inline ? <div className="h-full flex flex-col">{body}</div> : body
+    {failed ? <div role="alert">{d.t('errors.load_view', 'Error loading the view')}
+      <RefreshButton label={d.t('common.retry', 'Retry')} onClick={() => { void d.fetchPagesByTable(tableId); }} />
+    </div> : pending && <LoadingIndicator>{d.t('views_header.loading_view', 'Loading view…')}</LoadingIndicator>}
+    <div aria-busy={pending} inert={pending || failed} className={inline ? 'flex-1 overflow-hidden' : 'flex-1 overflow-hidden flex flex-col'}>
+      {!current ? null : view.type === 'graph' ? inline ? <div className="h-full flex flex-col">{body}</div> : body
         : wrapper ? <div className={wrapper}>{body}</div> : body}
     </div>
   </div>;

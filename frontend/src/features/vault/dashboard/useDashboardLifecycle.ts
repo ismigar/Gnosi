@@ -18,6 +18,7 @@ export function useDashboardLifecycle(context: DashboardActions) {
     const initialize = useEffectEvent(() => {
         void context.fetchPages();
         void context.fetchRegistry();
+        void context.fetchGlobalIndex();
     });
     useEffect(() => {
         if (initializedRef.current) return;
@@ -108,8 +109,7 @@ export function useDashboardLifecycle(context: DashboardActions) {
     });
     useEffect(() => { clearReaderRoute(); }, [activeTabId]);
     const refreshActiveTable = useEffectEvent(() => {
-        if (activeTableId)
-            void context.fetchPagesByTable(activeTableId);
+        void context.fetchPagesByTable(null);
     });
     useEffect(() => {
         const offFocus = subscribeWindowEvent('focus', () => { refreshActiveTable(); });

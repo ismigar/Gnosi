@@ -1,3 +1,4 @@
+import { useEmbedRows } from './useEmbedRows';
 import { resolveSubitemsEnabled } from '../../../../shared/records/model/subitems';
 import { useMemo } from 'react';
 import { useExposedFilters } from '../../../../shared/filtering/useExposedFilters';
@@ -8,7 +9,8 @@ import { searchesWholeTable } from '../../../../shared/records/hooks/useViewSear
 import { normalizeVisibleColumns } from './joins';
 import { applyFilterNode, multiKeySort, countRules } from './filter-model';
 import type { EmbedInputs } from './inputs';
-export function useEmbedDerived({ view, tableViews, activeViewId, headingProp, headingLevelProp, rawRecords, tableRecords, pageId, searchTerm, searchScope, ctx, t }: EmbedInputs) {
+export function useEmbedDerived(inputs: EmbedInputs) {
+    const { view, tableViews, activeViewId, headingProp, headingLevelProp, rawRecords, tableRecords, pageId, searchTerm, searchScope, ctx, t } = inputs;
     const tableId = view?.source_table_id || view?.table_id;
     const wholeTable = searchesWholeTable(searchTerm, searchScope);
 
@@ -21,6 +23,7 @@ export function useEmbedDerived({ view, tableViews, activeViewId, headingProp, h
 
     const exposedFilters = useExposedFilters(effectiveView || {}, `${pageId || ""}:${activeViewId || effectiveView?.view_id || ''}`);
     const runtimeTree = exposedFilters.filterTree;
+    const { displayTree, displayWhole, totalCount, pending, sameScope } = useEmbedRows(inputs, runtimeTree, wholeTable);
     const creationMetadata = useMemo(() => currentPageFilterDefaults(runtimeTree, pageId), [runtimeTree, pageId]);
     const columns = useMemo(
         () => effectiveView?.visibleProperties || effectiveView?.visible_properties || effectiveView?.columns || ['title'],
@@ -57,13 +60,14 @@ export function useEmbedDerived({ view, tableViews, activeViewId, headingProp, h
         // Prefer the nested `filterTree` (complex AND/OR groups); fall back to the
         // legacy flat `filters`/`filter` (AND). Parity with the main view
         // (viewMatchesFilters) and the backend snapshot (resolve_rows).
-        const tree = runtimeTree;
-        const filtered = wholeTable ? tableRecords : rawRecords.filter(r => applyFilterNode(r, pageId, tree));
+        if (!sameScope) return [];
+        const tree = displayTree;
+        const filtered = displayWhole ? tableRecords : rawRecords.filter(r => applyFilterNode(r, pageId, tree));
         const sorts = (effectiveView?.sorts && effectiveView.sorts.length > 0)
             ? effectiveView.sorts
             : (effectiveView?.sort ? [effectiveView.sort] : []);
         return multiKeySort(filtered, sorts);
-    }, [rawRecords, tableRecords, effectiveView, pageId, wholeTable, runtimeTree]);
+    }, [rawRecords, tableRecords, effectiveView, pageId, displayWhole, displayTree, sameScope]);
     // Count exactly the same matches as the shared renderer, including title
     // phrases, structured authors, single characters, wildcards and regexes.
     const { sortedPages: rows } = useVaultViewData({
@@ -130,6 +134,6 @@ export function useEmbedDerived({ view, tableViews, activeViewId, headingProp, h
         yField: effectiveView?.yField || effectiveView?.y_field,
         aggregation: effectiveView?.aggregation,
     }), [effectiveView, viewType, columnsAsKeys, t, tableId, ctx.registry.views, tableViews]);
-    return { creationMetadata, exposedFilters, tableId, effectiveView, columns, columnSpec, columnsAsKeys, viewType, activeFilterCount, displayHeading, displayLevel, allRows, rows, table, embeddedSchema, embeddedView };
+    return { totalCount, pending, creationMetadata, exposedFilters, tableId, effectiveView, columns, columnSpec, columnsAsKeys, viewType, activeFilterCount, displayHeading, displayLevel, allRows, rows, table, embeddedSchema, embeddedView };
 }
 export type EmbedDerived = ReturnType<typeof useEmbedDerived>;

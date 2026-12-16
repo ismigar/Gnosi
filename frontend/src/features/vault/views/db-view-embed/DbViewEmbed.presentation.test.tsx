@@ -16,7 +16,7 @@ const fixture = vi.hoisted(() => {
     return state;
 });
 vi.mock('./api', () => ({
-    fetchPageViews: vi.fn(), fetchVaultViews: vi.fn(), fetchVaultPagesByTable: vi.fn(), fetchVaultPage: vi.fn(),
+    fetchPageViews: vi.fn(), fetchVaultViews: vi.fn(), fetchVaultPagesByTable: vi.fn(), fetchViewCandidates: vi.fn(), fetchVaultPage: vi.fn(),
     createPageInTable: vi.fn(), updateVaultView: vi.fn(), createVaultView: vi.fn(), fetchVaultViewUsage: vi.fn(), deleteVaultView: vi.fn(),
     deleteVaultPage: vi.fn(), applyVaultTemplate: vi.fn(), patchPageMetadata: vi.fn(), patchSectionConfig: vi.fn(),
     apiErrorDetail: (_error: unknown, fallback: string) => fallback,
@@ -61,6 +61,10 @@ beforeEach(() => {
     resetBrowserTestStorage('session');
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => window.setTimeout(() => { callback(0); }, 0));
     vi.stubGlobal('cancelAnimationFrame', (id: number) => { window.clearTimeout(id); });
+    vi.mocked(api.fetchViewCandidates).mockImplementation(async id => {
+        const pages = await api.fetchVaultPagesByTable(id);
+        return { pages, total: pages.filter(row => !row.metadata.is_template).length };
+    });
     vi.mocked(api.fetchPageViews).mockResolvedValue({ page_id: 'page', sections: [section] });
     vi.mocked(api.fetchVaultViews).mockResolvedValue([anchor, other]);
     vi.mocked(api.fetchVaultPagesByTable).mockResolvedValue([
@@ -152,3 +156,45 @@ it('keeps explicitly unpinned registry tabs hidden on reload', async () => {
     expect(container.querySelectorAll('button[aria-label="View options"]')).toHaveLength(0);
 });
 
+
+it('keeps the previous subset visible, restores cached filters and ignores a late result after clearing', async () => {
+    const filterTree = { conjunction: 'and', rules: [{ field: 'title', operator: 'contains', value: 'Alpha', exposed: true }] };
+    context = { ...context, registry: { ...context.registry, views: [{ ...anchor, tabs: [], filterTree }] } };
+    let finish = () => {};
+    vi.mocked(api.fetchViewCandidates).mockImplementation(async (_id, clauses) => {
+        const value = clauses[0]?.[0]?.value;
+        if (value === 'Gamma') await new Promise<void>(resolve => { finish = resolve; });
+        return { total: 2, pages: value === 'Gamma' ? [] : [
+            { id: value === 'Alpha' ? 'a' : 'b', title: String(value), metadata: {} },
+        ] };
+    });
+    const ids = () => fixture.body?.notes?.map(row => row.id);
+    const change = async (value: string) => {
+        const input = container.querySelector<HTMLInputElement>('fieldset input');
+        if (!input) throw new Error('Missing exposed filter');
+        await act(async () => {
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value);
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            await Promise.resolve();
+        });
+    };
+    await render();
+    expect(ids()).toEqual(['a']);
+    await change('Beta');
+    expect(ids()).toEqual(['b']);
+    await click(button('view.reset_exposed_filters'));
+    expect(ids()).toEqual(['a']);
+    expect(api.fetchViewCandidates).toHaveBeenCalledTimes(2);
+    expect(api.fetchVaultPagesByTable).not.toHaveBeenCalled();
+    await change('Gamma');
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(ids()).toEqual(['a']);
+    await click(container.querySelector('[role="switch"]'));
+    expect(ids()).toEqual(['a', 'b']);
+    expect(api.fetchVaultPagesByTable).toHaveBeenCalledTimes(1);
+    await act(async () => { finish(); await Promise.resolve(); });
+    expect(ids()).toEqual(['a', 'b']);
+    await click(button('view.reset_exposed_filters'));
+    expect(ids()).toEqual(['a']);
+    expect(api.fetchViewCandidates).toHaveBeenCalledTimes(3);
+});

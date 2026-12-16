@@ -1,3 +1,4 @@
+import { currentRequestContext } from '../../../../shared/api/request-context';
 import * as vaults from '../../../../shared/api/vaults';
 import * as views from '../../../../shared/api/vault-views';
 import { decodeRow, decodeRows, decodeView, decodeViews, isRecord, text } from './decode';
@@ -10,7 +11,10 @@ export const createEmbeddedVaultPage = views.createEmbeddedVaultPage;
 export const patchEmbeddedVaultPageMetadata = views.patchEmbeddedVaultPageMetadata;
 export const upsertPageView = views.upsertPageView;
 export async function fetchVaultPage(id: string) { return decodeRow(await vaults.fetchVaultPage(id)); }
-export async function fetchVaultPagesByTable(id: string) { return decodeRows(await vaults.fetchVaultPagesByTable(id)); }
+export async function fetchVaultPagesByTable(id: string, signal?: AbortSignal) {
+    // A refresh must never join a table read started before a write or deletion.
+    return decodeRows(await vaults.fetchVaultPagesByTable(id, {}, signal, currentRequestContext()));
+}
 export async function fetchVaultViews() { return decodeViews(await views.fetchVaultViews()); }
 export async function fetchPageViews(id: string) { const result = await views.fetchPageViews(id); return { ...result, sections: result.sections.map(decodeView) }; }
 export function createVaultView(input: EmbedView) { return views.createVaultView(input); }
@@ -52,4 +56,9 @@ export async function patchSectionConfig(pageId: string, section: EmbedView | nu
     const next = { ...section, ...patch };
     await upsertPageView(pageId, next);
     return next;
+}
+
+export async function fetchViewCandidates(id: string, clauses: vaults.CandidateClauses, signal: AbortSignal) {
+    const data = await vaults.fetchViewCandidates(id, clauses, signal);
+    return { pages: decodeRows(data.pages), total: data.total };
 }

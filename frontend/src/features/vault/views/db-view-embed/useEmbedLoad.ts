@@ -1,11 +1,10 @@
 import { useCallback, useContext, useEffect, useEffectEvent, useMemo, useRef } from 'react';
 import { VaultEditorContext } from '../../../../shared/editor/VaultEditorContext';
 import { getActiveVaultId } from '../../../../shared/api/vault-context';
-import { fetchPageViews, fetchVaultViews, fetchVaultPagesByTable, apiErrorDetail, apiErrorStatus } from './api';
-import { applyClientJoins } from './joins';
-import { decodeView, legacyText } from './decode';
+import { fetchPageViews, fetchVaultViews, apiErrorDetail, apiErrorStatus } from './api';
+import { decodeView } from './decode';
 import { readPinned, readText, writeText, selectedKey, pinnedKey } from './preferences';
-import { reportEmbedError } from './diagnostics';
+import { rowScope } from './useEmbedRows';
 import type { EmbedView } from './types';
 import type { EmbedInputs } from './inputs';
 function connectionFailed(error: unknown): boolean {
@@ -15,11 +14,12 @@ function connectionFailed(error: unknown): boolean {
 
 export type EmbedRegistryPublisher = (update: EmbedView[] | ((views: EmbedView[]) => EmbedView[]), generation?: number) => boolean;
 export type BeginEmbedRegistryRead = () => (views: EmbedView[] | null) => boolean;
-export function useEmbedLoad({ block, pageId, viewId, view, headingProp, ctx, t, reloadKey, error, setError, setLoading, setView, setRawRecords, setTableRecords, setTemplates, setQuickPresets, presetStorageKey, setPinnedViewIds, setTableViews, setActiveViewId, setLoadDuration }: EmbedInputs) {
+export function useEmbedLoad({ block, pageId, viewId, view, headingProp, ctx, t, reloadKey, error, setError, setLoading, setView, setRawRecords, setTableRecords, setTemplates, setQuickPresets, presetStorageKey, setPinnedViewIds, setTableViews, setActiveViewId, setRowRequest }: EmbedInputs) {
     // decodeContext recreates its arrays when unrelated editor context changes.
     // Scope cached server views to the original registry and the active embed.
     const sourceViews = useContext(VaultEditorContext).registry.views;
     const vaultId = getActiveVaultId();
+    const requestScope = rowScope(pageId, viewId, '');
     const registryCacheRef = useRef<{
         sourceViews: readonly unknown[];
         vaultId: string;
@@ -80,7 +80,7 @@ export function useEmbedLoad({ block, pageId, viewId, view, headingProp, ctx, t,
         if (!pageId || (!viewId && !inlineSectionStr)) return undefined;
         let cancelled = false;
         const registryRevision = registryRevisionRef.current;
-        const isCancelled = () => cancelled || getActiveVaultId() !== vaultId;
+        const isCancelled = () => cancelled || getActiveVaultId() !== vaultId || requestScope !== rowScope(pageId, viewId, '');
         let retryTimer: number | undefined;
         const load = async (attempt = 0): Promise<void> => {
             const startedAt = window.performance.now();
@@ -167,42 +167,11 @@ export function useEmbedLoad({ block, pageId, viewId, view, headingProp, ctx, t,
                     }
                     return;
                 }
-                setView(section);
 
                 const tableId = section.source_table_id || section.table_id;
                 if (!tableId) {
-                    { setRawRecords([]); setTableRecords([]); setTemplates([]); setLoading(false); }
+                    { setView(section); setRawRecords([]); setTableRecords([]); setTemplates([]); setLoading(false); }
                     return;
-                }
-
-                // The shared API coalesces concurrent reads and scopes them to
-                // the active vault. A second five-minute cache hid saved titles.
-                const all = await fetchVaultPagesByTable(tableId);
-                if (isCancelled()) return;
-
-                // Separate templates (for the "New" button's dropdown) from the
-                // records to display. Templates never appear in the body
-                // of the view, even if they pass the filters.
-                const tpls = all.filter(p => p.metadata.is_template === true);
-                let records = all.filter(p => !p.metadata.is_template);
-                const baseRecords = records;
-
-                // Multi-table: if the view (or the section) defines joins,
-                // expand the base rows with the joined tables' columns. The
-                // joined metadata is exposed both unqualified (so filters/sort
-                // on the base view keep working) and under `_join:{tableId}` for
-                // the joined columns.
-                const viewJoins = Array.isArray(section.joins) ? section.joins : null;
-                if (viewJoins && viewJoins.length > 0) {
-                    const loadJoined = async (tid: string) => {
-                        const rows = await fetchVaultPagesByTable(tid);
-                        return rows.filter(p => !p.metadata.is_template);
-                    };
-                    try {
-                        records = await applyClientJoins(records, viewJoins, loadJoined);
-                    } catch (e) {
-                        reportEmbedError('applyClientJoins failed', e);
-                    }
                 }
 
                 // The table's views (for the tabs and for the cardSize/
@@ -237,9 +206,7 @@ export function useEmbedLoad({ block, pageId, viewId, view, headingProp, ctx, t,
                 registryCacheRef.current = { sourceViews, vaultId, pageId, viewId, views: registryViews, savedNonce };
 
                 if (!isCancelled()) {
-                    setRawRecords(records);
-                    setTableRecords(baseRecords);
-                    setTemplates(tpls);
+                    setView(section);
                     // Explicit block preferences override registry defaults, including order and removals.
                     let pinned = [...readPinned(pageId, viewId)];
                     const anchorReg = registryViews.find(v => String(v.id) === viewId);
@@ -301,10 +268,7 @@ export function useEmbedLoad({ block, pageId, viewId, view, headingProp, ctx, t,
                     try { saved = readText(selectedKey(pageId, viewId)) || ''; } catch { /* noop */ }
                     const def = (saved && merged.some(v => v.id === saved)) ? saved : section.view_id;
                     setActiveViewId(prev => cached?.viewId === viewId && prev && merged.some(v => v.id === prev) ? prev : def);
-                    const duration = (window.performance.now()) - startedAt;
-                    setLoadDuration(duration);
-                    try { writeText(`gnosi.view.lastLoad.${legacyText(pageId)}.${viewId}`, String(Math.round(duration))); } catch { /* noop */ }
-                    setLoading(false);
+                    setRowRequest({ scope: rowScope(pageId, viewId, tableId), reloadKey, startedAt, nonce: ctx.viewSectionNonce });
                 }
             } catch (e) {
                 if (!isCancelled()) {
@@ -334,6 +298,6 @@ export function useEmbedLoad({ block, pageId, viewId, view, headingProp, ctx, t,
         // (cardSize/galleryPreview/…), because editing only the size doesn't change
         // viewId/headingProp and the useEffect wouldn't re-trigger otherwise.
     });
-    useEffect(() => beginLoad(), [viewId, pageId, headingProp, reloadKey, ctx.viewSectionNonce, block?.props?.section, block?.props?.section_id, sourceViews, vaultId]);
+    useEffect(() => beginLoad(), [viewId, pageId, headingProp, reloadKey, ctx.viewSectionNonce, block?.props?.section, block?.props?.section_id, sourceViews, vaultId, requestScope]);
     return { publishRegistry, beginRegistryRead, isRegistryScopeCurrent };
 }

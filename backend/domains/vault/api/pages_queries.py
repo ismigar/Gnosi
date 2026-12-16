@@ -33,6 +33,9 @@ from backend.domains.vault.schemas.pages import (
     TablePagesSnapshot,
     _BulkWarmPayload,
 )
+from backend.domains.vault.views.candidates import (
+    TableCandidateQuery, TableCandidates, ViewCandidateQuery, ViewCandidates, candidates, table_candidates,
+)
 from backend.services.workspace_service import WorkspaceContext, get_workspace_context
 from backend.utils.metadata_io import MetadataUnavailable, is_native_vault_file
 
@@ -253,6 +256,12 @@ async def list_pages_by_table(
     return pages
 
 
+async def query_view_candidates(table_id: str, query: ViewCandidateQuery) -> ViewCandidates:
+    """Filter the same enriched, vault-scoped rows as a full table read."""
+    pages = await list_pages_by_table(table_id, include_templates=True)
+    return await asyncio.to_thread(candidates, pages, query)
+
+
 async def list_page_references_by_table(
     table_id: str,
     include_templates: bool = Query(True),
@@ -264,12 +273,7 @@ async def list_page_references_by_table(
     return [PageReference(id=page.id, title=page.title) for page in pages]
 
 
-async def list_pages_by_table_snapshot(table_id: str) -> TablePagesSnapshot:
-    """Returns canonical snapshot per table: raw + real visible.
-
-    This route avoids divergences between frontend sessions and establishes
-     a single source of truth for the count of visible records.
-    """
+async def _snapshot_rows(table_id: str) -> tuple[list[PageInfo], list[PageInfo]]:
     dependencies = _deps()
     raw_pages = await asyncio.to_thread(dependencies.get_pages_for_table, table_id)
     await _materialize_metadata_pages(raw_pages)
@@ -279,6 +283,21 @@ async def list_pages_by_table_snapshot(table_id: str) -> TablePagesSnapshot:
         table_id,
         visible_pages,
     )
+    return raw_pages, visible_pages
+
+
+async def query_table_snapshot(table_id: str, query: TableCandidateQuery) -> TableCandidates:
+    raw, visible = await _snapshot_rows(table_id)
+    return await asyncio.to_thread(table_candidates, table_id, raw, visible, query)
+
+
+async def list_pages_by_table_snapshot(table_id: str) -> TablePagesSnapshot:
+    """Returns canonical snapshot per table: raw + real visible.
+
+    This route avoids divergences between frontend sessions and establishes
+     a single source of truth for the count of visible records.
+    """
+    raw_pages, visible_pages = await _snapshot_rows(table_id)
     return TablePagesSnapshot(
         table_id=table_id,
         raw_count=len(raw_pages),
@@ -613,10 +632,22 @@ def register_catalog_routes(router: APIRouter) -> None:
         response_model=list[PageInfo],
     )
     router.add_api_route(
+        "/pages/by-table/{table_id}/candidates",
+        query_view_candidates,
+        methods=["POST"],
+        response_model=ViewCandidates,
+    )
+    router.add_api_route(
         "/pages/by-table/{table_id}/references",
         list_page_references_by_table,
         methods=["GET"],
         response_model=list[PageReference],
+    )
+    router.add_api_route(
+        "/pages/by-table/{table_id}/snapshot",
+        query_table_snapshot,
+        methods=["POST"],
+        response_model=TableCandidates,
     )
     router.add_api_route(
         "/pages/by-table/{table_id}/snapshot",

@@ -38,9 +38,12 @@ export function DbViewEmbed(props: DbViewEmbedProps) {
             onKeyDown={isInEditor ? handleShellKeyDown : undefined}
             className="mt-0 mb-4 min-w-0 w-full gnosi-view-embed-container rounded-lg outline-none focus:outline-none focus:ring-2 focus:ring-[var(--gnosi-primary)]/40">
             <EmbedToolbar model={model} />
+            {model.pending && <LoadingIndicator>{t('views_header.loading_view', 'Loading view…')}</LoadingIndicator>}
             <EmbedTabs model={model} />
             <ExposedFilters controls={model.exposedFilters} schema={model.embeddedSchema} disabled={searchesWholeTable(model.searchTerm, model.searchScope)} />
-            <EmbedBody model={model} registerNavApi={registerNavApi} focusShell={focusShell} />
+            <div aria-busy={model.pending} inert={model.pending} className="contents">
+                <EmbedBody model={model} registerNavApi={registerNavApi} focusShell={focusShell} />
+            </div>
             <EmbedDialogs model={model} />
         </div>);
 }

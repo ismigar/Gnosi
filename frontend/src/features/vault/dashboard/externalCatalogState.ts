@@ -43,8 +43,7 @@ export function applyExternalCatalog(
     const pages = deduplicateCatalogPages(incoming.pages);
     const pagesChanged = !sameProjection(current.pages, pages);
     if (pagesChanged) syncPages(pages);
-    // syncPages can also queue a title-index merge. Reconcile against
-    // the latest committed index, with the fetched index still authoritative.
+    // Reconcile against the independently fetched, authoritative title index.
     if (pagesChanged || !sameProjection(current.globalIndex, incoming.globalIndex)) {
         setGlobalIndex(previous => sameProjection(previous, incoming.globalIndex)
             ? previous : incoming.globalIndex);

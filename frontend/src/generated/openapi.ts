@@ -9691,6 +9691,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vault/pages/by-table/{table_id}/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Query View Candidates
+         * @description Filter the same enriched, vault-scoped rows as a full table read.
+         */
+        post: operations["query_view_candidates_api_vault_pages_by_table__table_id__candidates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vault/pages/by-table/{table_id}/references": {
         parameters: {
             query?: never;
@@ -9727,7 +9747,8 @@ export interface paths {
          */
         get: operations["list_pages_by_table_snapshot_api_vault_pages_by_table__table_id__snapshot_get"];
         put?: never;
-        post?: never;
+        /** Query Table Snapshot */
+        post: operations["query_table_snapshot_api_vault_pages_by_table__table_id__snapshot_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -28249,6 +28270,24 @@ export interface components {
             /** Table Id */
             table_id: string;
         };
+        /** TableCandidateQuery */
+        TableCandidateQuery: {
+            /** Clauses */
+            clauses: components["schemas"]["ViewPredicate"][][];
+        };
+        /** TableCandidates */
+        TableCandidates: {
+            /** Pages */
+            pages: components["schemas"]["PageInfo"][];
+            /** Raw Count */
+            raw_count: number;
+            /** Table Id */
+            table_id: string;
+            /** Templates */
+            templates: components["schemas"]["PageInfo"][];
+            /** Visible Count */
+            visible_count: number;
+        };
         /** TableOptionRemoveRequest */
         TableOptionRemoveRequest: {
             field?: components["schemas"]["JsonValue"] | null;
@@ -29692,6 +29731,21 @@ export interface components {
              */
             target_folder: string;
         };
+        /**
+         * ViewCandidateQuery
+         * @description All clauses must match, with at least one alternative per clause.
+         */
+        ViewCandidateQuery: {
+            /** Clauses */
+            clauses: components["schemas"]["ViewPredicate"][][];
+        };
+        /** ViewCandidates */
+        ViewCandidates: {
+            /** Pages */
+            pages: components["schemas"]["PageInfo"][];
+            /** Total */
+            total: number;
+        };
         /** ViewFilter */
         ViewFilter: {
             /** Field */
@@ -29703,6 +29757,18 @@ export interface components {
         ViewMutationResponse: {
             /** Status */
             status: string;
+        };
+        /** ViewPredicate */
+        ViewPredicate: {
+            /** Field */
+            field: string;
+            /**
+             * Operator
+             * @enum {string}
+             */
+            operator: "equals" | "contains" | "not_equals" | "not_contains" | "is_empty" | "is_not_empty";
+            /** Value */
+            value: string;
         };
         /** ViewReorderRequest */
         ViewReorderRequest: {
@@ -52366,6 +52432,48 @@ export interface operations {
             };
         };
     };
+    query_view_candidates_api_vault_pages_by_table__table_id__candidates_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                table_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ViewCandidateQuery"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewCandidates"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_page_references_by_table_api_vault_pages_by_table__table_id__references_get: {
         parameters: {
             query?: {
@@ -52431,6 +52539,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TablePagesSnapshot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    query_table_snapshot_api_vault_pages_by_table__table_id__snapshot_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                table_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TableCandidateQuery"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableCandidates"];
                 };
             };
             /** @description Validation Error */

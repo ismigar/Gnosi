@@ -40325,6 +40325,68 @@
         "title": "TableBindingRequest",
         "type": "object"
       },
+      "TableCandidateQuery": {
+        "additionalProperties": false,
+        "properties": {
+          "clauses": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/ViewPredicate"
+              },
+              "maxItems": 8,
+              "minItems": 1,
+              "type": "array"
+            },
+            "maxItems": 8,
+            "title": "Clauses",
+            "type": "array"
+          }
+        },
+        "required": [
+          "clauses"
+        ],
+        "title": "TableCandidateQuery",
+        "type": "object"
+      },
+      "TableCandidates": {
+        "properties": {
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/PageInfo"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "raw_count": {
+            "title": "Raw Count",
+            "type": "integer"
+          },
+          "table_id": {
+            "title": "Table Id",
+            "type": "string"
+          },
+          "templates": {
+            "items": {
+              "$ref": "#/components/schemas/PageInfo"
+            },
+            "title": "Templates",
+            "type": "array"
+          },
+          "visible_count": {
+            "title": "Visible Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "table_id",
+          "raw_count",
+          "visible_count",
+          "pages",
+          "templates"
+        ],
+        "title": "TableCandidates",
+        "type": "object"
+      },
       "TableOptionRemoveRequest": {
         "properties": {
           "field": {
@@ -44099,6 +44161,52 @@
         "title": "VerifyPayload",
         "type": "object"
       },
+      "ViewCandidateQuery": {
+        "additionalProperties": false,
+        "description": "All clauses must match, with at least one alternative per clause.",
+        "properties": {
+          "clauses": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/ViewPredicate"
+              },
+              "maxItems": 8,
+              "minItems": 1,
+              "type": "array"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Clauses",
+            "type": "array"
+          }
+        },
+        "required": [
+          "clauses"
+        ],
+        "title": "ViewCandidateQuery",
+        "type": "object"
+      },
+      "ViewCandidates": {
+        "properties": {
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/PageInfo"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pages",
+          "total"
+        ],
+        "title": "ViewCandidates",
+        "type": "object"
+      },
       "ViewFilter": {
         "properties": {
           "field": {
@@ -44128,6 +44236,41 @@
           "status"
         ],
         "title": "ViewMutationResponse",
+        "type": "object"
+      },
+      "ViewPredicate": {
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Field",
+            "type": "string"
+          },
+          "operator": {
+            "enum": [
+              "equals",
+              "contains",
+              "not_equals",
+              "not_contains",
+              "is_empty",
+              "is_not_empty"
+            ],
+            "title": "Operator",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 512,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "operator",
+          "value"
+        ],
+        "title": "ViewPredicate",
         "type": "object"
       },
       "ViewReorderRequest": {
@@ -112866,6 +113009,139 @@
         ]
       }
     },
+    "/api/vault/pages/by-table/{table_id}/candidates": {
+      "post": {
+        "description": "Filter the same enriched, vault-scoped rows as a full table read.",
+        "operationId": "query_view_candidates_api_vault_pages_by_table__table_id__candidates_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "table_id",
+            "required": true,
+            "schema": {
+              "title": "Table Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-vault-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Vault-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "gnosi_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gnosi Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ViewCandidateQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewCandidates"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Query View Candidates",
+        "tags": [
+          "Vault"
+        ]
+      }
+    },
     "/api/vault/pages/by-table/{table_id}/references": {
       "get": {
         "description": "Return every selectable page without transferring unused metadata.",
@@ -113121,6 +113397,136 @@
           }
         },
         "summary": "List Pages By Table Snapshot",
+        "tags": [
+          "Vault"
+        ]
+      },
+      "post": {
+        "operationId": "query_table_snapshot_api_vault_pages_by_table__table_id__snapshot_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "table_id",
+            "required": true,
+            "schema": {
+              "title": "Table Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-vault-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Vault-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "gnosi_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gnosi Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TableCandidateQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TableCandidates"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Query Table Snapshot",
         "tags": [
           "Vault"
         ]

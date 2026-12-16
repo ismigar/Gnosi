@@ -460,3 +460,23 @@ export async function fetchVaultAliasIndex(
     await apiClient.GET('/api/vault/alias-index', { signal }),
   );
 }
+
+export type CandidateClauses = components['schemas']['ViewCandidateQuery']['clauses'];
+
+/** Use a body so private filter values do not appear in request URLs or access logs. */
+export async function fetchViewCandidates(tableId: string, clauses: CandidateClauses, signal: AbortSignal) {
+  return unwrapApiResult<components['schemas']['ViewCandidates'], unknown>(
+    await apiClient.POST('/api/vault/pages/by-table/{table_id}/candidates', {
+      params: { path: { table_id: tableId } }, body: { clauses }, signal,
+    }),
+  );
+}
+
+export async function fetchTableCandidates(tableId: string, clauses: CandidateClauses, signal: AbortSignal) {
+  return unwrapApiResult<components['schemas']['TableCandidates'], unknown>(
+    await apiClient.POST('/api/vault/pages/by-table/{table_id}/snapshot', {
+      params: { path: { table_id: tableId } }, body: { clauses }, signal,
+      headers: requestContextHeaders(currentRequestContext()),
+    }),
+  );
+}

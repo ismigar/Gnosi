@@ -41,7 +41,7 @@ export function EmbedToolbar({ model }: { model: EmbedModel ;}) {
                 onToggleDensity={viewType === 'feed' ? toggleFeedDensity : null}
                 activeFilterCount={activeFilterCount}
                 resultCount={rows.length}
-                totalCount={model.tableRecords.length}
+                totalCount={model.totalCount}
                 presets={quickPresets}
                 onSavePreset={saveQuickPreset}
                 onApplyPreset={applyQuickPreset}
