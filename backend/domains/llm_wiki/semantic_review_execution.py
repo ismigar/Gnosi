@@ -134,13 +134,9 @@ def review_window(reader: ContextualReader, state: dict[str, Any], entries: list
                 1 for pos, sz in ranges.items() if checkpoints.key(pos, sz) in accepted
             ) >= len(accepted)
         if all_accepted_ranged:
-            # No unrecorded accepted group can match at this offset, so final
-            # layout and response-size bounds can cap iter_groups up front.
+            # No unrecorded accepted group can match at this offset, so the
+            # monotonic layout range bound can cap iter_groups up front.
             end = layout_range_end(offset, offset + bound, layout_pages)
-            from backend.domains.llm_wiki.review_sizing import response_group_size
-            end = offset + response_group_size(entries[offset:end])
-            if state.get("page_planning"):
-                end = page_boundary(offset, end, layout_pages)
             bound = max(1, min(bound, end - offset))
         batch = next(iter_groups(
             entries[offset:offset + bound],
