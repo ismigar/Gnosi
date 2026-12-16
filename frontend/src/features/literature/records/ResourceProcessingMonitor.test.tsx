@@ -37,7 +37,8 @@ describe('resource processing corner monitor', () => {
         expect(toast).toHaveBeenCalled();
         act(() => { container.querySelector<HTMLButtonElement>('.resource-processing-card-open')?.click(); });
         expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Saved with observations to review');
-        expect(document.body.querySelectorAll('[role="dialog"] li')).toHaveLength(1);
+        const rows = [...document.body.querySelectorAll('[role="dialog"] li')];
+        expect(rows.filter(row => row.textContent.includes('Missing PDF highlight'))).toHaveLength(1);
     });
     it('minimizes, updates and reopens details without starting a second job', async () => {
         vi.mocked(fetchResourceProcessingStatus).mockResolvedValueOnce({ ...runningJob, pending_passages: 2 });
@@ -291,8 +292,10 @@ describe('existing backend resource jobs', () => {
         expect(startResourceProcessing).toHaveBeenCalledTimes(1); // Initial process only.
         const dialog = document.body.querySelector('[role="dialog"]');
         expect(dialog?.textContent).toContain('Published with warnings');
-        expect(dialog?.textContent).toContain('Notes pending verification: 3');
-        expect(dialog?.textContent).toContain('Notes not published: 2');
+        const metrics = [...(dialog?.querySelectorAll('dt') ?? [])]
+            .map(term => [term.textContent, term.nextElementSibling?.textContent]);
+        expect(metrics).toContainEqual(['Notes pending verification', '3']);
+        expect(metrics).toContainEqual(['Notes not published', '2']);
         expect(dialog?.textContent).not.toContain('Resource processed');
         expect(dialog?.textContent).not.toContain('Publish with warnings');
         expect(dialog?.textContent).not.toContain('Resume verification');
