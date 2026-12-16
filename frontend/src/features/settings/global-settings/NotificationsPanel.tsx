@@ -9,7 +9,7 @@ import {
   type NotificationSettingsUpdate,
 } from '../../../shared/api/system';
 import { toast } from '../../../shared/notifications/toast';
-import { GnosiToggle, Section } from '../../../shared/ui/settings/SettingsPrimitives';
+import { FormGroup, GnosiToggle, Section } from '../../../shared/ui/settings/SettingsPrimitives';
 
 const CATEGORY_ORDER = [
   'calendar',
@@ -113,53 +113,70 @@ export function NotificationsPanel() {
     system: t('settings.notifications.category_system', 'System'),
   };
 
+  const masterLabel = t('settings.notifications.master_toggle', 'Enable native system notifications');
+  const soundLabel = t('settings.notifications.sound_toggle', 'Play notification sound');
+  const unfocusedLabel = t(
+    'settings.notifications.unfocused_only',
+    'Only show popups when Gnosi is in the background',
+  );
+  const trayLabel = t(
+    'settings.notifications.tray_on_close',
+    'Keep Gnosi running in the system tray when closing the window (Windows/Linux)',
+  );
+  const quietLabel = t(
+    'settings.notifications.quiet_hours_toggle',
+    'Silence native popups during Quiet Hours',
+  );
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <Section title={t('settings.tabs.notifications', 'Notifications')} icon={Bell}>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.86rem', marginTop: 0 }}>
+        <p style={{ color: 'var(--text-secondary)', fontSize: '0.86rem', marginTop: 0, marginBottom: '20px' }}>
           {t(
             'settings.notifications.description',
             'Control native desktop notifications on macOS, Windows, and Linux, as well as browser alerts.',
           )}
         </p>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <GnosiToggle
-            active={enabled}
-            disabled={saving}
-            label={t('settings.notifications.master_toggle', 'Enable native system notifications')}
-            onChange={() => { void applyPatch({ enabled: !enabled }); }}
-          />
-          <GnosiToggle
-            active={sound}
-            disabled={saving || !enabled}
-            label={t('settings.notifications.sound_toggle', 'Play notification sound')}
-            onChange={() => { void applyPatch({ sound: !sound }); }}
-          />
-          <GnosiToggle
-            active={unfocusedOnly}
-            disabled={saving || !enabled}
-            label={t(
-              'settings.notifications.unfocused_only',
-              'Only show popups when Gnosi is in the background',
-            )}
-            onChange={() => { void applyPatch({ only_when_unfocused_default: !unfocusedOnly }); }}
-          />
-          <GnosiToggle
-            active={trayOnClose}
-            disabled={saving}
-            label={t(
-              'settings.notifications.tray_on_close',
-              'Keep Gnosi running in the system tray when closing the window (Windows/Linux)',
-            )}
-            onChange={() => { void applyPatch({ tray_on_close: !trayOnClose }); }}
-          />
+        <div>
+          <FormGroup label={masterLabel} horizontal>
+            <GnosiToggle
+              active={enabled}
+              disabled={saving}
+              label={masterLabel}
+              onChange={() => { void applyPatch({ enabled: !enabled }); }}
+            />
+          </FormGroup>
+          <FormGroup label={soundLabel} horizontal>
+            <GnosiToggle
+              active={sound}
+              disabled={saving || !enabled}
+              label={soundLabel}
+              onChange={() => { void applyPatch({ sound: !sound }); }}
+            />
+          </FormGroup>
+          <FormGroup label={unfocusedLabel} horizontal>
+            <GnosiToggle
+              active={unfocusedOnly}
+              disabled={saving || !enabled}
+              label={unfocusedLabel}
+              onChange={() => { void applyPatch({ only_when_unfocused_default: !unfocusedOnly }); }}
+            />
+          </FormGroup>
+          <FormGroup label={trayLabel} horizontal>
+            <GnosiToggle
+              active={trayOnClose}
+              disabled={saving}
+              label={trayLabel}
+              onChange={() => { void applyPatch({ tray_on_close: !trayOnClose }); }}
+            />
+          </FormGroup>
         </div>
 
         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '14px' }}>
           <button
             type="button"
-            className="gnosi-btn gnosi-btn--secondary"
+            className="btn-gnosi btn-gnosi-secondary"
             disabled={testing}
             onClick={() => { void handleTest(); }}
             style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
@@ -171,7 +188,7 @@ export function NotificationsPanel() {
           {browserPermission && browserPermission !== 'granted' ? (
             <button
               type="button"
-              className="gnosi-btn gnosi-btn--secondary"
+              className="btn-gnosi btn-gnosi-secondary"
               onClick={() => { void handleRequestBrowserPermission(); }}
             >
               {t('settings.notifications.enable_browser', 'Allow browser notifications')}
@@ -181,38 +198,43 @@ export function NotificationsPanel() {
       </Section>
 
       <Section title={t('settings.notifications.categories_title', 'Notification categories')} icon={Volume2}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <div>
           {CATEGORY_ORDER.map((cat) => {
             const currentVal = Boolean(categories[cat]);
+            const label = categoryLabels[cat];
             return (
-              <GnosiToggle
-                key={cat}
-                active={currentVal}
-                disabled={saving || !enabled}
-                label={categoryLabels[cat]}
-                onChange={() => {
-                  void applyPatch({ categories: { [cat]: !currentVal } });
-                }}
-              />
+              <FormGroup key={cat} label={label} horizontal>
+                <GnosiToggle
+                  active={currentVal}
+                  disabled={saving || !enabled}
+                  label={label}
+                  onChange={() => {
+                    void applyPatch({ categories: { [cat]: !currentVal } });
+                  }}
+                />
+              </FormGroup>
             );
           })}
         </div>
       </Section>
 
       <Section title={t('settings.notifications.quiet_hours_title', 'Quiet Hours')} icon={Moon}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <GnosiToggle
-            active={quietEnabled}
-            disabled={saving || !enabled}
-            label={t('settings.notifications.quiet_hours_toggle', 'Silence native popups during Quiet Hours')}
-            onChange={() => { void applyPatch({ quiet_hours: { enabled: !quietEnabled } }); }}
-          />
+        <div>
+          <FormGroup label={quietLabel} horizontal>
+            <GnosiToggle
+              active={quietEnabled}
+              disabled={saving || !enabled}
+              label={quietLabel}
+              onChange={() => { void applyPatch({ quiet_hours: { enabled: !quietEnabled } }); }}
+            />
+          </FormGroup>
           {quietEnabled ? (
             <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.86rem' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.86rem', color: 'var(--text-primary)' }}>
                 <span>{t('settings.notifications.quiet_start', 'From')}</span>
                 <input
                   type="time"
+                  className="gnosi-input"
                   value={quietStart}
                   disabled={saving}
                   onChange={(event) => {
@@ -220,10 +242,11 @@ export function NotificationsPanel() {
                   }}
                 />
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.86rem' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.86rem', color: 'var(--text-primary)' }}>
                 <span>{t('settings.notifications.quiet_end', 'To')}</span>
                 <input
                   type="time"
+                  className="gnosi-input"
                   value={quietEnd}
                   disabled={saving}
                   onChange={(event) => {
