@@ -7,7 +7,9 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 from backend.domains.configuration.ai.contracts import CurrencyInfoResponse
-from backend.domains.vault.knowledge.reading_cost_contracts import LlmWikiBudgetResponse, ReadingCostProgress, ReadingPhaseCosts
+from backend.domains.vault.knowledge.reading_cost_contracts import (
+    LlmWikiBudgetExtendRequest, LlmWikiBudgetResponse, PendingReadingVerification, ReadingCostProgress, ReadingPhaseCosts,
+)
 from backend.domains.llm_wiki.lint_contracts import LintReport
 from backend.domains.llm_wiki.reading_granularity import ReadingGranularity
 from backend.domains.vault.knowledge.queue_routes import register_queue_routes
@@ -65,14 +67,6 @@ class LlmWikiProcessRequest(BaseModel):
     delete_existing_notes: bool = False
 
 
-class LlmWikiBudgetExtendRequest(BaseModel):
-    resource_id: str = ""
-    item_id: str = ""
-    source_table_id: str = ""
-    additional_usd: float = Field(gt=0, le=500, allow_inf_nan=False)
-    operation_id: str = Field(pattern=r"^[a-f0-9-]{36}$")
-
-
 class LlmWikiPublishSavedRequest(BaseModel):
     resource_id: str = ""
     item_id: str = ""
@@ -80,15 +74,6 @@ class LlmWikiPublishSavedRequest(BaseModel):
     language: str = ""
     allow_unverified: bool = Field(default=False, strict=True)
     review_checkpoint_job_id: str | None = None
-
-
-class PendingReadingVerification(BaseModel):
-    fragment: str
-    page: str | None = None
-    paragraph: str | None = None
-    section: str | None = None
-    excerpt: str
-    reason: str
 
 
 class LlmWikiEstimateResponse(BaseModel):

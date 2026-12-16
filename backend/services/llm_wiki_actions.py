@@ -150,6 +150,18 @@ def trash_linked_brain_notes(resource_id: str, brain_table_id: str) -> list[str]
     return trashed
 
 
+def _configured_brain_table(vr: VaultActionsPort) -> str:
+    from backend.services import llm_wiki_config
+
+    config = llm_wiki_config.load_config()
+    brain_table_id = str(config.get("brain_table_id") or "")
+    if not brain_table_id:
+        raise LlmWikiActionError(400, "No Brain table is configured")
+    if not vr._table_by_id(brain_table_id):  # noqa: SLF001
+        raise LlmWikiActionError(400, "The configured Brain table does not exist")
+    return brain_table_id
+
+
 def start_source_process(
     resource_id: str,
     *,
@@ -178,12 +190,7 @@ def start_source_process(
     if not item_id:
         raise LlmWikiActionError(400, "resource_id is required")
 
-    config = llm_wiki_config.load_config()
-    brain_table_id = str(config.get("brain_table_id") or "")
-    if not brain_table_id:
-        raise LlmWikiActionError(400, "No Brain table is configured")
-    if not vr._table_by_id(brain_table_id):  # noqa: SLF001
-        raise LlmWikiActionError(400, "The configured Brain table does not exist")
+    brain_table_id = _configured_brain_table(vr)
 
     path = _source_page_path(vr, item_id) if estimate_only or estimate_id else vr.find_page_path(item_id)
     if not path or not path.exists():

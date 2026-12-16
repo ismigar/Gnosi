@@ -18,7 +18,7 @@ import re
 import threading
 import time
 import uuid
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable
 from functools import partial, wraps
 from pathlib import Path
 from typing import Dict, List, Optional, ParamSpec, TypeVar
@@ -39,19 +39,14 @@ from backend.domains.llm_wiki.citation_rendering import (
 from backend.domains.vault.pages.foundation_values import PageMetadata
 from backend.domains.vault.registry.records import RecordReader
 from backend.domains.vault.registry.state import RegistryData
+from backend.services.reading_job_lifecycle import (
+    configure_budget, finish_publication, notify_resource_processing_outcome as notify_resource_processing_outcome, resume_state,
+)
 from backend.services import (
     llm_wiki_config as llm_wiki_config,
-)
-from backend.services import (
     llm_wiki_extractors as llm_wiki_extractors,
-)
-from backend.services import (
     llm_wiki_indices as llm_wiki_indices,
-)
-from backend.services import (
     llm_wiki_pdf_annotations as llm_wiki_pdf_annotations,
-)
-from backend.services import (
     llm_wiki_storage as llm_wiki_storage,
 )
 from backend.utils.open_values import iterable_values, length_value
@@ -575,20 +570,7 @@ def start_ingest(
             raise RuntimeError("Resource already running")
         return existing
     previous = llm_wiki_storage.get_job_status(source_page_id, source_table_id)
-    resume_checkpoint: dict[str, object] | None = None
-    resume_job_id = ""
-    if (
-        not force
-        and (previous.get("phase") in {PHASE_PARTIAL, PHASE_ERROR} or previous.get("published_with_warnings") is True)
-        and previous.get("job_id")
-    ):
-        resume_job_id = str(previous["job_id"])
-        loaded_checkpoint = llm_wiki_storage.load_checkpoint(
-            resume_job_id,
-            "reduced-plan",
-        )
-        if isinstance(loaded_checkpoint, dict):
-            resume_checkpoint = {str(key): value for key, value in loaded_checkpoint.items()}
+    resume_job_id, resume_checkpoint = resume_state(previous, force)
     from backend.domains.llm_wiki.reading_skill import SKILL_ID
     from backend.services import agent_execution_store, reading_budget, reading_queue
     from backend.services.agent_cancellation import AgentTurnCancelled
@@ -600,12 +582,7 @@ def start_ingest(
     from backend.services.llm_wiki_reading_runtime import prepare_review_runtime
     review_runtime = prepare_review_runtime(vault_root, snapshot) if snapshot.behavior_resources else None
     account = reading_budget.book_account(vault_root, source_table_id, source_page_id)
-    if resume_job_id and previous.get("error") == reading_budget.FORECAST_PAUSE:
-        balance = reading_budget.status(str(previous["budget_id"]))
-        required = float(str(previous["paused_forecast_usd"]))
-        if min(balance["limit_usd"], max_cost_usd) + 1e-12 < required:
-            raise reading_budget.ReadingBudgetError(reading_budget.FORECAST_PAUSE)
-    budget_id = reading_budget.configure(max_cost_usd, str(previous.get("budget_id") or "") if resume_job_id else "", book=account)
+    budget_id = configure_budget(previous, resume_job_id, max_cost_usd, account)
     job = llm_wiki_storage.create_job(source_table_id, source_page_id, queue_token=queue_token)
     job_id = str(job["job_id"])
     # Preserve legacy lineage on a resume; a fresh run creates its own boundary.
@@ -667,21 +644,7 @@ def start_ingest(
             report["index_report"] = index_report
             check_write()
             _on_ingest_success(source_page_id, source_table_id, report)
-            llm_wiki_storage.finish_job(
-                job_id, phase=PHASE_DONE,
-                pending_notes=report.get("pending_notes", 0),
-                pages_touched=report["pages_touched"],
-                created=report["created"],
-                updated=report["updated"],
-                model=report["model"],
-                warnings=report["warnings"],
-                reviewed=report.get("reviewed", False),
-                review_completed=report.get("review_completed", False),
-                quality_review_version=report.get("quality_review_version"),
-                quality_status=report.get("quality_status", "needs_review"),
-                coverage=report.get("coverage", []),
-                index_report=index_report,
-            )
+            finish_publication(job_id, report)
         except Exception as exc:  # noqa: BLE001
             from backend.domains.llm_wiki.recovery import processing_error_message
 
@@ -826,64 +789,3 @@ def _normalized_text(value: object) -> str:
 def _page_path(page: object) -> Optional[Path]:
     value = page.get("path") if isinstance(page, dict) else getattr(page, "path", None)
     return Path(value) if value else None
-
-
-_BUDGET_ATTENTION_ERRORS = frozenset({
-    "reading_budget_forecast_exceeded",
-    "reading_budget_exhausted",
-    "reading_budget_pending_cost",
-})
-
-
-def notify_resource_processing_outcome(
-    job_id: str,
-    title: str,
-    status: Mapping[str, object],
-    *,
-    cancelled: bool = False,
-    language: str | None = None,
-    workspace_id: str | None = None,
-) -> None:
-    """Emit a localized OS + in-app notification when processing finishes or needs attention."""
-    if cancelled:
-        return
-    phase = str(status.get("phase") or "")
-    error = str(status.get("error") or "")
-    warnings = status.get("warnings")
-    has_warnings = bool(
-        status.get("published_with_warnings") is True
-        or (isinstance(warnings, list) and len(warnings) > 0)
-    )
-    if phase == PHASE_DONE:
-        if has_warnings:
-            level, title_key, body_key = "WARNING", "llm_wiki.warnings.title", "llm_wiki.warnings.body"
-        else:
-            level, title_key, body_key = "INFO", "llm_wiki.done.title", "llm_wiki.done.body"
-    elif phase in {PHASE_PARTIAL, PHASE_ERROR}:
-        if error in _BUDGET_ATTENTION_ERRORS:
-            level, title_key, body_key = "WARNING", "llm_wiki.budget_paused.title", "llm_wiki.budget_paused.body"
-        else:
-            level = "WARNING" if phase == PHASE_PARTIAL else "ERROR"
-            title_key, body_key = "llm_wiki.attention.title", "llm_wiki.attention.body"
-    else:
-        return
-
-    try:
-        from backend.platform import notifications
-        from backend.platform.notification_i18n import notification_text
-
-        display_title = str(title or "").strip() or notification_text(
-            "llm_wiki.default_resource", language=language
-        )
-        notifications.notify(
-            notification_text(title_key, language=language, title=display_title),
-            notification_text(body_key, language=language, title=display_title),
-            level=level,
-            workspace_id=workspace_id or "default",
-            category="agent",
-            deliver_os=True,
-            action_target={"view": "vault"},
-            dedup_key=f"llm-wiki:{job_id}:{phase}:{error or 'ok'}",
-        )
-    except Exception:  # noqa: BLE001 - notification delivery never breaks ingestion
-        logger.debug("Skipping resource processing notification for %s", job_id, exc_info=True)

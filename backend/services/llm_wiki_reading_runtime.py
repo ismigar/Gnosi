@@ -449,18 +449,22 @@ class ReadingRuntime:
         repair = prepare_targeted_review(worker, self, entry, decision, source=source, anchor=anchor, extra_targets=extra_targets)
         return execute_targeted_review(self, repair, recover_only=recover_only)
 
-    def generate_structured(self, prompt: str, validate: Callable[[dict[str, object]], None], timeout: int) -> tuple[str, str]:
-        import jsonschema
-        from backend.domains.llm_wiki.contextual_reading import ReadingCheckpointUnavailable
-        from backend.domains.llm_wiki.reading_batch_recovery import ReadingInputTooLarge
-        from backend.services.agent_execution import run_sync
-        from backend.services.agent_output_repair import OutputRepair
+    def _structured_envelope(self, prompt: str) -> Any:
         try:
             envelope = json.loads(prompt)
         except ValueError:
             envelope = None
         if self.synthesis_only and (not isinstance(envelope, dict) or envelope.get("phase") != "source-synthesis"):
             raise RuntimeError("reading_estimate_changed")
+        return envelope
+
+    def generate_structured(self, prompt: str, validate: Callable[[dict[str, object]], None], timeout: int) -> tuple[str, str]:
+        import jsonschema
+        from backend.domains.llm_wiki.contextual_reading import ReadingCheckpointUnavailable
+        from backend.domains.llm_wiki.reading_batch_recovery import ReadingInputTooLarge
+        from backend.services.agent_execution import run_sync
+        from backend.services.agent_output_repair import OutputRepair
+        envelope = self._structured_envelope(prompt)
         selection, operation_prompt, schema, size = self._structured_input(prompt, envelope)
         from backend.domains.llm_wiki.panel_cost import check_dispatch
         check_dispatch(self, envelope, operation_prompt, schema, size)

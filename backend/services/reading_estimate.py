@@ -10,7 +10,7 @@ from backend.domains.llm_wiki.chunking import encoded, reading_chunk_budget, rea
 from backend.domains.llm_wiki.contextual_reading import fingerprint
 from backend.domains.llm_wiki.reading_action_contracts import action_schemas
 from backend.services import llm_wiki, llm_wiki_config, llm_wiki_extractors, llm_wiki_storage
-from backend.services.llm_wiki_reading_runtime import prepare_reading_runtime
+from backend.services.llm_wiki_reading_runtime import ReadingRuntime, prepare_reading_runtime
 from backend.services.agent_context_budget import reading_price_counter
 from backend.services import reading_budget, reading_review_forecast
 from backend.services.ai_usage_dashboard import currency_context
@@ -95,25 +95,9 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
         output_assumed = semantic_cost["output_tokens_assumed"]
         output_bound = semantic_cost["output_token_bound"]
     else:
-        # Keep the legacy engine's context bounds without preparing and then
-        # discarding this work for every semantic quote.
-        schema, _ = action_schemas(dimensions)
-        groups: list[list[dict[str, object]]] = []
-        for chunk in remaining:
-            if (not groups or len(groups[-1]) >= batch_size or
-                    runtime.count_tokens(encoded([groups[-1]+[chunk], "x"*(runtime.input_budget//8), schema, dimensions])) > runtime.input_budget//2):
-                groups.append([])
-            groups[-1].append(chunk)
-        restore_calls = 0
-        if saved.get("plans") and not saved.get("memory"):
-            restore_calls = math.ceil(len(encoded(saved["plans"]).encode()) / max(1, runtime.input_budget//3)) + 1
-        calls = len(groups) + 1 + restore_calls
-        repeated = calls * (2*count(runtime.instructions) + 3*count(encoded(schema)) + min(8000, runtime.input_budget//8) + 8192)
-        passages = sum(count(encoded(group)) for group in groups)
-        restore_input = count(encoded(saved.get("plans", {}))) if restore_calls else 0
-        input_bound = 2*passages + repeated + 2*restore_input
-        output_assumed = int(sum(count(encoded(chunk)) for chunk in remaining) * factors.note_ratio) + 512*calls
-        output_bound = 16384*calls
+        calls, restore_calls, input_bound, output_assumed, output_bound = _legacy_bounds(
+            runtime, dimensions, remaining, batch_size, saved, count, factors.note_ratio,
+        )
     rates = _rates(runtime)
     low, high, flex = _quote(runtime, rates, semantic, input_bound, output_assumed, output_bound, semantic_cost)
     priced = rates is not None
@@ -200,13 +184,7 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
     resume = None
     if (previous.get("published_with_warnings") and not force and reviewer and not remaining
             and chunks and previous_plans <= len(saved.get("plans", {}))):
-        phases = semantic_cost["phase_calls"]
-        steps = [key for key in ("overview", "joint_map", "review") if phases[key]]
-        if checks or outstanding or phases["independent_review"] > review_fields["_synthesis"]:
-            steps.append("audit")
-        if review_fields["_synthesis"]:
-            steps.append("synthesis")
-        resume = steps or ["publication"]
+        resume = _pending_steps(semantic_cost["phase_calls"], review_fields["_synthesis"], bool(checks or outstanding))
     binding = [review_checkpoint_job_id, resume, sorted(outstanding), checks] if resume else []
     return {"_draft_source": draft_source, "_reviewed": coverage(saved)["review_done"] if semantic else 0, **semantic_cost, **review_fields, "_reading_identity": identity, "estimate_id": fingerprint([identity, source_title, language, rates, batch_size, *([draft_source] if draft_source else []), len(saved.get("plans", {})), previous_plans, token_method, input_bound, output_assumed, low, high, flex, *binding, *([granularity] if granularity != "balanced" else [])]),
             "granularity": granularity,
@@ -374,3 +352,37 @@ def _saved_state(previous: dict[str, Any], identity: str, semantic: bool, force:
                     saved = dict(checkpoint)
                     reduce_batch(saved, str(llm_wiki_storage.get_job_status(job_id).get("error") or ""))
     return saved, previous_plans
+
+
+def _legacy_bounds(runtime: ReadingRuntime, dimensions: list[dict[str, object]],
+                   remaining: list[dict[str, object]], batch_size: int, saved: dict[str, Any],
+                   count: Callable[[str], int], note_ratio: float) -> tuple[int, int, int, int, int]:
+    # Keep the legacy engine's context bounds without preparing and then
+    # discarding this work for every semantic quote.
+    schema, _ = action_schemas(dimensions)
+    groups: list[list[dict[str, object]]] = []
+    for chunk in remaining:
+        if (not groups or len(groups[-1]) >= batch_size or
+                runtime.count_tokens(encoded([groups[-1]+[chunk], "x"*(runtime.input_budget//8), schema, dimensions])) > runtime.input_budget//2):
+            groups.append([])
+        groups[-1].append(chunk)
+    restore_calls = 0
+    if saved.get("plans") and not saved.get("memory"):
+        restore_calls = math.ceil(len(encoded(saved["plans"]).encode()) / max(1, runtime.input_budget//3)) + 1
+    calls = len(groups) + 1 + restore_calls
+    repeated = calls * (2*count(runtime.instructions) + 3*count(encoded(schema)) + min(8000, runtime.input_budget//8) + 8192)
+    passages = sum(count(encoded(group)) for group in groups)
+    restore_input = count(encoded(saved.get("plans", {}))) if restore_calls else 0
+    input_bound = 2*passages + repeated + 2*restore_input
+    output_assumed = int(sum(count(encoded(chunk)) for chunk in remaining) * note_ratio) + 512*calls
+    output_bound = 16384*calls
+    return calls, restore_calls, input_bound, output_assumed, output_bound
+
+
+def _pending_steps(phases: dict[str, int], synthesis: int, has_pending: bool) -> list[str]:
+    steps = [key for key in ("overview", "joint_map", "review") if phases[key]]
+    if has_pending or phases["independent_review"] > synthesis:
+        steps.append("audit")
+    if synthesis:
+        steps.append("synthesis")
+    return steps or ["publication"]

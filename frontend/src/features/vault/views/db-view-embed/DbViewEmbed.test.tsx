@@ -16,10 +16,7 @@ import { getActiveVaultId } from '../../../../shared/api/vault-context';
 import { readText, writeText, pinnedKey, selectedKey } from './preferences';
 import type { EmbedBlock, EmbedView, NavApi } from './types';
 
-const fixture = vi.hoisted(() => {
-    const state: { body?: VaultViewBodyProps; } = {};
-    return state;
-});
+const fixture = vi.hoisted((): { body?: VaultViewBodyProps } => ({}));
 vi.mock('./api', () => ({
     fetchPageViews: vi.fn(), fetchVaultViews: vi.fn(), fetchVaultPagesByTable: vi.fn(), fetchViewCandidates: vi.fn(), fetchVaultPage: vi.fn(),
     createPageInTable: vi.fn(), updateVaultView: vi.fn(), createVaultView: vi.fn(), fetchVaultViewUsage: vi.fn(), deleteVaultView: vi.fn(),
