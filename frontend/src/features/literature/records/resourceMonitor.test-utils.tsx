@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import React, { act } from 'react';
 import { beforeEach, vi } from 'vitest';
 import { defineStorageKey, listStorageKeyNames, removeStorage, stringStorageCodec } from '../../../shared/platform/browser-storage';
