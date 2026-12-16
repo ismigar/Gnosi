@@ -7411,6 +7411,7 @@
     "audit_history": "Auditoria ajustada amb {{samples}} crides comparables d’aquest llibre.",
     "review_evidence_alert": "Almenys 3 de les 5 últimes crides han demanat més evidència. Revisa la despesa.",
     "review_cost_alert": "El cost de revisió per nota s’ha més que duplicat en les 5 últimes crides comparables. Revisa la despesa.",
+    "forecast_warning_running": "La previsió supera el límit de despesa o excedeix en més d’un 15 % l’estimació inicial. El processament continua amb el límit de despesa actual.",
     "forecast_warning": "La previsió supera el límit de despesa o excedeix en més d’un 15 % l’estimació inicial. Revisa la despesa abans de continuar.",
     "review_output_limit": "El revisor ha arribat al límit de la resposta. Les notes validades estan desades. En reprendre la revisió es comprovaran les notes pendents.",
     "error_provider_incomplete": "El model ha retornat una resposta buida o incompleta. Els fragments validats estan desats. Pots reprendre la lectura amb un lot més petit.",

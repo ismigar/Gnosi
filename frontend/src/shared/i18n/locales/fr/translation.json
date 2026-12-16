@@ -7411,6 +7411,7 @@
     "audit_history": "Audit ajusté à partir de {{samples}} appels comparables pour ce livre.",
     "review_evidence_alert": "Au moins 3 des 5 derniers appels ont demandé des preuves supplémentaires. Vérifiez les dépenses.",
     "review_cost_alert": "Le coût de révision par note a plus que doublé sur les 5 derniers appels comparables. Vérifiez les dépenses.",
+    "forecast_warning_running": "La prévision dépasse le plafond de dépenses ou excède de plus de 15 % l’estimation initiale. Le traitement se poursuit avec le plafond de dépenses actuel.",
     "forecast_warning": "La prévision dépasse le plafond de dépenses ou excède de plus de 15 % l’estimation initiale. Vérifiez les dépenses avant de continuer.",
     "review_output_limit": "Le réviseur a atteint la limite de réponse. Les notes validées sont enregistrées. La reprise permettra de vérifier les notes restantes.",
     "error_provider_incomplete": "Le modèle a renvoyé une réponse vide ou incomplète. Les fragments validés sont enregistrés. Vous pouvez reprendre la lecture avec un lot plus petit.",

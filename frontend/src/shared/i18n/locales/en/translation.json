@@ -6846,6 +6846,7 @@
     "audit_history": "Audit adjusted using {{samples}} comparable calls for this book.",
     "review_evidence_alert": "At least 3 of the last 5 calls requested more evidence. Check spending.",
     "review_cost_alert": "Review cost per note has more than doubled over the last 5 comparable calls. Check spending.",
+    "forecast_warning_running": "The forecast exceeds the spending limit or is over 15% above the initial estimate. Processing continues with the current spending limit.",
     "forecast_warning": "The forecast exceeds the spending limit or is over 15% above the initial estimate. Check spending before continuing.",
     "review_output_limit": "The reviewer reached its response limit. Validated notes are saved. Resume to review the remaining notes.",
     "error_provider_incomplete": "The model returned an empty or incomplete response. Validated fragments are saved. You can resume reading with a smaller batch.",

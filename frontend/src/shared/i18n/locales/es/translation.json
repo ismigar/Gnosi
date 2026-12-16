@@ -7411,6 +7411,7 @@
     "audit_history": "Auditoría ajustada con {{samples}} llamadas comparables de este libro.",
     "review_evidence_alert": "Al menos 3 de las últimas 5 llamadas han pedido más evidencia. Revisa el gasto.",
     "review_cost_alert": "El coste de revisión por nota se ha más que duplicado en las últimas 5 llamadas comparables. Revisa el gasto.",
+    "forecast_warning_running": "La previsión supera el límite de gasto o excede en más del 15 % la estimación inicial. El procesamiento continúa con el límite de gasto actual.",
     "forecast_warning": "La previsión supera el límite de gasto o excede en más del 15 % la estimación inicial. Revisa el gasto antes de continuar.",
     "review_output_limit": "El revisor ha alcanzado el límite de respuesta. Las notas validadas están guardadas. Al reanudar se revisarán las notas pendientes.",
     "error_provider_incomplete": "El modelo ha devuelto una respuesta vacía o incompleta. Los fragmentos validados están guardados. Puedes reanudar la lectura con un lote más pequeño.",

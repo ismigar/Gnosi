@@ -47,8 +47,10 @@ export function ReadingProgressDetails({ job, estimate }: {
                         : t('llm_wiki.review_cost_alert', { defaultValue: 'Review cost per note has more than doubled over the last 5 comparable calls. Check spending.' })}
                 </p>
             )}
-            {cost?.forecast_warning && <p role="status" className="text-[var(--text-primary)] font-semibold">
-                {t('llm_wiki.forecast_warning', { defaultValue: 'The forecast exceeds the limit or the initial estimate by over 15%. Check spending before continuing.' })}
+            {job.phase !== 'done' && cost?.forecast_warning && <p role="status" className="text-[var(--text-primary)] font-semibold">
+                {job.running
+                    ? t('llm_wiki.forecast_warning_running', { defaultValue: 'The forecast exceeds the spending limit or is over 15% above the initial estimate. Processing continues with the current spending limit.' })
+                    : t('llm_wiki.forecast_warning', { defaultValue: 'The forecast exceeds the spending limit or is over 15% above the initial estimate. Check spending before continuing.' })}
             </p>}
         </div>
     );

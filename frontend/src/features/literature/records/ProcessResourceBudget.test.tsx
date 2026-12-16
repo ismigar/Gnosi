@@ -410,7 +410,7 @@ it('separates saved fragments, reviewer progress, settled model costs and projec
     const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="table-1" onClose={vi.fn()} />);
     await flushProcessing();
     for (const phrase of ['124 of 124', '411 of 529', 'reviewer · 277', '€9.00', '€4.50', '€13.50',
-        'forecast exceeds', 'reviewer reached its response limit']) {
+        'forecast exceeds', 'Check spending before continuing', 'reviewer reached its response limit']) {
         expect(dialog.textContent).toContain(phrase);
     }
     expect(startResourceProcessing).not.toHaveBeenCalled();
@@ -478,5 +478,16 @@ it.each(['cost', 'evidence'] as const)('shows a live %s warning without restarti
     const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="table-1" onClose={vi.fn()} />);
     await flushProcessing();
     expect(dialog.textContent).toContain(review_alert === 'cost' ? 'more than doubled' : 'requested more evidence');
+    expect(startResourceProcessing).not.toHaveBeenCalled();
+});
+
+it('keeps a live forecast warning distinct from a request to resume', async () => {
+    const job = { ...runningJob, chunks_total: 28, reading_cost: { forecast_warning: true, models: [] } };
+    vi.mocked(findResumableResourceProcessing).mockResolvedValue(job);
+    vi.mocked(fetchResourceProcessingStatus).mockResolvedValue(job);
+    const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="table-1" onClose={vi.fn()} />);
+    await flushProcessing();
+    expect(dialog.textContent).toContain('Processing continues with the current spending limit');
+    expect(dialog.textContent).not.toContain('Check spending before continuing');
     expect(startResourceProcessing).not.toHaveBeenCalled();
 });
