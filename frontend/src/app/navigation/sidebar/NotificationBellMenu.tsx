@@ -158,7 +158,7 @@ export function NotificationBellMenu() {
               height: '14px',
               padding: '0 3px',
               borderRadius: '999px',
-              background: 'var(--accent-primary, #2563eb)',
+              background: 'var(--gnosi-action-bg, #1d4ed8)',
               color: '#ffffff',
               fontSize: '0.62rem',
               fontWeight: 700,

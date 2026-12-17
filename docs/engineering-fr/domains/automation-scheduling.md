@@ -89,12 +89,26 @@ et historique. `task_handlers.py` contient la répartition et les opérations
 importantes, dont la maintenance bornée, sans les coupler au cycle de vie du
 thread du planificateur. L'exécution des tâches reste réutilisable et strictement typée.
 
-Les notifications passent par une frontière de plateforme indépendante du
-fournisseur. La persistance en base de données et Markdown fonctionne sur tous
-les hôtes ; les alertes natives macOS sont tentées sans garantie de réussite. Les journaux Markdown
-résident sous `GNOSI_DATA_DIR`, jamais dans un Vault OneDrive, Google Drive,
-Nextcloud, Dropbox ou d'un autre fournisseur. L'échec d'un canal ne bloque pas les
-autres. L'ancien chemin de la compétence de notification est une façade compatible.
+Les notifications opérationnelles et utilisateur passent par une frontière de
+plateforme indépendante du fournisseur (`backend/platform/notifications.py`) avec
+préférences par appareil, heures silencieuses, interrupteurs par catégorie et
+déduplication (`notification_settings.py`), ainsi qu'un flux Server-Sent Events
+par espace de travail (`GET /api/system/notifications/events`,
+`backend/domains/system/notification_routes.py`, révision de schéma `mgmt_0008`).
+La persistance en base de données et en Markdown par appareil reste disponible
+sur tous les hôtes ; dans Electron Desktop, le processus principal
+(`desktop/native-notifications.js`) s'abonne directement au flux SSE local pour
+délivrer des notifications natives sur macOS, Windows (`AppUserModelId`) et Linux
+avec ouverture directe au clic et maintien optionnel dans la zone de notification
+Windows/Linux (`tray_on_close`), tandis que les sessions navigateur utilisent la
+cloche de notifications de la barre latérale avec repli optionnel vers les
+notifications web. `task_reminders` analyse les pages indexées du Vault dotées
+d'échéances ou de rappels aux côtés de `meeting_reminders`, des alertes
+localisées de fin ou d'erreur du planificateur, des tours ou approbations longs
+de l'agent IA et des alertes optionnelles de messagerie IMAP IDLE. Les journaux
+Markdown résident sous `GNOSI_DATA_DIR`, jamais dans un Vault synchronisé dans
+le cloud, et l'échec d'un canal ne bloque pas les autres. L'ancien chemin de la
+compétence de notification est une façade compatible.
 
 ## Synchronisation académique et mise à jour des revues
 

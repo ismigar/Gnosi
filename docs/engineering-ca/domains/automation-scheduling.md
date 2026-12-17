@@ -88,13 +88,26 @@ l'historial; `task_handlers.py` conté el despatx i les operacions grans,
 inclòs el manteniment acotat. Això permet reutilitzar l'execució amb tipatge
 estricte sense acoblar-la al cicle de vida del fil del planificador.
 
-Les notificacions passen per una frontera de plataforma independent del
-proveïdor. La persistència en base de dades i Markdown funciona a tots els hosts;
-les alertes natives de macOS s'intenten sense garantir-ne el lliurament.
-Els logs Markdown viuen sota
-`GNOSI_DATA_DIR`, no dins d'un Vault de OneDrive, Google Drive, Nextcloud,
-Dropbox o altres proveïdors. La fallada d'un canal no bloqueja els altres.
-L'antic camí de l'habilitat de notificacions és una façana de compatibilitat.
+Les notificacions operatives i d'usuari es despatxen per una frontera de
+plataforma independent del proveïdor (`backend/platform/notifications.py`) amb
+preferències per dispositiu, horari silenciós, interruptors per categoria i
+deduplicació (`notification_settings.py`), més un flux Server-Sent Events per
+espai de treball (`GET /api/system/notifications/events`,
+`backend/domains/system/notification_routes.py`, revisió d'esquema `mgmt_0008`).
+La persistència en base de dades i Markdown per dispositiu continua disponible
+a tots els hosts; a Electron Desktop, el procés principal
+(`desktop/native-notifications.js`) se subscriu directament al flux SSE local
+per lliurar notificacions natives a macOS, Windows (`AppUserModelId`) i Linux
+amb navegació directa en fer clic i retenció opcional a la safata del sistema
+de Windows/Linux (`tray_on_close`), mentre que les sessions de navegador usen
+la campana de notificacions de la barra lateral amb opció de notificacions web.
+`task_reminders` escaneja pàgines indexades del Vault amb venciments o
+recordatoris programats juntament amb `meeting_reminders`, avisos localitzats
+de finalització o error del planificador, torns o aprovacions llargues de
+l'agent IA i avisos opcionals de correu IMAP IDLE. Els logs Markdown viuen sota
+`GNOSI_DATA_DIR`, mai dins d'un Vault sincronitzat al núvol, i la fallada d'un
+canal no bloqueja els altres. L'antic camí de l'habilitat de notificacions és
+una façana de compatibilitat.
 
 ## Sincronització acadèmica i actualitzacions de revisions
 

@@ -185,12 +185,30 @@ async function syntheticApi(
       body: 'event: ready\ndata: {}\n\n',
     });
   }
+  if (pathname === '/api/vault/global-index' || pathname === '/api/vault/alias-index') return json(route, {});
   if (pathname === '/api/contacts' || pathname === '/api/notebooks') return json(route, []);
   if (pathname === '/api/brain/status') return json(route, { status: 'ready' });
   if (pathname === '/api/reference-libraries') return json(route, []);
   if (pathname === '/api/notifications') return json(route, []);
+  if (pathname === '/api/system/notifications/events' && request.method() === 'GET') {
+    return route.fulfill({
+      status: 200,
+      contentType: 'text/event-stream',
+      body: 'event: ready\ndata: {"settings":{"enabled":true,"sound":true,"only_when_unfocused_default":false,"tray_on_close":false,"quiet_hours":{"enabled":false,"start":"22:00","end":"08:00"},"categories":{"calendar":true,"tasks":true,"scheduler":true,"agent":true,"mail":false,"system":true}}}\n\n',
+    });
+  }
+  if (pathname === '/api/system/notifications/settings' && request.method() === 'GET') {
+    return json(route, {
+      enabled: true,
+      sound: true,
+      only_when_unfocused_default: false,
+      tray_on_close: false,
+      quiet_hours: { enabled: false, start: '22:00', end: '08:00' },
+      categories: { calendar: true, tasks: true, scheduler: true, agent: true, mail: false, system: true },
+    });
+  }
   if (pathname === '/api/system/notifications' && request.method() === 'GET') {
-    return json(route, { has_more: false, items: [], limit: 50, offset: 0, total: 0 });
+    return json(route, { has_more: false, items: [], limit: 50, offset: 0, total: 0, unread_count: 0 });
   }
   if (pathname === '/api/system/notifications' && request.method() === 'POST') {
     return json(route, {

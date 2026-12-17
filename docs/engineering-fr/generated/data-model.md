@@ -6,7 +6,7 @@ Static SQLAlchemy table and column catalog. Runtime SQLite inspection remains au
 
 Régénérer avec `python pipeline/skills/technical_documentation/scripts/generate.py`.
 
-Discovered **23 mapped tables** and **209 mapped columns**.
+Discovered **23 mapped tables** and **214 mapped columns**.
 
 ## Résumé des tables
 
@@ -25,7 +25,7 @@ Discovered **23 mapped tables** and **209 mapped columns**.
 | `memberships` | `Membership` | 5 | [`backend/models/management.py:55`](https://github.com/ismigar/Gnosi/blob/main/backend/models/management.py#L55) |
 | `messages` | `MailMessage` | 18 | [`backend/models/mail.py:20`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L20) |
 | `newsletter_account` | `NewsletterAccount` | 8 | [`backend/models/reader.py:49`](https://github.com/ismigar/Gnosi/blob/main/backend/models/reader.py#L49) |
-| `notifications` | `Notification` | 7 | [`backend/models/notification.py:11`](https://github.com/ismigar/Gnosi/blob/main/backend/models/notification.py#L11) |
+| `notifications` | `Notification` | 12 | [`backend/models/notification.py:17`](https://github.com/ismigar/Gnosi/blob/main/backend/models/notification.py#L17) |
 | `pdf_annotations` | `PdfAnnotation` | 12 | [`backend/models/pdf_annotation.py:22`](https://github.com/ismigar/Gnosi/blob/main/backend/models/pdf_annotation.py#L22) |
 | `public_form_submissions` | `FormSubmission` | 7 | [`backend/models/forms.py:30`](https://github.com/ismigar/Gnosi/blob/main/backend/models/forms.py#L30) |
 | `public_forms` | `FormDefinition` | 12 | [`backend/models/forms.py:13`](https://github.com/ismigar/Gnosi/blob/main/backend/models/forms.py#L13) |
@@ -236,13 +236,18 @@ Discovered **23 mapped tables** and **209 mapped columns**.
 
 | Colonne | Type | Clé primaire | Accepte les valeurs nulles | Unique | Index | Clé étrangère | Valeur par défaut du code | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `id` | `String` | yes | — | — | — | — | lambda: str(uuid.uuid4()) | [`backend/models/notification.py:14`](https://github.com/ismigar/Gnosi/blob/main/backend/models/notification.py#L14) |
-| `workspace_id` | `String` | — | no | — | yes | `workspaces.id` | — | [`backend/models/notification.py:15`](https://github.com/ismigar/Gnosi/blob/main/backend/models/notification.py#L15) |
-| `level` | `String` | — | no | — | — | — | 'INFO' | [`backend/models/notification.py:17`](https://github.com/ismigar/Gnosi/blob/main/backend/models/notification.py#L17) |
-| `title` | `String` | — | no | — | — | — | — | [`backend/models/notification.py:18`](https://github.com/ismigar/Gnosi/blob/main/backend/models/notification.py#L18) |
-| `message` | `Text` | — | no | — | — | — | — | [`backend/models/notification.py:19`](https://github.com/ismigar/Gnosi/blob/main/backend/models/notification.py#L19) |
-| `is_read` | `Boolean` | — | — | — | — | — | False | [`backend/models/notification.py:20`](https://github.com/ismigar/Gnosi/blob/main/backend/models/notification.py#L20) |
-| `created_at` | `DateTime(timezone=True)` | — | — | — | — | — | lambda: datetime.now(timezone.utc) | [`backend/models/notification.py:24`](https://github.com/ismigar/Gnosi/blob/main/backend/models/notification.py#L24) |
+| `id` | `String` | yes | — | — | — | — | lambda: str(uuid.uuid4()) | [`backend/models/notification.py:20`](https://github.com/ismigar/Gnosi/blob/main/backend/models/notification.py#L20) |
+| `workspace_id` | `String` | — | no | — | yes | `workspaces.id` | — | [`backend/models/notification.py:21`](https://github.com/ismigar/Gnosi/blob/main/backend/models/notification.py#L21) |
+| `level` | `String` | — | no | — | — | — | 'INFO' | [`backend/models/notification.py:23`](https://github.com/ismigar/Gnosi/blob/main/backend/models/notification.py#L23) |
+| `category` | `String` | — | no | — | yes | — | 'system' | [`backend/models/notification.py:24`](https://github.com/ismigar/Gnosi/blob/main/backend/models/notification.py#L24) |
+| `title` | `String` | — | no | — | — | — | — | [`backend/models/notification.py:25`](https://github.com/ismigar/Gnosi/blob/main/backend/models/notification.py#L25) |
+| `message` | `Text` | — | no | — | — | — | — | [`backend/models/notification.py:26`](https://github.com/ismigar/Gnosi/blob/main/backend/models/notification.py#L26) |
+| `is_read` | `Boolean` | — | — | — | — | — | False | [`backend/models/notification.py:27`](https://github.com/ismigar/Gnosi/blob/main/backend/models/notification.py#L27) |
+| `deliver_os` | `Boolean` | — | no | — | — | — | False | [`backend/models/notification.py:28`](https://github.com/ismigar/Gnosi/blob/main/backend/models/notification.py#L28) |
+| `only_when_unfocused` | `Boolean` | — | no | — | — | — | False | [`backend/models/notification.py:29`](https://github.com/ismigar/Gnosi/blob/main/backend/models/notification.py#L29) |
+| `action_target` | `Text` | — | yes | — | — | — | — | [`backend/models/notification.py:30`](https://github.com/ismigar/Gnosi/blob/main/backend/models/notification.py#L30) |
+| `dedup_key` | `String` | — | yes | — | — | — | — | [`backend/models/notification.py:31`](https://github.com/ismigar/Gnosi/blob/main/backend/models/notification.py#L31) |
+| `created_at` | `DateTime(timezone=True)` | — | — | — | — | — | lambda: datetime.now(timezone.utc) | [`backend/models/notification.py:35`](https://github.com/ismigar/Gnosi/blob/main/backend/models/notification.py#L35) |
 
 ## `pdf_annotations` — `PdfAnnotation`
 
