@@ -186,9 +186,16 @@ function createNotificationBridge(options) {
     });
 
     activeRequest = req;
-    req.on('error', () => {
-      if (!stopped) scheduleReconnect();
-    });
+    if (typeof req.on === 'function') {
+      req.on('socket', socket => {
+        if (typeof socket.unref === 'function') {
+          socket.unref();
+        }
+      });
+      req.on('error', () => {
+        if (!stopped) scheduleReconnect();
+      });
+    }
   }
 
   return {
