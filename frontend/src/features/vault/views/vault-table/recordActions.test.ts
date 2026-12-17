@@ -30,16 +30,20 @@ describe('table-specific record actions', () => {
     actions.forEach(item => item.onClick?.());
     expect(input.setPendingAction).not.toHaveBeenCalled();
   });
-  it('binds processing to its table and resumes interrupted jobs without force', () => {
+  it('binds processing to its table, uses a unified menu label, and resumes interrupted jobs without force', () => {
     const input = { ...base(), processingConfigured: true, processed: 1234, job: { phase: 'error' } };
-    buildRecordActions(input)[0]?.onClick?.();
+    const interrupted = buildRecordActions(input)[0];
+    expect(interrupted?.label).toBe('Resource processing…');
+    interrupted?.onClick?.();
     expect(input.setPendingAction).toHaveBeenLastCalledWith({ noteId: 'record', action: 'process_resource', sourceTableId: 'resources', force: false });
     const published = { phase: 'done', published_with_warnings: true };
     const resume = buildRecordActions({ ...input, job: published })[0];
-    expect(resume?.label).toBe('Resume verification');
+    expect(resume?.label).toBe('Resource processing…');
     resume?.onClick?.();
     expect(input.setPendingAction).toHaveBeenLastCalledWith({ noteId: 'record', action: 'process_resource', sourceTableId: 'resources', force: false });
-    buildRecordActions({ ...input, job: { phase: 'done' } })[0]?.onClick?.();
+    const completed = buildRecordActions({ ...input, job: { phase: 'done' } })[0];
+    expect(completed?.label).toBe('Resource processing…');
+    completed?.onClick?.();
     expect(input.setPendingAction).toHaveBeenLastCalledWith({ noteId: 'record', action: 'process_resource', sourceTableId: 'resources', force: true });
   });
   it('dispatches each configured operation with its own config and busy state', () => {

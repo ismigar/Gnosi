@@ -105,7 +105,6 @@ export function useSavedWorkspaces(context: DashboardController) {
             if (activeTableId && !direct) {
                 d.setSchema(d.getSchemaFromTableId(activeTableId));
                 d.setViews(d.registry.views.filter(view => view.table_id === activeTableId));
-                void d.fetchPagesByTable(activeTableId);
             }
         } catch {
             if (isCurrent()) {

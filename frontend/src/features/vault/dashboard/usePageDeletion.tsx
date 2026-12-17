@@ -13,9 +13,10 @@ import type { DashboardState } from './useDashboardState';
 import type { useDataLoading } from './useDataLoading';
 import type { useDocumentTabs } from './useDocumentTabs';
 import type { useNavigationHistory } from './useNavigationHistory';
-type Context = Pick<DashboardState, 'activeTableId' | 'navigate' | 'nestedPath' | 'setPages' | 'setRedoStack' | 'setTableNotes' | 'setUndoStack' | 'setVisibleTableRecordsById' | 't' | 'tabs'> & Pick<ReturnType<typeof useDataLoading>, 'fetchPages' | 'fetchPagesByTable'> & Pick<ReturnType<typeof useDocumentTabs>, 'handleTabClose'> & Pick<ReturnType<typeof useNavigationHistory>, 'pushToHistory'>;
+import type { useGlobalIndex } from './useGlobalIndex';
+type Context = Pick<ReturnType<typeof useGlobalIndex>, 'fetchGlobalIndex'> & Pick<DashboardState, 'navigate' | 'nestedPath' | 'setPages' | 'setRedoStack' | 'setTableNotes' | 'setUndoStack' | 'setVisibleTableRecordsById' | 't' | 'tabs'> & Pick<ReturnType<typeof useDataLoading>, 'fetchPages' | 'fetchPagesByTable'> & Pick<ReturnType<typeof useDocumentTabs>, 'handleTabClose'> & Pick<ReturnType<typeof useNavigationHistory>, 'pushToHistory'>;
 export function usePageDeletion(context: Context) {
-    const { activeTableId, fetchPages, fetchPagesByTable, handleTabClose, navigate, nestedPath, pushToHistory, setPages, setRedoStack, setTableNotes, setUndoStack, setVisibleTableRecordsById, t, tabs } = context;
+    const { fetchGlobalIndex, fetchPages, fetchPagesByTable, handleTabClose, navigate, nestedPath, pushToHistory, setPages, setRedoStack, setTableNotes, setUndoStack, setVisibleTableRecordsById, t, tabs } = context;
     const handleDeletePage = useCallback(async (pageId: string, pageTitle?: VaultViewPage['title']) => {
         if (!pageId)
             return;
@@ -63,10 +64,9 @@ export function usePageDeletion(context: Context) {
             }
         };
         const refreshAfterDelete = () => {
-            if (activeTableId)
-                void fetchPagesByTable(activeTableId);
-            else
-                void fetchPages();
+            void fetchGlobalIndex();
+            void fetchPagesByTable(null);
+            void fetchPages();
         };
         const restorePage = async () => {
             try {
@@ -107,16 +107,15 @@ export function usePageDeletion(context: Context) {
                 toast.error(t('errors.delete_page', "Error deleting page"));
             }
         }
-    }, [t, setPages, setTableNotes, setVisibleTableRecordsById, handleTabClose, nestedPath, tabs, pushToHistory, navigate, activeTableId, fetchPagesByTable, fetchPages]);
+    }, [t, setPages, setTableNotes, setVisibleTableRecordsById, handleTabClose, nestedPath, tabs, pushToHistory, navigate, fetchGlobalIndex, fetchPagesByTable, fetchPages]);
     const handleDeleteSelected = useCallback(async (selectedIds: ReadonlySet<string>) => {
         const idArray = [...selectedIds];
         if (idArray.length === 0)
             return;
         const refreshAfter = () => {
-            if (activeTableId)
-                void fetchPagesByTable(activeTableId);
-            else
-                void fetchPages();
+            void fetchGlobalIndex();
+            void fetchPagesByTable(null);
+            void fetchPages();
         };
         // Restore with partial error reporting. Returns {succeeded, failed}.
         const restoreMany = async (ids: string[]) => {
@@ -201,6 +200,6 @@ export function usePageDeletion(context: Context) {
                     {t('common.undo')}
                 </button>
             </span>), { duration: 8000 });
-    }, [setPages, setTableNotes, setVisibleTableRecordsById, activeTableId, fetchPagesByTable, fetchPages, t, handleTabClose, setUndoStack, setRedoStack]);
+    }, [setPages, setTableNotes, setVisibleTableRecordsById, fetchGlobalIndex, fetchPagesByTable, fetchPages, t, handleTabClose, setUndoStack, setRedoStack]);
     return { handleDeletePage, handleDeleteSelected };
 }

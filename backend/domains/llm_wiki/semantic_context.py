@@ -26,17 +26,42 @@ def chunk_view(chunk: dict[str, object]) -> dict[str, object]:
 
 
 def iter_groups(values: list[Any], count: Callable[[str], int], limit: int,
-                maximum: int) -> Iterator[list[Any]]:
-    current: list[Any] = []
-    for value in values:
-        if current and (len(current) >= maximum or count(encoded([*current, value])) > limit):
-            yield current
-            current = []
-        if count(encoded([value])) > limit:
+                maximum: int, *, encoded_values: list[str] | None = None) -> Iterator[list[Any]]:
+    total = len(values)
+    encoded_items: list[str | None] = list(encoded_values) if encoded_values is not None else [None] * total
+
+    def _item(index: int) -> str:
+        raw = encoded_items[index]
+        if raw is None:
+            raw = encoded(values[index])
+            encoded_items[index] = raw
+        return raw
+
+    start = 0
+    while start < total:
+        if count("[" + _item(start) + "]") > limit:
             raise RuntimeError("A reading item exceeds the selected model's context budget")
-        current.append(value)
-    if current:
-        yield current
+        cap = min(total, start + max(1, maximum))
+        lo = start + 1
+        if lo < cap:
+            hi = cap
+            step = 1
+            while lo < cap:
+                probe = min(cap, lo + step)
+                if count("[" + ",".join(_item(i) for i in range(start, probe)) + "]") <= limit:
+                    lo = probe
+                    step *= 2
+                else:
+                    hi = probe
+                    break
+            while lo + 1 < hi:
+                mid = (lo + hi) // 2
+                if count("[" + ",".join(_item(i) for i in range(start, mid)) + "]") <= limit:
+                    lo = mid
+                else:
+                    hi = mid
+        yield values[start:lo]
+        start = lo
 
 
 def groups(values: list[Any], count: Callable[[str], int], limit: int,

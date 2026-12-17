@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mountTestComponent } from '../../../../tests/mount-react';
 import { fetchVaultLinkNeighborhood } from '../../../shared/api/vault-neighborhood';
 import { currentRequestContext, USER_ID_STORAGE_KEY } from '../../../shared/api/request-context';
-import { fetchVaultPage, fetchVaultPagesByTable, fetchHomeKnowledgeCatalog, type VaultPageSummary } from '../../../shared/api/vaults';
+import { fetchVaultPage, fetchVaultPagesByTable, fetchViewCandidates, fetchHomeKnowledgeCatalog, type VaultPageSummary } from '../../../shared/api/vaults';
 import { fetchPageViews, fetchVaultViews } from '../../../shared/api/vault-views';
 import { writeStorage, removeStorage } from '../../../shared/platform/browser-storage';
 import { activateVault } from '../../../shared/routing/vaultRouting';
@@ -31,6 +31,7 @@ vi.mock('../../../shared/api/vaults', async importOriginal => ({
   ...await importOriginal<typeof import('../../../shared/api/vaults')>(),
   fetchVaultPage: vi.fn(),
   fetchVaultPagesByTable: vi.fn(),
+  fetchViewCandidates: vi.fn(),
   fetchHomeKnowledgeCatalog: vi.fn(),
   deleteVaultPage: vi.fn(),
 }));
@@ -59,6 +60,10 @@ beforeEach(() => {
   selectScope('first');
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   vi.mocked(fetchVaultViews).mockResolvedValue([]);
+  vi.mocked(fetchViewCandidates).mockImplementation(async (id, _clauses, signal) => {
+    const pages = await fetchVaultPagesByTable(id, {}, signal);
+    return { pages, total: pages.filter(row => !row.metadata.is_template).length };
+  });
   vi.mocked(fetchPageViews).mockResolvedValue({ page_id: 'a', sections: [] });
   vi.mocked(fetchVaultLinkNeighborhood).mockResolvedValue({ incoming: [], outgoing: [], incoming_complete: true });
 });

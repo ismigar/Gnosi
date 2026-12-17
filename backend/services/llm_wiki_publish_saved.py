@@ -411,11 +411,18 @@ def _execute_publish_worker(
         )
     finally:
         final_status = llm_wiki_storage.get_job_status(job_id)
+        final_run_status = "completed" if final_status.get("phase") == llm_wiki.PHASE_DONE else "failed"
         agent_execution_store.update(
             snap.scope,
             job_id,
-            status="completed" if final_status.get("phase") == llm_wiki.PHASE_DONE else "failed",
+            status=final_run_status,
             error=str(final_status.get("error") or ""),
+        )
+        llm_wiki.notify_resource_processing_outcome(
+            job_id,
+            source_title,
+            final_status,
+            workspace_id=snap.scope.workspace_id,
         )
         if budget_id:
             try:
@@ -429,6 +436,8 @@ def _execute_publish_worker(
 def _confirmed_review_checkpoint(previous: dict[str, object], requested: str | None, allowed: bool) -> str:
     from backend.services.llm_wiki_actions import LlmWikiActionError
 
+    if previous.get("published_with_warnings") is True:
+        raise LlmWikiActionError(409, "These notes are already published. Resume the remaining review.")
     current = str(previous.get("job_id") or "").strip()
     if allowed and (not current or not isinstance(requested, str) or requested != current):
         raise LlmWikiActionError(409, "The confirmed reading checkpoint changed. Refresh preflight before publishing with warnings.")

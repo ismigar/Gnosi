@@ -1,78 +1,11 @@
-import React, { act, type ReactElement } from 'react';
+import { buttonWithText, renderDialog } from './resourceBudget.test-utils';
+import React, { act } from 'react';
 import { assert, describe, expect, it, vi } from 'vitest';
 
-import {
-    estimateResourceProcessing,
-    extendResourceProcessingBudget,
-    findResumableResourceProcessing,
-    fetchResourceProcessingStatus,
-    publishSavedResourceProcessing,
-    startResourceProcessing,
-} from '../../../shared/api/resource-processing';
+import { estimateResourceProcessing, extendResourceProcessingBudget, findResumableResourceProcessing, fetchResourceProcessingStatus, startResourceProcessing } from '../../../shared/api/resource-processing';
 import { ProcessResourceModal } from './ProcessResourceModal';
 
-
-import { flushProcessing, render, runningJob, started } from './resourceProcessing.test-utils';
-
-vi.mock('../../../shared/i18n/useLocaleSettings', () => ({ useLocaleSettings: () => ({ numberLocale: 'en-US' }) }));
-
-vi.mock('../../../shared/hooks/useModalKeyboard', () => ({
-    useModalKeyboard: vi.fn(),
-}));
-
-
-vi.mock('../../../shared/notifications/toast', () => ({
-    toast: { error: vi.fn(), success: vi.fn() },
-}));
-
-
-vi.mock('../../../shared/api/reading-queue', () => ({
-    fetchReadingQueue: () => Promise.resolve({ concurrency: 1, limit_usd: null, spent_usd: 0, paused: false, items: [] }),
-}));
-
-vi.mock('../../../shared/api/resource-processing', () => ({
-    estimateResourceProcessing: vi.fn(),
-    extendResourceProcessingBudget: vi.fn(),
-    findResumableResourceProcessing: vi.fn(),
-    fetchResourceProcessingStatus: vi.fn(),
-    publishSavedResourceProcessing: vi.fn(),
-    startResourceProcessing: vi.fn(),
-}));
-
-
-vi.mock('react-i18next', () => {
-    const t = (
-        key: string,
-        fallbackOrOptions?: string | Readonly<Record<string, unknown>>,
-    ): string => {
-        const fallback = typeof fallbackOrOptions === 'string'
-            ? fallbackOrOptions
-            : typeof fallbackOrOptions?.defaultValue === 'string'
-                ? fallbackOrOptions.defaultValue
-                : key;
-        return Object.entries(typeof fallbackOrOptions === 'object' ? fallbackOrOptions : {})
-            .reduce((text, [name, value]) => (
-                typeof value === 'number' || typeof value === 'string'
-                    ? text.replace(`{{${name}}}`, String(value)) : text
-            ), fallback);
-    };
-    return { useTranslation: () => ({ t }) };
-});
-
-async function renderDialog(element: ReactElement): Promise<HTMLElement> {
-    await render(element);
-    const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]');
-    if (!dialog) throw new Error('Missing resource processing dialog');
-    return dialog;
-}
-
-
-function buttonWithText(dialog: HTMLElement, label: string): HTMLButtonElement {
-    const button = [...dialog.querySelectorAll('button')]
-        .find((candidate) => candidate.textContent.includes(label));
-    if (!button) throw new Error(`Missing button: ${label}`);
-    return button;
-}
+import { flushProcessing, runningJob } from './resourceProcessing.test-utils';
 
 describe('Book budget currency', () => {
 
@@ -242,88 +175,6 @@ describe('Book budget currency', () => {
 
 });
 
-it('displays fragment, call, and token counters cleanly', async () => {
-    const estimate = await vi.mocked(estimateResourceProcessing)({});
-    vi.mocked(estimateResourceProcessing).mockResolvedValue({ ...estimate, batch_size: 2, chunks_total: 8, saved_chunks: 4, remaining_chunks: 4, planned_calls: 6, input_token_bound: 12000, output_tokens_assumed: 3000 });
-    const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" title="Book" onClose={vi.fn()} />);
-    await flushProcessing();
-    expect(dialog.textContent).toContain('4/8');
-    expect(dialog.textContent).toContain('6');
-    expect(dialog.textContent).toContain('12K / 3K');
-    expect(dialog.querySelector('select')).toBeNull();
-    expect(startResourceProcessing).not.toHaveBeenCalled();
-});
-
-it('publishes saved review notes without AI calls even when budget is exhausted', async () => {
-    const defaults = await vi.mocked(estimateResourceProcessing)({});
-    vi.mocked(estimateResourceProcessing).mockResolvedValue({
-        ...defaults, saved_chunks: 8, remaining_chunks: 0, can_publish_saved_review: true,
-        budget: { id: 'exhausted', limit_usd: 5, spent_usd: 5, reserved_usd: 0, remaining_usd: 0 },
-    });
-    vi.mocked(publishSavedResourceProcessing).mockResolvedValue(started);
-    vi.mocked(fetchResourceProcessingStatus).mockResolvedValueOnce({
-        ...runningJob, running: false, phase: 'done', progress: 100,
-        warnings: ['Published from saved review with 3 pending independent-audit passage(s) skipped by operator.'],
-    });
-    const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="resources" onClose={vi.fn()} />);
-    expect(buttonWithText(dialog, 'Process').disabled).toBe(true);
-    expect(dialog.textContent).toContain('publish the reviewed notes now without additional AI calls');
-    expect(dialog.textContent).not.toContain('Publish with warnings');
-    act(() => { buttonWithText(dialog, 'Publish now (no AI)').click(); });
-    await flushProcessing();
-    expect(publishSavedResourceProcessing).toHaveBeenCalledWith({ resource_id: 'note-1', source_table_id: 'resources' });
-    expect(startResourceProcessing).not.toHaveBeenCalled();
-    expect(dialog.textContent).toContain('Saved with observations to review');
-});
-
-it('sends an explicit no-AI override only after confirming warning publication', async () => {
-    const defaults = await vi.mocked(estimateResourceProcessing)({});
-    const estimate = { ...defaults, saved_chunks: 8, remaining_chunks: 0, can_publish_with_warnings: true, review_checkpoint_job_id: 'partial-1' };
-    vi.mocked(estimateResourceProcessing).mockResolvedValue(estimate);
-    vi.mocked(publishSavedResourceProcessing).mockResolvedValue(started);
-    const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="resources" onClose={vi.fn()} />);
-    expect(dialog.textContent).not.toContain('Publish now (no AI)');
-    act(() => { buttonWithText(dialog, 'Publish with warnings').click(); });
-    const readConfirmation = () => {
-        const confirm = [...document.body.querySelectorAll<HTMLElement>('[role="dialog"]')]
-            .find(candidate => candidate.textContent.includes('Publish notes pending verification?'));
-        assert(confirm, 'Missing the explicit warning confirmation');
-        return confirm;
-    };
-    const confirm = readConfirmation();
-    expect(confirm.textContent).toContain('“Pending verification” with the reason and source');
-    expect(confirm.textContent).toContain('No additional AI calls');
-    expect(publishSavedResourceProcessing).not.toHaveBeenCalled();
-    act(() => { buttonWithText(confirm, 'Cancel').click(); });
-    expect(publishSavedResourceProcessing).not.toHaveBeenCalled();
-
-    act(() => { buttonWithText(dialog, 'Publish with warnings').click(); });
-    act(() => { buttonWithText(readConfirmation(), 'Publish with warnings').click(); });
-    await flushProcessing();
-    expect(publishSavedResourceProcessing).toHaveBeenCalledExactlyOnceWith({
-        resource_id: 'note-1', source_table_id: 'resources', allow_unverified: true, review_checkpoint_job_id: 'partial-1',
-    });
-    expect(startResourceProcessing).not.toHaveBeenCalled();
-});
-
-it('does not expose warning publication without server eligibility or for incompatible saved notes', async () => {
-    const defaults = await vi.mocked(estimateResourceProcessing)({});
-    vi.mocked(estimateResourceProcessing).mockResolvedValue({
-        ...defaults, saved_chunks: 8, remaining_chunks: 0,
-    });
-    const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
-    expect(dialog.textContent).not.toContain('Publish with warnings');
-    const unbound = { ...defaults, can_publish_with_warnings: true, saved_chunks: 8, remaining_chunks: 0 };
-    vi.mocked(estimateResourceProcessing).mockResolvedValue(unbound);
-    await renderDialog(<ProcessResourceModal isOpen noteId="unbound" onClose={vi.fn()} />);
-    expect(dialog.textContent).not.toContain('Publish with warnings');
-    const incompatible = { ...unbound, review_checkpoint_job_id: 'partial-1', incompatible_saved_chunks: 8 };
-    vi.mocked(estimateResourceProcessing).mockResolvedValue(incompatible);
-    await renderDialog(<ProcessResourceModal isOpen noteId="note-2" onClose={vi.fn()} />);
-    expect(dialog.textContent).not.toContain('Publish with warnings');
-    expect(publishSavedResourceProcessing).not.toHaveBeenCalled();
-});
-
 it('allows authorizing an additional budget extension when the estimate exceeds available budget', async () => {
     const defaults = await vi.mocked(estimateResourceProcessing)({});
     vi.mocked(findResumableResourceProcessing).mockResolvedValue({
@@ -372,7 +223,6 @@ it('allows authorizing an additional budget extension when the estimate exceeds 
     expect(startResourceProcessing).not.toHaveBeenCalled();
 });
 
-
 it('waits for the refreshed balance before showing a saved budget refusal and retries the unchanged limit', async () => {
     const defaults = await vi.mocked(estimateResourceProcessing)({});
     const budget = { id: 'existing', limit_usd: 19.476093095725, spent_usd: 6.03, reserved_usd: 0, remaining_usd: 13.446 };
@@ -410,7 +260,7 @@ it('separates saved fragments, reviewer progress, settled model costs and projec
     const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="table-1" onClose={vi.fn()} />);
     await flushProcessing();
     for (const phrase of ['124 of 124', '411 of 529', 'reviewer · 277', '€9.00', '€4.50', '€13.50',
-        'forecast exceeds', 'reviewer reached its response limit']) {
+        'forecast exceeds', 'Check spending before continuing', 'reviewer reached its response limit']) {
         expect(dialog.textContent).toContain(phrase);
     }
     expect(startResourceProcessing).not.toHaveBeenCalled();
@@ -479,4 +329,56 @@ it.each(['cost', 'evidence'] as const)('shows a live %s warning without restarti
     await flushProcessing();
     expect(dialog.textContent).toContain(review_alert === 'cost' ? 'more than doubled' : 'requested more evidence');
     expect(startResourceProcessing).not.toHaveBeenCalled();
+});
+
+it('keeps a live forecast warning distinct from a request to resume', async () => {
+    const job = { ...runningJob, chunks_total: 28, reading_cost: { forecast_warning: true, models: [] } };
+    vi.mocked(findResumableResourceProcessing).mockResolvedValue(job);
+    vi.mocked(fetchResourceProcessingStatus).mockResolvedValue(job);
+    const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="table-1" onClose={vi.fn()} />);
+    await flushProcessing();
+    expect(dialog.textContent).toContain('Processing continues with the current spending limit');
+    expect(dialog.textContent).not.toContain('Check spending before continuing');
+    expect(startResourceProcessing).not.toHaveBeenCalled();
+});
+
+it.each(['leave', 'approve', 'failure'] as const)('handles a forecast pause when the user chooses %s', async choice => {
+    const defaults = await vi.mocked(estimateResourceProcessing)({});
+    const budget = { id: 'book', limit_usd: 1, spent_usd: 0.61, remaining_usd: 0.39, reserved_usd: 0 };
+    vi.mocked(findResumableResourceProcessing).mockResolvedValue({
+        ...runningJob, running: false, phase: 'partial', error: 'reading_budget_forecast_exceeded',
+        budget, chunks_done: 28, chunks_total: 28, granularity: 'essential',
+        reading_cost: { forecast_total_usd: 1.11, forecast_remaining_usd: 0.50, forecast_warning: true, models: [] },
+    });
+    vi.mocked(estimateResourceProcessing).mockResolvedValue({ ...defaults, budget, cost_usd: 0.04 });
+    if (choice === 'failure') vi.mocked(extendResourceProcessingBudget).mockRejectedValueOnce(new Error('offline'));
+    else vi.mocked(extendResourceProcessingBudget).mockResolvedValue({ ...budget, limit_usd: 1.11, remaining_usd: 0.5 });
+    const close = vi.fn();
+    const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="resources" onClose={close} />);
+    await flushProcessing();
+    for (const value of ['Processing paused', '$0.61', '$1.00', '$1.11', '$0.11']) expect(dialog.textContent).toContain(value);
+    expect(dialog.textContent).not.toContain('Retry');
+    expect(startResourceProcessing).not.toHaveBeenCalled();
+    if (choice === 'leave') {
+        act(() => { buttonWithText(dialog, 'Leave paused').click(); });
+        await flushProcessing();
+        expect(close).toHaveBeenCalled();
+        expect(extendResourceProcessingBudget).not.toHaveBeenCalled();
+        expect(startResourceProcessing).not.toHaveBeenCalled();
+        return;
+    }
+    const button = buttonWithText(dialog, 'Increase budget and continue');
+    act(() => { button.click(); button.click(); });
+    await flushProcessing();
+    expect(extendResourceProcessingBudget).toHaveBeenCalledTimes(1);
+    expect(extendResourceProcessingBudget).toHaveBeenCalledWith(expect.objectContaining({ additional_usd: 0.11 }));
+    if (choice === 'failure') {
+        expect(startResourceProcessing).not.toHaveBeenCalled();
+        expect(dialog.textContent).toContain('Could not extend');
+    } else {
+        expect(startResourceProcessing).toHaveBeenCalledTimes(1);
+        expect(startResourceProcessing).toHaveBeenCalledWith(expect.objectContaining({
+            max_cost_usd: 1.11, force: false, granularity: 'essential', estimate_id: 'estimate-1',
+        }));
+    }
 });

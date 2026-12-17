@@ -10,13 +10,13 @@ from backend.domains.llm_wiki.chunking import encoded, reading_chunk_budget, rea
 from backend.domains.llm_wiki.contextual_reading import fingerprint
 from backend.domains.llm_wiki.reading_action_contracts import action_schemas
 from backend.services import llm_wiki, llm_wiki_config, llm_wiki_extractors, llm_wiki_storage
-from backend.services.llm_wiki_reading_runtime import prepare_reading_runtime
+from backend.services.llm_wiki_reading_runtime import ReadingRuntime, prepare_reading_runtime
 from backend.services.agent_context_budget import reading_price_counter
 from backend.services import reading_budget, reading_review_forecast
 from backend.services.ai_usage_dashboard import currency_context
 from backend.domains.llm_wiki.reading_batch_recovery import batch_limit, reduce_batch
 from backend.domains.llm_wiki.semantic_context import state_progress
-from backend.domains.llm_wiki.reading_identity import job_identity, reading_identity, identity_parts, resume_semantic_state
+from backend.domains.llm_wiki.reading_identity import canonical_hash, job_identity, identity_parts, resume_semantic_state
 
 
 def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_root: Path,
@@ -26,7 +26,8 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
     granularity = normalize_granularity(granularity)
     factors = granularity_estimate_factors(granularity)
     runtime = prepare_reading_runtime(vault_root)
-    origins, warnings = llm_wiki_extractors.extract_resource_sources(metadata, body, vault_root, source_table, source_config)
+    with llm_wiki_extractors.without_pdf_margins():
+        origins, warnings = llm_wiki_extractors.extract_resource_sources(metadata, body, vault_root, source_table, source_config)
     if not origins:
         raise ValueError("No readable configured attachment or URL was found")
     semantic = getattr(runtime, "reading_engine", "legacy") == "semantic"
@@ -36,10 +37,10 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
     chunks = reading_chunks(origins, budget=reading_chunk_budget(capacity), count=runtime.count_tokens)
     _, dimensions = llm_wiki._dimension_context(llm_wiki_config.load_config(), source_table, source_config, metadata)
     index = llm_wiki._load_brain_index(brain_table_id, resource_id)
-    identity = (reading_identity(runtime.identity, chunks, dimensions, index, granularity=granularity) if semantic else
+    parts = identity_parts(runtime.identity, chunks, dimensions, index, granularity=granularity) if semantic else {}
+    identity = (canonical_hash(parts) if semantic else
                 fingerprint([runtime.identity, chunks, dimensions, index]))
     previous = llm_wiki_storage.get_job_status(resource_id, str(source_table.get("id") or ""))
-    parts = identity_parts(runtime.identity, chunks, dimensions, index, granularity=granularity) if semantic else {}
     saved, previous_plans = _saved_state(previous, identity, semantic, force, source_title, language, parts,
                                          getattr(runtime, "compatible_legacy_revision", None))
     draft_source = None
@@ -49,6 +50,10 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
         saved = reusable_drafts(prior, parts, fingerprint([source_title, language]), origins, chunks,
                                 dimensions, reviewer.identity)
         draft_source = _draft_reference(previous, saved)
+    from backend.domains.llm_wiki.front_matter import exclude_cover_audits, omitted_cover_ids
+    exclude_cover_audits(chunks, saved)
+    if any(omitted_cover_ids(c, saved.get("plans", {}).get(str(c["id"]), {})) for c in chunks):
+        warnings = [*warnings, "pdf_cover_omitted"]
     count, token_method = reading_price_counter(runtime.provider, runtime.model)
     batch_size = batch_limit(batch_size, saved)
     remaining = [chunk for chunk in chunks if str(chunk["id"]) not in saved.get("plans", {})]
@@ -90,29 +95,14 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
         output_assumed = semantic_cost["output_tokens_assumed"]
         output_bound = semantic_cost["output_token_bound"]
     else:
-        # Keep the legacy engine's context bounds without preparing and then
-        # discarding this work for every semantic quote.
-        schema, _ = action_schemas(dimensions)
-        groups: list[list[dict[str, object]]] = []
-        for chunk in remaining:
-            if (not groups or len(groups[-1]) >= batch_size or
-                    runtime.count_tokens(encoded([groups[-1]+[chunk], "x"*(runtime.input_budget//8), schema, dimensions])) > runtime.input_budget//2):
-                groups.append([])
-            groups[-1].append(chunk)
-        restore_calls = 0
-        if saved.get("plans") and not saved.get("memory"):
-            restore_calls = math.ceil(len(encoded(saved["plans"]).encode()) / max(1, runtime.input_budget//3)) + 1
-        calls = len(groups) + 1 + restore_calls
-        repeated = calls * (2*count(runtime.instructions) + 3*count(encoded(schema)) + min(8000, runtime.input_budget//8) + 8192)
-        passages = sum(count(encoded(group)) for group in groups)
-        restore_input = count(encoded(saved.get("plans", {}))) if restore_calls else 0
-        input_bound = 2*passages + repeated + 2*restore_input
-        output_assumed = int(sum(count(encoded(chunk)) for chunk in remaining) * factors.note_ratio) + 512*calls
-        output_bound = 16384*calls
+        calls, restore_calls, input_bound, output_assumed, output_bound = _legacy_bounds(
+            runtime, dimensions, remaining, batch_size, saved, count, factors.note_ratio,
+        )
     rates = _rates(runtime)
     low, high, flex = _quote(runtime, rates, semantic, input_bound, output_assumed, output_bound, semantic_cost)
     priced = rates is not None
     review_fields = {}
+    outstanding: set[str] = set()
     if reviewer is not None:
         from backend.domains.llm_wiki.independent_review import validate_review_capacity
         from backend.services.reading_semantic_estimate import independent_estimate, independent_work
@@ -120,7 +110,8 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
         from backend.domains.llm_wiki.review_draft_batches import additional_review_calls, check_draft_capacity
         check_draft_capacity(reviewer, chunks, saved.get("plans", {}), dimensions, source_title, language)
         review_rates = _rates(reviewer)
-        sampled, sample_count, targeted = independent_work(chunks, projected, reviewer.identity, granularity=granularity)
+        sampled, outstanding, targeted = independent_work(chunks, projected, reviewer.identity, granularity=granularity)
+        sample_count = len(outstanding)
         # Forecast one extra flagged passage per remaining extraction batch. Allow
         # every remaining passage and additional map reductions in the upper projection.
         remaining_segments = sum(len(records(c.get("segments"))) for c in remaining)
@@ -187,8 +178,17 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
     can_publish_with_warnings = bool(review_checkpoint_job_id and previous.get("published_with_warnings") is not True
                                      and not any(origin.get("kind") in {"audio", "video"} for origin in origins)
                                      and _can_publish_with_warnings(semantic, remaining, saved))
+    from backend.services.reading_pending_passages import pending_passages
     from backend.services.reading_progress import coverage
-    return {"_draft_source": draft_source, "_reviewed": coverage(saved)["review_done"] if semantic else 0, **semantic_cost, **review_fields, "_reading_identity": identity, "estimate_id": fingerprint([identity, source_title, language, rates, batch_size, *([draft_source] if draft_source else []), len(saved.get("plans", {})), previous_plans, token_method, input_bound, output_assumed, low, high, flex, *([granularity] if granularity != "balanced" else [])]),
+    checks = pending_passages(saved, chunks, outstanding if saved.get("independent_revision") else set())
+    resume = None
+    if (previous.get("published_with_warnings") and not force and reviewer and not remaining
+            and chunks and previous_plans <= len(saved.get("plans", {}))):
+        raw_synthesis = review_fields.get("_synthesis")
+        synthesis_steps = raw_synthesis if isinstance(raw_synthesis, int) else 0
+        resume = _pending_steps(semantic_cost["phase_calls"], synthesis_steps, bool(checks or outstanding))
+    binding = [review_checkpoint_job_id, resume, sorted(outstanding), checks] if resume else []
+    return {"_draft_source": draft_source, "_reviewed": coverage(saved)["review_done"] if semantic else 0, **semantic_cost, **review_fields, "_reading_identity": identity, "estimate_id": fingerprint([identity, source_title, language, rates, batch_size, *([draft_source] if draft_source else []), len(saved.get("plans", {})), previous_plans, token_method, input_bound, output_assumed, low, high, flex, *binding, *([granularity] if granularity != "balanced" else [])]),
             "granularity": granularity,
             "agent_id": agent_id, "agent_name": agent_name, "agent_managed_by": agent_managed_by,
             "provider": runtime.provider, "model": runtime.model, "currency": "USD", "priced": priced,
@@ -202,7 +202,8 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
             "source_token_bound": source_tokens, "token_count_method": token_method, "input_token_bound": input_bound,
             "output_tokens_assumed": output_assumed, "output_token_bound": output_bound,
             "cost_usd": low, "cost_with_repairs_usd": high, "budget": budget, "warnings": warnings,
-            "can_publish_saved_review": _can_publish_saved(semantic, remaining, saved),
+            "pending_verifications": checks, "pending_review_steps": resume,
+            "can_publish_saved_review": previous.get("published_with_warnings") is not True and _can_publish_saved(semantic, remaining, saved),
             "can_publish_with_warnings": can_publish_with_warnings,
             "review_checkpoint_job_id": review_checkpoint_job_id if can_publish_with_warnings else None}
 
@@ -353,3 +354,37 @@ def _saved_state(previous: dict[str, Any], identity: str, semantic: bool, force:
                     saved = dict(checkpoint)
                     reduce_batch(saved, str(llm_wiki_storage.get_job_status(job_id).get("error") or ""))
     return saved, previous_plans
+
+
+def _legacy_bounds(runtime: ReadingRuntime, dimensions: list[dict[str, object]],
+                   remaining: list[dict[str, object]], batch_size: int, saved: dict[str, Any],
+                   count: Callable[[str], int], note_ratio: float) -> tuple[int, int, int, int, int]:
+    # Keep the legacy engine's context bounds without preparing and then
+    # discarding this work for every semantic quote.
+    schema, _ = action_schemas(dimensions)
+    groups: list[list[dict[str, object]]] = []
+    for chunk in remaining:
+        if (not groups or len(groups[-1]) >= batch_size or
+                runtime.count_tokens(encoded([groups[-1]+[chunk], "x"*(runtime.input_budget//8), schema, dimensions])) > runtime.input_budget//2):
+            groups.append([])
+        groups[-1].append(chunk)
+    restore_calls = 0
+    if saved.get("plans") and not saved.get("memory"):
+        restore_calls = math.ceil(len(encoded(saved["plans"]).encode()) / max(1, runtime.input_budget//3)) + 1
+    calls = len(groups) + 1 + restore_calls
+    repeated = calls * (2*count(runtime.instructions) + 3*count(encoded(schema)) + min(8000, runtime.input_budget//8) + 8192)
+    passages = sum(count(encoded(group)) for group in groups)
+    restore_input = count(encoded(saved.get("plans", {}))) if restore_calls else 0
+    input_bound = 2*passages + repeated + 2*restore_input
+    output_assumed = int(sum(count(encoded(chunk)) for chunk in remaining) * note_ratio) + 512*calls
+    output_bound = 16384*calls
+    return calls, restore_calls, input_bound, output_assumed, output_bound
+
+
+def _pending_steps(phases: dict[str, int], synthesis: int, has_pending: bool) -> list[str]:
+    steps = [key for key in ("overview", "joint_map", "review") if phases[key]]
+    if has_pending or phases["independent_review"] > synthesis:
+        steps.append("audit")
+    if synthesis:
+        steps.append("synthesis")
+    return steps or ["publication"]

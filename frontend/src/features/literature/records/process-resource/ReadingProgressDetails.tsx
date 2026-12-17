@@ -13,6 +13,8 @@ export function ReadingProgressDetails({ job, estimate }: {
     const remaining = cost?.forecast_remaining_usd ?? (job.running ? null : estimate?.cost_usd);
     const total = cost?.forecast_total_usd ?? (remaining != null && estimate?.budget
         ? estimate.budget.spent_usd + remaining : null);
+    const overLimit = total != null && job.budget && total > job.budget.spent_usd
+        + job.budget.reserved_usd + job.budget.remaining_usd + 1e-12;
     const formatter = new Intl.NumberFormat(numberLocale, { style: 'currency', currency: currency?.code ?? 'USD' });
     const money = (usd: number) => formatter.format(usd * (currency?.usd_rate ?? 1));
     if (!job.chunks_total && !job.review_total && !cost?.models.length) return null;
@@ -47,8 +49,12 @@ export function ReadingProgressDetails({ job, estimate }: {
                         : t('llm_wiki.review_cost_alert', { defaultValue: 'Review cost per note has more than doubled over the last 5 comparable calls. Check spending.' })}
                 </p>
             )}
-            {cost?.forecast_warning && <p role="status" className="text-[var(--text-primary)] font-semibold">
-                {t('llm_wiki.forecast_warning', { defaultValue: 'The forecast exceeds the limit or the initial estimate by over 15%. Check spending before continuing.' })}
+            {job.phase !== 'done' && cost?.forecast_warning && <p role="status" className="text-[var(--text-primary)] font-semibold">
+                {job.running && overLimit
+                    ? t('llm_wiki.forecast_pending', 'The forecast exceeds the spending limit. Gnosi will check the budget before the next request.')
+                    : job.running
+                    ? t('llm_wiki.forecast_warning_running', { defaultValue: 'The forecast is over 15% above the initial estimate. Processing continues with the current spending limit.' })
+                    : t('llm_wiki.forecast_warning', { defaultValue: 'The forecast exceeds the spending limit or is over 15% above the initial estimate. Check spending before continuing.' })}
             </p>}
         </div>
     );

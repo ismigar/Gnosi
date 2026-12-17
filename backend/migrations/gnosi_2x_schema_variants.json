@@ -174,7 +174,7 @@
   },
   "post_2x_revisions": {
     "capability_automations": ["automations_0002"],
-    "management": ["mgmt_0006", "mgmt_0007"],
+    "management": ["mgmt_0006", "mgmt_0007", "mgmt_0008"],
     "personal_memory": ["personal_memory_0002"],
     "quality_telemetry": ["quality_0002"],
     "turn_claims": ["turns_0002"],

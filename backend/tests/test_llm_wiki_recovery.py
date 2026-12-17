@@ -452,14 +452,9 @@ def test_failed_resume_carries_reused_fragments_into_the_next_job(monkeypatch, c
     apply.assert_not_called()
 
 
-@pytest.mark.parametrize("force", [False, True])
-@pytest.mark.parametrize("pending_quality", [False, True])
-@pytest.mark.parametrize("failure,expected_error", [
-    (provider_error(), "Rate limit"),
-    (TimeoutError(), recovery.PROVIDER_TIMEOUT_MESSAGE),
-])
-def test_worker_resumes_a_failed_job_unless_forced(monkeypatch, clock, ingest, tmp_path, force, pending_quality, failure, expected_error) -> None:
-    _run, _apply, _chunks = ingest
+@pytest.fixture
+def inline_worker(monkeypatch, tmp_path):
+    monkeypatch.setenv("GNOSI_DATA_DIR", str(tmp_path))
     from backend.services import agent_execution, agent_execution_store
     from backend.services.agent_execution_models import AgentExecutionSnapshot, ExecutionScope
     snapshot = AgentExecutionSnapshot(scope=ExecutionScope(user_id="test", workspace_id="test", vault_path=str(tmp_path), role="owner"), agent_id="principal", profile={"id":"principal"}, skill_ids=["plugin.llm-wiki.process-source"], instructions=[], catalog_revision="test", revision="test")
@@ -476,6 +471,16 @@ def test_worker_resumes_a_failed_job_unless_forced(monkeypatch, clock, ingest, t
     monkeypatch.setattr(llm_wiki, "threading", SimpleNamespace(Thread=InlineThread))
     assert threading.Thread is not InlineThread
     monkeypatch.setattr("backend.services.context_vars.get_active_vault_path", lambda: None)
+
+
+@pytest.mark.parametrize("force", [False, True])
+@pytest.mark.parametrize("pending_quality", [False, True])
+@pytest.mark.parametrize("failure,expected_error", [
+    (provider_error(), "Rate limit"),
+    (TimeoutError(), recovery.PROVIDER_TIMEOUT_MESSAGE),
+])
+def test_worker_resumes_a_failed_job_unless_forced(inline_worker, monkeypatch, clock, ingest, tmp_path, force, pending_quality, failure, expected_error) -> None:
+    _run, _apply, _chunks = ingest
     generate = Mock(side_effect=[answer("one"), *[failure for _ in range(5)]])
     monkeypatch.setattr("backend.services.llm_wiki_generation.generate_text", generate)
     kwargs = dict(
@@ -498,6 +503,25 @@ def test_worker_resumes_a_failed_job_unless_forced(monkeypatch, clock, ingest, t
     second_status = llm_wiki_storage.get_job_status(str(second["job_id"]))
     assert second_status["phase"] == "done"
     assert (second_status['budget_id'] == status['budget_id']) is not force
+
+
+@pytest.mark.parametrize("phase,expected", [("done", "done"), ("partial", "partial")])
+def test_saved_publication_status_after_restart(ingest, monkeypatch, phase, expected):
+    job = llm_wiki_storage.create_job("sources", "resource")
+    identifier = str(job["job_id"])
+    llm_wiki_storage.save_checkpoint(identifier, "reduced-plan", {
+        "plan": {"operator_published": True, "reviewed": False},
+    })
+    llm_wiki_storage.finish_job(identifier, phase=phase, quality_status="needs_review",
+                               pages_touched=192, reviewed=False, published_with_warnings=False)
+    raw = llm_wiki_storage._job_path(identifier).read_bytes()
+    monkeypatch.setattr(llm_wiki_storage, "_JOBS", {})
+    for lookup, table in [(identifier, ""), ("resource", "sources")]:
+        status = llm_wiki_storage.get_job_status(lookup, table)
+        assert status["phase"] == expected
+        assert status["published_with_warnings"] is (phase == "done")
+        assert status["reviewed"] is False and status["pages_touched"] == 192
+    assert llm_wiki_storage._job_path(identifier).read_bytes() == raw
 
 
 def test_quality_pending_status_remains_resumable_after_restart_without_rewriting_audit(ingest, monkeypatch):
@@ -550,3 +574,91 @@ def test_resume_candidates_respect_resource_and_forced_restart_lineage(ingest):
     fresh = str(llm_wiki_storage.create_job("sources", "resource")["job_id"])
     llm_wiki_storage.update_job(fresh, running=False, phase="partial", resume_lineage=fresh)
     assert llm_wiki_storage.resume_checkpoint_jobs(fresh) == [fresh]
+
+
+def test_forecast_pause_preserves_work_until_authorized(inline_worker, monkeypatch, clock, ingest, tmp_path):
+    from decimal import Decimal
+    from backend.services import ai_usage_ledger, reading_budget, reading_budget_grant, reading_progress
+
+    calls = []
+
+    def generate(*args, **kwargs):
+        key = ("one", "two")[len(calls)]
+        reading_budget.reserve(key, "text", {"max_tokens": 10}, {"cost_in": 1, "cost_out": 1}, "openrouter")
+        calls.append(key)
+        with ai_usage_ledger.connect() as db:
+            reading_budget.settle(db, key, .5)
+        return answer(key)
+
+    monkeypatch.setattr("backend.services.llm_wiki_generation.generate_text", generate)
+
+    def start(limit, quote, spent):
+        return llm_wiki.start_ingest(
+            "resource", "Book", {}, "", "brain", tmp_path, source_table_id="sources",
+            source_table={"id": "sources"}, source_config={"table_id": "sources"},
+            max_cost_usd=limit, reading_plan=reading_progress.baseline(
+                {"cost_usd": quote, "budget": {"spent_usd": spent}}))
+
+    first = start(1, .9, 0)
+    status = llm_wiki_storage.get_job_status(first["job_id"])
+    assert calls == ["one"]
+    assert status["phase"] == "partial" and status["error"] == "reading_budget_forecast_exceeded"
+    assert status["paused_forecast_usd"] > 1
+    assert status["budget"]["spent_usd"] == .5 and status["budget"]["reserved_usd"] == 0
+    with pytest.raises(reading_budget.ReadingBudgetError, match="forecast_exceeded"):
+        start(2, .5, .5)
+    reading_budget_grant.extend(reading_budget.book_account(tmp_path, "sources", "resource"),
+                                status["budget_id"], additional_usd=Decimal("1"), operation_id="approval")
+    second = start(2, .5, .5)
+    assert llm_wiki_storage.get_job_status(second["job_id"])["phase"] == "done"
+    assert calls == ["one", "two"]
+
+
+@pytest.mark.parametrize("phase", ["partial", "error"])
+def test_failed_synthesis_preserves_publication_and_blocks_republication(ingest, monkeypatch, phase):
+    from backend.services.llm_wiki_actions import LlmWikiActionError
+    from backend.services.llm_wiki_publish_saved import _confirmed_review_checkpoint
+
+    job = llm_wiki_storage.create_job("sources", "resource")
+    identifier = str(job["job_id"])
+    llm_wiki_storage.finish_job(identifier, phase=phase, error="provider refused synthesis",
+                                reading_plan={"synthesis_only": True})
+    monkeypatch.setattr(llm_wiki_storage, "_JOBS", {})
+    status = llm_wiki_storage.get_job_status("resource", "sources")
+    assert status["published_with_warnings"] and status["phase"] == phase
+    assert status["error"] == "provider refused synthesis"
+    with pytest.raises(LlmWikiActionError):
+        _confirmed_review_checkpoint(status, None, False)
+
+
+@pytest.mark.parametrize("changed", [False, True])
+def test_replace_notes_only_after_validated_reading(inline_worker, ingest, monkeypatch, tmp_path, changed):
+    from backend.domains.llm_wiki.contextual_reading import fingerprint
+
+    _, apply, chunks = ingest
+    index = [{"id": "linked", "same_source": True}]
+    expected = fingerprint(["skill-v2", chunks, [], index])
+    monkeypatch.setattr(llm_wiki, "_load_brain_index", lambda *_: list(index))
+    monkeypatch.setattr("backend.services.llm_wiki_generation.generate_text",
+                        Mock(side_effect=[answer("one"), answer("two")]))
+    if changed:
+        index.append({"id": "other", "same_source": False})
+
+    def replace_notes():
+        apply.assert_not_called()
+        index.clear()
+
+    job = llm_wiki.start_ingest(
+        "resource", "Book", {}, "", "brain", tmp_path, force=True,
+        source_table_id="sources", source_table={"id": "sources"}, source_config={"table_id": "sources"},
+        expected_reading_identity=expected, before_publication=replace_notes,
+    )
+    status = llm_wiki_storage.get_job_status(str(job["job_id"]))
+    if changed:
+        assert status["error"] == "reading_estimate_changed"
+        assert index[0]["id"] == "linked"
+        apply.assert_not_called()
+    else:
+        assert status["phase"] == "done"
+        assert not index
+        apply.assert_called_once()

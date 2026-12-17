@@ -46,10 +46,12 @@ def operation_input(request: Any, *, provider: str = "") -> str:
         options = {key: value for key, value in options.items()
                    if key not in {"reading_performance", "reading_review_notes", "reading_review_output", "reading_review_redistribution",
                                   "reading_result_cache", "reading_pinned", "reading_full_review", "reading_section_assessment"}}
-        try:
-            reading = json.loads(operation_text)
-        except (TypeError, ValueError):
-            reading = None
+        reading = None
+        if isinstance(operation_text, str) and operation_text.startswith("{"):
+            try:
+                reading = json.loads(operation_text)
+            except (TypeError, ValueError):
+                reading = None
         if isinstance(reading, dict) and set(reading).intersection(READING_PREFIX):
             ordered = {key: reading[key] for key in READING_PREFIX if key in reading}
             operation_text = json.dumps({**ordered, **reading}, ensure_ascii=False, separators=(",", ":"), allow_nan=False)

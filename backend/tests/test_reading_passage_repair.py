@@ -577,3 +577,33 @@ def test_verified_specialist_repair_resolves_the_reader_escalation_flag():
     engine.extract('Grounded overview')
     assert len(engine.state['plans']) == 4
     assert all(not item['review_passages'] for item in engine.state['observations'].values())
+
+
+def test_validate_preserved_evidence_reports_missing_verbatim_quote_in_body_md():
+    from backend.domains.llm_wiki.passage_repair_notes import validate_preserved_evidence
+
+    quote = "Independientemente del software elegido, es esencial considerar la portabilidad."
+    sources = [{"id": "s1", "text": quote}]
+    old = {
+        "body_md": f'La fuente señala el criterio general. "{quote}"',
+        "citations": [{"segment_id": "s1", "quote": quote}],
+    }
+    paraphrased = {
+        "body_md": "Sea cual sea el software elegido, hay que valorar la portabilidad.",
+        "citations": [{"segment_id": "s1", "quote": quote}],
+    }
+    with pytest.raises(ValueError, match="inside body_md as well as in citations"):
+        validate_preserved_evidence([paraphrased], [old], [], sources)
+
+    dropped_citation = {
+        "body_md": "Sea cual sea el software elegido, hay que valorar la portabilidad.",
+        "citations": [],
+    }
+    with pytest.raises(ValueError, match=r"^Substantiate the correction while preserving its previous source evidence$"):
+        validate_preserved_evidence([dropped_citation], [{"body_md": "Resumen previo.", "citations": old["citations"]}], [], sources)
+
+    preserved = {
+        "body_md": f'Sea cual sea el software elegido, conviene recordar: "{quote}"',
+        "citations": [{"segment_id": "s1", "quote": quote}],
+    }
+    validate_preserved_evidence([preserved], [old], [], sources)

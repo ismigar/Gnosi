@@ -34,6 +34,7 @@ files:
   - google-sign-in.js
   - microsoft-sign-in.js
   - ipc-handlers.js
+  - native-notifications.js
   - backend-process.js
   - backend-proxy.js
   - vault-startup.js
@@ -92,11 +93,8 @@ extraResources:
     to: assets/
     filter:
       - "**/*"
-      # Icon assets are build-time inputs consumed by
-      # electron-builder itself; they are not needed inside the packaged app.
+      # macOS .icns is a build-time input only; .ico and .png are kept for optional Windows/Linux System Tray.
       - "!icon.icns"
-      - "!icon.ico"
-      - "!icon.png"
   - from: dist-python/
     to: python
     filter:

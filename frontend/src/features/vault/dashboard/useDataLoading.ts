@@ -1,9 +1,9 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import { fetchVaultSidebarSummary } from '../../../shared/api/vaults';
 import { fetchVaultPages } from '../../../shared/api/vaults';
-import { fetchVaultPagesByTable } from '../../../shared/api/vaults';
+import { fetchVaultPageReferencesByTable } from '../../../shared/api/vaults';
 import { fetchVaultRegistry } from '../../../shared/api/vaults';
-import { fetchVaultTablePagesSnapshot } from '../../../shared/api/vaults';
+import { currentRequestContext } from '../../../shared/api/request-context';
 import { toast } from '../../../shared/notifications/toast';
 import { logError } from '../../../shared/notifications/notifyError';
 import { notifyError } from '../../../shared/notifications/notifyError';
@@ -13,11 +13,25 @@ import { readRegistry, retryAfter } from './readers';
 import { errorStatus } from './readers';
 import type { Page, TranslatedResult } from './types';
 import type { DashboardState } from './useDashboardState';
-import type { useGlobalIndex } from './useGlobalIndex';
 import type { useRecordCatalog } from './useRecordCatalog';
-type Context = Pick<DashboardState, 'fetchPagesRetryTimerRef' | 'fullPageCatalogLoadedRef' | 'pages' | 'setGlobalIndex' | 'setIsRegistryLoading' | 'setLoading' | 'setPages' | 'setRegistry' | 'setTableCountsById' | 'setTableTemplates' | 'setVisibleTableRecordsById' | 't'> & Pick<ReturnType<typeof useGlobalIndex>, 'fetchGlobalIndex'> & Pick<ReturnType<typeof useRecordCatalog>, 'resolvePageTableId' | 'shouldIncludeTableRecord' | 'syncPagesState'>;
+type Context = Pick<DashboardState, 'fetchPagesRetryTimerRef' | 'fullPageCatalogLoadedRef' | 'setIsRegistryLoading' | 'setLoading' | 'setRegistry' | 't'> & Pick<ReturnType<typeof useRecordCatalog>, 'syncPagesState'>;
 export function useDataLoading(context: Context) {
-    const { fetchGlobalIndex, fetchPagesRetryTimerRef, fullPageCatalogLoadedRef, resolvePageTableId, setGlobalIndex, setIsRegistryLoading, setLoading, setPages, setRegistry, setTableCountsById, setTableTemplates, setVisibleTableRecordsById, shouldIncludeTableRecord, syncPagesState, t } = context;
+    const { fetchPagesRetryTimerRef, fullPageCatalogLoadedRef, setIsRegistryLoading, setLoading, setRegistry, syncPagesState, t } = context;
+    const readers = useRef(new Map<string, Set<() => Promise<void>>>());
+    const registerTableRefresh = useCallback((id: string, refresh: () => Promise<void>) => {
+        const group = readers.current.get(id) ?? new Set<() => Promise<void>>();
+        group.add(refresh);
+        readers.current.set(id, group);
+        return () => {
+            group.delete(refresh);
+            if (!group.size) readers.current.delete(id);
+        };
+    }, []);
+    const fetchPagesByTable = useCallback(async (id: string | null) => {
+        const groups = id ? [readers.current.get(id)] : [...readers.current.values()];
+        const refreshers = new Set(groups.flatMap(group => [...(group ?? [])]));
+        await Promise.all([...refreshers].map(refresh => refresh()));
+    }, []);
     const FETCH_PAGES_MAX_ATTEMPTS = 8;
     const fetchPages = useCallback(async function fetchPages(attempt = 0): Promise<Page[]> {
         try {
@@ -85,53 +99,6 @@ export function useDataLoading(context: Context) {
             toast.error(t('errors.connection'));
         }
     }, [setIsRegistryLoading, setRegistry, t]);
-    const fetchPagesByTable = useCallback(async (tableId: string | null) => {
-        if (!tableId)
-            return [];
-        try {
-            const tablePages = readPages(await fetchVaultPagesByTable(tableId));
-            const templates = tablePages.filter(p => p.metadata?.is_template);
-            setTableTemplates(templates);
-            setPages(prevPages => {
-                const nonTablePages = prevPages.filter(p => resolvePageTableId(p) !== tableId);
-                const merged = [...nonTablePages, ...tablePages];
-                setGlobalIndex(prev => ({
-                    ...prev,
-                    ...Object.fromEntries(merged.map(page => [page.id, page.title || t('common.untitled')]))
-                }));
-                return merged;
-            });
-            void fetchGlobalIndex();
-            try {
-                const snapshot = await fetchVaultTablePagesSnapshot(tableId);
-                const visiblePages = readPages(snapshot.pages);
-                setVisibleTableRecordsById(prev => ({ ...prev, [tableId]: visiblePages }));
-                setTableCountsById(prev => ({
-                    ...prev,
-                    [tableId]: {
-                        raw: (snapshot.raw_count || tablePages.length),
-                        visible: (snapshot.visible_count || visiblePages.length),
-                    }
-                }));
-            }
-            catch (snapshotErr) {
-                const fallbackVisible = tablePages.filter(page => shouldIncludeTableRecord(page, tableId, tablePages));
-                setVisibleTableRecordsById(prev => ({ ...prev, [tableId]: fallbackVisible }));
-                setTableCountsById(prev => ({
-                    ...prev,
-                    [tableId]: { raw: tablePages.length, visible: fallbackVisible.length }
-                }));
-                console.warn('Could not load canonical table snapshot, using local calculation:', snapshotErr);
-            }
-            return tablePages;
-        }
-        catch (err) {
-            if (isAbortLikeError(err))
-                return [];
-            logError('load-table-pages', err);
-            return [];
-        }
-    }, [fetchGlobalIndex, resolvePageTableId, setGlobalIndex, setPages, setTableCountsById, setTableTemplates, setVisibleTableRecordsById, shouldIncludeTableRecord, t]);
     const refreshTableAfterTranslate = useCallback(async (tableId: string | null, data: TranslatedResult = {}) => {
         const expectedIds = [
             ...(data.created || []),
@@ -139,7 +106,13 @@ export function useDataLoading(context: Context) {
             // translate-rows (bulk) wraps each row's result inside `results`.
             ...((data.results || []).flatMap(r => [...(r.created || []), ...(r.updated || [])])),
         ].map(x => x.id).filter((id): id is string => typeof id === 'string' && Boolean(id));
-        let pages = tableId ? await fetchPagesByTable(tableId) : [];
+        // A translation can move rows outside the current filter. Check the
+        // complete set only for this explicit operation, never for navigation.
+        const readAll = async (id: string) => {
+            try { return await fetchVaultPageReferencesByTable(id, {}, undefined, currentRequestContext()); }
+            catch (error) { logError('load-table-pages', error); return []; }
+        };
+        let pages = tableId && expectedIds.length ? await readAll(tableId) : [];
         // Newly created pages can take a while to become visible in the
         // backend index (indexing under OneDrive: measured up to ~10s). We retry with
         // growing backoff up to ~15s: the first attempts are fast (the
@@ -154,9 +127,9 @@ export function useDataLoading(context: Context) {
                 break;
             await new Promise(resolve => setTimeout(resolve, delay));
             if (tableId)
-                pages = await fetchPagesByTable(tableId);
+                pages = await readAll(tableId);
         }
-        await fetchPages();
+        await Promise.all([fetchPages(), fetchPagesByTable(tableId)]);
     }, [fetchPagesByTable, fetchPages]);
-    return { fetchPages, fetchFullPages, fetchRegistry, fetchPagesByTable, refreshTableAfterTranslate };
+    return { registerTableRefresh, fetchPages, fetchFullPages, fetchRegistry, fetchPagesByTable, refreshTableAfterTranslate };
 }

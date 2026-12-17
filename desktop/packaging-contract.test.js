@@ -111,6 +111,7 @@ test('the packaged archive check accepts normalized Windows entries', () => {
     '\\google-sign-in.js',
     '\\microsoft-sign-in.js',
     '\\ipc-handlers.js',
+    '\\native-notifications.js',
     '\\backend-process.js',
     '\\backend-proxy.js',
     '\\vault-folders.js',

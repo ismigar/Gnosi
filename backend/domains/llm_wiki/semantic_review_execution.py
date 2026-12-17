@@ -9,6 +9,10 @@ from backend.domains.llm_wiki.review_followup import (
     authorize_scope, isolate_request, next_request, rejected_followup, reported_issues, resume_request, unscoped,
 )
 from backend.domains.llm_wiki.review_planning import dispatch, planned, recover_wave as recover_wave, restore_parts, window_size
+from backend.domains.llm_wiki.review_windows import (
+    layout_range_end as layout_range_end, localize_legacy_limit as localize_legacy_limit,
+    review_capacity as review_capacity,
+)
 from backend.domains.llm_wiki.review_prefix import InterruptedReview, recover_review
 from backend.domains.llm_wiki.audit_findings import validate_resolution_proofs
 from backend.domains.llm_wiki.chunking import encoded, record, records
@@ -73,56 +77,6 @@ class ReviewBatch:
         return [(n, p, [*e, *self.retrieved]) for _, _, n, p, e in self.targets]
 
 
-def layout_range_end(start: int, stop: int, pages: dict[int, tuple[str, int]]) -> int:
-    first = pages.get(start)
-    allowed: set[int] = set()
-    for pos in range(start, stop):
-        current = pages.get(pos)
-        if current == first:
-            continue
-        if current is None or first is None or current[0] != first[0]:
-            return pos
-        allowed.add(current[1])
-        if len(allowed) >= 4:
-            return pos
-    return stop
-
-
-def review_capacity(state: dict[str, Any], offset: int, count: int) -> int:
-    """Bound retries to the failed interval, including across a restart."""
-    limits = state.get("review_range_limits", {})
-    cap: int = min(count - offset, state.get("review_size_limit", count))
-    boundaries = state.get("review_boundaries", {})
-    if boundaries:
-        cap = min(cap, boundaries.get(str(offset), cap))
-        cap = next((i for i in range(1, cap) if str(offset + i) in boundaries), cap)
-    local = limits.get(str(offset))
-    if local is not None:
-        cap = min(cap, local)
-    if not limits:
-        return cap
-    for position in range(offset + 1, offset + cap):
-        if limits.get(str(position)) != local:
-            return position - offset
-    return cap
-
-
-def localize_legacy_limit(state: dict[str, Any], count: int) -> None:
-    """Old PDF runs could apply a single difficult note's limit to the entire book."""
-    if (state.get("review_size_limit") != 1 or not state.get("pdf_review_revisions")
-            or not any(size > 1 for size in state.get("reviewed_ranges", {}).values())):
-        return
-    # Retain the previous grouping for unfinished findings and evidence rounds.
-    # An old rejected parent can overlap several already accepted children.
-    limits = state.setdefault("review_range_limits", {})
-    for field in ("pending_review_groups", "evidence_round_findings"):
-        for item in state.get(field, {}).values():
-            start = item["offset"]
-            for position in range(max(0, start), min(count, start + item["size"])):
-                limits[str(position)] = 1
-    del state["review_size_limit"]
-
-
 def _saved_windows(state: dict[str, Any], count: int, checkpoints: evidence_lookup.ReviewCheckpointKeys) -> dict[int, int]:
     ranges = {}
     accepted = state["reviewed_groups"]
@@ -142,36 +96,55 @@ def _saved_windows(state: dict[str, Any], count: int, checkpoints: evidence_look
 
 def review_window(reader: ContextualReader, state: dict[str, Any], entries: list[dict[str, object]],
                   offset: int, pdf_repairs: set[int], checkpoints: evidence_lookup.ReviewCheckpointKeys,
-                  layout_pages: dict[int, tuple[str, int]] | None) -> tuple[list[dict[str, object]], bool]:
+                  layout_pages: dict[int, tuple[str, int]] | None,
+                  *, saved_windows: dict[int, int] | None = None,
+                  all_accepted_ranged: bool | None = None,
+                  encoded_entries: list[str] | None = None) -> tuple[list[dict[str, object]], bool]:
     from backend.domains.llm_wiki.review_page_planning import page_boundary
     layout_pages = layout_pages or {}
     maximum = review_capacity(state, offset, len(entries))
-    batch = next(iter_groups(entries[offset:offset + maximum], reader.dependencies.count_tokens, reader.budget // 3, maximum))
-    ranges = _saved_windows(state, len(entries), checkpoints)
+    ranges = _saved_windows(state, len(entries), checkpoints) if saved_windows is None else saved_windows
     accepted = state["reviewed_groups"]
     width = window_size(state, offset, maximum, checkpoints)
     from backend.domains.llm_wiki.review_cohesion import section_window
     if size := section_window(state, offset, maximum, ranges, checkpoints, layout_pages):
         return entries[offset:offset + size], True
-    if width and offset not in ranges:
-        if (offset in layout_pages and layout_range_end(offset, offset + width, layout_pages) == offset + width
-                and not any(offset < i < offset + width for i in ranges)
-                and not any(str(i) in state.get("review_range_limits", {}) for i in range(offset, offset + width))):
-            return entries[offset:offset + width], True
+    if (width and offset not in ranges and offset in layout_pages
+            and layout_range_end(offset, offset + width, layout_pages) == offset + width
+            and not any(offset < i < offset + width for i in ranges)
+            and not any(str(i) in state.get("review_range_limits", {}) for i in range(offset, offset + width))):
+        return entries[offset:offset + width], True
     if offset in ranges:
         batch = entries[offset:offset + ranges[offset]]
     else:
+        bound = maximum
         for position in ranges:
-            if offset < position < offset + len(batch):
-                batch = batch[:position - offset]
-        for position in range(offset + 1, offset + len(batch)):
+            if offset < position < offset + bound:
+                bound = position - offset
+        for position in range(offset + 1, offset + bound):
             # Same-page visual notes already share the specialist. Preserve
             # every citation finding and its individual validation.
             if state.get("page_planning") and offset in layout_pages and layout_pages.get(position) == layout_pages[offset]:
                 continue
             if (position in pdf_repairs) != (offset in pdf_repairs):
-                batch = batch[:position - offset]
+                bound = position - offset
                 break
+        if all_accepted_ranged is None:
+            all_accepted_ranged = not accepted or sum(
+                1 for pos, sz in ranges.items() if checkpoints.key(pos, sz) in accepted
+            ) >= len(accepted)
+        if all_accepted_ranged:
+            # No unrecorded accepted group can match at this offset, so the
+            # monotonic layout range bound can cap iter_groups up front.
+            end = layout_range_end(offset, offset + bound, layout_pages)
+            bound = max(1, min(bound, end - offset))
+        batch = next(iter_groups(
+            entries[offset:offset + bound],
+            reader.dependencies.count_tokens,
+            reader.budget // 3,
+            bound,
+            encoded_values=encoded_entries[offset:offset + bound] if encoded_entries is not None else None,
+        ))
     existing = checkpoints.key(offset, len(batch)) in accepted
     # Keep validated ranges at their existing identities, regardless of new
     # visual-routing rules. Only unsaved work gets a new specialist boundary.

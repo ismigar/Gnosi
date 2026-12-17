@@ -13,6 +13,7 @@ from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from backend.agent.action_confirmations import confirmation_event
 from backend.domains.agent.routine_checks import action_result, checked_content, monitor
 from backend.agent.model_router import usage_from_message
+from backend.platform.notifications import notify_agent_approval_async
 from backend.domains.agent.routes.chat_stream_state import AgentStreamState
 from backend.domains.agent.routes.checkpoints import _acquire_turn_lock, _public_gauntlet_metadata
 from backend.domains.agent.routes.shared import _message_text, _tool_stream_event
@@ -230,6 +231,7 @@ def _message_events(
         if pending_confirmation:
             state.answer_count += 1
             events.append(json.dumps(pending_confirmation, ensure_ascii=False) + "\n")
+            notify_agent_approval_async(state.trace_id, message.name, pending_confirmation)
     elif message.type == "ai" and content:
         state.mark_response()
         state.answer_count += 1

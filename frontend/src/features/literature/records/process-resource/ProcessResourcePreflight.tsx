@@ -1,3 +1,5 @@
+import { PendingReviewSteps } from './PendingReviewSteps';
+import { PendingVerifications } from './PendingVerifications';
 import { BudgetExtension } from './BudgetExtension';
 import { LoadingIndicator } from '../../../../shared/ui/loading/ActivityIndicator';
 import { useId, useState } from 'react';
@@ -54,8 +56,7 @@ const GRANULARITY_OPTIONS: readonly {
 
 export function ProcessResourcePreflight({
     estimate, estimateError, budgetLimit, onBudgetLimit,
-    granularity, onGranularity, resumePublished = false,
-    extendingBudget = false, extendBudgetError = '', onExtendBudget,
+    granularity, onGranularity, resumePublished = false, extendingBudget = false, extendBudgetError = '', onExtendBudget,
 }: Props) {
     const { t } = useTranslation();
     const { numberLocale } = useLocaleSettings();
@@ -128,11 +129,20 @@ export function ProcessResourcePreflight({
     const readerRoute = estimate
         ? `${estimate.model} · ${estimate.provider}${estimate.processing_tier === 'flex' ? ` · ${translate('processing_tier_flex', 'Flex')}` : ''}`
         : '';
+    const steps = resumePublished && estimate?.pending_review_steps;
     const reviewerRoute = estimate?.review_model
         ? `${estimate.review_model}${estimate.review_provider ? ` · ${estimate.review_provider}` : ''}`
         : '';
 
     return <div className="space-y-3 text-xs text-[var(--text-secondary)]">
+        {steps && steps.length > 0 && <PendingReviewSteps steps={steps} />}
+        {estimate?.warnings.includes('pdf_cover_omitted') && (
+            <p className="text-[var(--text-secondary)]">{translate('pdf_check_cover', 'Cover detected. It has no notes and is excluded from content verification.')}</p>
+        )}
+        {estimate?.pending_verifications?.length ? (
+            <PendingVerifications checks={estimate.pending_verifications}
+                publishing={!resumePublished && Boolean(estimate.can_publish_saved_review || estimate.can_publish_with_warnings)} />
+        ) : null}
         <fieldset className="space-y-2 rounded-lg border border-[var(--border-primary)] p-3">
             <legend className="px-1 text-xs font-semibold text-[var(--text-primary)]">
                 {translate('granularity_label', 'Reading depth')}
@@ -290,7 +300,7 @@ export function ProcessResourcePreflight({
                         <span>
                             {translate(
                                 'budget_below_estimate',
-                                'Available balance or spending limit is below the estimate. Processing will pause and save progress if it runs out.',
+                                'Available balance or spending limit is below the estimate. Gnosi will pause before the next request if the forecast exceeds the limit.',
                             )}
                         </span>
                     </div>
@@ -304,9 +314,9 @@ export function ProcessResourcePreflight({
                     </p>
                 )}
 
-                {!resumePublished && estimate.can_publish_saved_review && (
+                {!resumePublished && estimate.can_publish_saved_review && !estimate.pending_verifications?.length && (
                     <p className="rounded border border-emerald-500/30 bg-emerald-500/5 p-2 text-[var(--text-primary)]">
-                        {translate('publish_saved_hint', 'All fragments and the joint review are complete. You can publish the reviewed notes now without additional AI calls.')}
+                        {translate('publish_saved_hint', 'You can publish the reviewed notes now without additional AI calls.')}
                     </p>
                 )}
 

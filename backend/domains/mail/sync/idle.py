@@ -296,6 +296,22 @@ class ImapIdleManager:
             event_type = "flags_changed"
         if event_type:
             self._broadcast({"account": email_account, "type": event_type, "raw": raw_line})
+            if event_type == "new_message":
+                try:
+                    from backend.platform.notification_i18n import notification_text
+                    from backend.platform.notifications import notify
+
+                    notify(
+                        notification_text("mail.new.title", account=email_account),
+                        notification_text("mail.new.body"),
+                        level="INFO",
+                        category="mail",
+                        deliver_os=True,
+                        only_when_unfocused=True,
+                        action_target={"view": "mail", "account": email_account},
+                    )
+                except Exception as exc:  # noqa: BLE001 - notification failure never disrupts IDLE
+                    log.debug("[IDLE] Notification skipped for %s: %s", email_account, exc)
 
     def _read_idle_lines(
         self: Any,

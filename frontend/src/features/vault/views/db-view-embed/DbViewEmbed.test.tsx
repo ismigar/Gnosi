@@ -16,12 +16,9 @@ import { getActiveVaultId } from '../../../../shared/api/vault-context';
 import { readText, writeText, pinnedKey, selectedKey } from './preferences';
 import type { EmbedBlock, EmbedView, NavApi } from './types';
 
-const fixture = vi.hoisted(() => {
-    const state: { body?: VaultViewBodyProps; } = {};
-    return state;
-});
+const fixture = vi.hoisted((): { body?: VaultViewBodyProps } => ({}));
 vi.mock('./api', () => ({
-    fetchPageViews: vi.fn(), fetchVaultViews: vi.fn(), fetchVaultPagesByTable: vi.fn(), fetchVaultPage: vi.fn(),
+    fetchPageViews: vi.fn(), fetchVaultViews: vi.fn(), fetchVaultPagesByTable: vi.fn(), fetchViewCandidates: vi.fn(), fetchVaultPage: vi.fn(),
     createPageInTable: vi.fn(), updateVaultView: vi.fn(), createVaultView: vi.fn(), fetchVaultViewUsage: vi.fn(), deleteVaultView: vi.fn(),
     deleteVaultPage: vi.fn(), applyVaultTemplate: vi.fn(), patchPageMetadata: vi.fn(), patchSectionConfig: vi.fn(),
     apiErrorDetail: (_error: unknown, fallback: string) => fallback,
@@ -29,7 +26,7 @@ vi.mock('./api', () => ({
 }));
 vi.mock('./diagnostics', () => ({ reportEmbedError: vi.fn() }));
 vi.mock('../../../literature/records/ReferenceImportExport', () => ({ ReferenceImportExport: () => <span>Reference IO</span> }));
-vi.mock('../../../agent/inbox/BrainTools', () => ({ BrainTools: ({ tableId, onChanged }: { readonly tableId: string; readonly onChanged: () => void }) => <button data-testid="brain-tools" onClick={onChanged}>{tableId}</button> }));
+vi.mock('../../../agent/inbox/BrainTools', () => ({ BrainTools: ({ tableId, onChanged, noteIds }: { readonly noteIds: readonly string[]; readonly tableId: string; readonly onChanged: () => void }) => <button data-testid="brain-tools" data-notes={noteIds.join()} onClick={onChanged}>{tableId}</button> }));
 vi.mock('../../../../shared/ui/previews/IconRenderer', () => ({ IconRenderer: () => <span aria-hidden="true">icon</span> }));
 vi.mock('../VaultViewBody', () => ({
     VaultViewBody: (props: VaultViewBodyProps) => {
@@ -66,6 +63,10 @@ beforeEach(() => {
     resetBrowserTestStorage('session');
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => window.setTimeout(() => { callback(0); }, 0));
     vi.stubGlobal('cancelAnimationFrame', (id: number) => { window.clearTimeout(id); });
+    vi.mocked(api.fetchViewCandidates).mockImplementation(async id => {
+        const pages = await api.fetchVaultPagesByTable(id);
+        return { pages, total: pages.filter(row => !row.metadata.is_template).length };
+    });
     vi.mocked(api.fetchPageViews).mockResolvedValue({ page_id: 'page', sections: [section] });
     vi.mocked(api.fetchVaultViews).mockResolvedValue([anchor, other]);
     vi.mocked(api.fetchVaultPagesByTable).mockResolvedValue([
@@ -202,9 +203,11 @@ describe('embedded view data and editor navigation', () => {
 
     it('provides Brain tools on the configured embedded table and refreshes its records', async () => {
         context = { ...context, brainTableId: 'books' };
+        writeText(selectedKey('page', 'anchor'), 'other');
         await render();
         const tools = container.querySelector('[data-testid="brain-tools"]');
         expect(tools?.textContent).toBe('books');
+        expect(tools?.getAttribute('data-notes')).toBe('b');
         await click(tools);
         expect(api.fetchVaultPagesByTable).toHaveBeenCalledTimes(2);
     });

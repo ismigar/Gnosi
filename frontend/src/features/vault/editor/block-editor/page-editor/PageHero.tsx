@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+import { getImageRetryDelay } from '../../embed-renderer/embedRendererModel';
 import { IconRenderer } from '../../../../../shared/ui/previews/IconRenderer';
 import { LayoutPanelLeft } from 'lucide-react';
 import { Plus } from 'lucide-react';
@@ -5,8 +7,38 @@ import { Smile } from 'lucide-react';
 import { X } from 'lucide-react';
 import { normalizeVaultAssetUrl } from '../media';
 import type { PageEditorController } from './usePageEditorController';
+
+function PageCover({ src, alt }: { src: string; alt: string }) {
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!failed) return;
+    const delay = getImageRetryDelay(attempt);
+    if (delay === null) return;
+    const timer = window.setTimeout(() => {
+      setFailed(false);
+      setAttempt(current => current + 1);
+    }, delay);
+    return () => { window.clearTimeout(timer); };
+  }, [attempt, failed]);
+
+  return (
+    <img
+      key={attempt}
+      src={src}
+      alt={alt}
+      hidden={failed}
+      className="w-full h-full object-cover animate-in fade-in duration-500"
+      onError={() => { setFailed(true); }}
+      onLoad={() => { setFailed(false); }}
+    />
+  );
+}
+
 export function PageHero({ context }: { context: PageEditorController }) {
   const { metadata, setIsHeaderHovered, headerHoverRef, t, isHeaderHovered, setIsIconPickerOpen, coverTriggerRef, setIsCoverPickerOpen, handleMetaChange, iconTriggerRef } = context;
+  const cover = metadata.cover && normalizeVaultAssetUrl(metadata.cover);
   return (<div
     className={`vault-page-hero relative w-full group/cover ${metadata.cover ? 'vault-page-hero--covered' : 'vault-page-hero--bare'}`}
     onMouseEnter={() => { setIsHeaderHovered(true); }}
@@ -14,13 +46,8 @@ export function PageHero({ context }: { context: PageEditorController }) {
     ref={headerHoverRef}
   >
     <div className="vault-page-cover w-full overflow-hidden transition-all duration-300 bg-[var(--bg-secondary)]/30">
-      {metadata.cover && (
-        <img
-          src={normalizeVaultAssetUrl(metadata.cover)}
-          alt={t('editor.cover_alt', "Cover")}
-          className="w-full h-full object-cover animate-in fade-in duration-500"
-          onError={(e) => { e.currentTarget.style.display = 'none'; }}
-        />
+      {cover && (
+        <PageCover key={JSON.stringify([context.noteFilename, cover])} src={cover} alt={t('editor.cover_alt', 'Cover')} />
       )}
 
       <div className={`vault-page-cover-actions absolute right-8 flex items-center gap-2 transition-opacity duration-200 ${!metadata.cover || isHeaderHovered ? 'opacity-100' : 'opacity-0'}`}>

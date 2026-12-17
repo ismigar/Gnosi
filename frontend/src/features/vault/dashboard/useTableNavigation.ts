@@ -4,15 +4,14 @@ import { toast } from '../../../shared/notifications/toast';
 import { v4 as uuidv4 } from 'uuid';
 import { buildTableTabId } from './tab-model';
 import { getTableIdFromTab } from './tab-model';
-import type { Page } from './types';
 import type { DashboardState } from './useDashboardState';
 import type { useDataLoading } from './useDataLoading';
 import type { useNavigationHistory } from './useNavigationHistory';
 import type { useRecordCatalog } from './useRecordCatalog';
 import type { useViewCatalog } from './useViewCatalog';
-type Context = Pick<DashboardState, 'activeTableId' | 'isRegistryLoading' | 'pages' | 'registry' | 'setActiveTabId' | 'setActiveTableId' | 'setActiveViewId' | 'setRecordReturnFocus' | 'setSchema' | 'setTableNotes' | 'setTableTemplates' | 'setTabs' | 'setViewMode' | 'setViews' | 't' | 'tabs' | 'viewCreationInProgressRef' | 'views'> & Pick<ReturnType<typeof useDataLoading>, 'fetchPagesByTable' | 'fetchRegistry'> & Pick<ReturnType<typeof useNavigationHistory>, 'pushToHistory'> & Pick<ReturnType<typeof useRecordCatalog>, 'getSchemaFromTableId' | 'getTableVisibleRecords' | 'getVisibleTableRecords' | 'resolvePageTableId'> & Pick<ReturnType<typeof useViewCatalog>, 'buildMainViewBody' | 'getPreferredInitialViewId' | 'migrateMainViewForTable'>;
+type Context = Pick<DashboardState, 'activeTableId' | 'isRegistryLoading' | 'registry' | 'setActiveTabId' | 'setActiveTableId' | 'setActiveViewId' | 'setRecordReturnFocus' | 'setSchema' | 'setTabs' | 'setViewMode' | 'setViews' | 't' | 'tabs' | 'viewCreationInProgressRef' | 'views'> & Pick<ReturnType<typeof useDataLoading>, 'fetchRegistry'> & Pick<ReturnType<typeof useNavigationHistory>, 'pushToHistory'> & Pick<ReturnType<typeof useRecordCatalog>, 'getSchemaFromTableId'> & Pick<ReturnType<typeof useViewCatalog>, 'buildMainViewBody' | 'getPreferredInitialViewId' | 'migrateMainViewForTable'>;
 export function useTableNavigation(context: Context) {
-    const { activeTableId, buildMainViewBody, fetchPagesByTable, fetchRegistry, getPreferredInitialViewId, getSchemaFromTableId, getTableVisibleRecords, getVisibleTableRecords, isRegistryLoading, migrateMainViewForTable, pages, pushToHistory, registry, resolvePageTableId, setActiveTabId, setActiveTableId, setActiveViewId, setRecordReturnFocus, setSchema, setTableNotes, setTableTemplates, setTabs, setViewMode, setViews, tabs, viewCreationInProgressRef, t } = context;
+    const { activeTableId, buildMainViewBody, fetchRegistry, getPreferredInitialViewId, getSchemaFromTableId, isRegistryLoading, migrateMainViewForTable, pushToHistory, registry, setActiveTabId, setActiveTableId, setActiveViewId, setRecordReturnFocus, setSchema, setTabs, setViewMode, setViews, tabs, viewCreationInProgressRef, t } = context;
     const handleTableSelect = useCallback(async (tableId: string, viewId: string | null = null, fromHistory = false) => {
         // If a table tab is already open, switch focus to it
         const existingTableTab = tabs.find(t => t.isTable && getTableIdFromTab(t) === tableId);
@@ -35,18 +34,6 @@ export function useTableNavigation(context: Context) {
         setActiveTableId(tableId);
         setViewMode('table');
         setActiveTabId(null);
-        // Search for notes belonging to this table.
-        // Single source: resolved_table_id (backend). Legacy fallback: metadata table_id/database_table_id.
-        const matchesTable = (p: Page) => {
-            const resolvedTableId = resolvePageTableId(p);
-            return resolvedTableId === tableId;
-        };
-        const filtered = getTableVisibleRecords(tableId);
-        setTableNotes(filtered);
-        // Search for templates for this table
-        const templates = pages.filter(p => matchesTable(p) && p.metadata?.is_template);
-        setTableTemplates(templates);
-        void fetchPagesByTable(tableId);
         if (registry.tables.find(t => t.id === tableId)) {
             setSchema(getSchemaFromTableId(tableId));
         }
@@ -89,7 +76,7 @@ export function useTableNavigation(context: Context) {
             migrateMainViewForTable(tableId);
         }
         return Promise.resolve();
-    }, [tabs, activeTableId, setActiveTableId, setViewMode, setActiveTabId, getTableVisibleRecords, setTableNotes, pages, setTableTemplates, fetchPagesByTable, registry.tables, registry.views, setViews, setActiveViewId, isRegistryLoading, viewCreationInProgressRef, pushToHistory, resolvePageTableId, setSchema, getSchemaFromTableId, getPreferredInitialViewId, buildMainViewBody, fetchRegistry, migrateMainViewForTable]);
+    }, [tabs, activeTableId, setActiveTableId, setViewMode, setActiveTabId, registry.tables, registry.views, setViews, setActiveViewId, isRegistryLoading, viewCreationInProgressRef, pushToHistory, setSchema, getSchemaFromTableId, getPreferredInitialViewId, buildMainViewBody, fetchRegistry, migrateMainViewForTable]);
     const returnToTableFromBreadcrumb = useCallback((tableId: string, viewId: string | null = null) => {
         setRecordReturnFocus(current => {
             if (!current || current.tableId !== tableId)
@@ -124,16 +111,6 @@ export function useTableNavigation(context: Context) {
             setActiveTabId(newTab.id);
             setViewMode('editor');
             setActiveTableId(tableId);
-            // Fetch table data
-            const matchesTable = (p: Page) => {
-                const resolvedTableId = resolvePageTableId(p);
-                return resolvedTableId === tableId;
-            };
-            const filtered = getVisibleTableRecords(pages, tableId);
-            setTableNotes(filtered);
-            const templates = pages.filter(p => matchesTable(p) && p.metadata?.is_template);
-            setTableTemplates(templates);
-            void fetchPagesByTable(tableId);
             setSchema(getSchemaFromTableId(tableId));
             setViews([]);
             setActiveViewId(null);

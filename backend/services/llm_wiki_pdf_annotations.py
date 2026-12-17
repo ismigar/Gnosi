@@ -11,6 +11,7 @@ from typing import Callable, Optional, Protocol, TypedDict
 
 from sqlalchemy.orm import Session
 
+from backend.domains.llm_wiki.pdf_ocr_geometry import REASONS, Scan, scan_page
 from backend.domains.llm_wiki.pdfium_access import PDFIUM_LOCK
 from backend.config.logger_config import get_logger
 from backend.data.db import get_engine_for_path
@@ -157,9 +158,17 @@ def _find_quote_position_in_document(
     page_indexes: dict[int, PageTextIndex] | None = None,
     original_page_text: Callable[[int], str] | None = None,
     paragraph: int = 0,
+    scans: dict[int, Scan] | None = None,
+    failures: dict[str, str] | None = None,
+    candidate_key: str = "",
 ) -> Optional[dict[str, object]]:
     page_index = page_number - 1
+    def fail(code: str) -> None:
+        if failures is not None:
+            failures[candidate_key] = code
+
     if page_index < 0 or page_index >= len(document):
+        fail("page")
         return None
     page = document[page_index]
     text_page = page.get_textpage()
@@ -174,6 +183,22 @@ def _find_quote_position_in_document(
                     page_indexes[page_index] = cached
             match = _page_span(text_page, cached, page_index, paragraph, context, quote, original_page_text)
             if not match:
+                hits = occurrences(cached.text, compact(quote))
+                if len(hits) > 1:
+                    fail("ambiguous")
+                elif not hits and len(cached.text) < 30:
+                    # Same sparse-text threshold and raster as source extraction.
+                    scan = scans.get(page_index) if scans is not None else None
+                    if scan is None:
+                        scan = scan_page(page)
+                        if scans is not None:
+                            scans[page_index] = scan
+                    position, reason = scan.locate(page, page_index, query, context)
+                    if reason:
+                        fail(reason)
+                    return position
+                else:
+                    fail("geometry" if hits else "missing")
                 continue
             start, count = match
             rect_count = text_page.count_rects(start, count)
@@ -183,6 +208,7 @@ def _find_quote_position_in_document(
             ]
             rects = [rect for rect in rects if rect[2] > rect[0] and rect[3] > rect[1]]
             if not rects:
+                fail("geometry")
                 continue
             page_height = float(page.get_height())
             top = max(0, int(page_height - max(rect[3] for rect in rects)))
@@ -316,10 +342,13 @@ def _zotero_annotation(
 def _resolve_annotation_candidates(
     candidates: dict[str, _CitationCandidate],
     position_resolver: Optional[PositionResolver],
+    failures: dict[str, str] | None = None,
 ) -> tuple[dict[str, tuple[_CitationCandidate, dict[str, object]]], list[str], set[str]]:
     """Resolve PDF geometry while reusing opened documents per attachment."""
     resolved: dict[str, tuple[_CitationCandidate, dict[str, object]]] = {}
     confirmed_misses: set[str] = set()
+    reasons = failures if failures is not None else {}
+    scans: dict[str, dict[int, Scan]] = {}
     warnings: list[str] = []
     documents: dict[str, _PdfDocument] = {}
     indexes: dict[str, dict[int, PageTextIndex]] = {}
@@ -342,7 +371,7 @@ def _resolve_annotation_candidates(
                 original_readers[path_key] = _original_page_reader(source.path)
             return _find_quote_position_in_document(document, page_number, quote, candidate["context"],
                                                     indexes.setdefault(path_key, {}), original_readers[path_key],
-                                                    candidate["paragraph"])
+                                                    candidate["paragraph"], scans.setdefault(path_key, {}), reasons, key)
 
         resolver = cached_resolver
     else:
@@ -352,11 +381,8 @@ def _resolve_annotation_candidates(
         for key, candidate in candidates.items():
             pdf_path = candidate["pdf_path"]
             if not candidate["source_uri"] or not pdf_path.is_file():
-                unavailable = candidate["source_uri"] or pdf_path
-                warnings.append(
-                    "PDF citation highlight skipped because the attachment is "
-                    f"unavailable: {unavailable}"
-                )
+                reasons[key] = "unavailable"
+                warnings.append(f"[pdf:unavailable] {REASONS['unavailable']} · {candidate['page']} · {candidate['quote'][:80]}")
                 continue
             try:
                 position = resolver(pdf_path, candidate["page"], candidate["quote"])
@@ -364,17 +390,16 @@ def _resolve_annotation_candidates(
                 raise
             except Exception as exc:  # noqa: BLE001
                 logger.warning("llm_wiki PDF citation geometry failed: %s", exc)
+                reasons[key] = "geometry"
                 position = None
             else:
-                if position is None:
+                if position is None and reasons.get(key, "missing") in {"page", "missing", "ambiguous", "ocr_missing", "ocr_ambiguous"}:
                     confirmed_misses.add(key)
             if position:
                 resolved[key] = (candidate, position)
             else:
-                warnings.append(
-                    f"PDF citation highlight text was not found on page {candidate['page']}: "
-                    f"{candidate['quote'][:80]}"
-                )
+                code = reasons.setdefault(key, "missing")
+                warnings.append(f"[pdf:{code}] {REASONS[code]} · {candidate['page']} · {candidate['quote'][:80]}")
     finally:
         sources.close()
     return resolved, warnings, confirmed_misses
@@ -526,6 +551,7 @@ def _persist_managed_annotations(
 
 def _reading_citation_geometry(
     notes: list[dict[str, object]], origins: list[dict[str, object]],
+    failures: dict[str, str] | None = None,
 ) -> tuple[list[dict[str, _CitationCandidate]], set[str], set[str]]:
     """Resolve each original segment in the batch with the same PDF highlight matcher."""
     segments = {str(segment["id"]): (origin, segment) for origin in origins
@@ -545,7 +571,7 @@ def _reading_citation_geometry(
     if not candidates:
         return groups, set(), set()
     with PDFIUM_LOCK:
-        resolved, _, misses = _resolve_annotation_candidates(candidates, None)
+        resolved, _, misses = _resolve_annotation_candidates(candidates, None, failures)
     return groups, set(resolved), misses
 
 
@@ -570,8 +596,9 @@ def reading_citation_issues(
     notes: list[dict[str, object]], origins: list[dict[str, object]],
 ) -> list[list[str]]:
     """Check full PDF geometry before review accepts notes, without writing highlights."""
-    groups, resolved, _ = _reading_citation_geometry(notes, origins)
-    return [[f"PDF citation on page {item['page']} cannot be located as one complete, unambiguous highlight: "
+    failures: dict[str, str] = {}
+    groups, resolved, _ = _reading_citation_geometry(notes, origins, failures)
+    return [[f"[pdf:{failures[key]}] {REASONS[failures[key]]} PDF citation on page {item['page']} cannot be located as one complete, unambiguous highlight: "
              f"{item['quote']!r}. Select a meaningful exact original quote that can be located, or remove this"
              " redundant citation while retaining the note's substantive evidence. Do not discard the idea"
              " or invent evidence to bypass this check."
@@ -592,12 +619,12 @@ def sync_generated_pdf_annotations(
         notes = [note for note in notes if note.get("review_status") in ("validated", "joint_validated")]
     candidates = _citation_candidates(notes, origins, resource_id)
     with PDFIUM_LOCK:
-        matched, warnings, _ = _resolve_annotation_candidates(candidates, position_resolver)
+        matched, warnings, misses = _resolve_annotation_candidates(candidates, position_resolver)
     resolved = _select_annotation_highlights(matched)
     # Do not retain a previously guessed prefix highlight when full evidence
     # matching now fails. Unavailable attachments preserve prior annotations.
     desired_keys = set(resolved) | {key for key, item in candidates.items()
-                                    if not item["pdf_path"].is_file() or not item["source_uri"]}
+                                    if key not in matched and key not in misses}
     active_session, owns_session = _annotation_session(session)
     try:
         created, updated, removed = _persist_managed_annotations(

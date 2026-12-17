@@ -18,6 +18,18 @@ def is_read_tool(descriptor: Any) -> bool:
     return bool(effects) and effects.issubset({"read", "external_read", "personal_data"})
 
 
+def _output_instruction(active_model: Any, provider: str, instructions: str) -> str:
+    from backend.agent.json_tool_model import JsonToolModel
+
+    # OpenAI JSON mode requires an explicit instruction even with a schema.
+    transport = active_model.model if isinstance(active_model, JsonToolModel) else active_model
+    output = getattr(transport, "kwargs", {}).get("response_format")
+    if (provider == "openai" and isinstance(output, dict)
+            and output.get("type") == "json_object" and "json" not in instructions.lower()):
+        return instructions + "\nReturn a valid JSON object."
+    return instructions
+
+
 def operation_workflow(model: Any, instructions: str, context_window: int, *, team_help: TeamHelp | None = None,
                        output_schema: dict[str, Any] | None = None, provider: str = "",
                        runtime: Any = None, max_output_tokens: int | None = None,
@@ -57,6 +69,7 @@ def operation_workflow(model: Any, instructions: str, context_window: int, *, te
         # outer transport contract.
         if not tools or isinstance(active_model, JsonToolModel):
             active_model = constrain_output(active_model, provider, output_schema)
+            messages[0] = SystemMessage(content=_output_instruction(active_model, provider, instructions))
         if max_output_tokens is not None:
             active_model = active_model.bind(max_tokens=max_output_tokens)
         active_model = constrain_default_reasoning(active_model, provider, default_reasoning_effort)

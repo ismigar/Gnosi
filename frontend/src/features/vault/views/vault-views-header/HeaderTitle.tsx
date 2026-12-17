@@ -5,6 +5,7 @@ import { BrainTools } from '../../../agent/inbox/BrainTools';
 import { ReferenceImportExport } from '../../../literature/records/ReferenceImportExport';
 
 interface HeaderTitleProps {
+    readonly noteIds: readonly string[];
     readonly brainTableId?: string | null;
     readonly isFilteredView: boolean;
     readonly onClose?: (() => unknown) | null;
@@ -17,6 +18,7 @@ interface HeaderTitleProps {
 
 export function HeaderTitle({
     brainTableId,
+    noteIds,
     isFilteredView,
     onClose,
     onReferencesImported,
@@ -52,7 +54,7 @@ export function HeaderTitle({
             </div>
             <div className="flex flex-wrap items-center gap-2">
                 {brainTableId && (
-                    <BrainTools key={brainTableId} tableId={brainTableId} onChanged={onReferencesImported ? () => {
+                    <BrainTools noteIds={noteIds} key={brainTableId} tableId={brainTableId} onChanged={onReferencesImported ? () => {
                         onReferencesImported();
                     } : undefined} />
                 )}

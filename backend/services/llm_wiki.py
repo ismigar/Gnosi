@@ -39,19 +39,14 @@ from backend.domains.llm_wiki.citation_rendering import (
 from backend.domains.vault.pages.foundation_values import PageMetadata
 from backend.domains.vault.registry.records import RecordReader
 from backend.domains.vault.registry.state import RegistryData
+from backend.services.reading_job_lifecycle import (
+    configure_budget, finish_publication, notify_resource_processing_outcome as notify_resource_processing_outcome, resume_state,
+)
 from backend.services import (
     llm_wiki_config as llm_wiki_config,
-)
-from backend.services import (
     llm_wiki_extractors as llm_wiki_extractors,
-)
-from backend.services import (
     llm_wiki_indices as llm_wiki_indices,
-)
-from backend.services import (
     llm_wiki_pdf_annotations as llm_wiki_pdf_annotations,
-)
-from backend.services import (
     llm_wiki_storage as llm_wiki_storage,
 )
 from backend.utils.open_values import iterable_values, length_value
@@ -388,9 +383,11 @@ def process_resource(
     batch_size: int = 4,
     granularity: str = "balanced",
     expected_reading_identity: str = "",
+    before_publication: Callable[[], None] | None = None,
     reuse_results: bool = True, draft_source: object = None,
     review_runtime: ReadingRuntime | None = None,
     check_write: Callable[[], None] | None = None,
+    synthesis_only: bool = False,
     offline_only: bool = False,
 ) -> Dict[str, object]:
     """Run a complete blocking ingest. Call from :func:`start_ingest`."""
@@ -404,6 +401,10 @@ def process_resource(
         review_runtime = prepare_review_runtime(vault_root, runtime.snapshot)
     if review_runtime:
         review_runtime.reuse_results = reuse_results
+    if synthesis_only:
+        if not review_runtime:
+            raise RuntimeError("reading_estimate_changed")
+        runtime.synthesis_only = review_runtime.synthesis_only = True
     execution = dict(runtime.metadata)
     if review_runtime:
         execution["reviewer"] = review_runtime.metadata
@@ -447,6 +448,7 @@ def process_resource(
         resume_job_status=llm_wiki_storage.get_job_status,
         reduce_plans=_validate_and_reduce_plans,
         apply_plan=_apply_plan,
+        before_publication=before_publication,
         check_write=check_write,
         sync_annotations=llm_wiki_pdf_annotations.sync_generated_pdf_annotations,
         citation_issues=llm_wiki_pdf_annotations.reading_citation_issues,
@@ -554,6 +556,7 @@ def start_ingest(
     batch_size: int = 4,
     granularity: str = "balanced",
     expected_reading_identity: str = "",
+    before_publication: Callable[[], None] | None = None,
     queue_token: str = "", reading_plan: dict[str, object] | None = None,
 ) -> dict[str, object]:
     """Start a durable background job and return its initial state."""
@@ -570,20 +573,7 @@ def start_ingest(
             raise RuntimeError("Resource already running")
         return existing
     previous = llm_wiki_storage.get_job_status(source_page_id, source_table_id)
-    resume_checkpoint: dict[str, object] | None = None
-    resume_job_id = ""
-    if (
-        not force
-        and (previous.get("phase") in {PHASE_PARTIAL, PHASE_ERROR} or previous.get("published_with_warnings") is True)
-        and previous.get("job_id")
-    ):
-        resume_job_id = str(previous["job_id"])
-        loaded_checkpoint = llm_wiki_storage.load_checkpoint(
-            resume_job_id,
-            "reduced-plan",
-        )
-        if isinstance(loaded_checkpoint, dict):
-            resume_checkpoint = {str(key): value for key, value in loaded_checkpoint.items()}
+    resume_job_id, resume_checkpoint = resume_state(previous, force)
     from backend.domains.llm_wiki.reading_skill import SKILL_ID
     from backend.services import agent_execution_store, reading_budget, reading_queue
     from backend.services.agent_cancellation import AgentTurnCancelled
@@ -595,13 +585,14 @@ def start_ingest(
     from backend.services.llm_wiki_reading_runtime import prepare_review_runtime
     review_runtime = prepare_review_runtime(vault_root, snapshot) if snapshot.behavior_resources else None
     account = reading_budget.book_account(vault_root, source_table_id, source_page_id)
-    budget_id = reading_budget.configure(max_cost_usd, str(previous.get("budget_id") or "") if resume_job_id else "", book=account)
+    budget_id = configure_budget(previous, resume_job_id, max_cost_usd, account)
     job = llm_wiki_storage.create_job(source_table_id, source_page_id, queue_token=queue_token)
     job_id = str(job["job_id"])
     # Preserve legacy lineage on a resume; a fresh run creates its own boundary.
     llm_wiki_storage.update_job(
         job_id, budget_id=budget_id, reading_plan=reading_plan or {}, batch_size=batch_size, granularity=granularity, resume_lineage=previous.get("resume_lineage") if resume_job_id else job_id,
     )
+    guard = reading_budget.ForecastGuard(job_id)
     snapshot = create_job_run(snapshot, job_id, "knowledge.process-source")
     if review_runtime:
         review_runtime.snapshot = review_runtime.snapshot.model_copy(update={"parent_run_id": job_id})
@@ -634,8 +625,10 @@ def start_ingest(
                     batch_size=batch_size,
                     granularity=granularity,
                     expected_reading_identity=expected_reading_identity,
+                    before_publication=before_publication,
                     reuse_results=not force, draft_source=(reading_plan or {}).get("draft_source"),
                     review_runtime=review_runtime,
+                    synthesis_only=(reading_plan or {}).get("synthesis_only") is True,
                     check_write=check_write,
                 ),
                 job_id=job_id,
@@ -643,6 +636,8 @@ def start_ingest(
                 resume_checkpoint=resume_checkpoint,
                 resume_job_id=resume_job_id,
             )
+            if guard.paused_total is not None:
+                raise reading_budget.ReadingBudgetError(reading_budget.FORECAST_PAUSE)
             check_write()
             llm_wiki_storage.update_job(job_id, phase=PHASE_INDEXING, progress=90)
             from backend.services import llm_wiki_index_jobs
@@ -653,25 +648,18 @@ def start_ingest(
             report["index_report"] = index_report
             check_write()
             _on_ingest_success(source_page_id, source_table_id, report)
-            llm_wiki_storage.finish_job(
-                job_id, phase=PHASE_DONE,
-                pending_notes=report.get("pending_notes", 0),
-                pages_touched=report["pages_touched"],
-                created=report["created"],
-                updated=report["updated"],
-                model=report["model"],
-                warnings=report["warnings"],
-                reviewed=report.get("reviewed", False),
-                review_completed=report.get("review_completed", False),
-                quality_review_version=report.get("quality_review_version"),
-                quality_status=report.get("quality_status", "needs_review"),
-                coverage=report.get("coverage", []),
-                index_report=index_report,
-            )
+            finish_publication(job_id, report)
         except Exception as exc:  # noqa: BLE001
             from backend.domains.llm_wiki.recovery import processing_error_message
 
             from backend.domains.llm_wiki.review_prefix import InterruptedReview
+            if guard.paused_total is not None:
+                llm_wiki_storage.finish_job(
+                    job_id, phase=PHASE_PARTIAL, error=reading_budget.FORECAST_PAUSE,
+                    paused_forecast_usd=guard.paused_total, budget=reading_budget.status(budget_id),
+                    progress=llm_wiki_storage.get_job_status(job_id).get("progress", 0),
+                )
+                return
             error_message = processing_error_message(exc)
             logger.exception("llm_wiki ingest failed for %s: %s", source_page_id, error_message)
             checkpoint = llm_wiki_storage.load_checkpoint(job_id, "reduced-plan")
@@ -688,7 +676,7 @@ def start_ingest(
                 cv.active_vault_path.reset(token)
 
     def _run(owner: str) -> None:
-        with operation_session(snapshot), reading_budget.session(budget_id, queue_owner=owner):
+        with operation_session(snapshot), reading_budget.session(budget_id, queue_owner=owner, forecast=guard):
             agent_execution_store.update(snapshot.scope, job_id, status="running")
             _worker()
             status = llm_wiki_storage.get_job_status(job_id)
@@ -700,6 +688,13 @@ def start_ingest(
                 job_id,
                 status=run_status,
                 error=str(status.get("error") or ""),
+            )
+            notify_resource_processing_outcome(
+                job_id,
+                source_title,
+                status,
+                cancelled=run_status == "cancelled",
+                workspace_id=snapshot.scope.workspace_id,
             )
 
     from contextvars import copy_context

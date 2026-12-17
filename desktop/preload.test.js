@@ -43,8 +43,8 @@ test('exposes only the named application methods, never generic IPC primitives',
   const { api } = loadBridge();
   assert.deepEqual(Object.keys(api).sort(), [
     'chooseVaultContainer', 'closeWindow', 'downloadUpdate', 'getAppVersion', 'getBackendStatus', 'getBackendURL',
-    'getUpdateStatus', 'installUpdate', 'onCloseActiveTab', 'onOpenSettings', 'onUpdateStatus',
-    'openFormFiller', 'pickFilesystem', 'removeCloseActiveTabListener', 'removeOpenSettingsListener', 'removeUpdateListener',
+    'getUpdateStatus', 'installUpdate', 'onCloseActiveTab', 'onNavigateNotification', 'onOpenSettings', 'onUpdateStatus',
+    'openFormFiller', 'pickFilesystem', 'removeCloseActiveTabListener', 'removeNavigateNotificationListener', 'removeOpenSettingsListener', 'removeUpdateListener',
     'setApplicationMenu', 'workspaceOperation',
   ].sort());
   for (const method of Object.values(api)) assert.equal(typeof method, 'function');

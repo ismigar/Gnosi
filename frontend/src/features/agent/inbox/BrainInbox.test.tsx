@@ -63,10 +63,35 @@ describe('BrainInbox', () => {
         delete reactTestGlobal.IS_REACT_ACT_ENVIRONMENT;
     });
 
+    it('updates both counts and the open list when switching views, including an empty view', async () => {
+        mocks.fetch.mockResolvedValue({ suggestions: [
+            { id: 'a', member_ids: ['other', 'first'], title: 'Linked pair' },
+            { id: 'b', member_ids: ['second'], title: 'Separate note' },
+            { id: 'c', member_ids: null, title: 'No members' },
+        ] });
+        const show = async (noteIds: string[]) => {
+            await act(async () => { root.render(<BrainInbox open noteIds={noteIds} />); await Promise.resolve(); });
+        };
+        await show(['first']);
+        expect(container.textContent).toBe('Connections1');
+        const dialog = () => document.querySelector('[role="dialog"]')?.textContent;
+        expect(dialog()).toContain('(1)');
+        expect(dialog()).toContain('Linked pair');
+        expect(dialog()).not.toContain('Separate note');
+        await show([]);
+        expect(container.textContent).toBe('Connections');
+        expect(dialog()).toContain('No pending connections');
+        expect(dialog()).not.toContain('Linked pair');
+        await show(['second']);
+        expect(dialog()).toContain('Separate note');
+        expect(dialog()).not.toContain('Linked pair');
+        expect(mocks.dismiss).not.toHaveBeenCalled();
+    });
+
     it('loads, inspects and dismisses a read-only suggestion', async () => {
         const onAccepted = vi.fn();
         await act(async () => {
-            root.render(<BrainInbox onAccepted={onAccepted} />);
+            root.render(<BrainInbox noteIds={["page-1"]} onAccepted={onAccepted} />);
             await Promise.resolve();
         });
         const open = Array.from(container.querySelectorAll('button'))

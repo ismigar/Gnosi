@@ -26,6 +26,12 @@ export interface BackendStatus {
 export type DesktopSubscription = () => void;
 export type ApplicationMenuLabels = Readonly<Record<string, string>>;
 
+export interface NotificationNavigatePayload {
+  readonly id?: string;
+  readonly category?: string;
+  readonly actionTarget: Readonly<Record<string, unknown>>;
+}
+
 export interface FilesystemPickOptions {
   readonly mode: 'file' | 'folder' | 'any';
   readonly multiple: boolean;
@@ -147,12 +153,14 @@ export interface GnosiElectronApi {
   readonly removeOpenSettingsListener: () => void;
   readonly onCloseActiveTab: (callback: () => void) => DesktopSubscription;
   readonly removeCloseActiveTabListener: () => void;
+  readonly onNavigateNotification: (callback: (payload: NotificationNavigatePayload) => void) => DesktopSubscription;
+  readonly removeNavigateNotificationListener: () => void;
 }
 
 /** Older hosts and browser-only tests may provide only a subset of the bridge. */
 export type CompatibleElectronApi = Partial<Omit<GnosiElectronApi,
   'getBackendURL' | 'getUpdateStatus' | 'downloadUpdate' | 'installUpdate'
-  | 'onUpdateStatus' | 'onOpenSettings' | 'onCloseActiveTab' | 'openFormFiller'
+  | 'onUpdateStatus' | 'onOpenSettings' | 'onCloseActiveTab' | 'onNavigateNotification' | 'openFormFiller'
 >> & {
   readonly getBackendURL?: () => Promise<string | null | undefined>;
   readonly getUpdateStatus?: () => Promise<DesktopUpdateState | null | undefined>;
@@ -161,5 +169,6 @@ export type CompatibleElectronApi = Partial<Omit<GnosiElectronApi,
   readonly onUpdateStatus?: (callback: (state: DesktopUpdateState) => void) => DesktopSubscription | void;
   readonly onOpenSettings?: (callback: () => void) => DesktopSubscription | void;
   readonly onCloseActiveTab?: (callback: () => void) => DesktopSubscription | void;
+  readonly onNavigateNotification?: (callback: (payload: NotificationNavigatePayload) => void) => DesktopSubscription | void;
   readonly openFormFiller?: (url: string, profile: unknown) => unknown;
 };

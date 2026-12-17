@@ -15,7 +15,7 @@ const fixture = vi.hoisted(() => {
     return state;
 });
 vi.mock('./api', () => ({
-    fetchPageViews: vi.fn(), fetchVaultViews: vi.fn(), fetchVaultPagesByTable: vi.fn(), fetchVaultPage: vi.fn(),
+    fetchPageViews: vi.fn(), fetchVaultViews: vi.fn(), fetchVaultPagesByTable: vi.fn(), fetchViewCandidates: vi.fn(), fetchVaultPage: vi.fn(),
     createPageInTable: vi.fn(), updateVaultView: vi.fn(), createVaultView: vi.fn(), fetchVaultViewUsage: vi.fn(), deleteVaultView: vi.fn(),
     deleteVaultPage: vi.fn(), applyVaultTemplate: vi.fn(), patchPageMetadata: vi.fn(), patchSectionConfig: vi.fn(),
     apiErrorDetail: (_error: unknown, fallback: string) => fallback,
@@ -60,6 +60,10 @@ beforeEach(() => {
     resetBrowserTestStorage('session');
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => window.setTimeout(() => { callback(0); }, 0));
     vi.stubGlobal('cancelAnimationFrame', (id: number) => { window.clearTimeout(id); });
+    vi.mocked(api.fetchViewCandidates).mockImplementation(async id => {
+        const pages = await api.fetchVaultPagesByTable(id);
+        return { pages, total: pages.filter(row => !row.metadata.is_template).length };
+    });
     vi.mocked(api.fetchPageViews).mockResolvedValue({ page_id: 'page', sections: [section] });
     vi.mocked(api.fetchVaultViews).mockResolvedValue([anchor, other]);
     vi.mocked(api.fetchVaultPagesByTable).mockResolvedValue([

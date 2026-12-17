@@ -1,18 +1,21 @@
 """Detect and render PDF pages with tables, charts, diagrams, infographics, or content images."""
 from __future__ import annotations
 
-from collections import Counter, defaultdict
+from collections import Counter, OrderedDict, defaultdict
 from collections.abc import Sequence, Set
 from contextlib import ExitStack, closing
 from hashlib import file_digest, sha256
 from io import BytesIO
+import json
 from pathlib import Path
 import re
+from threading import Lock
 from typing import Any
 
 from PIL import Image, ImageDraw
 
 from backend.domains.llm_wiki.pdfium_access import PDFIUM_LOCK
+from backend.utils.safe_io import safe_write_json
 
 _MIN_IMAGE_PX = 48
 _MAX_RENDER_WIDTH = 1120
@@ -223,6 +226,70 @@ def _page_visual_reasons(
     return tuple(reasons)
 
 
+_VISUAL_CACHE_VERSION = 1
+_VISUAL_MEMORY_CACHE: OrderedDict[str, dict[int, tuple[str, ...]]] = OrderedDict()
+_VISUAL_CACHE_LOCK = Lock()
+
+
+def _visual_cache_path(digest: str) -> Path | None:
+    try:
+        from backend.config.data_dir import resolve_data_dir
+        return resolve_data_dir() / "llm_wiki" / "pdf-visual-pages" / f"v{_VISUAL_CACHE_VERSION}-{digest}.json"
+    except Exception:
+        return None
+
+
+def _load_visual_cache(digest: str) -> dict[int, tuple[str, ...]] | None:
+    with _VISUAL_CACHE_LOCK:
+        cached = _VISUAL_MEMORY_CACHE.get(digest)
+        if cached is not None:
+            _VISUAL_MEMORY_CACHE.move_to_end(digest)
+            return dict(cached)
+    path = _visual_cache_path(digest)
+    if path is None or not path.exists():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if data.get("version") != _VISUAL_CACHE_VERSION or data.get("source_sha256") != digest:
+            return None
+        raw_pages = data.get("pages")
+        if not isinstance(raw_pages, dict):
+            return None
+        parsed = {int(k): tuple(str(r) for r in v) for k, v in raw_pages.items() if isinstance(v, list)}
+    except (OSError, ValueError, TypeError):
+        return None
+    with _VISUAL_CACHE_LOCK:
+        _VISUAL_MEMORY_CACHE[digest] = dict(parsed)
+        _VISUAL_MEMORY_CACHE.move_to_end(digest)
+        if len(_VISUAL_MEMORY_CACHE) > 32:
+            _VISUAL_MEMORY_CACHE.popitem(last=False)
+    return parsed
+
+
+def _store_visual_cache(digest: str, result: dict[int, tuple[str, ...]]) -> None:
+    with _VISUAL_CACHE_LOCK:
+        _VISUAL_MEMORY_CACHE[digest] = dict(result)
+        _VISUAL_MEMORY_CACHE.move_to_end(digest)
+        if len(_VISUAL_MEMORY_CACHE) > 32:
+            _VISUAL_MEMORY_CACHE.popitem(last=False)
+    path = _visual_cache_path(digest)
+    if path is None:
+        return
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        safe_write_json(
+            path,
+            {
+                "version": _VISUAL_CACHE_VERSION,
+                "source_sha256": digest,
+                "pages": {str(k): list(v) for k, v in result.items()},
+            },
+            ensure_ascii=False,
+        )
+    except OSError:
+        pass
+
+
 def detect_visual_pdf_pages(
     path: Path,
     digest: str,
@@ -236,6 +303,11 @@ def detect_visual_pdf_pages(
         with path.open("rb") as stream:
             if file_digest(stream, "sha256").hexdigest() != digest:
                 return {}
+            cached = _load_visual_cache(digest)
+            if cached is not None:
+                if pages is None:
+                    return cached
+                return {number: reasons for number, reasons in cached.items() if number in pages}
             stream.seek(0)
             reader = PdfReader(stream)
             total_pages = len(reader.pages)
@@ -243,13 +315,16 @@ def detect_visual_pdf_pages(
             if not target_pages:
                 return {}
             page_images, hash_counts = _sample_page_images(reader, target_pages, total_pages)
-            return {
+            result = {
                 number: reasons
                 for number in target_pages
                 if (reasons := _page_visual_reasons(
                     reader.pages[number - 1], page_images.get(number, []), hash_counts,
                 ))
             }
+            if pages is None:
+                _store_visual_cache(digest, result)
+            return result
     except (OSError, ValueError, IndexError, KeyError, TypeError, PdfReadError):
         return {}
 

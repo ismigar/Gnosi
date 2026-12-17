@@ -1,3 +1,4 @@
+import { ForecastPause } from './ForecastPause';
 import { ReadingProgressDetails } from './ReadingProgressDetails';
 import { BusySpinner, ProgressBar } from '../../../../shared/ui/loading/ActivityIndicator';
 import { ModalPortal } from '../../../../shared/ui/ModalPortal';
@@ -16,7 +17,7 @@ import {
     getProcessPhase,
     getProgressPercent,
     isProviderRateLimit,
-    remainingBookBudget,
+    forecastPause, remainingBookBudget,
     type ProcessResourceState,
 } from './processResourceModel';
 
@@ -37,7 +38,8 @@ interface ProcessResourceModalViewProps {
     readonly canPublishWithWarnings?: boolean;
     readonly onPublishWithWarnings?: () => Promise<void>;
     readonly fresh: boolean;
-    readonly onReprocess: () => void;
+    readonly deleteExistingNotes?: boolean;
+    readonly onReprocess: (options?: { readonly deleteExistingNotes?: boolean }) => void;
     readonly error: string;
     readonly force: boolean;
     readonly job: ResourceProcessingJob | null;
@@ -50,13 +52,34 @@ interface ProcessResourceModalViewProps {
 }
 
 
+function isReadingWarningNotice(job: ResourceProcessingJob | null): boolean {
+    return job?.reading_stop_reason === 'review_output_limit'
+        || Boolean(job?.error?.startsWith('reading_passages_pending:'))
+        || job?.error === 'reading_budget_exhausted'
+        || job?.error === 'reading_budget_pending_cost'
+        || job?.error === 'reading_budget_forecast_exceeded';
+}
+
+const NOTICE_STYLES = {
+    warning: {
+        box: 'flex items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3',
+        icon: 'text-amber-600 dark:text-amber-400 shrink-0 mt-0.5',
+        text: 'text-xs text-amber-700 dark:text-amber-300 min-w-0 flex-1 [overflow-wrap:anywhere]',
+    },
+    error: {
+        box: 'flex items-start gap-3 rounded-lg border border-red-500/30 bg-red-500/5 p-3',
+        icon: 'text-red-500 shrink-0 mt-0.5',
+        text: 'text-xs text-red-500 min-w-0 flex-1 [overflow-wrap:anywhere]',
+    },
+} as const;
+
 export function ProcessResourceModalView({
     estimate, estimateError, budgetLimit, onBudgetLimit,
     granularity, onGranularity,
     extendingBudget, extendBudgetError, onExtendBudget, canStart,
     canPublishSaved = false, onPublishSaved,
     canPublishWithWarnings = false, onPublishWithWarnings,
-    fresh, onReprocess,
+    fresh, deleteExistingNotes = false, onReprocess,
     error,
     force,
     job,
@@ -74,6 +97,7 @@ export function ProcessResourceModalView({
         values: Readonly<Record<string, string | number>> = {},
     ): string => t(`llm_wiki.${key}`, { defaultValue, ...values });
     const incompatible = (estimate?.incompatible_saved_chunks ?? 0) > 0;
+    const pause = state === 'error' && !fresh ? forecastPause(job, estimate) : null;
     const stopped = job?.budget;
     const available = remainingBookBudget(estimate, budgetLimit);
     const previousBudgetWarning = (job?.error === 'reading_budget_exhausted' || job?.error === 'reading_budget_pending_cost')
@@ -86,13 +110,61 @@ export function ProcessResourceModalView({
     const phase = getProcessPhase(job);
     const touched = countTouchedPages(job);
     const progress = getProgressPercent(job);
+    const existingLinkedNotes = estimate?.existing_linked_notes ?? 0;
+    const [justPublished, setJustPublished] = useState(false);
     const publishedWithWarnings = state === 'done' && job?.published_with_warnings === true;
+    const showPublishedResume = publishedWithWarnings && !justPublished;
+    const retryPublished = state === 'error' && job?.published_with_warnings === true && !fresh;
+    const restartRequired = incompatible && !retryPublished;
+    const steps = estimate?.pending_review_steps;
+    const resumeLabel = steps?.length === 1 && steps[0] === 'synthesis'
+        ? translate('complete_synthesis', 'Complete the final synthesis')
+        : steps?.length ? translate('complete_remaining', 'Complete only what remains')
+            : translate('resume_published_review', 'Resume verification');
+    const canStartFromScratch = !pause && !incompatible
+        && !fresh
+        && (
+            ((state === 'confirm' || state === 'error')
+                && ((estimate?.saved_chunks ?? 0) > 0
+                    || existingLinkedNotes > 0
+                    || (state === 'error' && !estimate && (job?.chunks_done ?? 0) > 0)))
+            || showPublishedResume
+        );
     const [warningConfirmation, setWarningConfirmation] = useState<ResourceProcessingEstimate | null>(null);
+    const [startFromScratchConfirmOpen, setStartFromScratchConfirmOpen] = useState(false);
     const showWarningAction = Boolean((state === 'confirm' || state === 'error') && estimate
-        && canPublishWithWarnings && !canPublishSaved && onPublishWithWarnings);
+        && !extendingBudget && canPublishWithWarnings && !canPublishSaved && onPublishWithWarnings);
+    const warning = isReadingWarningNotice(job);
+    const noticeStyle = warning ? NOTICE_STYLES.warning : NOTICE_STYLES.error;
+    const failure = state === 'error' && (!pause || error !== t('llm_wiki.reading_budget_forecast_exceeded')) && !checkingBudget && !budgetRestored ? (
+        <div role={warning ? 'status' : 'alert'} data-tone={warning ? 'warning' : 'error'} className={noticeStyle.box}>
+            <AlertTriangle className={noticeStyle.icon} size={18} />
+            <div className={noticeStyle.text}>
+                {job?.reading_stop_reason === 'review_output_limit' ? translate(
+                    'review_output_limit',
+                    'The reviewer reached its response limit. Validated notes are saved. Resume to review the remaining notes.',
+                ) : isProviderRateLimit(error) ? translate(
+                    'error_rate_limit',
+                    'The AI provider is limiting requests. Wait a few minutes or check your account limits, then retry.',
+                ) : error}
+                {job?.error && job.error !== error ? (
+                    <details className="mt-2">
+                        <summary>{translate('error_details', 'Technical details')}</summary>
+                        <p className="mt-2 whitespace-pre-wrap">{job.error}</p>
+                    </details>
+                ) : null}
+                {!fresh && !retryPublished && (job?.chunks_done ?? 0) > 0 ? (
+                    <p className="mt-2">
+                        {translate(
+                            'resume_hint',
+                            'Completed fragments are saved and will be reused if the source and processing instructions have not changed.',
+                        )}
+                    </p>
+                ) : null}
+            </div>
+        </div>
+    ) : null;
     const warningAction = translate('publish_with_warnings_action', 'Publish with warnings');
-    const warningExplanation = translate('publish_with_warnings_message',
-        'Pending notes will be marked “Pending verification” with the reason and source. No additional AI calls will be made.');
 
     return createPanePortal(
         <><ModalPortal><div
@@ -120,7 +192,7 @@ export function ProcessResourceModalView({
                         )}
                     </h2>
                     <button
-                        aria-label={t('common.close', 'Close')}
+                        aria-label={pause ? translate('forecast_leave_paused', 'Leave paused') : t('common.close', 'Close')}
                         className="gnosi-close-btn"
                         onClick={onDismiss}
                     >
@@ -135,27 +207,37 @@ export function ProcessResourceModalView({
                         </p>
                     ) : null}
 
-                    {state === 'confirm' && force ? (
-                        <p className="text-xs font-semibold text-[var(--text-secondary)] leading-relaxed">
-                            {translate(
-                                'modal_reprocess_intro',
-                                'All configured sources will be processed again without duplicating managed notes.',
-                            )}
+                    {(state === 'confirm' || state === 'error' || showPublishedResume) && force && !pause ? (
+                        <p className={`text-xs font-semibold leading-relaxed ${deleteExistingNotes ? 'text-red-600 dark:text-red-400' : 'text-[var(--text-secondary)]'}`}>
+                            {deleteExistingNotes && existingLinkedNotes > 0
+                                ? translate(
+                                    'modal_reprocess_delete_intro',
+                                    'All configured sources will be processed from scratch. The {{count}} existing notes linked to this resource will be moved to the trash just before the new notes are written.',
+                                    { count: existingLinkedNotes },
+                                )
+                                : translate(
+                                    'modal_reprocess_intro',
+                                    'All configured sources will be processed again without duplicating managed notes.',
+                                )}
                         </p>
                     ) : null}
 
-                    {state === 'confirm' || state === 'error' || publishedWithWarnings ? (
+                    {retryPublished && failure}
+                    {pause && estimate && onExtendBudget ? (
+                        <ForecastPause pause={pause} estimate={estimate} busy={extendingBudget ?? false}
+                            error={extendBudgetError ?? ""} authorize={onExtendBudget} />
+                    ) : state === 'confirm' || state === 'error' || showPublishedResume ? (
                         <ProcessResourcePreflight estimate={estimate} estimateError={estimateError}
                             budgetLimit={budgetLimit} onBudgetLimit={onBudgetLimit}
                             granularity={granularity} onGranularity={onGranularity}
-                            resumePublished={publishedWithWarnings}
+                            resumePublished={retryPublished || (showPublishedResume && !fresh)}
                             extendingBudget={extendingBudget} extendBudgetError={extendBudgetError}
                             onExtendBudget={onExtendBudget} />
                     ) : null}
 
                     {(state === 'confirm' || state === 'error') && <QueuePreflight />}
 
-                    {job && <ReadingProgressDetails job={job} estimate={estimate} />}
+                    {job && !pause && <ReadingProgressDetails job={job} estimate={estimate} />}
                     {state === 'running' ? (
                         <div className="flex items-center gap-3 rounded-lg border border-[var(--border-primary)] p-3">
                             {progress === null && <BusySpinner className="text-[var(--gnosi-primary)]" size={18} />}
@@ -189,49 +271,19 @@ export function ProcessResourceModalView({
                         </div>
                     ) : null}
 
-                    {state === 'done' ? <ProcessResourceResult job={job} /> : null}
+                    {state === 'done' ? <ProcessResourceResult job={job} historical={showPublishedResume && !fresh && Boolean(steps?.length)} /> : null}
 
-                    {state === 'error' && !checkingBudget && !budgetRestored ? (
-                        <div className="flex items-start gap-3 rounded-lg border border-red-500/30 bg-red-500/5 p-3">
-                            <AlertTriangle
-                                className="text-red-500 shrink-0 mt-0.5"
-                                size={18}
-                            />
-                            <div className="text-xs text-red-500 min-w-0 flex-1 [overflow-wrap:anywhere]">
-                                {job?.reading_stop_reason === 'review_output_limit' ? translate(
-                                    'review_output_limit',
-                                    'The reviewer reached its response limit. Validated notes are saved. Resume to review the remaining notes.',
-                                ) : isProviderRateLimit(error) ? translate(
-                                    'error_rate_limit',
-                                    'The AI provider is limiting requests. Wait a few minutes or check your account limits, then retry.',
-                                ) : error}
-                                {job?.error && job.error !== error ? (
-                                    <details className="mt-2">
-                                        <summary>{translate('error_details', 'Technical details')}</summary>
-                                        <p className="mt-2 whitespace-pre-wrap">{job.error}</p>
-                                    </details>
-                                ) : null}
-                                {(job?.chunks_done ?? 0) > 0 ? (
-                                    <p className="mt-2">
-                                        {translate(
-                                            'resume_hint',
-                                            'Completed fragments are saved and will be reused if the source and processing instructions have not changed.',
-                                        )}
-                                    </p>
-                                ) : null}
-                            </div>
-                        </div>
-                    ) : null}
+                    {!retryPublished && failure}
                 </div>
 
                 <div className="px-5 py-3 border-t border-[var(--border-primary)] bg-[var(--bg-secondary)] flex flex-wrap justify-end gap-2">
-                    {(state === 'confirm' || state === 'error') && canPublishSaved && onPublishSaved ? (
+                    {(state === 'confirm' || state === 'error') && !extendingBudget && canPublishSaved && onPublishSaved ? (
                         <button
                             type="button"
                             className="px-3 py-2 border border-emerald-500/50 rounded-md text-sm font-bold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 transition-colors mr-auto"
                             onClick={onPublishSaved}
                         >
-                            {translate('publish_saved_action', 'Publish now (no AI)')}
+                            {translate('publish_saved_action', 'Publish now')}
                         </button>
                     ) : null}
                     {showWarningAction ? (
@@ -241,6 +293,15 @@ export function ProcessResourceModalView({
                             onClick={() => { setWarningConfirmation(estimate); }}
                         >
                             {warningAction}
+                        </button>
+                    ) : null}
+                    {canStartFromScratch ? (
+                        <button
+                            type="button"
+                            className="px-4 py-2 border border-[var(--border-primary)] rounded-md text-sm font-bold text-[var(--text-secondary)]/80 hover:bg-[var(--bg-primary)] transition-colors"
+                            onClick={() => { setStartFromScratchConfirmOpen(true); }}
+                        >
+                            {translate('start_from_scratch', 'Start from scratch')}
                         </button>
                     ) : null}
                     {state === 'confirm' ? (
@@ -255,7 +316,7 @@ export function ProcessResourceModalView({
                                 className="px-4 py-2 rounded-md text-sm font-bold text-white bg-[var(--gnosi-primary)] hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
                                 disabled={!incompatible && !canStart}
                                 data-autofocus="true"
-                                onClick={incompatible ? onReprocess : onStart}
+                                onClick={() => { if (incompatible) onReprocess(); else onStart(); }}
                             >
                                 {incompatible || fresh ? translate('reprocess', 'Reprocess') : translate('modal_confirm', 'Process')}
                             </button>
@@ -266,26 +327,26 @@ export function ProcessResourceModalView({
                             className="px-4 py-2 rounded-md text-sm font-bold text-white bg-[var(--gnosi-primary)] hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
                             onClick={onCancel}
                         >
-                            {t('common.close', 'Close')}
+                            {pause ? translate('forecast_leave_paused', 'Leave paused') : t('common.close', 'Close')}
                         </button>
                     ) : null}
-                    {publishedWithWarnings ? (
+                    {showPublishedResume ? (
                         <button
                             type="button"
                             disabled={!canStart}
                             className="px-4 py-2 rounded-md text-sm font-bold text-white bg-[var(--gnosi-primary)] hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
                             onClick={onStart}
                         >
-                            {translate('resume_published_review', 'Resume verification')}
+                            {fresh ? translate('reprocess', 'Reprocess') : resumeLabel}
                         </button>
                     ) : null}
-                    {state === 'error' ? (
+                    {state === 'error' && !pause?.gap ? (
                         <button
-                            disabled={!incompatible && !canStart}
+                            disabled={!restartRequired && !canStart}
                             className="px-4 py-2 rounded-md text-sm font-bold text-white bg-[var(--gnosi-primary)] hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
-                            onClick={incompatible ? onReprocess : onStart}
+                            onClick={() => { if (restartRequired) onReprocess(); else onStart(); }}
                         >
-                            {incompatible || fresh ? translate('reprocess', 'Reprocess') : translate('retry', 'Retry')}
+                            {restartRequired || fresh ? translate('reprocess', 'Reprocess') : pause ? translate('forecast_resume', 'Resume processing') : retryPublished ? resumeLabel : translate('retry', 'Retry')}
                         </button>
                     ) : null}
                     {state === 'running' ? (
@@ -299,21 +360,79 @@ export function ProcessResourceModalView({
                 </div>
             </div>
         </div></ModalPortal>
-            {showWarningAction && warningConfirmation === estimate ? (
-                <ConfirmModal
-                    isOpen
-                    title={translate('publish_with_warnings_confirm', 'Publish notes pending verification?')}
-                    message={warningExplanation}
-                    confirmText={warningAction}
-                    autofocusConfirm={false}
-                    confirmOnEnter={false}
-                    isDestructive={false}
-                    onClose={() => { setWarningConfirmation(null); }}
-                    onConfirm={async () => {
-                        setWarningConfirmation(null);
-                        await onPublishWithWarnings?.();
-                    }}
-                />
-            ) : null}
+            <ProcessResourceConfirmations
+                existingLinkedNotes={existingLinkedNotes}
+                onCloseStartFromScratch={() => { setStartFromScratchConfirmOpen(false); }}
+                onCloseWarning={() => { setWarningConfirmation(null); }}
+                onConfirmStartFromScratch={() => {
+                    setStartFromScratchConfirmOpen(false);
+                    onReprocess({ deleteExistingNotes: true });
+                }}
+                onConfirmWarning={async () => {
+                    setWarningConfirmation(null);
+                    setJustPublished(true);
+                    await onPublishWithWarnings?.();
+                }}
+                showStartFromScratch={startFromScratchConfirmOpen}
+                showWarning={showWarningAction && warningConfirmation === estimate}
+                translate={translate}
+                warningAction={warningAction}
+            />
         </>, document.body);
+}
+
+interface ConfirmationsProps {
+    readonly existingLinkedNotes: number;
+    readonly showWarning: boolean;
+    readonly showStartFromScratch: boolean;
+    readonly warningAction: string;
+    readonly translate: (key: string, defaultValue: string, values?: Readonly<Record<string, string | number>>) => string;
+    readonly onCloseWarning: () => void;
+    readonly onConfirmWarning: () => Promise<void>;
+    readonly onCloseStartFromScratch: () => void;
+    readonly onConfirmStartFromScratch: () => void;
+}
+
+function ProcessResourceConfirmations({
+    existingLinkedNotes, showWarning, showStartFromScratch, warningAction,
+    translate, onCloseWarning, onConfirmWarning, onCloseStartFromScratch, onConfirmStartFromScratch,
+}: ConfirmationsProps) {
+    return <>
+        {showWarning ? (
+            <ConfirmModal
+                isOpen
+                title={translate('publish_with_warnings_confirm', 'Publish notes pending verification?')}
+                message={translate('publish_with_warnings_message',
+                    'Pending notes will be marked “Pending verification” with the reason and source. No additional AI calls will be made.')}
+                confirmText={warningAction}
+                autofocusConfirm={false}
+                confirmOnEnter={false}
+                isDestructive={false}
+                onClose={onCloseWarning}
+                onConfirm={onConfirmWarning}
+            />
+        ) : null}
+        {showStartFromScratch ? (
+            <ConfirmModal
+                isOpen
+                title={translate('start_from_scratch_confirm_title', 'Start from scratch?')}
+                message={existingLinkedNotes > 0
+                    ? translate(
+                        'start_from_scratch_confirm_with_notes',
+                        'Saved progress will be discarded when processing starts. The {{count}} existing notes linked to this resource will be moved to the trash just before the new notes are written. Continue?',
+                        { count: existingLinkedNotes },
+                    )
+                    : translate(
+                        'start_from_scratch_confirm_no_notes',
+                        'Saved progress for this resource will be discarded and processing will start from the beginning. Continue?',
+                    )}
+                confirmText={translate('start_from_scratch', 'Start from scratch')}
+                autofocusConfirm={false}
+                confirmOnEnter={false}
+                isDestructive={true}
+                onClose={onCloseStartFromScratch}
+                onConfirm={onConfirmStartFromScratch}
+            />
+        ) : null}
+    </>;
 }

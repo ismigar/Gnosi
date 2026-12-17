@@ -67,6 +67,7 @@ def test_process_resource_routes_preserve_start_and_status_shapes(
         batch_size: int,
         granularity: str,
         estimate_id: str,
+        delete_existing_notes: bool,
     ) -> dict[str, object]:
         assert resource_id == "resource-1"
         assert source_table_id == "resources"
@@ -76,6 +77,7 @@ def test_process_resource_routes_preserve_start_and_status_shapes(
         assert batch_size == 4
         assert granularity == "balanced"
         assert estimate_id == ""
+        assert delete_existing_notes is False
         return started
 
     def fake_status(resource_id: str, *, source_table_id: str) -> dict[str, object]:
@@ -102,3 +104,52 @@ def test_process_resource_routes_preserve_start_and_status_shapes(
 
     assert start_result == started
     assert status_result == job
+
+
+def test_linked_brain_notes_and_trash_only_match_owned_or_exclusive_notes(
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+    from backend.domains.llm_wiki import legacy_ports
+    from backend.services import llm_wiki_actions, llm_wiki_storage
+
+    owned = tmp_path / "owned.md"
+    exclusive = tmp_path / "exclusive.md"
+    shared = tmp_path / "shared.md"
+    system_idx = tmp_path / "index.md"
+    other = tmp_path / "other.md"
+    for p in (owned, exclusive, shared, system_idx, other):
+        p.write_text("# Note\n", encoding="utf-8")
+
+    pages = [
+        SimpleNamespace(id="n-owned", path=owned, metadata={"llm_wiki_resource_id": "res-1"}),
+        SimpleNamespace(id="n-exclusive", path=exclusive, metadata={"Font · Recursos": ["[[Book|res-1]]"]}),
+        SimpleNamespace(id="n-shared", path=shared, metadata={"Font · Recursos": ["[[Book|res-1]]", "[[Other|res-2]]"]}),
+        SimpleNamespace(id="n-index", path=system_idx, metadata={"llm_wiki_role": "resource-index", "llm_wiki_resource_id": "res-1"}),
+        SimpleNamespace(id="n-other", path=other, metadata={"Font · Recursos": ["[[Other|res-2]]"]}),
+    ]
+    monkeypatch.setattr(legacy_ports, "table_by_id", lambda _tid: {"id": "brain", "properties": []})
+    monkeypatch.setattr(legacy_ports, "table_pages", lambda _tid: pages)
+    monkeypatch.setattr(llm_wiki_storage, "page_metadata", lambda page: dict(page.metadata))
+
+    matched = llm_wiki_actions.linked_brain_notes("res-1", "brain")
+    assert [pid for pid, _ in matched] == ["n-owned", "n-exclusive"]
+
+    trashed_calls: list[str] = []
+    removed_links: list[str] = []
+    removed_index: list[str] = []
+    emitted: list[str] = []
+    from backend.api import vault_routes as legacy_vault_routes
+    from backend.domains.vault.files import route_composition
+    monkeypatch.setattr(legacy_vault_routes, "_move_page_to_trash", lambda pid, _fp: trashed_calls.append(pid) or {})
+    monkeypatch.setattr(legacy_vault_routes, "remove_from_link_index", lambda pid: removed_links.append(pid))
+    monkeypatch.setattr(route_composition, "_remove_page_from_index_cache", lambda pid, _fp: removed_index.append(pid))
+    monkeypatch.setattr(route_composition, "_emit_page_deleted_event", lambda pid: emitted.append(pid))
+
+    trashed = llm_wiki_actions.trash_linked_brain_notes("res-1", "brain")
+    assert trashed == ["n-owned", "n-exclusive"]
+    assert trashed_calls == ["n-owned", "n-exclusive"]
+    assert removed_links == ["n-owned", "n-exclusive"]
+    assert removed_index == ["n-owned", "n-exclusive"]
+    assert emitted == ["n-owned", "n-exclusive"]

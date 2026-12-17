@@ -6,9 +6,9 @@ import { isCalendarPage } from '../../../shared/records/model/schemaUtils';
 import { applyDefaultFormulasToMetadata } from '../properties/defaultFormulaUtils';
 import type { Page, Metadata } from './types';
 import type { DashboardState } from './useDashboardState';
-type Context = Pick<DashboardState, 'activeTableId' | 'pages' | 'pagesRef' | 'registry' | 'schema' | 'setGlobalIndex' | 'setPages' | 'setTableNotes' | 'setTableTemplates' | 't' | 'visibleTableRecordsById'>;
+type Context = Pick<DashboardState, 'activeTableId' | 'pages' | 'pagesRef' | 'registry' | 'schema' | 'setPages' | 'setTableNotes' | 'setTableTemplates' | 'visibleTableRecordsById'>;
 export function useRecordCatalog(context: Context) {
-    const { activeTableId, pages, pagesRef, registry, setGlobalIndex, setPages, setTableNotes, setTableTemplates, t, visibleTableRecordsById } = context;
+    const { activeTableId, pages, pagesRef, registry, setPages, setTableNotes, setTableTemplates, visibleTableRecordsById } = context;
     const getSchemaFromTableId = useCallback((tableId: string | null) => {
         if (!tableId)
             return {};
@@ -101,11 +101,7 @@ export function useRecordCatalog(context: Context) {
             setTableNotes(cachedVisible || getVisibleTableRecords(dedupedPages, activeTableId, dedupedPages));
             setTableTemplates(dedupedPages.filter(page => matchesActiveTable(page) && page.metadata?.is_template));
         }
-        setGlobalIndex(prev => ({
-            ...prev,
-            ...Object.fromEntries(dedupedPages.map(page => [page.id, page.title || t('common.untitled')]))
-        }));
-    }, [pagesRef, setPages, activeTableId, setGlobalIndex, visibleTableRecordsById, setTableNotes, getVisibleTableRecords, setTableTemplates, resolvePageTableId, t]);
+    }, [pagesRef, setPages, activeTableId, visibleTableRecordsById, setTableNotes, getVisibleTableRecords, setTableTemplates, resolvePageTableId]);
     const updatePageMetadataLocal = useCallback((pageId: string, partialMetadata: Metadata) => {
         if (!pageId)
             return;

@@ -128,3 +128,16 @@ export function getStartErrorMessage(
     if (detail === NO_BRAIN_TABLE_ERROR) return missingTableMessage;
     return detail || genericMessage;
 }
+
+export function forecastPause(job: ResourceProcessingJob | null | undefined, estimate: ResourceProcessingEstimate | null) {
+    if (job?.error !== 'reading_budget_forecast_exceeded' || job.running) return null;
+    const budget = estimate?.budget;
+    const projected = job.reading_cost?.forecast_total_usd;
+    if (!budget || budget.id !== job.budget?.id || projected == null || !estimate.priced
+        || estimate.cost_usd == null || estimate.incompatible_saved_chunks) return null;
+    const committed = budget.spent_usd + budget.reserved_usd;
+    const total = Math.max(projected, committed + estimate.cost_usd);
+    const limit = committed + remainingBookBudget(estimate, budget.limit_usd);
+    const shortfall = total - limit;
+    return { budget, total, limit, gap: shortfall > 1e-12 ? shortfall : 0 };
+}

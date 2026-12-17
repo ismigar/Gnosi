@@ -130,9 +130,10 @@ def reading_chunks(
     for origin in origins:
         local: list[dict[str, object]] = []
         current: list[dict[str, object]] = []
+        current_encoded: list[str] = []
 
         def flush() -> None:
-            nonlocal current
+            nonlocal current, current_encoded
             if current:
                 local.append(
                     {
@@ -146,17 +147,20 @@ def reading_chunks(
                     }
                 )
                 current = []
+                current_encoded = []
 
         for raw in records(origin.get("segments")):
             for segment in split_segment(raw, max(256, budget - 512), count):
+                seg_encoded = encoded(segment)
                 if current and (
                     _section(segment) != _section(current[-1])
                     or count(_delivery(current + [segment])) > budget - 256
                     # The preflight validates full locators before quote binding.
-                    or count(encoded(current + [segment])) > 2 * budget
+                    or count("[" + ",".join((*current_encoded, seg_encoded)) + "]") > 2 * budget
                 ):
                     flush()
                 current.append(segment)
+                current_encoded.append(seg_encoded)
         flush()
         for index, chunk in enumerate(local):
             neighbours = []

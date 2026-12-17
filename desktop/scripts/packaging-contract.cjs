@@ -16,6 +16,7 @@ const REQUIRED_RUNTIME_FILES = Object.freeze([
   'google-sign-in.js',
   'microsoft-sign-in.js',
   'ipc-handlers.js',
+  'native-notifications.js',
   'backend-process.js',
   'backend-proxy.js',
   'vault-startup.js',

@@ -573,3 +573,30 @@ def test_unchanged_json_limit_at_half_cent_boundary():
     budget.configure(wire, identifier, book=book)
     with ledger.connect() as db:
         assert db.execute("SELECT limit_usd FROM reading_budgets WHERE id=?", (identifier,)).fetchone()[0] == "19.484999999999999"
+
+
+@pytest.mark.parametrize("limit,blocked", [(2, False), (1.2, False), (1.1999, True)])
+def test_forecast_guard_distinguishes_quote_from_limit(monkeypatch, limit, blocked):
+    from backend.services import llm_wiki_storage, reading_progress
+    identifier = budget.configure(limit)
+    plan = reading_progress.baseline({"cost_usd": 1})
+    job = {"progress": 50, "reading_plan": plan}
+    monkeypatch.setattr(llm_wiki_storage, "get_job_status", lambda _: job)
+    with budget.session(identifier, forecast=budget.ForecastGuard("job")):
+        def reserve(key):
+            budget.reserve(key, "text", {"max_tokens": 10}, {"cost_in": 1, "cost_out": 1}, "openrouter")
+
+        reserve("first")
+        with ledger.connect() as db:
+            budget.settle(db, "first", .6)
+        assert reading_progress.forecast(job, budget.status(identifier), plan)["forecast_warning"]
+        if blocked:
+            with pytest.raises(budget.ReadingBudgetError, match="forecast_exceeded"):
+                reserve("second")
+            job["progress"] = 99
+            with pytest.raises(budget.ReadingBudgetError, match="forecast_exceeded"):
+                reserve("third")
+            assert budget.status(identifier)["reserved_usd"] == 0
+        else:
+            reserve("second")
+            assert budget.status(identifier)["reserved_usd"] > 0

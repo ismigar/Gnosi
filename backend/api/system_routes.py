@@ -4,112 +4,33 @@ import asyncio
 import json
 import os
 import unicodedata
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from collections.abc import Mapping, Sequence
 from typing import TypeGuard
 
 import psutil
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
-from sqlalchemy.orm import Session
 
 from backend.config.env_config import default_host_helper_url
-from backend.data.management_db import get_mgmt_db
+from backend.domains.system.notification_routes import router as notification_router
 from backend.domains.system.schemas import (
     BrowseRequest,
-    ClearNotificationsResponse,
     FilesystemBrowseResponse,
     FilesystemSearchResponse,
     NativePickAvailabilityResponse,
     NativePickRequest,
     NativePickResponse,
-    NotificationCreate,
-    NotificationPageResponse,
     SearchRequest,
     SystemGraphVisualizationResponse,
     SystemStatsResponse,
 )
-from backend.models.notification import Notification, NotificationResponse
 from backend.services.graph_service import GraphService
 from backend.services.workspace_service import require_role
 from backend.utils.errors import safe_error_detail
 
 router = APIRouter()
-
-
-@router.get("/notifications", response_model=NotificationPageResponse)
-async def get_notifications(
-    limit: int = 50, offset: int = 0, db: Session = Depends(get_mgmt_db)
-) -> dict[str, object]:
-    """Returns system notifications with pagination."""
-    query = db.query(Notification)
-    total = query.count()
-    items = query.order_by(Notification.created_at.desc()).offset(offset).limit(limit).all()
-
-    return {
-        "items": [NotificationResponse.model_validate(i) for i in items],
-        "total": total,
-        "limit": limit,
-        "offset": offset,
-        "has_more": total > offset + limit,
-    }
-
-
-@router.post("/notifications", response_model=NotificationResponse)
-async def create_notification(
-    payload: NotificationCreate,
-    db: Session = Depends(get_mgmt_db),
-) -> NotificationResponse:
-    """Persist a notification to the central log.
-
-    Clients (frontend, scripts) write here so that errors,
-    successes, and warnings end up in the Control Center and not only as ephemeral
-    toasts. No role protection: any authenticated caller can
-    log entries here (it's a log, not a destructive action).
-
-    """
-    try:
-        level = (payload.level or "INFO").strip().upper()
-        if level not in {"INFO", "SUCCESS", "WARNING", "ERROR"}:
-            level = "INFO"
-        notif = Notification(
-            workspace_id=payload.workspace_id or "default",
-            title=(payload.title or "").strip()[:200] or "(sense títol)",
-            message=(payload.message or "")[:4000],
-            level=level,
-        )
-        db.add(notif)
-        db.commit()
-        db.refresh(notif)
-        return NotificationResponse.model_validate(notif)
-    except Exception as e:
-        db.rollback()
-        raise HTTPException(
-            status_code=500,
-            detail=safe_error_detail(e, "POST /notifications"),
-        )
-
-
-@router.delete(
-    "/notifications",
-    response_model=ClearNotificationsResponse,
-    dependencies=[Depends(require_role("admin"))],
-)
-async def clear_notifications(db: Session = Depends(get_mgmt_db)) -> dict[str, object]:
-    """Deletes all system notifications."""
-    try:
-        db.query(Notification).delete()
-        db.commit()
-        return {"success": True, "message": "All notifications deleted"}
-    except Exception as e:
-        db.rollback()
-        # Previously returned 200 with body {success: False}, so the frontend couldn't
-        # distinguish it from a success. Now HTTPException(500) so that axios
-        # reject the promise so the caller can react.
-        raise HTTPException(
-            status_code=500,
-            detail=safe_error_detail(e, "DELETE /notifications"),
-        )
+router.routes.extend(notification_router.routes)
 
 
 def _browser_roots() -> tuple[str, str, dict[str, str | None], list[Path]]:

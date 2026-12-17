@@ -122,6 +122,7 @@ for (const canonical of valueStates) {
             ? '/compatibility/data' : expectedDirectory,
           BACKEND_PORT: '5002',
           LOGGING_LEVEL: 'info',
+          GNOSI_NATIVE_NOTIFIER: 'electron',
         });
         assert.notStrictEqual(environment, baseEnvironment);
         assert.deepEqual(baseEnvironment, before);
@@ -151,6 +152,7 @@ test('inherited unrelated entries survive and each result is an independent copy
     GNOSI_LOCAL_DATA: '/older/data',
     BACKEND_PORT: '5003',
     LOGGING_LEVEL: 'info',
+    GNOSI_NATIVE_NOTIFIER: 'electron',
   });
   assert.deepEqual(second, first);
   assert.notStrictEqual(first, second);

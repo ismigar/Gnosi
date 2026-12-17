@@ -24,7 +24,7 @@ export function useDashboardActions() {
     const state = useDashboardState();
     const records = useRecordCatalog(state);
     const index = useGlobalIndex(state);
-    const data = useDataLoading({ ...state, ...records, ...index });
+    const data = useDataLoading({ ...state, ...records });
     useExternalCatalogRefresh(async signal => {
         const [pages, globalIndex] = await Promise.all([
             state.fullPageCatalogLoadedRef.current ? fetchVaultPages({}, signal) : fetchVaultSidebarSummary(signal),
@@ -37,7 +37,7 @@ export function useDashboardActions() {
         applyExternalCatalog(
             { pages: state.pages, globalIndex: state.globalIndex },
             { pages, globalIndex },
-            records.syncPagesState,
+            next => { records.syncPagesState(next); void data.fetchPagesByTable(null); },
             state.setGlobalIndex,
         );
     });

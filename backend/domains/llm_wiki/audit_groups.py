@@ -48,6 +48,7 @@ class ReviewPassage:
 
 
 def review_passages(engine: SemanticReader, reviewed: list[tuple[dict[str, object], dict[str, object]]]) -> list[ReviewPassage]:
+    from backend.domains.llm_wiki.front_matter import omitted_cover_ids
     selected = selected_passages(
         engine.reader.chunks, engine.state, getattr(engine.reader, "granularity", "balanced"),
     )
@@ -56,8 +57,11 @@ def review_passages(engine: SemanticReader, reviewed: list[tuple[dict[str, objec
     counts = Counter(passage_key(s) for chunk, _ in reviewed for s in records(chunk["segments"]))
     cases = []
     for chunk, plan in reviewed:
+        cover = omitted_cover_ids(chunk, engine.state.get("plans", {}).get(str(chunk["id"]), {}))
         notes = records(plan["notes"])
         for segment in records(chunk["segments"]):
+            if str(segment["id"]) in cover and not any(n.get("source_segment_id") == segment["id"] for n in notes):
+                continue
             key = passage_key(segment)
             occurrence = passage_occurrence(chunk, segment)
             if key not in selected and occurrence not in pending:

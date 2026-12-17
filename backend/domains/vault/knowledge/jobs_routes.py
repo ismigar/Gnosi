@@ -7,7 +7,9 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 from backend.domains.configuration.ai.contracts import CurrencyInfoResponse
-from backend.domains.vault.knowledge.reading_cost_contracts import LlmWikiBudgetResponse, ReadingCostProgress, ReadingPhaseCosts
+from backend.domains.vault.knowledge.reading_cost_contracts import (
+    LlmWikiBudgetExtendRequest, LlmWikiBudgetResponse, PendingReadingVerification, ReadingCostProgress, ReadingPhaseCosts,
+)
 from backend.domains.llm_wiki.lint_contracts import LintReport
 from backend.domains.llm_wiki.reading_granularity import ReadingGranularity
 from backend.domains.vault.knowledge.queue_routes import register_queue_routes
@@ -62,14 +64,7 @@ class LlmWikiProcessRequest(BaseModel):
     batch_size: int = Field(default=4, ge=1, le=4)
     granularity: ReadingGranularity = "balanced"
     estimate_id: str = ""
-
-
-class LlmWikiBudgetExtendRequest(BaseModel):
-    resource_id: str = ""
-    item_id: str = ""
-    source_table_id: str = ""
-    additional_usd: float = Field(gt=0, le=500, allow_inf_nan=False)
-    operation_id: str = Field(pattern=r"^[a-f0-9-]{36}$")
+    delete_existing_notes: bool = False
 
 
 class LlmWikiPublishSavedRequest(BaseModel):
@@ -82,6 +77,8 @@ class LlmWikiPublishSavedRequest(BaseModel):
 
 
 class LlmWikiEstimateResponse(BaseModel):
+    pending_review_steps: list[Literal["overview", "joint_map", "review", "audit", "synthesis", "publication"]] | None = None
+    pending_verifications: list[PendingReadingVerification] = Field(default_factory=list)
     agent_id: str | None = None
     agent_name: str | None = None
     agent_managed_by: str | None = None
@@ -105,6 +102,7 @@ class LlmWikiEstimateResponse(BaseModel):
     chunks_total: int
     saved_chunks: int
     incompatible_saved_chunks: int = 0
+    existing_linked_notes: int = 0
     remaining_chunks: int
     batch_size: int
     planned_calls: int
@@ -489,6 +487,7 @@ async def llm_wiki_process(
             batch_size=payload.batch_size,
             granularity=payload.granularity,
             estimate_id=payload.estimate_id,
+            delete_existing_notes=payload.delete_existing_notes,
         )
     except LlmWikiActionError as exc:
         raise _legacy.HTTPException(status_code=exc.status_code, detail=exc.detail) from exc

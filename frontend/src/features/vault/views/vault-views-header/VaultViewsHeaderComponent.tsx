@@ -10,7 +10,7 @@ import type {
     ViewAction,
 } from './types';
 import {
-    activeViewRecordCount,
+    activeViewRecords,
     visibleTabViews,
 } from './viewModel';
 import { ViewTabs } from './ViewTabs';
@@ -36,7 +36,7 @@ export function VaultViewsHeader({
     onReorderViews,
     onSetDefaultTemplate,
     onViewSelect,
-    recordCount, filteredRecordCount,
+    recordCount, filteredRecords,
     referenceTableId,
     searchTerm,
     searchScope = 'view',
@@ -46,14 +46,17 @@ export function VaultViewsHeader({
     templates = [],
     views,
 }: VaultViewsHeaderProps) {
-    const viewRecordCount = useMemo(() => filteredRecordCount ?? activeViewRecordCount(
+    const results = useMemo(() => filteredRecords ?? activeViewRecords(
         notes,
         views,
         activeViewId,
-        recordCount,
         searchTerm,
         searchScope,
-    ), [activeViewId, notes, recordCount, filteredRecordCount, views, searchTerm, searchScope]);
+    ), [activeViewId, notes, filteredRecords, views, searchTerm, searchScope]);
+    const viewRecordCount = !filteredRecords && results === notes ? recordCount : results.length;
+    const noteIds = useMemo(() => brainTableId
+        ? results.flatMap(note => typeof note.id === 'string' ? [note.id] : [])
+        : [], [brainTableId, results]);
     const tabViews = useMemo(() => visibleTabViews(views), [views]);
     const handleViewAction = useCallback((
         view: HeaderView,
@@ -81,6 +84,7 @@ export function VaultViewsHeader({
         <div className="vault-views-header relative flex flex-col w-full bg-[var(--bg-primary)] shrink-0">
             <HeaderTitle
                 brainTableId={brainTableId}
+                noteIds={noteIds}
                 isFilteredView={viewRecordCount !== recordCount}
                 onClose={onClose}
                 onReferencesImported={onReferencesImported}

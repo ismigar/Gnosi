@@ -196,7 +196,7 @@ export function buildPageActionItems(
             Icon: BrainCircuit,
             key: 'process-resource',
             label: pageActions.processResourceLabel
-                || t('table.process_resource', 'Process resource (Brain)'),
+                || t('table.process_resource_menu', 'Resource processing…'),
             onClick: pageActions.onProcessResource,
         },
         ...(pageActions.recordActions || []),

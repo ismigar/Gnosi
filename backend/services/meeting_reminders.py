@@ -164,21 +164,36 @@ def _generate_agenda(ev: JsonObject) -> str:
 # ── Notification (native macOS + BD + MD) ─────────────────────────────────────────────
 
 def _dispatch_notification(reminder: JsonObject) -> None:
+    from backend.platform.notification_i18n import notification_text
+
     mins = reminder.get("minutes_until", 0)
-    when = "ara" if mins <= 0 else f"en {mins} min"
-    title = f"🔔 Reunió {when}: {reminder.get('title', '')}"
+    event_title = str(reminder.get("title") or "")
+    title = (
+        notification_text("meeting.reminder.now", title=event_title)
+        if mins <= 0
+        else notification_text("meeting.reminder.in_minutes", minutes=mins, title=event_title)
+    )
     parts = []
     if reminder.get("location"):
-        parts.append(f"📍 {reminder['location']}")
+        parts.append(str(reminder["location"]))
     if reminder.get("agenda"):
-        parts.append("Ordre del dia:\n" + reminder["agenda"])
+        parts.append(f"{notification_text('meeting.reminder.agenda_header')}\n{reminder['agenda']}")
     else:
-        parts.append("Tens una reunió a punt de començar.")
+        parts.append(notification_text("meeting.reminder.fallback_body"))
     message = "\n".join(parts)
     try:
         from backend.platform.notifications import notify
 
-        notify(title, message, level="INFO")
+        notify(
+            title,
+            message,
+            level="INFO",
+            category="calendar",
+            deliver_os=True,
+            only_when_unfocused=None,
+            action_target={"view": "calendar", "event_id": reminder.get("id")},
+            dedup_key=f"meeting:{reminder.get('key')}",
+        )
     except Exception as e:
         log.warning(f"meeting_reminders: notification failed: {e}")
 

@@ -1,9 +1,26 @@
 """Book spending, reservations and indicative projections."""
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from backend.domains.configuration.ai.contracts import CurrencyInfoResponse
+
+
+class PendingReadingVerification(BaseModel):
+    fragment: str
+    page: str | None = None
+    paragraph: str | None = None
+    section: str | None = None
+    excerpt: str
+    reason: str
+
+
+class LlmWikiBudgetExtendRequest(BaseModel):
+    resource_id: str = ""
+    item_id: str = ""
+    source_table_id: str = ""
+    additional_usd: float = Field(gt=0, le=500, allow_inf_nan=False)
+    operation_id: str = Field(pattern=r"^[a-f0-9-]{36}$")
 
 
 class LlmWikiBudgetResponse(BaseModel):

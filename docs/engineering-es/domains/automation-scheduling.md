@@ -87,12 +87,26 @@ El gestor conserva ciclo de vida, persistencia, solapamientos e historial;
 mantenimiento acotado. Así, su ejecución es reutilizable y estrictamente tipada,
 sin acoplarla al ciclo de vida del hilo del planificador.
 
-Las notificaciones utilizan una frontera de plataforma independiente del
-proveedor. La persistencia en base de datos y Markdown está disponible en todos
-los hosts; las alertas nativas de macOS se intentan sin garantizar su entrega. Los logs Markdown viven
-bajo `GNOSI_DATA_DIR`, no dentro de un Vault de OneDrive, Google Drive, Nextcloud,
-Dropbox u otros proveedores. El fallo de un canal no bloquea los demás. La
-antigua ruta de la habilidad de notificaciones es una fachada de compatibilidad.
+Las notificaciones operativas y de usuario se despachan mediante una frontera de
+plataforma independiente del proveedor (`backend/platform/notifications.py`) con
+preferencias por dispositivo, horario silencioso, interruptores por categoría y
+deduplicación (`notification_settings.py`), más un flujo Server-Sent Events por
+espacio de trabajo (`GET /api/system/notifications/events`,
+`backend/domains/system/notification_routes.py`, revisión de esquema `mgmt_0008`).
+La persistencia en base de datos y Markdown por dispositivo sigue disponible en
+todos los hosts; en Electron Desktop, el proceso principal
+(`desktop/native-notifications.js`) se suscribe directamente al flujo SSE local
+para entregar notificaciones nativas en macOS, Windows (`AppUserModelId`) y Linux
+con navegación directa al hacer clic y retención opcional en la bandeja del
+sistema de Windows/Linux (`tray_on_close`), mientras que las sesiones de
+navegador usan la campana de notificaciones de la barra lateral con respaldo
+opcional de notificaciones web. `task_reminders` explora páginas indexadas del
+Vault con metadatos de vencimiento o recordatorio junto con `meeting_reminders`,
+alertas localizadas de finalización o error del planificador, turnos o
+aprobaciones largas del agente IA y alertas opcionales de correo IMAP IDLE. Los
+logs Markdown viven bajo `GNOSI_DATA_DIR`, nunca dentro de un Vault sincronizado
+en la nube, y el fallo de un canal no bloquea los demás. La antigua ruta de la
+habilidad de notificaciones es una fachada de compatibilidad.
 
 ## Sincronización académica y actualización de revisiones
 

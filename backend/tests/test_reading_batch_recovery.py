@@ -118,3 +118,63 @@ def test_explicit_reads_and_unknown_persisted_errors_are_not_retried():
     state['last_action']['delivery'] = 'automatic'
     assert not reduce_batch(state, 'length limit')
     assert not reduce_batch(state, str(exhausted(16384)))
+    assert not reduce_batch(state, 'Unterminated string starting at: line 1 column 12 (char 11)')
+
+
+def test_persisted_truncated_json_error_reduces_batch_and_prunes_saved_request():
+    from backend.domains.llm_wiki.semantic_reading import SemanticReader
+
+    state = {
+        'last_result': {'sources': [1, 2, 3, 4], 'delivery': 'batch'},
+        'last_action': {'delivery': 'automatic'},
+    }
+    assert reduce_batch(state, 'Unterminated string starting at: line 1 column 61532 (char 61531)')
+    assert state['batch_size_limit'] == 2
+
+    reader, chunks, checkpoints = fixture(4)
+    reader.dependencies.resume_candidates = lambda job_id: [job_id]
+    keys = list(chunks)
+    seed = SemanticReader(reader).state
+    seed['last_action'] = {'delivery': 'automatic'}
+    seed['last_result'] = {'delivery': 'batch', 'sources': list(chunks.values())}
+    seed['extraction_requests'] = {
+        'semantic-extract-oversized': {'chunks': keys},
+        'semantic-extract-small': {'chunks': keys[:2]},
+    }
+    checkpoints['old', 'semantic-state'] = deepcopy(seed)
+    reader.resume_job_id = 'old'
+    reader.dependencies.resume_job_status = lambda _: {
+        'error': 'Unterminated string starting at: line 1 column 61532 (char 61531)'
+    }
+    resumed = SemanticReader(reader)
+    assert resumed.state['batch_size_limit'] == 2
+    assert 'semantic-extract-oversized' not in resumed.state['extraction_requests']
+    assert 'semantic-extract-small' in resumed.state['extraction_requests']
+
+
+def test_interpret_check_completion_raises_incomplete_batch_on_output_cutoff():
+    from backend.domains.llm_wiki.reading_batch_recovery import IncompleteReadingBatch
+    from backend.services.agent_execution_models import AgentOperation
+    from backend.services.reading_truncated_cache import check_completion
+
+    request = AgentOperation(
+        skill_id='plugin.llm-wiki.process-source',
+        operation='knowledge.process-source.phase',
+        input=json.dumps({'phase': 'interpret', 'resource': 'Book'}),
+        max_model_calls=1,
+        options={'reading_pinned': True, 'reading_result_cache': False},
+    )
+    truncated = '{"passages":[{"notes":[{"body_md":"' + ('x' * 5000)
+
+    with pytest.raises(IncompleteReadingBatch):
+        check_completion(request, truncated, {'incomplete_details': {'reason': 'max_output_tokens'}}, None, 'run-1')
+
+    # Reasoning-only exhaustion (empty text) must not trigger batch reduction.
+    check_completion(request, '   ', {'incomplete_details': {'reason': 'max_output_tokens'}}, None, 'run-2')
+
+    # Provider reporting stop on a long truncated JSON string still splits.
+    with pytest.raises(IncompleteReadingBatch):
+        check_completion(request, truncated, {'finish_reason': 'stop'}, None, 'run-3')
+
+    # Short malformed JSON on stop is not treated as an output-limit cutoff.
+    check_completion(request, '{"passages":[{"body":"cut', {'finish_reason': 'stop'}, None, 'run-4')

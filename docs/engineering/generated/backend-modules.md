@@ -11,24 +11,24 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | Group | Modules | Lines |
 | --- | ---: | ---: |
 | `agent` | 57 | 9984 |
-| `api` | 42 | 13885 |
+| `api` | 42 | 13806 |
 | `app` | 8 | 830 |
 | `application root` | 2 | 68 |
 | `config` | 14 | 1454 |
 | `data` | 2 | 221 |
-| `domains` | 756 | 148617 |
+| `domains` | 760 | 149544 |
 | `mcp` | 3 | 429 |
-| `migrations` | 43 | 2497 |
-| `models` | 14 | 1325 |
-| `platform` | 16 | 2195 |
-| `scheduler` | 9 | 1525 |
+| `migrations` | 44 | 2541 |
+| `models` | 14 | 1360 |
+| `platform` | 19 | 3111 |
+| `scheduler` | 9 | 1576 |
 | `scripts` | 2 | 69 |
 | `security` | 6 | 948 |
-| `services` | 318 | 64362 |
+| `services` | 321 | 65020 |
 | `sync` | 1 | 1 |
 | `utils` | 8 | 1318 |
 
-Total: **1301 modules** and **249728 source lines**.
+Total: **1312 modules** and **252280 source lines**.
 
 ## agent
 
@@ -129,7 +129,7 @@ Total: **1301 modules** and **249728 source lines**.
 | [`backend/api/scheduler_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/api/scheduler_routes.py) | 165 | 1 | 8 | 6 | 7 | No module docstring |
 | [`backend/api/share_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/api/share_routes.py) | 249 | 6 | 7 | 4 | 5 | External share links for single vault pages (Notion-style). |
 | [`backend/api/social_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/api/social_routes.py) | 746 | 0 | 22 | 18 | 21 | No module docstring |
-| [`backend/api/system_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/api/system_routes.py) | 714 | 1 | 25 | 9 | 25 | HTTP routes for system notifications, status and filesystem access. |
+| [`backend/api/system_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/api/system_routes.py) | 635 | 1 | 22 | 6 | 22 | HTTP routes for system notifications, status and filesystem access. |
 | [`backend/api/tools_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/api/tools_routes.py) | 187 | 4 | 6 | 5 | 6 | API Routes for Generated Tools Management. |
 | [`backend/api/vault_graph_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/api/vault_graph_routes.py) | 146 | 1 | 5 | 1 | 3 | No module docstring |
 | [`backend/api/vault_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/api/vault_routes.py) | 704 | 0 | 2 | 0 | 0 | No module docstring |
@@ -222,7 +222,7 @@ Total: **1301 modules** and **249728 source lines**.
 | [`backend/domains/agent/llm.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/llm.py) | 556 | 0 | 21 | 0 | 7 | Typed language-model selection and provider adapters. |
 | [`backend/domains/agent/messages.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/messages.py) | 229 | 0 | 9 | 0 | 2 | Bounded projection of durable agent messages into provider prompts. |
 | [`backend/domains/agent/notebook_quick.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/notebook_quick.py) | 158 | 0 | 4 | 0 | 3 | Balanced local evidence for constrained notebook overview questions. |
-| [`backend/domains/agent/operation_graph.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/operation_graph.py) | 98 | 0 | 2 | 0 | 0 | Structured operations with optional governed read tools. |
+| [`backend/domains/agent/operation_graph.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/operation_graph.py) | 111 | 0 | 3 | 0 | 0 | Structured operations with optional governed read tools. |
 | [`backend/domains/agent/page_format.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/page_format.py) | 274 | 2 | 14 | 0 | 4 | Lossless, page-scoped Markdown formatting for explicit chat commands. |
 | [`backend/domains/agent/policy.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/policy.py) | 490 | 5 | 13 | 0 | 11 | Request-scoped agent state, cancellation and governed tool policy. |
 | [`backend/domains/agent/procedure_memory.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/procedure_memory.py) | 79 | 0 | 2 | 0 | 0 | Rebind a known, verified procedure to new references. No stored text, arguments or grants. |
@@ -234,10 +234,10 @@ Total: **1301 modules** and **249728 source lines**.
 | [`backend/domains/agent/routes/attachments.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/routes/attachments.py) | 223 | 0 | 9 | 2 | 4 | No module docstring |
 | [`backend/domains/agent/routes/chat_error_messages.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/routes/chat_error_messages.py) | 91 | 0 | 1 | 0 | 0 | User-facing stream failures in the application's four languages. |
 | [`backend/domains/agent/routes/chat_route.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/routes/chat_route.py) | 615 | 0 | 11 | 5 | 1 | No module docstring |
-| [`backend/domains/agent/routes/chat_stream.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/routes/chat_stream.py) | 303 | 0 | 4 | 2 | 0 | Orchestration for the public NDJSON agent event stream. |
+| [`backend/domains/agent/routes/chat_stream.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/routes/chat_stream.py) | 327 | 0 | 4 | 2 | 0 | Orchestration for the public NDJSON agent event stream. |
 | [`backend/domains/agent/routes/chat_stream_errors.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/routes/chat_stream_errors.py) | 300 | 0 | 4 | 2 | 0 | Failure translation and cleanup for agent event streams. |
 | [`backend/domains/agent/routes/chat_stream_state.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/routes/chat_stream_state.py) | 139 | 1 | 0 | 0 | 0 | Mutable request-local state for one agent event stream. |
-| [`backend/domains/agent/routes/chat_stream_updates.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/routes/chat_stream_updates.py) | 367 | 0 | 7 | 1 | 0 | Workflow update translation for the public agent event stream. |
+| [`backend/domains/agent/routes/chat_stream_updates.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/routes/chat_stream_updates.py) | 369 | 0 | 7 | 1 | 0 | Workflow update translation for the public agent event stream. |
 | [`backend/domains/agent/routes/checkpoints.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/routes/checkpoints.py) | 423 | 1 | 17 | 1 | 10 | No module docstring |
 | [`backend/domains/agent/routes/confirmations.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/routes/confirmations.py) | 566 | 0 | 16 | 9 | 10 | No module docstring |
 | [`backend/domains/agent/routes/contracts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/agent/routes/contracts.py) | 256 | 10 | 0 | 0 | 3 | No module docstring |
@@ -420,7 +420,7 @@ Total: **1301 modules** and **249728 source lines**.
 | [`backend/domains/llm_wiki/audit_citation_repairs.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/audit_citation_repairs.py) | 235 | 4 | 9 | 0 | 3 | Offer a reviewer highlightable excerpts for individual rejected citations. |
 | [`backend/domains/llm_wiki/audit_corrections.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/audit_corrections.py) | 223 | 1 | 6 | 0 | 0 | Resolve saved findings together while validating and checkpointing each original separately. |
 | [`backend/domains/llm_wiki/audit_findings.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/audit_findings.py) | 520 | 2 | 29 | 0 | 5 | Keep each outstanding observation attached to its original until Sol accounts for it. |
-| [`backend/domains/llm_wiki/audit_groups.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/audit_groups.py) | 351 | 1 | 8 | 0 | 0 | Independent review of multiple selected originals in one governed operation. |
+| [`backend/domains/llm_wiki/audit_groups.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/audit_groups.py) | 355 | 1 | 8 | 0 | 0 | Independent review of multiple selected originals in one governed operation. |
 | [`backend/domains/llm_wiki/audit_note_repair.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/audit_note_repair.py) | 79 | 1 | 2 | 0 | 0 | Repair a single unbindable note in an otherwise retained grouped audit decision. |
 | [`backend/domains/llm_wiki/audit_quote_spans.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/audit_quote_spans.py) | 120 | 1 | 6 | 0 | 2 | Restore optional long quotations from their exact boundaries within a correction slot. |
 | [`backend/domains/llm_wiki/audit_reference_context.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/audit_reference_context.py) | 91 | 0 | 3 | 0 | 0 | Keep numbered references in saved findings bound to their original review slot. |
@@ -429,7 +429,7 @@ Total: **1301 modules** and **249728 source lines**.
 | [`backend/domains/llm_wiki/audit_visual_excerpts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/audit_visual_excerpts.py) | 78 | 0 | 2 | 0 | 0 | Keep several disputed PDF readings in one source-bound visual follow-up. |
 | [`backend/domains/llm_wiki/audit_visual_repair.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/audit_visual_repair.py) | 70 | 0 | 3 | 0 | 1 | Ask the reviewer to resolve a saved transcription doubt using the corresponding PDF excerpt. |
 | [`backend/domains/llm_wiki/brain_fields.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/brain_fields.py) | 77 | 1 | 3 | 0 | 2 | Read Brain fields through stable roles and immutable property IDs. |
-| [`backend/domains/llm_wiki/chunking.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/chunking.py) | 170 | 1 | 10 | 0 | 2 | Structure-aware, bounded primary chunks with separately labelled neighbours. |
+| [`backend/domains/llm_wiki/chunking.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/chunking.py) | 174 | 1 | 10 | 0 | 2 | Structure-aware, bounded primary chunks with separately labelled neighbours. |
 | [`backend/domains/llm_wiki/citation_continuity.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/citation_continuity.py) | 103 | 0 | 4 | 0 | 3 | Resolve a proven break in an original without making a synthetic quotation. |
 | [`backend/domains/llm_wiki/citation_rendering.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/citation_rendering.py) | 87 | 0 | 4 | 0 | 0 | Deterministic source locators and citation links for generated reading notes. |
 | [`backend/domains/llm_wiki/classification_repair.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/classification_repair.py) | 108 | 0 | 4 | 0 | 1 | Bounded, resumable classification of existing notes through the principal agent. |
@@ -448,13 +448,13 @@ Total: **1301 modules** and **249728 source lines**.
 | [`backend/domains/llm_wiki/field_assignments.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/field_assignments.py) | 78 | 0 | 3 | 0 | 2 | Writable reading-note fields and deterministic value conversion. |
 | [`backend/domains/llm_wiki/field_catalogs.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/field_catalogs.py) | 49 | 0 | 2 | 0 | 1 | Localized option catalogs and semantic values for generated Brain notes. |
 | [`backend/domains/llm_wiki/field_retirement.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/field_retirement.py) | 169 | 0 | 4 | 0 | 1 | Pure, versioned retirement of obsolete Brain field bindings and references. |
-| [`backend/domains/llm_wiki/front_matter.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/front_matter.py) | 267 | 0 | 13 | 0 | 4 | Deterministic detection of non-substantive book front matter and back matter. |
+| [`backend/domains/llm_wiki/front_matter.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/front_matter.py) | 294 | 0 | 15 | 0 | 6 | Deterministic detection of non-substantive book front matter and back matter. |
 | [`backend/domains/llm_wiki/idea_classification.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/idea_classification.py) | 77 | 0 | 6 | 0 | 1 | Default idea assignment and provenance for editable reading-note metadata. |
 | [`backend/domains/llm_wiki/implicit_sections.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/implicit_sections.py) | 56 | 0 | 2 | 0 | 0 | Soft reading units within a printed heading. Never modify evidence locators. |
 | [`backend/domains/llm_wiki/incremental_reading.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/incremental_reading.py) | 109 | 0 | 7 | 0 | 0 | Reuse only source-bound drafts on explicit reprocessing of a changed book. |
 | [`backend/domains/llm_wiki/independent_review.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/independent_review.py) | 473 | 1 | 16 | 0 | 3 | Selective review of original passages after the reader has checked its drafts. |
 | [`backend/domains/llm_wiki/index_rendering.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/index_rendering.py) | 432 | 2 | 14 | 0 | 5 | Typed rendering for managed LLM Wiki resource and dimension indexes. |
-| [`backend/domains/llm_wiki/ingestion.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/ingestion.py) | 552 | 9 | 9 | 0 | 2 | Typed blocking orchestration for durable LLM Wiki ingestion. |
+| [`backend/domains/llm_wiki/ingestion.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/ingestion.py) | 567 | 9 | 10 | 0 | 2 | Typed blocking orchestration for durable LLM Wiki ingestion. |
 | [`backend/domains/llm_wiki/legacy_ports.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/legacy_ports.py) | 95 | 0 | 11 | 0 | 1 | Typed late-bound ports for historical Vault facade collaborators. |
 | [`backend/domains/llm_wiki/lint_contracts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/lint_contracts.py) | 99 | 10 | 0 | 0 | 10 | Records constructed by deterministic Brain checks, not persisted page schemas. |
 | [`backend/domains/llm_wiki/media_structure.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/media_structure.py) | 95 | 0 | 3 | 0 | 1 | Native PDF bookmarks and media chapter metadata, without inferred divisions. |
@@ -466,25 +466,26 @@ Total: **1301 modules** and **249728 source lines**.
 | [`backend/domains/llm_wiki/panel_cost.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/panel_cost.py) | 165 | 0 | 7 | 0 | 4 | Price pending interpretation layouts against the same snapshot before dispatch. |
 | [`backend/domains/llm_wiki/panel_planning.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/panel_planning.py) | 158 | 0 | 7 | 0 | 3 | Repartition pending PDF interpretations without losing any already visible page. |
 | [`backend/domains/llm_wiki/passage_assessment.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/passage_assessment.py) | 473 | 2 | 16 | 0 | 3 | Verify an immutable proposed reading against its cited originals and outstanding findings. |
-| [`backend/domains/llm_wiki/passage_repair.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/passage_repair.py) | 528 | 2 | 16 | 0 | 2 | Review a rejected passage before accepting its extraction batch. |
-| [`backend/domains/llm_wiki/passage_repair_notes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/passage_repair_notes.py) | 154 | 0 | 10 | 0 | 4 | Carry a passage's supported notes across an independent correction. |
+| [`backend/domains/llm_wiki/passage_repair.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/passage_repair.py) | 529 | 2 | 16 | 0 | 2 | Review a rejected passage before accepting its extraction batch. |
+| [`backend/domains/llm_wiki/passage_repair_notes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/passage_repair_notes.py) | 170 | 0 | 11 | 0 | 4 | Carry a passage's supported notes across an independent correction. |
 | [`backend/domains/llm_wiki/pdf_correction_facsimile.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/pdf_correction_facsimile.py) | 263 | 0 | 12 | 0 | 1 | Render the original PDF regions each grouped correction is entitled to inspect. |
 | [`backend/domains/llm_wiki/pdf_extraction_cache.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/pdf_extraction_cache.py) | 69 | 0 | 6 | 0 | 1 | Reuse complete PDF extraction by exact file bytes, including its OCR result. |
 | [`backend/domains/llm_wiki/pdf_headings.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/pdf_headings.py) | 219 | 1 | 9 | 0 | 3 | Typographic heading hierarchy detection for PDFs without granular bookmarks. |
 | [`backend/domains/llm_wiki/pdf_hierarchy.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/pdf_hierarchy.py) | 103 | 1 | 1 | 0 | 1 | Combine page bookmarks, printed numbering and visual heading evidence. |
 | [`backend/domains/llm_wiki/pdf_highlight_selection.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/pdf_highlight_selection.py) | 51 | 0 | 2 | 0 | 1 | Rank grounded quotations for a sparse reading aid, independently of citations. |
 | [`backend/domains/llm_wiki/pdf_numbering.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/pdf_numbering.py) | 370 | 1 | 21 | 0 | 9 | Cross-check printed contents against numbered headings in PDF body text. |
+| [`backend/domains/llm_wiki/pdf_ocr_geometry.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/pdf_ocr_geometry.py) | 129 | 2 | 3 | 0 | 2 | Word-level local OCR for PDF pages with no usable native text layer. |
 | [`backend/domains/llm_wiki/pdf_page_context.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/pdf_page_context.py) | 364 | 1 | 18 | 0 | 7 | Keep the two original passages at a physical PDF page break separately attributable. |
 | [`backend/domains/llm_wiki/pdf_quote_matching.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/pdf_quote_matching.py) | 255 | 2 | 11 | 0 | 7 | Full-span PDF matching with explicit ambiguity; never accept a quote prefix. |
 | [`backend/domains/llm_wiki/pdf_review_excerpts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/pdf_review_excerpts.py) | 111 | 0 | 6 | 0 | 3 | Propose source-bound, literal excerpts for a specialist reviewing a PDF. |
 | [`backend/domains/llm_wiki/pdf_topics.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/pdf_topics.py) | 214 | 2 | 4 | 0 | 4 | Find supporting passages independently of the sections sent for interpretation. |
 | [`backend/domains/llm_wiki/pdf_visual_crop.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/pdf_visual_crop.py) | 55 | 0 | 1 | 0 | 1 | Render a local PDF excerpt using the unique coordinates of a literal text anchor. |
-| [`backend/domains/llm_wiki/pdf_visual_pages.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/pdf_visual_pages.py) | 358 | 0 | 14 | 0 | 6 | Detect and render PDF pages with tables, charts, diagrams, infographics, or content images. |
+| [`backend/domains/llm_wiki/pdf_visual_pages.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/pdf_visual_pages.py) | 433 | 0 | 17 | 0 | 6 | Detect and render PDF pages with tables, charts, diagrams, infographics, or content images. |
 | [`backend/domains/llm_wiki/pdfium_access.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/pdfium_access.py) | 5 | 0 | 0 | 0 | 0 | PDFium requires process-wide serialization, even for different documents. |
 | [`backend/domains/llm_wiki/planning.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/planning.py) | 253 | 0 | 8 | 0 | 4 | Typed planning and grounding rules for LLM Wiki ingestion. |
 | [`backend/domains/llm_wiki/proposal_dispositions.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/proposal_dispositions.py) | 172 | 0 | 12 | 0 | 0 | Bind a proposed omission or replacement to the earlier reconstructed claim. |
 | [`backend/domains/llm_wiki/reading_action_contracts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/reading_action_contracts.py) | 133 | 0 | 5 | 0 | 4 | Typed action payloads; source identity, coverage and citations are checked locally. |
-| [`backend/domains/llm_wiki/reading_batch_recovery.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/reading_batch_recovery.py) | 83 | 4 | 5 | 0 | 6 | Reduce automatic delivery after output exhaustion without altering evidence. |
+| [`backend/domains/llm_wiki/reading_batch_recovery.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/reading_batch_recovery.py) | 89 | 4 | 5 | 0 | 6 | Reduce automatic delivery after output exhaustion without altering evidence. |
 | [`backend/domains/llm_wiki/reading_batch_repairs.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/reading_batch_repairs.py) | 69 | 0 | 2 | 0 | 0 | Compose immutable per-plan patches into one bounded batch repair. |
 | [`backend/domains/llm_wiki/reading_coherence.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/reading_coherence.py) | 81 | 0 | 3 | 0 | 1 | Conservative cross-note observations, never automatic merges or link edits. |
 | [`backend/domains/llm_wiki/reading_concurrency.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/reading_concurrency.py) | 158 | 1 | 5 | 0 | 1 | Bound independent reading work while retaining one state coordinator. |
@@ -511,7 +512,7 @@ Total: **1301 modules** and **249728 source lines**.
 | [`backend/domains/llm_wiki/review_cohesion.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/review_cohesion.py) | 298 | 0 | 14 | 0 | 4 | Verify a complete alternative before changing any unpaid PDF review window. |
 | [`backend/domains/llm_wiki/review_cohesion_plan.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/review_cohesion_plan.py) | 149 | 3 | 1 | 0 | 1 | Plan whole chapters' review requests before rendering or reserving any of them. |
 | [`backend/domains/llm_wiki/review_continuity.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/review_continuity.py) | 141 | 0 | 6 | 0 | 2 | Supply intact continuations of a PDF review's outermost notes within its evidence allowance. |
-| [`backend/domains/llm_wiki/review_draft_batches.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/review_draft_batches.py) | 288 | 1 | 9 | 0 | 1 | Audit multiple notes on one original within a smaller reviewer's context. |
+| [`backend/domains/llm_wiki/review_draft_batches.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/review_draft_batches.py) | 302 | 1 | 9 | 0 | 1 | Audit multiple notes on one original within a smaller reviewer's context. |
 | [`backend/domains/llm_wiki/review_followup.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/review_followup.py) | 152 | 0 | 9 | 0 | 5 | Continue one explicit evidence question without repeating independent, validated decisions. |
 | [`backend/domains/llm_wiki/review_page_planning.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/review_page_planning.py) | 120 | 0 | 5 | 0 | 3 | Plan page-aligned verification and complete, bounded original evidence. |
 | [`backend/domains/llm_wiki/review_planning.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/review_planning.py) | 384 | 1 | 17 | 0 | 5 | Plan whole, adjacent first-pass PDF reviews. Never regroup a paid or disputed range. |
@@ -521,26 +522,27 @@ Total: **1301 modules** and **249728 source lines**.
 | [`backend/domains/llm_wiki/review_section_plan.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/review_section_plan.py) | 164 | 1 | 9 | 0 | 3 | Plan PDF review boundaries over the deepest identifiable section of each draft. |
 | [`backend/domains/llm_wiki/review_sections.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/review_sections.py) | 275 | 2 | 6 | 0 | 2 | Repartition an unsent visual review only after pricing all affected requests together. |
 | [`backend/domains/llm_wiki/review_selection.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/review_selection.py) | 87 | 0 | 6 | 0 | 1 | Select independent checks from source structure and saved reading observations. |
-| [`backend/domains/llm_wiki/review_sizing.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/review_sizing.py) | 35 | 0 | 3 | 0 | 1 | Plan complete review groups without dropping originals or citation anchors. |
+| [`backend/domains/llm_wiki/review_sizing.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/review_sizing.py) | 37 | 0 | 3 | 0 | 1 | Plan complete review groups without dropping originals or citation anchors. |
 | [`backend/domains/llm_wiki/review_synthesis.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/review_synthesis.py) | 255 | 0 | 8 | 0 | 3 | Ground the final synthesis in accepted changes, including their exact quotations. |
 | [`backend/domains/llm_wiki/review_transport.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/review_transport.py) | 111 | 0 | 4 | 0 | 4 | Reversible, request-local shortcuts for the semantic reviewer. |
+| [`backend/domains/llm_wiki/review_windows.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/review_windows.py) | 52 | 0 | 3 | 0 | 2 | Review limits for persisted ranges, page layouts and partial retries. |
 | [`backend/domains/llm_wiki/scan_text_check.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/scan_text_check.py) | 100 | 0 | 3 | 0 | 2 | Independent, local corroboration of simple scanned prose before image omission. |
 | [`backend/domains/llm_wiki/search_index.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/search_index.py) | 419 | 3 | 16 | 0 | 12 | Typed rebuildable lexical and vector indexes for LLM Wiki. |
 | [`backend/domains/llm_wiki/section_assignment.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/section_assignment.py) | 136 | 0 | 7 | 0 | 3 | Single, source-scoped section relations and their derived filter ancestry. |
 | [`backend/domains/llm_wiki/section_links.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/section_links.py) | 91 | 0 | 5 | 0 | 4 | Recover literal support across sections without treating old prose as evidence. |
 | [`backend/domains/llm_wiki/section_response.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/section_response.py) | 89 | 0 | 4 | 0 | 2 | Lossless provider aliases for the repeated fields in a large interpretation. |
 | [`backend/domains/llm_wiki/semantic_attribution.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_attribution.py) | 210 | 0 | 9 | 0 | 3 | Verifiable dispositions for claims reported by a source, not independent fact checks. |
-| [`backend/domains/llm_wiki/semantic_context.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_context.py) | 131 | 0 | 12 | 0 | 3 | Deterministic grouping and lexical retrieval over immutable reading evidence. |
+| [`backend/domains/llm_wiki/semantic_context.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_context.py) | 156 | 0 | 12 | 0 | 3 | Deterministic grouping and lexical retrieval over immutable reading evidence. |
 | [`backend/domains/llm_wiki/semantic_contracts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_contracts.py) | 224 | 0 | 13 | 0 | 2 | Small interpretation contracts; the application binds all persistent identities. |
 | [`backend/domains/llm_wiki/semantic_map_reduction.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_map_reduction.py) | 118 | 1 | 5 | 0 | 4 | Contract summaries without recursively splitting summaries into more calls. |
 | [`backend/domains/llm_wiki/semantic_map_windows.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_map_windows.py) | 51 | 1 | 3 | 0 | 0 | Split only incomplete map windows, preserving complete cached siblings. |
 | [`backend/domains/llm_wiki/semantic_quote_contracts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_quote_contracts.py) | 125 | 0 | 8 | 0 | 5 | Constrain primary evidence before generation without duplicating field schemas. |
 | [`backend/domains/llm_wiki/semantic_quote_selection.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_quote_selection.py) | 493 | 1 | 8 | 0 | 2 | Use immutable quote choices on the first call and every correction alike. |
-| [`backend/domains/llm_wiki/semantic_reading.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_reading.py) | 697 | 1 | 3 | 0 | 0 | Application-directed reading: interpret text, then verify it as a whole. |
+| [`backend/domains/llm_wiki/semantic_reading.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_reading.py) | 704 | 1 | 3 | 0 | 0 | Application-directed reading: interpret text, then verify it as a whole. |
 | [`backend/domains/llm_wiki/semantic_repairs.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_repairs.py) | 160 | 0 | 5 | 0 | 2 | One bounded repair of invalid passage interpretations; preserve valid work. |
 | [`backend/domains/llm_wiki/semantic_review.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_review.py) | 154 | 0 | 6 | 0 | 1 | Source-grounded joint review with sparse semantic replacements, never a rewrite loop. |
 | [`backend/domains/llm_wiki/semantic_review_evidence.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_review_evidence.py) | 164 | 1 | 5 | 0 | 2 | Bounded local evidence lookup; requests never invent or shorten originals. |
-| [`backend/domains/llm_wiki/semantic_review_execution.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_review_execution.py) | 799 | 2 | 24 | 0 | 4 | Two independent reviews with one coordinator and inherited spending scope. |
+| [`backend/domains/llm_wiki/semantic_review_execution.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_review_execution.py) | 772 | 2 | 21 | 0 | 2 | Two independent reviews with one coordinator and inherited spending scope. |
 | [`backend/domains/llm_wiki/semantic_review_findings.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_review_findings.py) | 304 | 2 | 11 | 0 | 4 | Retain independently valid notes from the last answer to a joint review. |
 | [`backend/domains/llm_wiki/source_sections.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/source_sections.py) | 96 | 0 | 1 | 0 | 1 | Persist source-owned section rows through the existing Vault page writer. |
 | [`backend/domains/llm_wiki/source_structure.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/source_structure.py) | 155 | 1 | 7 | 0 | 6 | Original heading paths, independent of note order and evidence locators. |
@@ -584,7 +586,7 @@ Total: **1301 modules** and **249728 source lines**.
 | [`backend/domains/mail/services/remote_images.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/mail/services/remote_images.py) | 596 | 7 | 15 | 8 | 8 | Durable, SSRF-hardened recovery for remote mail raster images. |
 | [`backend/domains/mail/services/submission.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/mail/services/submission.py) | 94 | 1 | 6 | 1 | 1 | Bound mail submission without treating a cancelled wait as cancelled delivery. |
 | [`backend/domains/mail/sync/__init__.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/mail/sync/__init__.py) | 1 | 0 | 0 | 0 | 0 | Mail synchronization services. |
-| [`backend/domains/mail/sync/idle.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/mail/sync/idle.py) | 366 | 2 | 0 | 0 | 2 | IMAP IDLE service: push notifications when new messages arrive. |
+| [`backend/domains/mail/sync/idle.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/mail/sync/idle.py) | 382 | 2 | 0 | 0 | 2 | IMAP IDLE service: push notifications when new messages arrive. |
 | [`backend/domains/mail/sync/imap_core.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/mail/sync/imap_core.py) | 500 | 1 | 3 | 0 | 0 | IMAP pull synchronization and vault persistence. |
 | [`backend/domains/mail/sync/imap_mutations.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/mail/sync/imap_mutations.py) | 617 | 1 | 4 | 0 | 0 | IMAP server mutation operations. |
 | [`backend/domains/mail/sync/imap_protocol.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/mail/sync/imap_protocol.py) | 249 | 1 | 10 | 0 | 5 | IMAP protocol normalization and folder discovery. |
@@ -709,7 +711,8 @@ Total: **1301 modules** and **249728 source lines**.
 | [`backend/domains/social/schemas.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/social/schemas.py) | 171 | 21 | 0 | 0 | 2 | Pydantic contracts for the public social API. |
 | [`backend/domains/social/vault_ports.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/social/vault_ports.py) | 84 | 0 | 7 | 3 | 0 | Typed late-bound Vault ports for social publication persistence. |
 | [`backend/domains/system/__init__.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/system/__init__.py) | 1 | 0 | 0 | 0 | 0 | System-domain contracts and services. |
-| [`backend/domains/system/schemas.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/system/schemas.py) | 132 | 15 | 0 | 0 | 15 | Public request and response contracts for the System domain. |
+| [`backend/domains/system/notification_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/system/notification_routes.py) | 284 | 0 | 9 | 9 | 9 | HTTP and SSE routes for system notifications and per-device preferences. |
+| [`backend/domains/system/schemas.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/system/schemas.py) | 224 | 24 | 0 | 0 | 24 | Public request and response contracts for the System domain. |
 | [`backend/domains/vault/__init__.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/__init__.py) | 5 | 0 | 0 | 0 | 0 | Vault domain boundaries. |
 | [`backend/domains/vault/annotations/__init__.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/annotations/__init__.py) | 1 | 0 | 0 | 0 | 0 | Vault domain package. |
 | [`backend/domains/vault/annotations/pdf_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/annotations/pdf_routes.py) | 190 | 6 | 5 | 0 | 1 | Typed Vault domain extracted from the historical route facade. |
@@ -720,7 +723,7 @@ Total: **1301 modules** and **249728 source lines**.
 | [`backend/domains/vault/api/history.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/api/history.py) | 206 | 1 | 8 | 4 | 7 | HTTP adapter for vault page history. |
 | [`backend/domains/vault/api/pages_commands.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/api/pages_commands.py) | 208 | 4 | 2 | 0 | 5 | HTTP registration for vault page mutation services. |
 | [`backend/domains/vault/api/pages_duplicate.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/api/pages_duplicate.py) | 132 | 1 | 4 | 1 | 1 | HTTP adapter for duplicating a vault page. |
-| [`backend/domains/vault/api/pages_queries.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/api/pages_queries.py) | 696 | 3 | 22 | 12 | 16 | Read-only HTTP adapters for vault pages and previews. |
+| [`backend/domains/vault/api/pages_queries.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/api/pages_queries.py) | 727 | 3 | 25 | 15 | 17 | Read-only HTTP adapters for vault pages and previews. |
 | [`backend/domains/vault/api/trash.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/api/trash.py) | 361 | 1 | 10 | 5 | 9 | HTTP adapter and retention job for soft-deleted vault pages. |
 | [`backend/domains/vault/assets/__init__.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/assets/__init__.py) | 1 | 0 | 0 | 0 | 0 | Vault asset uploads, icon storage, and image-serving HTTP adapters. |
 | [`backend/domains/vault/assets/api.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/assets/api.py) | 286 | 1 | 21 | 8 | 14 | HTTP adapters and route registration for vault assets. |
@@ -807,10 +810,10 @@ Total: **1301 modules** and **249728 source lines**.
 | [`backend/domains/vault/knowledge/aliases.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/knowledge/aliases.py) | 28 | 0 | 1 | 0 | 0 | Knowledge URLs share the historical handlers and their authorization guards. |
 | [`backend/domains/vault/knowledge/config_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/knowledge/config_routes.py) | 329 | 0 | 11 | 8 | 10 | Typed Vault domain extracted from the historical route facade. |
 | [`backend/domains/vault/knowledge/contracts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/knowledge/contracts.py) | 171 | 16 | 0 | 0 | 5 | Public contracts for selecting the Vault Brain table. |
-| [`backend/domains/vault/knowledge/jobs_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/knowledge/jobs_routes.py) | 795 | 30 | 20 | 15 | 32 | Typed Vault domain extracted from the historical route facade. |
+| [`backend/domains/vault/knowledge/jobs_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/knowledge/jobs_routes.py) | 794 | 29 | 20 | 15 | 32 | Typed Vault domain extracted from the historical route facade. |
 | [`backend/domains/vault/knowledge/native_calls.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/knowledge/native_calls.py) | 24 | 1 | 1 | 0 | 2 | Narrow native calls whose lookup order is part of the Knowledge contract. |
 | [`backend/domains/vault/knowledge/queue_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/knowledge/queue_routes.py) | 51 | 3 | 1 | 0 | 0 | Authenticated controls for the resource processing queue. |
-| [`backend/domains/vault/knowledge/reading_cost_contracts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/knowledge/reading_cost_contracts.py) | 40 | 4 | 0 | 0 | 0 | Book spending, reservations and indicative projections. |
+| [`backend/domains/vault/knowledge/reading_cost_contracts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/knowledge/reading_cost_contracts.py) | 57 | 6 | 0 | 0 | 0 | Book spending, reservations and indicative projections. |
 | [`backend/domains/vault/knowledge/schema_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/knowledge/schema_service.py) | 562 | 0 | 26 | 0 | 14 | Typed Vault domain extracted from the historical route facade. |
 | [`backend/domains/vault/links/__init__.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/links/__init__.py) | 5 | 0 | 0 | 0 | 0 | Vault wikilink, backlink and mention domain. |
 | [`backend/domains/vault/links/api/__init__.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/links/api/__init__.py) | 5 | 0 | 0 | 0 | 0 | HTTP adapters for the vault links domain. |
@@ -932,6 +935,7 @@ Total: **1301 modules** and **249728 source lines**.
 | [`backend/domains/vault/trash/repository.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/trash/repository.py) | 236 | 2 | 2 | 0 | 3 | Filesystem repository for soft-deleted vault pages. |
 | [`backend/domains/vault/views/__init__.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/views/__init__.py) | 1 | 0 | 0 | 0 | 0 | Vault saved views and legacy folder schemas. |
 | [`backend/domains/vault/views/api.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/views/api.py) | 276 | 1 | 11 | 7 | 0 | Saved-view operations backed by the central registry. |
+| [`backend/domains/vault/views/candidates.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/views/candidates.py) | 99 | 5 | 4 | 0 | 2 | Conservative server prefilter for vault views. The client evaluates the full tree. |
 | [`backend/domains/vault/views/contracts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/views/contracts.py) | 67 | 7 | 0 | 0 | 1 | Public HTTP contracts for saved Vault views. |
 | [`backend/domains/vault/views/filters.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/views/filters.py) | 308 | 0 | 18 | 0 | 2 | Saved-view filter evaluation with frontend-compatible coercion. |
 | [`backend/domains/vault/views/row_resolution.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/vault/views/row_resolution.py) | 194 | 0 | 12 | 0 | 3 | Saved-view filtering, sorting and in-memory joins. |
@@ -976,6 +980,7 @@ Total: **1301 modules** and **249728 source lines**.
 | [`backend/migrations/alembic/versions/management_0005.py`](https://github.com/ismigar/Gnosi/blob/main/backend/migrations/alembic/versions/management_0005.py) | 22 | 0 | 2 | 0 | 0 | Repair the missing vault-slug index on upgraded 2.0.6 databases. |
 | [`backend/migrations/alembic/versions/management_0006.py`](https://github.com/ismigar/Gnosi/blob/main/backend/migrations/alembic/versions/management_0006.py) | 104 | 0 | 2 | 0 | 0 | Add scoped public forms, booking links and durable request receipts. |
 | [`backend/migrations/alembic/versions/management_0007.py`](https://github.com/ismigar/Gnosi/blob/main/backend/migrations/alembic/versions/management_0007.py) | 59 | 0 | 2 | 0 | 0 | Add immutable publication previews, sites and revisions. |
+| [`backend/migrations/alembic/versions/management_0008.py`](https://github.com/ismigar/Gnosi/blob/main/backend/migrations/alembic/versions/management_0008.py) | 43 | 0 | 2 | 0 | 0 | Add cross-platform notification routing and deduplication columns. |
 | [`backend/migrations/alembic/versions/notebooks_0001.py`](https://github.com/ismigar/Gnosi/blob/main/backend/migrations/alembic/versions/notebooks_0001.py) | 102 | 0 | 2 | 0 | 0 | Create the initial grounded-notebooks repository. |
 | [`backend/migrations/alembic/versions/notebooks_0002.py`](https://github.com/ismigar/Gnosi/blob/main/backend/migrations/alembic/versions/notebooks_0002.py) | 35 | 0 | 2 | 0 | 0 | Persist URL validators and the last URL validation time. |
 | [`backend/migrations/alembic/versions/notebooks_0003.py`](https://github.com/ismigar/Gnosi/blob/main/backend/migrations/alembic/versions/notebooks_0003.py) | 61 | 0 | 2 | 0 | 0 | Add notebook refresh progress, cancellation and retention state. |
@@ -998,7 +1003,7 @@ Total: **1301 modules** and **249728 source lines**.
 | [`backend/migrations/alembic/versions/vault_0005.py`](https://github.com/ismigar/Gnosi/blob/main/backend/migrations/alembic/versions/vault_0005.py) | 28 | 0 | 2 | 0 | 0 | Index Reader lists by date, read state and source without changing articles. |
 | [`backend/migrations/alembic/versions/vault_0006.py`](https://github.com/ismigar/Gnosi/blob/main/backend/migrations/alembic/versions/vault_0006.py) | 23 | 0 | 2 | 0 | 0 | Cover Reader inventory aggregation without opening article bodies. |
 | [`backend/migrations/coordinator.py`](https://github.com/ismigar/Gnosi/blob/main/backend/migrations/coordinator.py) | 89 | 1 | 4 | 0 | 5 | Explicit ownership map and startup coordinator for Gnosi SQLite stores. |
-| [`backend/migrations/families.py`](https://github.com/ismigar/Gnosi/blob/main/backend/migrations/families.py) | 106 | 1 | 1 | 0 | 2 | Stable identities for each Gnosi-owned Alembic revision line. |
+| [`backend/migrations/families.py`](https://github.com/ismigar/Gnosi/blob/main/backend/migrations/families.py) | 107 | 1 | 1 | 0 | 2 | Stable identities for each Gnosi-owned Alembic revision line. |
 | [`backend/migrations/runner.py`](https://github.com/ismigar/Gnosi/blob/main/backend/migrations/runner.py) | 419 | 2 | 21 | 0 | 7 | Guarded Alembic runner for Gnosi-owned SQLite databases. |
 | [`backend/migrations/schema_audit.py`](https://github.com/ismigar/Gnosi/blob/main/backend/migrations/schema_audit.py) | 352 | 0 | 16 | 0 | 6 | Inventory SQLite schemas without reading application row values. |
 
@@ -1015,7 +1020,7 @@ Total: **1301 modules** and **249728 source lines**.
 | [`backend/models/forms.py`](https://github.com/ismigar/Gnosi/blob/main/backend/models/forms.py) | 40 | 2 | 0 | 0 | 0 | Pinned public table forms and durable submission identities. |
 | [`backend/models/mail.py`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py) | 85 | 4 | 0 | 0 | 0 | No module docstring |
 | [`backend/models/management.py`](https://github.com/ismigar/Gnosi/blob/main/backend/models/management.py) | 230 | 17 | 0 | 0 | 2 | No module docstring |
-| [`backend/models/notification.py`](https://github.com/ismigar/Gnosi/blob/main/backend/models/notification.py) | 47 | 4 | 0 | 0 | 0 | No module docstring |
+| [`backend/models/notification.py`](https://github.com/ismigar/Gnosi/blob/main/backend/models/notification.py) | 82 | 4 | 0 | 0 | 0 | No module docstring |
 | [`backend/models/pdf_annotation.py`](https://github.com/ismigar/Gnosi/blob/main/backend/models/pdf_annotation.py) | 69 | 1 | 0 | 0 | 0 | Persistent annotations for PDFs opened in the Vault viewer. |
 | [`backend/models/reader.py`](https://github.com/ismigar/Gnosi/blob/main/backend/models/reader.py) | 134 | 11 | 0 | 0 | 3 | No module docstring |
 | [`backend/models/scheduled_post.py`](https://github.com/ismigar/Gnosi/blob/main/backend/models/scheduled_post.py) | 34 | 3 | 0 | 0 | 3 | Scheduled Posts Model |
@@ -1039,7 +1044,10 @@ Total: **1301 modules** and **249728 source lines**.
 | [`backend/platform/files/onedrive.py`](https://github.com/ismigar/Gnosi/blob/main/backend/platform/files/onedrive.py) | 90 | 1 | 0 | 0 | 1 | OneDrive adapter for the provider-neutral files-on-demand runtime. |
 | [`backend/platform/files/skill_worker.py`](https://github.com/ismigar/Gnosi/blob/main/backend/platform/files/skill_worker.py) | 201 | 4 | 2 | 0 | 2 | Reuse two native processes across event loops. Every request gets a new provider grant. |
 | [`backend/platform/files/snapshots.py`](https://github.com/ismigar/Gnosi/blob/main/backend/platform/files/snapshots.py) | 390 | 4 | 5 | 1 | 3 | Bounded, cross-event-loop coordination of demand and speculative file reads. |
-| [`backend/platform/notifications.py`](https://github.com/ismigar/Gnosi/blob/main/backend/platform/notifications.py) | 179 | 5 | 1 | 0 | 6 | Provider-neutral notification channels for local Gnosi operations. |
+| [`backend/platform/notification_broker.py`](https://github.com/ismigar/Gnosi/blob/main/backend/platform/notification_broker.py) | 105 | 2 | 0 | 0 | 2 | Thread-safe Server-Sent Events broker for live notification delivery. |
+| [`backend/platform/notification_i18n.py`](https://github.com/ismigar/Gnosi/blob/main/backend/platform/notification_i18n.py) | 353 | 0 | 3 | 0 | 3 | Localized user-facing templates for backend-generated notifications. |
+| [`backend/platform/notification_settings.py`](https://github.com/ismigar/Gnosi/blob/main/backend/platform/notification_settings.py) | 186 | 0 | 7 | 0 | 4 | Per-device notification preferences and Quiet Hours evaluation. |
+| [`backend/platform/notifications.py`](https://github.com/ismigar/Gnosi/blob/main/backend/platform/notifications.py) | 451 | 7 | 3 | 0 | 10 | Provider-neutral notification channels for local Gnosi operations. |
 | [`backend/platform/translation_server.py`](https://github.com/ismigar/Gnosi/blob/main/backend/platform/translation_server.py) | 33 | 0 | 1 | 0 | 1 | HTTP transport adapter for the optional Zotero translation server. |
 
 ## scheduler
@@ -1049,12 +1057,12 @@ Total: **1301 modules** and **249728 source lines**.
 | [`backend/scheduler/__init__.py`](https://github.com/ismigar/Gnosi/blob/main/backend/scheduler/__init__.py) | 1 | 0 | 0 | 0 | 0 | No module docstring |
 | [`backend/scheduler/bounded_executor.py`](https://github.com/ismigar/Gnosi/blob/main/backend/scheduler/bounded_executor.py) | 138 | 4 | 0 | 0 | 2 | Bounded daemon worker pool dedicated to scheduled application work. |
 | [`backend/scheduler/contracts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/scheduler/contracts.py) | 28 | 2 | 0 | 0 | 2 | Typed scheduler configuration contracts. |
-| [`backend/scheduler/execution.py`](https://github.com/ismigar/Gnosi/blob/main/backend/scheduler/execution.py) | 190 | 0 | 9 | 0 | 5 | Record attempts and report outcomes for work dispatched by the scheduler. |
+| [`backend/scheduler/execution.py`](https://github.com/ismigar/Gnosi/blob/main/backend/scheduler/execution.py) | 226 | 0 | 9 | 0 | 5 | Record attempts and report outcomes for work dispatched by the scheduler. |
 | [`backend/scheduler/literature_tasks.py`](https://github.com/ismigar/Gnosi/blob/main/backend/scheduler/literature_tasks.py) | 53 | 0 | 3 | 0 | 3 | Vault-aware scheduler adapters for academic literature maintenance. |
-| [`backend/scheduler/manager.py`](https://github.com/ismigar/Gnosi/blob/main/backend/scheduler/manager.py) | 763 | 1 | 0 | 0 | 1 | Manage scheduled tasks using APScheduler. |
+| [`backend/scheduler/manager.py`](https://github.com/ismigar/Gnosi/blob/main/backend/scheduler/manager.py) | 775 | 1 | 0 | 0 | 1 | Manage scheduled tasks using APScheduler. |
 | [`backend/scheduler/notifications.py`](https://github.com/ismigar/Gnosi/blob/main/backend/scheduler/notifications.py) | 7 | 0 | 0 | 0 | 0 | Compatibility facade for the scheduler notification boundary. |
 | [`backend/scheduler/startup_policy.py`](https://github.com/ismigar/Gnosi/blob/main/backend/scheduler/startup_policy.py) | 23 | 0 | 2 | 0 | 2 | Startup policy for automatic scheduler dispatch. |
-| [`backend/scheduler/task_handlers.py`](https://github.com/ismigar/Gnosi/blob/main/backend/scheduler/task_handlers.py) | 322 | 1 | 9 | 0 | 10 | Large scheduler task handlers kept outside the lifecycle manager. |
+| [`backend/scheduler/task_handlers.py`](https://github.com/ismigar/Gnosi/blob/main/backend/scheduler/task_handlers.py) | 325 | 1 | 9 | 0 | 10 | Large scheduler task handlers kept outside the lifecycle manager. |
 
 ## scripts
 
@@ -1082,7 +1090,7 @@ Total: **1301 modules** and **249728 source lines**.
 | [`backend/services/academic_connectors.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/academic_connectors.py) | 172 | 0 | 1 | 0 | 1 | Compatibility facade for typed academic connector adapters. |
 | [`backend/services/action_rules.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/action_rules.py) | 276 | 0 | 10 | 0 | 7 | Declarative action rules per table (`table.action_rules` block). |
 | [`backend/services/active_vault_middleware.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/active_vault_middleware.py) | 330 | 1 | 12 | 3 | 8 | Resolve canonical vault API routes and propagate the active vault context. |
-| [`backend/services/agent_behavior.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/agent_behavior.py) | 111 | 0 | 9 | 0 | 2 | Readable, versioned behavior resources and data-only operation requests. |
+| [`backend/services/agent_behavior.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/agent_behavior.py) | 113 | 0 | 9 | 0 | 2 | Readable, versioned behavior resources and data-only operation requests. |
 | [`backend/services/agent_behavior_bindings.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/agent_behavior_bindings.py) | 61 | 0 | 3 | 0 | 1 | Resolve assigned personal procedures without changing canonical permissions. |
 | [`backend/services/agent_cancellation.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/agent_cancellation.py) | 227 | 2 | 10 | 1 | 10 | Cooperative cancellation for streamed agent turns. |
 | [`backend/services/agent_capability_conformance.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/agent_capability_conformance.py) | 81 | 0 | 3 | 0 | 0 | Versioned conformance reporting for governed skills and tools. |
@@ -1240,22 +1248,22 @@ Total: **1301 modules** and **249728 source lines**.
 | [`backend/services/literature_models.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/literature_models.py) | 589 | 0 | 28 | 0 | 12 | Canonical academic-work normalization and deterministic deduplication. |
 | [`backend/services/literature_review_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/literature_review_service.py) | 799 | 0 | 24 | 10 | 3 | Vault-native systematic-review records, blind decisions, and exports. |
 | [`backend/services/literature_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/literature_service.py) | 146 | 0 | 0 | 0 | 0 | Compatibility facade for the canonical literature domain. |
-| [`backend/services/llm_wiki.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki.py) | 800 | 0 | 26 | 0 | 11 | Incremental Zettelkasten ingestion for Gnosi's built-in LLM Wiki. |
-| [`backend/services/llm_wiki_actions.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_actions.py) | 363 | 2 | 8 | 1 | 8 | Application actions shared by LLM Wiki HTTP routes and agent tools. |
+| [`backend/services/llm_wiki.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki.py) | 795 | 0 | 26 | 0 | 11 | Incremental Zettelkasten ingestion for Gnosi's built-in LLM Wiki. |
+| [`backend/services/llm_wiki_actions.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_actions.py) | 433 | 2 | 11 | 1 | 10 | Application actions shared by LLM Wiki HTTP routes and agent tools. |
 | [`backend/services/llm_wiki_agent.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_agent.py) | 219 | 1 | 8 | 0 | 9 | Lifecycle and protection rules for the built-in LLM Wiki agent profile. |
 | [`backend/services/llm_wiki_ai_contributions.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_ai_contributions.py) | 255 | 0 | 4 | 0 | 2 | Declarative agent skills and governed tools contributed by LLM Wiki. |
 | [`backend/services/llm_wiki_assist.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_assist.py) | 186 | 0 | 7 | 0 | 4 | Accessible editing for the Brain Inbox (F6). |
 | [`backend/services/llm_wiki_config.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_config.py) | 514 | 0 | 30 | 0 | 13 | Per-vault configuration for the built-in LLM Wiki ("Brain") plugin. |
-| [`backend/services/llm_wiki_extractors.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_extractors.py) | 781 | 2 | 38 | 0 | 11 | Ordered, provenance-preserving source extraction for LLM Wiki. |
+| [`backend/services/llm_wiki_extractors.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_extractors.py) | 793 | 2 | 39 | 0 | 11 | Ordered, provenance-preserving source extraction for LLM Wiki. |
 | [`backend/services/llm_wiki_generation.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_generation.py) | 41 | 0 | 4 | 0 | 2 | Run Brain model work with the selected profile and its editable skills. |
 | [`backend/services/llm_wiki_index_jobs.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_index_jobs.py) | 360 | 0 | 15 | 0 | 2 | Durable, cloud-aware maintenance of the indexes affected by a publication. |
 | [`backend/services/llm_wiki_indices.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_indices.py) | 796 | 0 | 46 | 0 | 16 | Deterministic managed indexes and logs for the LLM Wiki Brain table. |
 | [`backend/services/llm_wiki_lint.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_lint.py) | 323 | 0 | 13 | 0 | 9 | LLM Wiki (Brain) lint — the "Lint" operation of Karpathy's pattern. |
 | [`backend/services/llm_wiki_page_cache.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_page_cache.py) | 112 | 0 | 4 | 0 | 4 | Persistent local disk cache for synchronized LLM Wiki page sidecars. |
-| [`backend/services/llm_wiki_pdf_annotations.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_pdf_annotations.py) | 626 | 6 | 20 | 0 | 11 | Persistent PDF highlights generated from grounded LLM Wiki citations. |
-| [`backend/services/llm_wiki_publish_saved.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_publish_saved.py) | 546 | 0 | 9 | 0 | 1 | Offline publication of already extracted and jointly reviewed reading notes. |
-| [`backend/services/llm_wiki_reading_runtime.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_reading_runtime.py) | 598 | 2 | 10 | 0 | 3 | Freeze one governed profile, model and skill for an entire source job. |
-| [`backend/services/llm_wiki_storage.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_storage.py) | 714 | 0 | 45 | 0 | 20 | Durable jobs, provenance manifests, and evidence snapshots for LLM Wiki. |
+| [`backend/services/llm_wiki_pdf_annotations.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_pdf_annotations.py) | 653 | 6 | 20 | 0 | 11 | Persistent PDF highlights generated from grounded LLM Wiki citations. |
+| [`backend/services/llm_wiki_publish_saved.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_publish_saved.py) | 555 | 0 | 9 | 0 | 1 | Offline publication of already extracted and jointly reviewed reading notes. |
+| [`backend/services/llm_wiki_reading_runtime.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_reading_runtime.py) | 657 | 2 | 11 | 0 | 3 | Freeze one governed profile, model and skill for an entire source job. |
+| [`backend/services/llm_wiki_storage.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_storage.py) | 725 | 0 | 45 | 0 | 20 | Durable jobs, provenance manifests, and evidence snapshots for LLM Wiki. |
 | [`backend/services/llm_wiki_suggestions.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/llm_wiki_suggestions.py) | 331 | 0 | 15 | 0 | 11 | Read-only connection proposals for the Brain. |
 | [`backend/services/lookup_normalizers.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/lookup_normalizers.py) | 49 | 0 | 0 | 0 | 0 | Compatibility facade for pure citation lookup normalizers. |
 | [`backend/services/mail_ingester.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/mail_ingester.py) | 69 | 0 | 1 | 0 | 0 | Compatibility facade for newsletter ingestion. |
@@ -1268,7 +1276,7 @@ Total: **1301 modules** and **249728 source lines**.
 | [`backend/services/media_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/media_service.py) | 574 | 1 | 1 | 0 | 1 | No module docstring |
 | [`backend/services/meeting_contracts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/meeting_contracts.py) | 85 | 0 | 4 | 0 | 0 | Meeting excerpts with explicit source evidence and localized presentation. |
 | [`backend/services/meeting_notes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/meeting_notes.py) | 337 | 0 | 13 | 0 | 3 | Private durable meeting jobs: local transcription, validated excerpts, canonical page. |
-| [`backend/services/meeting_reminders.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/meeting_reminders.py) | 320 | 0 | 15 | 0 | 4 | AI-powered meeting reminder engine (agenda). |
+| [`backend/services/meeting_reminders.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/meeting_reminders.py) | 335 | 0 | 15 | 0 | 4 | AI-powered meeting reminder engine (agenda). |
 | [`backend/services/microsoft_calendar_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/microsoft_calendar_service.py) | 269 | 1 | 10 | 0 | 0 | Read-only Microsoft Graph calendars using dedicated calendar OAuth accounts. |
 | [`backend/services/microsoft_mail_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/microsoft_mail_service.py) | 511 | 0 | 21 | 0 | 9 | Microsoft Graph API mail service. |
 | [`backend/services/model_billing.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/model_billing.py) | 140 | 2 | 4 | 0 | 3 | Official provider plan evidence for comparison, never inference accounting. |
@@ -1336,26 +1344,28 @@ Total: **1301 modules** and **249728 source lines**.
 | [`backend/services/public_workflow_headers.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/public_workflow_headers.py) | 27 | 1 | 0 | 0 | 0 | Keep revocable token responses out of caches and referrers. |
 | [`backend/services/public_workflow_scope.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/public_workflow_scope.py) | 109 | 0 | 5 | 0 | 3 | Resolve public workflows against their stored owner and vault, never headers. |
 | [`backend/services/reader_analysis.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reader_analysis.py) | 125 | 0 | 0 | 0 | 0 | Compatibility facade for the canonical Reader analysis domain. |
-| [`backend/services/reading_budget.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_budget.py) | 348 | 5 | 21 | 0 | 7 | Durable per-book reservations: a retry or resumed worker cannot reset spending. |
+| [`backend/services/reading_budget.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_budget.py) | 384 | 6 | 21 | 0 | 8 | Durable per-book reservations: a retry or resumed worker cannot reset spending. |
 | [`backend/services/reading_budget_grant.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_budget_grant.py) | 205 | 1 | 7 | 0 | 4 | Cumulative book budgets and separately restricted operator grants. |
 | [`backend/services/reading_cache_transport.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_cache_transport.py) | 152 | 2 | 4 | 0 | 4 | Keep variable reading schemas after the reusable native Responses prefix. |
 | [`backend/services/reading_correction_facsimile.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_correction_facsimile.py) | 366 | 0 | 11 | 0 | 7 | Bind a governed correction batch to its original PDF excerpts. |
 | [`backend/services/reading_cost_observations.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_cost_observations.py) | 98 | 1 | 4 | 0 | 1 | Scoped, settled book usage. Keep only numeric observations in memory. |
 | [`backend/services/reading_coverage_forecast.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_coverage_forecast.py) | 54 | 0 | 1 | 0 | 1 | Rebind already reviewed quotations for pricing only. Never write a review receipt. |
-| [`backend/services/reading_estimate.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_estimate.py) | 355 | 0 | 10 | 0 | 0 | Read-only source preflight; includes repeated context, output and repair allowance. |
+| [`backend/services/reading_estimate.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_estimate.py) | 390 | 0 | 12 | 0 | 0 | Read-only source preflight; includes repeated context, output and repair allowance. |
 | [`backend/services/reading_forecast_cache.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_forecast_cache.py) | 65 | 0 | 2 | 0 | 0 | Short-lived, process-local cache of aggregate group counts for PDF quotes only. |
+| [`backend/services/reading_job_lifecycle.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_job_lifecycle.py) | 129 | 0 | 4 | 0 | 1 | Resume eligibility, book budget admission and outcome reporting for resource jobs. |
+| [`backend/services/reading_pending_passages.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_pending_passages.py) | 40 | 0 | 2 | 0 | 1 | Describe pending checks using only the matching saved reading and source. |
 | [`backend/services/reading_performance.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_performance.py) | 150 | 0 | 7 | 0 | 2 | Native Flex eligibility and explicit cache transport for source reading. |
-| [`backend/services/reading_progress.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_progress.py) | 124 | 0 | 6 | 0 | 0 | Read-only cost projections. Never grant, reserve or settle money here. |
+| [`backend/services/reading_progress.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_progress.py) | 131 | 0 | 6 | 0 | 0 | Read-only cost projections. Never grant, reserve or settle money here. |
 | [`backend/services/reading_queue.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_queue.py) | 247 | 0 | 16 | 0 | 1 | Persistent FIFO for one authenticated reader and vault. Never replay a paid run on boot. |
 | [`backend/services/reading_repair_proposals.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_repair_proposals.py) | 148 | 0 | 6 | 0 | 1 | Use a previously paid, rejected response only as input to a fresh source assessment. |
 | [`backend/services/reading_result_cache.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_result_cache.py) | 61 | 0 | 3 | 1 | 1 | Reuse validated, immutable reading phases within their authenticated scope. |
 | [`backend/services/reading_review_boundary.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_review_boundary.py) | 207 | 1 | 9 | 0 | 4 | Price a proposed PDF review boundary locally against the original three requests. |
-| [`backend/services/reading_review_forecast.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_review_forecast.py) | 169 | 3 | 5 | 0 | 0 | Offline estimate of the joint review work routed to the independent reviewer. |
+| [`backend/services/reading_review_forecast.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_review_forecast.py) | 179 | 3 | 5 | 0 | 0 | Offline estimate of the joint review work routed to the independent reviewer. |
 | [`backend/services/reading_section_capacity.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_section_capacity.py) | 96 | 0 | 5 | 0 | 2 | One contract for quoting, restoring and dispatching large visual section reviews. |
 | [`backend/services/reading_section_index.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_section_index.py) | 103 | 0 | 5 | 0 | 0 | Read the latest published locations for a resource's grouped index. |
-| [`backend/services/reading_semantic_estimate.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_semantic_estimate.py) | 200 | 1 | 4 | 0 | 3 | Offline phase estimates for the deterministic reader, including joint review. |
+| [`backend/services/reading_semantic_estimate.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_semantic_estimate.py) | 205 | 1 | 4 | 0 | 3 | Offline phase estimates for the deterministic reader, including joint review. |
 | [`backend/services/reading_targeted_repair.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_targeted_repair.py) | 107 | 1 | 2 | 0 | 1 | Prepare a single evidence-bound follow-up to a saved reviewer decision. |
-| [`backend/services/reading_truncated_cache.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_truncated_cache.py) | 121 | 0 | 6 | 0 | 0 | Recover a failed response only for the exact governed correction operation. |
+| [`backend/services/reading_truncated_cache.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_truncated_cache.py) | 139 | 0 | 7 | 0 | 0 | Recover a failed response only for the exact governed correction operation. |
 | [`backend/services/reading_visual_message.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_visual_message.py) | 49 | 0 | 3 | 0 | 0 | Attach a bounded local PDF excerpt to its digest-bound reading request. |
 | [`backend/services/recursos_zotero_mapping.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/recursos_zotero_mapping.py) | 58 | 0 | 1 | 0 | 1 | Bidirectional mapping between Recursos columns and Zotero fields. |
 | [`backend/services/reference_catalog.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reference_catalog.py) | 305 | 0 | 0 | 0 | 0 | GENERATED — DO NOT EDIT. Run pipeline/skills/zotero_schema/scripts/build_reference_catalog.py. |
@@ -1378,6 +1388,7 @@ Total: **1301 modules** and **249728 source lines**.
 | [`backend/services/social_store.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/social_store.py) | 208 | 0 | 6 | 4 | 6 | Persistence of social posts in a Vault table. |
 | [`backend/services/structured_output_diagnostics.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/structured_output_diagnostics.py) | 49 | 2 | 2 | 0 | 3 | Bound repair diagnostics without repeating documents or entire JSON schemas. |
 | [`backend/services/table_system_dates.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/table_system_dates.py) | 278 | 0 | 10 | 0 | 6 | System creation and modification date fields for Vault tables. |
+| [`backend/services/task_reminders.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/task_reminders.py) | 178 | 0 | 7 | 0 | 1 | Vault task due-date and reminder scanner for cross-platform notifications. |
 | [`backend/services/tool_runtime.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/tool_runtime.py) | 35 | 0 | 0 | 0 | 0 | Compatibility exports for the agent-domain tool runtime. |
 | [`backend/services/transcription.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/transcription.py) | 151 | 5 | 6 | 0 | 2 | Local audio transcription with faster-whisper (CTranslate2, WITHOUT torch). |
 | [`backend/services/translation_helpers.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/translation_helpers.py) | 358 | 0 | 15 | 0 | 14 | Pure helpers for content translation (translate_row / translate_page skills). |

@@ -12,11 +12,12 @@ import { BrainInbox } from './BrainInbox';
 import { BrainReviewDialog } from './BrainReviewDialog';
 
 interface BrainToolsProps {
+    readonly noteIds: readonly string[];
     readonly tableId: string;
     readonly onChanged?: () => void;
 }
 
-export function BrainTools({ tableId, onChanged }: BrainToolsProps) {
+export function BrainTools({ noteIds, tableId, onChanged }: BrainToolsProps) {
     const { t } = useTranslation();
     const [menuOpen, setMenuOpen] = useState(false);
     const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0, maxHeight: 300, width: 256 });
@@ -136,7 +137,7 @@ export function BrainTools({ tableId, onChanged }: BrainToolsProps) {
                 </button>}
             </div>, browserDocumentBody())}
         </div>
-        <BrainInbox open={connectionsOpen} onOpenChange={setConnectionsOpen} onAccepted={onChanged} />
+        <BrainInbox noteIds={noteIds} open={connectionsOpen} onOpenChange={setConnectionsOpen} onAccepted={onChanged} />
         {reportOpen && <BrainReviewDialog
             busy={busy}
             semantic={semantic}

@@ -146,9 +146,25 @@ def recover_draft_evidence(unsupported: list[dict[str, object]], primary: dict[s
     return recovered
 
 
+def _missing_body_quote(notes: list[dict[str, object]], old: dict[str, object]) -> bool:
+    old_body = str(old.get("body_md", ""))
+    new_bodies = [str(note.get("body_md", "")) for note in notes]
+    return any(
+        (quote := str(citation["quote"])) in old_body and not any(quote in body for body in new_bodies)
+        for citation in records(old.get("citations"))
+    )
+
+
 def validate_preserved_evidence(notes: list[dict[str, object]], previous: list[dict[str, object] | None],
                                 recovered: list[dict[str, object]], sources: list[dict[str, object]]) -> None:
     comparisons = [([note], old) for note, old in zip(notes, previous, strict=True) if old is not None]
     comparisons.extend((notes, old) for old in recovered)
-    if any(not preserves_source_evidence(current, old, sources) for current, old in comparisons):
+    for current, old in comparisons:
+        if preserves_source_evidence(current, old, sources):
+            continue
+        if _missing_body_quote(current, old):
+            raise ValueError(
+                "Substantiate the correction while preserving its previous source evidence: "
+                "keep the exact quoted excerpt from the previous draft inside body_md as well as in citations"
+            )
         raise ValueError("Substantiate the correction while preserving its previous source evidence")

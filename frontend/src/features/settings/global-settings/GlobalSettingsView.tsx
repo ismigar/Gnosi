@@ -35,6 +35,7 @@ const AppSidebarSettings = lazy(settingsPanelLoaders.menu);
 const FilesystemPickerModal = lazy(() => import('../../../shared/ui/filesystem-picker/FilesystemPickerModal').then(module => ({ default: module.FilesystemPickerModal })));
 const GraphPanel = lazy(settingsPanelLoaders.graph);
 const IdentityProfile = lazy(settingsPanelLoaders.profile);
+const NotificationsPanel = lazy(settingsPanelLoaders.notifications);
 const NotionImportSettings = lazy(settingsPanelLoaders.notion);
 const PluginsSettings = lazy(settingsPanelLoaders.plugins);
 const ReaderPanel = lazy(settingsPanelLoaders.reader);
@@ -199,6 +200,11 @@ export function GlobalSettingsView({ context }: { context: SettingsController })
                 {/* READER */}
                 {activeTab === 'reader' && (
                   <ReaderPanel context={context} />
+                )}
+
+                {/* NOTIFICATIONS */}
+                {activeTab === 'notifications' && (
+                  <NotificationsPanel />
                 )}
 
                 {/* GRAF */}

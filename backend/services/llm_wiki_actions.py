@@ -108,6 +108,61 @@ def _source_language(language: str, source_config: dict[str, object], source_tab
     return resolved_language
 
 
+def linked_brain_notes(resource_id: str, brain_table_id: str) -> list[tuple[str, Path]]:
+    """Return non-system Brain notes linked to one source resource."""
+    from backend.domains.llm_wiki import brain_fields, legacy_ports
+    from backend.services import llm_wiki_storage
+
+    wanted = str(resource_id or "").strip()
+    if not wanted or not brain_table_id:
+        return []
+    brain_table = legacy_ports.table_by_id(brain_table_id)
+    matches: list[tuple[str, Path]] = []
+    for page in legacy_ports.table_pages(brain_table_id):
+        page_id = str(getattr(page, "id", "") or "").strip()
+        file_path = getattr(page, "path", None)
+        if not page_id or not isinstance(file_path, Path) or not file_path.exists():
+            continue
+        meta = llm_wiki_storage.page_metadata(page)
+        if meta.get("llm_wiki_role"):
+            continue
+        source_owner = str(meta.get("llm_wiki_resource_id") or "").strip()
+        linked = brain_fields.fonts_ids(meta, brain_table)
+        if source_owner == wanted or (wanted in linked and len(linked) == 1):
+            matches.append((page_id, file_path))
+    return matches
+
+
+def trash_linked_brain_notes(resource_id: str, brain_table_id: str, *,
+                             confirmed: set[tuple[str, Path]] | None = None) -> list[str]:
+    """Soft-delete existing Brain notes linked to one resource (moves to Trash)."""
+    from backend.api import vault_routes as legacy_vault_routes
+    from backend.domains.vault.files import route_composition
+
+    trashed: list[str] = []
+    for page_id, file_path in linked_brain_notes(resource_id, brain_table_id):
+        if not file_path.exists() or (confirmed is not None and (page_id, file_path) not in confirmed):
+            continue
+        legacy_vault_routes._move_page_to_trash(page_id, file_path)  # noqa: SLF001
+        legacy_vault_routes.remove_from_link_index(page_id)
+        route_composition._remove_page_from_index_cache(page_id, file_path)  # noqa: SLF001
+        route_composition._emit_page_deleted_event(page_id)  # noqa: SLF001
+        trashed.append(page_id)
+    return trashed
+
+
+def _configured_brain_table(vr: VaultActionsPort) -> str:
+    from backend.services import llm_wiki_config
+
+    config = llm_wiki_config.load_config()
+    brain_table_id = str(config.get("brain_table_id") or "")
+    if not brain_table_id:
+        raise LlmWikiActionError(400, "No Brain table is configured")
+    if not vr._table_by_id(brain_table_id):  # noqa: SLF001
+        raise LlmWikiActionError(400, "The configured Brain table does not exist")
+    return brain_table_id
+
+
 def start_source_process(
     resource_id: str,
     *,
@@ -118,6 +173,7 @@ def start_source_process(
     batch_size: int = 4,
     granularity: str = "balanced",
     estimate_id: str = "",
+    delete_existing_notes: bool = False,
     estimate_only: bool = False,
     _queue_token: str = "",
 ) -> Dict[str, object]:
@@ -135,12 +191,7 @@ def start_source_process(
     if not item_id:
         raise LlmWikiActionError(400, "resource_id is required")
 
-    config = llm_wiki_config.load_config()
-    brain_table_id = str(config.get("brain_table_id") or "")
-    if not brain_table_id:
-        raise LlmWikiActionError(400, "No Brain table is configured")
-    if not vr._table_by_id(brain_table_id):  # noqa: SLF001
-        raise LlmWikiActionError(400, "The configured Brain table does not exist")
+    brain_table_id = _configured_brain_table(vr)
 
     path = _source_page_path(vr, item_id) if estimate_only or estimate_id else vr.find_page_path(item_id)
     if not path or not path.exists():
@@ -171,10 +222,21 @@ def start_source_process(
     processed_value = vr._resource_processed_value(metadata)  # noqa: SLF001
     previous = llm_wiki.get_job_status(item_id, resolved_source_table_id)
     resumable = previous.get("phase") in {llm_wiki.PHASE_PARTIAL, llm_wiki.PHASE_ERROR}
-    if not force and processed_value and not resumable:
+    # Older saved publications wrote a processing date even with outstanding
+    # checks. Allow inspection and the UI's estimate-bound verification retry.
+    pending_review = (previous.get("phase") == llm_wiki.PHASE_DONE
+                      and previous.get("published_with_warnings") is True
+                      and (estimate_only or bool(estimate_id)))
+    if not force and processed_value and not resumable and not pending_review:
         raise LlmWikiActionError(
             409,
             f"Already processed on {processed_value}; use force to reprocess",
+        )
+
+    if delete_existing_notes and not force:
+        raise LlmWikiActionError(
+            400,
+            "delete_existing_notes requires force",
         )
 
     title = vr._llm_wiki_source_title(  # noqa: SLF001
@@ -187,12 +249,18 @@ def start_source_process(
                                  brain_table_id, force=force, batch_size=batch_size, granularity=granularity,
                                  estimate_id=estimate_id, estimate_only=estimate_only, source_title=title, language=resolved_language)
     if estimate_only:
+        preflight["existing_linked_notes"] = len(linked_brain_notes(item_id, brain_table_id))
         return preflight
     from backend.services import reading_queue
 
     def launch(token: str) -> dict[str, object]:
         expected_reading_identity = str(preflight["_reading_identity"])
         from backend.services.reading_budget import ReadingBudgetError
+        confirmed = set(linked_brain_notes(item_id, brain_table_id)) if delete_existing_notes else set()
+
+        def replace_notes() -> None:
+            trash_linked_brain_notes(item_id, brain_table_id, confirmed=confirmed)
+
         try:
             job = llm_wiki.start_ingest(
                 item_id,
@@ -210,6 +278,7 @@ def start_source_process(
                 batch_size=batch_size,
                 granularity=granularity,
                 expected_reading_identity=expected_reading_identity,
+                before_publication=replace_notes if confirmed else None,
                 queue_token=token, reading_plan=cast(dict[str, object], preflight.get("_plan", {})),
             )
         except ReadingBudgetError as error:
@@ -228,7 +297,7 @@ def start_source_process(
     return reading_queue.submit(title, dict(
         resource_id=item_id, source_table_id=resolved_source_table_id, language=resolved_language,
         force=force, max_cost_usd=max_cost_usd, batch_size=batch_size, granularity=granularity,
-        estimate_id=estimate_id,
+        estimate_id=estimate_id, delete_existing_notes=delete_existing_notes,
     ), launch)
 
 
@@ -248,7 +317,7 @@ def process_status(item_id: str, *, source_table_id: str = "") -> Dict[str, obje
     job = llm_wiki.get_job_status(normalized, str(source_table_id or "").strip())
     # Preserve the balance at refusal. The dialog obtains today's balance
     # separately from the estimate, including after closing and reopening.
-    if (job.get("error") in ("reading_budget_exhausted", "reading_budget_pending_cost")
+    if (job.get("error") in ("reading_budget_exhausted", "reading_budget_pending_cost", "reading_budget_forecast_exceeded")
             and job.get("budget") and not job.get("running")):
         return reading_progress.enrich(job)
     if job.get("budget_id") or job.get("job_id"):
@@ -324,7 +393,8 @@ def _source_preflight(item_id: str, metadata: dict[str, object], body: str, vr: 
         if not preflight["priced"]:
             raise LlmWikiActionError(409, "reading_budget_unknown_price_or_output_limit")
         from backend.services.reading_progress import baseline
-        return {"_reading_identity": expected_reading_identity, "_plan": baseline(preflight)}
+        return {"_reading_identity": expected_reading_identity, "_plan": {**baseline(preflight),
+                "synthesis_only": preflight.get("pending_review_steps") == ["synthesis"]}}
     return {"_reading_identity": expected_reading_identity}
 
 

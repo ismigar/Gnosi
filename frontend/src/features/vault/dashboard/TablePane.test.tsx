@@ -3,15 +3,18 @@ import type { VaultViewBodyProps } from '../views/VaultViewBody';
 import { fetchBrainTableStatus } from '../../../shared/api/brain';
 import { fetchReferenceTable } from '../../../shared/api/literature-resources';
 import { renderController } from './__tests__/controller-support';
-import { installApiDefaults, PAGE_ID } from './test-support';
+import * as vault from '../../../shared/api/vaults';
+import { installApiDefaults, PAGE, PAGE_ID } from './test-support';
 import { TablePane } from './TablePane';
-import type { Page } from './types';
 
 const probe = vi.hoisted(() => vi.fn<(props: VaultViewBodyProps) => void>());
 vi.mock('../views/VaultViewBody', () => ({
   VaultViewBody: (props: VaultViewBodyProps) => { probe(props); return <div>Real dashboard boundary</div>; },
 }));
-vi.mock('../views/VaultViewsHeader', () => ({ VaultViewsHeader: () => null }));
+const header = vi.hoisted(() => vi.fn<(props: { brainTableId?: string; onReferencesImported: () => unknown }) => void>());
+vi.mock('../views/VaultViewsHeader', () => ({
+  VaultViewsHeader: (props: Parameters<typeof header>[0]) => { header(props); return null; },
+}));
 vi.mock('../views/VaultGraph', () => ({ VaultGraph: () => null }));
 vi.mock('../../../shared/api/vaults');
 vi.mock('../../../shared/api/vault-views');
@@ -32,16 +35,16 @@ describe('dashboard to view data preservation', () => {
   it.each(['inline', 'tab', 'split'] as const)('searches beyond nested view filters without changing the saved view in %s mode', async mode => {
     harness = await renderController('table/table/view/main', controller => <TablePane dashboard={controller} tableId="table" mode={mode} />);
     const filterTree = { conjunction: 'and', rules: [{ field: 'status', operator: 'equals', value: 'Open' }] };
-    const pages: Page[] = [
-      { id: 'open', title: 'Open record', metadata: { table_id: 'table', status: 'Open' } },
-      { id: 'closed', title: 'Target record', metadata: { table_id: 'table', status: 'Closed' } },
+    const pages = [
+      { ...PAGE, id: 'open', title: 'Open record', metadata: { table_id: 'table', status: 'Open' } },
+      { ...PAGE, id: 'closed', title: 'Target record', metadata: { table_id: 'table', status: 'Closed' } },
     ];
+    vi.mocked(vault.fetchTableCandidates).mockResolvedValue({ table_id: 'table', pages, templates: [], raw_count: 2, visible_count: 2 });
     await harness.run(controller => {
       controller.setRegistry(previous => ({ ...previous, views: [{ id: 'filtered', name: 'Filtered', table_id: 'table', type: 'table', filterTree }] }));
       controller.setActiveViewId('filtered');
-      controller.setTableNotes(pages);
-      controller.setVisibleTableRecordsById({ table: pages });
       controller.setSearchTerm('Target');
+      return controller.fetchPagesByTable('table');
     });
     expect(harness.container.textContent).toContain('No matches in this view. Its filters still apply.');
     await harness.run(controller => { controller.setSearchScope('table'); });
@@ -61,12 +64,12 @@ describe('dashboard to view data preservation', () => {
     const attachment = new Blob(['fixture']);
     const handler = () => 'extension';
     const metadata = { table_id: 'table', attachment, cycle, handler, status: 'Open' };
-    const page: Page = { id: PAGE_ID, title: 'Preserved', metadata, extension: new Map([['plugin', 1]]) };
+    const page = { ...PAGE, id: PAGE_ID, title: 'Preserved', metadata, extension: new Map([['plugin', 1]]) };
     const pages = [page];
+    vi.mocked(vault.fetchTableCandidates).mockResolvedValue({ table_id: 'table', pages, templates: [], raw_count: 1, visible_count: 1 });
     await harness.run(controller => {
       controller.setPages(pages);
-      controller.setTableNotes(pages);
-      controller.setVisibleTableRecordsById({ table: pages });
+      return controller.fetchPagesByTable('table');
     });
     const body = probe.mock.lastCall?.[0];
     expect(body?.viewStateScope).toBe(JSON.stringify(['table', 'table', mode]));
@@ -113,4 +116,76 @@ it('inherits the enabled table main view setting for a secondary view', async ()
   });
   expect(probe.mock.lastCall?.[0]?.activeView?.enableSubitems).toBe(true);
   expect(harness.current.registry.views.find(view => view.id === 'secondary')?.enableSubitems).toBeUndefined();
+});
+
+it.each(['inline', 'tab', 'split'] as const)('isolates partial rows from the catalog through changes, resets and removal in %s', async mode => {
+  const alpha = { ...PAGE, id: 'a', title: 'Alpha' };
+  const beta = { ...PAGE, id: 'b', title: 'Beta' };
+  const template = { ...PAGE, id: 'tpl', metadata: { table_id: 'table', is_template: true } };
+  const filterTree = { conjunction: 'and', rules: [{ field: 'title', operator: 'contains', value: 'Alpha', exposed: true }] };
+  vi.mocked(vault.fetchVaultRegistry).mockResolvedValue({
+    databases: [], tables: [{ id: 'table', name: 'Table', properties: [] }],
+    views: [{ id: 'main', name: 'Table', table_id: 'table', type: 'table', is_main: true }, { id: 'subset', name: 'Subset', table_id: 'table', type: 'table', filterTree }],
+  });
+  vi.mocked(vault.fetchVaultGlobalIndex).mockResolvedValue({ a: 'Alpha', b: 'Beta', elsewhere: 'Unrelated' });
+  vi.mocked(vault.fetchVaultAliasIndex).mockResolvedValue({ outside: ['b'] });
+  const request = vi.mocked(vault.fetchTableCandidates);
+  let finish = () => {};
+  request.mockImplementation(async (table_id, clauses) => {
+    const value = clauses[0]?.[0]?.value;
+    if (value === 'Late') await new Promise<void>(resolve => { finish = resolve; });
+    const pages = [alpha, beta].filter(row => !value || row.title === value);
+    return { table_id, pages, raw_count: 3, visible_count: 2, templates: [template] };
+  });
+  const mounted = await renderController('table/table/view/subset', controller =>
+    controller.activeTableId && <TablePane dashboard={controller} tableId="table" mode={mode} />);
+  harness = mounted;
+  const ids = () => probe.mock.lastCall?.[0].notes?.map(row => row.id);
+  const input = mounted.container.querySelector<HTMLInputElement>('fieldset input');
+  if (!input) throw new Error('Missing filter');
+  const change = (value: string) => mounted.run(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await mounted.run(controller => { controller.setBrainTableId('table'); });
+  expect(header.mock.lastCall?.[0].brainTableId).toBe('table');
+  const original = mounted.current.pages;
+  expect(ids()).toEqual(['a']);
+  expect(probe.mock.lastCall?.[0].templates?.[0]?.id).toBe('tpl');
+  await change('Beta');
+  expect(ids()).toEqual(['b']);
+  await change('Alpha');
+  expect(ids()).toEqual(['a']);
+  expect(request).toHaveBeenCalledTimes(2);
+  await change('Late');
+  expect(header.mock.lastCall?.[0].brainTableId).toBeUndefined();
+  expect(mounted.container.querySelector('[aria-busy="true"]')).not.toBeNull();
+  await mounted.run(() => { mounted.container.querySelector<HTMLElement>('[role="switch"]')?.click(); });
+  await mounted.run(() => { finish(); });
+  expect(ids()).toEqual(['a', 'b']);
+  expect(request.mock.calls.map(call => call[1][0]?.[0]?.value)).toEqual(['Alpha', 'Beta', 'Late', undefined]);
+  expect(mounted.current.pages).toBe(original);
+  expect(mounted.current.globalIndex).toMatchObject({ a: 'Alpha', b: 'Beta', elsewhere: 'Unrelated' });
+  expect(mounted.current.aliasIndex).toEqual({ outside: ['b'] });
+  expect(vault.fetchVaultGlobalIndex).toHaveBeenCalledTimes(1);
+  expect(vault.fetchVaultPagesByTable).not.toHaveBeenCalled();
+  expect(vault.fetchVaultTablePagesSnapshot).not.toHaveBeenCalled();
+  expect(vault.fetchVaultPages).not.toHaveBeenCalled();
+});
+
+it('refreshes private rows after imports and suppresses connections after a failed reload', async () => {
+  const request = vi.mocked(vault.fetchTableCandidates);
+  const mounted = await renderController('table/table/view/main', controller =>
+    controller.activeTableId && <TablePane dashboard={controller} tableId="table" mode="inline" />);
+  harness = mounted;
+  await mounted.run(controller => { controller.setBrainTableId('table'); });
+  expect(header.mock.lastCall?.[0].brainTableId).toBe('table');
+  request.mockResolvedValueOnce({ table_id: 'table', pages: [PAGE, { ...PAGE, id: 'imported' }],
+    templates: [], raw_count: 2, visible_count: 2 });
+  await mounted.run(() => header.mock.lastCall?.[0].onReferencesImported());
+  expect(probe.mock.lastCall?.[0].notes?.map(row => row.id)).toEqual([PAGE_ID, 'imported']);
+  request.mockRejectedValueOnce(new Error('offline'));
+  await mounted.run(controller => controller.fetchPagesByTable('table'));
+  expect(mounted.container.querySelector('[role="alert"]')).not.toBeNull();
+  expect(header.mock.lastCall?.[0].brainTableId).toBeUndefined();
 });

@@ -12,7 +12,7 @@ import type { useRecordCatalog } from './useRecordCatalog';
 type Context = Pick<DashboardState, 'isCreatingNoteRef' | 'pages' | 'setGlobalIndex' | 'setPages' | 't' | 'tableTemplates'> & Pick<ReturnType<typeof useDataLoading>, 'fetchPages' | 'fetchPagesByTable'> & Pick<ReturnType<typeof usePageLoading>, 'loadPage'> & Pick<ReturnType<typeof useRecordCatalog>, 'applySchemaDefaults' | 'resolvePageTableId'>;
 export function useTemplates(context: Context) {
     const { applySchemaDefaults, fetchPages, fetchPagesByTable, isCreatingNoteRef, loadPage, pages, resolvePageTableId, setGlobalIndex, setPages, t, tableTemplates } = context;
-    const handleAddNewNote = useCallback(async (tableId: string | null, templateId: string | null = null) => {
+    const handleAddNewNote = useCallback(async (tableId: string | null, templateId: string | null = null, available = tableTemplates) => {
         if (isCreatingNoteRef.current)
             return;
         isCreatingNoteRef.current = true;
@@ -35,7 +35,7 @@ export function useTemplates(context: Context) {
             }
             else {
                 // Use default template if available and no specific templateId is provided
-                const defaultTemplate = tableTemplates.find(t => t.metadata?.is_default_template);
+                const defaultTemplate = available.find(t => t.metadata?.is_default_template);
                 if (defaultTemplate) {
                     const templateData = readPage(await fetchVaultPage(defaultTemplate.id));
                     initialContent = templateData.content || "";
@@ -101,10 +101,10 @@ export function useTemplates(context: Context) {
             toast.error(t('errors.template_duplicate'));
         }
     };
-    const handleSetDefaultTemplate = async (template: Page) => {
+    const handleSetDefaultTemplate = async (template: Page, available = pages) => {
         try {
             const targetTableId = resolvePageTableId(template);
-            const otherTemplates = pages.filter(p => resolvePageTableId(p) === targetTableId && p.metadata?.is_template && p.id !== template.id && p.metadata.is_default_template);
+            const otherTemplates = available.filter(p => resolvePageTableId(p) === targetTableId && p.metadata?.is_template && p.id !== template.id && p.metadata.is_default_template);
             for (const t of otherTemplates) {
                 await patchVaultPage(t.id, {
                     ...t,

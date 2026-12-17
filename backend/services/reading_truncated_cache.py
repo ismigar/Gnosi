@@ -67,10 +67,20 @@ def _active(request: AgentOperation, snapshot: AgentExecutionSnapshot, run_id: s
     _check_cancelled(snapshot.scope, run_id, request.parent_run_id or snapshot.parent_run_id)
 
 
-def _check_json_stop(request: AgentOperation, text: str, snapshot: AgentExecutionSnapshot,
+def _request_phase(request: AgentOperation) -> str | None:
+    try:
+        data = json.loads(request.input)
+    except ValueError:
+        return None
+    phase = data.get("phase") if isinstance(data, dict) else None
+    return phase if isinstance(phase, str) else None
+
+
+def _check_json_stop(request: AgentOperation, text: str, snapshot: AgentExecutionSnapshot | None,
                      run_id: str, initial: bool) -> None:
-    # A visual review may have a single call, so its parser failure never
-    # reaches the format repair callback. Check before spending any retries.
+    # A visual review or single-call interpretation may have a single call, so
+    # its parser failure never reaches the format repair callback. Check before
+    # spending any retries.
     if not text.lstrip().startswith("{"):
         return
     try:
@@ -79,13 +89,14 @@ def _check_json_stop(request: AgentOperation, text: str, snapshot: AgentExecutio
         from backend.domains.llm_wiki.review_prefix import InterruptedReview, cut_json
         if not cut_json(error):
             return
-        try:
-            phase = json.loads(request.input).get("phase")
-        except (ValueError, AttributeError):
-            return
-        if phase == "verify":
+        phase = _request_phase(request)
+        if phase == "verify" and snapshot is not None:
             _active(request, snapshot, run_id)
             raise InterruptedReview(text if initial else "", confirmed_limit=False) from error
+        if phase == "interpret" and len(text.encode()) >= 4096:
+            if snapshot is not None:
+                _active(request, snapshot, run_id)
+            raise IncompleteReadingBatch() from error
 
 
 def check_completion(request: AgentOperation, text: str, metadata: dict[str, Any],
@@ -100,10 +111,7 @@ def check_completion(request: AgentOperation, text: str, metadata: dict[str, Any
             if binding and snapshot is not None:
                 _active(request, snapshot, run_id)
                 raise IncompleteReadingBatch(text, binding) from error
-            try:
-                phase = json.loads(request.input).get("phase")
-            except (ValueError, AttributeError):
-                phase = None
+            phase = _request_phase(request)
             if phase == "verify" and snapshot is not None:
                 from backend.domains.llm_wiki.review_prefix import InterruptedReview
                 _active(request, snapshot, run_id)
@@ -111,6 +119,16 @@ def check_completion(request: AgentOperation, text: str, metadata: dict[str, Any
             raise IncompleteReadingBatch(text if phase == "source-assessment" else "") from error
         if snapshot is not None:
             _check_json_stop(request, text, snapshot, run_id, initial)
+    elif request.operation == "knowledge.process-source.phase" and _request_phase(request) == "interpret":
+        try:
+            ensure_complete(text, metadata)
+        except MapOutputLimit as error:
+            if error.has_answer:
+                if snapshot is not None:
+                    _active(request, snapshot, run_id)
+                raise IncompleteReadingBatch() from error
+            return
+        _check_json_stop(request, text, snapshot, run_id, initial)
 
 
 def check_previous(request: AgentOperation, snapshot: AgentExecutionSnapshot, key: str,

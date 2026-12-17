@@ -63,7 +63,7 @@ vi.mock('@dnd-kit/utilities', () => ({
     CSS: { Transform: { toString: (): undefined => undefined } },
 }));
 
-vi.mock('../../agent/inbox/BrainTools', () => ({ BrainTools: (): null => null }));
+vi.mock('../../agent/inbox/BrainTools', () => ({ BrainTools: ({ noteIds }: { readonly noteIds: readonly string[] }) => <span data-brain-notes={noteIds.join()} /> }));
 vi.mock('../../literature/records/ReferenceImportExport', () => ({
     ReferenceImportExport: (): null => null,
 }));
@@ -235,6 +235,13 @@ describe('VaultViewsHeader navigation and actions', () => {
             'filtered',
             'default',
         ]);
+    });
+
+    it('limits connections to active results even when a search has no matches', () => {
+        const ids = (searchTerm: string) => renderHeader({ brainTableId: 'notes', searchTerm })
+            .container.querySelector('[data-brain-notes]')?.getAttribute('data-brain-notes');
+        expect(ids('')).toBe('1');
+        expect(ids('Todo')).toBe('');
     });
 
     it('shows the active filtered count and routes tab selection', () => {

@@ -131,6 +131,7 @@ class IngestionDependencies:
     semantic_reading: bool = False
     agent_directed: bool = False
     expected_reading_identity: str = ""
+    before_publication: Callable[[], None] | None = None
     draft_source: object = None
     batch_size: int = 1
     granularity: str = "balanced"
@@ -242,6 +243,13 @@ def process_resource(
         dependencies,
         reading_revision,
     )
+    # Keep the original index until the estimate and replacement plan are
+    # validated. A refused start or failed read must leave existing notes intact.
+    if dependencies.before_publication is not None:
+        if dependencies.check_write is not None:
+            dependencies.check_write()
+        dependencies.before_publication()
+        brain_index = dependencies.load_brain_index(brain_table_id, source_page_id)
     if dependencies.semantic_reading:
         from backend.domains.llm_wiki.reading_links import refresh_reading_links
 
@@ -286,22 +294,7 @@ def process_resource(
     if dependencies.check_write is not None:
         dependencies.check_write()
     report["execution"] = dependencies.execution_metadata or {}
-    report["coverage"] = plan.get("coverage", [])
-    report["review_completed"] = plan.get("reviewed", False)
-    report["quality_review_version"] = plan.get("quality_review_version")
-    report["reviewed"] = bool(report["review_completed"] and not sources.warnings)
-    report["quality_status"] = "validated" if report["reviewed"] else "needs_review"
-    for field in ("published_with_warnings", "pending_notes", "omitted_notes"):
-        if field in plan:
-            report[field] = plan[field]
-    if plan.get("published_with_warnings") is True and isinstance(result.get("pending_review_titles"), list):
-        report["pending_notes"] = len(result["pending_review_titles"])
-    elif editorial:
-        # A completed reading with editorial observations is not a partial
-        # publication. Do not offer a paid verification retry to resolve them.
-        report["pending_notes"] = len(editorial)
-        if report["review_completed"] and set(sources.warnings) == set(editorial):
-            report["quality_status"] = "editorial_review"
+    _record_review(report, plan, result, sources, editorial)
     _save_manifest(
         resolved_table_id,
         source_page_id,
@@ -393,8 +386,7 @@ def _resolve_plan(
     if (checkpoint_plan and checkpoint_hashes == current_hashes
             and resume_checkpoint is not None
             and resume_checkpoint.get("reading_revision") in reading_revisions
-            and (checkpoint_plan.get("reviewed") is True or (checkpoint_plan.get("operator_published") is True
-                 and (offline_only or checkpoint_plan.get("published_with_warnings") is not True)))
+            and (checkpoint_plan.get("reviewed") is True or (offline_only and checkpoint_plan.get("operator_published") is True))
             and (not dependencies.semantic_reading or checkpoint_plan.get("quality_review_version") == REVIEW_QUALITY_VERSION)):
         model = str(resume_checkpoint.get("model") or "") if resume_checkpoint else ""
         if job_id:
@@ -550,3 +542,26 @@ def _plan_notes(plan: dict[str, object]) -> list[dict[str, object]]:
 
 
 __all__ = ["IngestionDependencies", "IngestionPhases", "process_resource"]
+
+
+def _record_review(report: dict[str, object], plan: dict[str, object], result: AppliedNotes,
+                   sources: _PreparedSources, editorial: list[str]) -> None:
+    report["coverage"] = plan.get("coverage", [])
+    report["review_completed"] = plan.get("reviewed", False)
+    report["quality_review_version"] = plan.get("quality_review_version")
+    report["reviewed"] = bool(report["review_completed"] and not sources.warnings)
+    report["quality_status"] = "validated" if report["reviewed"] else "needs_review"
+    for field in ("published_with_warnings", "pending_notes", "omitted_notes"):
+        if field in plan:
+            report[field] = plan[field]
+    if plan.get("published_with_warnings") is True and isinstance(result.get("pending_review_titles"), list):
+        report["pending_notes"] = len(result["pending_review_titles"])
+    elif editorial:
+        # A completed reading with editorial observations is not a partial
+        # publication. Do not offer a paid verification retry to resolve them.
+        report["pending_notes"] = len(editorial)
+        if report["review_completed"] and set(sources.warnings) == set(editorial):
+            report["quality_status"] = "editorial_review"
+    # Writing succeeded even when the operator skipped an independent audit.
+    if plan.get("operator_published") is True and not report["review_completed"]:
+        report["published_with_warnings"] = True

@@ -10,6 +10,7 @@ import { countTouchedPages, getPollingIdentifier, getStartErrorMessage, getTermi
 
 export interface ResourceProcessingTask {
     readonly reprocess?: boolean;
+    readonly deleteExistingNotes?: boolean;
     readonly budgetLimit?: number;
     readonly batchSize?: number;
     readonly granularity?: ReadingGranularity;
@@ -24,7 +25,7 @@ export interface ResourceProcessingTask {
     readonly background: boolean;
 }
 
-type TaskInput = Pick<ResourceProcessingTask, 'reprocess' | 'noteId' | 'sourceTableId' | 'title' | 'budgetLimit' | 'batchSize' | 'granularity' | 'estimateId'> & {
+type TaskInput = Pick<ResourceProcessingTask, 'reprocess' | 'deleteExistingNotes' | 'noteId' | 'sourceTableId' | 'title' | 'budgetLimit' | 'batchSize' | 'granularity' | 'estimateId'> & {
     readonly background?: boolean;
 } & (
     { readonly publishSaved?: 'reviewed' }
@@ -183,7 +184,8 @@ export async function startResourceProcessingTask(input: TaskInput, force: boole
                 ...(input.budgetLimit !== undefined ? { max_cost_usd: input.budgetLimit } : {}),
                 ...(input.batchSize !== undefined ? { batch_size: input.batchSize } : {}),
                 ...(input.granularity !== undefined ? { granularity: input.granularity } : {}),
-                ...(input.estimateId ? { estimate_id: input.estimateId } : {}) });
+                ...(input.estimateId ? { estimate_id: input.estimateId } : {}),
+                ...(input.deleteExistingNotes ? { delete_existing_notes: true } : {}) });
         if (!current()) return;
         if (applyJob(id, response.job, t)) return;
         const identifier = getPollingIdentifier(response, input.noteId);

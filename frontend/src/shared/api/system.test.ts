@@ -113,8 +113,11 @@ describe('system API', () => {
     if (!(request instanceof Request)) throw new Error('Expected a Request instance');
     expect(request.headers.get('X-Workspace-ID')).toBe('workspace-1');
     await expect(request.clone().json()).resolves.toEqual({
+      category: 'system',
+      deliver_os: false,
       level: 'ERROR',
       message: 'Could not save',
+      only_when_unfocused: false,
       title: '[editor]',
       workspace_id: 'workspace-1',
     });

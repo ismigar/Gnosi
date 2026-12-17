@@ -28,7 +28,7 @@ def test_publication_upgrade_preserves_shares_and_supports_runtime_models(tmp_pa
 
     result = ensure_database_schema(database, "management", tmp_path)
     assert result["revision_before"] == "mgmt_0005"
-    assert result["revision_after"] == "mgmt_0007"
+    assert result["revision_after"] == "mgmt_0008"
     assert result["backup"]["sha256"]
     with sqlite3.connect(database) as connection:
         assert connection.execute(

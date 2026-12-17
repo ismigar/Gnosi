@@ -19,7 +19,7 @@ export function EmbedToolbar({ model }: { model: EmbedModel ;}) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
             {tableId && ctx.brainTableId === tableId && (
-                <BrainTools key={tableId} tableId={tableId} onChanged={reload} />
+                <BrainTools noteIds={rows.map(row => row.id)} key={tableId} tableId={tableId} onChanged={reload} />
             )}
             {ctx.referenceTableId === tableId && (
                 <ReferenceImportExport tableId={tableId} onImported={reload} />
@@ -41,7 +41,7 @@ export function EmbedToolbar({ model }: { model: EmbedModel ;}) {
                 onToggleDensity={viewType === 'feed' ? toggleFeedDensity : null}
                 activeFilterCount={activeFilterCount}
                 resultCount={rows.length}
-                totalCount={model.tableRecords.length}
+                totalCount={model.totalCount}
                 presets={quickPresets}
                 onSavePreset={saveQuickPreset}
                 onApplyPreset={applyQuickPreset}

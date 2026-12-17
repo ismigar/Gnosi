@@ -2,6 +2,7 @@ import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { ModalPortal } from '../../../shared/ui/ModalPortal';
 import {
     useEffect,
+    useMemo,
     useRef,
     useState,
 } from 'react';
@@ -25,13 +26,14 @@ import { WikilinkInline } from '../../../shared/editor/WikilinkInline';
  * notes; permanent-note authorship remains entirely manual.
  */
 interface BrainInboxProps {
+    readonly noteIds: readonly string[];
     readonly onAccepted?: () => void;
     readonly open?: boolean;
     readonly onOpenChange?: (open: boolean) => void;
 }
 
 
-export function BrainInbox({ onAccepted, open: controlledOpen, onOpenChange }: BrainInboxProps) {
+export function BrainInbox({ noteIds, onAccepted, open: controlledOpen, onOpenChange }: BrainInboxProps) {
     const { t, i18n } = useTranslation();
     const locale = i18n.resolvedLanguage || i18n.language;
     const tb = (
@@ -48,7 +50,11 @@ export function BrainInbox({ onAccepted, open: controlledOpen, onOpenChange }: B
         setInternalOpen(next);
         onOpenChange?.(next);
     };
-    const [items, setItems] = useState<BrainSuggestion[]>([]);
+    const [suggestions, setSuggestions] = useState<BrainSuggestion[]>([]);
+    const items = useMemo(() => {
+        const visible = new Set(noteIds);
+        return suggestions.filter(item => item.member_ids?.some(id => visible.has(id)));
+    }, [suggestions, noteIds]);
     const [loading, setLoading] = useState(true);
     const [loadedLocale, setLoadedLocale] = useState<string>();
     const displayLoading = loading || (open && loadedLocale !== locale);
@@ -66,7 +72,7 @@ export function BrainInbox({ onAccepted, open: controlledOpen, onOpenChange }: B
         })
             .then((response) => {
                 if (!request.signal.aborted && response) {
-                    setItems(response.suggestions);
+                    setSuggestions(response.suggestions);
                     setLoadedLocale(open ? locale : undefined);
                 }
             })
@@ -92,7 +98,7 @@ export function BrainInbox({ onAccepted, open: controlledOpen, onOpenChange }: B
         setBusy(suggestion.id);
         try {
             await dismissBrainSuggestion(suggestion.id);
-            setItems((current) => current.filter((item) => item.id !== suggestion.id));
+            setSuggestions((current) => current.filter((item) => item.id !== suggestion.id));
             onAccepted?.();
             toast.success(tb('dismissed', "Connection dismissed"));
         } catch (error) {
@@ -177,7 +183,7 @@ export function BrainInbox({ onAccepted, open: controlledOpen, onOpenChange }: B
                             {error && <p role="alert" className="text-sm text-[var(--status-error)]">{tb('load_error', 'Connections could not be loaded. Close this panel and try again.')}</p>}
                             {!displayLoading && !error && items.length === 0 && (
                                 <p className="text-sm text-[var(--text-tertiary)]">
-                                    {tb('empty', "No pending connections. New ones are proposed after processing or auditing the Brain.")}
+                                    {tb('empty', "No pending connections in this view.")}
                                 </p>
                             )}
                             {!displayLoading && !error && items.map((suggestion) => (

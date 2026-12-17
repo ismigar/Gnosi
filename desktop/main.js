@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, Menu, protocol, net, shell, dialog, powerMonitor } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, Notification, Tray, nativeImage, protocol, net, shell, dialog, powerMonitor } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { launchBackend, stopBackend } = require('./backend-process');
@@ -33,6 +33,7 @@ const { isTrustedRendererUrl } = require('./ipc-security');
 const { isGoogleSignInNavigation, openGoogleSignIn, googleSignInErrorMessage, fetchGoogleSignInRedirect } = require('./google-sign-in');
 const { isMicrosoftSignInNavigation, openMicrosoftSignIn, microsoftSignInErrorMessage } = require('./microsoft-sign-in');
 const { registerIpcHandlers } = require('./ipc-handlers');
+const { createNotificationBridge, createTrayController } = require('./native-notifications');
 const { backendStartupMessage } = require('./startup-errors');
 const { registerRendererRecovery } = require('./renderer-recovery');
 const { proxyBackendRequest } = require('./backend-proxy');
@@ -41,6 +42,9 @@ const workspaceSelectionSecret = require('node:crypto').randomBytes(32).toString
 const agentWorkspace = createAgentWorkspace({ BrowserWindow, dialog, shell, selectionSecret: workspaceSelectionSecret });
 
 const isDev = process.argv.includes('--dev');
+if (process.platform === 'win32' && typeof app.setAppUserModelId === 'function') {
+  app.setAppUserModelId('com.gnosi.cervell-digital');
+}
 let updateInstallMode = getUpdateInstallMode(process.platform,
   process.platform === 'darwin' && app.isPackaged && !isDev ? readMacSignature(process.execPath) : '');
 
@@ -70,6 +74,28 @@ let backendReady = false;
 let quitting = false;
 let backendStoppedForUpdate = false;
 let updateState = { status: 'idle', installMode: updateInstallMode };
+let notificationBridge = null;
+const trayIconFile = process.platform === 'win32' ? 'icon.ico' : 'icon.png';
+const trayIconPath = app.isPackaged
+  ? path.join(process.resourcesPath, 'assets', trayIconFile)
+  : path.join(__dirname, 'assets', trayIconFile);
+const trayController = createTrayController({
+  platform: process.platform,
+  TrayClass: Tray,
+  MenuClass: Menu,
+  nativeImageModule: nativeImage,
+  iconPath: trayIconPath,
+  openOrFocusWindow: () => {
+    const window = getPreferredMainWindow() || openMainWindow();
+    if (window && !window.isDestroyed()) {
+      if (window.isMinimized()) window.restore();
+      window.show();
+      window.focus();
+    }
+  },
+  quitApp: () => app.quit(),
+  log,
+});
 
 let backendPort = 5002;
 const FRONTEND_PORT = 5173;
@@ -588,6 +614,10 @@ function setupIPC() {
     quitAndInstall: async () => {
       // Release the bundled backend's files before an installer replaces them.
       // Keep the normal before-quit path for all other exits.
+      if (notificationBridge) {
+        notificationBridge.stop();
+        notificationBridge = null;
+      }
       if (backendProcess) {
         await stopBackend(backendProcess);
         backendStoppedForUpdate = true;
@@ -644,6 +674,25 @@ if (startupAllowed) app.whenReady().then(async () => {
   }
 
   openMainWindow();
+  notificationBridge = createNotificationBridge({
+    getBackendURL,
+    NotificationClass: Notification,
+    isAnyWindowFocused: () => Array.from(mainWindows).some(w => !w.isDestroyed() && w.isFocused()),
+    focusOrOpenWindow: () => {
+      const window = getPreferredMainWindow() || openMainWindow();
+      if (window && !window.isDestroyed()) {
+        if (window.isMinimized()) window.restore();
+        window.show();
+        window.focus();
+      }
+    },
+    sendNavigateTarget: payload => sendToMainWindow('navigate-notification', payload),
+    onSettingsUpdate: settings => {
+      trayController.setEnabled(settings.tray_on_close === true);
+    },
+    log,
+  });
+  notificationBridge.start();
   setupAutoUpdater();
   if (usage) setInterval(() => {
     if (mainWindows.has(BrowserWindow.getFocusedWindow()) && powerMonitor.getSystemIdleTime() < 300) {
@@ -658,7 +707,7 @@ if (startupAllowed) app.whenReady().then(async () => {
 });
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
+  if (process.platform !== 'darwin' && !trayController.shouldKeepRunningOnWindowClose()) {
     app.quit();
   }
 });
@@ -684,6 +733,11 @@ app.on('before-quit', (event) => {
   if (quitting) return;
   quitting = true;
   backendReady = false;
+  if (notificationBridge) {
+    notificationBridge.stop();
+    notificationBridge = null;
+  }
+  trayController.stop();
   if (!backendProcess) return;
   event.preventDefault();
   stopBackend(backendProcess).catch(error => {

@@ -78,7 +78,7 @@ export interface VaultViewsHeaderProps {
     readonly onSetDefaultTemplate?: ((template: HeaderTemplate) => unknown) | null;
     readonly onViewSelect?: ((viewId: string) => unknown) | null;
     readonly recordCount: number;
-    readonly filteredRecordCount?: number;
+    readonly filteredRecords?: readonly FilterItem[];
     readonly referenceTableId?: string | null;
     readonly searchTerm: string;
     readonly searchScope?: ViewSearchScope;
