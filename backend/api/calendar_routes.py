@@ -23,6 +23,7 @@ from backend.services.context_vars import get_active_vault_path
 from backend.models.calendar import HiddenEvent
 from backend.data.management_db import get_mgmt_session
 from backend.domains.calendar.geocoding import search_photon
+from backend.domains.calendar.appointment_reminders import default_minutes, popup_payload
 from backend.domains.calendar import api_contracts as calendar_requests
 from backend.domains.calendar import mutations as calendar_mutations
 from backend.domains.calendar import runtime as calendar_runtime
@@ -330,10 +331,13 @@ async def post_event(
 ) -> dict[str, Any]:
     """Create an event using the connected account provider."""
     try:
-        event = await asyncio.to_thread(
-            provider_operations.create_provider_event, email, calendar_id,
-            event_data.model_dump(exclude_unset=True, by_alias=True),
-        )
+        data = event_data.model_dump(exclude_unset=True, by_alias=True)
+        if "reminders" not in data and data.get("eventType", "default") == "default":
+            from backend.services.integration_manager import integration_manager
+
+            integrations = await asyncio.to_thread(integration_manager.get_all_safe)
+            data["reminders"] = popup_payload(default_minutes(integrations.get("default_calendar_reminders")))
+        event = await asyncio.to_thread(provider_operations.create_provider_event, email, calendar_id, data)
         if isinstance(event, dict) and event:
             _invalidate_calendar_cache()
             return event
@@ -388,7 +392,7 @@ async def patch_event(
     except CalendarProviderError as error:
         raise HTTPException(error.status_code, error.detail) from error
     patch.setdefault("calendar_id", calendar_id)
-    ok = update_google_event(email, event_id, patch)
+    ok = await asyncio.to_thread(update_google_event, email, event_id, patch)
     if ok:
         _invalidate_calendar_cache()
         return {"status": "success"}
@@ -467,13 +471,20 @@ async def delete_event(
             return result
     except CalendarProviderError as error:
         raise HTTPException(error.status_code, error.detail) from error
+    from backend.domains.calendar.google_travel_blocks import reconcile_travel_blocks
     from backend.services.google_calendar_service import get_google_calendar_service
 
-    service = get_google_calendar_service(email)
+    service = await asyncio.to_thread(get_google_calendar_service, email)
     if not service:
         raise HTTPException(status_code=500, detail="No calendar service")
     try:
-        service.events().delete(calendarId=calendar_id, eventId=event_id).execute()
+        def delete_google_appointment() -> None:
+            events = service.events()
+            appointment = events.get(calendarId=calendar_id, eventId=event_id).execute()
+            reconcile_travel_blocks(events, calendar_id, appointment, deleting=True)
+            events.delete(calendarId=calendar_id, eventId=event_id).execute()
+
+        await asyncio.to_thread(delete_google_appointment)
         _invalidate_calendar_cache()
         return {"status": "success"}
     except Exception as e:

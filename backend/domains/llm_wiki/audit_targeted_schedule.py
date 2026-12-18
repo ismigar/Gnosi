@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from typing import TYPE_CHECKING, Any
 
 from backend.domains.llm_wiki.audit_amendments import open_findings
+from backend.domains.llm_wiki.audit_resume_findings import FINDINGS_PER_REVIEW
 from backend.domains.llm_wiki.audit_corrections import Correction, prepare_correction
 from backend.domains.llm_wiki.audit_findings import ReportedAuditIssues, saved_findings
 from backend.domains.llm_wiki.audit_note_repair import prepare_note_repair
@@ -86,7 +87,8 @@ def _eligible(engine: SemanticReader, worker: ContextualReader, reviewer: Review
     for case in cases:
         prior = pending.get(case.occurrence, {})
         grouped = prior.get('grouped_correction')
-        if not grouped or grouped.get('unassigned') or not grouped.get('decision'):
+        if (not grouped or grouped.get('unassigned') or not grouped.get('decision')
+                or len(saved_findings(prior)) > FINDINGS_PER_REVIEW):
             continue
         decision = grouped['decision']
         entry = prepare_correction(worker, reviewer, case, grouped['findings'], references=prior.get('review_references'))

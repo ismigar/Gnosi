@@ -22,7 +22,9 @@ export interface EventMetadata extends Record<string, unknown> {
     location_lat?: number | null;
     location_lon?: number | null;
     reminder?: string;
+    reminder_minutes?: number[];
     travel_time?: string | number;
+    travel_time_after?: string | number;
     rrule?: unknown;
     recurrence?: unknown;
     exdates?: string[] | string;
@@ -80,6 +82,7 @@ export interface CalendarSidebarRightProps {
     onEventEdit?: (id: string) => void;
     userEmail?: string;
     defaultCalendarId?: string;
+    defaultReminders?: readonly number[];
 }
 
 export interface EventFormProps {
@@ -91,13 +94,14 @@ export interface EventFormProps {
     onSaved?: CalendarSidebarRightProps['onSaved'];
     onRsvp?: CalendarSidebarRightProps['onRsvp'];
     defaultCalendarId?: string;
+    defaultReminders?: readonly number[];
 }
 
 export interface EventFields {
     title: string; allDay: boolean; startDate: string; endDate: string;
     startTime: string; endTime: string; calendarId: string;
     location: string; locationLat: number | null; locationLon: number | null;
-    reminder: string; travelTime: string; recurrence: string; selectedDays: string[];
+    reminder: string; reminderMinutes?: number[]; remindersChanged?: boolean; travelTime: string; travelTimeAfter: string; recurrence: string; selectedDays: string[];
     endType: string; endCount: string | number; untilDate: string;
     description: string; attendees: EventAttendee[];
 }

@@ -457,10 +457,12 @@ def test_book_write_publishes_index_once_and_reports_durable_progress(
     persisted = []
     indexed = {}
     bump = Mock()
+    flush = Mock(side_effect=lambda vault: list(indexed[vault]))
     monkeypatch.setattr(page_index, "_legacy", SimpleNamespace(
         get_active_vault_path=lambda: tmp_path,
         _build_page_cache_entry=lambda path, _: {"content": path.read_text(encoding="utf-8")},
         _page_index_entries=indexed, _page_index_lock=Lock(), _bump_page_index_version=bump,
+        _save_page_index_to_disk=flush,
     ))
 
     def save(path: Path, metadata: PageMetadata, body: str) -> None:
@@ -497,6 +499,7 @@ def test_book_write_publishes_index_once_and_reports_durable_progress(
     assert len(persisted) == (2 if interruption else 4)
     assert set(indexed[str(tmp_path)]) == set(persisted)
     bump.assert_called_once_with(str(tmp_path))
+    flush.assert_called_once_with(str(tmp_path))
 
 
 @pytest.mark.parametrize("existing", [False, True])
@@ -556,3 +559,169 @@ def test_book_write_recovers_real_sidecar_at_markdown_commit_boundary(
     else:
         assert not path.exists() and not sidecar.exists()
         assert storage.load_page_state("synthetic-created") == {}
+
+def test_editorial_selection_persists_table_fields_and_manual_choices(tmp_path: Path) -> None:
+    table: RegistryData = {"properties": [
+        {"id": "selection", "name": "Tria editorial", "type": "select", "config": {
+            "plugin_roles": {"llm-wiki": "editorial_selection"},
+            "plugin_option_values": {"principal": "Principal", "support": "Suport", "review": "Pendent"},
+        }},
+        {"id": "target", "name": "Nota principal", "type": "relation", "config": {
+            "plugin_roles": {"llm-wiki": "editorial_primary"},
+        }},
+    ]}
+    stored: dict[str, _Page] = {}
+    saved_bodies: dict[str, str] = {}
+    identifiers = iter(["root", "evidence"])
+
+    def save(path: Path, meta: PageMetadata, body: str) -> None:
+        identifier = str(meta["id"])
+        stored[identifier] = _Page(identifier, path, dict(meta))
+        saved_bodies[identifier] = body
+        path.write_text(body, encoding="utf-8")
+
+    def read(content: str, path: Path) -> tuple[PageMetadata, str]:
+        row = next(page for page in stored.values() if page.path == path)
+        return dict(row.metadata), content
+
+    dep = replace(_dependencies(tmp_path), table_by_id=lambda _: table, uuid_factory=lambda: next(identifiers),
+                  save_page_md=save, parse_frontmatter=read, get_pages_for_table=lambda _: list(stored.values()))
+    plan = {"notes": [
+        {"managed_key": "p13", "title": "Principal", "body_md": "Text 13", "editorial_selection": "principal"},
+        {"managed_key": "p29", "title": "Suport", "body_md": "Text 29", "editorial_selection": "support",
+         "editorial_primary_key": "p13"},
+    ]}
+    writing.apply_plan(plan, "resource", "Book", "brain", source_table_id="sources", dependencies=dep)
+    assert stored["root"].metadata["Tria editorial"] == "Principal"
+    assert stored["evidence"].metadata["Tria editorial"] == "Suport"
+    assert stored["evidence"].metadata["Nota principal"] == ["root"]
+    assert "Text 13" in saved_bodies["root"] and "Text 29" in saved_bodies["evidence"]
+    stored["evidence"].metadata.update({"selection": "Principal", "target": []})
+    for _ in range(2):
+        writing.apply_plan(plan, "resource", "Book", "brain", source_table_id="sources", dependencies=dep)
+        assert stored["evidence"].metadata["selection"] == "Principal"
+        assert stored["evidence"].metadata["target"] == []
+
+
+def test_editorial_scope_reads_only_linked_active_pages_and_sorts_by_page() -> None:
+    from backend.services.llm_wiki_editorial_selection import editorial_rows
+
+    table: RegistryData = {"properties": [
+        {"id": "selection", "name": "Tria", "type": "select", "config": {
+            "plugin_roles": {"llm-wiki": "editorial_selection"}, "plugin_option_values": {"principal": "Principal"},
+        }},
+        {"id": "page", "name": "Page", "type": "number", "config": {"plugin_roles": {"llm-wiki": "page"}}},
+    ]}
+    source: PageMetadata = {"Font": ["[[Book|resource]]"]}
+    inputs = [("29", "Later", {**source, "selection": "Principal", "page": 29}),
+              ("13", "Earlier", {**source, "selection": "Principal", "page": 13}),
+              ("old", "Stale", {**source, "selection": "Principal"}),
+              ("foreign", "Different source", {**source, "selection": "Principal"}),
+              ("skip", "Unrelated link", {"Font": ["[[Other|unrelated]]"]})]
+    loaded: list[str] = []
+
+    def merge(meta: PageMetadata, identifier: str) -> PageMetadata:
+        loaded.append(identifier)
+        return {**meta, "llm_wiki_managed": True, "llm_wiki_resource_id": "resource",
+                "llm_wiki_source_table_id": "foreign" if identifier == "foreign" else "sources",
+                "llm_wiki_stale": identifier == "old", "llm_wiki_section_id": "inferred"}
+
+    rows = editorial_rows(inputs, table, "sources", "resource", merge, lambda _: "Chapter / Indexes")
+    assert [row["id"] for row in rows] == ["13", "29"]
+    assert rows[0]["section"] == "Chapter / Indexes"
+    assert "skip" not in loaded
+
+
+def test_republication_keeps_manual_relation_recoverable_without_native_parent_of_a_retired_note(tmp_path):
+    from backend.domains.llm_wiki.editorial_subitems import EDITORIAL_PARENT
+
+    table = {"properties": [
+        {"id": "selection", "name": "Selection", "type": "select", "config": {"plugin_roles": {"llm-wiki": "editorial_selection"}}},
+        {"id": "relation", "name": "Relation", "type": "relation", "config": {"plugin_roles": {"llm-wiki": "editorial_primary"}}},
+    ]}
+    stored = {}
+    content = {}
+    for ident, kind in [("retired", "principal"), ("kept", "support")]:
+        path = tmp_path / f"{ident}.md"
+        raw = {"id": ident, "table_id": "brain", "title": ident, "llm_wiki_managed": True, "llm_wiki_key": ident,
+               "llm_wiki_source_table_id": "sources", "llm_wiki_resource_id": "book", "Selection": kind,
+               "llm_wiki_editorial_baseline": {"editorial_selection": "principal", "editorial_primary": []}}
+        if ident == "kept":
+            raw.update({"Relation": ["retired"], "parent_id": "retired", EDITORIAL_PARENT: "retired"})
+        path.write_text(f"Original {ident}\n", encoding="utf-8")
+        stored[ident] = _Page(ident, path, raw)
+
+    def save(path, metadata, body):
+        ident = str(metadata["id"])
+        stored[ident] = _Page(ident, path, dict(metadata))
+        content[ident] = body
+
+    def read(raw, path):
+        return dict(stored[path.stem].metadata), raw
+
+    dep = replace(_dependencies(tmp_path), get_pages_for_table=lambda _: list(stored.values()),
+                  table_by_id=lambda _: table, parse_frontmatter=read, save_page_md=save)
+    writing.apply_plan({"notes": [{"title": "kept", "body_md": "Same kept idea", "managed_key": "kept",
+                                  "editorial_selection": "principal"}]},
+                       "book", "Book", "brain", source_table_id="sources", dependencies=dep)
+    assert stored["retired"].metadata["llm_wiki_stale"] is True
+    assert content["retired"] == "Original retired\n"
+    assert stored["kept"].metadata["Selection"] == "support"
+    assert stored["kept"].metadata["Relation"] == ["retired"]  # Recoverable decision, no ordinal reassignment.
+    assert not stored["kept"].metadata.get("parent_id")  # Native active view must show it as a root, not hide it.
+
+
+def test_publishing_notes_and_their_index_never_writes_to_the_source(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from backend.services import llm_wiki_index_jobs as jobs
+    from backend.services import llm_wiki_indices as indexes
+    from backend.services import llm_wiki_storage as storage
+
+    source = tmp_path / "Resource.md"
+    authored = b"---\nid: resource\ntitle: Source\n---\n\n# Original text\n\nMy own notes.\n"
+    source.write_bytes(authored)
+    before = source.stat()
+    note_pages: list[_Page] = []
+    writes: list[Path] = []
+    schema: RegistryData = {"id": "brain", "properties": []}
+
+    def save(path: Path, meta: PageMetadata, body: str) -> None:
+        assert path != source and meta["id"] != "resource"
+        path.write_text(body, encoding="utf-8")
+        writes.append(path)
+        note_pages.append(_Page(str(meta["id"]), path, dict(meta)))
+
+    deps = replace(
+        _dependencies(tmp_path), table_by_id=lambda _: schema, save_page_md=save,
+    )
+    report = writing.apply_plan(
+        {"notes": [{"title": "Reading", "managed_key": "reading-1", "body_md": "A generated reading note."}]},
+        "resource", "Source", "brain", source_table_id="sources", dependencies=deps,
+    )
+    assert report["created_ids"] == ["synthetic-created"]
+    assert note_pages[0].metadata["llm_wiki_resource_id"] == "resource"
+
+    monkeypatch.setattr(indexes, "_brain_pages", lambda _: note_pages)
+    monkeypatch.setattr(indexes, "_table", lambda _: schema)
+    monkeypatch.setattr(indexes, "_read_page", lambda path: ({}, path.read_text(encoding="utf-8")))
+    monkeypatch.setattr(indexes, "search_vector", lambda _: [1.0])
+    monkeypatch.setattr(storage, "index_page_metadata", lambda page: page.metadata)
+    monkeypatch.setattr(storage, "local_root", lambda: tmp_path / "local")
+    monkeypatch.setattr(storage, "prepare_managed_markdown", lambda metadata: metadata)
+    monkeypatch.setattr(jobs.llm_wiki_search_index, "apply_search_delta", lambda *_a, **_kw: 1)
+    monkeypatch.setattr(indexes.llm_wiki_legacy_ports, "resolve_table_folder", lambda _: tmp_path)
+    monkeypatch.setattr(indexes.llm_wiki_legacy_ports, "unique_filepath", deps.get_unique_filepath)
+    monkeypatch.setattr(indexes.llm_wiki_legacy_ports, "save_page", save)
+    monkeypatch.setattr(indexes.llm_wiki_legacy_ports, "register_page", lambda _: None)
+    monkeypatch.setattr(indexes, "_index_rendering_dependencies", lambda _default=indexes._index_rendering_dependencies:
+                        replace(_default(), published_citations=lambda *_: {}))
+
+    result = jobs.refresh_published_resource("brain", {"ui_locale": "ca"}, "sources", "resource", report)
+    assert result["resource_indexes"] == 1
+    resource_index = next(page for page in note_pages if page.metadata.get("llm_wiki_role") == "resource-index")
+    assert resource_index.path != source and resource_index.id != "resource"
+    assert "[[synthetic-created|Reading]]" in resource_index.path.read_text(encoding="utf-8")
+    assert len(writes) >= 2
+    assert source.read_bytes() == authored
+    assert source.stat().st_mtime_ns == before.st_mtime_ns

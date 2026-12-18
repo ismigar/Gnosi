@@ -6,6 +6,7 @@ import asyncio
 import importlib as _legacy_importlib
 import re
 from collections.abc import AsyncIterator
+from contextlib import aclosing
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -14,6 +15,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from backend.domains.vault.comments.repository import InlineComments
+from backend.domains.vault.pages.membership_events import merge_membership_stream
 from backend.utils.open_values import item_value
 
 if TYPE_CHECKING:
@@ -156,19 +158,14 @@ async def synced_events() -> StreamingResponse:
     from fastapi.responses import StreamingResponse
 
     queue: asyncio.Queue[str] = _legacy.asyncio.Queue()
-    _synced_subscribers[queue] = _legacy._current_vault_key()
+    vault_key = _legacy._current_vault_key()
 
     async def gen() -> AsyncIterator[str]:
+        _synced_subscribers[queue] = vault_key
         try:
-            yield "event: ready\ndata: {}\n\n"
-            while True:
-                try:
-                    sync_id = await _legacy.asyncio.wait_for(queue.get(), timeout=25)
-                    yield f"data: {_legacy.json.dumps({'syncId': sync_id})}\n\n"
-                except _legacy.asyncio.TimeoutError:
-                    yield "event: ping\ndata: {}\n\n"
-        except _legacy.asyncio.CancelledError:
-            raise
+            async with aclosing(merge_membership_stream(vault_key, queue)) as stream:
+                async for frame in stream:
+                    yield frame
         finally:
             _synced_subscribers.pop(queue, None)
 

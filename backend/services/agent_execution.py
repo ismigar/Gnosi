@@ -344,6 +344,9 @@ def _validate_output(text: str, schema: dict[str, Any] | None) -> str:
         closer = "}" if isinstance(value, dict) else "]" if isinstance(value, list) else ""
         if not closer or cleaned[end:].strip() not in {closer, "<function", "<function="}:
             raise ModelOutputJSONError(error.msg, error.doc, error.pos) from error
+    if "$defs" in schema and "changes" in schema.get("properties", {}):
+        from backend.domains.llm_wiki.review_transport import normalize_review_aliases
+        normalize_review_aliases(value, schema)
     from backend.services.json_contracts import validate_json_value
     validate_json_value(value, schema)
     return json.dumps(value, ensure_ascii=False)

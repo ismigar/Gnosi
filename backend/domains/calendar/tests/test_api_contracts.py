@@ -124,7 +124,7 @@ def test_post_event_passes_the_original_json_shape_to_provider(
             email="owner@example.test",
             calendar_id="primary",
             event_data=api_contracts.CalendarEventCreateRequest.model_validate(
-                {"summary": "Review", "custom": {"flag": True}}
+                {"summary": "Review", "custom": {"flag": True}, "reminders": {"useDefault": False, "overrides": []}}
             ),
         )
     )
@@ -132,8 +132,34 @@ def test_post_event_passes_the_original_json_shape_to_provider(
     assert result == {"id": "event-1", "summary": "Review"}
     assert captured == {
         "email": "owner@example.test",
-        "body": {"summary": "Review", "custom": {"flag": True}},
+        "body": {"summary": "Review", "custom": {"flag": True}, "reminders": {"useDefault": False, "overrides": []}},
         "calendar_id": "primary",
+    }
+
+
+@pytest.mark.parametrize("configured", [None, {"minutes": [60, 5]}, {"minutes": []}])
+def test_post_event_adds_configured_appointment_defaults(
+    monkeypatch: pytest.MonkeyPatch, configured: object,
+) -> None:
+    from backend.services.integration_manager import integration_manager
+
+    monkeypatch.setattr(integration_manager, "get_all_safe", lambda: {
+        "default_calendar_reminders": configured,
+    })
+    captured: dict[str, object] = {}
+
+    def create(email: str, calendar_id: str, body: dict[str, object]) -> dict[str, str]:
+        captured.update(body)
+        return {"id": "event-1"}
+
+    monkeypatch.setattr(provider_operations, "create_provider_event", create)
+    asyncio.run(calendar_routes.post_event(
+        email="owner@example.test", calendar_id="primary",
+        event_data=api_contracts.CalendarEventCreateRequest.model_validate({"summary": "Review"}),
+    ))
+    offsets = configured["minutes"] if isinstance(configured, dict) else [120, 10]
+    assert captured["reminders"] == {
+        "useDefault": False, "overrides": [{"method": "popup", "minutes": n} for n in offsets],
     }
 
 

@@ -167,6 +167,14 @@ def _failure(task: ScheduledTask, episode: episodes.Episode | None, error: Excep
     return {"success": False, "status": task.status, "error": message}
 
 
+# Routine background sync/polling tasks (e.g. publish_scheduled_social,
+# fetch_calendar, fetch_mail, fetch_feeds) record every run in
+# TaskExecutionHistory and still notify on error, but should not spam OS or
+# bell notifications on routine success. Only tasks with a concrete user-facing
+# artifact announce start/completion.
+_USER_FACING_LIFECYCLE_TASKS = frozenset({"generate_podcast"})
+
+
 def run_task(
     task: ScheduledTask, episode: episodes.Episode | None, *, execute: Callable[[str], dict[str, Any]],
     save_config: Callable[[], None], quiet: bool, language: str,
@@ -178,7 +186,8 @@ def run_task(
     started = datetime.fromisoformat(episode.period_end).astimezone().replace(tzinfo=None) if episode else datetime.now()
     task.last_run = started.isoformat()
     title = scheduler_task_label(task.name, language=language)
-    if not quiet and (episode is None or not episode.attempts):
+    notify_lifecycle = not quiet and task.name in _USER_FACING_LIFECYCLE_TASKS
+    if notify_lifecycle and (episode is None or not episode.attempts):
         notify(
             notification_text("scheduler.started.title", language=language, task=title),
             notification_text("scheduler.started.body", language=language),
@@ -205,7 +214,7 @@ def run_task(
                    else _success_message(task.name, result, language=language))
         if episode is None:
             _finish_history(history_id, task, message, duration)
-        if not quiet:
+        if notify_lifecycle:
             action_target = (
                 {"view": "reader", "tab": "podcasts"}
                 if task.name == "generate_podcast"

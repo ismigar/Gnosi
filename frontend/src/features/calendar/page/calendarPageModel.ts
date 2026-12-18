@@ -1,3 +1,4 @@
+import { defaultAppointmentReminders, reminderMinutes } from '../../../shared/dates/calendarReminders';
 import type { CalendarEvent, CalendarListItem } from '../../../shared/api/calendar';
 import type { IntegrationsDocument } from '../../../shared/api/integrations';
 import type { CalendarConfig, CalendarEntry } from '../components/calendar-sidebar-right/calendarTypes';
@@ -12,6 +13,7 @@ export interface CalendarSettings {
     calendar_colors?: Record<string, string>;
     calendar_selection?: CalendarVisibility;
     default_calendar?: string;
+    default_reminders?: number[];
     vault_calendar?: { color: string; enabled_tables: string[] };
 }
 
@@ -45,6 +47,7 @@ export function calendarSettings(value: IntegrationsDocument): CalendarSettings 
         calendar_aliases: stringMap(value.calendar_aliases), calendar_colors: stringMap(value.calendar_colors),
         calendar_selection: calendarVisibility(value.calendar_selection),
         default_calendar: textValue(value.default_calendar),
+        default_reminders: defaultAppointmentReminders(value.default_calendar_reminders),
         vault_calendar: { color: textValue(vault.color), enabled_tables: stringList(vault.enabled_tables) },
     };
 }
@@ -72,11 +75,13 @@ export function hybridCalendarEntry(event: CalendarEvent): CalendarEntry {
         location: event.location || '', description: event.description || '', rrule: event.recurrence || null,
         status: event.status, link: event.link || '', join_url: event.join_url || '',
         _etag: event.etag || null, _resource_url: event.resource_url || null, color: event.color || null, readonly: event.is_read_only || false,
+        reminder_minutes: reminderMinutes(event.reminder_minutes),
         attendees: attendeeList(event.attendees), organizer: event.organizer || '', _provider: event.provider,
         _account: event.account, _calendar_id: event.calendar_id, _calendar_name: event.calendar_name,
         _vault_path: event.vault_path || null, _end_exclusive: event.provider !== 'vault' && event.all_day,
         _event_type: event.event_type || 'default', _birthday_properties: event.birthday_properties || null,
         recurring_event_id: event.recurring_event_id || null,
+        travel_time: textValue(event.travel_time), travel_time_after: textValue(event.travel_time_after),
     } };
 }
 

@@ -103,10 +103,76 @@ describe('calendar sidebar behavior', () => {
             eventId: 'created-external', email: provider + '@example.test', calendarId: 'primary', provider,
         }));
     });
+    it('applies two configurable defaults to new appointments and saves several edits to one event', async () => {
+        await render(form({ defaultCalendarId: 'google', defaultReminders: [120, 10] }));
+        const reminderGroup = () => element('fieldset[aria-label="Reminders"]', HTMLFieldSetElement);
+        const offsets = () => [...reminderGroup().querySelectorAll('select')].map(input => input.value);
+        expect(offsets()).toEqual(['120', '10']);
+        await change('input[required][type=text]', 'Meeting with reminders');
+        await tick(460);
+        expect(createCalendarEvent).toHaveBeenCalledTimes(1);
+        expect(vi.mocked(createCalendarEvent).mock.calls[0]?.[0].event.reminders).toEqual({
+            useDefault: false, overrides: [{ method: 'popup', minutes: 120 }, { method: 'popup', minutes: 10 }],
+        });
+        await click('Add reminder', reminderGroup());
+        await tick(460);
+        expect(offsets()).toEqual(['120', '30', '10']);
+        expect(vi.mocked(updateCalendarEvent).mock.lastCall?.[0].event.reminders).toEqual({
+            useDefault: false,
+            overrides: [{ method: 'popup', minutes: 120 }, { method: 'popup', minutes: 30 }, { method: 'popup', minutes: 10 }],
+        });
+        await click('Remove reminder', reminderGroup());
+        await tick(460);
+        expect(offsets()).toEqual(['120', '30']);
+        expect(createCalendarEvent).toHaveBeenCalledTimes(1);
+    });
+    it('leaves provider reminders alone when an existing appointment title changes', async () => {
+        await render(form({ mode: 'edit', eventData: { ...LOCAL_EVENT, isExternal: true, metadata: {
+            ...LOCAL_EVENT.metadata, _provider: 'google', _account: 'google@example.test', _calendar_id: 'primary',
+            reminder_minutes: [45],
+        } } }));
+        await change('input[required][type=text]', 'Title only');
+        await tick(460);
+        const request = vi.mocked(updateCalendarEvent).mock.lastCall?.[0];
+        expect(request).toBeDefined();
+        expect(request?.event).not.toHaveProperty('reminders');
+    });
+    it('saves travel before and after independently, without changing the Google appointment dates', async () => {
+        await render(form({defaultCalendarId: 'google'}));
+        async function travelSelect(label: string, value?: string) {
+            const id = [...container.querySelectorAll('label')].find(item => item.textContent === label)?.htmlFor;
+            const input = [...container.querySelectorAll('select')].find(item => item.id === id);
+            if (!input) throw new Error('Missing travel select: ' + label);
+            if (value !== undefined) await act(async () => {
+                input.value = value;
+                input.dispatchEvent(new Event('change', {bubbles: true}));
+                await Promise.resolve();
+            });
+            return input.value;
+        }
+        await travelSelect('Travel before', '30');
+        await travelSelect('Travel after', '45');
+        await change('input[required][type=text]', 'Travel test');
+        await tick(460);
+        expect(createCalendarEvent).toHaveBeenCalledOnce();
+        expect(vi.mocked(createCalendarEvent).mock.calls[0]?.[0].event).toMatchObject({
+            start: {date: '2026-09-02'}, end: {date: '2026-09-03'},
+            gnosi_travel_blocks: true,
+            extendedProperties: {private: {gnosiTravelBeforeMinutes: '30', gnosiTravelAfterMinutes: '45'}},
+        });
+
+        await travelSelect('Travel after', '');
+        await tick(460);
+        expect(vi.mocked(updateCalendarEvent).mock.calls[0]?.[0].event).toMatchObject({
+            start: '2026-09-02', end: '2026-09-03',
+            extendedProperties: {private: {gnosiTravelBeforeMinutes: '30', gnosiTravelAfterMinutes: null}},
+        });
+        expect(createCalendarEvent).toHaveBeenCalledOnce();
+    });
     it('initializes editing without saving and preserves recurrence controls', async () => {
         await render(form({mode: 'edit', eventData: {...LOCAL_EVENT, metadata: {...LOCAL_EVENT.metadata, rrule: 'FREQ=WEEKLY;BYDAY=MO,WE;COUNT=4'}}}));
         await tick(600); expect(patchVaultPage).not.toHaveBeenCalled();
-        expect(container.querySelectorAll('select')[3]?.value).toBe('WEEKLY');
+        expect([...container.querySelectorAll('select')].find(input => [...input.options].some(option => option.value === 'WEEKLY'))?.value).toBe('WEEKLY');
         expect(element('input[type=number]', HTMLInputElement).value).toBe('4');
         await change('input[required][type=text]', 'Recurrent edited'); await tick(460);
         expect(patchVaultPage).toHaveBeenCalledWith('local-event', expect.objectContaining<Record<string, unknown>>({metadata: expect.objectContaining<Record<string, unknown>>({rrule: 'FREQ=WEEKLY;BYDAY=MO,WE;COUNT=4'})}));

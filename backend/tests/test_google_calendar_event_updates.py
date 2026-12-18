@@ -166,3 +166,49 @@ def test_update_google_event_preserves_existing_timezone(monkeypatch):
             },
         },
     )
+
+
+def test_travel_patch_updates_only_the_changed_private_property(monkeypatch):
+    from backend.services.hybrid_calendar_service import _normalize_google_event
+
+    event = {
+        "id": "appointment",
+        "summary": "Appointment",
+        "start": {"dateTime": "2026-08-19T10:00:00+02:00", "timeZone": "Europe/Paris"},
+        "end": {"dateTime": "2026-08-19T10:45:00+02:00", "timeZone": "Europe/Paris"},
+        "extendedProperties": {
+            "private": {
+                "otherApp": "keep",
+                "gnosiTravelBeforeMinutes": "30",
+                "gnosiTravelAfterMinutes": "45",
+            },
+            "shared": {"sharedOtherApp": "keep"},
+        },
+    }
+    service = _calendar_service(event)
+    monkeypatch.setattr(google_calendar_service, "get_google_calendar_service", lambda _: service)
+    normalized = _normalize_google_event(event, "person@example.com", {"id": "work"})
+    assert normalized["travel_time"] == "30"
+    assert normalized["travel_time_after"] == "45"
+    assert "extendedProperties" not in normalized
+
+    assert google_calendar_service.update_google_event(
+        "person@example.com", "appointment",
+        {
+            "calendar_id": "work",
+            "start": normalized["start"],
+            "end": normalized["end"],
+            "extendedProperties": {
+                "private": {
+                    "gnosiTravelBeforeMinutes": "30",
+                    "gnosiTravelAfterMinutes": None,
+                    "otherApp": "ignore",
+                },
+                "shared": {"sharedOtherApp": "ignore"},
+            },
+        },
+    )
+    service.events.return_value.patch.assert_called_once_with(
+        calendarId="work", eventId="appointment",
+        body={"extendedProperties": {"private": {"gnosiTravelAfterMinutes": None}}},
+    )

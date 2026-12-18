@@ -84,6 +84,46 @@ _GRANULARITY_REVIEW_INSTRUCTIONS: dict[ReadingGranularity, str] = {
 }
 
 
+# New interpretation receipts use decisions, not page or passage quotas.
+_CLAIM_INSTRUCTIONS: dict[ReadingGranularity, str] = {
+    "essential": (
+        "Granularity: essential. Keep the central theses, overarching frameworks and key conclusions. "
+        "Only keep an example or qualification separately if it changes a central conclusion."
+    ),
+    "balanced": (
+        "Granularity: balanced. Extract the independently useful questions and answers in this source. "
+        "Integrate supporting evidence, examples, steps and exceptions with the rule they explain. "
+        "Separate criteria if one can hold while another fails."
+    ),
+    "exhaustive": (
+        "Granularity: exhaustive. Retain every independently useful claim and qualification, "
+        "including nuanced or conditional results. Keep evidence and repeated explanations with the claim "
+        "they support; do not make a separate note simply because another passage states the same answer."
+    ),
+}
+
+
+# Versioned selection guidance for fresh runs. Existing paid prompts are unchanged.
+EDITORIAL_SELECTION = (
+    " First separate what the author teaches from what merely illustrates it. An example's subject"
+    " (including a worked exercise or a sample note) is not itself a finding of the source."
+    " State the standalone answer the reader could reuse; include the example and its exact evidence"
+    " with that answer when useful. Treat introductions and recaps as context or corroboration"
+    " unless they add an answer, a new criterion, a counterexample, or an actionable qualification."
+    " Test every proposed title: if removing this note and attaching its evidence elsewhere changes"
+    " what the reader can explain, distinguish or do, keep the note; otherwise consolidate or omit."
+    " Do not force a numerical target. When consolidating, point to the answer that preserves the"
+    " substantive detail; a shared topic alone is never sufficient."
+)
+
+EDITORIAL_REVIEW = (
+    " Assess coverage by independent reusable answers, not by the number of passages or notes."
+    " An illustrated fact or recap does not need its own note when the decision it supports is already"
+    " explained and cited. Check that the retained note preserves the concrete condition or nuance;"
+    " reinstate any recoverable distinct conclusion or qualification that would otherwise be lost."
+)
+
+
 def normalize_granularity(value: object) -> ReadingGranularity:
     """Normalize an incoming granularity value to a valid ReadingGranularity."""
     raw = str(value or "").strip().lower()
@@ -94,9 +134,10 @@ def normalize_granularity(value: object) -> ReadingGranularity:
     return "balanced"
 
 
-def granularity_instruction(granularity: ReadingGranularity) -> str:
+def granularity_instruction(granularity: ReadingGranularity, *, claim_memory: bool = False) -> str:
     """Return the extraction prompt guidance for the selected reading granularity."""
-    return _GRANULARITY_INSTRUCTIONS[normalize_granularity(granularity)]
+    policy = _CLAIM_INSTRUCTIONS if claim_memory else _GRANULARITY_INSTRUCTIONS
+    return policy[normalize_granularity(granularity)]
 
 
 def granularity_review_instruction(granularity: ReadingGranularity) -> str:

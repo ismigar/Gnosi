@@ -506,7 +506,10 @@ def get_job_status(identifier: str, source_table_id: str = "") -> dict[str, obje
         # A failed synthesis-only retry does not undo the earlier publication.
         # Keep its failure visible while reusing the original retry safeguards.
         reading_plan = _string_record(job.get("reading_plan"))
-        if job.get("phase") in {"partial", "error"} and reading_plan and reading_plan.get("synthesis_only") is True:
+        if job.get("phase") in {"partial", "error"} and (
+            (reading_plan and reading_plan.get("synthesis_only") is True)
+            or _has_prior_partial_publication(job)
+        ):
             job = {**job, "published_with_warnings": True, "reviewed": False}
         stale_review = (job.get("reading_engine") == "semantic"
                         and job.get("quality_review_version") != REVIEW_QUALITY_VERSION)
@@ -523,6 +526,30 @@ def get_job_status(identifier: str, source_table_id: str = "") -> dict[str, obje
             # without rewriting their audit record or creating a fresh budget.
             job = {**job, "phase": "partial", "quality_status": "needs_review", "reviewed": False}
         return deepcopy(job)
+
+
+def _has_prior_partial_publication(job: dict[str, object]) -> bool:
+    """The failed attempt does not erase a publication in the same lineage."""
+    lineage = job.get("resume_lineage")
+    table, resource = job.get("source_table_id"), job.get("resource_id")
+    if not lineage or not isinstance(table, str) or not isinstance(resource, str):
+        return False
+    manifest = load_manifest(table, resource)
+    published_id = manifest.get("last_job_id")
+    if (manifest.get("published_with_warnings") is not True
+            or not isinstance(published_id, str) or not published_id
+            or published_id == job.get("job_id")):
+        return False
+    publication = _string_record(_read_json(_job_path(published_id)))
+    return bool(
+        publication
+        and publication.get("job_id") == published_id
+        and publication.get("source_table_id") == table
+        and publication.get("resource_id") == resource
+        and publication.get("resume_lineage") == lineage
+        and publication.get("phase") == "done"
+        and 0 < float_value(publication.get("finished_at") or 0) <= float_value(job.get("started_at") or 0)
+    )
 
 
 def resource_budget_ids(source_table_id: str, resource_id: str) -> tuple[str, ...]:

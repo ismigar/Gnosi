@@ -43,6 +43,8 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
     previous = llm_wiki_storage.get_job_status(resource_id, str(source_table.get("id") or ""))
     saved, previous_plans = _saved_state(previous, identity, semantic, force, source_title, language, parts,
                                          getattr(runtime, "compatible_legacy_revision", None))
+    from backend.domains.llm_wiki.review_synthesis import refresh_restated_claim_review
+    editorial_refresh = bool(reviewer and refresh_restated_claim_review(saved, reviewer.identity))
     draft_source = None
     if force and reviewer and previous.get("phase") == "done" and previous.get("job_id"):
         from backend.domains.llm_wiki.incremental_reading import reusable_drafts
@@ -133,6 +135,12 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
         extra_calls = max(0, possible_reviews + extra_batches + int(not completed) - review_calls)
         if possible_reviews > 1:
             extra_calls += possible_reviews  # Includes intermediate evidence syntheses.
+        if (saved.get("document_editorial") or not saved.get("plans")) and not completed:
+            expected_notes = sum(len(records(p.get("notes"))) for p in records(list(saved.get("plans", {}).values())))
+            expected_notes += math.ceil(remaining_segments * factors.note_ratio)
+            # One optional bounded request per group of candidate pairs. This
+            # is a contingency estimate, not a target for notes or actual calls.
+            extra_calls += math.ceil(expected_notes / 8)
         # Each remaining passage can also need a source-grounded correction
         # during extraction, before its independent final audit.
         review_low, review_high, _ = _quote(reviewer, review_rates, True, review_input, review_output, review_bound,
@@ -182,7 +190,7 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
     from backend.services.reading_progress import coverage
     checks = pending_passages(saved, chunks, outstanding if saved.get("independent_revision") else set())
     resume = None
-    if (previous.get("published_with_warnings") and not force and reviewer and not remaining
+    if ((editorial_refresh or previous.get("published_with_warnings")) and not force and reviewer and not remaining
             and chunks and previous_plans <= len(saved.get("plans", {}))):
         raw_synthesis = review_fields.get("_synthesis")
         synthesis_steps = raw_synthesis if isinstance(raw_synthesis, int) else 0
@@ -201,7 +209,7 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
             "batch_size": batch_size, "planned_calls": calls, "memory_restore_calls": restore_calls,
             "source_token_bound": source_tokens, "token_count_method": token_method, "input_token_bound": input_bound,
             "output_tokens_assumed": output_assumed, "output_token_bound": output_bound,
-            "cost_usd": low, "cost_with_repairs_usd": high, "budget": budget, "warnings": warnings,
+            "cost_usd": low, "cost_with_repairs_usd": high, "budget": budget, "warnings": warnings, "_editorial_refresh": editorial_refresh,
             "pending_verifications": checks, "pending_review_steps": resume,
             "can_publish_saved_review": previous.get("published_with_warnings") is not True and _can_publish_saved(semantic, remaining, saved),
             "can_publish_with_warnings": can_publish_with_warnings,

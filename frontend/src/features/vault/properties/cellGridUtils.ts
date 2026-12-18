@@ -1,3 +1,4 @@
+import { readUrlField, storeUrlField } from './urlFieldValues';
 import { unifiedDate, dateBoundary } from '../../../shared/dates/unifiedDate';
 import { pageReferenceTitle } from '../../../shared/records/pageReferenceTitle';
 /**
@@ -86,6 +87,11 @@ export function serializeCellForClipboard(
     idToTitle: CellTitleIndex = {},
 ): string {
     if (value === undefined || value === null) return '';
+
+    if (type === 'url') {
+        const links = readUrlField(value);
+        return links.length > 1 ? JSON.stringify(links) : (links[0] ?? '');
+    }
 
     if (['date', 'datetime', 'period'].includes(type) && typeof value === 'object') {
         const date = unifiedDate(value, type);
@@ -310,7 +316,20 @@ export function coerceValueForField(
             return Array.isArray(raw) ? { value: raw } : SKIP;
         }
 
-        // text, url, zotero and any unknown type → plain text.
+        case 'url': {
+            if (Array.isArray(raw)) return { value: storeUrlField(readUrlField(raw)) };
+            const text = cellText(raw).trim();
+            if (text.startsWith('[')) {
+                try {
+                    const parsed: unknown = JSON.parse(text);
+                    if (Array.isArray(parsed) && parsed.every(item => typeof item === 'string')) {
+                        return { value: storeUrlField(readUrlField(parsed)) };
+                    }
+                } catch { /* An ordinary legacy string stays a single value. */ }
+            }
+            return { value: text };
+        }
+        // text, zotero and any unknown type → plain text.
         default:
             if (raw == null) return { value: '' };
             return {

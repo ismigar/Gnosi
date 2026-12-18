@@ -93,6 +93,7 @@ export interface CalendarHoveredEvent {
   readonly attendees: readonly string[];
   readonly reminder: string;
   readonly travelTime: string;
+  readonly travelTimeAfter: string;
   readonly color: string;
   readonly x: number;
   readonly y: number;

@@ -670,3 +670,7 @@ L’índex de claus de citació comprova la taula coneguda de la memòria cau ab
 El diàleg de processament mostra el límit del llibre en la moneda seleccionada. El valor per defecte és de 5 USD. Si el propietari autoritza una excepció per a aquest llibre, el diàleg mostra el sostre acumulat i té en compte el saldo addicional disponible. Descompta els càrrecs i les reserves del recurs, inclosos els intents anteriors. Si s’esgota el pressupost, el llibre queda pendent amb els passatges desats.
 
 Cada decisió del revisor correspon a un passatge. Gnosi desa cada observació nova abans de reservar l’import de la correcció. Si una resposta té un error de format, es conserven les decisions vàlides dels altres passatges. En reprendre la lectura, el revisor ha de respondre a cada observació pendent i Gnosi comprova la cita de la valoració al PDF abans de fer la síntesi.
+
+### Editar un índex de recurs generat
+
+L’editor visual mostra els títols, les idees i les subnotes de l’índex generat com a blocs editables. La fletxa desplega les subnotes sense obrir la vista codi. En desar es conserven el Markdown, els enllaços i les cites. Els esquemes personalitzats que no es poden representar amb seguretat continuen a la previsualització i es poden editar en vista codi. Això modifica el text de l’índex, no les fitxes de lectura enllaçades.

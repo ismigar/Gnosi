@@ -7,11 +7,13 @@ from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
-import re
 from typing import NotRequired, Protocol, TypedDict
 
 from backend.domains.llm_wiki.brain_fields import role_value
 from backend.domains.llm_wiki.field_catalogs import catalog_value
+from backend.domains.llm_wiki.writing_pending_messages import (
+    _pending_excerpt_text, _pending_review_notice, _pending_review_reason, editorial_warnings as editorial_warnings,
+)
 from backend.domains.llm_wiki.idea_classification import (
     RETIRED_ROLES,
     assignment_ids,
@@ -117,6 +119,7 @@ class _WriteContext:
     relation_name: str
     existing: _ExistingNotes
     dependencies: WritingDependencies
+    editorial_ancestry: dict[str, str]
 
 
 class AppliedNotes(TypedDict):
@@ -184,6 +187,7 @@ def apply_plan(
         relation_name=relation_name,
         existing=existing,
         dependencies=dependencies,
+        editorial_ancestry={},
     )
     created: list[str] = []
     created_ids: list[str] = []
@@ -213,6 +217,7 @@ def apply_plan(
         notes = [note if note.get("review_status") == "pending" else {**note, "review_status": "validated"}
                  for note in notes]
     _bind_note_sections(plan, notes, context)
+    _bind_editorial_pages(notes, context, retain_inactive=plan.get("published_with_warnings") is True)
     progress = 75
     for position, note in enumerate(notes, 1):
         outcome = _apply_note(note, context, active_keys)
@@ -263,6 +268,63 @@ def _bind_note_sections(
             note["source_section_ancestor_ids"] = ids[:-1]
 
 
+def _bind_editorial_pages(notes: list[dict[str, object]], context: _WriteContext, *,
+                          retain_inactive: bool = False) -> None:
+    if not context.role_names.get("editorial_selection"):
+        return
+    ids: dict[str, str] = {}
+    for note in notes:
+        key = str(note.get("managed_key") or "")
+        if not key or note.get("editorial_selection") not in {"principal", "support", "review"}:
+            continue
+        page = _existing_page(note, key, context.existing)
+        identifier = _index_page_id(page, context.dependencies.page_metadata(page)) if page is not None else ""
+        note["_editorial_page_id"] = identifier or context.dependencies.uuid_factory()
+        if note["editorial_selection"] in {"principal", "review"} and note.get("review_placeholder") is not True:
+            ids[key] = str(note["_editorial_page_id"])
+    active_existing = {
+        id(page)
+        for note in notes
+        if note.get("managed_key") and (note.get("title") or note.get("review_placeholder"))
+        for page in (_existing_page(note, str(note["managed_key"]), context.existing),)
+        if page is not None
+    }
+    for page in context.existing.managed_for_resource:
+        if not retain_inactive and id(page) not in active_existing:
+            continue  # This publication will retire the old canonical page.
+        meta = context.dependencies.page_metadata(page)
+        if (meta.get("llm_wiki_source_table_id") == context.source_table_id
+                and not meta.get("llm_wiki_stale") and meta.get("llm_wiki_managed")):
+            identifier = _index_page_id(page, meta)
+            if identifier:
+                context.editorial_ancestry[identifier] = str(meta.get("parent_id") or "")
+    for identifier in ids.values():
+        context.editorial_ancestry.setdefault(identifier, "")
+    for note in notes:
+        target = ids.get(str(note.get("editorial_primary_key") or ""), "")
+        if note.get("editorial_selection") == "support" and (not target or target == note.get("_editorial_page_id")):
+            note["editorial_selection"] = "review"
+        if note.get("editorial_selection") == "support":
+            note["_editorial_target_id"] = target
+
+
+def _write_editorial_fields(metadata: PageMetadata, note: dict[str, object], context: _WriteContext) -> None:
+    state = str(note.get("editorial_selection") or "")
+    prop = next((p for p in context.props_by_id.values()
+                 if bindings(p).get("llm-wiki") == "editorial_selection" and p.get("type") == "select"), None)
+    if not prop or state not in {"principal", "support", "review"}:
+        return
+    name = str(prop["name"])
+    metadata[name] = catalog_value(prop, state)
+    baseline: dict[str, object] = {"editorial_selection": metadata[name]}
+    relation = context.role_names.get("editorial_primary")
+    if relation:
+        target = str(note.get("_editorial_target_id") or "")
+        metadata[relation] = [target] if target else []
+        baseline["editorial_primary"] = metadata[relation]
+    metadata["llm_wiki_editorial_baseline"] = baseline
+
+
 def _apply_note(
     note: dict[str, object],
     context: _WriteContext,
@@ -294,7 +356,8 @@ def _apply_note(
             ),
         },
         {key: prop for key, prop in context.props_by_id.items()
-         if not processing_owned(prop) and prop.get("name") != page_name},
+         if not processing_owned(prop) and prop.get("name") != page_name
+         and bindings(prop).get("llm-wiki") not in {"editorial_selection", "editorial_primary"}},
     )
     if idea and not placeholder:
         metadata["llm_wiki_idea_classification"] = provenance(
@@ -312,6 +375,7 @@ def _apply_note(
         metadata["llm_wiki_section_field"] = field
         metadata["llm_wiki_section_id"] = identifier
         metadata["llm_wiki_section_ancestor_ids"] = note.get("source_section_ancestor_ids", [])
+    _write_editorial_fields(metadata, note, context)
     citations = context.dependencies.render_citations(
         note.get("citations"),
         context.source_title,
@@ -320,6 +384,9 @@ def _apply_note(
     )
     body_text = _pending_excerpt_text(note)[1] if placeholder else str(note.get("body_md") or "").strip()
     managed_body = (_pending_review_notice(note) + body_text + citations).strip()
+    if note.get("editorial_selection") and metadata.get("llm_wiki_editorial_baseline"):
+        from hashlib import sha256
+        metadata["llm_wiki_editorial_body_sha"] = sha256(managed_body.encode()).hexdigest()
     page = _existing_page(note, managed_key, context.existing)
     if (page is not None and note.get("review_status") == "pending"
             and context.dependencies.page_metadata(page).get("llm_wiki_review_status") in {"validated", "joint_validated"}):
@@ -332,10 +399,12 @@ def _apply_note(
         managed_key,
         managed_body,
         context.dependencies,
+        editorial_ancestry=context.editorial_ancestry,
     ):
         return "updated", title, _index_page_id(page, context.dependencies.page_metadata(page))
-    identifier = context.dependencies.uuid_factory()
+    identifier = str(note.get("_editorial_page_id") or "") or context.dependencies.uuid_factory()
     metadata["id"] = identifier
+    _project_editorial_parent(metadata, {}, context.dependencies, context.editorial_ancestry)
     table: RegistryData = {"properties": list(context.props_by_id.values())}
     status = find_role_prop(table, ROLE_STATUS)
     if status and status.get("name"):
@@ -348,75 +417,6 @@ def _apply_note(
         lambda: context.dependencies.replace_note_block("", managed_key, managed_body),
     )
     return "created", title, identifier
-
-
-_PENDING_REVIEW_TEXT = {
-    "ca": ("Pendent de revisió", "La revisió conjunta no s’ha completat per a aquesta nota.",
-           "S’han retirat les cites que no s’han pogut verificar."),
-    "es": ("Pendiente de revisión", "La revisión conjunta no se ha completado para esta nota.",
-           "Se han retirado las citas que no se han podido verificar."),
-    "fr": ("En attente de révision", "La révision d’ensemble de cette note n’est pas terminée.",
-           "Les citations non vérifiables ont été retirées."),
-    "en": ("Review pending", "The joint review of this note is not complete.",
-           "Citations that could not be verified have been removed."),
-}
-
-
-def _pending_language(note: dict[str, object]) -> str:
-    language = str(note.get("review_language") or "").casefold().strip()
-    lang = {"català": "ca", "catalan": "ca", "español": "es", "castellano": "es", "spanish": "es",
-            "français": "fr", "french": "fr", "english": "en"}.get(language, language.split("-", 1)[0])
-    return lang if lang in _PENDING_REVIEW_TEXT else "en"
-
-
-def _pending_review_labels(note: dict[str, object]) -> tuple[str, str, str]:
-    return _PENDING_REVIEW_TEXT[_pending_language(note)]
-
-
-def _pending_excerpt_text(note: dict[str, object]) -> tuple[str, str]:
-    return {
-        "ca": ("Fragment de la font", "L’esborrany necessita correccions. Consulta el fragment original verificat."),
-        "es": ("Fragmento de la fuente", "El borrador necesita correcciones. Consulta el fragmento original verificado."),
-        "fr": ("Extrait de la source", "Le brouillon doit être corrigé. Consultez l’extrait original vérifié."),
-        "en": ("Source excerpt", "The draft needs corrections. See the verified original excerpt."),
-    }[_pending_language(note)]
-
-
-def _pending_review_reason(note: dict[str, object]) -> str:
-    _, generic, removed = _pending_review_labels(note)
-    if note.get("review_stage") == "editorial":
-        from backend.domains.llm_wiki.editorial_pending import reason
-        generic = reason(note, _pending_language(note))
-    if note.get("review_stage") == "independent":
-        generic = {
-            _PENDING_REVIEW_TEXT["ca"][1]: "La revisió independent no s’ha completat per a aquesta nota.",
-            _PENDING_REVIEW_TEXT["es"][1]: "La revisión independiente no se ha completado para esta nota.",
-            _PENDING_REVIEW_TEXT["fr"][1]: "La révision indépendante de cette note n’est pas terminée.",
-            _PENDING_REVIEW_TEXT["en"][1]: "The independent review of this note is not complete.",
-        }[generic]
-    detail = re.sub(r"^(?:note|nota)[_ ]\d+\s*:\s*", "", " ".join(str(note.get("review_reason") or "").split()),
-                    flags=re.IGNORECASE)[:400]
-    withheld = _pending_excerpt_text(note)[1] if note.get("review_placeholder") else ""
-    return " ".join(text for text in (generic, detail, removed if note.get("review_citations_removed") else "", withheld) if text)
-
-
-def _pending_review_notice(note: dict[str, object]) -> str:
-    if note.get("review_status") != "pending":
-        return ""
-    label, _, _ = _pending_review_labels(note)
-    reason = re.sub(r"([\\`*_{}\[\]<>|~])", r"\\\1", _pending_review_reason({**note, "review_placeholder": False}))
-    return f"> **{label}.** {reason}\n\n"
-
-
-def editorial_warnings(notes: list[dict[str, object]], language: str) -> list[str]:
-    """Keep the original title searchable even when a previous verified page is protected."""
-    from backend.domains.llm_wiki.editorial_pending import pending
-    result = []
-    for note in notes:
-        if pending(note):
-            note["review_language"] = language
-            result.append(f"{_pending_review_labels(note)[0]} · {note['title']} — {_pending_review_reason(note)}")
-    return result
 
 
 def _build_note_metadata(
@@ -573,6 +573,8 @@ def _update_existing_page(
     managed_key: str,
     managed_body: str,
     dependencies: WritingDependencies,
+    *,
+    editorial_ancestry: dict[str, str] | None = None,
 ) -> bool:
     path = dependencies.page_path(page)
     if not path or not path.exists():
@@ -586,6 +588,7 @@ def _update_existing_page(
         str(getattr(page, "id", "") or old_metadata.get("id") or ""),
     )
     _preserve_user_fields(old_metadata, metadata, dependencies)
+    _project_editorial_parent(metadata, old_metadata, dependencies, editorial_ancestry or {})
     for field in ("llm_wiki_review_status", "llm_wiki_review_reason"):
         if field not in metadata:
             old_metadata.pop(field, None)
@@ -599,6 +602,35 @@ def _update_existing_page(
     return True
 
 
+def _project_editorial_parent(incoming: PageMetadata, old: PageMetadata, dependencies: WritingDependencies,
+                              ancestry: dict[str, str]) -> None:
+    if not is_record(incoming.get("llm_wiki_editorial_baseline")):
+        return
+    from backend.domains.llm_wiki.editorial_subitems import project_parent, single_target
+    from backend.services.plugin_fields import role_property
+
+    table = dependencies.table_by_id(str(incoming.get("table_id") or old.get("table_id") or "")) or {}
+    state = role_property(table, "llm-wiki", "editorial_selection")
+    related = role_property(table, "llm-wiki", "editorial_primary")
+    if not state or not related:
+        return
+    combined = {**old, **incoming}
+    outcome = get_meta_value(combined, table, str(state["id"]))
+    target = single_target(get_meta_value(combined, table, str(related["id"]))) if outcome == catalog_value(state, "support") else ""
+    child = str(combined.get("id") or "")
+    seen = {child}
+    cursor = target
+    while cursor:
+        if cursor in seen or cursor not in ancestry:
+            target = ""
+            break
+        seen.add(cursor)
+        cursor = ancestry[cursor]
+    project_parent(incoming, old, target, child)
+    if child and "parent_id" in incoming:
+        ancestry[child] = str(incoming["parent_id"] or "")
+
+
 def _preserve_user_fields(old: PageMetadata, incoming: PageMetadata, dependencies: WritingDependencies) -> None:
     table = dependencies.table_by_id(str(incoming.get("table_id") or old.get("table_id") or "")) or {}
     for prop in properties(table):
@@ -608,6 +640,26 @@ def _preserve_user_fields(old: PageMetadata, incoming: PageMetadata, dependencie
                 incoming.pop(key, None)
                 if str(bindings(prop).get("llm-wiki") or "") in RETIRED_ROLES:
                     old.pop(key, None)
+    baseline = old.get("llm_wiki_editorial_baseline")
+    next_baseline = incoming.get("llm_wiki_editorial_baseline")
+    if is_record(next_baseline):
+        preserved = {str(role): value for role, value in next_baseline.items()}
+        for prop in properties(table):
+            role = str(bindings(prop).get("llm-wiki") or "")
+            if role not in preserved:
+                continue
+            current = get_meta_value(old, table, str(prop.get("id") or ""))
+            before = baseline.get(role) if is_record(baseline) else None
+            if (is_record(baseline) and current != before) or (not is_record(baseline) and current not in (None, "", [])):
+                incoming.pop(str(prop.get("name") or ""), None)
+                preserved[role] = before
+            else:
+                # The record API may have already migrated a value to the stable ID.
+                # Remove old aliases so a generated value wins only when unmodified.
+                for ref in (str(prop.get("id") or ""), *iterable_values(prop.get("aliases") or [])):
+                    if isinstance(ref, str) and ref != prop.get("name"):
+                        old.pop(ref, None)
+        incoming["llm_wiki_editorial_baseline"] = preserved
     idea = classification_property(table, dependencies.load_config())
     if not idea:
         return

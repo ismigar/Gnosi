@@ -619,3 +619,7 @@ El índice de claves de cita comprueba la tabla conocida de la caché antes de a
 El diálogo de procesamiento muestra el límite del libro en la moneda seleccionada. El valor predeterminado es de 5 USD. Si el propietario autoriza una excepción para este libro, el diálogo muestra el límite acumulado y tiene en cuenta el saldo adicional disponible. Descuenta los cargos y las reservas del recurso, incluidos los intentos anteriores. Al agotarse el presupuesto, el libro queda pendiente con los pasajes guardados.
 
 Cada decisión del revisor corresponde a un pasaje. Gnosi guarda cada observación nueva antes de reservar el importe de la corrección. Si una respuesta tiene un error de formato, se conservan las decisiones válidas de los demás pasajes. Al reanudar la lectura, el revisor debe responder a cada observación pendiente y Gnosi comprueba la cita de la valoración en el PDF antes de elaborar la síntesis.
+
+### Editar un índice de recurso generado
+
+El editor visual muestra los títulos, las ideas y las subnotas del índice como bloques editables. La flecha despliega las subnotas sin abrir la vista de código. Al guardar se conservan Markdown, los enlaces y las citas. Los esquemas personalizados que no se pueden representar con seguridad se muestran en la vista previa y se pueden editar en la vista de código. Esto modifica el texto del índice, no las notas de lectura enlazadas.

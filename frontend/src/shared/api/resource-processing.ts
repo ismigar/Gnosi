@@ -84,3 +84,57 @@ export async function extendResourceProcessingBudget(
     }),
   );
 }
+
+export type EditorialPreview = components['schemas']['LlmWikiEditorialPreview'];
+export type EditorialPreviewNote = components['schemas']['EditorialNotePreview'];
+
+export async function fetchEditorialPreview(itemId: string, sourceTableId: string, signal?: AbortSignal): Promise<EditorialPreview> {
+  return unwrapApiResult<EditorialPreview, unknown>(
+    await apiClient.GET('/api/vault/llm-wiki/editorial-preview/{item_id}', {
+      params: { path: { item_id: itemId }, query: { source_table_id: sourceTableId } },
+      signal,
+    }),
+  );
+}
+
+export type EditorialSelectionRow = components['schemas']['EditorialSelectionRow'];
+
+export async function fetchEditorialSelection(
+  resource: string, sourceTableId: string, signal?: AbortSignal,
+): Promise<EditorialSelectionRow[]> {
+  return unwrapApiResult<EditorialSelectionRow[], unknown>(
+    await apiClient.GET('/api/vault/llm-wiki/editorial-selection/{item_id}', {
+      params: { path: { item_id: resource }, query: { source_table_id: sourceTableId } }, signal,
+    }),
+  );
+}
+
+export type EditorialIndexContext = components['schemas']['EditorialIndexContext'];
+
+export async function fetchEditorialIndexContext(
+  itemId: string, signal?: AbortSignal,
+): Promise<EditorialIndexContext> {
+  return unwrapApiResult<EditorialIndexContext, unknown>(
+    await apiClient.GET('/api/vault/llm-wiki/editorial-index-context/{item_id}', {
+      params: { path: { item_id: itemId } }, signal,
+    }),
+  );
+}
+
+export type EditorialRetryStatus = components['schemas']['EditorialRetryStatus'];
+
+export async function fetchEditorialRetryStatus(resource: string, sourceTableId: string, signal?: AbortSignal) {
+  return unwrapApiResult<EditorialRetryStatus, unknown>(
+    await apiClient.GET('/api/vault/llm-wiki/editorial-retry/{item_id}', {
+      params: { path: { item_id: resource }, query: { source_table_id: sourceTableId } }, signal,
+    }),
+  );
+}
+
+export async function retryEditorialSelection(resource: string, sourceTableId: string) {
+  return unwrapApiResult<EditorialRetryStatus, unknown>(
+    await apiClient.POST('/api/vault/llm-wiki/editorial-retry/{item_id}', {
+      params: { path: { item_id: resource }, query: { source_table_id: sourceTableId } },
+    }),
+  );
+}

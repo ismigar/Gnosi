@@ -2,6 +2,10 @@ import type { TFunction } from 'i18next';
 
 const PROVIDER_TIMEOUT = 'The AI provider did not respond in time. Retry to resume saved progress.';
 
+export function readingNeedsManualReview(error?: string | null): boolean {
+    return /^reading_passages_need_manual_review: [1-9]\d*$/u.test(error?.trim() ?? '');
+}
+
 export function resourceProcessingError(error: string | null | undefined, t: TFunction): string {
     if (/\b(?:insufficient[_ ]credits|insufficient_quota|payment required)\b|(?:error code|status)\s*:?\s*402\b/i.test(error ?? '')
         && !/\bcredit_balance_exhausted\b/i.test(error ?? '')) {
@@ -13,6 +17,9 @@ export function resourceProcessingError(error: string | null | undefined, t: TFu
         return t('llm_wiki.error_openai_credits_exhausted', {
             defaultValue: 'OpenAI API credits have run out. Add credits to your OpenAI API account and try again.',
         });
+    }
+    if (readingNeedsManualReview(error)) {
+        return t('llm_wiki.reading_manual_review', { count: Number(error?.split(':')[1]) });
     }
     const pending = /^reading_passages_pending: (\d+)$/u.exec(error?.trim() ?? '');
     if (pending) {

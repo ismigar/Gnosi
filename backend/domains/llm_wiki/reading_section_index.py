@@ -25,10 +25,20 @@ class Reading:
     section_ids: tuple[str, ...]
     position: int
     citation: Mapping[str, object] | None = None
+    id: str = ""
+    is_primary: bool = False
+    parent_id: str = ""
+    pending: bool = False
 
 
 _EMPTY = {
     "ca": "Sense apartat", "en": "No section", "es": "Sin apartado", "fr": "Sans section",
+}
+
+
+_PENDING = {
+    "ca": "pendent de validació", "en": "pending validation",
+    "es": "pendiente de validación", "fr": "en attente de validation",
 }
 
 
@@ -81,25 +91,45 @@ def render_sections(
     resource: str,
     locale: str,
 ) -> str | None:
+    entries = list(readings)
+    primaries = {row.id for row in entries if row.id and row.is_primary and not row.parent_id}
     paths: dict[tuple[Section, ...], list[Reading]] = defaultdict(list)
-    have_pages = False
-    for reading in readings:
-        have_pages = have_pages or bool(_page(reading))
+    children: dict[str, list[Reading]] = defaultdict(list)
+    have_pages = any(_page(row) for row in entries)
+    for reading in entries:
+        if reading.parent_id in primaries and reading.parent_id != reading.id:
+            children[reading.parent_id].append(reading)
+            continue
         ids = reading.section_ids if all(key in sections for key in reading.section_ids) else ()
         path = significant_sections([sections[key] for key in ids])
         paths[path].append(reading)
-    if not any(paths) and not have_pages:
+    have_outline = any(paths)
+    if not have_outline and not have_pages and not children and not any(row.pending for row in entries):
         return None  # Unstructured resources retain the flat position index.
+
+    def order(row: Reading) -> tuple[bool, int, int]:
+        page = _page(row)
+        return not page, page, row.position
+
+    def link(row: Reading) -> str:
+        value = _reading_link(row, source_table, resource)
+        if row.pending:
+            value += f" ({_PENDING.get(locale, _PENDING['en'])})"
+        return value
+
     lines: list[str] = []
     previous: tuple[Section, ...] = ()
     for path in sorted(paths, key=lambda group: (not group, tuple((s.order, s.id) for s in group))):
-        if not path:
+        if not path and (have_outline or have_pages):
             lines += [f"## {_EMPTY.get(locale, _EMPTY['en'])}", ""]
         for depth, section in enumerate(path):
             if previous[:depth + 1] != path[:depth + 1]:
                 lines += [f"{'#' * min(depth + 2, 6)} {_heading(section.title)}", ""]
-        ordered = sorted(paths[path], key=lambda row: (not _page(row), _page(row), row.position))
-        lines.extend(numbered_links(_reading_link(row, source_table, resource) for row in ordered))
+        for number, row in enumerate(sorted(paths[path], key=order), start=1):
+            prefix = f"{number}. "
+            lines.append(f"{prefix}{link(row)}")
+            indent = " " * len(prefix)
+            lines.extend(f"{indent}- {link(child)}" for child in sorted(children.get(row.id, ()), key=order))
         lines.append("")
         previous = path
     return "\n".join(lines).strip()
@@ -118,10 +148,13 @@ def indexed_readings(
     link: Callable[[object], str],
     position: Callable[[RecordReader], int],
     citations: Mapping[str, Mapping[str, object]],
+    editorial: Callable[[object, RecordReader], tuple[str, bool, str, bool]] = lambda _row, _meta: ("", False, "", False),
 ) -> list[Reading]:
     rows: list[Reading] = []
     for row in pages:
         meta = metadata(row)
+        identifier, primary, parent, pending = editorial(row, meta)
         rows.append(Reading(link(row), section_ids(meta), position(meta),
-                            citations.get(str(meta.get("llm_wiki_key") or ""))))
+                            citations.get(str(meta.get("llm_wiki_key") or "")),
+                            identifier, primary, parent, pending))
     return rows

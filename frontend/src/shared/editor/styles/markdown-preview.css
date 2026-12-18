@@ -33,6 +33,74 @@
   border-left: 1px solid var(--border-primary);
 }
 
+/* In a generated index, only the Markdown ## headings use bold text. */
+.gnosi-resource-index,
+.gnosi-resource-index :is(h1, h3, h4, h5, h6, button) {
+  font-weight: 400;
+}
+.gnosi-resource-index h2 {
+  font-weight: 700;
+}
+.gnosi-resource-index :is(.wikilink-inline, a, strong, b) {
+  font-weight: inherit;
+}
+/* The editor's regular link style uses !important; scope the override to indexes. */
+.bn-editor .bn-block-content .gnosi-resource-index a,
+.bn-container .bn-block-content .gnosi-resource-index a {
+  font-weight: inherit !important;
+}
+
+/* This is a document block, not an inline control sized to its text. */
+.bn-editor :is(.react-renderer, .bn-react-node-view-renderer).node-resource_index,
+.bn-editor [data-content-type="resource_index"],
+.gnosi-resource-index {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+.gnosi-index-branch {
+  font-size: inherit;
+  line-height: inherit;
+}
+.gnosi-index-branch__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: start;
+  gap: 0.6rem;
+}
+.gnosi-index-branch__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.gnosi-index-branch__button {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-primary);
+  border-radius: 0.35rem;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.gnosi-index-branch__button:hover {
+  border-color: var(--gnosi-primary);
+  color: var(--gnosi-primary);
+}
+.gnosi-index-branch__button:focus-visible {
+  outline: 2px solid var(--gnosi-primary);
+  outline-offset: 2px;
+}
+.gnosi-index-branch__button[aria-expanded="true"] > svg {
+  transform: rotate(90deg);
+}
+.gnosi-index-branch__children {
+  margin-left: 1rem;
+  padding-left: 0.65rem;
+  border-left: 1px solid var(--border-primary);
+}
+
 /* Theme-aware highlight tokens matching BlockNote's light/dark palettes so
    read-only Markdown previews (e.g. Home Canvas) match the block editor. */
 :root {
@@ -69,4 +137,40 @@
   padding-block: 2px;
   padding-inline-start: 2px;
   box-sizing: border-box;
+}
+
+/* Keep the managed boundary invisible; its nested document blocks are editable. */
+.bn-editor .bn-block:has(> :is(.react-renderer, .bn-react-node-view-renderer) [data-resource-index-boundary])
+  > :is(.react-renderer, .bn-react-node-view-renderer),
+.bn-editor .bn-block > .bn-block-content:has([data-resource-index-boundary]) {
+  display: none;
+}
+.bn-editor .bn-block:has(> :is(.react-renderer, .bn-react-node-view-renderer) [data-resource-index-boundary], > .bn-block-content [data-resource-index-boundary]) > .bn-block-group {
+  margin-left: 0;
+}
+.bn-editor [data-content-type="resource_index_idea"] .bn-toggle-wrapper {
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding-inline-start: 1.15rem;
+}
+.bn-editor .gnosi-native-index-idea {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.bn-editor .gnosi-native-index-idea::before {
+  content: attr(data-ordinal) ". ";
+  margin-inline-end: 0.3em;
+}
+.bn-editor [data-content-type="resource_index_idea"] .bn-toggle-button { order: 2; }
+.bn-editor .bn-block:not(:has(> .bn-block-group)) > [data-content-type="resource_index_idea"] .bn-toggle-button {
+  visibility: hidden;
+}
+
+.bn-editor .bn-block:has(> :is(.react-renderer, .bn-react-node-view-renderer, .bn-block-content) [data-resource-index-boundary])
+  > .bn-block-group > .bn-block-outer > .bn-block
+  :is(h1, h3, h4, h5, h6, .gnosi-native-index-idea a, .wikilink-inline) {
+  font-weight: 400;
 }

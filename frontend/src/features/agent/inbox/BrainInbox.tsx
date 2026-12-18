@@ -8,7 +8,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { BrainCircuit, Trash2, X } from 'lucide-react';
+import { BrainCircuit, Sparkles, Trash2, X } from 'lucide-react';
 import { toast } from '../../../shared/notifications/toast';
 import { useModalKeyboard } from '../../../shared/hooks/useModalKeyboard';
 import { browserDocumentBody } from '../../../shared/platform/browser-events';
@@ -26,14 +26,29 @@ import { WikilinkInline } from '../../../shared/editor/WikilinkInline';
  * notes; permanent-note authorship remains entirely manual.
  */
 interface BrainInboxProps {
+    readonly analyzeError?: string;
+    readonly analyzing?: boolean;
+    readonly hideTrigger?: boolean;
     readonly noteIds: readonly string[];
     readonly onAccepted?: () => void;
+    readonly onAnalyze?: () => void;
     readonly open?: boolean;
     readonly onOpenChange?: (open: boolean) => void;
+    readonly refreshNonce?: number;
 }
 
 
-export function BrainInbox({ noteIds, onAccepted, open: controlledOpen, onOpenChange }: BrainInboxProps) {
+export function BrainInbox({
+    analyzeError = '',
+    analyzing = false,
+    hideTrigger = false,
+    noteIds,
+    onAccepted,
+    onAnalyze,
+    open: controlledOpen,
+    onOpenChange,
+    refreshNonce = 0,
+}: BrainInboxProps) {
     const { t, i18n } = useTranslation();
     const locale = i18n.resolvedLanguage || i18n.language;
     const tb = (
@@ -83,7 +98,7 @@ export function BrainInbox({ noteIds, onAccepted, open: controlledOpen, onOpenCh
                 if (!request.signal.aborted) setLoading(false);
             });
         return () => { request.abort(); };
-    }, [open, locale]);
+    }, [open, locale, refreshNonce]);
 
     useModalKeyboard({
         isOpen: open,
@@ -114,7 +129,7 @@ export function BrainInbox({ noteIds, onAccepted, open: controlledOpen, onOpenCh
 
     return (
         <>
-            <button
+            {!hideTrigger && <button
                 type="button"
                 onClick={() => {
                     setOpen(true);
@@ -129,7 +144,7 @@ export function BrainInbox({ noteIds, onAccepted, open: controlledOpen, onOpenCh
                         {items.length}
                     </span>
                 )}
-            </button>
+            </button>}
 
             {open && createPortal(
                 <ModalPortal><div
@@ -168,12 +183,26 @@ export function BrainInbox({ noteIds, onAccepted, open: controlledOpen, onOpenCh
                         </div>
 
                         <div className="p-5 space-y-4 overflow-y-auto">
-                            <p className="text-xs text-[var(--text-tertiary)]">
-                                {tb(
-                                    'readonly_help',
-                                    "These proposals do not modify any note. Permanent notes remain manual.",
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-xs text-[var(--text-tertiary)]">
+                                    {tb(
+                                        'readonly_help',
+                                        "These proposals do not modify any note. Permanent notes remain manual.",
+                                    )}
+                                </p>
+                                {onAnalyze && (
+                                    <button
+                                        type="button"
+                                        disabled={analyzing}
+                                        onClick={onAnalyze}
+                                        className="btn-gnosi btn-gnosi-secondary !px-3 !py-1.5 !text-xs shrink-0"
+                                    >
+                                        {analyzing ? <BusySpinner size={14} /> : <Sparkles size={14} className="shrink-0" />}
+                                        {t(analyzing ? 'settings.plugins.llm_wiki_semantic_running' : 'settings.plugins.llm_wiki_semantic_run')}
+                                    </button>
                                 )}
-                            </p>
+                            </div>
+                            {analyzeError && <p role="alert" className="text-sm text-[var(--status-error)]">{analyzeError}</p>}
                             {displayLoading && (
                                 <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
                                     <BusySpinner size={14} />

@@ -145,3 +145,20 @@ La recurrencia local omite las horas inexistentes antes de aplicar COUNT; las in
 El acceso anónimo se limita a GET `/api/booking/public/{token}`, GET `/slots` y POST `/reservations` bajo ese enlace. La gestión privada está en `/api/booking/links` y la consulta agregada en `/api/booking/availability`. Una reserva persistente en SQLite serializa las franjas de los enlaces del mismo propietario y de propietarios distintos que consultan el mismo vault o calendario externo antes de crear el evento. Los calendarios de propietarios sin recursos compartidos no se bloquean entre sí. Los reintentos no repiten una escritura incierta: la petición pendiente bloquea la franja y es visible al propietario. Los cambios simultáneos desde otros clientes de calendario no pueden participar en la misma transacción.
 
 La lectura selecciona los metadatos de la cuenta sin desbloquear credenciales. La autenticación permanece dentro del adaptador del proveedor seleccionado, y se conserva la selección de proveedor, cuenta y calendario cuando las cuentas comparten una dirección de correo.
+
+## Recordatorios y desplazamiento de las citas
+
+Las citas nuevas de Gnosi tienen avisos 120 y 10 minutos antes. En Configuración →
+Cuentas → Calendario se pueden cambiar o desactivar sin modificar citas existentes.
+Cada cita admite de cero a cinco avisos. Google utiliza notificaciones emergentes,
+CalDAV alarmas visuales y Vault avisa desde Gnosi mientras el planificador está
+activo. Las citas de Google existentes conservan los valores del calendario hasta
+que se editan sus recordatorios.
+
+Vault y Google pueden guardar duraciones distintas antes y después de la cita.
+El valor antiguo de Vault se conserva como tiempo de ida. Las citas nuevas de
+Google no recurrentes con horario reservan hasta dos bloques privados y ocupados
+si se indica la duración del trayecto. Google muestra los bloques sin invitados,
+avisos ni detalles; Gnosi muestra una sola cita. Los cambios y eliminaciones
+desde Gnosi actualizan o retiran los bloques. No se añaden bloques automáticos
+a citas antiguas, recurrentes ni de día completo.

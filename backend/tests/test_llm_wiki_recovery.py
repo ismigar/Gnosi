@@ -662,3 +662,38 @@ def test_replace_notes_only_after_validated_reading(inline_worker, ingest, monke
         assert status["phase"] == "done"
         assert not index
         apply.assert_called_once()
+
+
+@pytest.mark.parametrize("phase", ["partial", "error"])
+@pytest.mark.parametrize("same_lineage", [True, False])
+def test_failed_passage_resume_preserves_prior_publication_only_in_same_lineage(
+    monkeypatch, tmp_path, phase, same_lineage,
+):
+    from backend.services.llm_wiki_actions import LlmWikiActionError
+    from backend.services.llm_wiki_publish_saved import _confirmed_review_checkpoint
+
+    monkeypatch.setattr(llm_wiki_storage, 'local_root', lambda: tmp_path)
+    monkeypatch.setattr(llm_wiki_storage, '_JOBS', {})
+    monkeypatch.setattr(llm_wiki_storage, '_RUNNING_BY_RESOURCE', {})
+    published = str(llm_wiki_storage.create_job("sources", "resource")["job_id"])
+    llm_wiki_storage.finish_job(published, phase="done", resume_lineage="reading",
+                                published_with_warnings=True)
+    (tmp_path / "manifest.json").write_text(json.dumps({
+        "last_job_id": published, "published_with_warnings": True,
+    }))
+    monkeypatch.setattr(llm_wiki_storage, "manifest_path", lambda *_: tmp_path / "manifest.json")
+    retry = str(llm_wiki_storage.create_job("sources", "resource")["job_id"])
+    llm_wiki_storage.finish_job(
+        retry, phase=phase, resume_lineage="reading" if same_lineage else "fresh",
+        error="reading_budget_pending_cost", reading_plan={"synthesis_only": False},
+    )
+    monkeypatch.setattr(llm_wiki_storage, "_JOBS", {})
+    status = llm_wiki_storage.get_job_status("resource", "sources")
+    assert status["job_id"] == retry and status["phase"] == phase
+    assert status["error"] == "reading_budget_pending_cost"
+    assert (status.get("published_with_warnings") is True) is same_lineage
+    if same_lineage:
+        with pytest.raises(LlmWikiActionError, match="already published"):
+            _confirmed_review_checkpoint(status, retry, True)
+    else:
+        assert _confirmed_review_checkpoint(status, retry, True) == retry

@@ -36,6 +36,8 @@ class TableRowQueryDependencies:
     vault_root: Callable[[], Path]
     logger: logging.Logger
     prepare_response_names: Callable[[RegistryData], Callable[[object], RegistryData]] | None = None
+    cache_revision: Callable[[], int] | None = None
+    store_if_current: Callable[[str, list[PageInfo], int], bool] | None = None
 
 
 @dataclass(frozen=True)
@@ -311,8 +313,11 @@ def _page_from_entry(
 def get_pages_for_table(
     table_id: object,
     dependencies: TableRowQueryDependencies,
+    *,
+    _retry: bool = True,
 ) -> list[PageInfo]:
     """Build PageInfo only for cached entries belonging to one table."""
+    revision = dependencies.cache_revision() if dependencies.cache_revision is not None else None
     cache_key = f"by-table:{dependencies.vault_cache_key()}:{table_id}"
     cached = dependencies.cache_get(cache_key)
     if cached is not None:
@@ -348,7 +353,13 @@ def get_pages_for_table(
         )
     pages = list(pages_by_id.values())
     pages.sort(key=lambda page: page.last_modified, reverse=True)
-    dependencies.cache_set(cache_key, pages)
+    if revision is not None and dependencies.store_if_current is not None:
+        # A query started before a record moved to Trash cannot publish its
+        # older snapshot over the invalidation fired by that mutation.
+        if not dependencies.store_if_current(cache_key, pages, revision) and _retry:
+            return get_pages_for_table(table_id, dependencies, _retry=False)
+    else:
+        dependencies.cache_set(cache_key, pages)
     return pages
 
 

@@ -160,7 +160,7 @@ def evaluate(items, answer, budget=100000):
 
     worker = SimpleNamespace(ask=ask, title="T", language="es", dimensions=[], models=[])
     reviewer = SimpleNamespace(identity="r", input_budget=budget, count_tokens=len)
-    engine = SimpleNamespace(state={"units_prepared": True, "hierarchical_reading": 1}, reader=worker, save=lambda: None)
+    engine = SimpleNamespace(state={"units_prepared": True, "hierarchical_reading": 1}, reader=worker, review_claims=[], save=lambda: None)
     for _ in range(2):
         synthesize(engine, worker, reviewer, "M", "N", [], reviewed=[({"origin_id": "book"}, {"notes": items})])
         result = consolidate(items, engine.state["unit_joins"], [])
@@ -186,7 +186,7 @@ def test_budget_skips_oversize_pair_and_resumes_against_the_actual_pair(monkeypa
     big = [note(3, "First claim", "First claim carries " + "x" * 5500),
            note(4, "Second claim", "Second claim carries " + "x" * 5500)]
     pair = example()
-    monkeypatch.setattr(cross_fragment_units, "proposals", lambda *_: [big, pair])
+    monkeypatch.setattr(cross_fragment_units, "proposals", lambda *_, **_options: [big, pair])
     answer = dict(summary="S", edits=[dict(edit(), questions=["¿Cuánto detalle requiere la referencia?"])])
     sent, final = evaluate([*big, *pair], answer, budget=5500)
     assert sent["possible_equivalents"][0][0]["title"] == pair[0]["title"]
@@ -285,7 +285,7 @@ def checkpoint_case():
 
     worker = SimpleNamespace(ask=ask, title="T", language="es", dimensions=[], models=[])
     reviewer = SimpleNamespace(identity="r", input_budget=100000, count_tokens=len)
-    engine = SimpleNamespace(state={"units_prepared": True, "hierarchical_reading": 1}, reader=worker, save=lambda: None)
+    engine = SimpleNamespace(state={"units_prepared": True, "hierarchical_reading": 1}, reader=worker, review_claims=[], save=lambda: None)
 
     def run():
         synthesize(engine, worker, reviewer, "M", "N", [], reviewed=reviewed)
@@ -413,6 +413,7 @@ def test_existing_verified_join_survives_upgrade_without_another_request(monkeyp
         reader, calls, checkpoints = setup(count=1, generate=legacy if saved is None else response,
                                            checkpoints=saved, resume="" if saved is None else "new")
         attach_reviewer(reader, _audit)
+        reader.language = "Catalan"
         reader.chunks[0]["segments"][0]["text"] = BODY
         reader.origins[0]["segments"][0]["text"] = BODY
         merged, = reader.run()[0]["notes"]
@@ -500,3 +501,156 @@ def test_synthesis_requires_a_bound_title_reason_without_charging_another_review
     merged, = evaluate(pair, dict(summary="S", edits=[change]))[1]
     assert merged["title"] == proof["text"] and output["title"] == proof
     assert merged["citations"] == pair[0]["citations"] + pair[1]["citations"]
+
+def test_compact_reviewer_accepts_the_same_classification_reason_under_both_names():
+    from backend.services.agent_execution import _validate_output
+
+    req = request(15)
+    selection = quote_selection(req)
+    original = correction(selection)
+    answer = deepcopy(original)
+    answer["changes"]["note_4"]["classification_reason"] = answer["changes"]["note_4"]["why"]
+    # Reproduction: the unmodified strict transport rejects the extra key.
+    with pytest.raises(ValueError, match="classification_reason"):
+        validate_schema(answer, selection.schema)
+
+    raw = json.dumps(answer)
+    assert json.loads(_validate_output(raw, selection.schema)) == original
+    assert selection.restore(raw) == selection.restore(json.dumps(original))
+    canonical = json.loads(selection.restore(raw))
+    validate_schema(canonical, req["output_schema"])
+    assert canonical["changes"][3]["replacement"]["quotes"] == ["Material 3."]
+
+
+@pytest.mark.parametrize("kind", ["conflicting_reason", "conflicting_quote", "extra", "foreign_label", "invalid_quote"])
+def test_compact_reviewer_still_rejects_conflicting_or_ungrounded_changes(kind):
+    from backend.services.agent_execution import _validate_output
+
+    selection = quote_selection(request())
+    answer = correction(selection)
+    row = answer["changes"]["note_1"]
+    row["classification_reason"] = row["why"]
+    if kind == "conflicting_reason":
+        row["classification_reason"] = "Different rationale"
+    elif kind == "conflicting_quote":
+        row["primary_quote_ids"] = [selection.primary_ids[1][0]]
+    elif kind == "extra":
+        row["unrecognized"] = "Do not swallow this"
+    elif kind == "foreign_label":
+        row["properties"]["property_1"] = ["B1"]
+    else:
+        row["own"] = [selection.primary_ids[1][0]]
+    raw = json.dumps(answer)
+    from jsonschema import ValidationError
+
+    with pytest.raises(ValidationError):
+        _validate_output(raw, selection.schema)
+    with pytest.raises(ValueError):
+        selection.restore(raw)
+
+
+def test_compact_reviewer_accepts_an_unambiguous_long_name_only_if_its_alias_is_allowed():
+    from backend.services.agent_execution import _validate_output
+
+    selection = quote_selection(request())
+    answer = correction(selection)
+    answer["changes"]["note_1"]["classification_reason"] = answer["changes"]["note_1"].pop("why")
+    canonical = json.loads(selection.restore(_validate_output(json.dumps(answer), selection.schema)))
+    assert canonical["changes"][0]["replacement"]["classification_reason"] == "Evidence supports it."
+
+    # The format adapter must not affect unrelated skill schemas with a changes object.
+    schema = {"type": "object", "$defs": {}, "properties": {"changes": {"type": "object"}}}
+    assert json.loads(_validate_output(json.dumps(answer), schema)) == answer
+
+
+@pytest.mark.parametrize("inner", [9, 8, "9", 9.0, True, None])
+def test_review_transport_only_removes_exact_integer_identity_of_its_outer_slot(inner):
+    from backend.services.agent_execution import _validate_output
+    from jsonschema import ValidationError
+
+    req = request(14)
+    req["instruction"] = (
+        "Return only changed notes with their one-based position; unchanged notes are retained by the application.")
+    selection = quote_selection(req)
+    instruction = json.loads(selection.input)["instruction"]
+    assert "one-based position" not in instruction
+    assert "Never put a note or position property inside a slot" in instruction
+    original = correction(selection)
+    answer = deepcopy(original)
+    answer["changes"]["note_9"]["note"] = inner
+    raw = json.dumps(answer)
+    if type(inner) is int and inner == 9:
+        assert json.loads(_validate_output(raw, selection.schema)) == original
+        assert selection.restore(raw) == selection.restore(json.dumps(original))
+    else:
+        with pytest.raises(ValidationError):
+            _validate_output(raw, selection.schema)
+        with pytest.raises(ValueError):
+            selection.restore(raw)
+
+
+def test_wrong_slot_identity_or_foreign_quote_only_reopens_the_bad_slots():
+    from backend.domains.llm_wiki.reading_batch_recovery import PendingPassagesRemaining
+    from backend.domains.llm_wiki.review_prefix import MalformedReview
+    from backend.tests.test_semantic_review_parallel import prepared
+    from backend.tests.test_semantic_reading import response, setup
+
+    def generate(req):
+        if req["phase"] != "verify":
+            return response(req)
+        selection = quote_selection(req)
+        assert selection is not None
+        changes = {name: None for name in selection.schema["properties"]["changes"]["required"]}
+        compact = len(selection.review_titles) >= 3
+        body, own, also = ("body", "own", "also") if compact else ("body_md", "primary_quote_ids", "context_quote_ids")
+        def correction_at(index, quotes):
+            draft = req["notes"][index]["note"]
+            return {"title": None if selection.review_titles else draft["title"], body: draft["body_md"],
+                    "properties": {}, own: quotes, also: []}
+        changes["note_1"] = correction_at(0, selection.primary_ids[0])
+        changes["note_2"] = {**correction_at(1, selection.primary_ids[1]), "note": 1}
+        changes["note_4"] = correction_at(3, selection.primary_ids[0])
+        answer = {"assessment": "Read the originals", "warnings": [], "unresolved_issues": [],
+                  "source_limitations": [], "evidence_requests": [], "changes": changes}
+        raise MalformedReview("Invalid review slots", selection, (json.dumps(answer),))
+
+    engine, gm, nm, _, checkpoints = prepared(generate, count=4, size=4)
+    with pytest.raises(PendingPassagesRemaining) as exc:
+        engine.review(gm, nm)
+    assert exc.value.count == 2
+    state = checkpoints["new", "semantic-state"]
+    assert state["reviewed_ranges"] == {"0": 1, "2": 1}
+    assert sorted(group["offset"] for group in state["pending_review_groups"].values()) == [1, 3]
+
+
+    assert any(group["changes"] and group["changes"][0]["replacement"]["quotes"]
+               for group in state["reviewed_groups"].values())
+    resumed, calls, _ = setup(count=4, checkpoints=checkpoints, resume="new")
+    result, _ = resumed.run()
+    assert len(result["notes"]) == 4
+    assert [len(req["notes"]) for req in calls if req["phase"] == "verify"] == [1, 1]
+
+
+def test_transport_recovery_does_not_ignore_group_level_evidence_requests():
+    from backend.domains.llm_wiki.reading_batch_recovery import PendingPassagesRemaining
+    from backend.domains.llm_wiki.review_prefix import MalformedReview
+    from backend.tests.test_semantic_review_parallel import prepared
+    from backend.tests.test_semantic_reading import response
+
+    def generate(req):
+        if req["phase"] != "verify":
+            return response(req)
+        selection = quote_selection(req)
+        assert selection is not None
+        changes = {name: None for name in selection.schema["properties"]["changes"]["required"]}
+        changes["note_2"] = {"note": 1}
+        answer = {"assessment": "Context is missing", "warnings": [], "unresolved_issues": [],
+                  "source_limitations": [], "evidence_requests": [{"query": "More evidence", "pages": []}],
+                  "changes": changes}
+        raise MalformedReview("Invalid review slot", selection, (json.dumps(answer),))
+
+    engine, gm, nm, _, checkpoints = prepared(generate, count=3, size=3)
+    with pytest.raises(PendingPassagesRemaining) as exc:
+        engine.review(gm, nm)
+    assert exc.value.count == 3
+    assert not checkpoints["new", "semantic-state"].get("reviewed_ranges")

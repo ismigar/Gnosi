@@ -1,4 +1,8 @@
+import { fetchVaultPage, patchVaultPage } from '../../../../shared/api/vaults';
+import { notifyError } from '../../../../shared/notifications/notifyError';
 import { patchVaultTablePage } from '../../../../shared/api/vault-table';
+import { transportFetch } from '../../../../shared/api/transports';
+import { subscribeWindowEvent } from '../../../../shared/platform/browser-events';
 import { PaneVisibilityContext } from '../../../../shared/ui/PaneVisibility';
 import { act, useLayoutEffect, type Key } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -25,6 +29,9 @@ vi.mock('../../../../shared/auth/auth-context', () => ({ useAuth: () => ({ user:
 vi.mock('../../../../shared/i18n/useLocaleSettings', () => ({ useLocaleSettings: () => ({ numberLocale: 'en-US', dateLocale: 'en-US' }) }));
 vi.mock('../../../../shared/editor/useTitlePreview', () => ({ useTitlePreview: () => fixture.preview }));
 vi.mock('../../../../shared/api/vault-table', () => ({ patchVaultTablePage: vi.fn(), createVaultTablePage: vi.fn(), executeVaultTableButtonAction: vi.fn() }));
+vi.mock('../../../../shared/api/vaults', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../../shared/api/vaults')>(), fetchVaultPage: vi.fn(), patchVaultPage: vi.fn(),
+}));
 vi.mock('../../../../shared/api/transports', () => ({ transportFetch: vi.fn() }));
 vi.mock('../../../../shared/api/brain', () => ({ fetchLlmWikiConfig: vi.fn() }));
 vi.mock('../../../../shared/api/vault-schema', () => ({ fetchOptionCatalogs: vi.fn(), removeTableOption: vi.fn() }));
@@ -36,11 +43,11 @@ const row = (id: string): TableNote => ({ id, title: id, metadata: { Text: `valu
 const rows = [row('a'), row('b'), row('c')] as const;
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true); vi.clearAllMocks(); frames.length = 0; fixture.emptyVirtualRows = false; fixture.virtualKeys = null;
-  vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => { frames.push(callback); return frames.length; });
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { frames.push(callback); return frames.length; });
   vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} unobserve() {} });
   keyboardOwnership.owner = null;
 });
-afterEach(() => { for (const cleanup of cleanups.splice(0)) cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { for (const cleanup of cleanups.splice(0)) cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 function mountTable(extra: Partial<VaultTableProps> = {}) {
   let model: TableController | undefined;
   const props: VaultTableProps = { notes: rows, schema: { Text: 'text' }, activeView: { id: 'view', table_id: 'table', sorts: [], visibleProperties: ['title', 'Text'] }, onNoteSelect: vi.fn(), ...extra };
@@ -255,4 +262,136 @@ it('saves author deletion when leaving an editor whose wrapper has focus', async
   await act(async () => { viewport(table.container).focus(); await Promise.resolve(); });
   expect(patchVaultTablePage).toHaveBeenCalledExactlyOnceWith('a', { metadata: { Authors: [] } });
   expect(table.model().editingCell).toBeNull();
+});
+
+it('does not steal focus or start a title edit while the table search changes', () => {
+  const results = [{ ...rows[1], title: 'Zettelkasten', metadata: { ...rows[1].metadata, Text: 'Zettelkasten' } }, { ...rows[2], title: 'Zettel method', metadata: { ...rows[2].metadata, Text: 'Zettel method' } }];
+  const table = mountTable({ notes: results });
+  const search = document.createElement('input');
+  search.setAttribute('type', 'search');
+  document.body.appendChild(search);
+  cleanups.push(() => { search.remove(); });
+  act(() => { viewport(table.container).focus(); table.model().setActiveCell({ rowId: 'b', field: 'title' }); });
+  const flushFocus = () => { act(() => { for (const frame of frames.splice(0)) frame(0); }); };
+  flushFocus();
+  expect(table.model().activeCell).toEqual({ rowId: 'b', field: 'title' });
+  search.focus();
+  for (const key of ['z', 'e', 't', 't']) {
+    act(() => { document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); });
+    search.value += key;
+    table.refresh({ searchTerm: search.value, notes: [...results] });
+    expect(table.model().navRows.map(row => row.id)).toContain('b');
+    flushFocus();
+    expect(document.activeElement).toBe(search);
+    expect(table.model().editingCell).toBeNull();
+  }
+  expect(patchVaultTablePage).not.toHaveBeenCalled();
+  expect(transportFetch).not.toHaveBeenCalled();
+});
+
+it('requires explicit title editing and never saves a draft on blur or Escape', () => {
+  const table = mountTable();
+  const grid = viewport(table.container);
+  const titleCell = table.container.querySelector<HTMLElement>('[data-title-cell="b"]');
+  if (!titleCell) throw new Error('Missing fixture title cell');
+  const before = titleCell.textContent;
+  const trigger = (target: EventTarget, key: string) => {
+    act(() => { target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); });
+  };
+  const editor = () => titleCell.querySelector<HTMLInputElement>('input');
+
+  act(() => { grid.focus(); table.model().setActiveCell({ rowId: 'b', field: 'title' }); });
+  trigger(grid, 'x');
+  expect(editor()).toBeNull();
+
+  trigger(grid, 'F2');
+  const draft = editor();
+  if (!draft) throw new Error('Explicit F2 should open the title editor');
+  draft.value = 'Accidental text';
+  act(() => { draft.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
+  expect(editor()).toBeNull();
+  expect(titleCell.textContent).toBe(before);
+  expect(transportFetch).not.toHaveBeenCalled();
+
+  trigger(grid, 'Enter');
+  const second = editor();
+  if (!second) throw new Error('Explicit Enter should open the title editor');
+  second.value = 'Cancel me';
+  trigger(second, 'Escape');
+  expect(editor()).toBeNull();
+  expect(titleCell.textContent).toBe(before);
+  expect(transportFetch).not.toHaveBeenCalled();
+});
+
+function titleKeys(target: HTMLElement, key: string, modifiers: KeyboardEventInit = {}) {
+  const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key, ...modifiers });
+  target.dispatchEvent(event);
+  return event;
+}
+function editTitle(table: ReturnType<typeof mountTable>, id: string, draft: string) {
+  act(() => {
+    viewport(table.container).focus();
+    table.model().setActiveCell({ rowId: id, field: 'title' });
+    table.model().beginEditActive();
+  });
+  const input = table.container.querySelector<HTMLInputElement>(`[data-title-cell="${id}"] input`);
+  if (!input) throw new Error('Missing title editor');
+  input.value = draft;
+  return input;
+}
+function titleServer() {
+  const server = { title: 'a', revision: 1 };
+  vi.mocked(fetchVaultPage).mockReset().mockImplementation(id => Promise.resolve({
+    id, title: server.title, etag: String(server.revision), content: 'original body', folder: '', metadata: { unrelated: 'preserve' },
+  }));
+  vi.mocked(patchVaultPage).mockReset().mockImplementation((id, patch) => {
+    if (patch.expected_etag !== String(server.revision) || typeof patch.title !== 'string') return Promise.reject(new Error('Conflict'));
+    server.title = patch.title;
+    server.revision++;
+    return Promise.resolve({ id, status: 'success', message: '', title: server.title, content: 'original body', folder: '', metadata: { unrelated: 'preserve' } });
+  });
+  return server;
+}
+it('restores a title saved with Enter even if Cmd+Z arrives before the save completes, and redoes via Ctrl+Shift+Z', async () => {
+  const server = titleServer();
+  const table = mountTable();
+  const input = editTitle(table, 'a', 'New title');
+  const grid = viewport(table.container);
+  const external = vi.fn();
+  const unsubscribe = subscribeWindowEvent('keydown', external);
+  try {
+    act(() => { expect(titleKeys(input, 'z', { metaKey: true }).defaultPrevented).toBe(false); });
+    expect(patchVaultPage).not.toHaveBeenCalled();
+    act(() => { titleKeys(input, 'Enter'); });
+    await act(async () => { expect(titleKeys(grid, 'z', { metaKey: true }).defaultPrevented).toBe(true); await Promise.resolve(); });
+    expect(external).not.toHaveBeenCalled();
+    expect(patchVaultPage).toHaveBeenNthCalledWith(1, 'a', { title: 'New title', expected_etag: '1' }, expect.anything());
+    expect(patchVaultPage).toHaveBeenNthCalledWith(2, 'a', { title: 'a', expected_etag: '2' }, expect.anything());
+    expect(table.model().noteById.get('a')?.title).toBe('a');
+    await act(async () => { expect(titleKeys(grid, 'Z', { ctrlKey: true, shiftKey: true }).defaultPrevented).toBe(true); await Promise.resolve(); });
+    expect(patchVaultPage).toHaveBeenNthCalledWith(3, 'a', { title: 'New title', expected_etag: '3' }, expect.anything());
+    expect(server.title).toBe('New title');
+    expect(table.model().noteById.get('a')?.title).toBe('New title');
+  } finally { unsubscribe(); }
+});
+it('does not undo a title overwritten elsewhere or steal undo from another input', async () => {
+  const server = titleServer();
+  const table = mountTable();
+  const input = editTitle(table, 'a', 'My title');
+  await act(async () => { titleKeys(input, 'Enter'); await Promise.resolve(); });
+  const search = document.createElement('input');
+  document.body.append(search);
+  try {
+    search.focus();
+    expect(titleKeys(search, 'z', { ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(patchVaultPage).toHaveBeenCalledTimes(1);
+    server.title = 'Newer title';
+    server.revision++;
+    const grid = viewport(table.container);
+    grid.focus();
+    await act(async () => { expect(titleKeys(grid, 'z', { metaKey: true }).defaultPrevented).toBe(true); await Promise.resolve(); });
+    expect(patchVaultPage).toHaveBeenCalledTimes(1);
+    expect(notifyError).toHaveBeenCalledWith('table-title-history', expect.any(Error), 'table.title_history_error');
+    expect(server.title).toBe('Newer title');
+  } finally { search.remove(); }
 });

@@ -222,11 +222,6 @@ def _validate_ai_dimensions(
     return llm_wiki_planning.validate_ai_dimensions(raw, allowed_by_field)
 
 
-# ---------------------------------------------------------------------------
-# Deterministic writes
-# ---------------------------------------------------------------------------
-
-
 def _today() -> str:
     return dt.date.today().isoformat()
 
@@ -281,6 +276,11 @@ def _apply_plan(
         if check_write is not None:
             check_write()
         ensure_brain_page_schema(brain_table_id, str(active_config.get("ui_locale") or "en"))
+        if any(isinstance(note, dict) and note.get("editorial_selection")
+               for note in iterable_values(plan.get("notes"))):
+            from backend.domains.vault.knowledge.schema_service import ensure_editorial_fields
+
+            ensure_editorial_fields(brain_table_id, str(active_config.get("ui_locale") or "en"))
 
     dependencies = llm_wiki_writing.WritingDependencies(
         get_pages_for_table=_get_pages_for_table,
@@ -521,7 +521,7 @@ def _process_resource_with_pending_retries(
         except PendingPassagesRemaining as pending_exc:
             remaining = pending_exc.count
             made_progress = previous_pending is None or remaining < previous_pending
-            if retries >= max_retries or not made_progress:
+            if pending_exc.manual or retries >= max_retries or not made_progress:
                 raise
             retries += 1
             previous_pending = remaining
@@ -577,6 +577,7 @@ def start_ingest(
     from backend.domains.llm_wiki.reading_skill import SKILL_ID
     from backend.services import agent_execution_store, reading_budget, reading_queue
     from backend.services.agent_cancellation import AgentTurnCancelled
+    from backend.services.llm_wiki_job_failures import finish_ingest_failure
     from backend.services.agent_execution import create_job_run, operation_session, prepare_snapshot
 
     snapshot = prepare_snapshot(SKILL_ID)
@@ -620,7 +621,7 @@ def start_ingest(
                     source_table=source_table,
                     source_config=source_config,
                     job_id=job_id,
-                    resume_checkpoint=checkpoint,
+                    resume_checkpoint=None if (reading_plan or {}).get("synthesis_only") is True else checkpoint,
                     resume_job_id=resume_id,
                     batch_size=batch_size,
                     granularity=granularity,
@@ -649,27 +650,18 @@ def start_ingest(
             check_write()
             _on_ingest_success(source_page_id, source_table_id, report)
             finish_publication(job_id, report)
-        except Exception as exc:  # noqa: BLE001
-            from backend.domains.llm_wiki.recovery import processing_error_message
+            from backend.services import llm_wiki_suggestions
 
-            from backend.domains.llm_wiki.review_prefix import InterruptedReview
-            if guard.paused_total is not None:
-                llm_wiki_storage.finish_job(
-                    job_id, phase=PHASE_PARTIAL, error=reading_budget.FORECAST_PAUSE,
-                    paused_forecast_usd=guard.paused_total, budget=reading_budget.status(budget_id),
-                    progress=llm_wiki_storage.get_job_status(job_id).get("progress", 0),
-                )
-                return
-            error_message = processing_error_message(exc)
-            logger.exception("llm_wiki ingest failed for %s: %s", source_page_id, error_message)
-            checkpoint = llm_wiki_storage.load_checkpoint(job_id, "reduced-plan")
-            status = llm_wiki_storage.get_job_status(job_id)
-            phase = PHASE_PARTIAL if isinstance(exc, reading_budget.ReadingBudgetError) or checkpoint or status.get("chunks_done") or status.get("pending_passages") else PHASE_ERROR
-            llm_wiki_storage.finish_job(
-                job_id, phase=phase, error=error_message,
-                reading_stop_reason="review_output_limit" if isinstance(exc, InterruptedReview) and exc.confirmed_limit else None,
-                progress=status.get("progress", 0),
-            )
+            published_ids = [
+                str(note_id)
+                for note_id in iterable_values(report.get("index_changed_ids") or report.get("created_ids") or ())
+                if str(note_id or "").strip()
+            ]
+            if published_ids:
+                llm_wiki_suggestions.schedule_post_publication_suggestions(brain_table_id, published_ids)
+        except Exception as exc:  # noqa: BLE001
+            finish_ingest_failure(logger, job_id, source_page_id, budget_id, guard, exc,
+                                  partial_phase=PHASE_PARTIAL, error_phase=PHASE_ERROR)
         finally:
             llm_wiki_storage.update_job(job_id, budget=reading_budget.status(budget_id))
             if token is not None:
@@ -714,7 +706,17 @@ def _on_ingest_success(
     report: Dict[str, object],
 ) -> None:
     try:
-        legacy_ports.mark_resource_processed(source_page_id, _today())
+        from backend.domains.llm_wiki.resource_thesis import extract
+
+        thesis = (extract(report.get("summary"))
+                  if report.get("review_completed") is True and report.get("published_with_warnings") is not True
+                  else ())
+        if thesis:
+            legacy_ports.mark_resource_processed(
+                source_page_id, _today(), source_table_id=source_table_id, thesis=thesis,
+            )
+        else:
+            legacy_ports.mark_resource_processed(source_page_id, _today())
     except Exception as exc:  # noqa: BLE001
         logger.warning("llm_wiki could not update the optional processed field: %s", exc)
     try:

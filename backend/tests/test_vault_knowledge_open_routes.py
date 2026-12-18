@@ -64,12 +64,13 @@ def test_action_cancellation_is_not_translated(monkeypatch: pytest.MonkeyPatch) 
     from backend.domains.vault.knowledge import jobs_routes as jobs
     from backend.services import llm_wiki_actions as actions
 
-    async def maintenance(*, semantic: bool) -> dict[str, object]:
+    async def maintenance(*, semantic: bool, focus_ids: list[str] | None) -> dict[str, object]:
+        assert semantic is False and focus_ids is None
         raise asyncio.CancelledError()
 
     monkeypatch.setattr(actions, "run_maintenance_async", maintenance)
     with pytest.raises(asyncio.CancelledError):
-        asyncio.run(jobs.llm_wiki_maintenance(False))
+        asyncio.run(jobs.llm_wiki_maintenance(False, None))
 
 
 def test_dictation_cleans_temp_before_correction(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -160,12 +161,18 @@ def test_models_and_routes_keep_module_identity_and_open_fields() -> None:
         for route in facade.router.routes
         if isinstance(route, APIRoute) and route.endpoint.__module__ == jobs.__name__
     ]
-    assert len(routes) == 15
-    assert [route.path for route in routes][:5] == [
+    assert len(routes) == 21
+    assert [route.path for route in routes][:11] == [
         "/llm-wiki/process",
         "/llm-wiki/estimate",
         "/llm-wiki/budget/extend",
         "/llm-wiki/status/{item_id}",
+        "/llm-wiki/editorial-index-context/{item_id}",
+        "/llm-wiki/editorial-layout/{item_id}",
+        "/llm-wiki/editorial-retry/{item_id}",
+        "/llm-wiki/editorial-retry/{item_id}",
+        "/llm-wiki/editorial-selection/{item_id}",
+        "/llm-wiki/editorial-preview/{item_id}",
         "/llm-wiki/evidence/{resource_id}/{snapshot_id}/{segment_id}",
     ]
     assert routes[0].response_model is jobs.LlmWikiProcessStartResponse

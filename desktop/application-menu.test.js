@@ -5,6 +5,7 @@ const {
   DEFAULT_LABELS,
   createApplicationMenuTemplate,
   normalizeMenuLabels,
+  routeEditHistory,
 } = require('./application-menu');
 
 function topLevel(template, label) {
@@ -82,4 +83,32 @@ test('non-macOS menus keep settings discoverable under File', () => {
   assert.ok(fileMenu.submenu.some((item) => item.accelerator === 'CommandOrControl+,'));
   assert.ok(fileMenu.submenu.some((item) => item.role === 'quit'));
   assert.ok(helpMenu.submenu.some((item) => item.label === DEFAULT_LABELS.checkForUpdates));
+});
+
+test('macOS Edit shortcuts route to the focused Gnosi grid and otherwise use native undo', async () => {
+  const calls = [];
+  let handled = true;
+  let url = 'app://gnosi/@principal/knowledge';
+  const contents = {
+    isDestroyed: () => false, isLoading: () => false, isCrashed: () => false,
+    getURL: () => url, executeJavaScript: async source => { calls.push(source); return handled; },
+    undo: () => calls.push('native-undo'), redo: () => calls.push('native-redo'),
+  };
+  const template = createApplicationMenuTemplate({
+    isMac: true, onEditHistory: (window, redo) => routeEditHistory(window.webContents, redo),
+  });
+  const [undo, redo] = topLevel(template, DEFAULT_LABELS.edit).submenu;
+  assert.equal(undo.accelerator, 'Command+Z');
+  assert.equal(redo.accelerator, 'Command+Shift+Z');
+  await undo.click(null, { webContents: contents });
+  assert.match(calls[0], /\[data-vault-table-scroll\]/);
+  assert.match(calls[0], /shiftKey: false/);
+  assert.equal(calls.length, 1);
+  handled = false;
+  await redo.click(null, { webContents: contents });
+  assert.match(calls[1], /shiftKey: true/);
+  assert.equal(calls[2], 'native-redo');
+  url = 'https://example.com/';
+  await routeEditHistory(contents, false);
+  assert.deepEqual(calls.slice(3), ['native-undo']);
 });

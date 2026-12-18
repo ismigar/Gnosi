@@ -347,15 +347,21 @@ def test_scheduler_notifications_use_clear_localized_task_names_and_messages(
     from backend.scheduler.contracts import ScheduledTask
 
     captured: list[dict[str, object]] = []
+    history_messages: list[str] = []
 
     def _capture(title: str, message: str, **kwargs):
         captured.append({"title": title, "message": message, **kwargs})
         return None
 
     monkeypatch.setattr(execution, "notify", _capture)
-    monkeypatch.setattr(execution, "_start_history", lambda *args, **kwargs: None)
-    monkeypatch.setattr(execution, "_finish_history", lambda *args, **kwargs: None)
+    monkeypatch.setattr(execution, "_start_history", lambda *args, **kwargs: "hist-1")
+    monkeypatch.setattr(
+        execution,
+        "_finish_history",
+        lambda _hid, _task, msg, _dur=None: history_messages.append(msg),
+    )
 
+    # Routine background sync/polling tasks record localized history without spamming notifications.
     cal_task = ScheduledTask(
         name="fetch_calendar",
         description="Calendar sync",
@@ -370,15 +376,20 @@ def test_scheduler_notifications_use_clear_localized_task_names_and_messages(
         quiet=False,
         language="ca",
     )
-
-    assert len(captured) == 2
-    assert captured[0]["title"] == "En curs: Sincronització del calendari"
-    assert captured[0]["message"] == "S'ha iniciat aquesta tasca automàtica."
-    assert captured[1]["title"] == "Tasca completada: Sincronització del calendari"
-    assert captured[1]["message"] == "Ha acabat correctament."
-    assert "hybrid mode" not in str(captured[1]["message"])
-    assert "fetch_calendar" not in str(captured[1]["message"])
-
+    social_task = ScheduledTask(
+        name="publish_scheduled_social",
+        description="Publish due scheduled social posts",
+        enabled=True,
+        interval_minutes=5,
+    )
+    execution.run_task(
+        social_task,
+        None,
+        execute=lambda _name: {"published": 0},
+        save_config=lambda: None,
+        quiet=False,
+        language="ca",
+    )
     mail_task = ScheduledTask(
         name="fetch_mail",
         description="Mail sync",
@@ -393,5 +404,47 @@ def test_scheduler_notifications_use_clear_localized_task_names_and_messages(
         quiet=False,
         language="ca",
     )
-    assert captured[-1]["title"] == "Tasca completada: Sincronització del correu"
-    assert captured[-1]["message"] == "S'han completat 3 de 3 passos correctament."
+
+    assert captured == []
+    assert history_messages == [
+        "Ha acabat correctament.",
+        "Ha acabat correctament.",
+        "S'han completat 3 de 3 passos correctament.",
+    ]
+
+    # Podcast completion still notifies with localized title/body and OS delivery.
+    podcast_task = ScheduledTask(
+        name="generate_podcast",
+        description="Generate daily podcast",
+        enabled=True,
+        interval_minutes=1440,
+    )
+    execution.run_task(
+        podcast_task,
+        None,
+        execute=lambda _name: {"success": True},
+        save_config=lambda: None,
+        quiet=False,
+        language="ca",
+    )
+    assert len(captured) == 2
+    assert captured[0]["title"] == "En curs: Generació del podcast"
+    assert captured[0]["deliver_os"] is False
+    assert captured[1]["title"] == "Tasca completada: Generació del podcast"
+    assert captured[1]["message"] == "Ha finalitzat la generació del podcast."
+    assert captured[1]["deliver_os"] is True
+
+    # Errors on routine tasks still alert immediately with OS delivery.
+    execution.run_task(
+        cal_task,
+        None,
+        execute=lambda _name: (_ for _ in ()).throw(RuntimeError("token expired")),
+        save_config=lambda: None,
+        quiet=False,
+        language="ca",
+    )
+    assert len(captured) == 3
+    assert captured[2]["title"] == "Error a la tasca: Sincronització del calendari"
+    assert "token expired" in str(captured[2]["message"])
+    assert captured[2]["level"] == "ERROR"
+    assert captured[2]["deliver_os"] is True

@@ -76,28 +76,10 @@ class SemanticReader:
         from backend.domains.llm_wiki.section_links import Citation, saved_citations
         self._source_citations: dict[Citation, None] = {}
         self.resume_map_jobs = candidates
-        selected_resume = False
-        legacy_revision = getattr(self.deps, "legacy_reader_revision", None)
-        for candidate in candidates:
-            checkpoint = self.deps.load_checkpoint(candidate, "semantic-state")
-            self._source_citations.update(saved_citations(checkpoint))
-            saved = resume_semantic_state(checkpoint,
-                                          identity, self.state["identity_parts"], self.state["reading_context"],
-                                          (lambda: legacy_revision(candidate)) if legacy_revision else None)
-            if (saved is not None
-                    and (not selected_resume or state_progress(saved) > state_progress(self.state))):
-                selected_resume = True
-                self.state = deepcopy(saved)
-                reader.resume_job_id = candidate
-                if self.deps.resume_job_status:
-                    error = str(self.deps.resume_job_status(candidate).get("error") or "")
-                    if reduce_batch(self.state, error):
-                        cap = batch_limit(self.deps.batch_size, self.state)
-                        requests = self.state.get("extraction_requests")
-                        if isinstance(requests, dict):
-                            for key in [k for k, req in requests.items() if len(req.get("chunks", ())) > cap]:
-                                del requests[key]
-                    resume_incomplete_review(self.state, error)
+        selected_resume = self._restore_checkpoint_candidates(reader, candidates, identity)
+        if selected_resume:
+            from backend.domains.llm_wiki.review_synthesis import refresh_restated_claim_review
+            refresh_restated_claim_review(self.state, getattr(getattr(self.deps, "reviewer", None), "identity", ""))
         from backend.domains.llm_wiki.front_matter import exclude_cover_audits
         exclude_cover_audits(reader.chunks, self.state)
         reader.legacy_review = not self.state.get("page_planning")
@@ -123,11 +105,47 @@ class SemanticReader:
             self.state["review_planning"] = 1
             # Keep prior review prompts and their price proofs intact on resume.
             self.state["review_pair_hints"] = {}
+            if getattr(self.deps, "reviewer", None):
+                self.state["claim_memory"] = 3
+                self.state["document_editorial"] = 1
+                self.state["editorial_layout_phase"] = 1
+        elif (self.state.get("claim_memory") == 3 and not self.state.get("completed")
+              and not self.state.get("independent_synthesis")):
+            # An explicitly resumed extraction already has a paid draft plan.
+            # Only its not-yet-run final synthesis gains the new candidates.
+            self.state.setdefault("document_editorial", 1)
         for plan in self.state['plans'].values():
             for row in records(plan.get('coverage')):
                 validate_boundary_coverage(row.get('reason', ''))
         reader.models.extend(self.state.get("models", []))
         self.save()
+
+    def _restore_checkpoint_candidates(self, reader: ContextualReader, candidates: list[str],
+                                       identity: str) -> bool:
+        from backend.domains.llm_wiki.section_links import saved_citations
+        selected_resume = False
+        legacy_revision = getattr(self.deps, "legacy_reader_revision", None)
+        for candidate in candidates:
+            checkpoint = self.deps.load_checkpoint(candidate, "semantic-state")
+            self._source_citations.update(saved_citations(checkpoint))
+            saved = resume_semantic_state(checkpoint,
+                                          identity, self.state["identity_parts"], self.state["reading_context"],
+                                          (lambda: legacy_revision(candidate)) if legacy_revision else None)
+            if (saved is not None
+                    and (not selected_resume or state_progress(saved) > state_progress(self.state))):
+                selected_resume = True
+                self.state = deepcopy(saved)
+                reader.resume_job_id = candidate
+                if self.deps.resume_job_status:
+                    error = str(self.deps.resume_job_status(candidate).get("error") or "")
+                    if reduce_batch(self.state, error):
+                        cap = batch_limit(self.deps.batch_size, self.state)
+                        requests = self.state.get("extraction_requests")
+                        if isinstance(requests, dict):
+                            for key in [k for k, req in requests.items() if len(req.get("chunks", ())) > cap]:
+                                del requests[key]
+                    resume_incomplete_review(self.state, error)
+        return selected_resume
 
     def save(self) -> None:
         self.state["models"] = list(dict.fromkeys(self.reader.models))
@@ -266,7 +284,7 @@ class SemanticReader:
                    "primary_passages": [source_view({**s, "origin_label": c.get("origin_label")}) for c in selected for s in records(c.get("segments"))], "properties": fields(self.reader.dimensions),
                    "brain_notes": self.reader.relevant_index("", primary, maximum=8,
                                                            limit=auxiliary_limit(self.reader.budget, 12, 4000)), **context,
-                   "instruction": "Interpret the supplied primary passages in order. Return exactly one passages entry per primary passage, either containing notes or an empty notes list with a concrete omission reason. " + granularity_instruction(granularity) + " A sentence ending mid-list does not erase its already complete claims: explain each supported claim in note bodies before considering the unfinished tail. Never invent missing list items. Coverage reasons must explain substantive claims retained or source-grounded exclusion (including consolidation into a sibling note under the selected granularity), not justify loss by a processing boundary. Each note needs an exact quote from its own primary passage. Context clarifies interpretation, not additional extraction. Preserve qualifications and distinct voices; connect supported ideas with [[wikilinks]]. Record themes, unresolved questions and contradictions; do not edit previous memory or choose workflow actions."}
+                   'instruction': 'Interpret the supplied primary passages in order. Return exactly one passages entry per primary passage, either containing notes or an empty notes list with a concrete omission reason. ' + granularity_instruction(granularity, claim_memory=bool(self.state.get("claim_memory"))) + " A sentence ending mid-list does not erase its already complete claims: explain each supported claim in note bodies before considering the unfinished tail. Never invent missing list items. Coverage reasons must explain substantive claims retained or source-grounded exclusion (including consolidation into a sibling note under the selected granularity), not justify loss by a processing boundary. Each note needs an exact quote from its own primary passage. Context clarifies interpretation, not additional extraction. Preserve qualifications and distinct voices; connect supported ideas with [[wikilinks]]. Record themes, unresolved questions and contradictions; do not edit previous memory or choose workflow actions."}
         orient(self, selected, payload)
         if self.state.get("autonomous_units"):
             from backend.domains.llm_wiki.reading_units import AUTONOMY, PLAN
@@ -276,6 +294,29 @@ class SemanticReader:
                 " For each primary passage set needs_specialist when ambiguity, contradiction, uncertain attribution, "
                 "missing evidence or a difficult inference needs an independent check. An open question from the author "
                 "that the draft faithfully preserves need not trigger another review.")
+        if self.state.get("claim_memory") and paired:
+            from backend.domains.llm_wiki.claim_memory import GUIDANCE, REUSE, offer
+            from backend.domains.llm_wiki.semantic_quote_contracts import segment_source_key
+
+            payload["instruction"] = str(payload["instruction"]) + GUIDANCE
+            current_policy = self.state.get("claim_memory") in (2, 3)
+            if self.state.get("claim_memory") == 3:
+                from backend.domains.llm_wiki.reading_granularity import EDITORIAL_SELECTION
+                payload["instruction"] = str(payload["instruction"]) + EDITORIAL_SELECTION
+            if current_policy:
+                from backend.domains.llm_wiki.note_language import draft_language_instruction
+                payload["instruction"] = str(payload["instruction"]) + draft_language_instruction(self.reader.language)
+            known, cited = offer(self.reader.chunks, selected, self.state["plans"],
+                                 self.deps.count_tokens, auxiliary_limit(self.reader.budget, 24, 1800),
+                                 self.reader.dimensions, original_quotes=current_policy)
+            if known:
+                payload["known_ideas"] = known
+                payload["instruction"] = str(payload["instruction"]) + REUSE
+                present = {segment_source_key(s) for s in evidence}
+                extra = [s for s in cited if segment_source_key(s) not in present]
+                evidence.extend(extra)
+                payload["retrieved_originals"] = [*records(payload["retrieved_originals"]),
+                                                  *(source_view(s) for s in extra)]
         from backend.domains.llm_wiki.adaptive_sections import expand_interpretation
         pages = getattr(self, "_planned_pages", {}).get(selected[0]["id"])
         partials: list[tuple[str, str]] = []
@@ -349,6 +390,8 @@ class SemanticReader:
         if prepared["paired"]:
             draft = {"chunks": prepared["chunks"], "evidence": evidence, "answer": answer, "issues": {},
                      "review_jobs": list(self.reader.checkpoint_jobs)}
+            if candidates := records(prepared["payload"].get("known_ideas")):
+                draft["claim_candidates"] = [str(n["id"]) for n in candidates]
             self.state.setdefault("review_drafts", {})[key] = draft
             self.state["completed"] = False
             return {}
@@ -498,9 +541,26 @@ class SemanticReader:
     def accept_draft(self, key: str, selected: list[dict[str, object]], draft: dict[str, Any], plans: dict[str, Any],
                      answer: dict[str, object], issues: dict[str, Any]) -> None:
         from backend.domains.llm_wiki.review_selection import passage_key
+        if self.state.get("claim_memory") in (2, 3):
+            from backend.domains.llm_wiki.note_language import draft_language_instruction, enforce_note_language
+
+            if draft_language_instruction(self.reader.language):
+                worker = reading_worker(self.reader)
+                # The quotations have already passed binding. Repair confidently foreign
+                # prose before it enters the reusable idea list, not after synthesis.
+                local = {owner: {**plan, "notes": enforce_note_language(records(plan["notes"]), worker)}
+                         for owner, plan in plans.items()}
+                for owner, plan in local.items():
+                    plans[owner]["notes"] = plan["notes"]
+                self.reader.models.extend(worker.models)
         self.state["plans"].update(plans)
         flags = list(draft.get("review_passages", []))
         primary = [(str(c["id"]), s) for c in selected for s in records(c.get("segments"))]
+        if draft.get("claim_candidates"):
+            from backend.domains.llm_wiki.claim_memory import attach
+            attach(self.state["plans"], plans, self.reader.chunks, draft["claim_candidates"],
+                   {str(s["id"]) for (_, s), outcome in zip(primary, records(answer["passages"]), strict=True)
+                    if outcome.get("needs_specialist")})
         if self.state.get("autonomous_units") and self.reader.granularity == "balanced":
             from backend.domains.llm_wiki.reading_units import bind_units
             bind_units(plans, primary)
@@ -561,7 +621,9 @@ class SemanticReader:
                 if not remaining:
                     break
                 cap = batch_limit(self.deps.batch_size, self.state)
-                views = interpretation_wave(self, remaining, cap, EXTRACTION_WORKERS)
+                # A bounded wave lets later sections see accepted earlier ideas.
+                workers = 2 if self.state.get("claim_memory") else EXTRACTION_WORKERS
+                views = interpretation_wave(self, remaining, cap, workers)
                 offset = 0
                 # All batches in this wave see the same accepted observations.
                 # Save their actual inputs before payment so a resume also sees
@@ -669,7 +731,7 @@ class SemanticReader:
             check_draft_capacity(reviewer, self.reader.chunks, self.state["plans"], self.reader.dimensions, self.reader.title, self.reader.language)
         global_map = self.overview()
         self.extract(global_map)
-        if self.reader.granularity == "balanced" and reviewer:
+        if reviewer and (self.reader.granularity == "balanced" or self.state.get("claim_memory")):
             from backend.domains.llm_wiki.reading_units import prepare_units
             prepare_units(self.state, self.reader.chunks)
         notes_map = self.note_map()
@@ -683,10 +745,23 @@ class SemanticReader:
         if pending := self.pending_count():
             raise PendingPassagesRemaining(pending)
         notes, warnings = self.deps.reduce_plans(grounded_plans(reviewed), self.reader.origins, self.reader.dimensions)
-        if reviewer and self.state.get("unit_joins"):
+        layout = bool(reviewer and self.state.get("editorial_layout_phase"))
+        if layout:
+            from backend.domains.llm_wiki.cross_fragment_units import editorial_selection
+            notes = editorial_selection(notes, self.state.get("unit_joins") or [], self.reader.dimensions,
+                                        unfinished=set(self.state.get("unfinished_editorial") or []))
+        elif reviewer and self.state.get("unit_joins"):
             from backend.domains.llm_wiki.cross_fragment_units import consolidate
             notes = consolidate(notes, self.state["unit_joins"], self.reader.dimensions,
-                                flag_declined="review_pair_hints" in self.state)
+                                flag_declined="review_pair_hints" in self.state,
+                                retained_title_links=self.state.get("claim_memory") == 3)
+        if self.state.get("document_editorial") and not layout:
+            from backend.domains.llm_wiki.document_editorial import exact_redundancy
+            notes, _ = exact_redundancy(notes)
+            synthesis = self.state.get("independent_synthesis") or {}
+            if synthesis.get("sample_policy"):
+                from backend.domains.llm_wiki.document_editorial import keep_unassigned_examples_as_evidence
+                notes = keep_unassigned_examples_as_evidence(notes)
         self.reader.warnings.extend(warnings)
         from backend.domains.llm_wiki.reading_coherence import coherence_observations
         self.reader.warnings.extend(coherence_observations(notes, self.reader.language))

@@ -119,3 +119,20 @@ La recurrència local omet les hores inexistents abans d’aplicar COUNT; les in
 L'accés anònim es limita a GET `/api/booking/public/{token}`, GET `/slots` i POST `/reservations` sota aquest enllaç. La gestió privada és a `/api/booking/links` i la consulta agregada a `/api/booking/availability`. Una reserva persistent a SQLite serialitza les franges dels enllaços del mateix propietari i de propietaris diferents que consulten el mateix vault o calendari extern abans de crear l'esdeveniment. Els calendaris de propietaris sense recursos compartits no es bloquegen entre ells. Els reintents no repeteixen una escriptura incerta: la petició pendent bloqueja la franja i és visible al propietari. Els canvis simultanis fets en altres clients de calendari no poden formar part de la mateixa transacció.
 
 La lectura selecciona les metadades del compte sense desbloquejar credencials. L’autenticació continua dins de l’adaptador del proveïdor seleccionat, i es conserva la selecció de proveïdor, compte i calendari quan els comptes comparteixen una adreça de correu.
+
+## Recordatoris i desplaçament de les cites
+
+Les cites noves de Gnosi tenen recordatoris 120 i 10 minuts abans de començar.
+A Configuració → Comptes → Calendari es poden canviar o desactivar sense modificar les
+cites existents. Cada cita pot tenir de zero a cinc avisos. Google fa servir avisos
+emergents, CalDAV alarmes visuals i el Vault avisa des de Gnosi mentre el planificador
+està actiu. Les cites de Google ja existents mantenen els valors del seu calendari fins
+que se n'editen els recordatoris.
+
+Les cites del Vault i de Google poden guardar temps diferents abans i després de la
+cita. El valor antic del Vault es conserva com a temps d'anada. Les cites noves de
+Google no recurrents que tenen hora reserven fins a dos blocs privats i ocupats si
+s'indica el temps de desplaçament. Google mostra els blocs sense convidats, avisos
+ni detalls de la cita; Gnosi mostra una sola cita. Els canvis i esborrats des de
+Gnosi actualitzen o retiren els blocs. No s'afegeixen blocs automàtics a cites
+antigues, recurrents o de dia complet.

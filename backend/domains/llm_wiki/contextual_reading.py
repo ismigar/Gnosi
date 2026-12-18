@@ -40,7 +40,8 @@ def _invalid_answer(phase: str, reason: Exception) -> Exception:
         return reason
     if phase in {"source-repair", "source-disposition", "source-assessment", "source-audit", "source-audit-batch"}:
         return PassageReviewIssue(str(reason))
-    return RuntimeError(f"The reading skill returned an invalid {phase} result: {reason}")
+    from backend.domains.llm_wiki.reading_batch_recovery import ReadingResultInvalid
+    return ReadingResultInvalid(f"The reading skill returned an invalid {phase} result: {reason}")
 
 
 def _with_prior_review_issue(
@@ -349,7 +350,7 @@ class ContextualReader:
                                        offer_excerpts, pdf_citations)
         display_phase = (
             "reviewing"
-            if phase in {"review", "verify", "source-audit", "source-audit-batch", "source-repair", "source-disposition", "source-assessment", "source-synthesis"} or key.startswith(("note-map", "all-notes"))
+            if phase in {"review", "verify", "source-audit", "source-audit-batch", "source-repair", "source-disposition", "source-assessment", "source-synthesis", "source-language"} or key.startswith(("note-map", "all-notes"))
             else "overview"
             if phase in {"overview", "synthesis"}
             else "planning"

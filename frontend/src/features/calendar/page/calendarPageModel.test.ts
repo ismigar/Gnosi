@@ -5,6 +5,10 @@ import { externalEvent, LOCAL_EVENT } from '../components/calendar-sidebar-right
 import { eventCalendarChoices } from '../components/calendar-sidebar-right/eventFormModel';
 
 describe('calendar page source model', () => {
+    it('restores both Google travel times on open', () => {
+        expect(hybridCalendarEntry({...externalEvent('google'), travel_time: '15', travel_time_after: '60'}).metadata)
+            .toMatchObject({travel_time: '15', travel_time_after: '60'});
+    });
     it('preserves provider metadata, recurrence, exclusive ends and readonly state', () => {
         const source = {...externalEvent('caldav'), recurrence: ['RRULE:FREQ=DAILY'], is_read_only: true};
         expect(hybridCalendarEntry(source)).toMatchObject({id: 'caldav-event', metadata: {_provider: 'caldav', _account: 'caldav@example.test', _end_exclusive: true, readonly: true, rrule: ['RRULE:FREQ=DAILY']}});

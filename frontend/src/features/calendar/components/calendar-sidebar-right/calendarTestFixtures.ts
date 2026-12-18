@@ -9,7 +9,7 @@ export function externalCalendar(provider = 'caldav'): CalendarConfig {
 export const CALENDARS = [LOCAL_CALENDAR, externalCalendar('google'), externalCalendar()];
 export const FIELDS: EventFields = {
     title: 'Appointment', allDay: true, startDate: '2026-09-02', endDate: '2026-09-03', startTime: '', endTime: '',
-    calendarId: LOCAL_CALENDAR.id, location: '', locationLat: null, locationLon: null, reminder: '', travelTime: '',
+    calendarId: LOCAL_CALENDAR.id, location: '', locationLat: null, locationLon: null, reminder: '', travelTime: '', travelTimeAfter: '',
     recurrence: '', selectedDays: [], endType: 'never', endCount: 10, untilDate: '', description: '', attendees: [],
 };
 export const LOCAL_EVENT: CalendarEntry = {id: 'local-event', title: 'Local appointment', content: 'Local description', metadata: {date: '2026-09-02', end_date: '2026-09-03', source: 'Gnosi', table_id: LOCAL_CALENDAR.id, all_day: true}};

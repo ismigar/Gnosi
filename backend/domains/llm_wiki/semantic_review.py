@@ -120,6 +120,25 @@ def review_plans(engine: SemanticReader, global_map: str, notes_map: str, *,
     from backend.domains.llm_wiki.semantic_review_execution import review_batches
     for batch, validated in review_batches(engine, entries, destinations, global_map, notes_map, pdf_repairs,
                                            checkpoints_only=checkpoints_only, layout_pages=layout, allow_unverified=allow_unverified):
+        if not checkpoints_only and engine.state.get("claim_memory") in (2, 3):
+            from backend.domains.llm_wiki.note_language import reviewed_note_language
+            from backend.domains.llm_wiki.editorial_pending import _required_positions, flag
+            # This is a materialization policy; historical paid receipts stay
+            # byte-for-byte unchanged and require no new review invocation.
+            answer = engine.state["reviewed_groups"].get(batch.key, {})
+            required = _required_positions(batch, answer, engine.state.get("resolved_review_findings", {}).get(batch.key))
+            joins = {index: int(reason.split()[1]) - 1 for index, n in enumerate(validated)
+                     if (reason := str(n.get("_review_omission", "")).strip()).startswith("JOIN ")}
+            checked = [reviewed_note_language(n, target[2], reader.language, required_correction=i in required)
+                       for i, (n, target) in enumerate(zip(validated, batch.targets, strict=True))]
+            # Do not silently drop a second note when the language of its
+            # combined replacement was rejected. Recover that attached draft
+            # as pending in its own original source.
+            for dependent, anchor_index in joins.items():
+                if checked[anchor_index] is not validated[anchor_index]:
+                    prior = flag(batch.targets[dependent][2], "language")
+                    checked[dependent] = reviewed_note_language(prior, None, reader.language)
+            validated = checked
         if hints := engine.state.get("review_pair_hints", {}).get(batch.key):
             from backend.domains.llm_wiki.review_claims import confirmed_pairs
             engine.review_claims.extend(confirmed_pairs(batch, hints, validated, reviewed))
@@ -129,7 +148,7 @@ def review_plans(engine: SemanticReader, global_map: str, notes_map: str, *,
                 anchor = batch.targets[slot][3]
                 for row in reviewed[ci][1]["coverage"]:
                     if row["segment_id"] == note["source_segment_id"]:
-                        row["unit_anchor"] = [str(reviewed[ci][0]["id"]), anchor["id"], anchor.get("locator")]
+                        row["unit_anchor"] = [str(reviewed[batch.targets[slot][0]][0]["id"]), anchor["id"], anchor.get("locator")]
                 note = {**note, "_review_omission": "Consolidated: " + str(validated[slot]["title"])}
             if "_review_omission" not in note and engine.state.get("units_prepared"):
                 from backend.domains.llm_wiki.cross_fragment_units import signature

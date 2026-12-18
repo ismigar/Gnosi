@@ -105,6 +105,12 @@ class SchedulerManager:
             "default_interval": 1,  # every minute
             "quiet": True,
         },
+        "calendar_appointment_alerts": {
+            "description": "Explicit reminders for local calendar appointments",
+            "default_interval": 1,
+            "default_enabled": True,
+            "quiet": True,
+        },
         "task_reminders": {
             "description": "Upcoming Vault task due-date and reminder notifications",
             "default_interval": 5,
@@ -131,6 +137,7 @@ class SchedulerManager:
         "fetch_contacts": ("contacts",),
         "update_memories": ("ai-platform",),
         "publish_scheduled_social": ("social-publishing",),
+        "calendar_appointment_alerts": ("calendar",),
         "meeting_reminders": ("calendar", "ai-platform"),
         "run_capability_automations": ("automations", "ai-platform"),
     }
@@ -658,6 +665,11 @@ class SchedulerManager:
         from backend.services.meeting_reminders import scan_and_notify
 
         return dict(run_personal_schedule(scan_and_notify))
+
+    def _task_calendar_appointment_alerts(self) -> dict[str, Any]:
+        from backend.services.calendar_appointment_alerts import scan_and_notify_appointments
+
+        return dict(run_personal_schedule(scan_and_notify_appointments))
 
     def _task_task_reminders(self) -> dict[str, Any]:
         """Scan Vault tasks with timed due/reminder fields and notify once per occurrence."""

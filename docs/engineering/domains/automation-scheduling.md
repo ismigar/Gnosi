@@ -232,3 +232,11 @@ collapsed, labelled and copyable for support.
 Failures are displayed separately from empty results. Deleting an automation
 retains the historical storage rows but removes them from the joined personal
 history; this endpoint is operational history, not a permanent audit archive.
+
+### Native notification delivery on macOS
+
+Electron is the primary notifier. If a native notification reports a delivery
+failure, the desktop bridge makes one best-effort macOS fallback attempt. It
+passes the notification text as arguments, honors the silent flag and leaves
+the original notification in Gnosi’s log. The fallback does not deep-link.
+Backend notification routing remains workspace-scoped.

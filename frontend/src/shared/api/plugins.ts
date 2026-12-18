@@ -444,10 +444,13 @@ export async function savePluginLlmWikiConfig(
 export async function runPluginLlmWikiMaintenance(
   semantic: boolean,
   signal?: AbortSignal,
+  focusIds?: readonly string[],
 ): Promise<PluginLlmWikiMaintenanceResponse> {
+  const focus = focusIds?.map((id) => id.trim()).filter(Boolean);
   return requirePayload(
     await apiClient.POST('/api/vault/llm-wiki/maintenance', {
       params: { query: { semantic } },
+      ...(focus && focus.length > 0 ? { body: { focus_ids: focus } } : {}),
       signal,
     }),
     isPluginLlmWikiMaintenanceResponse,

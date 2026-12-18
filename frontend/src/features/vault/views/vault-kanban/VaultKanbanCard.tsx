@@ -1,9 +1,10 @@
+import { UrlFieldValue } from '../../properties/UrlField';
 import { RecordSubitemAction } from '../../../../shared/record-views/RecordSubitemAction';
 import { pageReferenceTitle } from '../../../../shared/records/pageReferenceTitle';
 import { NumberValue } from '../../../../shared/records/NumberValue';
 import type { ComponentProps, ReactNode } from 'react';
 import { GalleryOpenButton } from '../GalleryCardPreview';
-import { Calendar, CheckSquare, Clock, FileText, Link as LinkIcon } from 'lucide-react';
+import { Calendar, CheckSquare, Clock, FileText } from 'lucide-react';
 
 import type { LocaleFormatSettings } from '../../../../shared/i18n/useLocaleSettings';
 import { formatDate, resolveFieldFormat } from '../../../../shared/records/model/formatUtils';
@@ -149,11 +150,7 @@ function renderCardValue(
             />)}
         </span>;
     }
-    if (type === 'url') {
-        return <span className="inline-flex items-center gap-1 text-[var(--gnosi-primary)]">
-            <LinkIcon size={11} />URL
-        </span>;
-    }
+    if (type === 'url') return <UrlFieldValue value={value} field={field} />;
     return <span>{stringifyCardValue(value)}</span>;
 }
 

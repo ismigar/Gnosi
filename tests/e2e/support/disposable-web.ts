@@ -136,6 +136,15 @@ async function syntheticApi(
       table_id: null,
     });
   }
+  if (knowledgeEndpoint(pathname, 'synced-events') && request.method() === 'GET') {
+    // Match the real membership stream handshake without emitting a fake page change.
+    return route.fulfill({
+      status: 200,
+      contentType: 'text/event-stream',
+      headers: { 'cache-control': 'no-cache' },
+      body: 'retry: 60000\nevent: ready\ndata: {}\n\n',
+    });
+  }
   if (knowledgeEndpoint(pathname, 'pages')) return json(route, [SYNTHETIC_PAGE]);
   if (knowledgeEndpoint(pathname, 'sidebar/tree')) {
     return json(route, options.sidebarTree ?? [SYNTHETIC_PAGE]);

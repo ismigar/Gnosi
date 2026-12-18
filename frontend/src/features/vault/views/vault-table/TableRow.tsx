@@ -95,7 +95,7 @@ export function createRowRenderer(model: TableController, renderCellContent: Ret
                 if (isCheckbox) { selectCell(); void toggleCheckbox(); return; }
                 const fieldType = getFieldType(schema, key);
                 if (isComputedType(fieldType)) { selectCell(); return; }
-                if (isImageField(key, fieldType)) { selectCell(); openMediaPicker(note, key, fieldType); return; }
+                if (fieldType !== 'url' && isImageField(key, fieldType)) { selectCell(); openMediaPicker(note, key, fieldType); return; }
                 const alreadyActive = activeCell && activeCell.rowId === note.id && activeCell.field === key;
                 if (alreadyActive) openEditor();
                 else selectCell();
@@ -105,7 +105,7 @@ export function createRowRenderer(model: TableController, renderCellContent: Ret
                 if (isCheckbox) { void toggleCheckbox(); return; }
                 const fieldType = getFieldType(schema, key);
                 if (isComputedType(fieldType)) return;
-                if (isImageField(key, fieldType)) { selectCell(); openMediaPicker(note, key, fieldType); return; }
+                if (fieldType !== 'url' && isImageField(key, fieldType)) { selectCell(); openMediaPicker(note, key, fieldType); return; }
                 openEditor();
               }}
             >

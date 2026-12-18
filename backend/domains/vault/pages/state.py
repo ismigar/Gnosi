@@ -39,6 +39,7 @@ class PageState:
         self.last_vault_sync_time = 0.0
 
         self.response_cache_lock = threading.Lock()
+        self.response_cache_revision = 0
         self.response_cache: dict[str, tuple[float, list[PageInfo]]] = {}
 
         self.write_locks: dict[str, asyncio.Lock] = {}

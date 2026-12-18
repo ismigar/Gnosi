@@ -8,9 +8,18 @@ import MermaidBlock from '../MermaidBlock';
 import LinkCardBlock from '../LinkCardBlock';
 import SyncedBlock from '../SyncedBlock';
 import { QueryBlock } from './QueryBlock';
+import { ResourceIndexBlock } from './ResourceIndexBlock';
 
 export function createBlockSpecs() {
     return {
+            resource_index: createReactBlockSpec({
+                type: 'resource_index', propSchema: {
+                    markdown: { default: '' }, baseline: { default: '' }, nativeOutline: { default: false },
+                }, content: 'none',
+            }, {
+                meta: { selectable: false },
+                render: ({ block }) => <ResourceIndexBlock markdown={block.props.markdown} nativeOutline={block.props.nativeOutline} />,
+            }),
             query: createReactBlockSpec({
                 type: 'query', propSchema: { query: { default: '' } }, content: 'none',
             }, { render: (props) => <QueryBlock query={props.block.props.query} editable={props.editor.isEditable} onChange={(query) => { props.editor.updateBlock(props.block, { props: { query } }); }} /> }),

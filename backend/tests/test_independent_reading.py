@@ -23,7 +23,9 @@ def test_resuming_independent_review_preserves_reader_work_and_uses_the_same_boo
     def generate(prompt, validate, timeout):
         request = json.loads(prompt)
         assert "PRIVATE reader context marker" not in prompt
-        calls.append(request["phase"])
+        phase = request["phase"]
+        editorial = phase == "source-synthesis" and "possible_equivalents" in request and "reviewed_passages" not in request
+        calls.append("editorial" if editorial else phase)
         assert reading_budget.active()
         if request["phase"] == "source-synthesis":
             answer = {"summary": "The author rejects the opponent's claim."}
@@ -56,7 +58,7 @@ def test_resuming_independent_review_preserves_reader_work_and_uses_the_same_boo
     with reading_budget.session(budget):
         plan, models = resumed.run()
     assert reader_calls == []
-    assert calls == ["source-audit"] * 4 + ["source-synthesis"]
+    assert calls == ["source-audit"] * 4 + ["source-synthesis", "editorial"]
     assert plan["summary"] == "The author rejects the opponent's claim." and "audit-model" in models
     assert sum(note["title"] == "A qualification" for note in plan["notes"]) == 3
     assert all(row["reason"] == "The author qualifies the claim." for row in plan["coverage"])
@@ -66,7 +68,7 @@ def test_resuming_independent_review_preserves_reader_work_and_uses_the_same_boo
     with reading_budget.session(budget):
         changed.run()
     assert reader_calls == []
-    assert calls[-4:] == ["source-audit"] * 3 + ["source-synthesis"]
+    assert calls[-5:] == ["source-audit"] * 3 + ["source-synthesis", "editorial"]
 
 
 def test_repeated_section_names_and_distinct_signals_keep_both_originals():

@@ -3,6 +3,7 @@ import { withMultiColumn } from '@blocknote/xl-multi-column';
 import type { VaultEditorContextValue } from '../../../../shared/editor/VaultEditorContext';
 import { createBlockSpecs } from './blockSpecs';
 import { createInlineSpecs } from './inlineSpecs';
+import { resourceIndexIdeaSpec } from './resourceIndexIdeaSpec';
 
 export function createEditorSchema(contextValue: VaultEditorContextValue) {
     const blocks = createBlockSpecs();
@@ -10,6 +11,8 @@ export function createEditorSchema(contextValue: VaultEditorContextValue) {
         const baseSchema = BlockNoteSchema.create({
             blockSpecs: {
                 ...defaultBlockSpecs,
+                resource_index: { ...blocks.resource_index(), group: 'bnBlock' },
+                resource_index_idea: { ...resourceIndexIdeaSpec(), group: 'bnBlock' },
                 query: { ...blocks.query(), group: 'bnBlock' },
                 database: { ...blocks.database(), group: "bnBlock" },
                 gnosi_view: { ...blocks.gnosi_view(), group: "bnBlock" },

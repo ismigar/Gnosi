@@ -12,7 +12,7 @@ export function SchemaPropertyRow({ context, prop }: { context: PageEditorContro
 
   const propDesc = prop.description || prop.config?.description || getPropConfig(prop).description;
   const isHelpOpen = !!openPropHelp[prop.name];
-  const variableHeight = ['files', 'autoria', 'relation', 'multi_select', 'select', 'status', 'date', 'datetime', 'period', 'rich_text', 'image', 'formula', 'rollup', 'virtual'].includes(prop.type);
+  const variableHeight = ['files', 'url', 'autoria', 'relation', 'multi_select', 'select', 'status', 'date', 'datetime', 'period', 'rich_text', 'image', 'formula', 'rollup', 'virtual'].includes(prop.type);
   return (
     <React.Fragment key={prop.name}>
       <div

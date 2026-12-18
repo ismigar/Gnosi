@@ -141,4 +141,22 @@ describe('PageActionsBar', () => {
         expect(Number.parseFloat(menu?.style.top || '0') + 50).toBeLessThan(top);
     });
 
+    it('exposes suggest connections in the overflow menu for Brain notes', () => {
+        const onSuggest = vi.fn();
+        render(<PageActionsBar
+            containerWidth={1200}
+            pageActions={{ canSuggestConnections: true, onSuggestConnections: onSuggest }}
+        />);
+
+        expect(document.body.querySelector('[aria-label="Propose connections with AI"]')).toBeNull();
+        act(() => {
+            document.body.querySelector<HTMLButtonElement>('[aria-label="Page options"]')?.click();
+        });
+        const item = Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="menu"] button'))
+            .find((button) => button.textContent.includes('Propose connections with AI'));
+        expect(item).toBeDefined();
+        act(() => { item?.click(); });
+        expect(onSuggest).toHaveBeenCalledOnce();
+    });
+
 });

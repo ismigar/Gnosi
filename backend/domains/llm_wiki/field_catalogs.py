@@ -6,20 +6,27 @@ from backend.domains.vault.registry.records import is_record
 from backend.domains.vault.registry.state import RegistryData
 from backend.domains.vault.tables.catalogs.core import get_prop_options, set_prop_options
 
-IDEA_LABELS = {
+IDEA_LABELS: dict[str, tuple[str, ...]] = {
     "ca": ("Entitat", "Concepte", "Resum", "Síntesi"),
     "en": ("Entity", "Concept", "Summary", "Synthesis"),
     "es": ("Entidad", "Concepto", "Resumen", "Síntesis"),
     "fr": ("Entité", "Concept", "Résumé", "Synthèse"),
 }
+EDITORIAL_LABELS: dict[str, tuple[str, ...]] = {
+    "ca": ("Principal", "Suport", "Pendent de revisió"),
+    "en": ("Main", "Supporting", "Pending review"),
+    "es": ("Principal", "Apoyo", "Pendiente de revisión"),
+    "fr": ("Principale", "Appui", "En attente de révision"),
+}
 SEMANTIC_KEYS = {
+    "editorial_selection": ("principal", "support", "review"),
     "idea_type": ("entitat", "concepte", "resum", "síntesi"),
 }
 
 
 def ensure_catalog(prop: RegistryData, role: str, locale: str) -> None:
     """Seed missing semantic choices while preserving explicit existing labels."""
-    labels = {"idea_type": IDEA_LABELS}.get(role)
+    labels = {"idea_type": IDEA_LABELS, "editorial_selection": EDITORIAL_LABELS}.get(role)
     if labels is None:
         return
     config = prop.get("config")

@@ -22,7 +22,7 @@ try {
 
 let { autoUpdater } = require('electron-updater');
 const { SparkleUpdater } = require('./sparkle-updater');
-const { createApplicationMenuTemplate, normalizeMenuLabels, documentationUrl } = require('./application-menu');
+const { createApplicationMenuTemplate, normalizeMenuLabels, routeEditHistory, documentationUrl } = require('./application-menu');
 const {
   getPackagedBackendEnvironment,
   getPackagedBackendExecutable,
@@ -349,6 +349,10 @@ function installApplicationMenu(labels, locale = app.getLocale()) {
     onOpenGettingStarted: () => openHelp('getting-started'),
     onOpenDocumentation: () => openHelp(),
     onOpenSettings: () => sendToMainWindow('open-settings'),
+    onEditHistory: (targetWindow, redo) => {
+      const window = targetWindow || BrowserWindow.getFocusedWindow();
+      if (window && !window.isDestroyed()) void routeEditHistory(window.webContents, redo);
+    },
   });
   if (usage) template.find(item => item.role === 'help').submenu.push(usage.menu(locale));
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));

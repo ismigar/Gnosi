@@ -1,5 +1,6 @@
 import type { CalendarEntry, EventAttendee, EventMetadata } from './calendarTypes';
 import type { VaultPage, VaultPageMutation, VaultPageSummary } from '../../../../shared/api/vaults';
+import { reminderMinutes } from '../../../../shared/dates/calendarReminders';
 import { dateBoundary, unifiedDate } from '../../../../shared/dates/unifiedDate';
 
 export function record(value: unknown): Readonly<Record<string, unknown>> {
@@ -28,7 +29,9 @@ export function eventMetadata(value: unknown): EventMetadata {
     for (const key of strings) {
         if (key in raw) result[key] = textValue(raw[key]);
     }
+    if ('reminder_minutes' in raw) result.reminder_minutes = reminderMinutes(raw.reminder_minutes);
     if ('travel_time' in raw) result.travel_time = textValue(raw.travel_time);
+    if ('travel_time_after' in raw) result.travel_time_after = textValue(raw.travel_time_after);
     if ('attendees' in raw) result.attendees = attendeeList(raw.attendees);
     if ('exdates' in raw) result.exdates = typeof raw.exdates === 'string' ? raw.exdates : stringList(raw.exdates);
     for (const key of ['all_day', 'readonly', '_end_exclusive'] as const) {

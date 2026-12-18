@@ -230,6 +230,17 @@ def process_resource(
     notes = _plan_notes(plan)
     if not notes:
         raise RuntimeError("The persisted or generated plan contains no reading notes")
+    if dependencies.semantic_reading:
+        from backend.domains.llm_wiki.note_language import enforce_note_language
+
+        language_reader = ContextualReader(
+            dependencies, sources.chunks, sources.origins, source_title, language,
+            brain_index, ai_dimensions, job_id, resume_job_id,
+            granularity=dependencies.granularity,
+        )
+        notes = enforce_note_language(notes, language_reader, offline=offline_only)
+        plan["notes"] = notes
+        models.extend(language_reader.models)
     from backend.domains.llm_wiki.writing import editorial_warnings
     editorial = editorial_warnings(notes, language)
     sources.warnings.extend(editorial)

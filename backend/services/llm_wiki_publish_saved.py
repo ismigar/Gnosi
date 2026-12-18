@@ -124,7 +124,7 @@ def _mark_warning_publication(
     warning_language = (language if language != "the main language detected in the source"
                         else str(llm_wiki_config.load_config().get("ui_locale") or "en"))
     for note in notes:
-        note["review_language"] = warning_language
+        note.setdefault("review_language", warning_language)
         if note.get("review_status") != "pending":
             note["review_status"] = "joint_validated"
     warnings.append(f"Published by operator before joint review was complete: {pending} note(s) marked pending.")
@@ -232,9 +232,19 @@ def _build_offline_plan(
         from backend.domains.llm_wiki.offline_review import keep_bound_pending_notes
         keep_bound_pending_notes(reviewed, creader)
     skipped = len(pending_audits)
+    from backend.domains.llm_wiki.note_language import reviewed_note_language
+    # Saved independent repairs can also reintroduce foreign prose. Without a
+    # uniquely bound prior we keep only the already verified source excerpt.
+    for _, plan in reviewed:
+        plan["notes"] = [reviewed_note_language(n, None, creader.language)
+                         for n in records(plan.get("notes"))]
     from backend.domains.llm_wiki.reading_hierarchy import grounded_plans
     reviewed = grounded_plans(reviewed)
     notes, reduce_warnings = llm_wiki._validate_and_reduce_plans(reviewed, origins, ai_dimensions)  # noqa: SLF001
+    # Publicar ara is deliberately offline: a lexical suggestion never
+    # authorizes discarding a claim without independent review.
+    from backend.domains.llm_wiki.document_editorial import exact_redundancy
+    notes, _ = exact_redundancy(notes)
     warnings = [*sreader.reader.warnings, *reduce_warnings]
     publication: dict[str, object] = {}
     if with_warnings:
@@ -401,6 +411,16 @@ def _execute_publish_worker(
                 coverage=report.get("coverage", []),
                 index_report=index_report,
             )
+            from backend.services import llm_wiki_suggestions
+            from backend.utils.open_values import iterable_values
+
+            published_ids = [
+                str(note_id)
+                for note_id in iterable_values(report.get("index_changed_ids") or report.get("created_ids") or ())
+                if str(note_id or "").strip()
+            ]
+            if published_ids:
+                llm_wiki_suggestions.schedule_post_publication_suggestions(brain_table_id, published_ids)
     except Exception as exc:  # noqa: BLE001
         from backend.domains.llm_wiki.recovery import processing_error_message
         error_message = processing_error_message(exc)

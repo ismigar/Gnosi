@@ -17,17 +17,17 @@ describe('calendar form model', () => {
     it('keeps inclusive local ends, table fields, exdates and explicit metadata removal', () => {
         const result = buildLocalMetadata({...FIELDS, recurrence: 'WEEKLY', selectedDays: ['MO','WE'], endType: 'count', endCount: '4'}, {eventData: {...LOCAL_EVENT, metadata: {...LOCAL_EVENT.metadata, exdates: ['2026-09-09']}}, calendars: CALENDARS});
         expect(result.metadata).toMatchObject({date: '2026-09-02', end_date: '2026-09-03', source: 'Gnosi', table_id: 'table-calendar', database_table_id: 'table-calendar', rrule: 'FREQ=WEEKLY;BYDAY=MO,WE;COUNT=4', exdates: ['2026-09-09']});
-        expect(result.removeMetaKeys).toEqual(['location','location_lat','location_lon','travel_time']);
+        expect(result.removeMetaKeys).toEqual(['location','location_lat','location_lon','travel_time','travel_time_after']);
     });
     it('keeps verified coordinates, attendees, reminder, travel time and UNTIL', () => {
-        const {metadata, removeMetaKeys} = buildLocalMetadata({...FIELDS, location: ' Room ', locationLat: 41, locationLon: 2, reminder: '15', travelTime: '30', attendees: [{email: 'guest@example.test', name: 'Guest'}], recurrence: 'DAILY', endType: 'until', untilDate: '2026-09-30'}, {eventData: null, calendars: CALENDARS});
-        expect(metadata).toMatchObject({location: 'Room', location_lat: 41, location_lon: 2, travel_time: 30, reminder: '15', rrule: 'FREQ=DAILY;UNTIL=20260930T235959Z'});
+        const {metadata, removeMetaKeys} = buildLocalMetadata({...FIELDS, location: ' Room ', locationLat: 41, locationLon: 2, reminder: '15', travelTime: '30', travelTimeAfter: '45', attendees: [{email: 'guest@example.test', name: 'Guest'}], recurrence: 'DAILY', endType: 'until', untilDate: '2026-09-30'}, {eventData: null, calendars: CALENDARS});
+        expect(metadata).toMatchObject({location: 'Room', location_lat: 41, location_lon: 2, travel_time: 30, travel_time_after: 45, reminder: '15', rrule: 'FREQ=DAILY;UNTIL=20260930T235959Z'});
         expect(removeMetaKeys).toEqual([]);
         expect(metadata.attendees).toHaveLength(1);
     });
     it('clears old coordinates for free-text locations and disables recurrence explicitly', () => {
         const result = buildLocalMetadata({...FIELDS, location: 'https://meeting.example.test'}, {eventData: LOCAL_EVENT, calendars: CALENDARS});
-        expect(result.removeMetaKeys).toEqual(['location_lat','location_lon','travel_time']);
+        expect(result.removeMetaKeys).toEqual(['location_lat','location_lon','travel_time','travel_time_after']);
         expect(result.metadata.rrule).toBeNull();
     });
     it('writes external all-day ends exclusively and preserves RRULE and attendee wire shapes', () => {

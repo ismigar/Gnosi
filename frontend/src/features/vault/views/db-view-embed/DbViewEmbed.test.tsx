@@ -3,6 +3,7 @@ import { GlobalTooltip } from '../../../../shared/ui/tooltip/GlobalTooltip';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { registerEmbeddedTabsTests } from './embeddedTabs.test-utils';
 import { DbViewEmbed } from '../DbViewEmbed';
 import { VaultEditorContext, type VaultEditorContextValue } from '../../../../shared/editor/VaultEditorContext';
 import type { VaultViewBodyProps } from '../VaultViewBody';
@@ -124,42 +125,10 @@ it('dismisses tab hints while its options menu is open', async () => {
     expect(option.getAttribute('aria-expanded')).toBe('true');
 });
 
-describe('adding embedded view tabs', () => {
-    it('adds an existing view without rewriting its configuration and restores it on reload', async () => {
-        const unpinned = { ...anchor, tabs: [] };
-        context = { ...context, registry: { ...context.registry, views: [unpinned, other] } };
-        vi.mocked(api.fetchVaultViews).mockResolvedValue([unpinned, other]);
-        await render();
-        await click(button('Add view'));
-        expect(button('Create a new view')).toBeDefined();
-        expect(button('Other')).toBeDefined();
-        expect(button('Main')).toBeUndefined();
-        await click(button('Other'));
-        expect(fixture.body?.type).toBe('feed');
-        expect(fixture.body?.notes?.map(note => note.title)).toEqual(['Beta']);
-        expect(api.createVaultView).not.toHaveBeenCalled();
-        expect(api.updateVaultView).toHaveBeenCalledExactlyOnceWith('anchor', { tabs: ['other'] });
-        expect(readText(selectedKey('page', 'anchor'))).toBe('other');
-        act(() => { root.unmount(); });
-        root = createRoot(container);
-        await render();
-        expect(fixture.body?.type).toBe('feed');
-        await click(button('Add view'));
-        expect(button('Other')).toBeUndefined();
-        await click(button('Close'));
-        expect(document.querySelector('[role="dialog"]')).toBeNull();
-    });
-
-    it('offers creation separately and preserves the embedded source table', async () => {
-        context = { ...context, onOpenViewConfig: openConfig };
-        await render();
-        await click(button('Add view'));
-        expect(openConfig).not.toHaveBeenCalled();
-        await click(button('Create a new view'));
-        expect(openConfig).toHaveBeenCalledWith({ type: 'table', name: '', table_id: 'books' }, expect.any(Function));
-        expect(document.querySelector('[role="dialog"]')).toBeNull();
-        expect(api.createVaultView).not.toHaveBeenCalled();
-    });
+registerEmbeddedTabsTests({
+    anchor, other, getContext: () => context, setContext: value => { context = value; },
+    openConfig, fixture, render, click, button,
+    remount: () => { act(() => { root.unmount(); }); root = createRoot(container); },
 });
 
 describe('embedded view data and editor navigation', () => {
@@ -480,13 +449,17 @@ describe('embedded record and view actions', () => {
         await act(async () => { tab.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); await Promise.resolve(); });
         expect(document.querySelector<HTMLInputElement>('input[type="text"]')?.value).toBe('Renamed');
     });
-    it('reports successful and already-deleted ids for global undo, excluding failures', async () => {
+    it('clears already-deleted rows without adding them or denied rows to global undo', async () => {
         await render();
         const received: (readonly string[])[] = [];
         const cleanup = subscribeAppEvent('gnosi:records-deleted', detail => { received.push(detail.ids); });
+        const stale: string[] = [];
+        const cleanupStale = subscribeAppEvent('gnosi:page-deleted', detail => { if (detail.pageId) stale.push(detail.pageId); });
         vi.mocked(api.deleteVaultPage).mockImplementation(id => id === 'a' ? Promise.resolve({ id, status: 'ok', retention_days: 30 }) : Promise.reject(Object.assign(new Error('delete failed'), { status: id === 'missing' ? 404 : 403 })));
         await act(async () => { await Promise.resolve(); fixture.body?.onDeleteSelected?.(new Set(['a', 'missing', 'denied'])); });
-        expect(received).toEqual([['a', 'missing']]); cleanup();
+        expect(received).toEqual([['a']]);
+        expect(stale).toEqual(['missing']);
+        cleanup(); cleanupStale();
     });
     it('opens tools through the shared event and renders the inline graph without the table renderer', async () => {
         context = { ...context, registry: { ...context.registry, views: [] } };

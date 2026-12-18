@@ -1,5 +1,6 @@
 import { logError } from '../../notifications/notifyError';
 import { normalizeManagedBlockSpacing } from '../managedMarkdownUtils';
+import { readFoldableResourceIndex } from '../resourceIndexFolds';
 import {
     isRecord,
     isUnknownArray,
@@ -8,6 +9,8 @@ import {
 } from './model';
 import { parseInlineFromMarkdown, extractStyledBlockWrapper, parsePlainMarkdownBlock } from './parse-plain';
 import { promoteParsedBlocks } from './parse-promotions';
+import { makeResourceIndexBlock } from './parse-resource-index';
+import { snapshotResourceIndexes } from './serialize-blocks';
 import { isTableStart, parseTable } from './parse-table';
 import { normalizeCalloutType } from './protocol';
 
@@ -190,7 +193,15 @@ async function parseTextBuffer(
     const blocks: MarkdownBlock[] = [];
     const plain: string[] = [];
     let inFence = false;
-    for (const rawLine of lines) {
+    for (let index = 0; index < lines.length; index += 1) {
+        const rawLine = lines[index] ?? '';
+        const region = inFence ? null : readFoldableResourceIndex(lines, index);
+        if (region) {
+            await flushPlain(plain, blocks, editor);
+            blocks.push(await makeResourceIndexBlock(region.markdown, editor));
+            index = region.nextIndex - 1;
+            continue;
+        }
         const trimmed = rawLine.trim();
         if (/^\s*(```|~~~)/.test(rawLine)) {
             inFence = !inFence;
@@ -297,5 +308,5 @@ export async function richMarkdownToBlocks(
     if (legacyBlocks) return legacyBlocks;
     const footnotes = extractFootnotes(markdown);
     const parsed = await parseLines(footnotes.markdown.split('\n'), editor);
-    return promoteParsedBlocks(parsed, footnotes.definitions);
+    return snapshotResourceIndexes(promoteParsedBlocks(parsed, footnotes.definitions));
 }

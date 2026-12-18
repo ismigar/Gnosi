@@ -106,11 +106,15 @@ def test_delete_retains_opaque_response_values_and_callback_order(
         emit_page_deleted=lambda page_id: events.append("emit"),
     )
     monkeypatch.setattr(trash_api, "_dependencies", dependencies)
+    monkeypatch.setattr(
+        trash_api, "publish_page_membership",
+        lambda action, page_id: events.append(f"{action}:{page_id}"),
+    )
     result = asyncio.run(trash_api.delete_page(" sample "))
     assert result["title"] is title and result["original_path"] is original
     assert result["deleted_at"] == "malformed" and result["restorable_until"] is None
     assert result["id"] == "sample" and result["retention_days"] == 90
-    assert events == ["lock", "validate", "find", "move", "links", "index", "emit"]
+    assert events == ["lock", "validate", "find", "move", "links", "index", "deleted:sample", "emit"]
 
 
 @pytest.mark.parametrize(

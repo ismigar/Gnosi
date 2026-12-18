@@ -160,3 +160,30 @@ def test_page_resolver_retains_title_fallback(
     finally:
         vault_routes._page_index_entries.pop(vault_key, None)
         vault_routes._page_id_to_path.pop(vault_key, None)
+
+
+@pytest.mark.parametrize("folder", [".trash", ".history"])
+@pytest.mark.parametrize("preindexed", [False, True])
+def test_page_resolver_does_not_find_a_live_page_in_storage_snapshots(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    folder: str,
+    preindexed: bool,
+) -> None:
+    vault = tmp_path / "vault"
+    page_id = "df361486-5ff3-4a14-9005-5d9b7b456492"
+    archived = vault / folder / page_id / "page.md"
+    archived.parent.mkdir(parents=True)
+    archived.write_text(f"---\nid: {page_id}\ntitle: Archive\n---\n", encoding="utf-8")
+    vault_key = str(vault)
+    monkeypatch.setattr(vault_routes, "get_active_vault_path", lambda: vault)
+    monkeypatch.setattr(vault_routes, "get_p", lambda _name: vault)
+    monkeypatch.setitem(vault_routes._page_index_entries, vault_key, (
+        {str(archived): {"id": page_id, "title": "Archive"}} if preindexed else {}
+    ))
+    monkeypatch.setitem(vault_routes._page_id_to_path, vault_key, (
+        {page_id: str(archived)} if preindexed else {}
+    ))
+    assert vault_routes.find_page_path(page_id) is None
+    assert page_id not in vault_routes._page_id_to_path[vault_key]
+    assert archived.is_file()

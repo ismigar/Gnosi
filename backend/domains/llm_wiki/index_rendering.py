@@ -7,12 +7,14 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from backend.domains.llm_wiki.brain_fields import role_value
+from backend.domains.llm_wiki.field_catalogs import EDITORIAL_LABELS, catalog_value
 from backend.domains.llm_wiki.reading_section_index import (
     Section, indexed_readings, numbered_links, render_sections, section_ids,
 )
-from backend.domains.vault.registry.records import RecordReader
+from backend.domains.vault.registry.records import RecordReader, is_record
 from backend.domains.vault.links.titles import reference_title
 from backend.services.field_resolver import get_meta_value
+from backend.services.plugin_fields import role_property
 from backend.utils.open_values import get_value, iterable_values
 
 
@@ -68,7 +70,16 @@ def upsert_resource_index(
 ) -> dict[str, object]:
     """Render and persist one ordered resource index."""
     table: dict[str, object] = {"properties": list(props_by_id.values())}
-    ordered = sorted(readings, key=lambda page: _reading_order(page, dependencies, table, config))
+    def belongs(page: object) -> bool:
+        meta = dependencies.metadata(page)
+        return (not meta.get("llm_wiki_stale")
+                and meta.get("llm_wiki_source_table_id") in (None, "", source_table_id)
+                and meta.get("llm_wiki_resource_id") in (None, "", resource_id))
+
+    ordered = sorted(
+        (page for page in readings if belongs(page)),
+        key=lambda page: _reading_order(page, dependencies, table, config),
+    )
     resource_title = next(
         (
             str(dependencies.metadata(page).get("llm_wiki_resource_title") or "")
@@ -109,25 +120,54 @@ def _grouped_reading_content(
     source_table: str, resource: str, ordered: list[object], table: RecordReader,
     config: dict[str, object], deps: RenderingDependencies,
 ) -> str | None:
-    wanted = {key for row in ordered for key in section_ids(deps.metadata(row))}
-    for prop in iterable_values(table.get("properties")):
-        if not isinstance(prop, dict) or not get_value(prop.get("config") or {}, "source_sections"):
-            continue
-        sections = (deps.source_sections(str(prop.get("relation_database_id") or ""), source_table, resource, wanted)
-                    if wanted else {})
-        note_segments = {}
-        for page in ordered:
-            meta = deps.metadata(page)
-            key = str(meta.get("llm_wiki_key") or "")
-            if key:
-                note_segments[key] = str(meta.get("llm_wiki_segment_id") or "")
-        citations = deps.published_citations(source_table, resource, note_segments)
-        rows = indexed_readings(ordered, deps.metadata, deps.page_wikilink,
-                                lambda meta: deps.sortable_integer(role_value(meta, table, config, "position")),
-                                citations)
-        locale = str(config.get("ui_locale") or "en").split("-", 1)[0].lower()
-        return render_sections(rows, sections, source_table, resource, locale)
-    return None
+    section_prop = next((p for p in iterable_values(table.get("properties") or ())
+                         if isinstance(p, dict) and get_value(p.get("config") or {}, "source_sections")), None)
+    choice = role_property(table, "llm-wiki", "editorial_selection")
+    primary = role_property(table, "llm-wiki", "editorial_primary")
+    choice_id = str((choice or {}).get("id") or "")
+    primary_id = str((primary or {}).get("id") or "")
+    metadata = [deps.metadata(row) for row in ordered]
+    if not section_prop and not choice_id and not any(meta.get("llm_wiki_review_status") == "pending" for meta in metadata):
+        return None
+
+    wanted = {key for meta in metadata for key in section_ids(meta)}
+    sections = (deps.source_sections(str(section_prop.get("relation_database_id") or ""), source_table, resource, wanted)
+                if section_prop and wanted else {})
+    note_segments = {str(meta.get("llm_wiki_key")): str(meta.get("llm_wiki_segment_id") or "")
+                     for meta in metadata if meta.get("llm_wiki_key")}
+    citations = deps.published_citations(source_table, resource, note_segments) if note_segments else {}
+    states = ("principal", "support", "review")
+    aliases = {label.casefold(): state for labels in EDITORIAL_LABELS.values() for label, state in zip(labels, states)}
+    aliases.update({catalog_value(choice, state).casefold(): state for state in states})
+    aliases.update({state: state for state in states})
+
+    def page_id(row: object, meta: RecordReader) -> str:
+        identifier = row.get("id") if is_record(row) else getattr(row, "id", None)
+        return str(identifier or meta.get("id") or "")
+
+    identifiers = {page_id(page, meta) for page, meta in zip(ordered, metadata)}
+
+    def editorial(row: object, meta: RecordReader) -> tuple[str, bool, str, bool]:
+        identifier = page_id(row, meta)
+        raw_choice = get_meta_value(meta, table, choice_id) if choice_id else None
+        state = aliases.get(_value_label(raw_choice).strip().casefold())
+        parent = ""
+        if state in {"support", "review"} and primary_id:
+            targets = _as_values(get_meta_value(meta, table, primary_id))
+            if len(targets) == 1:
+                raw_target = str(get_value(targets[0], "id") if isinstance(targets[0], dict) else targets[0]).strip()
+                if raw_target.startswith("[[") and raw_target.endswith("]]"):
+                    refs = {part.strip() for part in raw_target[2:-2].split("|")} & identifiers
+                    parent = next(iter(refs)) if len(refs) == 1 else ""
+                else:
+                    parent = raw_target
+        return identifier, state in {"principal", "review"}, parent, state == "review" or meta.get("llm_wiki_review_status") == "pending"
+
+    rows = indexed_readings(ordered, deps.metadata, deps.page_wikilink,
+                            lambda meta: deps.sortable_integer(role_value(meta, table, config, "position")),
+                            citations, editorial)
+    locale = str(config.get("ui_locale") or "en").split("-", 1)[0].lower()
+    return render_sections(rows, sections, source_table, resource, locale)
 
 
 def rebuild_dimension_indexes(

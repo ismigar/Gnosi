@@ -39,7 +39,7 @@ def dispatch_capture(monkeypatch):
     monkeypatch.setattr(calendar_routes, "update_google_event", google_update)
     monkeypatch.setattr(
         "backend.services.google_calendar_service.get_google_calendar_service",
-        lambda email: SimpleNamespace(events=lambda: SimpleNamespace(delete=google_delete)),
+        lambda email: SimpleNamespace(events=lambda: SimpleNamespace(delete=google_delete, get=lambda **kw: SimpleNamespace(execute=lambda: {"id": kw["eventId"]}))),
     )
     return account, calls
 

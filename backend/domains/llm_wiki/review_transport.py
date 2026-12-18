@@ -77,6 +77,39 @@ def review_fields(payload: dict[str, Any], schema: dict[str, Any]) -> tuple[str,
     return drafts
 
 
+def normalize_review_aliases(answer: object, schema: dict[str, Any]) -> None:
+    """Canonicalize redundant names only in an explicitly compact review slot.
+
+    This runs before strict validation. Never select between different values
+    or touch dimensions, evidence IDs, unrelated fields or an omission.
+    """
+    if not isinstance(answer, dict) or not isinstance(answer.get("changes"), dict):
+        return
+    definitions = schema.get("$defs", {})
+    slots = schema.get("properties", {}).get("changes", {}).get("properties", {})
+    for name, fields in answer["changes"].items():
+        if not isinstance(fields, dict) or "omit_reason" in fields:
+            continue
+        options = slots.get(name, {}).get("anyOf", [])
+        for option in options:
+            ref = option.get("$ref", "")
+            if not ref.startswith("#/$defs/reading_primary_note_"):
+                continue
+            allowed = definitions.get(ref.rsplit("/", 1)[-1], {}).get("properties", {})
+            # The outer transport slot already owns its one-based identity.
+            # An equal integer is redundant, never a licence to remap the note.
+            inner = fields.get("note")
+            if ("note" not in allowed and type(inner) is int and inner > 0
+                    and name == f"note_{inner}"):
+                del fields["note"]
+            for long, short in _NOTE.items():
+                if short not in allowed or long in allowed or long not in fields:
+                    continue
+                if short not in fields or encoded(fields[short]) == encoded(fields[long]):
+                    fields[short] = fields.pop(long)
+            break
+
+
 def restore_review_fields(note: dict[str, Any], titles: tuple[str, ...], index: int, *, standalone: bool) -> dict[str, Any]:
     """Called after strict provider schema validation, before canonical evidence checks."""
     result = dict(note)

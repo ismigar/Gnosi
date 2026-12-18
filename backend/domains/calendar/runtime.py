@@ -180,7 +180,7 @@ def project_vault_events(
         if source and source not in ("Gnosi", "Gnosi Vault") and "External" in path:
             continue
         date = str(date_value)
-        if date < low or date > high:
+        if not low <= date[:10] <= high:
             continue
         title = str(metadata.get("title") or page.title)
         description = str(metadata.get("description") or "")
@@ -204,6 +204,11 @@ def project_vault_events(
                 "color": None,
                 "status": "confirmed",
                 "link": "",
+                **(
+                    {"reminder_minutes": metadata["reminder_minutes"]}
+                    if isinstance(metadata.get("reminder_minutes"), list)
+                    else {}
+                ),
                 "recurrence": metadata.get("rrule"),
                 "recurring_event_id": None,
                 "is_read_only": False,

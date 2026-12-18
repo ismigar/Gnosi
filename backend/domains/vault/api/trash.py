@@ -12,6 +12,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.params import Depends as DependsParameter
 
+from backend.domains.vault.pages.membership_events import publish_page_membership
 from backend.domains.vault.schemas.pages import PageDeleteResponse
 from backend.domains.vault.schemas.trash import (
     PageRestoreResponse,
@@ -99,6 +100,7 @@ async def delete_page(page_id: str) -> dict[str, object]:
             )
             await asyncio.to_thread(dependencies.remove_link_index, safe_page_id)
             dependencies.remove_page_index(safe_page_id, file_path)
+            publish_page_membership("deleted", safe_page_id)
             dependencies.emit_page_deleted(safe_page_id)
             deleted_at = sidecar.get("deleted_at")
             restorable_until: str | None = None
@@ -163,6 +165,7 @@ async def restore_page(page_id: str) -> dict[str, object]:
     restored_path = result.get("restored_path")
     if restored_path:
         await asyncio.to_thread(dependencies.add_page_index, dependencies.vault_root() / str(restored_path))
+    publish_page_membership("restored", safe_page_id)
     return {
         "status": "restored",
         "id": safe_page_id,

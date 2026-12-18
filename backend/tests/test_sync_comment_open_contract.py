@@ -231,10 +231,11 @@ def test_sse_frames_vault_scoping_and_finally_cleanup(
         assert isinstance(response, StreamingResponse)
         iterator = response.body_iterator
         assert isinstance(iterator, AsyncGenerator)
-        assert len(sync_routes._synced_subscribers) == 1
+        assert sync_routes._synced_subscribers == {}
         assert response.headers["cache-control"] == "no-cache"
         assert response.headers["x-accel-buffering"] == "no"
         assert await anext(iterator) == "event: ready\ndata: {}\n\n"
+        assert len(sync_routes._synced_subscribers) == 1
         sync_routes._broadcast_synced("foreign", "other-vault")
         sync_routes._broadcast_synced("shared", "synthetic-vault")
         assert await anext(iterator) == 'data: {"syncId": "shared"}\n\n'

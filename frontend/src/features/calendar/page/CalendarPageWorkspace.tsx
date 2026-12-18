@@ -104,6 +104,7 @@ export function CalendarPageWorkspace({ controller }: {controller: CalendarPageC
                             onEventEdit={(...args) => { void handleEventClick(...args); }}
                             userEmail={integrations.calendars?.[0]?.email || ''}
                             defaultCalendarId={defaultCalendarId}
+                            defaultReminders={integrations.default_reminders}
                         />
                     </div>
                 </div>

@@ -37,7 +37,11 @@ def resolved(request):
 def configure(reader, call):
     def ask(prompt, validate, timeout):
         req = json.loads(prompt)
-        answer = call(req)
+        # Editorial comparison follows synthesis and has its own payload.
+        if "possible_equivalents" in req and "reviewed_passages" not in req:
+            answer = {"summary": "Keep the distinct claims separate.", "edits": []}
+        else:
+            answer = call(req)
         validate(answer)
         return json.dumps(answer), "reviewer-sol-medium"
     attach_reviewer(reader, ask)
@@ -152,7 +156,8 @@ def test_interrupted_group_operation_is_restored_on_a_new_parent_without_a_secon
     decision = {"assessment": "The author attributes the claim to the opponent.",
                 "evidence_quote": "The opponent claims innate knowledge", "unresolved_issues": []}
     calls = install_workflow(monkeypatch, [encoded({"passage_1": decision, "passage_2": decision}),
-                                           encoded({"summary": "Experience challenges the opponent's claim."})])
+                                           encoded({"summary": "Experience challenges the opponent's claim."}),
+                                           encoded({"summary": "Keep the distinct claims separate.", "edits": []})])
     def use_governed(reader, name):
         parent = execution.create_job_run(snapshot, name, "knowledge.process-source")
         reader.dependencies.reviewer = ReadingRuntime("personal", "test", "fake", "", 48000, parent,
@@ -173,10 +178,11 @@ def test_interrupted_group_operation_is_restored_on_a_new_parent_without_a_secon
         resumed.job_id = "resumed"
         use_governed(resumed, "second-group-run")
         plan, _ = resumed.run()
-    assert not ordinary and plan["reviewed"] and len(calls) == 2
+    assert not ordinary and plan["reviewed"] and len(calls) == 3
     assert len(states["resumed", "semantic-state"]["independent_reviews"]) == 2
     operations = [json.loads(json.loads(call["messages"][0].content)["input"]) for call in calls]
-    assert [op["phase"] for op in operations] == ["source-audit-batch", "source-synthesis"]
+    assert [op["phase"] for op in operations] == ["source-audit-batch", "source-synthesis", "source-synthesis"]
+    assert operations[1]["reviewed_passages"] == 2 and operations[2]["possible_equivalents"]
     assert "output_schema" not in operations[0] and set(operations[0]["passages"]) == {"passage_1", "passage_2"}
 
 
@@ -249,7 +255,8 @@ def test_governed_batch_keeps_an_open_finding_when_a_sibling_has_a_schema_error(
                 "evidence_quote_id": 1, "unresolved_issues": [], "changes": [], "finding_resolutions": {
                     "issue_1": {"status": "addressed", "reason": "The original names experience as the counterexample."}}}
     calls = install_workflow(monkeypatch, [json.dumps(x) for x in
-        (grouped, {}, targeted, targeted, {"summary": "The original attributes each claim to its speaker."})])
+        (grouped, {}, targeted, targeted, {"summary": "The original attributes each claim to its speaker."},
+         {"summary": "Keep the distinct claims separate.", "edits": []})])
     reader, _, states = setup(count=3)
     with execution_scope(scope):
         parent = execution.create_job_run(snapshot, "batch-with-findings", "knowledge.process-source")
@@ -258,7 +265,11 @@ def test_governed_batch_keeps_an_open_finding_when_a_sibling_has_a_schema_error(
         reader.dependencies.citation_issues = None
         plan, _ = reader.run()
     requests = [json.loads(json.loads(call["messages"][0].content)["input"]) for call in calls]
-    assert [r["phase"] for r in requests] == ["source-audit-batch", "source-audit-batch", "source-audit", "source-audit", "source-synthesis"]
+    assert [r["phase"] for r in requests] == [
+        "source-audit-batch", "source-audit-batch", "source-audit", "source-audit",
+        "source-synthesis", "source-synthesis",
+    ]
+    assert requests[4]["reviewed_passages"] == 3 and requests[5]["possible_equivalents"]
     coverage = {r["original"]["location"]["section"]: json.dumps(r["coverage"]) for r in requests[2:4]}
     assert issue in coverage["Section 0"] and issue not in coverage["Section 1"]
     assert issue in json.dumps(states["new", "semantic-state"]["independent_reviews"]) and plan["reviewed"]

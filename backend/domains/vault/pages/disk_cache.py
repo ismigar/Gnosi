@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from collections.abc import Callable
 from pathlib import Path
 from typing import TypeGuard
@@ -38,8 +39,27 @@ def _is_document(value: object) -> TypeGuard[dict[str, PageCacheEntry]]:
     )
 
 
+def confirmed_trash_ids(vault: Path) -> frozenset[str]:
+    """Recover durable soft deletes without scanning or hydrating live notes."""
+    ids: set[str] = set()
+    try:
+        with os.scandir(vault / ".trash") as entries:
+            for entry in entries:
+                try:
+                    path = Path(entry.path)
+                    if (entry.is_dir(follow_symlinks=False) and (path / "_trash.json").is_file()
+                            and (path / "page.md").is_file()):
+                        ids.add(entry.name)
+                except OSError:
+                    continue
+    except OSError:
+        pass
+    return frozenset(ids)
+
+
 def prepare_page_index(
-    document: object, make_path: Callable[[str], Path] = Path
+    document: object, make_path: Callable[[str], Path] = Path, *,
+    trashed_ids: frozenset[str] = frozenset(), vault: Path | None = None,
 ) -> tuple[dict[str, PageCacheEntry], dict[object, str], list[Path]]:
     """Retain open entries and raw IDs; reject an unusable derived envelope.
 
@@ -49,6 +69,24 @@ def prepare_page_index(
     """
     if not _is_document(document):
         raise ValueError("Invalid page-index cache: expected path-to-entry objects")
+    if trashed_ids:
+        document = {path: entry for path, entry in document.items()
+                    if not (isinstance(page_id := entry.get("id"), str) and page_id in trashed_ids)}
+    if vault is not None:
+        missing_aliases: set[str] = set()
+        for raw_path, entry in document.items():
+            alias_path = Path(raw_path)
+            if entry.get("id") != alias_path.stem or not alias_path.is_relative_to(vault):
+                continue
+            try:
+                # Metadata only: a temporarily unavailable file is not a deletion.
+                alias_path.stat()
+            except FileNotFoundError:
+                missing_aliases.add(raw_path)
+            except OSError:
+                continue
+        if missing_aliases:
+            document = {path: entry for path, entry in document.items() if path not in missing_aliases}
     id_map: dict[object, str] = {}
     files_ordered: list[Path] = []
     for path, entry in document.items():

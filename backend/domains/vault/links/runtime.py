@@ -566,6 +566,12 @@ def batch_page_index_updates() -> Iterator[None]:
         _page_index_batch.reset(token)
         for vault_key, entries in pending.items():
             _register_page_entries(vault_key, entries)
+            # One disk snapshot per publication, not one full write per note.
+            # OneDrive vaults do not perform a full startup scan.
+            try:
+                _legacy._save_page_index_to_disk(vault_key)
+            except Exception:
+                _legacy.log.warning("Could not persist the updated page index", exc_info=True)
 
 
 def register_page_in_index(file_path: Path) -> None:

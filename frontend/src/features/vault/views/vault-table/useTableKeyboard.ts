@@ -206,7 +206,7 @@ export function useTableKeyboard({
           if (selectedIdsRef.current?.size === 0) { e.preventDefault(); clearActiveCellsRef.current(); }
           break;
         default:
-          if (e.key.length === 1 && !e.altKey) {
+          if (cell.field !== 'title' && e.key.length === 1 && !e.altKey) {
             const type = getFieldType(schemaRef.current, cell.field);
             if (type === 'text' || type === 'number' || type === '') {
               e.preventDefault();

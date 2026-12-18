@@ -13,6 +13,8 @@ from backend.domains.llm_wiki.audit_findings import issue_texts
 class TruncatedCorrections:
     decisions: dict[str, dict[str, Any]] = field(default_factory=dict)
     findings: dict[str, list[str]] = field(default_factory=dict)
+    dispositions: dict[str, dict[str, list[str]]] = field(default_factory=dict)
+    new_findings: dict[str, list[str]] = field(default_factory=dict)
 
 
 class _Fields(list[tuple[str, Any]]):
@@ -55,14 +57,15 @@ def _prefix(text: str, depth: int = 0) -> Any:
     return result
 
 
-def _findings(proposal: _Fields) -> list[str]:
-    issues = [issue for group in proposal.values_for('unresolved_issues') for issue in issue_texts(group)]
+def _dispositions(proposal: _Fields) -> dict[str, list[str]]:
+    issues: dict[str, list[str]] = {}
     for resolutions in proposal.values_for('finding_resolutions'):
         if isinstance(resolutions, _Fields):
-            for _, disposition in resolutions:
+            for name, disposition in resolutions:
                 if isinstance(disposition, _Fields) and 'unresolved' in disposition.values_for('status'):
-                    issues.extend(issue for value in disposition.values_for('reason') for issue in issue_texts(value))
-    return list(dict.fromkeys(issues))
+                    issues.setdefault(name, []).extend(
+                        issue for value in disposition.values_for('reason') for issue in issue_texts(value))
+    return issues
 
 
 def _plain(value: Any) -> Any:
@@ -109,7 +112,13 @@ def parse_slots(text: str, slots: list[str]) -> TruncatedCorrections:
     try:
         for name, decision, complete in _members(text):
             names.append(name)
-            recovered.findings.setdefault(name, []).extend(_findings(decision))
+            fresh = [issue for group in decision.values_for('unresolved_issues') for issue in issue_texts(group)]
+            by_id = _dispositions(decision)
+            recovered.new_findings.setdefault(name, []).extend(fresh)
+            recovered.findings.setdefault(name, []).extend(
+                dict.fromkeys([*fresh, *(issue for values in by_id.values() for issue in values)]))
+            for key, reasons in by_id.items():
+                recovered.dispositions.setdefault(name, {}).setdefault(key, []).extend(reasons)
             if complete:
                 try:
                     recovered.decisions[name] = _plain(decision)

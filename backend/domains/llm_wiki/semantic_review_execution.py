@@ -13,7 +13,7 @@ from backend.domains.llm_wiki.review_windows import (
     layout_range_end as layout_range_end, localize_legacy_limit as localize_legacy_limit,
     review_capacity as review_capacity,
 )
-from backend.domains.llm_wiki.review_prefix import InterruptedReview, recover_review
+from backend.domains.llm_wiki.review_prefix import InterruptedReview, MalformedReview, recover_malformed_review, recover_review
 from backend.domains.llm_wiki.audit_findings import validate_resolution_proofs
 from backend.domains.llm_wiki.chunking import encoded, record, records
 from backend.domains.llm_wiki.contextual_reading import ContextualReader, ReadingCheckpointUnavailable, fingerprint
@@ -268,6 +268,9 @@ def _build_batch(engine: SemanticReader, batch: list[dict[str, object]], destina
         payload["autonomous_units"] = True
         payload["instruction"] = str(payload["instruction"]) + granularity_review_instruction(mode) + AUTONOMY + CHECK
         payload["instruction"] = str(payload["instruction"]) + REVIEW_SUMMARY
+        if engine.state.get("claim_memory") == 3:
+            from backend.domains.llm_wiki.reading_granularity import EDITORIAL_REVIEW
+            payload["instruction"] = str(payload["instruction"]) + EDITORIAL_REVIEW
         if mode == "balanced" and getattr(engine.deps, "reviewer", None):
             pairs = candidates(batch, targets)
             if pairs:
@@ -457,6 +460,10 @@ def _ask_rounds(worker: ContextualReader, batch: ReviewBatch, report: Callable[[
         except InterruptedReview as error:
             if round_number == 0:
                 recover_review(error, expanded, worker)
+            raise
+        except MalformedReview as error:
+            if round_number == 0 and (partial := recover_malformed_review(error, expanded, worker)):
+                raise partial from error
             raise
         except PassageReviewIssue as error:
             if failed_answers and failed_answers[-1][1] is error:

@@ -99,7 +99,11 @@ def _preserved(original: str, body: str) -> bool:
     openers = {"The", "This", "That", "For", "El", "Els", "La", "Las", "Les", "Los", "Le",
                "Un", "Una", "Une", "Uns", "Unas", "Por", "Per", "Para", "En", "Al", "Del",
                "Selon", "Según", "Segons", "Solo", "Sólo", "Només", "Only", "When", "Si"}
-    names = {m[0] for m in re.finditer(r"\b[^\W\d_]+", original)
+    # These are grammatical introductions, not names. Scope the exception to
+    # the start of the assigned sentence, where the capital is obligatory.
+    prose = re.sub(r"^\s*(?:Además|También|Su|Sus|A més|També|Also|Additionally|De plus)\b"
+                   r"(?=[,\s])", "", original)
+    names = {m[0] for m in re.finditer(r"\b[^\W\d_]+", prose)
              if len(m[0]) > 1 and m[0][0].isupper() and m[0] not in openers}
     if not {n.casefold() for n in names} <= set(re.findall(r"\w+", body.casefold())):
         return False
@@ -266,8 +270,9 @@ def approved(pair: list[dict[str, Any]], edit: dict[str, Any], language: str, *,
     if not all(_preserved(n["title"], outputs[i % count]["title"] + " " + outputs[i % count]["body_md"])
                for i, n in enumerate(pair)):
         return False
-    return all(_retains_claims(inputs, out, merging=count == 1) and _grounded(out, inputs, i, language, standalone)
-               for i, out in enumerate(outputs))
+    from backend.domains.llm_wiki.note_language import mismatched_fields
+    return all(not mismatched_fields(out, language) and _retains_claims(inputs, out, merging=count == 1)
+               and _grounded(out, inputs, i, language, standalone) for i, out in enumerate(outputs))
 
 
 def rewrite(pair: list[dict[str, Any]], outputs: list[dict[str, Any]]) -> list[dict[str, Any]]:

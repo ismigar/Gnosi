@@ -79,6 +79,10 @@ export interface ModuleContextRef {
 }
 
 
+export type PageMembershipEventDetail =
+  | { readonly action: 'deleted' | 'restored'; readonly pageId: string }
+  | { readonly action: 'reset' };
+
 export interface AppEventMap {
   readonly 'resource-annotations-updated': null;
   readonly 'gnosi:open-assistant': { readonly sessionId?: string };
@@ -110,6 +114,7 @@ export interface AppEventMap {
   readonly 'gnosi:open-workspaces': null;
   readonly 'gnosi:quick-open-document': null;
   readonly 'gnosi:page-deleted': PageDeletedEventDetail;
+  readonly 'gnosi:page-membership': PageMembershipEventDetail;
   readonly 'gnosi:present': null;
   readonly 'gnosi:toggle-comments': null;
   readonly 'gnosi-ai-models-changed': { readonly source: string };

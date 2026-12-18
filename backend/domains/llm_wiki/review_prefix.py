@@ -5,7 +5,7 @@ import json
 from dataclasses import replace
 from typing import Any, TYPE_CHECKING
 
-from backend.domains.llm_wiki.reading_batch_recovery import IncompleteReadingBatch
+from backend.domains.llm_wiki.reading_batch_recovery import IncompleteReadingBatch, PassageReviewIssue
 from backend.domains.llm_wiki.semantic_contracts import review_schema
 from backend.domains.llm_wiki.semantic_review_findings import Accepted, PartialJointReview
 from backend.domains.llm_wiki.truncated_corrections import _DECODER, _plain
@@ -23,6 +23,84 @@ class InterruptedReview(IncompleteReadingBatch):
     def __init__(self, text: str, *, confirmed_limit: bool = True) -> None:
         super().__init__(text)
         self.confirmed_limit = confirmed_limit
+
+
+class MalformedReview(PassageReviewIssue):
+    """Ephemeral complete responses with a scoped transport error, never a receipt."""
+
+    def __init__(self, reason: str, selection: QuoteSelection, candidates: tuple[str, ...]) -> None:
+        super().__init__(reason)
+        self.selection = selection
+        self.candidates = candidates
+
+
+def recover_malformed_review(error: MalformedReview, batch: ReviewBatch,
+                             reader: ContextualReader) -> PartialJointReview | None:
+    """Independently verify siblings, without reusing ambiguous or coupled slots."""
+    from backend.domains.llm_wiki.semantic_review_execution import validate_answer
+
+    selection = error.selection
+    if (selection.phase != "verify" or batch.payload.get("prior_findings")
+            or batch.payload.get("disputed_claims") or batch.payload.get("separate_pdf_assessment")
+            or batch.request_history or len(batch.targets) < 2):
+        return None
+    wire_schema = selection.schema["properties"]["changes"]
+    names = wire_schema["required"]
+    if names != [f"note_{i + 1}" for i in range(len(batch.targets))]:
+        return None
+    shape = review_schema(1, reader.dimensions, require_resolution=True, allow_requests=True,
+                          standalone=bool(batch.payload.get("standalone_review")))
+    best: PartialJointReview | None = None
+    for raw in error.candidates:
+        clean = raw.strip()
+        if clean.startswith(("\x60\x60\x60json\n", "\x60\x60\x60\n")) and clean.endswith("\x60\x60\x60"):
+            clean = clean.partition("\n")[2][:-3].strip()
+        try:
+            candidate = _plain(_DECODER.decode(clean))
+            slots = candidate["changes"]
+            if not isinstance(slots, dict) or set(slots) != set(names):
+                continue
+            if any(candidate.get(key) for key in ("warnings", "unresolved_issues", "source_limitations",
+                                                  "evidence_requests", "resolution_proofs")):
+                continue
+            if any(str(value.get("omit_reason", "")).lstrip().upper().startswith("JOIN")
+                   for value in slots.values() if isinstance(value, dict)):
+                continue  # Coverage and its replacement are an indivisible decision.
+            common = {key: value for key, value in candidate.items() if key != "changes"}
+            empty = dict.fromkeys(names)
+            # Validate the actual batch envelope, not a reconstruction that
+            # might omit a global uncertainty or unresolved evidence request.
+            canonical = json.loads(selection.restore(json.dumps({**common, "changes": empty})))
+            canonical.pop("same_claims", None)  # Optional proposals, never a decision.
+        except (ValueError, KeyError, TypeError, RecursionError):
+            continue
+        pairs = batch.payload.get("unit_candidates")
+        paired = {n for pair in pairs for n in pair} if isinstance(pairs, list) else set()
+        accepted: dict[int, Accepted] = {}
+        pending: dict[int, str] = {}
+        for i, target in enumerate(batch.targets):
+            name, value = names[i], slots[names[i]]
+            if i + 1 in paired or (isinstance(value, dict) and "omit_reason" in value):
+                pending[i] = "Review this decision against its own source before accepting it."
+                continue
+            try:
+                decoded = json.loads(selection.restore(json.dumps({**common, "changes": {**empty, name: value}})))
+                changes = decoded["changes"]
+                if changes and (len(changes) != 1 or changes[0]["note"] != i + 1):
+                    raise ValueError("The replacement does not belong to this review slot")
+                projected = {**canonical, "changes": [{**change, "note": 1} for change in changes]}
+                extra = [src for src in batch.evidence if src not in target[4]]
+                individual = replace(batch, offset=batch.offset + i, entries=[batch.entries[i]], targets=[target],
+                                     retrieved=extra, schema=shape)
+                validate_answer(projected, individual, reader)
+            except (ValueError, KeyError, TypeError, IndexError):
+                pending[i] = "This review slot has an invalid replacement or citation; review its original again."
+            else:
+                accepted[i] = projected, extra
+        if accepted and pending and (best is None or len(accepted) > len(best.accepted)):
+            best = PartialJointReview(str(error), accepted, pending)
+    return best
+
 
 
 def cut_json(error: json.JSONDecodeError) -> bool:

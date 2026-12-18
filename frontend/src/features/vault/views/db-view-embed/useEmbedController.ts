@@ -1,5 +1,5 @@
 import { orderedPinnedViews } from '../../../../shared/record-views/pinnedViewOrder';
-import { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { VaultEditorContext } from '../../../../shared/editor/VaultEditorContext';
 import { decodeContext } from './decode';
@@ -8,6 +8,7 @@ import { subscribeWindowEvent } from '../../../../shared/platform/browser-events
 import { usePaneVisibility } from '../../../../shared/ui/PaneVisibility';
 import { useEmbedState } from './useEmbedState';
 import { useEmbedPreferences } from './useEmbedPreferences';
+import { rowScope } from './useEmbedRows';
 import { useEmbedLoad } from './useEmbedLoad';
 import { useEmbedDerived } from './useEmbedDerived';
 import { useEmbedRecordActions } from './useEmbedRecordActions';
@@ -24,7 +25,10 @@ export function useEmbedController({ block }: DbViewEmbedProps) {
     const preferences = useEmbedPreferences({ ...identity, ...state });
     const inputs = { ...identity, ...state, ...preferences };
     const { publishRegistry, beginRegistryRead, isRegistryScopeCurrent } = useEmbedLoad(inputs);
-    const derived = useEmbedDerived(inputs);
+    const scope = rowScope(identity.pageId, identity.viewId, '');
+    const [suppression, setSuppression] = useState<{ scope: string; ids: ReadonlySet<string> }>();
+    const hiddenIds = suppression?.scope === scope ? suppression.ids : undefined;
+    const derived = useEmbedDerived(inputs, hiddenIds);
     const { setReloadKey, setRawRecords, setTableRecords } = state;
     const reload = useCallback(() => {
         setReloadKey(k => k + 1);
@@ -32,9 +36,14 @@ export function useEmbedController({ block }: DbViewEmbedProps) {
     const removeDeletedRows = useCallback((ids: readonly string[]) => {
         const deleted = new Set(ids.filter(Boolean));
         if (deleted.size === 0) return;
+        setSuppression(previous => {
+            const prior = previous?.scope === scope ? previous.ids : [];
+            const ids = new Set([...prior, ...deleted]);
+            return { scope, ids };
+        });
         setRawRecords(prev => prev.some(row => deleted.has(row.id)) ? prev.filter(row => !deleted.has(row.id)) : prev);
         setTableRecords(prev => prev.some(row => deleted.has(row.id)) ? prev.filter(row => !deleted.has(row.id)) : prev);
-    }, [setRawRecords, setTableRecords]);
+    }, [scope, setRawRecords, setTableRecords]);
     const wasVisibleRef = useRef(visible);
     useEffect(() => {
         const becameVisible = visible && !wasVisibleRef.current;
@@ -55,9 +64,27 @@ export function useEmbedController({ block }: DbViewEmbedProps) {
             removeDeletedRows(ids);
             reload();
         });
+        const stopMembership = subscribeAppEvent('gnosi:page-membership', event => {
+            if (event.action === 'deleted') {
+                if (event.pageId === identity.pageId) return;
+                removeDeletedRows([event.pageId]);
+            } else if (event.action === 'restored') {
+                const restoredId = event.pageId;
+                setSuppression(previous => {
+                    if (previous?.scope !== scope || !previous.ids.has(restoredId)) return previous;
+                    const ids = new Set(previous.ids);
+                    ids.delete(restoredId);
+                    return { scope, ids };
+                });
+            } else {
+                setSuppression(undefined);
+            }
+            reload();
+        });
+        const stopPublished = visible ? subscribeAppEvent('resource-annotations-updated', reload) : undefined;
         const stopFocus = visible ? subscribeWindowEvent('focus', reload) : undefined;
-        return () => { stopSaved(); stopPageDeleted(); stopRecordsDeleted(); stopFocus?.(); };
-    }, [identity.pageId, reload, removeDeletedRows, visible]);
+        return () => { stopSaved(); stopPageDeleted(); stopRecordsDeleted(); stopMembership(); stopPublished?.(); stopFocus?.(); };
+    }, [identity.pageId, reload, removeDeletedRows, scope, visible]);
     const actions = useEmbedRecordActions({ ...inputs, ...derived, reload });
     const tabs = useEmbedTabActions({ ...inputs, ...derived, publishRegistry, beginRegistryRead, isRegistryScopeCurrent });
     const model = { ...inputs, ...derived, ...actions, ...tabs, reload };

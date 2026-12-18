@@ -279,6 +279,18 @@ function blockToMarkdown(
     const heading = ['heading', 'heading1', 'heading2', 'heading3'].includes(block.type ?? '');
     const effectiveIndent = heading ? Math.min(indentLevel, 1) : indentLevel;
     const indent = '  '.repeat(effectiveIndent);
+    if (block.type === 'resource_index') return serializeResourceIndex(block, context);
+    if (block.type === 'resource_index_idea') {
+        const number = legacyStringOrEmpty(propsOf(block).ordinal);
+        const ordinal = /^\d+$/u.test(number) ? number : '1';
+        const label = inlineContentToMarkdown(block.content, { atLineStart: true }, context);
+        const prefix = ' '.repeat(ordinal.length + 2);
+        const children = toBlockArray(block.children) ?? [];
+        return `${ordinal}. ${label}\n` + children.map(child => {
+            const rendered = blockToMarkdown(child, 0, context).trimEnd();
+            return rendered.split('\n').map(line => prefix + line).join('\n') + '\n';
+        }).join('');
+    }
     const structural = serializeStructuralBlock(block, indent, indentLevel, context);
     if (structural !== null) return structural;
     const gnosi = serializeGnosiBlock(block);
@@ -292,6 +304,29 @@ function blockToMarkdown(
     const colored = applyBlockColors(block, initial);
     const withChildren = appendStandardChildren(block, colored, indentLevel, context);
     return `${indent}${withChildren.trimStart()}\n`;
+}
+
+function resourceIndexBody(block: MarkdownBlock, context: MarkdownSerializationContext): string {
+    return (toBlockArray(block.children) ?? []).map(child => blockToMarkdown(child, 0, context)).join('').trimEnd();
+}
+
+function serializeResourceIndex(block: MarkdownBlock, context: MarkdownSerializationContext): string {
+    const props = propsOf(block);
+    const original = legacyStringOrEmpty(props.markdown);
+    if (props.nativeOutline !== true) return original + '\n';
+    const body = resourceIndexBody(block, context);
+    if (body === props.baseline) return original + '\n';
+    const boundaries = original.split('\n');
+    return [boundaries[0] ?? '', body, boundaries.at(-1) ?? ''].join('\n') + '\n';
+}
+
+export function snapshotResourceIndexes(blocks: MarkdownBlock[]): MarkdownBlock[] {
+    return blocks.map(block => {
+        const nested = block.children ? { ...block, children: snapshotResourceIndexes(block.children) } : block;
+        const props = propsOf(nested);
+        if (nested.type !== 'resource_index' || props.nativeOutline !== true) return nested;
+        return { ...nested, props: { ...props, baseline: resourceIndexBody(nested, createSerializationContext()) } };
+    });
 }
 
 export function blocksToRichMarkdown(blocks: unknown, _editor?: unknown): string {

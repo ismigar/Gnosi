@@ -127,6 +127,45 @@ def test_no_invocation_for_ineligible_notes_or_absent_focus(brain, monkeypatch):
     assert not any(path.suffix == ".md" for path in reads)
 
 
+def test_subitems_never_become_connection_sources_or_targets(brain):
+    brain.note("a", FIRST, "one")
+    brain.note("b", SECOND, "two")
+    brain.note("child", SECOND, "three", parent_id="a")
+    brain.note("nested", FIRST, note_type="permanent", parent_id="child")
+    brain.note("editorial", SECOND, "four", llm_wiki_editorial_parent_id="b")
+    brain.response.extend([proposal(), proposal("a", "child"), proposal("nested", "b"),
+                           proposal("a", "editorial")])
+
+    assert service.generate_suggestions("brain", focus_ids=["child", "nested", "editorial"]) == 0
+    assert brain.prompts == []
+    assert service.generate_suggestions("brain") == 1
+    [(_, prompt, _)] = brain.prompts
+    assert {row["id"] for row in prompt["data"]["notes"]} == {"a", "b"}
+    assert [item["member_ids"] for item in service.load_queue()] == [["a", "b"]]
+
+
+def test_connection_queue_rechecks_parent_after_model_response(brain, monkeypatch):
+    brain.note("a", FIRST, "one")
+    moved = brain.note("b", SECOND, "two")
+    generate = agent_execution.generate_for
+    brain.response.append(proposal())
+
+    def demote(*args, **kwargs):
+        result = generate(*args, **kwargs)
+        moved.metadata["parent_id"] = "a"
+        return result
+
+    monkeypatch.setattr(agent_execution, "generate_for", demote)
+    assert service.generate_suggestions("brain", focus_ids=["a"]) == 0
+    assert service.load_queue() == []
+    assert len(brain.prompts) == 1
+
+    moved.metadata.pop("parent_id")
+    monkeypatch.setattr(agent_execution, "generate_for", generate)
+    assert service.generate_suggestions("brain", focus_ids=["a"]) == 1
+    assert [item["member_ids"] for item in service.load_queue()] == [["a", "b"]]
+
+
 @pytest.mark.parametrize("bad", [
     {"evidence": []}, {"evidence": [FIRST]}, {"evidence": [FIRST, "Made up"]},
     {"evidence": [SECOND, FIRST]}, {"evidence": [FIRST, FIRST]}, {"evidence": SECOND},
@@ -319,3 +358,191 @@ def test_links_in_prose_do_not_expose_destinations_or_join_separate_passages(bra
     notes = str(brain.prompts[0][1]["data"]["notes"])
     assert "Before" in notes
     assert all(value not in notes for value in ("Private-notes", "archive-id", "paper.pdf"))
+
+
+def test_multi_source_focus_prioritizes_visible_view_resources_over_unrelated_books(brain):
+    for i in range(40):
+        brain.note(f"other{i}", f"Unrelated book {i} about gardening and soil chemistry. " * 25, f"book-{i}")
+    focus_ids = []
+    for res in ("met-1", "met-2", "met-3"):
+        for j in range(6):
+            nid = f"{res}-{j}"
+            focus_ids.append(nid)
+            brain.note(nid, f"Zettelkasten permanent notes method in {res} note {j}. " * 12, res)
+    brain.response.append(proposal(
+        "met-1-0", "met-2-0",
+        evidence=["Zettelkasten permanent notes method in met-1 note 0.", "Zettelkasten permanent notes method in met-2 note 0."],
+    ))
+    assert service.generate_suggestions("brain", focus_ids=focus_ids) == 1
+    sent_ids = [n["id"] for n in brain.prompts[0][1]["data"]["notes"]]
+    assert sum(1 for nid in sent_ids if nid in set(focus_ids)) >= 12
+    assert {"met-1-0", "met-2-0", "met-3-0"} <= set(sent_ids)
+
+
+def test_single_source_focus_keeps_multiple_focused_notes_and_cross_source_matches(brain):
+    for i in range(30):
+        brain.note(f"other{i}", f"Unrelated topic {i} about astronomy and stars. " * 25, f"book-{i}")
+    brain.note("partner-a", "Zettelkasten slip-box index cards and atomic writing workflow. " * 15, "book-partner")
+    focus_ids = []
+    for j in range(15):
+        nid = f"zet-{j}"
+        focus_ids.append(nid)
+        brain.note(nid, f"Zettelkasten slip-box atomic writing workflow note {j}. " * 15, "book-zet")
+    brain.response.append(proposal(
+        "zet-0", "partner-a",
+        evidence=["Zettelkasten slip-box atomic writing workflow note 0.", "Zettelkasten slip-box index cards and atomic writing workflow."],
+    ))
+    assert service.generate_suggestions("brain", focus_ids=focus_ids) == 1
+    sent_ids = [n["id"] for n in brain.prompts[0][1]["data"]["notes"]]
+    assert sum(1 for nid in sent_ids if nid in set(focus_ids)) >= 6
+    assert "partner-a" in sent_ids
+
+
+def test_run_maintenance_forwards_focus_ids_when_semantic(brain, monkeypatch):
+    from backend.services import llm_wiki_actions, llm_wiki_index_jobs, llm_wiki_indices, llm_wiki_lint
+
+    monkeypatch.setattr(llm_wiki_index_jobs, "retry_pending_indexes", lambda *_: None)
+    monkeypatch.setattr(llm_wiki_indices, "rebuild_indexes", lambda *_: {})
+    monkeypatch.setattr(llm_wiki_lint, "run_lint", lambda *_: {})
+    captured = {}
+
+    def fake_generate(brain_table_id, language=None, focus_ids=None):
+        captured["brain_table_id"] = brain_table_id
+        captured["focus_ids"] = focus_ids
+        return 0
+
+    monkeypatch.setattr(service, "generate_suggestions", fake_generate)
+    llm_wiki_actions.run_maintenance(semantic=True, focus_ids=["n1", "n2"])
+    assert captured == {"brain_table_id": "brain", "focus_ids": ["n1", "n2"]}
+
+
+def test_semantic_maintenance_skips_heavy_index_rebuild_and_lint(brain, monkeypatch):
+    from backend.services import llm_wiki_actions, llm_wiki_index_jobs, llm_wiki_indices, llm_wiki_lint
+
+    def fail(*_args, **_kwargs):
+        raise AssertionError("Heavy maintenance must not run during semantic connection analysis")
+
+    monkeypatch.setattr(llm_wiki_index_jobs, "retry_pending_indexes", fail)
+    monkeypatch.setattr(llm_wiki_indices, "rebuild_indexes", fail)
+    monkeypatch.setattr(llm_wiki_lint, "run_lint", fail)
+    brain.note("a", FIRST, "one")
+    brain.note("b", SECOND, "two")
+    brain.response.append(proposal())
+
+    report = llm_wiki_actions.run_maintenance(semantic=True, focus_ids=["a"])
+    assert report["suggestions_queued"] == 1
+    assert report["suggestions_pending"] == 1
+    assert report["indexes"] == {}
+
+
+def test_suggestions_prefer_local_search_cache_and_skip_unavailable_cloud_files(brain, monkeypatch):
+    from backend.services import llm_wiki_indices
+    from backend.utils.metadata_io import MetadataUnavailable
+
+    brain.note("a", FIRST, "one")
+    brain.note("b", SECOND, "two")
+    brain.note("c", "Cloud only", "three")
+
+    monkeypatch.setattr(
+        llm_wiki_indices,
+        "load_search_cache",
+        lambda _table_id: [
+            {"id": "a", "excerpt": f"<!-- gnosi:llm-wiki:start note:a --> {FIRST} <!-- gnosi:llm-wiki:end note:a -->"},
+            {"id": "b", "excerpt": f"<!-- gnosi:llm-wiki:start note:b --> {SECOND} <!-- gnosi:llm-wiki:end note:b -->"},
+        ],
+    )
+    original_read = service.read_metadata_text
+    reads = []
+
+    def guarded_read(path, **kwargs):
+        if path.suffix != ".md":
+            return original_read(path, **kwargs)
+        reads.append(path.name)
+        raise MetadataUnavailable("Cloud file is unavailable")
+
+    monkeypatch.setattr(service, "read_metadata_text", guarded_read)
+    brain.response.append(proposal())
+    assert service.generate_suggestions("brain") == 1
+    assert reads == ["c.md"]
+
+
+def test_schedule_post_publication_suggestions_runs_focused_pass(monkeypatch):
+    import threading
+
+    done = threading.Event()
+    captured = {}
+
+    def fake_generate(brain_table_id, language=None, focus_ids=None):
+        captured["brain_table_id"] = brain_table_id
+        captured["focus_ids"] = focus_ids
+        done.set()
+        return 1
+
+    monkeypatch.setattr(service, "generate_suggestions", fake_generate)
+    service.schedule_post_publication_suggestions("brain", ["n1", "", "n2"])
+    assert done.wait(timeout=5)
+    assert captured == {"brain_table_id": "brain", "focus_ids": ["n1", "n2"]}
+
+
+def test_single_source_focus_excludes_unknown_reading_notes_and_rotates_batches():
+    from backend.domains.llm_wiki import connection_proposals as cp
+
+    notes = [{"id": "perm-1", "title": "Manual", "source": "?", "note_type": "permanent", "excerpt": "Unrelated manual note about cooking recipes."}]
+    for i in range(10):
+        notes.append({
+            "id": f"unknown-{i}", "title": "Unknown", "source": "?", "note_type": "lectura",
+            "excerpt": f"Zettelkasten atomic cards indexing workflow {i}. " * 12,
+        })
+    focus_ids = set()
+    for i in range(25):
+        nid = f"z-focus-{i:02d}"
+        focus_ids.add(nid)
+        notes.append({
+            "id": nid, "title": f"Focus {i}", "source": "book-a", "note_type": "lectura",
+            "excerpt": f"Zettelkasten slipbox atomic cards topic{i} workflow. " * 12,
+        })
+        notes.append({
+            "id": f"partner-{i:02d}", "title": f"Partner {i}", "source": "book-b", "note_type": "lectura",
+            "excerpt": f"Zettelkasten slipbox atomic cards topic{i} workflow. " * 12,
+        })
+
+    batches = cp.select_batches(notes, focus_ids, max_batches=3)
+    assert len(batches) >= 2
+    for batch_notes, batch_pairs in batches:
+        assert all(not (n["source"] == "?" and n["note_type"] == "lectura") for n in batch_notes)
+        assert batch_pairs
+    first_anchors = {a for a, _ in batches[0][1]}
+    second_anchors = {a for a, _ in batches[1][1]}
+    assert first_anchors != second_anchors
+
+
+def test_supported_tolerates_typographic_quotes_and_extra_spaces(brain):
+    brain.note("a", "Ahrens explica  «el método  Zettelkasten» con claridad.", "one")
+    brain.note("b", "Eco propone organizar “fichas de lectura” temáticas.", "two")
+    brain.response.append(proposal(
+        evidence=[
+            'Ahrens explica "el método Zettelkasten" con claridad.',
+            'Eco propone organizar "fichas de lectura" temáticas.',
+        ],
+    ))
+    assert service.generate_suggestions("brain") == 1
+
+
+def test_min_pair_score_stops_extra_batches_for_weak_pairs():
+    from backend.domains.llm_wiki import connection_proposals as cp
+
+    notes = []
+    focus_ids = set()
+    for i in range(25):
+        nid = f"f-{i:02d}"
+        focus_ids.add(nid)
+        notes.append({
+            "id": nid, "title": f"Focus {i}", "source": "book-a", "note_type": "lectura",
+            "excerpt": f"Alpha{i} unique word plus sharedterm. " * 25,
+        })
+        notes.append({
+            "id": f"p-{i:02d}", "title": f"Partner {i}", "source": "book-b", "note_type": "lectura",
+            "excerpt": f"Beta{i} unrelated prose plus sharedterm. " * 25,
+        })
+    batches = cp.select_batches(notes, focus_ids, max_batches=10, min_pair_score=99.0)
+    assert len(batches) == 1

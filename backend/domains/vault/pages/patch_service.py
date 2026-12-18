@@ -56,6 +56,7 @@ class PatchPageDependencies:
     safe_error_detail: Callable[[Exception, str], str]
     validate_patch: Callable[[Path, Metadata, str, str | None], None] | None = None
     prepare_metadata_from_stored: Callable[[Metadata, Path, Metadata], tuple[Metadata, Metadata | None]] | None = None
+    editorial_mutation: Callable[[str, Metadata, Metadata, BackgroundTasks], None] | None = None
 
 
 def _prepare_metadata(
@@ -131,7 +132,10 @@ async def patch_page(
             requested_content = apply_patch_request(metadata, request)
             content = requested_content if requested_content is not None else body
 
-            metadata, _table = _prepare_metadata(metadata, file_path, original_metadata, dependencies)
+            prepared, _table = await asyncio.to_thread(
+                _prepare_metadata, metadata, file_path, original_metadata, dependencies,
+            )
+            metadata = prepared
             apply_explicit_title(metadata, _table, request.title)
             metadata["id"] = page_id
             file_path = dependencies.relocate_file(
@@ -212,6 +216,8 @@ async def patch_page(
                 dict(original_metadata),
                 relation_snapshot,
             )
+            if dependencies.editorial_mutation is not None:
+                dependencies.editorial_mutation(page_id, original_metadata, metadata, background_tasks)
             folder, resolved_table_id = dependencies.resolve_page_context(
                 metadata,
                 file_path,

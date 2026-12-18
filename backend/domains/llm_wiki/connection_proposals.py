@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from collections import Counter, defaultdict
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping, Sequence
 from itertools import combinations
 
 from markdown_it import MarkdownIt
@@ -37,7 +38,23 @@ _LEGACY_RELATIONS = {"font", "fonts", "source", "sources", "fuente", "fuentes"}
 # of the Brain, even when titles or non-ASCII text are unusually large.
 _EXCERPT_LENGTH = 1200
 _MAX_NOTES_BYTES = 32 * 1024
+_STOPWORDS = frozenset({
+    "para", "como", "pero", "esta", "este", "esto", "estos", "estas", "sobre", "entre",
+    "puede", "pueden", "tiene", "tienen", "cuando", "desde", "donde", "también", "tambien",
+    "aunque", "porque", "todo", "toda", "todos", "todas", "solo", "sólo", "cada", "hace",
+    "hacer", "más", "sino", "muy", "forma", "manera", "nota", "notas", "texto", "libro",
+    "aquest", "aquesta", "aquests", "aquestes", "però", "quan", "entre", "sobre", "també",
+    "amb", "com", "dins", "més", "només", "pot", "poden", "tots", "totes", "cada", "fer",
+    "with", "that", "this", "from", "have", "they", "their", "them", "been", "were", "will",
+    "into", "more", "than", "when", "what", "which", "about", "also", "only", "does", "note",
+    "dans", "pour", "avec", "plus", "sont", "mais", "cette", "comme", "tout", "tous", "peut",
+})
+_QUOTE_NORM = str.maketrans({
+    "«": '"', "»": '"', "“": '"', "”": '"', "„": '"',
+    "‘": "'", "’": "'", "´": "'",
+})
 _FRONTMATTER = re.compile(r"^---[ \t]*(?:\r?\n|$)", re.MULTILINE)
+_HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 _WIKILINK = re.compile(r"!?\[\[[^\]\n]*\]\]")
 _BARE_URL = re.compile(r"\b(?:[a-z][a-z0-9+.-]*://|file:|gnosi-cite:|mailto:)\S+", re.IGNORECASE)
 
@@ -112,11 +129,24 @@ def _literal_parts(token: Token, body: str) -> Iterator[str]:
         yield token.content
         return
     linked = False
+    run: list[str] = []
+
+    def flush() -> Iterator[str]:
+        if run:
+            yield "".join(run).removesuffix(" — ")
+            run.clear()
+
     for item in children:
         if item.type in {"link_open", "link_close"}:
+            yield from flush()
             linked = item.type == "link_open"
+        elif item.type in {"image", "wiki_reference", "html_inline"}:
+            yield from flush()
         elif not linked and item.type == "text" and item.content in token.content and item.content in body:
-            yield item.content.removesuffix(" — ")
+            run.append(item.content)
+        elif not linked and item.type == "softbreak" and run:
+            run.append(" ")
+    yield from flush()
 
 
 def _paragraphs(body: str) -> tuple[str, str]:
@@ -148,6 +178,7 @@ def excerpt(markdown: str) -> str:
         if len(parts) != 3:
             return ""
         body = parts[2]
+    body = _HTML_COMMENT.sub("", body)
     prose, quotes = _paragraphs(body)
     if quotes:
         # Keep a sample of the original passage even on a long reading note.
@@ -192,58 +223,199 @@ def has_new_group(notes: list[Note], focus: set[str], pending: set[frozenset[str
     return False
 
 
-def _ranked(notes: list[Note], focus: set[str]) -> list[Note]:
-    """Favor distinctive terms shared across resources, then interleave sources."""
-    vocabulary = {n["id"]: terms(n["title"] + "\n" + n["excerpt"]) for n in notes}
-    counts = Counter(word for words in vocabulary.values() for word in words)
-    origins: dict[str, set[str]] = defaultdict(set)
-    for n in notes:
-        if focus and n["id"] not in focus:
-            continue
-        for word in vocabulary[n["id"]]:
-            origins[word].add(n["source"] if n["note_type"] == "lectura" else n["id"])
-
-    def priority(note: Note) -> tuple[bool, float, str]:
-        key = note["id"]
-        source = note["source"] if note["note_type"] == "lectura" else key
-        score = sum(1 / counts[w] for w in sorted(vocabulary[key])
-                    if origins.get(w) and origins[w] != {source})
-        return key not in focus, -score, key
-
+def _interleave(notes: list[Note], *, per_round: int = 1) -> list[Note]:
     rounds: dict[str, int] = defaultdict(int)
     ordered: list[tuple[int, Note]] = []
-    for note in sorted(notes, key=priority):
+    for note in notes:
         group = note["source"] if note["note_type"] == "lectura" else ""
-        ordered.append((rounds[group], note))
+        ordered.append((rounds[group] // per_round, note))
         rounds[group] += 1
     return [note for _, note in sorted(ordered, key=lambda row: row[0])]
 
 
-def select_notes(notes: list[Note], focus: set[str]) -> list[Note]:
-    """Choose one bounded comparison packet. Small collections retain every note."""
-    if not any(n["note_type"] == "permanent" for n in notes):
-        notes = [n for n in notes if n["source"] != "?"]
+def _dot(left: Sequence[float] | None, right: Sequence[float] | None) -> float:
+    if not left or not right or len(left) != len(right):
+        return 0.0
+    return float(sum(a * b for a, b in zip(left, right, strict=True)))
+
+
+def _filter_eligible(notes: list[Note], focus: set[str]) -> list[Note]:
+    has_permanent = any(n["note_type"] == "permanent" for n in notes)
+    if not has_permanent:
+        return [n for n in notes if n["source"] != "?"]
+    if focus and not any(n["note_type"] == "permanent" for n in notes if n["id"] in focus):
+        # An unknown-source reading note outside focus can never pair with a reading-only focus.
+        return [n for n in notes if n["id"] in focus or n["note_type"] == "permanent" or n["source"] != "?"]
+    return notes
+
+
+def _candidate_pairs(
+    notes: list[Note],
+    focus: set[str],
+    pending: set[frozenset[str]],
+    vectors: Mapping[str, Sequence[float]] | None,
+) -> list[tuple[bool, float, str, str]]:
+    """Score cross-source note pairs using normalized log-IDF and optional vectors."""
+    by_id = {n["id"]: n for n in notes}
+    vocab = {
+        n["id"]: terms(n["title"] + "\n" + n["excerpt"]) - _STOPWORDS
+        for n in notes
+    }
+    df = Counter(word for words in vocab.values() for word in words)
+    total = max(len(notes), 1)
+    max_df = max(12, int(0.45 * total))
+    idf = {word: math.log(1 + total / freq) for word, freq in df.items() if freq <= max_df}
+    postings: dict[str, list[str]] = defaultdict(list)
+    for nid, words in vocab.items():
+        for word in words:
+            if word in idf:
+                postings[word].append(nid)
+
+    covered = {nid for group in pending for nid in group}
+    anchors = [n for n in notes if not focus or n["id"] in focus]
+    seen_pairs: set[frozenset[str]] = set()
+    scored: list[tuple[bool, float, str, str]] = []
+    vec_map = vectors or {}
+
+    for anchor in anchors:
+        aid = anchor["id"]
+        a_words = vocab[aid]
+        a_norm = math.sqrt(len(a_words)) if a_words else 1.0
+        a_vec = vec_map.get(aid)
+        shared_idf: dict[str, float] = defaultdict(float)
+        for word in a_words:
+            weight = idf.get(word)
+            if not weight:
+                continue
+            for bid in postings[word]:
+                if bid != aid:
+                    shared_idf[bid] += weight
+
+        candidates: list[tuple[float, str]] = []
+        for bid, raw_lex in shared_idf.items():
+            other = by_id[bid]
+            if not _eligible_group([anchor, other]):
+                continue
+            pair_key = frozenset((aid, bid))
+            if pair_key in pending or pair_key in seen_pairs:
+                continue
+            b_words = vocab[bid]
+            b_norm = math.sqrt(len(b_words)) if b_words else 1.0
+            score = raw_lex / (a_norm * b_norm)
+            if a_vec is not None:
+                score += 0.5 * max(0.0, _dot(a_vec, vec_map.get(bid)))
+            candidates.append((score, bid))
+
+        candidates.sort(key=lambda row: (-row[0], row[1]))
+        for score, bid in candidates[:3]:
+            pair_key = frozenset((aid, bid))
+            if pair_key in seen_pairs:
+                continue
+            seen_pairs.add(pair_key)
+            already_seen = aid in covered and bid in covered
+            scored.append((already_seen, score, aid, bid))
+
+    scored.sort(key=lambda row: (row[0], -row[1], row[2], row[3]))
+    return scored
+
+
+def _fallback_packet(notes: list[Note], sizes: dict[str, int], remaining: int) -> list[str]:
+    chosen_ids: list[str] = []
+    for note in _interleave(notes):
+        size = sizes[note["id"]]
+        if size <= remaining:
+            chosen_ids.append(note["id"])
+            remaining -= size
+    return chosen_ids
+
+
+def select_batches(
+    notes: list[Note],
+    focus: set[str],
+    *,
+    pending: set[frozenset[str]] | None = None,
+    vectors: Mapping[str, Sequence[float]] | None = None,
+    max_batches: int = 1,
+    min_pair_score: float = 0.0,
+) -> list[tuple[list[Note], list[list[str]]]]:
+    """Build up to ``max_batches`` bounded 32 KB packets of high-affinity pairs."""
+    notes = _filter_eligible(notes, focus)
     if not comparable(notes) or (focus and not any(n["id"] in focus for n in notes)):
         return []
     sizes = {n["id"]: len(json.dumps(n, ensure_ascii=False).encode()) + 2 for n in notes}
+    pending_set = pending or set()
+    pairs = _candidate_pairs(notes, focus, pending_set, vectors)
     if sum(sizes.values()) <= _MAX_NOTES_BYTES:
-        return notes
-    remaining = _MAX_NOTES_BYTES
-    chosen = []
-    for note in _ranked(notes, focus):
-        size = sizes[note["id"]]
-        if size <= remaining:
-            chosen.append(note)
-            remaining -= size
-    if focus and not any(n["id"] in focus for n in chosen):
-        return []
-    return chosen if comparable(chosen) else []
+        return [(notes, [[a, b] for _, _, a, b in pairs[:16]])]
+
+    by_id = {n["id"]: n for n in notes}
+    batches: list[tuple[list[Note], list[list[str]]]] = []
+    used_pairs: set[frozenset[str]] = set()
+    used_anchors: set[str] = set()
+
+    for batch_index in range(max(1, max_batches)):
+        remaining = _MAX_NOTES_BYTES
+        chosen_ids: list[str] = []
+        chosen_set: set[str] = set()
+        batch_pairs: list[list[str]] = []
+        anchor_counts: dict[str, int] = defaultdict(int)
+
+        ordered_pairs = sorted(
+            pairs,
+            key=lambda row: (row[2] in used_anchors, row[0], -row[1], row[2], row[3]),
+        )
+        for _, score, aid, bid in ordered_pairs:
+            if batch_index > 0 and min_pair_score > 0 and score < min_pair_score:
+                continue
+            pair_key = frozenset((aid, bid))
+            if pair_key in used_pairs or anchor_counts[aid] >= 2:
+                continue
+            need = (0 if aid in chosen_set else sizes[aid]) + (0 if bid in chosen_set else sizes[bid])
+            if need > remaining:
+                continue
+            for nid in (aid, bid):
+                if nid not in chosen_set:
+                    chosen_set.add(nid)
+                    chosen_ids.append(nid)
+                    remaining -= sizes[nid]
+            used_pairs.add(pair_key)
+            anchor_counts[aid] += 1
+            batch_pairs.append([aid, bid])
+
+        if not chosen_ids:
+            if batches:
+                break
+            chosen_ids = _fallback_packet(notes, sizes, remaining)
+        chosen = [by_id[nid] for nid in chosen_ids]
+        if focus and not any(n["id"] in focus for n in chosen):
+            break
+        if not comparable(chosen):
+            break
+        used_anchors.update(aid for aid, _ in batch_pairs)
+        batches.append((chosen, batch_pairs))
+        if not batch_pairs:
+            break
+    return batches
+
+
+def select_notes(notes: list[Note], focus: set[str]) -> list[Note]:
+    """Choose one bounded comparison packet. Small collections retain every note."""
+    batches = select_batches(notes, focus, max_batches=1)
+    return batches[0][0] if batches else []
+
+
+def _norm_quote(text: str) -> str:
+    return " ".join(text.translate(_QUOTE_NORM).split())
 
 
 def _supported(quote: str, note: Note) -> bool:
     if not any(char.isalnum() for char in quote) or quote.startswith("#"):
         return False
-    return any(quote in passage for passage in note["excerpt"].split("\n\n"))
+    passages = note["excerpt"].split("\n\n")
+    if any(quote in passage for passage in passages):
+        return True
+    norm = _norm_quote(quote)
+    return bool(norm) and any(norm in _norm_quote(passage) for passage in passages)
 
 
 def validate(item: dict[str, object], notes: dict[str, Note]) -> dict[str, object] | None:

@@ -7,7 +7,7 @@ import importlib as _legacy_importlib
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from fastapi import APIRouter
+from fastapi import APIRouter, BackgroundTasks
 
 from backend.domains.llm_wiki.section_assignment import (
     prepare_patch_metadata as prepare_section_patch_metadata,
@@ -455,9 +455,34 @@ def _prepare_patch_metadata(
 def _prepare_patch_metadata_from_stored(
     metadata: PageMetadata, file_path: Path, previous: PageMetadata
 ) -> tuple[PageMetadata, PageMetadata | None]:
-    return prepare_section_patch_metadata(
+    # PATCH metadata is a public input. Generated provenance may only come
+    # from the saved note or an internal, revision-checked publisher.
+    metadata = {k: v for k, v in metadata.items() if not str(k).startswith("llm_wiki_")}
+    metadata.update({k: v for k, v in previous.items() if str(k).startswith("llm_wiki_")})
+    prepared, table = prepare_section_patch_metadata(
         metadata, file_path, _PATCH_HELPER_DEPENDENCIES, _validate_source_section, previous
     )
+    from backend.services.llm_wiki_editorial_selection import reconcile_manual_parent
+
+    reconcile_manual_parent(prepared, previous, table)
+    return prepared, table
+
+
+def _write_patch_with_editorial_state(path: Path, metadata: PageMetadata, body: str) -> str:
+    from backend.domains.llm_wiki.editorial_subitems import EDITORIAL_PARENT
+    if EDITORIAL_PARENT in metadata or "llm_wiki_editorial_baseline" in metadata:
+        from backend.services.llm_wiki_storage import managed_markdown_write
+        with managed_markdown_write(path, metadata) as portable:
+            return write_page_with_revision(path, portable, body)
+    return write_page_with_revision(path, metadata, body)
+
+
+def _queue_editorial_index_mutation(
+    page_id: str, previous: PageMetadata, metadata: PageMetadata, background: BackgroundTasks,
+) -> None:
+    from backend.services.llm_wiki_editorial_selection import refresh_if_choices_changed
+
+    background.add_task(refresh_if_choices_changed, page_id, previous, metadata)
 
 
 def _validate_source_section(metadata: PageMetadata, table: PageMetadata | None,
@@ -538,7 +563,8 @@ _PATCH_PAGE_DEPENDENCIES = _legacy.page_patch_service.PatchPageDependencies(
     persist_assets=lambda metadata: _legacy._persist_metadata_assets(metadata),
     ensure_citation_key=lambda metadata: _legacy._ensure_recursos_citation_key(metadata),
     dedupe_citation_key=lambda metadata, page_id: _legacy._dedupe_citation_key(metadata, page_id),
-    save_page=write_page_with_revision,
+    save_page=_write_patch_with_editorial_state,
+    editorial_mutation=_queue_editorial_index_mutation,
     update_caches=lambda page_id, path, metadata, content, original_metadata: (
         _legacy._update_patch_caches(page_id, path, metadata, content, original_metadata)
     ),

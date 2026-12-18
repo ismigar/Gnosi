@@ -1,8 +1,9 @@
-import { createContext, forwardRef, useCallback, useContext, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
+import { createContext, forwardRef, useCallback, useContext, useId, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import ReactMarkdown, { defaultUrlTransform, type Components, type ExtraProps } from 'react-markdown';
 import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
+import { ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AppAudio } from '../speech/AppAudio';
 import 'katex/dist/katex.min.css';
@@ -12,6 +13,7 @@ import { useModalKeyboard } from '../hooks/useModalKeyboard';
 import { openCitation } from '../resources/fileResource';
 import { WikilinkInline } from './WikilinkInline';
 import { stripManagedBlockMarkers } from './managedMarkdownUtils';
+import { projectResourceIndexFolds } from './resourceIndexFolds';
 import { remarkHideComments } from './remarkHideComments';
 import { remarkVaultLinks } from './remarkVaultLinks';
 import { VaultEditorContext } from './VaultEditorContext';
@@ -75,6 +77,8 @@ function stableMarkdownRenderer<Tag extends DynamicMarkdownTag>(tag: Tag) {
     };
 }
 
+const ORDERED_LIST_CLASS = 'my-2 list-decimal pl-10 tabular-nums';
+
 const MARKDOWN_COMPONENTS: Components = {
     a: stableMarkdownRenderer('a'),
     img: stableMarkdownRenderer('img'),
@@ -84,7 +88,7 @@ const MARKDOWN_COMPONENTS: Components = {
     h2: (props) => <h2 className="my-2 text-xl font-bold text-[var(--text-primary)]" {...props} />,
     h3: (props) => <h3 className="my-2 text-lg font-semibold text-[var(--text-primary)]" {...props} />,
     ul: (props) => <ul className="my-2 list-disc pl-5" {...props} />,
-    ol: (props) => <ol className="my-2 list-decimal pl-10 tabular-nums" {...props} />,
+    ol: (props) => <ol className={ORDERED_LIST_CLASS} {...props} />,
     blockquote: (props) => <blockquote className="my-2 pl-3 italic text-[var(--text-tertiary)]" {...props} />,
 };
 const INLINE_MARKDOWN_COMPONENTS: Components = {
@@ -106,6 +110,35 @@ type MarkdownRenderer = (
 ) => ReactNode;
 
 
+function ResourceIndexBranch({ label, children }: { label: ReactNode; children: ReactNode }) {
+    const { t } = useTranslation();
+    const [expanded, setExpanded] = useState(false);
+    const childId = useId();
+    const toggleLabel = t(expanded ? 'editor.index_hide_subnotes' : 'editor.index_show_subnotes');
+    return (
+        <div className="gnosi-index-branch">
+            <div className="gnosi-index-branch__row">
+                <div className="gnosi-index-branch__label">{label}</div>
+                <button
+                    className="gnosi-index-branch__button"
+                    type="button"
+                    aria-expanded={expanded}
+                    aria-controls={childId}
+                    aria-label={toggleLabel}
+                    title={toggleLabel}
+                    onMouseDown={event => { event.stopPropagation(); }}
+                    onClick={event => { event.stopPropagation(); setExpanded(open => !open); }}
+                >
+                    <ChevronRight size={16} aria-hidden="true" />
+                </button>
+            </div>
+            <div id={childId} className="gnosi-index-branch__children" hidden={!expanded}>
+                {children}
+            </div>
+        </div>
+    );
+}
+
 function renderVaultBlocks(
     blocks: readonly VaultMarkdownBlock[],
     path: string,
@@ -119,6 +152,20 @@ function renderVaultBlocks(
         if (block.type === 'callout') return <aside key={key} className="vault-preview-callout" data-tone={block.tone}>{children}</aside>;
         if (block.type === 'column-list') return <div key={key} className="vault-preview-columns">{children}</div>;
         if (block.type === 'column') return <div key={key} className="vault-preview-column" style={{ flexGrow: block.width }}>{children}</div>;
+        if (block.initiallyClosed) {
+            const numbered = /^(\d+)\\?\. (.+)$/u.exec(block.label);
+            const branch = (
+                <ResourceIndexBranch key={key}
+                    label={renderMarkdown(numbered?.[2] || block.label || toggleFallback, `${key}-label`, true)}>
+                    {children}
+                </ResourceIndexBranch>
+            );
+            return numbered ? (
+                <ol className={ORDERED_LIST_CLASS} start={Number(numbered[1])} key={key}>
+                    <li>{branch}</li>
+                </ol>
+            ) : branch;
+        }
         const headingClass = HEADING_CLASSES[block.level] ?? 'text-base font-semibold';
         return (
             <details className="vault-markdown-toggle" key={key} open>
@@ -326,7 +373,7 @@ export function VaultMarkdown({
         <>
             <MarkdownRenderersContext.Provider value={markdownRenderers}>
                 {renderVaultBlocks(
-                    parseVaultMarkdownBlocks(stripManagedBlockMarkers(md)),
+                    parseVaultMarkdownBlocks(stripManagedBlockMarkers(projectResourceIndexFolds(md))),
                     'root',
                     renderMarkdown,
                     t('editor.block_type_toggle', 'Toggle'),

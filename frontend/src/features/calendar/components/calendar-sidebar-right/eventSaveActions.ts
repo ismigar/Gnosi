@@ -1,3 +1,4 @@
+import { popupReminders } from '../../../../shared/dates/calendarReminders';
 import { toast } from '../../../../shared/notifications/toast';
 import type { TFunction } from 'i18next';
 import { createCalendarEvent, deleteCalendarEvent, updateCalendarEvent } from '../../../../shared/api/calendar';
@@ -5,12 +6,13 @@ import { createVaultPage, deleteVaultPage, patchVaultPage } from '../../../../sh
 import { buildOccurrenceKey, truncateRruleBefore } from '../../../../shared/dates/calendarUtils';
 import type { EventFormProps } from './calendarTypes';
 import type { EventFieldState } from './useEventFields';
+import { googleTravelPatch } from './eventTravelTime';
 import { calendarEntry } from './calendarBoundary';
 import { buildExternalEventTimes, buildExternalEventData, buildLocalMetadata, recurrenceText } from './eventFormModel';
 export function eventSaveActions(props: EventFormProps, state: EventFieldState, t: TFunction) {
  const {mode, eventData, calendars, onSaved, onClose} = props;
  const { fields, lastSavedDataRef, createdIdRef, isCreatingRef, googleRef, etagRef, resourceUrlRef, setSaving, setSaveError, setCreatedId, setIsRecurrenceModifyOpen } = state;
- const {title, allDay, startDate, endDate, startTime, endTime, calendarId, location, locationLat, locationLon, reminder, recurrence, selectedDays, endType, endCount, untilDate, description, attendees, travelTime} = fields;
+ const {title, allDay, startDate, endDate, startTime, endTime, calendarId, location, locationLat, locationLon, reminder, reminderMinutes, remindersChanged, recurrence, selectedDays, endType, endCount, untilDate, description, attendees, travelTime, travelTimeAfter} = fields;
     const handleSubmit = async (e: {preventDefault: () => void} | null = null, silent = true, snapshot: string | null = null, isSeries = false, isInstanceOnly = false, isFollowing = false) => {
         if (e) e.preventDefault();
         if (!title.trim() || !startDate || eventData?.metadata.readonly || calendars.find(calendar => calendar.id === calendarId)?.provider === 'microsoft') return;
@@ -42,8 +44,8 @@ export function eventSaveActions(props: EventFormProps, state: EventFieldState, 
         if (isExistingGoogle) {
             const formSnap = snapshot || JSON.stringify({
                 title, allDay, startDate, endDate, startTime, endTime,
-                calendarId, location, locationLat, locationLon, reminder, recurrence, selectedDays,
-                endType, endCount, untilDate, description, attendees, travelTime
+                calendarId, location, locationLat, locationLon, reminder, reminderMinutes, remindersChanged, recurrence, selectedDays,
+                endType, endCount, untilDate, description, attendees, travelTime, travelTimeAfter
             });
             try {
                 const saved = await updateCalendarEvent({
@@ -57,6 +59,8 @@ export function eventSaveActions(props: EventFormProps, state: EventFieldState, 
                         end: externalEnd,
                         calendar_id: existGm._calendar_id || 'primary',
                         attendees,
+                        ...(remindersChanged && reminderMinutes !== undefined ? { reminders: popupReminders(reminderMinutes) } : {}),
+                        ...((!existGm._provider || existGm._provider === 'google') ? googleTravelPatch(fields, true) : {}),
                         ...(existGm._provider === 'caldav' ? { etag: etagRef.current, resource_url: resourceUrlRef.current } : {}),
                     },
                 });
@@ -78,7 +82,9 @@ export function eventSaveActions(props: EventFormProps, state: EventFieldState, 
                         all_day: allDay,
                         location: providerText.location,
                         description: providerText.description,
+                        reminder_minutes: reminderMinutes,
                         attendees,
+                        ...((!existGm._provider || existGm._provider === 'google') && existGm._event_type !== 'birthday' ? {travel_time: travelTime, travel_time_after: travelTimeAfter} : {}),
                     },
                 });
                 if (!silent) onClose?.();
@@ -99,8 +105,8 @@ export function eventSaveActions(props: EventFormProps, state: EventFieldState, 
         if (isGoogleCal && mode !== 'edit') {
             const formSnap = snapshot || JSON.stringify({
                 title, allDay, startDate, endDate, startTime, endTime,
-                calendarId, location, locationLat, locationLon, reminder, recurrence, selectedDays,
-                endType, endCount, untilDate, description, attendees, travelTime
+                calendarId, location, locationLat, locationLon, reminder, reminderMinutes, remindersChanged, recurrence, selectedDays,
+                endType, endCount, untilDate, description, attendees, travelTime, travelTimeAfter
             });
             try {
                 if (googleRef.current?.id) {
@@ -116,6 +122,8 @@ export function eventSaveActions(props: EventFormProps, state: EventFieldState, 
                             end: externalEnd,
                             calendar_id: googleRef.current.calendar_id,
                             attendees,
+                            ...(reminderMinutes !== undefined ? { reminders: popupReminders(reminderMinutes) } : {}),
+                            ...(googleRef.current.provider === 'google' ? googleTravelPatch(fields, true) : {}),
                             ...(googleRef.current.provider === 'caldav' ? { etag: etagRef.current, resource_url: resourceUrlRef.current } : {}),
                         },
                     });
@@ -129,7 +137,7 @@ export function eventSaveActions(props: EventFormProps, state: EventFieldState, 
                     const created = await createCalendarEvent({
                         calendarId: selCal.google_calendar_id || 'primary',
                         email: selCal.account || '',
-                        event: { ...buildExternalEventData(fields), ...(selCal.provider === 'caldav' ? providerText : {}), provider: selCal.provider },
+                        event: { ...buildExternalEventData(fields), ...((!selCal.provider || selCal.provider === 'google') ? { ...googleTravelPatch(fields), gnosi_travel_blocks: true } : {}), ...(selCal.provider === 'caldav' ? providerText : {}), provider: selCal.provider },
                     });
                     if (created.id) {
                         etagRef.current = created.etag || null;
@@ -139,6 +147,9 @@ export function eventSaveActions(props: EventFormProps, state: EventFieldState, 
                             start: created.start?.dateTime || created.start?.date || undefined,
                             end: created.end?.dateTime || created.end?.date || undefined };
                         setCreatedId(created.id);
+                        if (created.travel_blocks_pending === true) {
+                            toast.error(t('calendar.travel_blocks_pending', 'Appointment saved, but travel blocks could not be synchronized. Reopen and save the appointment to retry.'));
+                        }
                         // If the appointment already existed in the Vault (calendar change Tasks→Google),
                         // delete it so it doesn't remain duplicated.
                         if (createdIdRef.current) {
@@ -209,6 +220,9 @@ export function eventSaveActions(props: EventFormProps, state: EventFieldState, 
                         exdates: [],
                     };
                     delete newMetadata.id;
+                    if (removeMetaKeys.includes('travel_time')) delete newMetadata.travel_time;
+                    if (removeMetaKeys.includes('travel_time_after')) delete newMetadata.travel_time_after;
+                    if (removeMetaKeys.includes('reminder')) delete newMetadata.reminder;
 
                     const response = await createVaultPage({
                         title: title.trim(),
@@ -275,8 +289,8 @@ export function eventSaveActions(props: EventFormProps, state: EventFieldState, 
 
             lastSavedDataRef.current = snapshot || JSON.stringify({
                 title, allDay, startDate, endDate, startTime, endTime,
-                calendarId, location, locationLat, locationLon, reminder, recurrence, selectedDays,
-                endType, endCount, untilDate, description, attendees, travelTime
+                calendarId, location, locationLat, locationLon, reminder, reminderMinutes, remindersChanged, recurrence, selectedDays,
+                endType, endCount, untilDate, description, attendees, travelTime, travelTimeAfter
             });
         } catch {
             /* Preserve the existing best-effort cleanup behavior. */

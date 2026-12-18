@@ -19,7 +19,7 @@ export function EmbedToolbar({ model }: { model: EmbedModel ;}) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
             {tableId && ctx.brainTableId === tableId && (
-                <BrainTools noteIds={rows.map(row => row.id)} key={tableId} tableId={tableId} onChanged={reload} />
+                <BrainTools showReview={false} noteIds={rows.map(row => row.id)} key={tableId} tableId={tableId} onChanged={reload} />
             )}
             {ctx.referenceTableId === tableId && (
                 <ReferenceImportExport tableId={tableId} onImported={reload} />

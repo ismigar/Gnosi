@@ -41,14 +41,72 @@ class ReviewPassage:
     evidence: list[dict[str, object]]
     occurrence: str
     receipt: str
+    retained_context: str = ""
+    editorial_selection: bool = False
+    source_recheck: bool = False
 
     @property
     def coverage(self) -> list[object]:
-        return [row["reason"] for row in records(self.plan["coverage"]) if row["segment_id"] == self.primary["id"]]
+        coverage = passage_coverage(self.plan, self.primary)
+        if self.retained_context:
+            coverage.append(self.retained_context)
+        return coverage
+
+
+def passage_coverage(plan: dict[str, object], primary: dict[str, object]) -> list[object]:
+    items: list[object] = []
+    for row in records(plan["coverage"]):
+        if row["segment_id"] != primary["id"]:
+            continue
+        items.append(row["reason"])
+        retained = row.get("retained_claim")
+        if row.get("claim_memory") and isinstance(retained, str):
+            items.append("Earlier draft (context only). Verify whether this passage sustains the same claim, "
+                         "and report any distinct condition or idea not retained: " + retained)
+    return items
+
+
+def _retained_context(primary: dict[str, object], origin: object, plan: dict[str, object],
+                      reviewed: dict[str, tuple[dict[str, object], dict[str, object]]],
+                      *, candidate_only: bool = False,
+                      ) -> tuple[str, list[dict[str, object]]]:
+    """Show an anchored answer to an omission audit; do not make it an editable draft."""
+    row = next((r for r in records(plan["coverage"]) if r["segment_id"] == primary["id"]), {})
+    anchor = row.get("unit_anchor")
+    if not origin or not isinstance(anchor, list) or len(anchor) != 3 or str(anchor[0]) not in reviewed:
+        return "", []
+    chunk, saved = reviewed[str(anchor[0])]
+    if chunk.get("origin_id") != origin:
+        return "", []
+    candidates = [s for s in records(chunk["segments"])
+                  if s["id"] == anchor[1] and s.get("locator") == anchor[2]]
+    if len(candidates) != 1:
+        return "", []
+    source = candidates[0]
+    if segment_source_key(source) == segment_source_key(primary):
+        return "", []
+    target = source if candidate_only else primary
+    matches = [
+        note for note in records(saved["notes"])
+        if note["source_segment_id"] == source["id"] and not note.get("source_limitations")
+        and note.get("review_status") != "pending" and "_review_omission" not in note
+        and any(c["segment_id"] == (source["id"] if candidate_only else primary["id"])
+                and c.get("source_locator", target.get("locator")) == target.get("locator")
+                and str(c["quote"]).strip() and str(c["quote"]) in str(target["text"])
+                for c in records(note["citations"]))
+    ]
+    if len(matches) != 1:
+        return "", []
+    note = matches[0]
+    label = ("Candidate note at the anchored passage. Context only; its existence does not establish"
+             " coverage. Compare this primary and report an unsupported or missing claim independently: "
+             if candidate_only else "Bound note at a different passage (context only): ")
+    return (label + str(note["title"]) + "\n" + str(note["body_md"]), [source])
 
 
 def review_passages(engine: SemanticReader, reviewed: list[tuple[dict[str, object], dict[str, object]]]) -> list[ReviewPassage]:
     from backend.domains.llm_wiki.front_matter import omitted_cover_ids
+    from backend.domains.llm_wiki.audit_fresh_context import candidate_context, recheck_required
     selected = selected_passages(
         engine.reader.chunks, engine.state, getattr(engine.reader, "granularity", "balanced"),
     )
@@ -56,6 +114,8 @@ def review_passages(engine: SemanticReader, reviewed: list[tuple[dict[str, objec
     neighbours = adjacent_originals(engine.reader.chunks)
     counts = Counter(passage_key(s) for chunk, _ in reviewed for s in records(chunk["segments"]))
     cases = []
+    editorial_selection = engine.state.get("claim_memory") == 3
+    reviewed_by_id = {str(c["id"]): (c, p) for c, p in reviewed} if editorial_selection else {}
     for chunk, plan in reviewed:
         cover = omitted_cover_ids(chunk, engine.state.get("plans", {}).get(str(chunk["id"]), {}))
         notes = records(plan["notes"])
@@ -69,8 +129,24 @@ def review_passages(engine: SemanticReader, reviewed: list[tuple[dict[str, objec
             primary = {**segment, "origin_label": chunk.get("origin_label", "")}
             drafts = [n for n in notes if n["source_segment_id"] == primary["id"]]
             support, evidence = passage_sources(primary, drafts, plan, neighbours.get(str(primary["id"]), []))
+            retained = ""
+            original: list[dict[str, object]] = []
+            prior = pending.get(occurrence, {})
+            row = next((r for r in records(plan["coverage"]) if r["segment_id"] == primary["id"]), {})
+            rechecking = occurrence in engine.state.get("source_rechecks", {}) or (
+                bool(getattr(engine.reader, "resume_job_id", "")) and editorial_selection and recheck_required(prior, row, drafts))
+            if rechecking:
+                retained, original = candidate_context(primary, chunk, row, reviewed)
+            elif editorial_selection and not drafts:
+                retained, original = _retained_context(primary, chunk.get("origin_id"), plan, reviewed_by_id)
+                if not retained and pending.get(occurrence, {}).get("resume_audit_recovered"):
+                    retained, original = _retained_context(primary, chunk.get("origin_id"), plan, reviewed_by_id,
+                                                           candidate_only=True)
+            support = list({segment_source_key(s): s for s in [*support, *original]}.values())
+            evidence = list({segment_source_key(s): s for s in [*evidence, *original]}.values())
             cases.append(ReviewPassage(chunk, plan, primary, drafts, support, evidence,
-                                       occurrence, occurrence if counts[key] > 1 else key))
+                                       occurrence, occurrence if counts[key] > 1 else key,
+                                       retained, editorial_selection, rechecking))
     return cases
 
 
@@ -161,6 +237,13 @@ def batch_request(worker: ContextualReader, cases: list[ReviewPassage], *, corre
             " give literal quotations with their source number, including a quotation from its own primary."
             " Use only the sources listed for that passage, and reserve unresolved_issues for defects that"
             " remain after the corrections.")
+    if any(c.editorial_selection for c in cases):
+        from backend.domains.llm_wiki.reading_granularity import EDITORIAL_REVIEW
+        payload["instruction"] += EDITORIAL_REVIEW + (
+            " If coverage includes a bound note from a different passage, check the exact primary and"
+            " its listed support against that note. It is context, never a draft to replace. Add a"
+            " note only for an independent claim missing from the bound answer, not the continuation"
+            " of an already retained sentence.")
     return payload
 
 

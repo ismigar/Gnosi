@@ -88,8 +88,15 @@ def reusable_drafts(saved: Any, parts: dict[str, str], context: str, origins: li
     if not isinstance(saved, dict) or not _eligible(saved, parts, context, origins, reviewer):
         return {}
     segments = [{**s, "origin_label": c.get("origin_label")} for c in chunks for s in records(c["segments"])]
-    counts = Counter(_anchor(s) for s in segments)
-    index = {_anchor(s): s for s in segments if counts[_anchor(s)] == 1}
+    bindings = [(_anchor(segment), segment) for segment in segments]
+    if len(origins) == 1:
+        # Claim-memory evidence can come from the physical source without its
+        # wrapper label. An unlabelled original is safe to resolve only when
+        # there is exactly one known document and one matching physical anchor.
+        bindings.extend((_anchor({k: v for k, v in segment.items() if k != "origin_label"}), segment)
+                        for segment in segments)
+    counts = Counter(key for key, _ in bindings)
+    index = {key: segment for key, segment in bindings if counts[key] == 1}
     plans, observations = {}, {}
     for chunk in chunks:
         key = str(chunk["id"])

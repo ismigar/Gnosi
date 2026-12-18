@@ -17,6 +17,7 @@ interface ToggleHeader {
   label: string;
   level: number;
   type: ToggleBlockType;
+  initiallyClosed?: boolean;
 }
 
 export interface MarkdownBlock {
@@ -62,12 +63,13 @@ function parseToggleHeader(line: string): ToggleHeader | null {
     6,
     Math.max(1, Number(levelMatch?.[1] || 1)),
   );
+  const initiallyClosed = type === 'toggle' && /^\{closed\}(?:\s|$)/u.test(rawLabel);
   const label =
     type === 'toggle-heading'
       ? rawLabel.replace(/\{level=\d+\}/, '').trim()
-      : rawLabel;
+      : initiallyClosed ? rawLabel.replace(/^\{closed\}\s*/u, '') : rawLabel;
 
-  return { type, label, level };
+  return initiallyClosed ? { type, label, level, initiallyClosed } : { type, label, level };
 }
 
 function leadingSpaces(line: string): number {

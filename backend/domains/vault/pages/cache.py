@@ -47,9 +47,23 @@ def set_cached_page_response(key: str, value: list[PageInfo]) -> None:
         page_state.response_cache[key] = (time.monotonic(), value)
 
 
+def page_response_cache_revision() -> int:
+    with page_state.response_cache_lock:
+        return page_state.response_cache_revision
+
+
+def store_page_response_if_current(key: str, value: list[PageInfo], revision: int) -> bool:
+    with page_state.response_cache_lock:
+        if page_state.response_cache_revision != revision:
+            return False
+        page_state.response_cache[key] = (time.monotonic(), value)
+        return True
+
+
 def invalidate_page_responses() -> None:
     """Invalidate every derived page-list response."""
     with page_state.response_cache_lock:
+        page_state.response_cache_revision += 1
         page_state.response_cache.clear()
 
 
@@ -57,6 +71,7 @@ def invalidate_vault_page_responses(vault_key: str) -> None:
     """Drop derived table/list snapshots only for the refreshed vault."""
     prefixes = (f"by-table:{vault_key}:", f"snapshot:{vault_key}:")
     with page_state.response_cache_lock:
+        page_state.response_cache_revision += 1
         for key in list(page_state.response_cache):
             if key.startswith(prefixes):
                 page_state.response_cache.pop(key, None)

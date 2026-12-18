@@ -43,6 +43,9 @@ class QuoteSelection:
             canonical = translate(text, unpack=True, draft=draft_schema is not None)
             return self.original.restore(canonical, draft_schema=draft_schema)
         answer = json.loads(text)
+        if self.phase == "verify":
+            from backend.domains.llm_wiki.review_transport import normalize_review_aliases
+            normalize_review_aliases(answer, self.schema)
         validate_schema(answer, self.schema if draft_schema is None else draft_schema)
         if draft_schema is None:
             return self._canonical(answer)
@@ -424,7 +427,12 @@ def quote_selection(request: dict[str, Any], *, number_audit_evidence: bool = Tr
     categories = {}
     if phase == "verify":
         from backend.domains.llm_wiki.reading_references_compact import share_observations, share_provisional
-        # Put invariant rules before variable evidence-round instructions for cache reuse.
+        # The canonical review list uses numeric note properties. The wire
+        # reply identifies the correction solely by the keyed outer slot.
+        instruction = instruction.replace(
+            "Return only changed notes with their one-based position; unchanged notes are retained by the application.",
+            "Return every changes.note_N slot from the response schema. Use the outer key as the only note identity. "
+            "Never put a note or position property inside a slot. Use null for unchanged notes.")
         payload["instruction"] = selection_rules.strip() + " " + instruction
         categories = encode_categories(payload, schema)
         share_observations(payload)

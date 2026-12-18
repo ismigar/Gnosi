@@ -12,6 +12,12 @@ if TYPE_CHECKING:
 
 
 _REASONS = {
+    "language": {
+        "ca": "La revisió ha barrejat idiomes. Revisa la redacció abans de donar la fitxa per bona.",
+        "es": "La revisión mezcló idiomas. Revisa la redacción antes de aprobar la ficha.",
+        "fr": "La révision a mélangé des langues. Vérifiez le texte avant de valider la fiche.",
+        "en": "The review mixed languages. Check the wording before approving the note.",
+    },
     "title": {
         "ca": "Revisa si el títol expressa la idea que justifiquen les cites.",
         "es": "Revisa si el título expresa la idea que justifican las citas.",
@@ -29,6 +35,12 @@ _REASONS = {
         "es": "Revisa las etiquetas. La propuesta añadía alguna sin una justificación clara.",
         "fr": "Vérifiez les étiquettes. La proposition en ajoutait sans justification claire.",
         "en": "Check the tags. The proposed change added a tag without clear support.",
+    },
+    "sample": {
+        "ca": "La font presenta aquest material com a exemple. Revisa a quina idea dona suport abans de validar-lo.",
+        "es": "La fuente presenta este material como ejemplo. Revisa qué idea respalda antes de validarlo.",
+        "fr": "La source présente ce passage comme un exemple. Vérifiez quelle idée il étaye avant de le valider.",
+        "en": "The source presents this material as an example. Check which idea it supports before approving it.",
     },
     "pair": {
         "ca": "S’han conservat les dues notes. Revisa si expliquen la mateixa idea i si cal agrupar-les.",

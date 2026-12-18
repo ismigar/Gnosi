@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
 from _thread import LockType
 from collections.abc import Callable
@@ -16,6 +17,11 @@ from backend.utils.metadata_io import MetadataUnavailable, read_vault_text
 
 
 Metadata = RegistryData
+_NON_LIVE_FOLDERS = frozenset({".trash", ".history"})
+
+
+def _is_non_live_path(path: Path) -> bool:
+    return any(part.casefold() in _NON_LIVE_FOLDERS for part in path.parts[:-1])
 
 
 @dataclass(frozen=True)
@@ -101,7 +107,7 @@ def _exact_or_canonical_id_path(
         if not path_value:
             return None, False
         path = dependencies.path_factory(path_value)
-        if _recent_stale_check() or not _path_is_definitely_missing(path):
+        if not _is_non_live_path(path) and (_recent_stale_check() or not _path_is_definitely_missing(path)):
             return path, False
         id_map.pop(page_id, None)
         dependencies.index_entries.get(vault_key, {}).pop(path_value, None)
@@ -121,7 +127,7 @@ def _entry_cache_path(
             if dependencies.canonicalize_id(entry.get("id")) != canonical_target:
                 continue
             path = dependencies.path_factory(path_value)
-            if not _path_is_definitely_missing(path):
+            if not _is_non_live_path(path) and not _path_is_definitely_missing(path):
                 dependencies.id_to_path.setdefault(vault_key, {})[page_id] = path_value
                 return path, False
             entries.pop(path_value, None)
@@ -134,11 +140,11 @@ def _entry_cache_path(
 def _direct_page_path(page_id: str) -> Path | None:
     dependencies = _deps()
     direct_path = dependencies.get_path("VAULT") / f"{page_id}.md"
-    if direct_path.exists():
+    if not _is_non_live_path(direct_path) and direct_path.exists():
         return direct_path
     dashboards_path = dependencies.get_path("DASHBOARDS")
     dashboard_path = dashboards_path / f"{page_id}.json"
-    return dashboard_path if dashboard_path.exists() else None
+    return dashboard_path if not _is_non_live_path(dashboard_path) and dashboard_path.exists() else None
 
 
 def _uuid_like(value: str) -> bool:
@@ -163,7 +169,7 @@ def _title_cache_path(vault_key: str, page_id: str) -> Path | None:
             if not entry_title or entry_title != title:
                 continue
             path = dependencies.path_factory(path_value)
-            if _path_is_definitely_missing(path):
+            if _is_non_live_path(path) or _path_is_definitely_missing(path):
                 continue
             entry_id = entry.get("id")
             if entry_id:
@@ -189,27 +195,34 @@ def _full_scan_path(
     if not vault_root.exists():
         return None
     candidate_names = {page_id.casefold(), canonical_target.casefold()}
-    for markdown_path in vault_root.rglob("*.md"):
-        selected = markdown_path.stem.casefold() in candidate_names
-        try:
-            if selected:
-                raw = read_vault_text(markdown_path, root=vault_root)
-            elif is_cloud_placeholder(markdown_path, markdown_path.stat()):
+    for folder, directories, filenames in os.walk(vault_root, topdown=True):
+        # Trash and revision snapshots retain the original UUID in frontmatter.
+        # Never treat them as editable pages, even with an empty live index.
+        directories[:] = [name for name in directories if name.casefold() not in _NON_LIVE_FOLDERS]
+        for name in filenames:
+            if not name.endswith(".md"):
                 continue
-            else:
-                raw = markdown_path.read_text(encoding="utf-8")
-            metadata, _body = dependencies.parse_frontmatter(raw, markdown_path)
-        except MetadataUnavailable:
-            if selected:
-                raise
-            continue
-        except Exception:
-            continue
-        if dependencies.canonicalize_id(metadata.get("id", "")) != canonical_target:
-            continue
-        with dependencies.index_lock:
-            dependencies.id_to_path.setdefault(vault_key, {})[page_id] = str(markdown_path)
-        return markdown_path
+            markdown_path = Path(folder) / name
+            selected = markdown_path.stem.casefold() in candidate_names
+            try:
+                if selected:
+                    raw = read_vault_text(markdown_path, root=vault_root)
+                elif is_cloud_placeholder(markdown_path, markdown_path.stat()):
+                    continue
+                else:
+                    raw = markdown_path.read_text(encoding="utf-8")
+                metadata, _body = dependencies.parse_frontmatter(raw, markdown_path)
+            except MetadataUnavailable:
+                if selected:
+                    raise
+                continue
+            except Exception:
+                continue
+            if dependencies.canonicalize_id(metadata.get("id", "")) != canonical_target:
+                continue
+            with dependencies.index_lock:
+                dependencies.id_to_path.setdefault(vault_key, {})[page_id] = str(markdown_path)
+            return markdown_path
     return None
 
 

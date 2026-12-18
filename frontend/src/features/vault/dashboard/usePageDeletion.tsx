@@ -19,7 +19,7 @@ export function usePageDeletion(context: Context) {
     const { fetchGlobalIndex, fetchPages, fetchPagesByTable, handleTabClose, navigate, nestedPath, pushToHistory, setPages, setRedoStack, setTableNotes, setUndoStack, setVisibleTableRecordsById, t, tabs } = context;
     const handleDeletePage = useCallback(async (pageId: string, pageTitle?: VaultViewPage['title']) => {
         if (!pageId)
-            return;
+            return false;
         const id = pageId;
         const title = pageTitle || t('common.untitled', "Untitled");
         const removeFromState = () => {
@@ -94,6 +94,7 @@ export function usePageDeletion(context: Context) {
                         {t('common.undo', "Undo")}
                     </button>
                 </span>), { duration: 8000 });
+            return true;
         }
         catch (err) {
             // 404: it's no longer on disk; local cleanup and a ghost warning.
@@ -106,6 +107,7 @@ export function usePageDeletion(context: Context) {
                 console.error('Error moving the page to trash:', err);
                 toast.error(t('errors.delete_page', "Error deleting page"));
             }
+            return false;
         }
     }, [t, setPages, setTableNotes, setVisibleTableRecordsById, handleTabClose, nestedPath, tabs, pushToHistory, navigate, fetchGlobalIndex, fetchPagesByTable, fetchPages]);
     const handleDeleteSelected = useCallback(async (selectedIds: ReadonlySet<string>) => {

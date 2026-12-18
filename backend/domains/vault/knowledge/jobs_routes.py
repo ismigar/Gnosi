@@ -4,14 +4,41 @@ import importlib as _legacy_importlib
 from typing import TYPE_CHECKING, Literal, Never
 
 from fastapi import APIRouter
-from pydantic import BaseModel, ConfigDict, Field, JsonValue
+from pydantic import BaseModel, ConfigDict, Field
 
-from backend.domains.configuration.ai.contracts import CurrencyInfoResponse
 from backend.domains.vault.knowledge.reading_cost_contracts import (
-    LlmWikiBudgetExtendRequest, LlmWikiBudgetResponse, PendingReadingVerification, ReadingCostProgress, ReadingPhaseCosts,
+    LlmWikiBudgetExtendRequest, LlmWikiBudgetResponse, ReadingCostProgress,
 )
 from backend.domains.llm_wiki.lint_contracts import LintReport
-from backend.domains.llm_wiki.reading_granularity import ReadingGranularity
+from backend.domains.vault.knowledge.jobs_contracts import (
+    BrainSuggestionResponse as BrainSuggestionResponse,
+    BrainSuggestionListResponse as BrainSuggestionListResponse,
+    BrainSuggestionRejectedResponse as BrainSuggestionRejectedResponse,
+    LlmWikiProcessRequest as LlmWikiProcessRequest,
+    LlmWikiPublishSavedRequest as LlmWikiPublishSavedRequest,
+    LlmWikiEstimateResponse as LlmWikiEstimateResponse,
+    LlmWikiLintReportResponse as LlmWikiLintReportResponse,
+    LlmWikiMaintenanceRequest as LlmWikiMaintenanceRequest,
+    LlmWikiMaintenanceResponse as LlmWikiMaintenanceResponse,
+    LlmWikiEvidenceSegmentResponse as LlmWikiEvidenceSegmentResponse,
+    LlmWikiEvidenceResponse as LlmWikiEvidenceResponse,
+    LlmWikiNoteFindingResponse as LlmWikiNoteFindingResponse,
+    LlmWikiStaleFindingResponse as LlmWikiStaleFindingResponse,
+    LlmWikiMissingCrossReferenceResponse as LlmWikiMissingCrossReferenceResponse,
+    LlmWikiReprocessCandidateResponse as LlmWikiReprocessCandidateResponse,
+    LlmWikiDuplicateManagedKeyResponse as LlmWikiDuplicateManagedKeyResponse,
+    LlmWikiBrokenCitationResponse as LlmWikiBrokenCitationResponse,
+    LlmWikiResourceIndexDriftResponse as LlmWikiResourceIndexDriftResponse,
+    LlmWikiLintCountsResponse as LlmWikiLintCountsResponse,
+    LlmWikiLintResponse as LlmWikiLintResponse,
+    BrainSuggestionReadOnlyErrorResponse as BrainSuggestionReadOnlyErrorResponse,
+    BrainSuggestionAcceptRequest as BrainSuggestionAcceptRequest,
+    BrainSuggestionVariantResponse as BrainSuggestionVariantResponse,
+    BrainSuggestionVariantsResponse as BrainSuggestionVariantsResponse,
+    BrainDictationResponse as BrainDictationResponse,
+    BrainGlossaryResponse as BrainGlossaryResponse,
+    BrainGlossaryRequest as BrainGlossaryRequest,
+)
 from backend.domains.vault.knowledge.queue_routes import register_queue_routes
 from backend.domains.vault.knowledge.native_calls import capture_append
 from backend.domains.vault.pages.foundation_values import PageMetadata
@@ -20,6 +47,7 @@ from backend.services.field_resolver import get_meta_value, set_meta_value
 from backend.services.plugin_fields import bind, bindings, role_property
 from backend.utils.open_values import get_value, iterable_values
 from backend.utils.metadata_io import read_vault_text
+from backend.services.workspace_service import WorkspaceContext
 
 if TYPE_CHECKING:
     from backend.api import vault_routes as _legacy
@@ -28,98 +56,6 @@ else:
 router: APIRouter = _legacy.router
 register_queue_routes(router, _legacy.require_role("editor"))
 LLM_WIKI_PROCESSED_COL = "Processat pel Cervell"
-
-
-class BrainSuggestionResponse(BaseModel):
-    model_config = ConfigDict(extra="allow")
-
-    id: str
-    title: str | None = None
-    kind: str | None = None
-    why: str | None = None
-    evidence: list[str] | None = None
-    member_ids: list[str] | None = None
-    member_titles: list[str] | None = None
-
-
-class BrainSuggestionListResponse(BaseModel):
-    suggestions: list[BrainSuggestionResponse]
-
-
-class BrainSuggestionRejectedResponse(BaseModel):
-    rejected: str
-
-
-class LlmWikiProcessRequest(BaseModel):
-    """Compatible request body for starting one durable Brain ingest."""
-
-    model_config = ConfigDict(extra="allow")
-
-    resource_id: str = ""
-    item_id: str = ""
-    source_table_id: str = ""
-    force: bool = False
-    language: str = ""
-    max_cost_usd: float = Field(default=5.0, gt=0, allow_inf_nan=False)
-    batch_size: int = Field(default=4, ge=1, le=4)
-    granularity: ReadingGranularity = "balanced"
-    estimate_id: str = ""
-    delete_existing_notes: bool = False
-
-
-class LlmWikiPublishSavedRequest(BaseModel):
-    resource_id: str = ""
-    item_id: str = ""
-    source_table_id: str = ""
-    language: str = ""
-    allow_unverified: bool = Field(default=False, strict=True)
-    review_checkpoint_job_id: str | None = None
-
-
-class LlmWikiEstimateResponse(BaseModel):
-    pending_review_steps: list[Literal["overview", "joint_map", "review", "audit", "synthesis", "publication"]] | None = None
-    pending_verifications: list[PendingReadingVerification] = Field(default_factory=list)
-    agent_id: str | None = None
-    agent_name: str | None = None
-    agent_managed_by: str | None = None
-    review_agent_id: str | None = None
-    review_agent_name: str | None = None
-    review_agent_managed_by: str | None = None
-    review_provider: str | None = None
-    review_model: str | None = None
-    review_cost_in_per_million_usd: float | None = None
-    review_cost_out_per_million_usd: float | None = None
-    estimate_id: str
-    granularity: ReadingGranularity = "balanced"
-    provider: str
-    model: str
-    processing_tier: Literal["default", "flex"] = "default"
-    currency: str
-    display_currency: CurrencyInfoResponse | None = None
-    cost_in_per_million_usd: float | None = None
-    cost_out_per_million_usd: float | None = None
-    priced: bool
-    chunks_total: int
-    saved_chunks: int
-    incompatible_saved_chunks: int = 0
-    existing_linked_notes: int = 0
-    remaining_chunks: int
-    batch_size: int
-    planned_calls: int
-    memory_restore_calls: int
-    source_token_bound: int
-    token_count_method: str | None = None
-    can_publish_saved_review: bool | None = None
-    can_publish_with_warnings: bool | None = None
-    review_checkpoint_job_id: str | None = None
-    input_token_bound: int
-    output_tokens_assumed: int
-    output_token_bound: int
-    cost_usd: float | None
-    cost_with_repairs_usd: float | None
-    phase_costs: ReadingPhaseCosts | None = None
-    budget: LlmWikiBudgetResponse | None
-    warnings: list[str]
 
 
 class LlmWikiJobResponse(BaseModel):
@@ -167,153 +103,6 @@ class LlmWikiProcessStartResponse(BaseModel):
     source_table_id: str
     job_id: str | None
     job: LlmWikiJobResponse
-
-
-class LlmWikiLintReportResponse(BaseModel):
-    """Deterministic Brain lint report with forward-compatible findings."""
-
-    model_config = ConfigDict(extra="allow")
-
-    note_count: int
-    counts: dict[str, int]
-
-
-class LlmWikiMaintenanceResponse(BaseModel):
-    """Index, lint and suggestion totals returned by Brain maintenance."""
-
-    indexes: dict[str, object]
-    lint: LlmWikiLintReportResponse
-    suggestions_queued: int
-    suggestions_pending: int
-
-
-class _ForwardCompatibleResponse(BaseModel):
-    """Preserve future JSON fields while publishing today's known contract."""
-
-    model_config = ConfigDict(extra="allow")
-
-
-class LlmWikiEvidenceSegmentResponse(_ForwardCompatibleResponse):
-    """One immutable normalized segment and its source locator."""
-
-    id: JsonValue
-    order: JsonValue | None = None
-    text: JsonValue | None = None
-    locator: JsonValue | None = None
-
-
-class LlmWikiEvidenceResponse(_ForwardCompatibleResponse):
-    """Persisted citation evidence resolved without exposing filesystem paths."""
-
-    snapshot_id: JsonValue
-    resource_id: JsonValue
-    kind: JsonValue
-    label: JsonValue
-    source_url: JsonValue
-    segment: LlmWikiEvidenceSegmentResponse
-
-
-class LlmWikiNoteFindingResponse(_ForwardCompatibleResponse):
-    id: str
-    title: str
-
-
-class LlmWikiStaleFindingResponse(LlmWikiNoteFindingResponse):
-    review: str | None
-    days: int | None
-
-
-class LlmWikiMissingCrossReferenceResponse(LlmWikiNoteFindingResponse):
-    should_link: str
-    target_id: str
-
-
-class LlmWikiReprocessCandidateResponse(LlmWikiNoteFindingResponse):
-    processed: str
-    modified: str
-
-
-class LlmWikiDuplicateManagedKeyResponse(_ForwardCompatibleResponse):
-    key: str
-    notes: list[LlmWikiNoteFindingResponse]
-
-
-class LlmWikiBrokenCitationResponse(LlmWikiNoteFindingResponse):
-    resource_id: str
-    snapshot_id: str
-    segment_id: str
-
-
-class LlmWikiResourceIndexDriftResponse(_ForwardCompatibleResponse):
-    source_table_id: str
-    resource_id: str
-
-
-class LlmWikiLintCountsResponse(_ForwardCompatibleResponse):
-    orphans: int
-    stale: int
-    missing_xref: int
-    reprocess: int
-    duplicate_keys: int
-    stale_managed: int
-    broken_cites: int
-    index_drift: int
-
-
-class LlmWikiLintResponse(_ForwardCompatibleResponse):
-    """Complete deterministic Brain lint report and optional suggestion totals."""
-
-    note_count: int
-    orphans: list[LlmWikiNoteFindingResponse]
-    stale: list[LlmWikiStaleFindingResponse]
-    missing_xref: list[LlmWikiMissingCrossReferenceResponse]
-    reprocess: list[LlmWikiReprocessCandidateResponse]
-    duplicate_keys: list[LlmWikiDuplicateManagedKeyResponse]
-    stale_managed: list[LlmWikiNoteFindingResponse]
-    broken_cites: list[LlmWikiBrokenCitationResponse]
-    index_drift: list[LlmWikiResourceIndexDriftResponse]
-    counts: LlmWikiLintCountsResponse
-    truncated_missing_xref: bool
-    suggestions_queued: int | None = None
-    suggestions_pending: int | None = None
-
-
-class BrainSuggestionReadOnlyErrorResponse(BaseModel):
-    """Permanent-note creation refusal returned by the retired accept route."""
-
-    detail: str
-
-
-class BrainSuggestionAcceptRequest(BaseModel):
-    """Ignored legacy payload retained for the permanently read-only route."""
-
-    model_config = ConfigDict(extra="allow")
-
-
-class BrainSuggestionVariantResponse(BaseModel):
-    label: str
-    text: str
-
-
-class BrainSuggestionVariantsResponse(BaseModel):
-    variants: list[BrainSuggestionVariantResponse]
-
-
-class BrainDictationResponse(BaseModel):
-    transcript: str
-    proposed: str
-    corrected: bool
-
-
-class BrainGlossaryResponse(BaseModel):
-    pairs: int
-
-
-class BrainGlossaryRequest(BaseModel):
-    """User-confirmed correction pair with legacy endpoint coercion."""
-
-    heard: object | None = None
-    meant: object | None = None
 
 
 def ensure_llm_wiki_column(reference_table_id: str, locale: str | None = None) -> bool:
@@ -444,14 +233,23 @@ def _llm_wiki_source_title(
     )
 
 
-def mark_resource_processed(page_id: str, date_str: str) -> bool:
-    """Write the ingest date to the resource's `Processat pel Cervell` column."""
+def mark_resource_processed(
+    page_id: str, date_str: str, *, source_table_id: str = "", thesis: tuple[str, ...] = (),
+) -> bool:
+    """Record successful ingestion and, when available, the short source thesis."""
+    from backend.domains.llm_wiki.resource_thesis import update_body
+    from backend.domains.vault.pages.revision import read_page_revision
+
     path = _legacy.find_page_path(page_id)
     if not path or not path.exists():
         return False
-    raw = read_vault_text(path, root=_legacy.get_active_vault_path())
-    metadata, body = _legacy.parse_frontmatter(raw, path)
+    root = _legacy.get_active_vault_path()
+    metadata, body, _, revision = read_page_revision(path, _legacy.parse_frontmatter, root=root)
     table_id = str(metadata.get("table_id") or "")
+    original_metadata = dict(metadata)
+    original_body = body
+    if thesis and source_table_id == table_id and str(metadata.get("id") or "") == page_id:
+        body = update_body(body, thesis)
     ensure_llm_wiki_column(table_id)
     table = _legacy._table_by_id(table_id) or {}
     prop = role_property(table, "llm-wiki", "resource_processed")
@@ -459,6 +257,10 @@ def mark_resource_processed(page_id: str, date_str: str) -> bool:
         set_meta_value(metadata, table, str(prop["id"]), date_str)
     else:
         metadata[LLM_WIKI_PROCESSED_COL] = date_str
+    if original_metadata == metadata and original_body == body:
+        return True
+    if read_page_revision(path, _legacy.parse_frontmatter, root=root)[3] != revision:
+        return False
     _legacy.save_page_md(path, metadata, body)
     _legacy.register_page_in_index(path)
     return True
@@ -555,6 +357,182 @@ async def llm_wiki_status(
         raise _legacy.HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
 
+class EditorialReference(BaseModel):
+    page: str | None = None
+    paragraph: str | None = None
+
+
+class EditorialNotePreview(BaseModel):
+    id: str
+    title: str
+    body: str
+    references: list[EditorialReference]
+
+
+class EditorialExcludedNote(EditorialNotePreview):
+    reason: Literal["note_pending", "passage_pending", "evidence_unavailable"]
+
+
+class EditorialPassagePreview(EditorialReference):
+    excerpt: str
+    reason: str
+
+
+class EditorialGroupPreview(BaseModel):
+    kind: Literal["exact", "example", "compare"]
+    notes: list[EditorialNotePreview]
+
+
+class LlmWikiEditorialPreview(BaseModel):
+    published: int
+    keep: list[EditorialNotePreview]
+    groups: list[EditorialGroupPreview]
+    excluded: list[EditorialExcludedNote]
+    pending_passages: list[EditorialPassagePreview]
+
+
+class EditorialIndexContext(BaseModel):
+    resource_id: str | None = None
+    source_table_id: str | None = None
+
+
+@router.get(
+    "/llm-wiki/editorial-index-context/{item_id}",
+    dependencies=[_legacy.Depends(_legacy.require_role("editor"))],
+    response_model=EditorialIndexContext,
+)
+async def llm_wiki_editorial_index_context(item_id: str) -> dict[str, object]:
+    """Resolve the source of a managed index without opening the source document."""
+    from backend.services.llm_wiki_editorial_selection import index_source_context
+
+    return await _legacy.asyncio.to_thread(index_source_context, item_id)
+
+
+class ReviewedEditorialPlacement(BaseModel):
+    id: str
+    etag: str = Field(min_length=8)
+    kind: Literal["principal", "support", "review"]
+    primary_id: str = ""
+
+
+class ReviewedEditorialLayout(BaseModel):
+    choices: list[ReviewedEditorialPlacement] = Field(min_length=1, max_length=400)
+
+
+class ReviewedEditorialLayoutResult(BaseModel):
+    updated: int
+    total: int
+    pending_indexes: int
+
+
+@router.post("/llm-wiki/editorial-layout/{item_id}", response_model=ReviewedEditorialLayoutResult)
+async def llm_wiki_apply_reviewed_editorial_layout(
+    item_id: str,
+    payload: ReviewedEditorialLayout,
+    source_table_id: str = _legacy.Query(min_length=1),
+    context: WorkspaceContext = _legacy.Depends(_legacy.require_role("editor")),
+) -> dict[str, int]:
+    """Store an already-reviewed complete layout; do not invoke AI or source reading."""
+    from backend.services.llm_wiki_actions import LlmWikiActionError
+    from backend.services.llm_wiki_editorial_selection import apply_reviewed_layout
+
+    try:
+        return await apply_reviewed_layout(item_id, source_table_id, [row.model_dump() for row in payload.choices], context)
+    except LlmWikiActionError as exc:
+        raise _legacy.HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+class EditorialRetryStatus(BaseModel):
+    running: bool
+    remaining: int
+    completed: int
+    available: bool
+    error: str | None = None
+
+
+@router.get(
+    "/llm-wiki/editorial-retry/{item_id}",
+    response_model=EditorialRetryStatus,
+)
+async def llm_wiki_editorial_retry_status(
+    item_id: str, source_table_id: str = _legacy.Query(min_length=1),
+    context: WorkspaceContext = _legacy.Depends(_legacy.require_role("editor")),
+) -> dict[str, object]:
+    from backend.services.llm_wiki_actions import LlmWikiActionError
+    from backend.services.llm_wiki_editorial_retry import status
+
+    try:
+        return await _legacy.asyncio.to_thread(status, item_id, source_table_id, context)
+    except LlmWikiActionError as exc:
+        raise _legacy.HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+@router.post(
+    "/llm-wiki/editorial-retry/{item_id}",
+    response_model=EditorialRetryStatus,
+    status_code=202,
+)
+async def llm_wiki_start_editorial_retry(
+    item_id: str, source_table_id: str = _legacy.Query(min_length=1),
+    context: WorkspaceContext = _legacy.Depends(_legacy.require_role("editor")),
+) -> dict[str, object]:
+    from backend.services.llm_wiki_actions import LlmWikiActionError
+    from backend.services.llm_wiki_editorial_retry import start
+
+    try:
+        return await start(item_id, source_table_id, context)
+    except LlmWikiActionError as exc:
+        raise _legacy.HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+class EditorialSelectionRow(BaseModel):
+    id: str
+    title: str
+    kind: Literal["principal", "support", "review", "unselected"]
+    parent: str
+    section: str
+    page: int
+    position: int
+    origin: int
+
+
+@router.get(
+    "/llm-wiki/editorial-selection/{item_id}",
+    dependencies=[_legacy.Depends(_legacy.require_role("viewer"))],
+    response_model=list[EditorialSelectionRow],
+)
+async def llm_wiki_editorial_selection(
+    item_id: str, source_table_id: str = _legacy.Query(min_length=1)
+) -> list[EditorialSelectionRow]:
+    """Read the editorial fields of one resource; no PDF or model calls."""
+    from backend.services.llm_wiki_editorial_selection import load_editorial_rows
+    from backend.utils.metadata_io import MetadataUnavailable
+
+    try:
+        rows = await _legacy.asyncio.to_thread(load_editorial_rows, item_id, source_table_id)
+    except MetadataUnavailable as exc:
+        raise _legacy.HTTPException(status_code=503, detail="editorial_metadata_unavailable") from exc
+    return [EditorialSelectionRow.model_validate(row) for row in rows]
+
+
+@router.get(
+    "/llm-wiki/editorial-preview/{item_id}",
+    dependencies=[_legacy.Depends(_legacy.require_role("editor"))],
+    response_model=LlmWikiEditorialPreview,
+)
+async def llm_wiki_editorial_preview(
+    item_id: str, source_table_id: str = _legacy.Query(default="")
+) -> dict[str, object]:
+    """Preview comparisons on saved, source-bound notes. Does not read the PDF again or publish."""
+    from backend.services.llm_wiki_actions import LlmWikiActionError
+    from backend.services.llm_wiki_editorial_preview import load_editorial_preview
+
+    try:
+        return await _legacy.asyncio.to_thread(load_editorial_preview, item_id, source_table_id)
+    except LlmWikiActionError as exc:
+        raise _legacy.HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
 @router.get(
     "/llm-wiki/evidence/{resource_id}/{snapshot_id}/{segment_id}",
     dependencies=[_legacy.Depends(_legacy.require_role("editor"))],
@@ -581,7 +559,10 @@ async def llm_wiki_evidence(
     response_model=LlmWikiMaintenanceResponse,
     response_model_exclude_unset=True,
 )
-async def llm_wiki_maintenance(semantic: bool = _legacy.Query(default=False)) -> dict[str, object]:
+async def llm_wiki_maintenance(
+    semantic: bool = _legacy.Query(default=False),
+    payload: LlmWikiMaintenanceRequest | None = _legacy.Body(default=None),
+) -> dict[str, object]:
     """Rebuild managed indexes/cache and run deterministic lint.
 
     ``semantic=true`` additionally runs the connection/contradiction proposal
@@ -589,8 +570,13 @@ async def llm_wiki_maintenance(semantic: bool = _legacy.Query(default=False)) ->
     """
     from backend.services.llm_wiki_actions import LlmWikiActionError, run_maintenance_async
 
+    focus_ids = (
+        [str(item).strip() for item in payload.focus_ids if str(item).strip()]
+        if payload and payload.focus_ids
+        else None
+    )
     try:
-        return await run_maintenance_async(semantic=semantic)
+        return await run_maintenance_async(semantic=semantic, focus_ids=focus_ids)
     except LlmWikiActionError as exc:
         raise _legacy.HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
