@@ -52,9 +52,9 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | Group | Files | Lines | Literal API references |
 | --- | ---: | ---: | ---: |
 | `app` | 23 | 2753 | 0 |
-| `features` | 1396 | 147049 | 61 |
+| `features` | 1397 | 147084 | 61 |
 | `generated` | 3 | 62280 | 643 |
-| `shared` | 373 | 39344 | 545 |
+| `shared` | 374 | 39423 | 545 |
 
 ## app
 
@@ -965,11 +965,11 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | [`frontend/src/features/vault/editor/block-editor/InlineDatabase.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/InlineDatabase.tsx) | 48 | `InlineDatabase` | — |
 | [`frontend/src/features/vault/editor/block-editor/MarkdownCodeEditor.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/MarkdownCodeEditor.tsx) | 41 | `MarkdownCodeEditor` | — |
 | [`frontend/src/features/vault/editor/block-editor/QueryBlock.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/QueryBlock.tsx) | 22 | `QueryBlock` | — |
-| [`frontend/src/features/vault/editor/block-editor/ResourceIndexBlock.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/ResourceIndexBlock.tsx) | 10 | `ResourceIndexBlock` | — |
+| [`frontend/src/features/vault/editor/block-editor/ResourceIndexBlock.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/ResourceIndexBlock.tsx) | 11 | `ResourceIndexBlock` | — |
 | [`frontend/src/features/vault/editor/block-editor/SelectableSideMenu.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/SelectableSideMenu.tsx) | 39 | `SelectableSideMenu` | — |
 | [`frontend/src/features/vault/editor/block-editor/TransclusionContent.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/TransclusionContent.tsx) | 118 | `TransclusionContent` | — |
 | [`frontend/src/features/vault/editor/block-editor/TransclusionEmbed.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/TransclusionEmbed.tsx) | 32 | `TransclusionEmbed` | — |
-| [`frontend/src/features/vault/editor/block-editor/blockSpecs.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/blockSpecs.tsx) | 103 | `createBlockSpecs` | — |
+| [`frontend/src/features/vault/editor/block-editor/blockSpecs.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/blockSpecs.tsx) | 105 | `createBlockSpecs` | — |
 | [`frontend/src/features/vault/editor/block-editor/blockValues.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/blockValues.ts) | 107 | `readEditorBlocks`, `sanitizeBlocks` | — |
 | [`frontend/src/features/vault/editor/block-editor/codeTypes.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/codeTypes.ts) | 42 | `codeContent` | — |
 | [`frontend/src/features/vault/editor/block-editor/domSizing.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/domSizing.ts) | 31 | `autoGrowTextarea`, `getScrollableAncestor` | — |
@@ -1055,7 +1055,8 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | [`frontend/src/features/vault/editor/block-editor/property-controls/test-support.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/property-controls/test-support.ts) | 53 | `click`, `inputValue`, `key`, `mouseDown`, `openPicker`, `option`, `portal`, `requiredElement`, `search` | — |
 | [`frontend/src/features/vault/editor/block-editor/property-controls/types.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/property-controls/types.ts) | 35 | — | — |
 | [`frontend/src/features/vault/editor/block-editor/property-controls/values.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/property-controls/values.ts) | 1 | — | — |
-| [`frontend/src/features/vault/editor/block-editor/schema.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/schema.ts) | 44 | `createEditorSchema` | — |
+| [`frontend/src/features/vault/editor/block-editor/resourceIndexIdeaSpec.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/resourceIndexIdeaSpec.ts) | 30 | `resourceIndexIdeaSpec` | — |
+| [`frontend/src/features/vault/editor/block-editor/schema.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/schema.ts) | 46 | `createEditorSchema` | — |
 | [`frontend/src/features/vault/editor/block-editor/transclusionDocument.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/transclusionDocument.ts) | 10 | `replaceTransclusion` | — |
 | [`frontend/src/features/vault/editor/block-editor/useDropBridge.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/useDropBridge.ts) | 12 | `useDropBridge` | — |
 | [`frontend/src/features/vault/editor/block-editor/useEditorPersistence.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/useEditorPersistence.ts) | 217 | `useEditorPersistence` | — |
@@ -1666,20 +1667,21 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | [`frontend/src/shared/editor/managedMarkdownUtils.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/managedMarkdownUtils.ts) | 80 | `normalizeManagedBlockSpacing`, `stripManagedBlockMarkers` | — |
 | [`frontend/src/shared/editor/markdown-mapper/colors.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/colors.ts) | 195 | `normalizeBlockNoteColor` | — |
 | [`frontend/src/shared/editor/markdown-mapper/model.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/model.ts) | 95 | `createSerializationContext`, `isInlineNode`, `isMarkdownBlock`, `isMarkdownParserEditor`, `isRecord`, `isUnknownArray`, `legacyString`, `legacyStringOrEmpty`, `propsOf`, `stylesOf`, `toBlockArray`, `toInlineArray` | — |
-| [`frontend/src/shared/editor/markdown-mapper/parse-directives.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/parse-directives.ts) | 310 | `richMarkdownToBlocks` | — |
+| [`frontend/src/shared/editor/markdown-mapper/parse-directives.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/parse-directives.ts) | 312 | `richMarkdownToBlocks` | — |
 | [`frontend/src/shared/editor/markdown-mapper/parse-inline.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/parse-inline.ts) | 367 | `processInlineSyntax` | — |
 | [`frontend/src/shared/editor/markdown-mapper/parse-plain.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/parse-plain.ts) | 291 | `extractStyledBlockWrapper`, `parseInlineFromMarkdown`, `parsePlainMarkdownBlock` | — |
 | [`frontend/src/shared/editor/markdown-mapper/parse-promotions.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/parse-promotions.ts) | 272 | `promoteParsedBlocks` | — |
+| [`frontend/src/shared/editor/markdown-mapper/parse-resource-index.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/parse-resource-index.ts) | 44 | `makeResourceIndexBlock` | — |
 | [`frontend/src/shared/editor/markdown-mapper/parse-table.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/parse-table.ts) | 77 | `isTableStart`, `parseTable` | — |
 | [`frontend/src/shared/editor/markdown-mapper/protocol.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/protocol.ts) | 44 | `CORRUPTED_FILE_PROTOCOL_SENTINEL`, `FILE_PROTOCOL_SENTINEL`, `LEGACY_FILE_PROTOCOL_SENTINEL`, `fileUrlToSentinel`, `normalizeCalloutType`, `sentinelToFileUrl` | — |
-| [`frontend/src/shared/editor/markdown-mapper/serialize-blocks.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/serialize-blocks.ts) | 327 | `blocksToRichMarkdown` | — |
+| [`frontend/src/shared/editor/markdown-mapper/serialize-blocks.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/serialize-blocks.ts) | 361 | `blocksToRichMarkdown`, `snapshotResourceIndexes` | — |
 | [`frontend/src/shared/editor/markdown-mapper/serialize-inline.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper/serialize-inline.ts) | 240 | `codeBlockText`, `inlineContentToMarkdown` | — |
 | [`frontend/src/shared/editor/markdown-mapper.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/markdown-mapper.ts) | 7 | — | — |
 | [`frontend/src/shared/editor/page-hover-card/DeferredPageHoverCard.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/page-hover-card/DeferredPageHoverCard.tsx) | 3 | `DeferredPageHoverCard` | — |
 | [`frontend/src/shared/editor/page-hover-card/pageHoverCardModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/page-hover-card/pageHoverCardModel.ts) | 148 | `formatHoverMetadataValue`, `invalidateHoverPreviewCache`, `normalizeHoverPreview`, `pickHoverWebUrl`, `readHoverPreviewCache`, `visibleHoverProperties`, `writeHoverPreviewCache` | — |
 | [`frontend/src/shared/editor/remarkHideComments.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/remarkHideComments.ts) | 23 | `remarkHideComments` | — |
 | [`frontend/src/shared/editor/remarkVaultLinks.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/remarkVaultLinks.ts) | 93 | `remarkVaultLinks` | — |
-| [`frontend/src/shared/editor/resourceIndexFolds.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/resourceIndexFolds.ts) | 80 | `projectResourceIndexFolds`, `readFoldableResourceIndex` | — |
+| [`frontend/src/shared/editor/resourceIndexFolds.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/resourceIndexFolds.ts) | 79 | `projectResourceIndexFolds`, `readFoldableResourceIndex` | — |
 | [`frontend/src/shared/editor/useTitlePreview.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/useTitlePreview.tsx) | 137 | `useTitlePreview` | — |
 | [`frontend/src/shared/editor/vault-markdown/CitationEvidencePanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/vault-markdown/CitationEvidencePanel.tsx) | 68 | `CitationEvidencePanel` | — |
 | [`frontend/src/shared/editor/vault-markdown/RetryableImage.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/shared/editor/vault-markdown/RetryableImage.tsx) | 49 | `RetryableImage` | — |

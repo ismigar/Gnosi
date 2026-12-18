@@ -1,8 +1,8 @@
 // Gnosi displays managed resource-index branches as disclosures, while
 // the stored note remains an ordinary, portable Markdown outline.
 const RESOURCE_INDEX_START = /^<!-- gnosi:llm-wiki:start (resource:[^\s]+) -->$/u;
-const LIST_ROOT = /^(\d+)(?:\\)?\. (\[\[.+)$/u;
-const SUBNOTE = /^( +)(- \[\[.+)$/u;
+const LIST_ROOT = /^(\d+)(?:\\)?\. (.+)$/u;
+const SUBNOTE = /^( +)(- .+)$/u;
 const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/u;
 
 export function projectResourceIndexFolds(markdown: string): string {
@@ -53,7 +53,7 @@ export function projectResourceIndexFolds(markdown: string): string {
     return output.join('\n');
 }
 
-/** The visual editor keeps the generated block byte-for-byte when saving. */
+/** Locate the boundaries of a managed index without touching fenced examples. */
 export function readFoldableResourceIndex(lines: readonly string[], index: number) {
     const key = RESOURCE_INDEX_START.exec(lines[index] ?? '')?.[1];
     if (!key) return null;
@@ -72,8 +72,7 @@ export function readFoldableResourceIndex(lines: readonly string[], index: numbe
             return null;
         } else if (line === endLine) {
             const markdown = lines.slice(index, cursor + 1).join('\n');
-            return projectResourceIndexFolds(markdown) === markdown
-                ? null : { markdown, nextIndex: cursor + 1 };
+            return { markdown, nextIndex: cursor + 1 };
         }
     }
     return null;

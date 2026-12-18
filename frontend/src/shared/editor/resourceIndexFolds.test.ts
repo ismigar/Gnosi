@@ -48,6 +48,14 @@ describe('managed resource index folds', () => {
         expect(saved).toContain('    - [[support|Idea complementària]]');
     });
 
+    it('preserves the original of an unsupported custom outline instead of discarding content', async () => {
+        const custom = [start, '1. [[root]]', '   - [[child]]', '> Nota afegida', end].join('\n');
+        const parsed = await richMarkdownToBlocks(custom, BlockNoteEditor.create());
+        expect(parsed).toHaveLength(1);
+        expect(parsed[0]).toMatchObject({ type: 'resource_index' });
+        expect(blocksToRichMarkdown(parsed)).toContain('> Nota afegida');
+    });
+
     it('does not fold ordinary nested lists, examples, or notes outside the index', () => {
         const plain = '1. [[root]]\n   - [[child]]';
         const md = ['````md', start, plain, end, '````', plain,

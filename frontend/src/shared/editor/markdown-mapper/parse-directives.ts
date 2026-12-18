@@ -9,6 +9,8 @@ import {
 } from './model';
 import { parseInlineFromMarkdown, extractStyledBlockWrapper, parsePlainMarkdownBlock } from './parse-plain';
 import { promoteParsedBlocks } from './parse-promotions';
+import { makeResourceIndexBlock } from './parse-resource-index';
+import { snapshotResourceIndexes } from './serialize-blocks';
 import { isTableStart, parseTable } from './parse-table';
 import { normalizeCalloutType } from './protocol';
 
@@ -196,7 +198,7 @@ async function parseTextBuffer(
         const region = inFence ? null : readFoldableResourceIndex(lines, index);
         if (region) {
             await flushPlain(plain, blocks, editor);
-            blocks.push({ type: 'resource_index', props: { markdown: region.markdown } });
+            blocks.push(await makeResourceIndexBlock(region.markdown, editor));
             index = region.nextIndex - 1;
             continue;
         }
@@ -306,5 +308,5 @@ export async function richMarkdownToBlocks(
     if (legacyBlocks) return legacyBlocks;
     const footnotes = extractFootnotes(markdown);
     const parsed = await parseLines(footnotes.markdown.split('\n'), editor);
-    return promoteParsedBlocks(parsed, footnotes.definitions);
+    return snapshotResourceIndexes(promoteParsedBlocks(parsed, footnotes.definitions));
 }

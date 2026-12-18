@@ -138,3 +138,39 @@
   padding-inline-start: 2px;
   box-sizing: border-box;
 }
+
+/* Keep the managed boundary invisible; its nested document blocks are editable. */
+.bn-editor .bn-block:has(> :is(.react-renderer, .bn-react-node-view-renderer) [data-resource-index-boundary])
+  > :is(.react-renderer, .bn-react-node-view-renderer),
+.bn-editor .bn-block > .bn-block-content:has([data-resource-index-boundary]) {
+  display: none;
+}
+.bn-editor .bn-block:has(> :is(.react-renderer, .bn-react-node-view-renderer) [data-resource-index-boundary], > .bn-block-content [data-resource-index-boundary]) > .bn-block-group {
+  margin-left: 0;
+}
+.bn-editor [data-content-type="resource_index_idea"] .bn-toggle-wrapper {
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding-inline-start: 1.15rem;
+}
+.bn-editor .gnosi-native-index-idea {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.bn-editor .gnosi-native-index-idea::before {
+  content: attr(data-ordinal) ". ";
+  margin-inline-end: 0.3em;
+}
+.bn-editor [data-content-type="resource_index_idea"] .bn-toggle-button { order: 2; }
+.bn-editor .bn-block:not(:has(> .bn-block-group)) > [data-content-type="resource_index_idea"] .bn-toggle-button {
+  visibility: hidden;
+}
+
+.bn-editor .bn-block:has(> :is(.react-renderer, .bn-react-node-view-renderer, .bn-block-content) [data-resource-index-boundary])
+  > .bn-block-group > .bn-block-outer > .bn-block
+  :is(h1, h3, h4, h5, h6, .gnosi-native-index-idea a, .wikilink-inline) {
+  font-weight: 400;
+}

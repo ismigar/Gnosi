@@ -13,10 +13,12 @@ import { ResourceIndexBlock } from './ResourceIndexBlock';
 export function createBlockSpecs() {
     return {
             resource_index: createReactBlockSpec({
-                type: 'resource_index', propSchema: { markdown: { default: '' } }, content: 'none',
+                type: 'resource_index', propSchema: {
+                    markdown: { default: '' }, baseline: { default: '' }, nativeOutline: { default: false },
+                }, content: 'none',
             }, {
                 meta: { selectable: false },
-                render: ({ block }) => <ResourceIndexBlock markdown={block.props.markdown} />,
+                render: ({ block }) => <ResourceIndexBlock markdown={block.props.markdown} nativeOutline={block.props.nativeOutline} />,
             }),
             query: createReactBlockSpec({
                 type: 'query', propSchema: { query: { default: '' } }, content: 'none',

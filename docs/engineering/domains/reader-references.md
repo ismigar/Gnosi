@@ -642,3 +642,15 @@ Citation-key indexing checks known cached table ownership before opening keyless
 The processing dialog shows the book's spending limit in the selected display currency. The default is 5 USD. When the owner authorizes a local exception for one existing book, the dialog uses its approved cumulative ceiling and remaining additional allowance. It deducts previous charges and reservations for this resource, including earlier processing attempts. A book with no available budget remains pending with its saved passages.
 
 Each reviewer decision belongs to one passage. Gnosi saves each new finding before reserving the cost of a correction. A malformed decision leaves its valid siblings available. On resume, the reviewer must address every saved finding for the passage, and Gnosi verifies the assessment quotation against the PDF before synthesis.
+
+
+### Editing a generated resource index
+
+The visual editor recognizes the generated two-level outline between resource
+index markers and exposes its headings, ideas and subnotes as native editor
+blocks. The chevron opens a branch without switching to code view. Saving
+preserves the original Markdown when unchanged and writes edits as an ordinary
+numbered outline with nested bullets, retaining links and citations. Custom
+outlines the visual editor cannot safely represent stay in the preview and can
+still be edited in code view. This changes the index text, not the linked
+reading notes.

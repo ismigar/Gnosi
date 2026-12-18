@@ -664,3 +664,7 @@ L’index des clés de citation vérifie la table connue dans le cache avant d�
 La fenêtre de traitement affiche le plafond du livre dans la devise choisie. La valeur par défaut est de 5 USD. Si le propriétaire autorise une exception pour ce livre, la fenêtre affiche le plafond cumulé et tient compte du solde supplémentaire disponible. Elle déduit les frais et réservations de la ressource, y compris ceux des tentatives précédentes. Lorsque le budget est épuisé, le livre reste en attente et conserve les passages enregistrés.
 
 Chaque décision du réviseur correspond à un passage. Gnosi enregistre chaque nouvelle observation avant de réserver le montant de la correction. Si une réponse contient une erreur de format, les décisions valides des autres passages sont conservées. À la reprise, le réviseur doit répondre à chaque observation en attente et Gnosi vérifie la citation de son évaluation dans le PDF avant la synthèse.
+
+### Modifier un index de ressource généré
+
+L’éditeur visuel affiche les titres, les idées et les sous-notes de l’index sous forme de blocs modifiables. Le chevron déplie les sous-notes sans ouvrir la vue code. L’enregistrement préserve le Markdown, les liens et les citations. Les plans personnalisés qui ne peuvent pas être représentés sans risque restent affichés dans l’aperçu et peuvent être modifiés dans la vue code. Cela modifie le texte de l’index, pas les notes de lecture liées.
