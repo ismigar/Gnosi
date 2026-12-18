@@ -130,3 +130,32 @@ test('tray controller keeps Windows/Linux alive on close only when enabled', () 
   assert.equal(destroyed, 1);
   assert.equal(winTray.shouldKeepRunningOnWindowClose(), false);
 });
+
+test('native notification failure uses macOS fallback once and passes text as arguments', () => {
+  for (const [platform, expectedCalls] of [['darwin', 1], ['linux', 0], ['win32', 0]]) {
+    FakeNotification.instances = [];
+    const calls = [];
+    const bridge = createNotificationBridge({
+      getBackendURL: () => 'http://127.0.0.1:5002',
+      NotificationClass: FakeNotification,
+      isAnyWindowFocused: () => false,
+      focusOrOpenWindow: () => assert.fail('failure must not focus the window'),
+      sendNavigateTarget: () => assert.fail('failure must not navigate'),
+      platform,
+      runMacNotification: (args, callback) => { calls.push(args); callback(null); },
+    });
+    const body = 'Literal "quoted" body\nwith Unicode: à';
+    assert.equal(bridge.showNativeNotification({
+      title: 'Gnosi', message: body, deliver_os: true, silent: true,
+    }), true);
+    assert.equal(calls.length, 0);
+    FakeNotification.instances[0].emit('failed');
+    FakeNotification.instances[0].emit('failed');
+    assert.equal(calls.length, expectedCalls);
+    if (expectedCalls) {
+      assert.equal(calls[0][0], '-e');
+      assert.ok(!calls[0][1].includes(body));
+      assert.deepEqual(calls[0].slice(2), ['--', 'Gnosi', body, 'silent']);
+    }
+  }
+});

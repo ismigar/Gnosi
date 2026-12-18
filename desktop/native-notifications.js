@@ -1,7 +1,18 @@
 // @ts-check
 'use strict';
 
+const { execFile } = require('node:child_process');
 const http = require('node:http');
+
+const MAC_NOTIFICATION_SCRIPT = [
+  'on run argv',
+  '  if item 3 of argv is "silent" then',
+  '    display notification (item 2 of argv) with title (item 1 of argv)',
+  '  else',
+  '    display notification (item 2 of argv) with title (item 1 of argv) sound name "default"',
+  '  end if',
+  'end run',
+].join('\n');
 
 /**
  * Parse complete SSE frames from a rolling text buffer.
@@ -55,6 +66,8 @@ function isRecord(value) {
  *   sendNavigateTarget: (payload: { id?: string; category?: string; actionTarget: Record<string, unknown> }) => void;
  *   onSettingsUpdate?: (settings: Record<string, unknown>) => void;
  *   httpModule?: Pick<typeof http, 'get'>;
+ *   platform?: NodeJS.Platform;
+ *   runMacNotification?: (args: string[], callback: (error: Error | null) => void) => void;
  *   log?: (...args: unknown[]) => void;
  * }} options
  */
@@ -67,6 +80,10 @@ function createNotificationBridge(options) {
     sendNavigateTarget,
     onSettingsUpdate = () => {},
     httpModule = http,
+    platform = process.platform,
+    runMacNotification = (args, callback) => {
+      execFile('/usr/bin/osascript', args, { timeout: 5000 }, callback);
+    },
     log = () => {},
   } = options;
 
@@ -97,6 +114,17 @@ function createNotificationBridge(options) {
       activeNotifications.delete(notif);
     };
     notif.once('close', cleanup);
+    notif.once('failed', () => {
+      if (!activeNotifications.delete(notif)) return;
+      log('Native notification failed');
+      if (platform !== 'darwin') return;
+      // Pass notification text as arguments, never as executable AppleScript.
+      const clean = (/** @type {string} */ value) => value.replace(/\0/g, '');
+      runMacNotification(
+        ['-e', MAC_NOTIFICATION_SCRIPT, '--', clean(title), clean(body), silent ? 'silent' : 'sound'],
+        error => { if (error) log('macOS notification fallback failed'); },
+      );
+    });
     notif.once('click', () => {
       cleanup();
       focusOrOpenWindow();
