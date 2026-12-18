@@ -214,6 +214,43 @@ def _validate_audit(worker: ContextualReader, primary: dict[str, object], citati
     if citation_issues and any(citation_issues(checked, worker.origins)):
         raise AuditCitationIssue(lambda: citation_slots(worker, answer, primary, sources, citation_issues))
 
+def _audit_findings_in_batches(
+    worker: ContextualReader, reviewer: ReviewRuntime, primary: dict[str, object],
+    drafts: list[dict[str, object]], evidence: list[dict[str, object]], plan: dict[str, object],
+    citation_issues: CitationCheck | None, findings: list[str], reference_owner: str,
+    references: Any, retained_context: str,
+) -> tuple[str, dict[str, object]]:
+    # Keep each answer independently resumable with an identity bound to
+    # its exact findings. Conflicting proposed edits cannot be combined.
+    from backend.domains.llm_wiki.audit_resume_merge import merge_audit_answers
+    batches = list(finding_batches(findings))
+    answers = []
+    for batch in batches:
+        _, batch_answer = audit_passage(worker, reviewer, primary, drafts, evidence, plan, {}, citation_issues,
+                                  findings=batch, reference_owner=reference_owner, references=references,
+                                  retained_context=retained_context)
+        answers.append(batch_answer)
+    merged = merge_audit_answers(answers, batches)
+    checked_sources = [primary, *(s for s in evidence if segment_source_key(s) != segment_source_key(primary))]
+    source_context = page_context(worker.pdf_edges, checked_sources, checked_sources)
+    _validate_audit(worker, primary, citation_issues, merged, drafts, [*checked_sources, *source_context.additions])
+    check_resolutions(merged, named_findings(finding_coverage(findings)))
+    return fingerprint(["bounded-audit", reviewer.identity, reference_owner, findings, retained_context, merged]), merged
+
+
+def _validate_audit_transport(worker: ContextualReader,
+                              validate: Callable[[dict[str, object], list[dict[str, object]], list[dict[str, object]]], None],
+                              answer: dict[str, object], subset: list[dict[str, object]],
+                              sources: list[dict[str, object]]) -> None:
+    try:
+        validate_schema(without_resolutions(answer), audit_schema(len(subset), worker.dimensions, bound_sources=True))
+        validate(answer, subset, sources)
+    except AuditCitationIssue:
+        raise
+    except ValueError as error:
+        raise PassageReviewIssue(str(error)) from error
+
+
 def audit_passage(worker: ContextualReader, reviewer: ReviewRuntime, primary: dict[str, object],
                   drafts: list[dict[str, object]], evidence: list[dict[str, object]],
                   plan: dict[str, object], saved: dict[str, Any],
@@ -224,22 +261,8 @@ def audit_passage(worker: ContextualReader, reviewer: ReviewRuntime, primary: di
                   ) -> tuple[str, dict[str, object]]:
     from backend.domains.llm_wiki.audit_groups import passage_coverage
     if findings and len(findings) > FINDINGS_PER_REVIEW and not lookup_only:
-        # Keep each answer independently resumable with an identity bound to
-        # its exact findings. Conflicting proposed edits cannot be combined.
-        from backend.domains.llm_wiki.audit_resume_merge import merge_audit_answers
-        batches = list(finding_batches(findings))
-        answers = []
-        for batch in batches:
-            _, batch_answer = audit_passage(worker, reviewer, primary, drafts, evidence, plan, {}, citation_issues,
-                                      findings=batch, reference_owner=reference_owner, references=references,
-                                      retained_context=retained_context)
-            answers.append(batch_answer)
-        merged = merge_audit_answers(answers, batches)
-        checked_sources = [primary, *(s for s in evidence if segment_source_key(s) != segment_source_key(primary))]
-        source_context = page_context(worker.pdf_edges, checked_sources, checked_sources)
-        _validate_audit(worker, primary, citation_issues, merged, drafts, [*checked_sources, *source_context.additions])
-        check_resolutions(merged, named_findings(finding_coverage(findings)))
-        return fingerprint(["bounded-audit", reviewer.identity, reference_owner, findings, retained_context, merged]), merged
+        return _audit_findings_in_batches(worker, reviewer, primary, drafts, evidence, plan, citation_issues,
+                                         findings, reference_owner, references, retained_context)
     coverage = [] if fresh_source else passage_coverage(plan, primary)
     if retained_context:
         coverage.append(retained_context)
@@ -261,14 +284,7 @@ def audit_passage(worker: ContextualReader, reviewer: ReviewRuntime, primary: di
         return {**request, "prior_review_references": mapping} if mapping else request
     payload = bind_references(payload, evidence)
     validate = partial(_validate_audit, worker, primary, citation_issues)
-    def validate_transport(answer: dict[str, object], subset: list[dict[str, object]], sources: list[dict[str, object]]) -> None:
-        try:
-            validate_schema(without_resolutions(answer), audit_schema(len(subset), worker.dimensions, bound_sources=True))
-            validate(answer, subset, sources)
-        except AuditCitationIssue:
-            raise
-        except ValueError as error:
-            raise PassageReviewIssue(str(error)) from error
+    validate_transport = partial(_validate_audit_transport, worker, validate)
 
     def validate_complete(answer: dict[str, object]) -> None:
         check_resolutions(answer, required)
@@ -417,6 +433,24 @@ class AuditTask:
             _stage_findings(self.engine, self.worker, self.case, self.outstanding, reported)
 
 
+def _record_audit_issue(task: AuditTask, error: PassageReviewIssue, pending: dict[str, Any]) -> None:
+    case, engine = task.case, task.engine
+    if task.recheck_key:
+        if not task.manual:
+            issues = error.issues if isinstance(error, ReportedAuditIssues) else [str(error)]
+            pending[case.occurrence] = {**pending_review(task.worker, case, " ".join(issues)),
+                                        "audit_findings": issues, "manual_review_key": task.recheck_key}
+            engine.state["completed"] = False
+            engine.save()
+        return
+    task.stage(error.issues if isinstance(error, ReportedAuditIssues) else [str(error)])
+    if case.occurrence not in pending:
+        pending[case.occurrence] = {**pending_review(task.worker, case, str(error)),
+                                    "audit_findings": task.outstanding}
+        engine.state["completed"] = False
+        engine.save()
+
+
 def run_individual_audits(engine: SemanticReader, reviewer: ReviewRuntime,
                           cases: list[ReviewPassage], blocked: set[str]) -> dict[int, tuple[dict[str, object], list[str]]]:
     from backend.services.reading_budget import ReadingBudgetError
@@ -435,21 +469,7 @@ def run_individual_audits(engine: SemanticReader, reviewer: ReviewRuntime,
         task, error = outcome.item, outcome.error
         case = task.case
         if isinstance(error, PassageReviewIssue):
-            if task.recheck_key:
-                if not task.manual:
-                    issues = error.issues if isinstance(error, ReportedAuditIssues) else [str(error)]
-                    pending[case.occurrence] = {**pending_review(task.worker, case, " ".join(issues)),
-                                                "audit_findings": issues, "manual_review_key": task.recheck_key}
-                    engine.state["completed"] = False
-                    engine.save()
-                unresolved.add(task.index)
-                return None
-            task.stage(error.issues if isinstance(error, ReportedAuditIssues) else [str(error)])
-            if case.occurrence not in pending:
-                pending[case.occurrence] = {**pending_review(task.worker, case, str(error)),
-                                            "audit_findings": task.outstanding}
-                engine.state["completed"] = False
-                engine.save()
+            _record_audit_issue(task, error, pending)
             unresolved.add(task.index)
         elif error is not None:
             if not is_sibling_stop(error):

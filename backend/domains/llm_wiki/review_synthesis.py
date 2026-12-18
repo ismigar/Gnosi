@@ -277,6 +277,61 @@ def _remaining_editorial(engine: SemanticReader, worker: ContextualReader, revie
     return result
 
 
+def _synthesis_pairs(engine: SemanticReader, worker: ContextualReader,
+                     material_ready: list[tuple[dict[str, object], dict[str, object]]] | None,
+                     saved: dict[str, Any], questions: bool
+                     ) -> tuple[list[list[dict[str, Any]]], bool, bool, bool, bool, bool, bool]:
+    # Replaying the same paid answer must not authorize an edit rejected by the original rules.
+    standalone = "review_pair_hints" in engine.state
+    # A saved answer is bound to the candidates it saw under its original policy.
+    # Replay may have been produced on either side of the nomination change.
+    policy = bool(questions and (not saved or saved.get("repeated_titles")))
+    phrase_policy = bool(questions and (not saved or saved.get("phrase_pairs")))
+    evidence_policy = bool(phrase_policy and engine.state.get("claim_memory") == 3
+                           and (not saved or saved.get("repeated_evidence")))
+    editorial_policy = bool(evidence_policy and engine.state.get("document_editorial")
+                            and (not saved or saved.get("document_editorial")))
+    sample_policy = bool(editorial_policy and (not saved or saved.get("sample_policy")))
+    if editorial_policy:
+        pairs = _nominations(engine, worker, material_ready, questions, repeated_titles=policy,
+                             phrase_pairs=True, repeated_evidence=True, document_editorial=True, sample_policy=sample_policy)
+    elif evidence_policy:
+        pairs = _nominations(engine, worker, material_ready, questions, repeated_titles=policy,
+                             phrase_pairs=True, repeated_evidence=True)
+    elif phrase_policy:
+        pairs = _nominations(engine, worker, material_ready, questions, repeated_titles=policy, phrase_pairs=True)
+    else:
+        pairs = _nominations(engine, worker, material_ready, questions, repeated_titles=policy)
+
+    return pairs, standalone, policy, phrase_policy, evidence_policy, editorial_policy, sample_policy
+
+
+def _fit_synthesis_evidence(worker: ContextualReader, reviewer: ReviewRuntime, *,
+                            payload: dict[str, Any], global_map: str, notes_map: str,
+                            findings: list[dict[str, object]], base: dict[str, Any], instruction: str,
+                            fits: Callable[[str, dict[str, object]], bool]) -> dict[str, Any]:
+    if not fits("source-synthesis", payload):
+        material: list[dict[str, object]] = [{"source_map": global_map}, {"notes_map": notes_map}]
+        for finding in findings:
+            corrections = finding["corrections"]
+            if isinstance(corrections, list) and len(corrections) > 1:
+                material.extend({**finding, "corrections": [change]} for change in corrections)
+            else:
+                material.append(finding)
+        def complete_fits(items: list[dict[str, object]]) -> bool:
+            return fits("source-synthesis", {**base, "reviewed_evidence": items, "instruction": instruction})
+        summaries = reduce_for_context(worker, reviewer, material, complete_fits)
+        payload = {**base, "reviewed_evidence": summaries, "instruction": instruction}
+    return payload
+
+
+def _finish_editorial(engine: SemanticReader, worker: ContextualReader, reviewer: ReviewRuntime,
+                      enabled: bool, pairs: list[list[dict[str, Any]]], positions: list[int]) -> None:
+    if enabled:
+        engine.state["unit_joins"].extend(_remaining_editorial(engine, worker, reviewer, pairs, positions))
+        engine.save()
+
+
 def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: ReviewRuntime, global_map: str,
                notes_map: str, findings: list[dict[str, object]], *,
                reviewed: list[tuple[dict[str, object], dict[str, object]]] | None = None,
@@ -300,27 +355,8 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
         return str(saved["answer"]["summary"]).strip()
     material_ready = reviewed if engine.state.get("units_prepared") else None
     questions = bool(engine.state.get("hierarchical_reading"))
-    # Replaying the same paid answer must not authorize an edit rejected by the original rules.
-    standalone = "review_pair_hints" in engine.state
-    # A saved answer is bound to the candidates it saw under its original policy.
-    # Replay may have been produced on either side of the nomination change.
-    policy = bool(questions and (not saved or saved.get("repeated_titles")))
-    phrase_policy = bool(questions and (not saved or saved.get("phrase_pairs")))
-    evidence_policy = bool(phrase_policy and engine.state.get("claim_memory") == 3
-                           and (not saved or saved.get("repeated_evidence")))
-    editorial_policy = bool(evidence_policy and engine.state.get("document_editorial")
-                            and (not saved or saved.get("document_editorial")))
-    sample_policy = bool(editorial_policy and (not saved or saved.get("sample_policy")))
-    if editorial_policy:
-        pairs = _nominations(engine, worker, material_ready, questions, repeated_titles=policy,
-                             phrase_pairs=True, repeated_evidence=True, document_editorial=True, sample_policy=sample_policy)
-    elif evidence_policy:
-        pairs = _nominations(engine, worker, material_ready, questions, repeated_titles=policy,
-                             phrase_pairs=True, repeated_evidence=True)
-    elif phrase_policy:
-        pairs = _nominations(engine, worker, material_ready, questions, repeated_titles=policy, phrase_pairs=True)
-    else:
-        pairs = _nominations(engine, worker, material_ready, questions, repeated_titles=policy)
+    pairs, standalone, policy, phrase_policy, evidence_policy, editorial_policy, sample_policy = _synthesis_pairs(
+        engine, worker, material_ready, saved, questions)
 
     def receipt(options: list[list[dict[str, Any]]], *, legacy: bool) -> str:
         shown = offer({"instruction": ""}, options, questions=questions and not legacy)
@@ -345,9 +381,7 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
         _validate_final(saved["answer"], schema)
         engine.state["unit_joins"] = review_decisions(chosen, saved["answer"], language=worker.language,
                                                       standalone=standalone, flag_declined=standalone)
-        if editorial_policy:
-            engine.state["unit_joins"].extend(_remaining_editorial(engine, worker, reviewer, pairs, positions))
-            engine.save()
+        _finish_editorial(engine, worker, reviewer, editorial_policy, pairs, positions)
         return str(saved["answer"]["summary"]).strip()
 
     original = pairs
@@ -357,18 +391,8 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
     def fits(phase: str, value: dict[str, object]) -> bool:
         return fits_review(reviewer, phase, worker.title, worker.language, value)
 
-    if not fits("source-synthesis", payload):
-        material: list[dict[str, object]] = [{"source_map": global_map}, {"notes_map": notes_map}]
-        for finding in findings:
-            corrections = finding["corrections"]
-            if isinstance(corrections, list) and len(corrections) > 1:
-                material.extend({**finding, "corrections": [change]} for change in corrections)
-            else:
-                material.append(finding)
-        def complete_fits(items: list[dict[str, object]]) -> bool:
-            return fits("source-synthesis", {**base, "reviewed_evidence": items, "instruction": instruction})
-        summaries = reduce_for_context(worker, reviewer, material, complete_fits)
-        payload = {**base, "reviewed_evidence": summaries, "instruction": instruction}
+    payload = _fit_synthesis_evidence(worker, reviewer, payload=payload, global_map=global_map,
+                                      notes_map=notes_map, findings=findings, base=base, instruction=instruction, fits=fits)
     # Offer edits only in space left after accounting for *all* review findings.
     # A verbose pair need not crowd out shorter ones below it. Never trim a
     # pair's evidence. Bind the actual order for one-based decisions on resume.
@@ -403,7 +427,5 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
         **({"sample_policy": True} if sample_policy else {})}
     engine.reader.models.extend(worker.models)
     engine.save()
-    if editorial_policy:
-        engine.state["unit_joins"].extend(_remaining_editorial(engine, worker, reviewer, original, selected))
-        engine.save()
+    _finish_editorial(engine, worker, reviewer, editorial_policy, original, selected)
     return str(final["summary"]).strip()

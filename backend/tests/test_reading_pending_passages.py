@@ -195,7 +195,7 @@ def test_independent_audits_continue_and_synthesis_waits_for_the_last_passage():
     def audit(prompt, validate, timeout):
         request = json.loads(prompt)
         if request["phase"] == "source-synthesis":
-            attempts.append("synthesis")
+            attempts.append("synthesis" if "reviewed_passages" in request else "editorial")
             answer = {"summary": "The four passages were checked."}
         else:
             original = request["original"]["text"]
@@ -222,7 +222,7 @@ def test_independent_audits_continue_and_synthesis_waits_for_the_last_passage():
     resumed.job_id = "after"
     attach_reviewer(resumed, audit)
     result, _ = resumed.run()
-    assert result["reviewed"] and attempts == ["Argument 0", "synthesis"]
+    assert result["reviewed"] and attempts == ["Argument 0", "synthesis", "editorial"]
     assert not checkpoints["after", "semantic-state"]["pending_audits"]
 
 
@@ -819,7 +819,7 @@ def test_scoped_body_repair_keeps_bound_adjoining_context_in_source_order(mode):
             validate_resolution_proofs(proof, findings, [corrected], [primary], [before], sources)
 
 
-def test_resume_after_audits_only_requests_final_synthesis(monkeypatch, tmp_path):
+def test_resume_after_audits_requests_one_final_synthesis_and_separate_editorial_review(monkeypatch, tmp_path):
     reader, _, checkpoints = setup(count=4)
 
     def audit(prompt, validate, timeout):
@@ -869,14 +869,17 @@ def test_resume_after_audits_only_requests_final_synthesis(monkeypatch, tmp_path
     phases = []
 
     def finish(prompt, validate, timeout):
-        phases.append(json.loads(prompt)["phase"])
+        request = json.loads(prompt)
+        phase = request["phase"]
+        editorial = phase == "source-synthesis" and "possible_equivalents" in request and "reviewed_passages" not in request
+        phases.append("editorial" if editorial else phase)
         answer = {"summary": "The four passages were checked."}
         validate(answer)
         return encoded(answer), "reviewer-model"
 
     attach_reviewer(resumed, finish)
     result, _ = resumed.run()
-    assert result["reviewed"] and phases == ["source-synthesis"] and not calls
+    assert result["reviewed"] and phases == ["source-synthesis", "editorial"] and not calls
 
 
 def test_synthesis_only_blocks_unplanned_generation_before_dispatch():

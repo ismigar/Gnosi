@@ -103,6 +103,29 @@ def _ask_correction(worker: ContextualReader, reviewer: ReviewRuntime, entries: 
     return ask(reviewer, payload)
 
 
+def _record_truncated_slot(entry: Correction, pending: dict[str, Any], slot: str, *,
+                           partial_findings: dict[str, list[str]],
+                           partial_dispositions: dict[str, dict[str, list[str]]],
+                           partial_new: dict[str, list[str]], single: bool) -> None:
+    case = entry.case
+    additions = partial_findings.get(slot, [])
+    dispositions = {k: v for k, v in partial_dispositions.get(slot, {}).items()
+                    if k in named_findings(finding_coverage(entry.findings))}
+    if dispositions:
+        # The stored request already owns these objections. Keep the
+        # latest explanations without multiplying the next schema.
+        pending[case.occurrence]['audit_disposition_diagnostics'] = dispositions
+        rephrased = {reason for values in dispositions.values() for reason in values}
+        explicit = set(partial_new.get(slot, []))
+        additions = [value for value in additions if value in explicit or value not in rephrased]
+    if single:
+        pending[case.occurrence]['grouped_correction'] = {
+            'key': entry.key, 'findings': entry.findings, 'decision': {}, 'unassigned': [],
+            'reason': 'A single passage exceeded the visual correction output limit'}
+    if additions:
+        pending[case.occurrence]['audit_findings'] = list(dict.fromkeys([*entry.findings, *additions]))
+
+
 def _correct(engine: SemanticReader, worker: ContextualReader, reviewer: ReviewRuntime, entries: list[Correction]) -> None:
     from backend.domains.llm_wiki.independent_review import fits_review
 
@@ -150,22 +173,9 @@ def _correct(engine: SemanticReader, worker: ContextualReader, reviewer: ReviewR
         case = entry.case
         slot = f'passage_{i}'
         if truncated and slot not in answers:
-            additions = partial_findings.get(slot, [])
-            dispositions = {k: v for k, v in partial_dispositions.get(slot, {}).items()
-                            if k in named_findings(finding_coverage(entry.findings))}
-            if dispositions:
-                # The stored request already owns these objections. Keep the
-                # latest explanations without multiplying the next schema.
-                pending[case.occurrence]['audit_disposition_diagnostics'] = dispositions
-                rephrased = {reason for values in dispositions.values() for reason in values}
-                explicit = set(partial_new.get(slot, []))
-                additions = [value for value in additions if value in explicit or value not in rephrased]
-            if len(entries) == 1:
-                pending[case.occurrence]['grouped_correction'] = {
-                    'key': entry.key, 'findings': entry.findings, 'decision': {}, 'unassigned': [],
-                    'reason': 'A single passage exceeded the visual correction output limit'}
-            if additions:
-                pending[case.occurrence]['audit_findings'] = list(dict.fromkeys([*entry.findings, *additions]))
+            _record_truncated_slot(entry, pending, slot, partial_findings=partial_findings,
+                                   partial_dispositions=partial_dispositions, partial_new=partial_new,
+                                   single=len(entries) == 1)
             continue
         decision = record(answers.get(slot))
         try:

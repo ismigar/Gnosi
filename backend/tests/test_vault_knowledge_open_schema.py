@@ -48,10 +48,23 @@ def test_schema_dependency_keeps_late_registry_and_property_callbacks(
     monkeypatch.setattr(facade, "save_registry", save)
     monkeypatch.setattr(schema, "_brain_property", new_property)
     assert schema.ensure_brain_table_schema("brain", "ca") == 8
-    assert events[0] == "enter" and events[-2:] == ["save", "exit"]
+    # Both the base fields and the subitems setting are committed in their
+    # own mutation scopes; the intervening sections check can be read-only.
+    assert events.count("save") == 2
+    assert events[0] == "enter" and events[-1] == "exit"
+    assert events.count("enter") == events.count("exit")
+    depth = 0
+    for event in events:
+        if event == "enter":
+            depth += 1
+        elif event == "exit":
+            depth -= 1
+        elif event == "save":
+            assert depth == 1
+    assert depth == 0
     events.clear()
     assert schema.ensure_brain_table_schema("brain", "ca") == 0
-    assert events == ["enter", "exit", "enter", "exit"]
+    assert events and events == ["enter", "exit"] * (len(events) // 2)
 
 
 @pytest.mark.parametrize("entry", [None, 7, False, "bad", []])

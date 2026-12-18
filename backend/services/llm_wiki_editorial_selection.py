@@ -184,6 +184,34 @@ def refresh_if_choices_changed(page_id: str, old: PageMetadata, new: PageMetadat
         llm_wiki_index_jobs.refresh_published_resource(brain, config, source, resource, {"index_changed_ids": [page_id]})
 
 
+def _validate_editorial_edges(choices: list[dict[str, str]], by_id: dict[str, dict[str, str]]) -> None:
+    from backend.services.llm_wiki_actions import LlmWikiActionError
+
+    # Validate all edges before changing anything. A complementary idea may
+    # refer to a principal awaiting validation but never to another child.
+    for note in choices:
+        relation = note.get("primary_id") or ""
+        if ((note["kind"] == "support" and (not relation or relation == note["id"] or relation not in by_id
+                                            or by_id[relation]["kind"] not in {"principal", "review"}))
+                or (note["kind"] != "support" and relation)):
+            raise LlmWikiActionError(422, "editorial_layout_invalid_parent")
+
+
+def _validate_native_ancestry(by_id: dict[str, dict[str, str]], native_ancestry: dict[str, str]) -> None:
+    from backend.services.llm_wiki_actions import LlmWikiActionError
+
+    for ident, note in by_id.items():
+        if note["kind"] != "support":
+            continue
+        seen = {ident}
+        cursor = native_ancestry[ident]
+        while cursor:
+            if cursor in seen or cursor not in native_ancestry:
+                raise LlmWikiActionError(409, "editorial_layout_keeps_existing_native_parent")
+            seen.add(cursor)
+            cursor = native_ancestry[cursor]
+
+
 async def apply_reviewed_layout(resource: str, source: str, choices: list[dict[str, str]],
                                 context: object) -> dict[str, int]:
     """Apply a complete previously reviewed layout without extraction or model calls."""
@@ -211,14 +239,7 @@ async def apply_reviewed_layout(resource: str, source: str, choices: list[dict[s
     by_id = {row["id"]: row for row in choices}
     if len(choices) != len(by_id) or len(by_id) != len(keys):
         raise LlmWikiActionError(409, "editorial_layout_requires_exact_active_notes")
-    # Validate all edges before changing anything. A complementary idea may
-    # refer to a principal awaiting validation but never to another child.
-    for note in choices:
-        relation = note.get("primary_id") or ""
-        if ((note["kind"] == "support" and (not relation or relation == note["id"] or relation not in by_id
-                                            or by_id[relation]["kind"] not in {"principal", "review"}))
-                or (note["kind"] != "support" and relation)):
-            raise LlmWikiActionError(422, "editorial_layout_invalid_parent")
+    _validate_editorial_edges(choices, by_id)
     await asyncio.to_thread(ensure_brain_fields_for_layout, brain, str(config.get("ui_locale") or "en"))
     schema = await asyncio.to_thread(vr._table_by_id, brain) or {}  # noqa: SLF001
     status = role_property(schema, "llm-wiki", "editorial_selection")
@@ -255,16 +276,7 @@ async def apply_reviewed_layout(resource: str, source: str, choices: list[dict[s
         if current != label or single_target(current_related) != target or any(
                 k in patch and previous.get(k) != patch[k] for k in ("parent_id", "llm_wiki_editorial_parent_id")):
             patch_list.append((ident, etag, {str(k): v for k, v in patch.items()}))
-    for ident, note in by_id.items():
-        if note["kind"] != "support":
-            continue
-        seen = {ident}
-        cursor = native_ancestry[ident]
-        while cursor:
-            if cursor in seen or cursor not in native_ancestry:
-                raise LlmWikiActionError(409, "editorial_layout_keeps_existing_native_parent")
-            seen.add(cursor)
-            cursor = native_ancestry[cursor]
+    _validate_native_ancestry(by_id, native_ancestry)
     for ident, etag, changes in patch_list:
         if not await asyncio.to_thread(_unchanged_publication, job, source, resource):
             raise LlmWikiActionError(409, "editorial_layout_publication_changed")

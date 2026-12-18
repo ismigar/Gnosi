@@ -76,28 +76,7 @@ class SemanticReader:
         from backend.domains.llm_wiki.section_links import Citation, saved_citations
         self._source_citations: dict[Citation, None] = {}
         self.resume_map_jobs = candidates
-        selected_resume = False
-        legacy_revision = getattr(self.deps, "legacy_reader_revision", None)
-        for candidate in candidates:
-            checkpoint = self.deps.load_checkpoint(candidate, "semantic-state")
-            self._source_citations.update(saved_citations(checkpoint))
-            saved = resume_semantic_state(checkpoint,
-                                          identity, self.state["identity_parts"], self.state["reading_context"],
-                                          (lambda: legacy_revision(candidate)) if legacy_revision else None)
-            if (saved is not None
-                    and (not selected_resume or state_progress(saved) > state_progress(self.state))):
-                selected_resume = True
-                self.state = deepcopy(saved)
-                reader.resume_job_id = candidate
-                if self.deps.resume_job_status:
-                    error = str(self.deps.resume_job_status(candidate).get("error") or "")
-                    if reduce_batch(self.state, error):
-                        cap = batch_limit(self.deps.batch_size, self.state)
-                        requests = self.state.get("extraction_requests")
-                        if isinstance(requests, dict):
-                            for key in [k for k, req in requests.items() if len(req.get("chunks", ())) > cap]:
-                                del requests[key]
-                    resume_incomplete_review(self.state, error)
+        selected_resume = self._restore_checkpoint_candidates(reader, candidates, identity)
         if selected_resume:
             from backend.domains.llm_wiki.review_synthesis import refresh_restated_claim_review
             refresh_restated_claim_review(self.state, getattr(getattr(self.deps, "reviewer", None), "identity", ""))
@@ -140,6 +119,33 @@ class SemanticReader:
                 validate_boundary_coverage(row.get('reason', ''))
         reader.models.extend(self.state.get("models", []))
         self.save()
+
+    def _restore_checkpoint_candidates(self, reader: ContextualReader, candidates: list[str],
+                                       identity: str) -> bool:
+        from backend.domains.llm_wiki.section_links import saved_citations
+        selected_resume = False
+        legacy_revision = getattr(self.deps, "legacy_reader_revision", None)
+        for candidate in candidates:
+            checkpoint = self.deps.load_checkpoint(candidate, "semantic-state")
+            self._source_citations.update(saved_citations(checkpoint))
+            saved = resume_semantic_state(checkpoint,
+                                          identity, self.state["identity_parts"], self.state["reading_context"],
+                                          (lambda: legacy_revision(candidate)) if legacy_revision else None)
+            if (saved is not None
+                    and (not selected_resume or state_progress(saved) > state_progress(self.state))):
+                selected_resume = True
+                self.state = deepcopy(saved)
+                reader.resume_job_id = candidate
+                if self.deps.resume_job_status:
+                    error = str(self.deps.resume_job_status(candidate).get("error") or "")
+                    if reduce_batch(self.state, error):
+                        cap = batch_limit(self.deps.batch_size, self.state)
+                        requests = self.state.get("extraction_requests")
+                        if isinstance(requests, dict):
+                            for key in [k for k, req in requests.items() if len(req.get("chunks", ())) > cap]:
+                                del requests[key]
+                    resume_incomplete_review(self.state, error)
+        return selected_resume
 
     def save(self) -> None:
         self.state["models"] = list(dict.fromkeys(self.reader.models))

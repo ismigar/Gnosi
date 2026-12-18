@@ -67,6 +67,24 @@ class _OutputOptions(TypedDict, total=False):
     observe_model_output: Callable[[str, bool], None]
 
 
+def _structured_output_options(
+    draft_schema: dict[str, Any] | None, envelope: Any, individual: bool, source_review: bool,
+    selection: QuoteSelection | None, validate: Callable[[dict[str, object]], None],
+    observe: Callable[[str, bool], None], observe_review: Callable[[str, bool], None],
+) -> _OutputOptions:
+    options: _OutputOptions = {}
+    if draft_schema is not None:
+        options["draft_schema"] = draft_schema
+    if individual:
+        options["observe_model_output"] = observe
+    elif source_review and envelope["phase"] == "source-assessment":
+        from backend.domains.llm_wiki.assessment_evidence import observe_assessment
+        options["observe_model_output"] = lambda text, amendment: observe_assessment(text, envelope, validate)
+    elif selection and selection.phase == "verify":
+        options["observe_model_output"] = observe_review
+    return options
+
+
 def _draft_schema(envelope: Any, selection: QuoteSelection | None, paired_reader: bool) -> dict[str, Any] | None:
     # Keep strict contracts on the provider request. Store provisional siblings
     # locally so a rejected passage cannot erase a paid decision on another.
@@ -92,6 +110,20 @@ def _observe_audit_findings(text: str, amendment: bool, validate: Callable[[dict
     if issues and record:
         record(issues)
     return normalized
+
+
+def _raise_generation_error(error: Exception, selection: QuoteSelection | None,
+                            review_candidates: list[str], audit_findings: dict[str, None],
+                            source_review: bool) -> Never:
+    import jsonschema
+
+    if (selection and selection.phase == "verify" and review_candidates
+            and isinstance(error, jsonschema.ValidationError)
+            and list(error.absolute_path)[:1] == ["changes"]):
+        from backend.domains.llm_wiki.review_prefix import MalformedReview
+        from backend.services.structured_output_diagnostics import repair_diagnostic
+        raise MalformedReview(repair_diagnostic(error), selection, tuple(review_candidates)) from error
+    _structured_error(error, audit_findings, source_review, selection)
 
 
 def _structured_error(error: Exception, issues: dict[str, None], source_review: bool, selection: QuoteSelection | None) -> Never:
@@ -504,29 +536,15 @@ class ReadingRuntime:
                     return self.recover_audit(prompt, validate, timeout, literal_only=True)
                 except ReadingCheckpointUnavailable:
                     pass
-            options: _OutputOptions = {}
             from backend.services.reading_correction_facsimile import bind_image
             bind_image(operation, envelope, self.correction_crop)
             from backend.services.reading_section_capacity import check_price
             check_price(self, operation, schema)
-            if draft_schema is not None:
-                options["draft_schema"] = draft_schema
-            if individual:
-                options["observe_model_output"] = observe
-            elif source_review and envelope["phase"] == "source-assessment":
-                from backend.domains.llm_wiki.assessment_evidence import observe_assessment
-                options["observe_model_output"] = lambda text, amendment: observe_assessment(text, envelope, validate)
-            elif selection and selection.phase == "verify":
-                options["observe_model_output"] = observe_review
+            options = _structured_output_options(draft_schema, envelope, individual, source_review, selection,
+                                                 validate, observe, observe_review)
             result = run_sync(operation, snapshot=self.snapshot, output_validator=checked, output_repair=repair, reading_crop=self.correction_crop, **options)
         except (ValueError, jsonschema.ValidationError) as error:
-            if (selection and selection.phase == "verify" and review_candidates
-                    and isinstance(error, jsonschema.ValidationError)
-                    and list(error.absolute_path)[:1] == ["changes"]):
-                from backend.domains.llm_wiki.review_prefix import MalformedReview
-                from backend.services.structured_output_diagnostics import repair_diagnostic
-                raise MalformedReview(repair_diagnostic(error), selection, tuple(review_candidates)) from error
-            _structured_error(error, audit_findings, source_review, selection)
+            _raise_generation_error(error, selection, review_candidates, audit_findings, source_review)
         return selection.restore(result.result, draft_schema=draft_schema) if selection else result.result, result.model
 
     def recover_repair_proposal(self, prompt: str, validate: Callable[[dict[str, object]], None], timeout: int,

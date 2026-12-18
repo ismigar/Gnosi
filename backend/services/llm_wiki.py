@@ -222,11 +222,6 @@ def _validate_ai_dimensions(
     return llm_wiki_planning.validate_ai_dimensions(raw, allowed_by_field)
 
 
-# ---------------------------------------------------------------------------
-# Deterministic writes
-# ---------------------------------------------------------------------------
-
-
 def _today() -> str:
     return dt.date.today().isoformat()
 
@@ -582,6 +577,7 @@ def start_ingest(
     from backend.domains.llm_wiki.reading_skill import SKILL_ID
     from backend.services import agent_execution_store, reading_budget, reading_queue
     from backend.services.agent_cancellation import AgentTurnCancelled
+    from backend.services.llm_wiki_job_failures import finish_ingest_failure
     from backend.services.agent_execution import create_job_run, operation_session, prepare_snapshot
 
     snapshot = prepare_snapshot(SKILL_ID)
@@ -664,26 +660,8 @@ def start_ingest(
             if published_ids:
                 llm_wiki_suggestions.schedule_post_publication_suggestions(brain_table_id, published_ids)
         except Exception as exc:  # noqa: BLE001
-            from backend.domains.llm_wiki.recovery import processing_error_message
-
-            from backend.domains.llm_wiki.review_prefix import InterruptedReview
-            if guard.paused_total is not None:
-                llm_wiki_storage.finish_job(
-                    job_id, phase=PHASE_PARTIAL, error=reading_budget.FORECAST_PAUSE,
-                    paused_forecast_usd=guard.paused_total, budget=reading_budget.status(budget_id),
-                    progress=llm_wiki_storage.get_job_status(job_id).get("progress", 0),
-                )
-                return
-            error_message = processing_error_message(exc)
-            logger.exception("llm_wiki ingest failed for %s: %s", source_page_id, error_message)
-            checkpoint = llm_wiki_storage.load_checkpoint(job_id, "reduced-plan")
-            status = llm_wiki_storage.get_job_status(job_id)
-            phase = PHASE_PARTIAL if isinstance(exc, reading_budget.ReadingBudgetError) or checkpoint or status.get("chunks_done") or status.get("pending_passages") else PHASE_ERROR
-            llm_wiki_storage.finish_job(
-                job_id, phase=phase, error=error_message,
-                reading_stop_reason="review_output_limit" if isinstance(exc, InterruptedReview) and exc.confirmed_limit else None,
-                progress=status.get("progress", 0),
-            )
+            finish_ingest_failure(logger, job_id, source_page_id, budget_id, guard, exc,
+                                  partial_phase=PHASE_PARTIAL, error_phase=PHASE_ERROR)
         finally:
             llm_wiki_storage.update_job(job_id, budget=reading_budget.status(budget_id))
             if token is not None:

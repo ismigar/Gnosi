@@ -179,6 +179,14 @@ def google_list_calendars(email: str) -> list[JsonObject]:
     return _cached_calendar_list(f"google:{email}", load)
 
 
+def _visible_google_events(response: JsonObject, email: str, cal: JsonObject) -> list[JsonObject]:
+    return [
+        _normalize_google_event(event, email, cal)
+        for event in response.get("items", [])
+        if not is_travel_block(event)
+    ]
+
+
 def google_list_events(
     email: str,
     time_min: str,
@@ -226,9 +234,7 @@ def google_list_events(
                     exception,
                 )
                 return
-            for event in (response or {}).get("items", []):
-                if not is_travel_block(event):
-                    events.append(_normalize_google_event(event, email, cal))
+            events.extend(_visible_google_events(response or {}, email, cal))
 
         try:
             batch = service.new_batch_http_request(callback=collect_batch_result)
@@ -247,9 +253,7 @@ def google_list_events(
         try:
             with calendar_phase("http"):
                 result = request_for(cal).execute()
-            for e in result.get("items", []):
-                if not is_travel_block(e):
-                    events.append(_normalize_google_event(e, email, cal))
+            events.extend(_visible_google_events(result, email, cal))
         except Exception as ex:
             log.warning(f"google_list_events calendar={cal['id']} {email}: {ex}")
 

@@ -319,6 +319,16 @@ def _candidate_pairs(
     return scored
 
 
+def _fallback_packet(notes: list[Note], sizes: dict[str, int], remaining: int) -> list[str]:
+    chosen_ids: list[str] = []
+    for note in _interleave(notes):
+        size = sizes[note["id"]]
+        if size <= remaining:
+            chosen_ids.append(note["id"])
+            remaining -= size
+    return chosen_ids
+
+
 def select_batches(
     notes: list[Note],
     focus: set[str],
@@ -375,13 +385,7 @@ def select_batches(
         if not chosen_ids:
             if batches:
                 break
-            # Fallback on the first batch if no lexical overlap was found.
-            for note in _interleave(notes):
-                size = sizes[note["id"]]
-                if size <= remaining:
-                    chosen_ids.append(note["id"])
-                    chosen_set.add(note["id"])
-                    remaining -= size
+            chosen_ids = _fallback_packet(notes, sizes, remaining)
         chosen = [by_id[nid] for nid in chosen_ids]
         if focus and not any(n["id"] in focus for n in chosen):
             break

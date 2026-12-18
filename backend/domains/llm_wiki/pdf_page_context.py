@@ -359,6 +359,40 @@ def _open_inline_edge(left: dict[str, object], right: dict[str, object]) -> bool
 
 
 
+def _extended_edges(edges: dict[str, list[PageEdge]], before: dict[str, object],
+                    after: dict[str, object]) -> list[PageEdge]:
+    result: list[PageEdge] = []
+    # If an entire next page is still the same running passage,
+    # follow up to two additional physical edges in each direction,
+    # never a different page with merely a matching title.
+    for forward, endpoint in ((True, after), (False, before)):
+        for _ in range(2):
+            adjacent = next(((a, b) for a, b in edges.get(str(endpoint["id"]), [])
+                             if segment_source_key(a if forward else b) == segment_source_key(endpoint)
+                             and _open_inline_edge(a, b)), None)
+            if adjacent is None:
+                break
+            result.append(adjacent)
+            endpoint = adjacent[1 if forward else 0]
+    return result
+
+
+def _append_page_text(evidence: list[dict[str, object]], extra: list[dict[str, object]],
+                      positions: dict[str, int], followups: list[dict[str, object]],
+                      body_slices: dict[str, dict[str, object]] | None) -> None:
+    for following in followups:
+        key = segment_source_key(following)
+        if key not in positions:
+            extra.append(following)
+            positions[key] = len(evidence) + len(extra)
+    if body_slices:
+        for original in evidence:
+            body = body_slices.get(segment_source_key(original))
+            if body is not None and (key := segment_source_key(body)) not in positions:
+                extra.append(body)
+                positions[key] = len(evidence) + len(extra)
+
+
 def page_context(edges: dict[str, list[PageEdge]], evidence: list[dict[str, object]],
                  anchors: list[dict[str, object]], *,
                  body_slices: dict[str, dict[str, object]] | None = None,
@@ -389,34 +423,14 @@ def page_context(edges: dict[str, list[PageEdge]], evidence: list[dict[str, obje
             add_edge(before, after)
             right = segment_source_key(after)
             if _open_inline_edge(before, after):
-                # If an entire next page is still the same running passage,
-                # follow up to two additional physical edges in each direction,
-                # never a different page with merely a matching title.
-                for forward, endpoint in ((True, after), (False, before)):
-                    for _ in range(2):
-                        adjacent = next(((a, b) for a, b in edges.get(str(endpoint["id"]), [])
-                                         if segment_source_key(a if forward else b) == segment_source_key(endpoint)
-                                         and _open_inline_edge(a, b)), None)
-                        if adjacent is None:
-                            break
-                        add_edge(*adjacent)
-                        endpoint = adjacent[1 if forward else 0]
+                for adjacent in _extended_edges(edges, before, after):
+                    add_edge(*adjacent)
             # The first paragraph can merely finish a sentence; a list item
             # may start in the following paragraph. Keep its locator separate.
             if (next_body and segment_source_key(anchor) == continuation_from
                     and _overlap(anchor, before) and (following := next_body.get(right)) is not None):
                 followups.append(following)
-    for following in followups:
-        key = segment_source_key(following)
-        if key not in positions:
-            extra.append(following)
-            positions[key] = len(evidence) + len(extra)
-    if body_slices:
-        for original in evidence:
-            body = body_slices.get(segment_source_key(original))
-            if body is not None and (key := segment_source_key(body)) not in positions:
-                extra.append(body)
-                positions[key] = len(evidence) + len(extra)
+    _append_page_text(evidence, extra, positions, followups, body_slices)
     originals = [*evidence, *extra]
     bindings = tuple((segment_source_key(originals[a - 1]), segment_source_key(originals[b - 1])) for a, b in pairs)
     audit_sources = tuple((source_key(source_view(s)), segment_source_key(s)) for s in originals) if pairs else ()
