@@ -160,7 +160,7 @@ def evaluate(items, answer, budget=100000):
 
     worker = SimpleNamespace(ask=ask, title="T", language="es", dimensions=[], models=[])
     reviewer = SimpleNamespace(identity="r", input_budget=budget, count_tokens=len)
-    engine = SimpleNamespace(state={"units_prepared": True, "hierarchical_reading": 1}, reader=worker, save=lambda: None)
+    engine = SimpleNamespace(state={"units_prepared": True, "hierarchical_reading": 1}, reader=worker, review_claims=[], save=lambda: None)
     for _ in range(2):
         synthesize(engine, worker, reviewer, "M", "N", [], reviewed=[({"origin_id": "book"}, {"notes": items})])
         result = consolidate(items, engine.state["unit_joins"], [])
@@ -285,7 +285,7 @@ def checkpoint_case():
 
     worker = SimpleNamespace(ask=ask, title="T", language="es", dimensions=[], models=[])
     reviewer = SimpleNamespace(identity="r", input_budget=100000, count_tokens=len)
-    engine = SimpleNamespace(state={"units_prepared": True, "hierarchical_reading": 1}, reader=worker, save=lambda: None)
+    engine = SimpleNamespace(state={"units_prepared": True, "hierarchical_reading": 1}, reader=worker, review_claims=[], save=lambda: None)
 
     def run():
         synthesize(engine, worker, reviewer, "M", "N", [], reviewed=reviewed)
@@ -413,6 +413,7 @@ def test_existing_verified_join_survives_upgrade_without_another_request(monkeyp
         reader, calls, checkpoints = setup(count=1, generate=legacy if saved is None else response,
                                            checkpoints=saved, resume="" if saved is None else "new")
         attach_reviewer(reader, _audit)
+        reader.language = "Catalan"
         reader.chunks[0]["segments"][0]["text"] = BODY
         reader.origins[0]["segments"][0]["text"] = BODY
         merged, = reader.run()[0]["notes"]
