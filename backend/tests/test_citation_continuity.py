@@ -121,3 +121,72 @@ def test_new_source_limitations_do_not_break_binding_to_the_legacy_request():
     assert "source_continuity_pairs" not in restored
     assert "structured source_report" not in restored["instruction"]
     assert "source_limitations" in schema["properties"]
+
+
+def _physical_edges(sources):
+    chunk = {"origin_id": "doc", "origin_label": "Field guide", "kind": "pdf", "segments": sources}
+    return page_edges([chunk], margins=set())
+
+
+def test_follow_a_logical_sentence_through_three_pages_without_flattening_source_offsets():
+    a = source("a", 5, "Adoptar el método puede ayudar a")
+    b = source("b", 6, "poner en relación ideas que parecían")
+    c = source("c", 7, "separadas y descubrir otras nuevas.")
+    d = source("d", 8, "Un método diferente no depende de esta práctica.")
+    ctx = page_context(_physical_edges([a, b, c, d]), [a], [a])
+    assert ctx.additions == [b, c]
+    assert ctx.pairs == [(1, 2), (2, 3)]
+    prompt = ctx.prompt({})
+    assert "not separate ideas" in prompt["instruction"]
+    assert "in your own words" in prompt["instruction"]
+    assert [r["location"]["page"] for r in prompt["retrieved_originals"]] == [6, 7]
+
+
+@pytest.mark.parametrize("barrier", ["heading", "chapter", "footnote", "column", "missing-page"])
+def test_do_not_bind_a_mere_page_neighbour_as_a_continuation(barrier):
+    a = source("a", 5, "El planteamiento del método consiste en")
+    b = source("b", 6, "consultar los ejemplos anteriores.")
+    if barrier == "heading":
+        b["locator"]["is_heading"] = True
+    elif barrier == "footnote":
+        b["locator"]["role"] = "footnote"
+    elif barrier == "chapter":
+        a["locator"]["section_path"] = [{"key": "chapter-a"}]
+        b["locator"]["section_path"] = [{"key": "chapter-b"}]
+    elif barrier == "column":
+        a["locator"]["column"] = 2
+        b["locator"]["column"] = 1
+    else:
+        b["locator"]["page"] = 7
+    ctx = page_context(_physical_edges([a, b]), [a], [a])
+    assert not ctx.bindings
+
+
+def test_repair_can_paraphrase_broken_grammar_without_repeating_two_literal_quotes():
+    from backend.domains.llm_wiki.audit_findings import valid_draft_repair
+    from backend.domains.llm_wiki.passage_repair import _validate_evidence_preservation
+
+    # As in Ramos, the break leaves a mismatch between article and following noun.
+    a = source("a", 5, "La actividad favorece la reflexión y la")
+    b = source("b", 6, "descubrimiento de nuevas ideas.")
+    sources = [a, b]
+    ctx = page_context(_physical_edges(sources), [a], [a])
+    cites = [{"segment_id": s["id"], "quote": s["text"], "source_locator": s["locator"]} for s in sources]
+    old = {"title": "La actividad", "body_md": f'«{a["text"]}» / «{b["text"]}»', "citations": cites}
+    new = {**old, "body_md": "La actividad fomenta la reflexión y ayuda a descubrir ideas nuevas."}
+
+    _validate_evidence_preservation(False, [new], [old], [], sources, page_pairs=ctx.bindings)
+    assert valid_draft_repair(new, sources, ctx.bindings)
+
+    joined = {**new, "body_md": f'«{a["text"]} {b["text"]}»'}
+    assert not valid_draft_repair(joined, sources, ctx.bindings)
+    with pytest.raises(ValueError, match="previous source evidence"):
+        _validate_evidence_preservation(False, [new], [old], [], sources)
+    for wrong in (cites[:1], [cites[0], {**cites[1], "source_locator": a["locator"]}]):
+        with pytest.raises(ValueError, match="previous source evidence"):
+            _validate_evidence_preservation(False, [{**new, "citations": wrong}], [old], [], sources,
+                                            page_pairs=ctx.bindings)
+    with pytest.raises(ValueError, match="previous source evidence"):
+        _validate_evidence_preservation(False,
+                                        [{**new, "citations": cites[:1]}, {**new, "citations": cites[1:]}],
+                                        [None, None], [old], sources, page_pairs=ctx.bindings)

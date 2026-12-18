@@ -14,6 +14,8 @@ import { parseImageField } from '../../../../../shared/resources/fileResource';
 import { servedUrlToVaultPath } from '../../../../../shared/resources/fileResource';
 import type { PageEditorController } from './usePageEditorController';
 import { NoteComposerModal } from './NoteComposerModal';
+import { BrainInbox } from '../../../../agent/inbox/BrainInbox';
+import { BrainReviewDialog } from '../../../../agent/inbox/BrainReviewDialog';
 export function PageModals({ context }: { context: PageEditorController }) {
   const { noteFilename, isHistoryOpen, setIsHistoryOpen, isPageViewModalOpen, setIsPageViewModalOpen, pageViewEditingBlock, setPageViewPreselectedTable, setPageViewEditingBlock, applyViewSectionRef, setViewSectionNonce, onRefreshNotes, allTables, pageViewPreselectedTable, isIconPickerOpen, setIsIconPickerOpen, handleMetaChange, propertyMetadata: metadata, iconTriggerRef, isCoverPickerOpen, setIsCoverPickerOpen, coverTriggerRef, isMetadataLookupOpen, setIsMetadataLookupOpen, imagePickerProp, rawTableId, currentTable, setImagePickerProp } = context;
   const savedBlock = useRef<ViewEditingBlock | null>(null);
@@ -28,6 +30,21 @@ export function PageModals({ context }: { context: PageEditorController }) {
   };
   return (<>{context.composerOpen && <NoteComposerModal sourceId={noteFilename} idToTitle={context.idToTitle}
     flush={context.flushForComposer} onFlushed={context.lockComposer} onClose={context.closeComposer} onApplied={context.finishComposition} />}
+    {context.noteConnectionsOpen && context.noteConnectionsId && <BrainInbox
+      hideTrigger
+      noteIds={[context.noteConnectionsId]}
+      open={context.noteConnectionsOpen}
+      onOpenChange={context.setNoteConnectionsOpen}
+      onAccepted={onRefreshNotes}
+    />}
+    {context.noteConnectionsReportOpen && <BrainReviewDialog
+      busy={context.noteConnectionsBusy}
+      semantic
+      error={context.noteConnectionsError}
+      lint={context.noteConnectionsLint}
+      onClose={() => { context.setNoteConnectionsReportOpen(false); }}
+      onRetry={context.suggestNoteConnections}
+    />}
     <PageHistory pageId={noteFilename} open={isHistoryOpen} onClose={() => { setIsHistoryOpen(false); }} onRestore={() => { window.location.reload(); }} />
     <PageViewModal
       isOpen={isPageViewModalOpen}

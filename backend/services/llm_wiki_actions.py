@@ -254,6 +254,8 @@ def start_source_process(
     from backend.services import reading_queue
 
     def launch(token: str) -> dict[str, object]:
+        if preflight.get("_editorial_refresh") is True and preflight.get("pending_review_steps") != ["synthesis"]:
+            raise LlmWikiActionError(409, "reading_estimate_changed")
         expected_reading_identity = str(preflight["_reading_identity"])
         from backend.services.reading_budget import ReadingBudgetError
         confirmed = set(linked_brain_notes(item_id, brain_table_id)) if delete_existing_notes else set()
@@ -328,7 +330,9 @@ def process_status(item_id: str, *, source_table_id: str = "") -> Dict[str, obje
     return reading_progress.enrich(job)
 
 
-def run_maintenance(*, semantic: bool = False) -> Dict[str, object]:
+def run_maintenance(
+    *, semantic: bool = False, focus_ids: list[str] | None = None,
+) -> Dict[str, object]:
     """Rebuild Brain indexes/cache, lint, and optionally propose connections."""
 
     from backend.services import (
@@ -343,7 +347,17 @@ def run_maintenance(*, semantic: bool = False) -> Dict[str, object]:
     brain_table_id = str(config.get("brain_table_id") or "")
     if not brain_table_id:
         raise LlmWikiActionError(400, "No Brain table is configured")
-    pending_retry = None if semantic else llm_wiki_index_jobs.retry_pending_indexes(brain_table_id, config)
+    if semantic:
+        queued = llm_wiki_suggestions.generate_suggestions(
+            brain_table_id, focus_ids=focus_ids or None,
+        )
+        return {
+            "indexes": {},
+            "lint": {"note_count": 0, "counts": {}},
+            "suggestions_queued": queued,
+            "suggestions_pending": len(llm_wiki_suggestions.load_queue()),
+        }
+    pending_retry = llm_wiki_index_jobs.retry_pending_indexes(brain_table_id, config)
     if pending_retry is not None:
         return {
             "indexes": pending_retry,
@@ -359,19 +373,20 @@ def run_maintenance(*, semantic: bool = False) -> Dict[str, object]:
         if get_value(item, "table_id")
     ]
     lint_report = llm_wiki_lint.run_lint(brain_table_id, source_ids)
-    queued = llm_wiki_suggestions.generate_suggestions(brain_table_id) if semantic else 0
     return {
         "indexes": index_report,
         "lint": lint_report,
-        "suggestions_queued": queued,
+        "suggestions_queued": 0,
         "suggestions_pending": len(llm_wiki_suggestions.load_queue()),
     }
 
 
-async def run_maintenance_async(*, semantic: bool = False) -> Dict[str, object]:
+async def run_maintenance_async(
+    *, semantic: bool = False, focus_ids: list[str] | None = None,
+) -> Dict[str, object]:
     """Async adapter that keeps blocking maintenance off the event loop."""
 
-    return await asyncio.to_thread(run_maintenance, semantic=semantic)
+    return await asyncio.to_thread(run_maintenance, semantic=semantic, focus_ids=focus_ids)
 
 
 def _source_preflight(item_id: str, metadata: dict[str, object], body: str, vr: VaultActionsPort, source_table: dict[str, object], source_config: dict[str, object], brain_table_id: str, *, force: bool, batch_size: int, granularity: str = "balanced", estimate_id: str, estimate_only: bool, source_title: str = "", language: str = "") -> Dict[str, object]:

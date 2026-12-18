@@ -8,7 +8,7 @@ from typing import Any
 from backend.domains.llm_wiki.chunking import encoded, record, records
 from backend.domains.llm_wiki.contextual_reading import fingerprint
 from backend.domains.llm_wiki.editorial_rewrites import INDEPENDENT, INSTRUCTION, approved, edits_schema, resolve_titles, rewrite, view
-from backend.domains.llm_wiki.editorial_similarity import related_claims
+from backend.domains.llm_wiki.editorial_similarity import phrase_restatements, related_claims
 from backend.domains.llm_wiki.editorial_titles import GUIDANCE
 from backend.domains.llm_wiki.review_transport import pack_pairs
 from backend.domains.llm_wiki.semantic_context import terms
@@ -105,9 +105,47 @@ def _ranked(items: list[tuple[object, dict[str, Any]]], single: set[str]) -> lis
     return ranked
 
 
+def _repeated_evidence(
+    items: list[tuple[object, dict[str, Any]]], single: set[str],
+) -> list[tuple[float, int, int]]:
+    """Nominate same-title explanations using the same source spans, including page continuations."""
+    by_title: dict[tuple[object, str], list[int]] = defaultdict(list)
+    def anchors(note: dict[str, Any]) -> set[tuple[object, ...]]:
+        result: set[tuple[object, ...]] = set()
+        for citation in records(note["citations"]):
+            locator = record(citation.get("source_locator") or citation.get("locator"))
+            result.add((citation["segment_id"], locator.get("page"), locator.get("paragraph"),
+                        locator.get("char_start"), locator.get("char_end")))
+        return result
+
+    spans = [anchors(note) for _, note in items]
+    quotes = [_quotes(note) for _, note in items]
+    ranked = []
+    for i, (origin, note) in enumerate(items):
+        key = origin, " ".join(str(note["title"]).casefold().split())
+        for j in by_title[key][-24:]:
+            other = items[j][1]
+            if (not spans[i] or spans[i] != spans[j]
+                    or any(record(note.get("dimensions")).get(k) !=
+                           record(other.get("dimensions")).get(k) for k in single)):
+                continue
+            # One reviewer may cite an entire sentence while another splits
+            # it into exact shorter spans. Compare only inside the same source.
+            overlap = {key for key, text in quotes[i] for other_key, phrase in quotes[j]
+                       if key == other_key and min(len(text.split()), len(phrase.split())) >= 5
+                       and (text == phrase or " " + text + " " in " " + phrase + " "
+                            or " " + phrase + " " in " " + text + " ")}
+            if overlap:
+                ranked.append((2. + len(overlap) / len(spans[i]), j, i))
+        by_title[key].append(i)
+    return sorted(ranked, reverse=True)
+
+
 def proposals(reviewed: list[tuple[dict[str, object], dict[str, object]]],
               dimensions: list[dict[str, object]], distant_sections: bool = True, *,
-              claims: list[tuple[str, str]] | None = None) -> list[list[dict[str, Any]]]:
+              claims: list[tuple[str, str]] | None = None,
+              repeated_titles: bool = False, phrase_pairs: bool = False,
+              repeated_evidence: bool = False, document_editorial: bool = False) -> list[list[dict[str, Any]]]:
     """The review windows can split even one chunk. Search within each origin, in both directions."""
     items = _candidates(reviewed)
     single = {str(d["field_id"]) for d in dimensions if not d.get("multiple") or d.get("value_schema")}
@@ -116,16 +154,29 @@ def proposals(reviewed: list[tuple[dict[str, object], dict[str, object]]],
     ranked = sorted(_ranked(items, single), reverse=True)
     # Reserve one opportunity for a distant restatement. Sharing literal
     # quotations strongly favours local pairs in the usual ranking.
-    distant = related_claims(items, single, [_quotes(n) for _, n in items]) if distant_sections else []
+    distant = (related_claims(items, single, [_quotes(n) for _, n in items], repeated_titles=repeated_titles)
+               if distant_sections else [])
     from backend.domains.llm_wiki.review_claims import shared_questions
     priority = shared_questions(items, single, claims) if claims is not None else []
     preferred = {(i, j) for _, i, j in priority}
     # Reserve a distant comparison without consuming a reviewed rule or its illustration.
     local = {idx for pair_ids in preferred for idx in pair_ids}
     reserved = next(([row] for row in distant if row[1] not in local and row[2] not in local), [])
+    phrased = phrase_restatements(items, single, [_quotes(n) for _, n in items]) if phrase_pairs else []
+    priority_phrases = [row for row in phrased if row[1] not in local and row[2] not in local][:3]
     for _, item in items:
         item.pop("_section_key", None)  # Ranking only. Keep the original display and checkpoint shape.
-    for _, first, second in [*reserved, *priority, *ranked, *distant]:
+    phrase_ids = {(i, j) for _, i, j in priority_phrases}
+    repeated = _repeated_evidence(items, single) if repeated_evidence else []
+    # Give a genuine distant restatement and independent local findings a chance
+    # without letting generic similarity consume the exact-evidence pair.
+    repeated_ids = {(i, j) for _, i, j in repeated[:4]}
+    document: list[tuple[float, int, int]] = []
+    if document_editorial:
+        from backend.domains.llm_wiki.document_editorial import nominations
+        document = nominations(items, single)
+    document_ids = {(i, j) for _, i, j in document}
+    for _, first, second in [*priority_phrases, *reserved, *repeated[:4], *document, *priority, *ranked, *distant]:
         if first in used or second in used:
             continue
         pair = [items[first][1], items[second][1]]
@@ -134,9 +185,15 @@ def proposals(reviewed: list[tuple[dict[str, object], dict[str, object]]],
         if (first, second) in preferred:
             # Only a ranking signal on a copy. Neither the wire nor the note carries it.
             pair[0] = {**pair[0], "_question_pair": True}
+        if (first, second) in phrase_ids:
+            pair[0] = {**pair[0], "_restated_function_pair": True}
+        if (first, second) in repeated_ids:
+            pair[0] = {**pair[0], "_same_source_spans": True}
+        if (first, second) in document_ids:
+            pair[0] = {**pair[0], "_document_editorial": True}
         selected.append(pair)
         used.update((first, second))
-        if len(selected) == 24:
+        if not document_editorial and len(selected) == 24:
             break
     return selected
 
@@ -197,6 +254,29 @@ def offer(payload: dict[str, Any], pairs: list[list[dict[str, Any]]], *,
         hint += rule + (
             " List the distinct questions answered before editing. One for same_claim, two in output order"
             " for redistribute_examples. Keep the supported principle over a case title.") + GUIDANCE
+    if any(pair[0].get("_restated_function_pair") for pair in pairs):
+        hint += (
+            " Compare the functions explained in the prose even if the titles use different words."
+            " A second passage applying the same function to another format or giving a concrete case"
+            " can belong in one note; keep that scope and detail, all literal quotes from the drafts,"
+            " and every citation ID. Keep independent selection criteria separate."
+        )
+    editorial = [i for i, pair in enumerate(pairs, 1) if pair[0].get("_document_editorial")]
+    if editorial:
+        from backend.domains.llm_wiki.document_editorial import TRIAGE_GUIDANCE
+        schema["properties"]["editorial_choices"] = {
+            "type": "array", "maxItems": len(editorial),
+            "items": obj({"pair": {"type": "integer", "enum": editorial},
+                          "disposition": {"type": "string", "enum": ["independent", "support", "redundant"]}}),
+        }
+        hint += TRIAGE_GUIDANCE + " document_triage pair numbers: " + ", ".join(map(str, editorial)) + "."
+    if any(pair[0].get("_same_source_spans") for pair in pairs):
+        hint += (
+            " Some same-title candidates use the same anchored source spans, including a sentence"
+            " that can cross a physical page break. Do not count the continuation as a second claim."
+            " Same title or evidence alone is not proof: confirm the same answer and preserve each"
+            " part's exact citation. Keep distinct conclusions and conditions separate."
+        )
     return {**payload, "output_schema": schema, "possible_equivalents": blocks,
             "instruction": payload["instruction"] + (INDEPENDENT if questions else INSTRUCTION) + hint + guidance +
                 " Leave covered empty. Use combine only for identical titles and bodies, otherwise leave it empty."}
@@ -204,6 +284,8 @@ def offer(payload: dict[str, Any], pairs: list[list[dict[str, Any]]], *,
 
 def review_decisions(pairs: list[list[dict[str, Any]]], answer: dict[str, Any], language: str, *,
                      standalone: bool = True, flag_declined: bool = False) -> list[list[Any]]:
+    from backend.domains.llm_wiki.document_editorial import choices
+    answer = choices(pairs, answer)
     # Legacy choices cannot authorize new concatenation or deletion of distinct prose.
     duplicates = [i for i in answer.get("combine", []) if "_idea_field" not in pairs[i - 1][0] and all(
         pairs[i - 1][0][k] == pairs[i - 1][1][k] for k in ("title", "body_md"))]
@@ -281,7 +363,8 @@ def _apply(pair: list[dict[str, Any]], decision: list[Any], multi: set[str]) -> 
     return [merged]
 
 
-def _safe(pair: list[dict[str, Any]], changed: list[dict[str, Any]], notes: list[dict[str, Any]]) -> bool:
+def _safe(pair: list[dict[str, Any]], changed: list[dict[str, Any]], notes: list[dict[str, Any]],
+          *, retained_title_links: bool = False) -> bool:
     if not changed or not pair[0].get("origin_id") or pair[0]["origin_id"] != pair[1].get("origin_id"):
         return False
     if not all(_eligible(n) for n in pair):
@@ -293,13 +376,19 @@ def _safe(pair: list[dict[str, Any]], changed: list[dict[str, Any]], notes: list
     for i, n in enumerate(pair):
         old = n["title"].casefold()
         if i >= len(titles) or titles[i] != old:
-            if any("[[" + old in item["body_md"].casefold() for item in notes):
+            # A title-only link still resolves to the surviving note. An explicit
+            # target ID may refer to a different page and must not be discarded.
+            def link_body(item: dict[str, Any]) -> str:
+                body = item["body_md"].casefold()
+                return body.replace("[[" + old + "]]", "") if retained_title_links and old in titles else body
+            if any("[[" + old in link_body(item) for item in notes):
                 return False
     return True
 
 
 def _checked_edit(pair: list[dict[str, Any]], decision: list[Any], dimensions: list[dict[str, object]],
-                  multi: set[str], notes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+                  multi: set[str], notes: list[dict[str, Any]], *,
+                  retained_title_links: bool = False) -> list[dict[str, Any]]:
     if decision[2] == "pending":
         return []
     inputs = pair
@@ -309,11 +398,12 @@ def _checked_edit(pair: list[dict[str, Any]], decision: list[Any], dimensions: l
         if not inputs:
             return []
     changed = _apply(inputs, decision, multi)
-    return changed if _safe(pair, changed, notes) else []
+    return changed if _safe(pair, changed, notes, retained_title_links=retained_title_links) else []
 
 
 def consolidate(notes: list[dict[str, Any]], joins: list[list[Any]],
-                dimensions: list[dict[str, object]], *, flag_declined: bool = False) -> list[dict[str, Any]]:
+                dimensions: list[dict[str, object]], *, flag_declined: bool = False,
+                retained_title_links: bool = False) -> list[dict[str, Any]]:
     """Fold only verified pairs after reduction so every citation keeps its own original locator."""
     if not joins:
         return notes
@@ -328,7 +418,8 @@ def consolidate(notes: list[dict[str, Any]], joins: list[list[Any]],
         if first == second or counts[first] != 1 or counts[second] != 1 or used.intersection((first, second)):
             continue
         pair = [index[first], index[second]]
-        changed = _checked_edit(pair, decision, dimensions, multi, list(index.values()))
+        changed = _checked_edit(pair, decision, dimensions, multi, list(index.values()),
+                                retained_title_links=retained_title_links)
         if not changed:
             if decision[2] == "pending" or (flag_declined and decision[2] == "rewrite"):
                 from backend.domains.llm_wiki.editorial_pending import flag

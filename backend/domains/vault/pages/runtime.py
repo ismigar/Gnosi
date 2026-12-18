@@ -5,12 +5,13 @@ from backend.utils.metadata_io import MetadataUnavailable, read_metadata_text
 import importlib as _legacy_importlib
 import operator
 from pathlib import Path
+from threading import Lock
 from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
 
 from backend.domains.vault.links.state import LinkIndexView
-from backend.domains.vault.pages.disk_cache import coverage_path, full_coverage_record, has_full_coverage, prepare_page_index
+from backend.domains.vault.pages.disk_cache import confirmed_trash_ids, coverage_path, full_coverage_record, has_full_coverage, prepare_page_index
 from backend.domains.vault.pages.foundation_values import PageMetadata
 from backend.utils.open_values import contains_value
 
@@ -429,8 +430,18 @@ def kickoff_index_warmup(v_path: _legacy.Path) -> None:
     t.start()
 
 
+_page_index_disk_writer = Lock()
+
+
 def _save_page_index_to_disk(v_str: str) -> None:
     """Persists the in-memory cache for a specific vault to disk."""
+    # A publish and background refresh can flush concurrently. Each writer
+    # must capture its snapshot after acquiring the disk writer lock.
+    with _page_index_disk_writer:
+        _write_page_index_to_disk(v_str)
+
+
+def _write_page_index_to_disk(v_str: str) -> None:
     try:
         cache_path = get_page_index_cache_path(v_str)
         cache_path.parent.mkdir(parents=True, exist_ok=True)
@@ -465,7 +476,9 @@ def _load_page_index_from_disk(v_str: str) -> bool:
                 cache_path = legacy_path
         if cache_path.exists():
             raw = read_metadata_text(cache_path, encoding="utf-8")
-            data, id_map, files_ordered = prepare_page_index(_legacy.json.loads(raw), _legacy.Path)
+            data, id_map, files_ordered = prepare_page_index(
+                _legacy.json.loads(raw), _legacy.Path, trashed_ids=confirmed_trash_ids(Path(v_str)),
+            )
             full = has_full_coverage(cache_path, v_str, raw)
             with _page_index_lock:
                 _page_index_entries[v_str] = data

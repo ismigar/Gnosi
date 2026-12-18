@@ -193,6 +193,7 @@ def _validate_evidence_preservation(
     recovered: list[dict[str, object]],
     originals: list[dict[str, object]],
     running_margins: set[str] | None = None,
+    page_pairs: tuple[tuple[str, str], ...] = (),
 ) -> None:
     if visual_attached:
         return
@@ -213,7 +214,7 @@ def _validate_evidence_preservation(
 
         previous = [body_evidence(note) for note in previous]
         recovered = [body for note in recovered if (body := body_evidence(note)) is not None]
-    validate_preserved_evidence(notes, previous, recovered, originals)
+    validate_preserved_evidence(notes, previous, recovered, originals, page_pairs=page_pairs)
 
 
 def _reusable_assessment_proposal(
@@ -262,7 +263,8 @@ def repair_passage(reader: ContextualReader, reviewer: ReviewRuntime, primary: d
         passage, original_positions = amended_passage(answer, retained, primary)
         notes = audited_draft_notes(reader, reviewer, primary, passage, originals)
         previous = [supported_notes[i] if i is not None else None for i in original_positions]
-        _validate_evidence_preservation(visual_attached, notes, previous, recovered, originals, reader.pdf_running_margins)
+        _validate_evidence_preservation(visual_attached, notes, previous, recovered, originals,
+                                        reader.pdf_running_margins, page_pairs=context.bindings)
         mapped = [retained_positions[i] if i is not None else None for i in original_positions]
         if assessment:
             passage = {**passage, "_coverage_citations": coverage_citations(answer, primary, originals)}

@@ -477,6 +477,12 @@ class ReadingRuntime:
                          and envelope.get("phase") in {"source-repair", "source-disposition", "source-assessment", "source-audit", "source-audit-batch", "verify"})
         individual = source_review and envelope["phase"] == "source-audit"
         audit_findings: dict[str, None] = {}
+        review_candidates: list[str] = []
+        def observe_review(text: str, amendment: bool) -> None:
+            # An amendment's null may mean "keep the preceding proposal".
+            # Only a complete, original review may be projected by slot.
+            if not amendment and len(text) <= 512_000:
+                review_candidates.append(text)
         def observe(text: str, amendment: bool) -> None:
             _observe_audit_findings(text, amendment, validate, audit_findings)
         def checked(text: str) -> str:
@@ -510,8 +516,16 @@ class ReadingRuntime:
             elif source_review and envelope["phase"] == "source-assessment":
                 from backend.domains.llm_wiki.assessment_evidence import observe_assessment
                 options["observe_model_output"] = lambda text, amendment: observe_assessment(text, envelope, validate)
+            elif selection and selection.phase == "verify":
+                options["observe_model_output"] = observe_review
             result = run_sync(operation, snapshot=self.snapshot, output_validator=checked, output_repair=repair, reading_crop=self.correction_crop, **options)
         except (ValueError, jsonschema.ValidationError) as error:
+            if (selection and selection.phase == "verify" and review_candidates
+                    and isinstance(error, jsonschema.ValidationError)
+                    and list(error.absolute_path)[:1] == ["changes"]):
+                from backend.domains.llm_wiki.review_prefix import MalformedReview
+                from backend.services.structured_output_diagnostics import repair_diagnostic
+                raise MalformedReview(repair_diagnostic(error), selection, tuple(review_candidates)) from error
             _structured_error(error, audit_findings, source_review, selection)
         return selection.restore(result.result, draft_schema=draft_schema) if selection else result.result, result.model
 

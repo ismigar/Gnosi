@@ -110,7 +110,7 @@ def _grouped_reading_content(
     config: dict[str, object], deps: RenderingDependencies,
 ) -> str | None:
     wanted = {key for row in ordered for key in section_ids(deps.metadata(row))}
-    for prop in iterable_values(table.get("properties")):
+    for prop in iterable_values(table.get("properties") or ()):
         if not isinstance(prop, dict) or not get_value(prop.get("config") or {}, "source_sections"):
             continue
         sections = (deps.source_sections(str(prop.get("relation_database_id") or ""), source_table, resource, wanted)

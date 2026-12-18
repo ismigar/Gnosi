@@ -457,10 +457,12 @@ def test_book_write_publishes_index_once_and_reports_durable_progress(
     persisted = []
     indexed = {}
     bump = Mock()
+    flush = Mock(side_effect=lambda vault: list(indexed[vault]))
     monkeypatch.setattr(page_index, "_legacy", SimpleNamespace(
         get_active_vault_path=lambda: tmp_path,
         _build_page_cache_entry=lambda path, _: {"content": path.read_text(encoding="utf-8")},
         _page_index_entries=indexed, _page_index_lock=Lock(), _bump_page_index_version=bump,
+        _save_page_index_to_disk=flush,
     ))
 
     def save(path: Path, metadata: PageMetadata, body: str) -> None:
@@ -497,6 +499,7 @@ def test_book_write_publishes_index_once_and_reports_durable_progress(
     assert len(persisted) == (2 if interruption else 4)
     assert set(indexed[str(tmp_path)]) == set(persisted)
     bump.assert_called_once_with(str(tmp_path))
+    flush.assert_called_once_with(str(tmp_path))
 
 
 @pytest.mark.parametrize("existing", [False, True])

@@ -106,3 +106,23 @@ def test_cache_invalid_json_is_retained(cache_state: CacheState) -> None:
     assert "synthetic" not in initialized
     assert "synthetic" not in ids
     assert versions == []
+
+
+def test_cached_trash_is_excluded_but_an_incomplete_restore_survives(
+    cache_state: CacheState, tmp_path: Path,
+) -> None:
+    cache, entries, _, ids, _ = cache_state
+    vault = tmp_path / "vault"
+    for name in ("trashed", "restoring"):
+        folder = vault / ".trash" / name
+        folder.mkdir(parents=True)
+        (folder / "_trash.json").write_text("{}")
+    (vault / ".trash" / "trashed" / "page.md").write_text("Archived content")
+    same_path = str(vault / "Same title.md")
+    restored_path = str(vault / "Restored.md")
+    physical = str(vault / "New generation.md")
+    cache.write_text(json.dumps({same_path: {"id": "trashed"}, restored_path: {"id": "restoring"},
+                                 physical: {"id": "new-note"}}))
+    assert runtime._load_page_index_from_disk(str(vault))
+    assert set(entries[str(vault)]) == {restored_path, physical}
+    assert ids[str(vault)] == {"restoring": restored_path, "new-note": physical}

@@ -104,7 +104,9 @@ def setup(*, count=8, checkpoints=None, resume='', generate=response, revision='
         save_checkpoint=lambda job, key, value: checkpoints.__setitem__((job, key), deepcopy(value)),
         load_checkpoint=lambda job, key: checkpoints.get((job, key)),
         reduce_plans=lambda plans, *_: ([n for _, p in plans for n in p['notes']], []))
-    return ContextualReader(deps, chunks, [origin], 'Book', 'Catalan', [], [], 'new', resume), calls, checkpoints
+    # The fixture and its mocked note prose are both English. Language mismatch
+    # is tested separately in the claim-memory and note-language suites.
+    return ContextualReader(deps, chunks, [origin], 'Book', 'English', [], [], 'new', resume), calls, checkpoints
 
 
 def test_semantic_pipeline_covers_sources_and_reviews_every_note_with_whole_argument():

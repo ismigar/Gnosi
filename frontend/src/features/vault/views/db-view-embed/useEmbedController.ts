@@ -55,8 +55,9 @@ export function useEmbedController({ block }: DbViewEmbedProps) {
             removeDeletedRows(ids);
             reload();
         });
+        const stopPublished = visible ? subscribeAppEvent('resource-annotations-updated', reload) : undefined;
         const stopFocus = visible ? subscribeWindowEvent('focus', reload) : undefined;
-        return () => { stopSaved(); stopPageDeleted(); stopRecordsDeleted(); stopFocus?.(); };
+        return () => { stopSaved(); stopPageDeleted(); stopRecordsDeleted(); stopPublished?.(); stopFocus?.(); };
     }, [identity.pageId, reload, removeDeletedRows, visible]);
     const actions = useEmbedRecordActions({ ...inputs, ...derived, reload });
     const tabs = useEmbedTabActions({ ...inputs, ...derived, publishRegistry, beginRegistryRead, isRegistryScopeCurrent });

@@ -26,9 +26,12 @@ const click = async (text: string): Promise<void> => {
     if (!button) throw new Error(`Missing button: ${text}`);
     await act(async () => { await Promise.resolve(); button.click(); });
 };
-const start = async (semantic = false): Promise<void> => {
-    await click('llm_wiki.tools.button');
-    await click(semantic ? 'settings.plugins.llm_wiki_semantic_run' : 'llm_wiki.tools.review');
+const startReview = async (): Promise<void> => {
+    await click('llm_wiki.tools.review');
+};
+const startConnections = async (): Promise<void> => {
+    await click('Connections');
+    await click('settings.plugins.llm_wiki_semantic_run');
 };
 
 beforeEach(() => {
@@ -49,30 +52,27 @@ afterEach(() => {
 
 it('only exposes maintenance in the Brain table header', async () => {
     await render('');
-    expect(host.textContent).not.toContain('llm_wiki.tools.button');
+    expect(host.textContent).not.toContain('llm_wiki.tools.review');
     expect(api.config).not.toHaveBeenCalled();
     expect(api.maintenance).not.toHaveBeenCalled();
 });
 
-it('runs the deterministic review and keeps its result available in the header', async () => {
+it('runs the deterministic review directly from the header', async () => {
     await render();
-    await start();
+    await startReview();
     expect(api.maintenance).toHaveBeenCalledWith(false, expect.any(AbortSignal));
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain('settings.plugins.llm_wiki_lint_summary:12');
     expect(document.body.textContent).toContain('settings.plugins.llm_wiki_lint_cites:2');
     expect(changed).toHaveBeenCalledOnce();
     await act(async () => { await Promise.resolve(); dispatchWindowEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
-    await click('llm_wiki.tools.button');
-    await click('llm_wiki.tools.results');
-    expect(document.body.textContent).toContain('settings.plugins.llm_wiki_lint_summary:12');
     expect(api.maintenance).toHaveBeenCalledOnce();
 });
 
-it('opens freshly generated connections after an AI audit', async () => {
+it('runs AI connections from inside the Connections panel and refreshes the list', async () => {
     await render();
     api.suggestions.mockResolvedValue({ suggestions: [{ id: 'new', title: 'New connection', member_ids: ['visible', 'outside'], kind: 'connection' }] });
-    await start(true);
-    expect(api.maintenance).toHaveBeenCalledWith(true, expect.any(AbortSignal));
+    await startConnections();
+    expect(api.maintenance).toHaveBeenCalledWith(true, expect.any(AbortSignal), ['visible']);
     expect(api.suggestions.mock.calls.length).toBeGreaterThan(1);
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain('New connection');
     expect(changed).toHaveBeenCalledOnce();
@@ -84,33 +84,28 @@ it.each([
 ])('prevents maintenance with incomplete or changed Brain configuration', async config => {
     api.config.mockResolvedValue(config);
     await render();
-    await start();
+    await startReview();
     expect(api.maintenance).not.toHaveBeenCalled();
     expect(document.querySelector('[role="alert"]')?.textContent).toContain('llm_wiki.tools.unavailable');
 });
 
-it('shows an action failure and retries the same operation', async () => {
+it('shows an action failure and retries the review operation', async () => {
     api.maintenance.mockRejectedValueOnce(new Error('Offline'));
     await render();
-    await start(true);
+    await startReview();
     expect(document.querySelector('[role="alert"]')).not.toBeNull();
     await click('common.retry');
     expect(api.maintenance).toHaveBeenCalledTimes(2);
-    expect(api.maintenance).toHaveBeenLastCalledWith(true, expect.any(AbortSignal));
+    expect(api.maintenance).toHaveBeenLastCalledWith(false, expect.any(AbortSignal));
 });
 
-it('supports keyboard navigation and blocks duplicate actions while running', async () => {
+it('blocks duplicate review actions while running', async () => {
     api.maintenance.mockImplementation(() => new Promise<never>(() => {}));
     await render();
-    await click('llm_wiki.tools.button');
-    expect(document.activeElement?.textContent).toBe('llm_wiki.tools.review');
-    await act(async () => { await Promise.resolve(); document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); });
-    expect(document.activeElement?.textContent).toBe('settings.plugins.llm_wiki_semantic_run');
-    await click('llm_wiki.tools.review');
+    await startReview();
     await act(async () => { await Promise.resolve(); dispatchWindowEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
-    await click('llm_wiki.tools.button');
-    const actions = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
-    expect(actions.slice(0, 2).every(button => button.disabled)).toBe(true);
+    const reviewButton = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find(item => item.textContent === 'llm_wiki.tools.review');
+    expect(reviewButton?.disabled).toBe(true);
     await click('llm_wiki.tools.review');
     expect(api.maintenance).toHaveBeenCalledOnce();
 });

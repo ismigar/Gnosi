@@ -620,7 +620,7 @@ def start_ingest(
                     source_table=source_table,
                     source_config=source_config,
                     job_id=job_id,
-                    resume_checkpoint=checkpoint,
+                    resume_checkpoint=None if (reading_plan or {}).get("synthesis_only") is True else checkpoint,
                     resume_job_id=resume_id,
                     batch_size=batch_size,
                     granularity=granularity,
@@ -649,6 +649,15 @@ def start_ingest(
             check_write()
             _on_ingest_success(source_page_id, source_table_id, report)
             finish_publication(job_id, report)
+            from backend.services import llm_wiki_suggestions
+
+            published_ids = [
+                str(note_id)
+                for note_id in iterable_values(report.get("index_changed_ids") or report.get("created_ids") or ())
+                if str(note_id or "").strip()
+            ]
+            if published_ids:
+                llm_wiki_suggestions.schedule_post_publication_suggestions(brain_table_id, published_ids)
         except Exception as exc:  # noqa: BLE001
             from backend.domains.llm_wiki.recovery import processing_error_message
 

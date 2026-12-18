@@ -8,6 +8,7 @@ from hashlib import file_digest
 from itertools import pairwise
 from math import hypot
 from pathlib import Path
+import re
 import unicodedata
 from typing import cast
 
@@ -312,10 +313,50 @@ class PageContext:
                     " and retains exact source offsets. Read both body passages before deciding whether"
                     " wording, attribution or a qualification continues. When one page breaks mid-word or"
                     " mid-sentence and the next page's body passage directly continues it, interpret them as"
-                    " continuous prose while citing each page's original separately, preserving its exact"
-                    " wording and locator. Explain the substantive claims retained in the assessment or reason."
-                    " Report any missing evidence that prevents a supported interpretation.")
+                    " continuous prose, not separate ideas. Make one note for a continuous claim; the page"
+                    " break is not a second claim. Explain it in your own words, with attribution and qualifications."
+                    " Cite each page's original separately, preserving its exact wording and locator."
+                    " Do not repeat dangling literal fragments in the body just to preserve a citation."
+                    " Never silently correct the original wording or invent a join across a heading or unrelated"
+                    " passage. If the meaning is supported despite a grammatical defect, keep the exact evidence"
+                    " and explain the meaning without claiming an emendation. If missing evidence materially changes"
+                    " the reading, report the specific unresolved claim instead of inventing a continuation.")
                 + (" The numbers refer to the original (1) followed by the support entries." if audit else "")}
+
+
+def _possible_continuation(left: dict[str, object], right: dict[str, object]) -> bool:
+    """A page turn is context, not evidence that two passages form one sentence."""
+    a, b = record(left.get("locator")), record(right.get("locator"))
+    if (_page(right) != _page(left) + 1 or left.get("origin_label") != right.get("origin_label")
+            or any(loc.get("is_heading") or loc.get("is_footnote")
+                   or loc.get("role") in ("heading", "footnote", "header", "footer") for loc in (a, b))):
+        return False
+    for field in ("heading_id", "column", "column_id"):
+        if a.get(field) is not None and b.get(field) is not None and a[field] != b[field]:
+            return False
+    left_path, right_path = (tuple(node.get("key") for node in records(loc.get("section_path"))) for loc in (a, b))
+    if left_path and right_path and left_path != right_path:
+        return False
+    head = str(right["text"]).strip()
+    if not head:
+        return False
+    # Some layouts store the heading text in the first body slot.
+    def normalized(text: str) -> str:
+        return " ".join(re.findall(r"[^\W\d_]+", text.casefold()))
+    heading = str(b.get("section") or "").strip()
+    if heading and normalized(head) == normalized(heading):
+        return False
+    return True
+
+
+def _open_inline_edge(left: dict[str, object], right: dict[str, object]) -> bool:
+    """Only expand beyond immediate neighbours with positive inline evidence."""
+    tail = str(left["text"]).rstrip().rstrip('»”")]}’')
+    head = str(right["text"]).lstrip().lstrip('«“"([{‘’')
+    return bool(_possible_continuation(left, right) and tail and head and head[0].isalpha()
+                and (tail.endswith(("-", "‐", "\u00ad"))
+                     or (head[0].islower() and not tail.endswith((".", "!", "?", "…", "。", "！", "？")))))
+
 
 
 def page_context(edges: dict[str, list[PageEdge]], evidence: list[dict[str, object]],
@@ -330,18 +371,36 @@ def page_context(edges: dict[str, list[PageEdge]], evidence: list[dict[str, obje
     extra: list[dict[str, object]] = []
     pairs: dict[tuple[int, int], None] = {}
     followups: list[dict[str, object]] = []
+    def add_edge(before: dict[str, object], after: dict[str, object]) -> None:
+        left, right = segment_source_key(before), segment_source_key(after)
+        for key, source in ((left, before), (right, after)):
+            if key not in positions:
+                extra.append(source)
+                positions[key] = len(evidence) + len(extra)
+        if _possible_continuation(before, after):
+            pairs[positions[left], positions[right]] = None
+
     for anchor in anchors:
         if segment_source_key(anchor) not in positions:
             continue
         for before, after in edges.get(str(anchor["id"]), []):
             if not (_overlap(anchor, before) or _overlap(anchor, after)):
                 continue
-            left, right = segment_source_key(before), segment_source_key(after)
-            for key, source in ((left, before), (right, after)):
-                if key not in positions:
-                    extra.append(source)
-                    positions[key] = len(evidence) + len(extra)
-            pairs[positions[left], positions[right]] = None
+            add_edge(before, after)
+            right = segment_source_key(after)
+            if _open_inline_edge(before, after):
+                # If an entire next page is still the same running passage,
+                # follow up to two additional physical edges in each direction,
+                # never a different page with merely a matching title.
+                for forward, endpoint in ((True, after), (False, before)):
+                    for _ in range(2):
+                        adjacent = next(((a, b) for a, b in edges.get(str(endpoint["id"]), [])
+                                         if segment_source_key(a if forward else b) == segment_source_key(endpoint)
+                                         and _open_inline_edge(a, b)), None)
+                        if adjacent is None:
+                            break
+                        add_edge(*adjacent)
+                        endpoint = adjacent[1 if forward else 0]
             # The first paragraph can merely finish a sentence; a list item
             # may start in the following paragraph. Keep its locator separate.
             if (next_body and segment_source_key(anchor) == continuation_from

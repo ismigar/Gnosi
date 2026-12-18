@@ -220,7 +220,8 @@ def audit_passage(worker: ContextualReader, reviewer: ReviewRuntime, primary: di
                   *, lookup_only: bool = False, findings: list[str] | None = None,
                   reference_owner: str = "", references: Any = None,
                   ) -> tuple[str, dict[str, object]]:
-    coverage: list[object] = [row["reason"] for row in records(plan["coverage"]) if row["segment_id"] == primary["id"]]
+    from backend.domains.llm_wiki.audit_groups import passage_coverage
+    coverage = passage_coverage(plan, primary)
     coverage.extend(finding_coverage(findings or []))
     required = named_findings(coverage)
     key, payload, support = original_audit(worker, reviewer, primary, drafts, evidence, coverage)

@@ -373,6 +373,19 @@ it.each(['page', 'vault'])('scopes saved settings to the %s even when the source
     }
 });
 
+it('refreshes an open embedded reading-note count after publication', async () => {
+    await render();
+    expect(fixture.body?.notes?.map(n => n.id)).toEqual(['a', 'b']);
+    vi.mocked(api.fetchVaultPagesByTable).mockResolvedValueOnce([
+        { id: 'published', title: 'Published note', metadata: { table_id: 'table-1' } },
+    ]);
+    await act(async () => {
+        emitContextEvent('resource-annotations-updated');
+        await Promise.resolve();
+    });
+    expect(fixture.body?.notes?.map(n => n.id)).toEqual(['published']);
+});
+
 it('removes deleted rows immediately and reloads when gnosi:page-deleted or gnosi:records-deleted fires', async () => {
     await render();
     expect(fixture.body?.notes?.map(n => n.id)).toEqual(['a', 'b']);

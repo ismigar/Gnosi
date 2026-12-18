@@ -178,6 +178,12 @@ class LlmWikiLintReportResponse(BaseModel):
     counts: dict[str, int]
 
 
+class LlmWikiMaintenanceRequest(BaseModel):
+    """Optional note-id focus for semantic connection proposals."""
+
+    focus_ids: list[str] | None = None
+
+
 class LlmWikiMaintenanceResponse(BaseModel):
     """Index, lint and suggestion totals returned by Brain maintenance."""
 
@@ -581,7 +587,10 @@ async def llm_wiki_evidence(
     response_model=LlmWikiMaintenanceResponse,
     response_model_exclude_unset=True,
 )
-async def llm_wiki_maintenance(semantic: bool = _legacy.Query(default=False)) -> dict[str, object]:
+async def llm_wiki_maintenance(
+    semantic: bool = _legacy.Query(default=False),
+    payload: LlmWikiMaintenanceRequest | None = _legacy.Body(default=None),
+) -> dict[str, object]:
     """Rebuild managed indexes/cache and run deterministic lint.
 
     ``semantic=true`` additionally runs the connection/contradiction proposal
@@ -589,8 +598,13 @@ async def llm_wiki_maintenance(semantic: bool = _legacy.Query(default=False)) ->
     """
     from backend.services.llm_wiki_actions import LlmWikiActionError, run_maintenance_async
 
+    focus_ids = (
+        [str(item).strip() for item in payload.focus_ids if str(item).strip()]
+        if payload and payload.focus_ids
+        else None
+    )
     try:
-        return await run_maintenance_async(semantic=semantic)
+        return await run_maintenance_async(semantic=semantic, focus_ids=focus_ids)
     except LlmWikiActionError as exc:
         raise _legacy.HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 

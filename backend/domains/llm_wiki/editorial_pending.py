@@ -12,6 +12,12 @@ if TYPE_CHECKING:
 
 
 _REASONS = {
+    "language": {
+        "ca": "La revisió ha barrejat idiomes. Revisa la redacció abans de donar la fitxa per bona.",
+        "es": "La revisión mezcló idiomas. Revisa la redacción antes de aprobar la ficha.",
+        "fr": "La révision a mélangé des langues. Vérifiez le texte avant de valider la fiche.",
+        "en": "The review mixed languages. Check the wording before approving the note.",
+    },
     "title": {
         "ca": "Revisa si el títol expressa la idea que justifiquen les cites.",
         "es": "Revisa si el título expresa la idea que justifican las citas.",

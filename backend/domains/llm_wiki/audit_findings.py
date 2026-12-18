@@ -338,14 +338,18 @@ def _material_resolution(note: dict[str, object], old: dict[str, object], findin
 
 
 def preserves_source_evidence(notes: list[dict[str, object]], old: dict[str, object],
-                              sources: list[dict[str, object]]) -> bool:
+                              sources: list[dict[str, object]], *,
+                              page_pairs: tuple[tuple[str, str], ...] = ()) -> bool:
+    from backend.domains.llm_wiki.citation_continuity import body_quote_has_linked_citations
+
     current = [citation for note in notes for citation in records(note.get("citations"))]
     full_sources = _bound_segments({"citations": current}, sources)
     old_body = str(old.get("body_md", ""))
     new_bodies = [str(note["body_md"]) for note in notes]
     for citation in records(old.get("citations")):
         segment, quote = citation["segment_id"], str(citation["quote"])
-        if quote in old_body and not any(quote in body for body in new_bodies):
+        if (quote in old_body and not any(quote in body for body in new_bodies)
+                and not body_quote_has_linked_citations(citation, notes, sources, page_pairs)):
             return False
         if not (any(c["segment_id"] == segment and quote in str(c["quote"]) for c in current)
                 or any(segment in identifiers and quote in literal for literal, identifiers in full_sources.items())):
@@ -388,7 +392,9 @@ def valid_draft_repair(note: dict[str, object], sources: list[dict[str, object]]
         following = parts[parts.index(title) + 1]
         if any(by_key.get(left) == title and by_key.get(right) == following for left, right in page_pairs):
             return False
-    return not _joins_missing_pdf_pages(body, bound_sources)
+    from backend.domains.llm_wiki.citation_continuity import has_synthetic_boundary_quote
+    return (not _joins_missing_pdf_pages(body, bound_sources)
+            and not has_synthetic_boundary_quote(note, sources, page_pairs))
 
 
 def _supported_reconstruction(note: dict[str, object], primary: dict[str, object], old: dict[str, object] | None,

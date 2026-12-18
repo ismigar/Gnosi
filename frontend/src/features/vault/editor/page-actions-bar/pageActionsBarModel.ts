@@ -38,6 +38,7 @@ export interface PageActionsConfig {
     readonly canOpenHistory?: boolean;
     readonly canOpenShare?: boolean;
     readonly canProcessResource?: boolean;
+    readonly canSuggestConnections?: boolean;
     readonly canToggleCodeView?: boolean;
     readonly canToggleEditLock?: boolean;
     readonly canTranslatePage?: boolean;
@@ -49,6 +50,7 @@ export interface PageActionsConfig {
     readonly onOpenHistory?: () => void;
     readonly onOpenShare?: () => void;
     readonly onProcessResource?: () => void;
+    readonly onSuggestConnections?: () => void;
     readonly onToggleCodeView?: () => void;
     readonly onToggleEditLock?: () => void;
     readonly onToggleFavorite?: () => void;
@@ -198,6 +200,13 @@ export function buildPageActionItems(
             label: pageActions.processResourceLabel
                 || t('table.process_resource_menu', 'Resource processing…'),
             onClick: pageActions.onProcessResource,
+        },
+        pageActions.canSuggestConnections && {
+            Icon: BrainCircuit,
+            overflowOnly: true,
+            key: 'suggest-connections',
+            label: t('settings.plugins.llm_wiki_semantic_run', 'Propose connections with AI'),
+            onClick: pageActions.onSuggestConnections,
         },
         ...(pageActions.recordActions || []),
         pageActions.canDeleteCurrentPage && {

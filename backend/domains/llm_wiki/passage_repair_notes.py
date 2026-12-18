@@ -156,11 +156,12 @@ def _missing_body_quote(notes: list[dict[str, object]], old: dict[str, object]) 
 
 
 def validate_preserved_evidence(notes: list[dict[str, object]], previous: list[dict[str, object] | None],
-                                recovered: list[dict[str, object]], sources: list[dict[str, object]]) -> None:
+                                recovered: list[dict[str, object]], sources: list[dict[str, object]], *,
+                                page_pairs: tuple[tuple[str, str], ...] = ()) -> None:
     comparisons = [([note], old) for note, old in zip(notes, previous, strict=True) if old is not None]
     comparisons.extend((notes, old) for old in recovered)
     for current, old in comparisons:
-        if preserves_source_evidence(current, old, sources):
+        if preserves_source_evidence(current, old, sources, page_pairs=page_pairs):
             continue
         if _missing_body_quote(current, old):
             raise ValueError(

@@ -48003,7 +48003,14 @@ export interface operations {
                 gnosi_session?: string | null;
             };
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** Focus Ids */
+                    focus_ids?: string[] | null;
+                } | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -50768,7 +50775,14 @@ export interface operations {
                 gnosi_session?: string | null;
             };
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** Focus Ids */
+                    focus_ids?: string[] | null;
+                } | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

@@ -208,8 +208,9 @@ def unit_audits(plans: dict[str, Any], chunks: list[dict[str, object]], *, revie
                 continue
             reason = str(row.get("reason", ""))
             absorbed = reason.casefold().startswith(("covered by", "consolidated", "supporting example"))
-            if (source["id"] not in primary and (absorbed or unverified_deferral((owner, number) in roles, reason))
-                    and not _covered(plans, owners, owner, source, row)):
+            if (row.get("claim_memory") or (source["id"] not in primary
+                    and (absorbed or unverified_deferral((owner, number) in roles, reason))
+                    and not _covered(plans, owners, owner, source, row))):
                 flags.append(passage_key(source))
     return flags
 

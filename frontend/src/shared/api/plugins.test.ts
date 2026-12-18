@@ -326,7 +326,7 @@ describe('plugin API client', () => {
         ui_locale: 'ca',
       }),
     ).resolves.toEqual(settings);
-    await expect(runPluginLlmWikiMaintenance(true)).resolves.toEqual(maintenance);
+    await expect(runPluginLlmWikiMaintenance(true, undefined, ['note-1', 'note-2'])).resolves.toEqual(maintenance);
     await expect(createPluginLlmWikiBrain('ca')).resolves.toEqual(settings);
 
     const saveRequest = recordedRequest(fetchMock, 1);
@@ -337,8 +337,10 @@ describe('plugin API client', () => {
       ui_locale: 'ca',
     });
 
-    const maintenanceUrl = new URL(recordedRequest(fetchMock, 2).url);
+    const maintenanceRequest = recordedRequest(fetchMock, 2);
+    const maintenanceUrl = new URL(maintenanceRequest.url);
     expect(maintenanceUrl.searchParams.get('semantic')).toBe('true');
+    await expect(maintenanceRequest.json()).resolves.toEqual({ focus_ids: ['note-1', 'note-2'] });
 
     const createRequest = recordedRequest(fetchMock, 3);
     await expect(createRequest.json()).resolves.toEqual({ ui_locale: 'ca' });

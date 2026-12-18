@@ -414,7 +414,7 @@ def editorial_warnings(notes: list[dict[str, object]], language: str) -> list[st
     result = []
     for note in notes:
         if pending(note):
-            note["review_language"] = language
+            note.setdefault("review_language", language)
             result.append(f"{_pending_review_labels(note)[0]} · {note['title']} — {_pending_review_reason(note)}")
     return result
 

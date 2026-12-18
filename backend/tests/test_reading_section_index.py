@@ -77,3 +77,20 @@ def test_unstructured_pdf_keeps_the_page_and_unstructured_other_media_remains_fl
     entry = Reading("[[note]]", (), 1, {"page": 8})
     assert render_sections([entry], {}, "sources", "book", "ca") == "## Sense apartat\n\n1. [[note]] · p. 8"
     assert render_sections([Reading("[[legacy]]", (), 1)], {}, "sources", "book", "ca") is None
+
+
+def test_published_citations_handles_missing_checkpoint_and_null_collections(monkeypatch):
+    from backend.services import llm_wiki_storage, reading_section_index
+
+    monkeypatch.setattr(llm_wiki_storage, "load_manifest", lambda _t, _r: {"resource_id": "book", "source_table_id": "sources", "origins": None})
+    monkeypatch.setattr(llm_wiki_storage, "load_checkpoint", lambda _j, _k: None)
+    assert reading_section_index.published_citations("sources", "book", {"note:1": "seg-1"}) == {}
+
+    monkeypatch.setattr(
+        llm_wiki_storage,
+        "load_manifest",
+        lambda _t, _r: {"resource_id": "book", "source_table_id": "sources", "last_job_id": "job-1", "origins": [{"kind": "pdf", "snapshot_id": "snap-1", "content_hash": "h"}]},
+    )
+    monkeypatch.setattr(llm_wiki_storage, "load_checkpoint", lambda _j, _k: {"plan": {"notes": None}})
+    monkeypatch.setattr(llm_wiki_storage, "load_source_snapshot", lambda _t, _r, _s: {"content_hash": "h", "segments": None})
+    assert reading_section_index.published_citations("sources", "book", {"note:1": "seg-1"}) == {}

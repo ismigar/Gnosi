@@ -31,7 +31,7 @@ def _page_number(value: object) -> int:
 
 def _primary_citation(note: dict[str, Any], snapshots: set[str]) -> dict[str, object] | None:
     primary = str(note.get("source_segment_id") or "")
-    cites = [c for c in iterable_values(note.get("citations")) if isinstance(c, dict)]
+    cites = [c for c in iterable_values(note.get("citations") or ()) if isinstance(c, dict)]
     for cite in sorted(cites, key=lambda value: value.get("segment_id") != primary):
         snapshot = str(cite.get("snapshot_id") or "")
         locator = cite.get("locator")
@@ -48,13 +48,13 @@ def published_citations(
     table: str, resource: str, note_segments: Mapping[str, str],
 ) -> dict[str, Mapping[str, object]]:
     manifest, checkpoint = _published_checkpoint(table, resource)
-    origins = [row for row in iterable_values(manifest.get("origins"))
+    origins = [row for row in iterable_values(manifest.get("origins") or ())
                if is_record(row) and row.get("kind") == "pdf" and row.get("snapshot_id")]
     snapshots = {str(row["snapshot_id"]) for row in origins}
     raw_plan = checkpoint.get("plan")
     raw_notes = raw_plan.get("notes") if is_record(raw_plan) else None
     result: dict[str, Mapping[str, object]] = {}
-    for note in iterable_values(raw_notes):
+    for note in iterable_values(raw_notes or ()):
         if not isinstance(note, dict):
             continue
         key = str(note.get("managed_key") or "")
@@ -73,7 +73,7 @@ def published_citations(
             continue
         positions = {
             str(row.get("id")): _page_number(get_value(row.get("locator") or {}, "page"))
-            for row in iterable_values(snapshot.get("segments")) if is_record(row) and row.get("id")
+            for row in iterable_values(snapshot.get("segments") or ()) if is_record(row) and row.get("id")
         }
         for key, segment in list(missing.items()):
             if (page := positions.get(segment, 0)) > 0:
@@ -99,5 +99,5 @@ def section_rows(table: str, resource: str, pages: list[object], wanted: set[str
         label = str(meta.get("llm_wiki_section_path") or "").split(" › ")[-1]
         if label:
             result[key] = Section(key, label, tuple(integer_value(value) for value in
-                                                   iterable_values(meta.get("llm_wiki_section_order"))))
+                                                   iterable_values(meta.get("llm_wiki_section_order") or ())))
     return result
