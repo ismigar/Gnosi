@@ -16,7 +16,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | `application root` | 2 | 68 |
 | `config` | 14 | 1454 |
 | `data` | 2 | 221 |
-| `domains` | 775 | 152880 |
+| `domains` | 775 | 152887 |
 | `mcp` | 3 | 429 |
 | `migrations` | 44 | 2541 |
 | `models` | 14 | 1360 |
@@ -28,7 +28,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | `sync` | 1 | 1 |
 | `utils` | 8 | 1318 |
 
-Total: **1332 modules** and **256845 source lines**.
+Total: **1332 modules** and **256852 source lines**.
 
 ## agent
 
@@ -461,7 +461,7 @@ Total: **1332 modules** and **256845 source lines**.
 | [`backend/domains/llm_wiki/front_matter.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/front_matter.py) | 294 | 0 | 15 | 0 | 6 | Deterministic detection of non-substantive book front matter and back matter. |
 | [`backend/domains/llm_wiki/idea_classification.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/idea_classification.py) | 77 | 0 | 6 | 0 | 1 | Default idea assignment and provenance for editable reading-note metadata. |
 | [`backend/domains/llm_wiki/implicit_sections.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/implicit_sections.py) | 56 | 0 | 2 | 0 | 0 | Soft reading units within a printed heading. Never modify evidence locators. |
-| [`backend/domains/llm_wiki/incremental_reading.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/incremental_reading.py) | 109 | 0 | 7 | 0 | 0 | Reuse only source-bound drafts on explicit reprocessing of a changed book. |
+| [`backend/domains/llm_wiki/incremental_reading.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/incremental_reading.py) | 116 | 0 | 7 | 0 | 0 | Reuse only source-bound drafts on explicit reprocessing of a changed book. |
 | [`backend/domains/llm_wiki/independent_review.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/independent_review.py) | 553 | 1 | 19 | 0 | 3 | Selective review of original passages after the reader has checked its drafts. |
 | [`backend/domains/llm_wiki/index_rendering.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/index_rendering.py) | 472 | 2 | 14 | 0 | 5 | Typed rendering for managed LLM Wiki resource and dimension indexes. |
 | [`backend/domains/llm_wiki/ingestion.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/ingestion.py) | 578 | 9 | 10 | 0 | 2 | Typed blocking orchestration for durable LLM Wiki ingestion. |
