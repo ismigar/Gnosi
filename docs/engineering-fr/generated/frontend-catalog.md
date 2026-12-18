@@ -52,7 +52,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | Groupe | Fichiers | Lignes | Références littérales à l’API |
 | --- | ---: | ---: | ---: |
 | `app` | 23 | 2753 | 0 |
-| `features` | 1400 | 147204 | 61 |
+| `features` | 1400 | 147208 | 61 |
 | `generated` | 3 | 62280 | 643 |
 | `shared` | 376 | 39487 | 545 |
 
@@ -1165,7 +1165,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/features/vault/properties/FileAttachmentField.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/properties/FileAttachmentField.tsx) | 218 | `FileAttachmentField` | — |
 | [`frontend/src/features/vault/properties/FileFieldValue.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/properties/FileFieldValue.tsx) | 196 | `FileFieldValue` | — |
 | [`frontend/src/features/vault/properties/RelationItem.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/properties/RelationItem.tsx) | 85 | `RelationItem` | — |
-| [`frontend/src/features/vault/properties/UrlField.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/properties/UrlField.tsx) | 148 | `UrlFieldEditor`, `UrlFieldValue` | — |
+| [`frontend/src/features/vault/properties/UrlField.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/properties/UrlField.tsx) | 152 | `UrlFieldEditor`, `UrlFieldValue` | — |
 | [`frontend/src/features/vault/properties/VaultDateProperty.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/properties/VaultDateProperty.ts) | 4 | — | — |
 | [`frontend/src/features/vault/properties/attachmentFieldStyles.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/properties/attachmentFieldStyles.ts) | 7 | `attachmentActionClass`, `attachmentAddClass`, `attachmentLabelClass`, `attachmentListClass`, `attachmentRemoveClass`, `attachmentRowClass` | — |
 | [`frontend/src/features/vault/properties/autoriaUtils.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/properties/autoriaUtils.ts) | 82 | `authorFullName`, `authorSortLabel`, `dedupeAuthors`, `emptyAuthor`, `sameAuthor` | — |
