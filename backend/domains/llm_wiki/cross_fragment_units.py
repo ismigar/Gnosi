@@ -403,7 +403,7 @@ def _safe(pair: list[dict[str, Any]], changed: list[dict[str, Any]], notes: list
             # A title-only link still resolves to the surviving note. An explicit
             # target ID may refer to a different page and must not be discarded.
             def link_body(item: dict[str, Any]) -> str:
-                body = item["body_md"].casefold()
+                body: str = item["body_md"].casefold()
                 return body.replace("[[" + old + "]]", "") if retained_title_links and old in titles else body
             if any("[[" + old in link_body(item) for item in notes):
                 return False

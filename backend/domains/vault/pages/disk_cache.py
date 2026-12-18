@@ -75,12 +75,12 @@ def prepare_page_index(
     if vault is not None:
         missing_aliases: set[str] = set()
         for raw_path, entry in document.items():
-            path = Path(raw_path)
-            if entry.get("id") != path.stem or not path.is_relative_to(vault):
+            alias_path = Path(raw_path)
+            if entry.get("id") != alias_path.stem or not alias_path.is_relative_to(vault):
                 continue
             try:
                 # Metadata only: a temporarily unavailable file is not a deletion.
-                path.stat()
+                alias_path.stat()
             except FileNotFoundError:
                 missing_aliases.add(raw_path)
             except OSError:

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import builtins
 from copy import deepcopy
 from types import SimpleNamespace
 from typing import Any
@@ -11,6 +12,7 @@ import pytest
 from backend.api import calendar_routes
 from backend.domains.calendar import api_contracts, google_travel_blocks, provider_operations
 from backend.services import google_calendar_service, hybrid_calendar_service
+from backend.services.integration_manager import integration_manager
 
 USER = "owner@example.test"
 
@@ -80,7 +82,7 @@ class MemoryGoogle:
             self.rows[eventId]["status"] = "cancelled"
         return SimpleNamespace(execute=execute)
 
-    def children(self) -> list[dict[str, Any]]:
+    def children(self) -> builtins.list[dict[str, Any]]:
         return [row for row in self.rows.values() if row.get("status") != "cancelled"
                 and google_travel_blocks.is_travel_block(row)]
 
@@ -92,7 +94,7 @@ def remote(monkeypatch: pytest.MonkeyPatch) -> MemoryGoogle:
     monkeypatch.setattr(hybrid_calendar_service, "_google_service", lambda _: service)
     monkeypatch.setattr(hybrid_calendar_service, "_cached_calendar_list", lambda *_: [{"id": "primary"}])
     monkeypatch.setattr(provider_operations, "configured_account", lambda *_: {"provider": "google"})
-    monkeypatch.setattr(provider_operations.integration_manager, "get_all_safe", lambda: {})
+    monkeypatch.setattr(integration_manager, "get_all_safe", lambda: {})
     monkeypatch.setattr(calendar_routes, "_invalidate_calendar_cache", lambda: None)
     monkeypatch.setattr(google_travel_blocks, "resolve_language", lambda: "ca")
     monkeypatch.setattr("backend.services.plugin_access.plugins_enabled_now", lambda *_: True)

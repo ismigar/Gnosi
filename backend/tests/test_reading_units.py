@@ -108,6 +108,7 @@ def test_balanced_reading_consolidates_a_principle_and_its_example_before_review
             second.update(notes=[], reason="Covered by passage_1")
         return value
     reader, calls, _ = setup(count=2, generate=generate)
+    reader.language = "ca"
     attach_reviewer(reader, _audit)
     for i, text in enumerate([RULE, CASE]):
         reader.chunks[i]["segments"][0]["text"] = text

@@ -57,7 +57,7 @@ def test_type_proof_replays_once_and_only_applies_to_the_original_classification
     worker = SimpleNamespace(ask=ask, title="T", language="es", dimensions=specs, models=[])
     reviewer = SimpleNamespace(identity="r", input_budget=50000, count_tokens=len)
     engine = SimpleNamespace(state={"units_prepared": 1, "hierarchical_reading": 1, "review_planning": 1},
-                             reader=worker, save=lambda: None)
+                             reader=worker, review_claims=[], save=lambda: None)
     for _ in range(2):
         synthesize(engine, worker, reviewer, "M", "N", [], reviewed=material)
         notes = reduced(material, specs)

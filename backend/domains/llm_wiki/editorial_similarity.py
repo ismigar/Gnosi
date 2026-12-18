@@ -45,7 +45,7 @@ def phrase_restatements(items: list[tuple[object, dict[str, Any]]], single: set[
     for i, (origin, note) in enumerate(items):
         if not note.get("_section_key"):
             continue
-        phrases = set()
+        phrases: set[tuple[str, ...]] = set()
         for sentence in original_spans(note["body_md"]):
             words = _claim_words(sentence)
             phrases.update(zip(words, words[1:], words[2:]))
