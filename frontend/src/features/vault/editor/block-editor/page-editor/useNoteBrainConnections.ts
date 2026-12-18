@@ -29,27 +29,37 @@ export function useNoteBrainConnections({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [lint, setLint] = useState<PluginLlmWikiMaintenanceResponse['lint'] | null>(null);
-  const requestRef = useRef<AbortController | null>(null);
+  const [activeNoteId, setActiveNoteId] = useState(noteId);
+  const requestRef = useRef<{ noteId: string; controller: AbortController } | null>(null);
 
-  useEffect(() => () => { requestRef.current?.abort(); }, []);
-  useEffect(() => {
-    requestRef.current?.abort();
-    requestRef.current = null;
+  // Reset the derived dialog state before displaying a different note.
+  if (activeNoteId !== noteId) {
+    setActiveNoteId(noteId);
     setReportOpen(false);
     setConnectionsOpen(false);
     setBusy(false);
     setError('');
     setLint(null);
+  }
+
+  useEffect(() => () => {
+    const active = requestRef.current;
+    if (active?.noteId === noteId) {
+      requestRef.current = null;
+      active.controller.abort();
+    }
   }, [noteId]);
 
   const canSuggestConnections = Boolean(
     isEditor && brainTableId && rawTableId === brainTableId && noteId && isPluginEnabled('llm-wiki'),
   );
 
+  const ownsRequest = (request: AbortController) => requestRef.current?.controller === request;
+
   const suggestConnections = async (): Promise<void> => {
     if (!canSuggestConnections || !brainTableId || requestRef.current) return;
     const request = new AbortController();
-    requestRef.current = request;
+    requestRef.current = { noteId, controller: request };
     setConnectionsOpen(false);
     setBusy(true);
     setError('');
@@ -70,8 +80,10 @@ export function useNoteBrainConnections({
     } catch (cause) {
       if (!request.signal.aborted) setError(apiErrorDetail(cause, t('settings.plugins.llm_wiki_error')));
     } finally {
-      if (!request.signal.aborted) setBusy(false);
-      requestRef.current = null;
+      if (ownsRequest(request)) {
+        requestRef.current = null;
+        if (!request.signal.aborted) setBusy(false);
+      }
     }
   };
 
