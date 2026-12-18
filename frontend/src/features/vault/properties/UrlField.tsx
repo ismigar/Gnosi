@@ -34,7 +34,11 @@ function UrlLink({ value, field, thumbnail = false, attachment = false }: { valu
         className={attachment ? attachmentLabelClass : 'flex min-w-0 items-center gap-1 text-[var(--gnosi-primary)] hover:underline'}>
         {!attachment && <LinkIcon size={12} aria-hidden="true" />}<span className="truncate">{value}</span>
     </a>;
-    return image && !attachment ? <ImageHoverPreview src={image} alt={field}>{link}</ImageHoverPreview> : link;
+    return image ? (
+        <ImageHoverPreview src={image} alt={field} className={attachment ? 'flex min-w-0 flex-1 items-center' : undefined}>
+            {link}
+        </ImageHoverPreview>
+    ) : link;
 }
 
 export function UrlFieldValue({ value, field, thumbnail = false, detail = false }: {
