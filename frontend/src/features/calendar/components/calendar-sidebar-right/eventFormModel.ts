@@ -105,7 +105,7 @@ export function buildExternalEventData(fields: EventFields) {
 
 
 export function buildLocalMetadata(fields: EventFields, {eventData, calendars}: Pick<EventFormProps, 'eventData' | 'calendars'>) {
- const { allDay, startDate, endDate, startTime, endTime, calendarId, location, locationLat, locationLon, reminder, recurrence, selectedDays, endType, endCount, untilDate, attendees, travelTime } = fields;
+ const { allDay, startDate, endDate, startTime, endTime, calendarId, location, locationLat, locationLon, reminder, recurrence, selectedDays, endType, endCount, untilDate, attendees, travelTime, travelTimeAfter } = fields;
  const originalStart = eventData?.metadata.date || eventData?.metadata.start_time || eventData?.metadata.due_date;
  const originalEnd = eventData?.metadata.end_date || eventData?.metadata.end_time;
  const fullStart = buildExternalDatetime(startDate, startTime, allDay, originalStart?.includes('T') ? originalStart : buildDatetime(startDate, startTime, allDay));
@@ -137,6 +137,8 @@ export function buildLocalMetadata(fields: EventFields, {eventData, calendars}: 
         } else if (reminder) metadata.reminder = reminder;
         if (travelTime) metadata.travel_time = parseInt(travelTime, 10);
         else removeMetaKeys.push('travel_time');
+        if (travelTimeAfter) metadata.travel_time_after = parseInt(travelTimeAfter, 10);
+        else removeMetaKeys.push('travel_time_after');
         if (attendees.length > 0) metadata.attendees = attendees;
 
         if (recurrence) {

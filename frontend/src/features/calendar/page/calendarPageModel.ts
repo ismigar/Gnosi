@@ -81,6 +81,7 @@ export function hybridCalendarEntry(event: CalendarEvent): CalendarEntry {
         _vault_path: event.vault_path || null, _end_exclusive: event.provider !== 'vault' && event.all_day,
         _event_type: event.event_type || 'default', _birthday_properties: event.birthday_properties || null,
         recurring_event_id: event.recurring_event_id || null,
+        travel_time: textValue(event.travel_time), travel_time_after: textValue(event.travel_time_after),
     } };
 }
 

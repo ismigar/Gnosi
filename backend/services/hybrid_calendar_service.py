@@ -21,6 +21,7 @@ from backend.services.integration_manager import integration_manager
 from backend.domains.calendar.appointment_reminders import caldav_reminder_minutes, popup_minutes
 from backend.domains.calendar.timing import calendar_phase
 from backend.domains.calendar.cache_scope import scoped_calendar_key
+from backend.domains.calendar.google_travel import google_travel_times
 from backend.domains.calendar.conference_links import google_join_url, caldav_join_url
 from backend.domains.calendar.caldav_transport import CalDAVClient, checked_url
 from backend.domains.calendar.caldav_time import effective_event_end, parse_calendar
@@ -298,6 +299,7 @@ def _normalize_google_event(e: JsonObject, email: str, cal: JsonObject) -> JsonO
         "recurring_event_id": e.get("recurringEventId"),
         "event_type": e.get("eventType", "default"),
         "reminder_minutes": popup_minutes(e.get("reminders")),
+        **google_travel_times(e),
         "birthday_properties": e.get("birthdayProperties"),
         "is_read_only": cal.get("access_role") == "reader",
         "attendees": [

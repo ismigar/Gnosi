@@ -38,6 +38,7 @@ export function useEventFields({mode, eventData, initialDate, calendars, default
         setRemindersChanged(true);
     };
     const [travelTime, setTravelTime] = useState('');
+    const [travelTimeAfter, setTravelTimeAfter] = useState('');
     const [recurrence, setRecurrence] = useState('');
     const [selectedDays, setSelectedDays] = useState<string[]>([]);
     const [endType, setEndType] = useState('never');
@@ -122,6 +123,7 @@ export function useEventFields({mode, eventData, initialDate, calendars, default
             setLocationLon(meta.location_lon ?? null);
             setInitialReminders(normalizeReminders(meta.reminder_minutes ?? (meta.reminder ? [Number(meta.reminder)] : undefined)));
             setTravelTime(meta.travel_time != null ? String(meta.travel_time) : '');
+            setTravelTimeAfter(meta.travel_time_after != null ? String(meta.travel_time_after) : '');
 
             // Re-populate RRULE
             const rawRrule = recurrenceText(meta.rrule || meta.recurrence);
@@ -184,6 +186,7 @@ export function useEventFields({mode, eventData, initialDate, calendars, default
             setLocationLon(null);
             setInitialReminders([...defaultReminders]);
             setTravelTime('');
+            setTravelTimeAfter('');
             setRecurrence('');
             setSelectedDays([]);
             setEndType('never');
@@ -208,7 +211,7 @@ export function useEventFields({mode, eventData, initialDate, calendars, default
     }, [mode, eventData, initialDate]);
 
 
-    const fields: EventFields = { title, allDay, startDate, endDate, startTime, endTime, calendarId, location, locationLat, locationLon, reminder: '', reminderMinutes, remindersChanged, recurrence, selectedDays, endType, endCount, untilDate, description, attendees, travelTime };
-    return { fields, titleRef, title, setTitle, allDay, setAllDay, startDate, setStartDate, endDate, setEndDate, startTime, setStartTime, endTime, setEndTime, calendarId, setCalendarId, location, setLocation, locationLat, setLocationLat, locationLon, setLocationLon, locationSuggestions, setLocationSuggestions, locationLoading, setLocationLoading, locationHighlight, setLocationHighlight, reminderMinutes, setReminderMinutes, travelTime, setTravelTime, recurrence, setRecurrence, selectedDays, setSelectedDays, endType, setEndType, endCount, setEndCount, untilDate, setUntilDate, description, setDescription, attendees, setAttendees, attendeeInput, setAttendeeInput, attendeeSuggestions, setAttendeeSuggestions, saving, setSaving, deleting, setDeleting, saveError, setSaveError, createdId, setCreatedId, isDeleteConfirmOpen, setIsDeleteConfirmOpen, isRecurrenceDeleteOpen, setIsRecurrenceDeleteOpen, isRecurrenceModifyOpen, setIsRecurrenceModifyOpen, locationSuggestTimeoutRef, locationBlurTimeoutRef, attendeeSuggestTimeoutRef, originalAttendeesRef, isInitializingRef, lastSavedDataRef, autoSaveTimeoutRef, createdIdRef, isCreatingRef, googleRef, etagRef, resourceUrlRef };
+    const fields: EventFields = { title, allDay, startDate, endDate, startTime, endTime, calendarId, location, locationLat, locationLon, reminder: '', reminderMinutes, remindersChanged, recurrence, selectedDays, endType, endCount, untilDate, description, attendees, travelTime, travelTimeAfter };
+    return { fields, titleRef, title, setTitle, allDay, setAllDay, startDate, setStartDate, endDate, setEndDate, startTime, setStartTime, endTime, setEndTime, calendarId, setCalendarId, location, setLocation, locationLat, setLocationLat, locationLon, setLocationLon, locationSuggestions, setLocationSuggestions, locationLoading, setLocationLoading, locationHighlight, setLocationHighlight, reminderMinutes, setReminderMinutes, travelTime, setTravelTime, travelTimeAfter, setTravelTimeAfter, recurrence, setRecurrence, selectedDays, setSelectedDays, endType, setEndType, endCount, setEndCount, untilDate, setUntilDate, description, setDescription, attendees, setAttendees, attendeeInput, setAttendeeInput, attendeeSuggestions, setAttendeeSuggestions, saving, setSaving, deleting, setDeleting, saveError, setSaveError, createdId, setCreatedId, isDeleteConfirmOpen, setIsDeleteConfirmOpen, isRecurrenceDeleteOpen, setIsRecurrenceDeleteOpen, isRecurrenceModifyOpen, setIsRecurrenceModifyOpen, locationSuggestTimeoutRef, locationBlurTimeoutRef, attendeeSuggestTimeoutRef, originalAttendeesRef, isInitializingRef, lastSavedDataRef, autoSaveTimeoutRef, createdIdRef, isCreatingRef, googleRef, etagRef, resourceUrlRef };
 }
 export type EventFieldState = ReturnType<typeof useEventFields>;

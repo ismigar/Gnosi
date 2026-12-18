@@ -34,7 +34,10 @@ export function CalendarTooltip({ event, language, t }: Props) {
               <MapPin className="w-4 h-4 mr-3 opacity-70 shrink-0 mt-0.5" /><span className="leading-relaxed break-words">{event.location}</span>
             </div>}
             {event.travelTime && <div className="flex items-center text-[var(--text-secondary)]">
-              <Navigation className="w-4 h-4 mr-3 opacity-70 shrink-0" /><span>{t('calendar.travel_time', 'Travel time')}: {event.travelTime} min</span>
+              <Navigation className="w-4 h-4 mr-3 opacity-70 shrink-0" /><span>{t('calendar.travel_time_before', 'Travel before')}: {event.travelTime} min</span>
+            </div>}
+            {event.travelTimeAfter && <div className="flex items-center text-[var(--text-secondary)]">
+              <Navigation className="w-4 h-4 mr-3 opacity-70 shrink-0" /><span>{t('calendar.travel_time_after', 'Travel after')}: {event.travelTimeAfter} min</span>
             </div>}
             {event.reminder && <div className="flex items-center text-[var(--text-secondary)]">
               <Bell className="w-4 h-4 mr-3 opacity-70 shrink-0" /><span>{t('calendar.reminder_before', 'Reminder {{value}} before', { value: reminderLabel(event.reminder) })}</span>

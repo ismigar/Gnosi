@@ -74,6 +74,7 @@ export function useDigitalBrainCalendar(props: DigitalBrainCalendarProps) {
         return calendarText(attendee?.name || attendee?.email);
       }) : [],
       reminder: calendarText(metadata.reminder), travelTime: calendarText(metadata.travel_time),
+      travelTimeAfter: calendarText(metadata.travel_time_after),
       color: event.backgroundColor || event.borderColor, x: jsEvent.clientX, y: jsEvent.clientY,
     });
   }, [openHover]);

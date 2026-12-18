@@ -343,6 +343,8 @@
     "location_placeholder": "Sala 3, https://meet.google...",
     "location_verified": "Ubicación verificada",
     "travel_time": "Tiempo de desplazamiento",
+    "travel_time_before": "Desplazamiento antes",
+    "travel_time_after": "Desplazamiento después",
     "view_on_map": "Ver en el mapa",
     "map": "mapa",
     "reminder": "Recordatorio",

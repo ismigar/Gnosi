@@ -24,6 +24,7 @@ export interface EventMetadata extends Record<string, unknown> {
     reminder?: string;
     reminder_minutes?: number[];
     travel_time?: string | number;
+    travel_time_after?: string | number;
     rrule?: unknown;
     recurrence?: unknown;
     exdates?: string[] | string;
@@ -100,7 +101,7 @@ export interface EventFields {
     title: string; allDay: boolean; startDate: string; endDate: string;
     startTime: string; endTime: string; calendarId: string;
     location: string; locationLat: number | null; locationLon: number | null;
-    reminder: string; reminderMinutes?: number[]; remindersChanged?: boolean; travelTime: string; recurrence: string; selectedDays: string[];
+    reminder: string; reminderMinutes?: number[]; remindersChanged?: boolean; travelTime: string; travelTimeAfter: string; recurrence: string; selectedDays: string[];
     endType: string; endCount: string | number; untilDate: string;
     description: string; attendees: EventAttendee[];
 }

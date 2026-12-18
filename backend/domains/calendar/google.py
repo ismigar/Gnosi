@@ -8,6 +8,7 @@ from typing import Any
 
 from backend.services.integration_manager import integration_manager
 from backend.domains.calendar.timing import calendar_phase
+from backend.domains.calendar.google_travel import google_travel_patch
 
 log = logging.getLogger(__name__)
 _credential_reads_lock = threading.Lock()
@@ -259,6 +260,9 @@ def _event_patch_body(
     attendees = _event_attendees_patch(patch_data, target_event)
     if attendees is not None:
         body["attendees"] = attendees
+    travel = google_travel_patch(patch_data, target_event)
+    if travel:
+        body["extendedProperties"] = travel
     body.update(_event_time_patch(patch_data, event, target_event))
     return body
 

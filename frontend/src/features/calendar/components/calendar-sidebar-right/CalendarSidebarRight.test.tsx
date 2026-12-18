@@ -137,6 +137,37 @@ describe('calendar sidebar behavior', () => {
         expect(request).toBeDefined();
         expect(request?.event).not.toHaveProperty('reminders');
     });
+    it('saves travel before and after independently, without changing the Google appointment dates', async () => {
+        await render(form({defaultCalendarId: 'google'}));
+        async function travelSelect(label: string, value?: string) {
+            const id = [...container.querySelectorAll('label')].find(item => item.textContent === label)?.htmlFor;
+            const input = [...container.querySelectorAll('select')].find(item => item.id === id);
+            if (!input) throw new Error('Missing travel select: ' + label);
+            if (value !== undefined) await act(async () => {
+                input.value = value;
+                input.dispatchEvent(new Event('change', {bubbles: true}));
+                await Promise.resolve();
+            });
+            return input.value;
+        }
+        await travelSelect('Travel before', '30');
+        await travelSelect('Travel after', '45');
+        await change('input[required][type=text]', 'Travel test');
+        await tick(460);
+        expect(createCalendarEvent).toHaveBeenCalledOnce();
+        expect(vi.mocked(createCalendarEvent).mock.calls[0]?.[0].event).toMatchObject({
+            start: {date: '2026-09-02'}, end: {date: '2026-09-03'},
+            extendedProperties: {private: {gnosiTravelBeforeMinutes: '30', gnosiTravelAfterMinutes: '45'}},
+        });
+
+        await travelSelect('Travel after', '');
+        await tick(460);
+        expect(vi.mocked(updateCalendarEvent).mock.calls[0]?.[0].event).toMatchObject({
+            start: '2026-09-02', end: '2026-09-03',
+            extendedProperties: {private: {gnosiTravelBeforeMinutes: '30', gnosiTravelAfterMinutes: null}},
+        });
+        expect(createCalendarEvent).toHaveBeenCalledOnce();
+    });
     it('initializes editing without saving and preserves recurrence controls', async () => {
         await render(form({mode: 'edit', eventData: {...LOCAL_EVENT, metadata: {...LOCAL_EVENT.metadata, rrule: 'FREQ=WEEKLY;BYDAY=MO,WE;COUNT=4'}}}));
         await tick(600); expect(patchVaultPage).not.toHaveBeenCalled();

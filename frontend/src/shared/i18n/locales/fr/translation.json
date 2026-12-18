@@ -3682,6 +3682,8 @@
     "location_placeholder": "Salle 3, https://meet.google...",
     "location_verified": "Lieu vérifié",
     "travel_time": "Temps de trajet",
+    "travel_time_before": "Trajet avant",
+    "travel_time_after": "Trajet après",
     "view_on_map": "Voir sur la carte",
     "map": "carte",
     "reminder": "Rappel",

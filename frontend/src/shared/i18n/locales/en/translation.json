@@ -391,6 +391,8 @@
     "location_placeholder": "Room 3, https://meet.google...",
     "location_verified": "Verified location",
     "travel_time": "Travel time",
+    "travel_time_before": "Travel before",
+    "travel_time_after": "Travel after",
     "view_on_map": "View on map",
     "map": "map",
     "reminder": "Reminder",
