@@ -8,6 +8,15 @@ _2026-12-14 · Release candidate_
 
 - Desktop users can opt in to pseudonymous usage statistics from Help and turn them off there at any time. Statistics cover daily activity, version changes and operating system. No document contents are sent.
 
+### Improvements
+
+- Reading notes now follow the source language. Index notes group main ideas and foldable subnotes by section, with pending validations clearly marked.
+- Set multiple reminders for an event and configure default reminders. Add travel time before and after an appointment and sync the travel blocks to Google Calendar.
+
+### Fixes
+
+- Keep focus in the search field while typing, undo committed title edits, and remove deleted records from the view.
+
 ## Gnosi 4.0.0
 
 _2026-12-08 · Release candidate_

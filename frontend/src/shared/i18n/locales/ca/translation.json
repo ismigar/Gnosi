@@ -8101,6 +8101,13 @@
       "v4_0_1": {
         "highlights": {
           "usage": "Des del menú Ajuda pots activar o desactivar les estadístiques d’ús pseudònimes. Inclouen activitat diària, canvis de versió i sistema operatiu. No s’envia el contingut dels documents."
+        },
+        "improvements": {
+          "reading_indexes": "Les notes de lectura segueixen la llengua del recurs. Les notes índex agrupen per apartats les idees principals i les subnotes plegables, i indiquen les validacions pendents.",
+          "calendar_reminders": "Configura els avisos per defecte i posa més d’un recordatori per cita. Afegeix temps de viatge abans i després i sincronitza aquests blocs amb Google Calendar."
+        },
+        "fixes": {
+          "vault_editing": "El cercador conserva el focus mentre escrius, es poden desfer edicions desades del títol i els registres eliminats deixen d’aparèixer."
         }
       },
       "v4_0_0": {

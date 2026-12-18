@@ -7,8 +7,13 @@
       "highlights": [
         "release_notes.entries.v4_0_1.highlights.usage"
       ],
-      "improvements": [],
-      "fixes": []
+      "improvements": [
+        "release_notes.entries.v4_0_1.improvements.reading_indexes",
+        "release_notes.entries.v4_0_1.improvements.calendar_reminders"
+      ],
+      "fixes": [
+        "release_notes.entries.v4_0_1.fixes.vault_editing"
+      ]
     }
   },
   {

@@ -8101,6 +8101,13 @@
       "v4_0_1": {
         "highlights": {
           "usage": "Le menu Aide permet d’activer ou de désactiver les statistiques pseudonymes sur l’activité quotidienne, les changements de version et le système d’exploitation. Le contenu des documents reste privé."
+        },
+        "improvements": {
+          "reading_indexes": "Les notes de lecture reprennent la langue de la source. Les notes d’index regroupent par section les idées principales et les sous-notes repliables, et signalent les validations en attente.",
+          "calendar_reminders": "Configurez les rappels par défaut et ajoutez plusieurs rappels par rendez-vous. Ajoutez des temps de trajet avant et après, puis synchronisez ces créneaux avec Google Agenda."
+        },
+        "fixes": {
+          "vault_editing": "Le champ de recherche garde le focus pendant la saisie, les modifications enregistrées du titre sont annulables et les entrées supprimées disparaissent de la vue."
         }
       },
       "v4_0_0": {
