@@ -17,7 +17,8 @@ export function usePageEditorController(props: PageEditorProps) {
   const s5 = usePageLayout({ ...s0, ...s1, ...s2, ...s3, ...s4 });
   const s6 = usePageContext({ ...s0, ...s1, ...s2, ...s3, ...s4, ...s5 });
   const s7 = useNoteComposer({ ...s0, ...s1 });
-  const noteId = String(s0.metadata.id || s0.noteFilename || '').trim();
+  const storedNoteId = s0.metadata.id;
+  const noteId = (typeof storedNoteId === 'string' && storedNoteId ? storedNoteId : s0.noteFilename).trim();
   const s8 = useNoteBrainConnections({
     brainTableId: s0.brainTableId,
     rawTableId: s2.rawTableId,

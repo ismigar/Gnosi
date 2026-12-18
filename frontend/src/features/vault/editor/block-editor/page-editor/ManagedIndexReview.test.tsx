@@ -73,9 +73,9 @@ it('opens controls from the managed index with no second hierarchy and resumes o
   expect(buttonWith(previewTitle)).toBeDefined();
   expect(container.querySelector('[aria-label="llm_wiki.editorial_selection_title"]')).toBeNull();
   expect(fetchEditorialPreview).not.toHaveBeenCalled();
-  await act(async () => { buttonWith(previewTitle)?.click(); });
+  await act(async () => { buttonWith(previewTitle)?.click(); await Promise.resolve(); });
   expect(fetchEditorialPreview).toHaveBeenCalledWith('resource', 'sources');
-  await act(async () => { buttonWith(retryTitle)?.click(); });
+  await act(async () => { buttonWith(retryTitle)?.click(); await Promise.resolve(); });
   expect(retryEditorialSelection).toHaveBeenCalledWith('resource', 'sources');
   await advance(2600);
   expect(refresh).toHaveBeenCalledTimes(1);

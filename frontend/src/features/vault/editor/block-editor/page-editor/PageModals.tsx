@@ -15,7 +15,7 @@ import { servedUrlToVaultPath } from '../../../../../shared/resources/fileResour
 import type { PageEditorController } from './usePageEditorController';
 import { NoteComposerModal } from './NoteComposerModal';
 import { BrainInbox } from '../../../../agent/inbox/BrainInbox';
-import { BrainReviewDialog } from '../../../../agent/inbox/BrainReviewDialog';
+import { BrainReviewDialog } from '../../../../agent';
 export function PageModals({ context }: { context: PageEditorController }) {
   const { noteFilename, isHistoryOpen, setIsHistoryOpen, isPageViewModalOpen, setIsPageViewModalOpen, pageViewEditingBlock, setPageViewPreselectedTable, setPageViewEditingBlock, applyViewSectionRef, setViewSectionNonce, onRefreshNotes, allTables, pageViewPreselectedTable, isIconPickerOpen, setIsIconPickerOpen, handleMetaChange, propertyMetadata: metadata, iconTriggerRef, isCoverPickerOpen, setIsCoverPickerOpen, coverTriggerRef, isMetadataLookupOpen, setIsMetadataLookupOpen, imagePickerProp, rawTableId, currentTable, setImagePickerProp } = context;
   const savedBlock = useRef<ViewEditingBlock | null>(null);

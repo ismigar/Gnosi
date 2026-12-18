@@ -2,6 +2,7 @@ import { fetchVaultPage, patchVaultPage } from '../../../../shared/api/vaults';
 import { notifyError } from '../../../../shared/notifications/notifyError';
 import { patchVaultTablePage } from '../../../../shared/api/vault-table';
 import { transportFetch } from '../../../../shared/api/transports';
+import { subscribeWindowEvent } from '../../../../shared/platform/browser-events';
 import { PaneVisibilityContext } from '../../../../shared/ui/PaneVisibility';
 import { act, useLayoutEffect, type Key } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -340,14 +341,14 @@ function editTitle(table: ReturnType<typeof mountTable>, id: string, draft: stri
 }
 function titleServer() {
   const server = { title: 'a', revision: 1 };
-  vi.mocked(fetchVaultPage).mockReset().mockImplementation(async id => ({
+  vi.mocked(fetchVaultPage).mockReset().mockImplementation(id => Promise.resolve({
     id, title: server.title, etag: String(server.revision), content: 'original body', folder: '', metadata: { unrelated: 'preserve' },
   }));
-  vi.mocked(patchVaultPage).mockReset().mockImplementation(async (id, patch) => {
-    if (patch.expected_etag !== String(server.revision) || typeof patch.title !== 'string') throw new Error('Conflict');
+  vi.mocked(patchVaultPage).mockReset().mockImplementation((id, patch) => {
+    if (patch.expected_etag !== String(server.revision) || typeof patch.title !== 'string') return Promise.reject(new Error('Conflict'));
     server.title = patch.title;
     server.revision++;
-    return { id, status: 'success', message: '', title: server.title, content: 'original body', folder: '', metadata: { unrelated: 'preserve' } };
+    return Promise.resolve({ id, status: 'success', message: '', title: server.title, content: 'original body', folder: '', metadata: { unrelated: 'preserve' } });
   });
   return server;
 }
@@ -357,27 +358,27 @@ it('restores a title saved with Enter even if Cmd+Z arrives before the save comp
   const input = editTitle(table, 'a', 'New title');
   const grid = viewport(table.container);
   const external = vi.fn();
-  window.addEventListener('keydown', external);
+  const unsubscribe = subscribeWindowEvent('keydown', external);
   try {
     act(() => { expect(titleKeys(input, 'z', { metaKey: true }).defaultPrevented).toBe(false); });
     expect(patchVaultPage).not.toHaveBeenCalled();
     act(() => { titleKeys(input, 'Enter'); });
-    await act(async () => { expect(titleKeys(grid, 'z', { metaKey: true }).defaultPrevented).toBe(true); });
+    await act(async () => { expect(titleKeys(grid, 'z', { metaKey: true }).defaultPrevented).toBe(true); await Promise.resolve(); });
     expect(external).not.toHaveBeenCalled();
     expect(patchVaultPage).toHaveBeenNthCalledWith(1, 'a', { title: 'New title', expected_etag: '1' }, expect.anything());
     expect(patchVaultPage).toHaveBeenNthCalledWith(2, 'a', { title: 'a', expected_etag: '2' }, expect.anything());
     expect(table.model().noteById.get('a')?.title).toBe('a');
-    await act(async () => { expect(titleKeys(grid, 'Z', { ctrlKey: true, shiftKey: true }).defaultPrevented).toBe(true); });
+    await act(async () => { expect(titleKeys(grid, 'Z', { ctrlKey: true, shiftKey: true }).defaultPrevented).toBe(true); await Promise.resolve(); });
     expect(patchVaultPage).toHaveBeenNthCalledWith(3, 'a', { title: 'New title', expected_etag: '3' }, expect.anything());
     expect(server.title).toBe('New title');
     expect(table.model().noteById.get('a')?.title).toBe('New title');
-  } finally { window.removeEventListener('keydown', external); }
+  } finally { unsubscribe(); }
 });
 it('does not undo a title overwritten elsewhere or steal undo from another input', async () => {
   const server = titleServer();
   const table = mountTable();
   const input = editTitle(table, 'a', 'My title');
-  await act(async () => { titleKeys(input, 'Enter'); });
+  await act(async () => { titleKeys(input, 'Enter'); await Promise.resolve(); });
   const search = document.createElement('input');
   document.body.append(search);
   try {
@@ -388,7 +389,7 @@ it('does not undo a title overwritten elsewhere or steal undo from another input
     server.revision++;
     const grid = viewport(table.container);
     grid.focus();
-    await act(async () => { expect(titleKeys(grid, 'z', { metaKey: true }).defaultPrevented).toBe(true); });
+    await act(async () => { expect(titleKeys(grid, 'z', { metaKey: true }).defaultPrevented).toBe(true); await Promise.resolve(); });
     expect(patchVaultPage).toHaveBeenCalledTimes(1);
     expect(notifyError).toHaveBeenCalledWith('table-title-history', expect.any(Error), 'table.title_history_error');
     expect(server.title).toBe('Newer title');

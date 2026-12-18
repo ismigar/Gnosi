@@ -1,5 +1,7 @@
 import { lazy } from 'react';
 
+export { ResourceEditorialPreview } from './records/process-resource/ResourceEditorialPreview';
+
 export const LiteraturePage = lazy(() => import('./LiteraturePage'));
 
 export const ResourceProcessingMonitor = lazy(async () => ({

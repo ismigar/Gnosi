@@ -6,10 +6,12 @@ import { ImageHoverPreview } from '../../../shared/ui/previews/ImageHoverPreview
 
 import { attachmentActionClass, attachmentAddClass, attachmentLabelClass, attachmentListClass, attachmentRemoveClass, attachmentRowClass } from './attachmentFieldStyles';
 import { readUrlField, storeUrlField, type StoredUrls } from './urlFieldValues';
-export { readUrlField } from './urlFieldValues';
 
 function safeFieldHref(value: string): string {
-    if (/[\u0000-\u001f\u007f\\]/u.test(value)) return '';
+    for (const char of value) {
+        const code = char.charCodeAt(0);
+        if (code < 32 || code === 127 || char === '\\') return '';
+    }
     if (/^(?:(?:\.\.?\/)?Assets\/|\/api\/vault\/(?:assets|local-file)\/)/u.test(value)) {
         return toServedAssetUrl(value);
     }
@@ -52,7 +54,7 @@ export function UrlFieldValue({ value, field, thumbnail = false, detail = false 
 interface UrlFieldEditorProps {
     value: unknown;
     field: string;
-    onChange: (value: StoredUrls) => boolean | void | Promise<boolean | void>;
+    onChange: (value: StoredUrls) => boolean | undefined | Promise<boolean | undefined>;
     initialDraft?: string;
     autoFocus?: boolean;
     onExit?: () => void;

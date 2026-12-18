@@ -76,6 +76,25 @@ const NOTICE_STYLES = {
     },
 } as const;
 
+function readBudgetWarning({
+    job, error, estimate, estimateError, canStart, available, state, fresh, translateError,
+}: Pick<ProcessResourceModalViewProps, 'job' | 'error' | 'estimate' | 'estimateError' | 'canStart' | 'state' | 'fresh'> & {
+    available: number;
+    translateError: (key: string) => string;
+}) {
+    const stopped = job?.budget;
+    const previousBudgetWarning = (job?.error === 'reading_budget_exhausted' || job?.error === 'reading_budget_pending_cost')
+        && error === translateError(job.error);
+    const checkingBudget = previousBudgetWarning && !estimate && !estimateError;
+    const budgetRestored = previousBudgetWarning && stopped && estimate?.budget && estimate.budget.id === stopped.id
+        && canStart && estimate.priced && estimate.cost_usd !== null
+        && Math.min(available, estimate.budget.remaining_usd) > stopped.remaining_usd
+        && Math.min(available, estimate.budget.remaining_usd) >= estimate.cost_usd;
+    const reservationPaused = state === 'error' && !fresh && previousBudgetWarning && !budgetRestored
+        && Boolean(stopped?.id && estimate?.budget?.id === stopped.id);
+    return { checkingBudget, budgetRestored, reservationPaused };
+}
+
 export function ProcessResourceModalView({
     estimate, estimateError, budgetLimit, onBudgetLimit,
     granularity, onGranularity,
@@ -101,17 +120,11 @@ export function ProcessResourceModalView({
     ): string => t(`llm_wiki.${key}`, { defaultValue, ...values });
     const incompatible = (estimate?.incompatible_saved_chunks ?? 0) > 0;
     const pause = state === 'error' && !fresh ? forecastPause(job, estimate) : null;
-    const stopped = job?.budget;
     const available = remainingBookBudget(estimate, budgetLimit);
-    const previousBudgetWarning = (job?.error === 'reading_budget_exhausted' || job?.error === 'reading_budget_pending_cost')
-        && error === t(`llm_wiki.${job.error}`);
-    const checkingBudget = previousBudgetWarning && !estimate && !estimateError;
-    const budgetRestored = previousBudgetWarning && stopped && estimate?.budget?.id === stopped.id
-        && canStart && estimate.priced && estimate.cost_usd !== null
-        && Math.min(available, estimate.budget.remaining_usd) > stopped.remaining_usd
-        && Math.min(available, estimate.budget.remaining_usd) >= estimate.cost_usd;
-    const reservationPaused = state === 'error' && !fresh && previousBudgetWarning && !budgetRestored
-        && Boolean(stopped?.id && estimate?.budget?.id === stopped.id);
+    const { checkingBudget, budgetRestored, reservationPaused } = readBudgetWarning({
+        job, error, estimate, estimateError, canStart, available, state, fresh,
+        translateError: key => t(`llm_wiki.${key}`),
+    });
     const phase = getProcessPhase(job);
     const touched = countTouchedPages(job);
     const progress = getProgressPercent(job);

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchEditorialRetryStatus, retryEditorialSelection, type EditorialRetryStatus } from '../../../../../shared/api/resource-processing';
-import { ResourceEditorialPreview } from '../../../../literature/records/process-resource/ResourceEditorialPreview';
+import { ResourceEditorialPreview } from '../../../../literature';
 import { BusySpinner } from '../../../../../shared/ui/loading/ActivityIndicator';
 
 export function ResumeEditorialSelection({ resource, source, onUpdated }: {

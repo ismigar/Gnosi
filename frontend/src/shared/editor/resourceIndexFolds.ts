@@ -17,7 +17,7 @@ export function projectResourceIndexFolds(markdown: string): string {
         if (code) {
             const marker = fence?.[1];
             if (marker && marker[0] === code[0] && marker.length >= code.length
-                && !fence?.[2]?.trim()) code = undefined;
+                && !fence[2]?.trim()) code = undefined;
         } else if (fence?.[1]) {
             if (fence[1][0] !== '`' || !fence[2]?.includes('`')) code = fence[1];
         } else {
@@ -65,7 +65,7 @@ export function readFoldableResourceIndex(lines: readonly string[], index: numbe
         if (code) {
             const marker = fence?.[1];
             if (marker && marker[0] === code[0] && marker.length >= code.length
-                && !fence?.[2]?.trim()) code = undefined;
+                && !fence[2]?.trim()) code = undefined;
         } else if (fence?.[1] && (fence[1][0] !== '`' || !fence[2]?.includes('`'))) {
             code = fence[1];
         } else if (RESOURCE_INDEX_START.test(line)) {

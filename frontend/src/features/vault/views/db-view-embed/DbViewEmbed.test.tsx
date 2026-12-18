@@ -3,6 +3,7 @@ import { GlobalTooltip } from '../../../../shared/ui/tooltip/GlobalTooltip';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { registerEmbeddedTabsTests } from './embeddedTabs.test-utils';
 import { DbViewEmbed } from '../DbViewEmbed';
 import { VaultEditorContext, type VaultEditorContextValue } from '../../../../shared/editor/VaultEditorContext';
 import type { VaultViewBodyProps } from '../VaultViewBody';
@@ -124,42 +125,10 @@ it('dismisses tab hints while its options menu is open', async () => {
     expect(option.getAttribute('aria-expanded')).toBe('true');
 });
 
-describe('adding embedded view tabs', () => {
-    it('adds an existing view without rewriting its configuration and restores it on reload', async () => {
-        const unpinned = { ...anchor, tabs: [] };
-        context = { ...context, registry: { ...context.registry, views: [unpinned, other] } };
-        vi.mocked(api.fetchVaultViews).mockResolvedValue([unpinned, other]);
-        await render();
-        await click(button('Add view'));
-        expect(button('Create a new view')).toBeDefined();
-        expect(button('Other')).toBeDefined();
-        expect(button('Main')).toBeUndefined();
-        await click(button('Other'));
-        expect(fixture.body?.type).toBe('feed');
-        expect(fixture.body?.notes?.map(note => note.title)).toEqual(['Beta']);
-        expect(api.createVaultView).not.toHaveBeenCalled();
-        expect(api.updateVaultView).toHaveBeenCalledExactlyOnceWith('anchor', { tabs: ['other'] });
-        expect(readText(selectedKey('page', 'anchor'))).toBe('other');
-        act(() => { root.unmount(); });
-        root = createRoot(container);
-        await render();
-        expect(fixture.body?.type).toBe('feed');
-        await click(button('Add view'));
-        expect(button('Other')).toBeUndefined();
-        await click(button('Close'));
-        expect(document.querySelector('[role="dialog"]')).toBeNull();
-    });
-
-    it('offers creation separately and preserves the embedded source table', async () => {
-        context = { ...context, onOpenViewConfig: openConfig };
-        await render();
-        await click(button('Add view'));
-        expect(openConfig).not.toHaveBeenCalled();
-        await click(button('Create a new view'));
-        expect(openConfig).toHaveBeenCalledWith({ type: 'table', name: '', table_id: 'books' }, expect.any(Function));
-        expect(document.querySelector('[role="dialog"]')).toBeNull();
-        expect(api.createVaultView).not.toHaveBeenCalled();
-    });
+registerEmbeddedTabsTests({
+    anchor, other, getContext: () => context, setContext: value => { context = value; },
+    openConfig, fixture, render, click, button,
+    remount: () => { act(() => { root.unmount(); }); root = createRoot(container); },
 });
 
 describe('embedded view data and editor navigation', () => {

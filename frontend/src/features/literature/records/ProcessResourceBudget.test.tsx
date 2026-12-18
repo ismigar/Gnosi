@@ -249,8 +249,8 @@ it.each(['reading_budget_pending_cost', 'reading_budget_exhausted'] as const)(
         assert(field);
         expect(button.disabled).toBe(true);
         expect(dialog.textContent).toContain('no reliable minimum');
-        expect(dialog.textContent?.indexOf('Additional budget (€)')).toBeLessThan(
-            dialog.textContent?.indexOf('Pending verifications (1)') ?? 0,
+        expect(dialog.textContent.indexOf('Additional budget (€)')).toBeLessThan(
+            dialog.textContent.indexOf('Pending verifications (1)'),
         );
         expect(dialog.textContent).not.toContain('Exact gap');
         expect(dialog.textContent).not.toContain('Publish now');

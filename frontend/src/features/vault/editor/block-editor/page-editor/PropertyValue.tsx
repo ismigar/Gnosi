@@ -2,7 +2,8 @@ import { isPagePropertyReadOnly, propertyDisplayText } from './propertyModel';
 import { arrayValues } from './valueBoundaries';
 import { AutoriaDisplay } from '../../../properties/AutoriaField';
 import { AutoriaEditor } from '../../../properties/AutoriaField';
-import { readUrlField, UrlFieldEditor, UrlFieldValue } from '../../../properties/UrlField';
+import { UrlFieldEditor, UrlFieldValue } from '../../../properties/UrlField';
+import { readUrlField } from '../../../properties/urlFieldValues';
 import { FileAttachmentField } from '../../../properties/FileAttachmentField';
 import { FileFieldValue } from '../../../properties/FileFieldValue';
 import { MultiSelectPills } from '../property-controls/MultiSelectPills';
@@ -125,7 +126,7 @@ export function PropertyValue({ context, prop }: { context: PageEditorController
       )}
     </div>
   ) : prop.type === 'url' ? (
-    isEditor ? <UrlFieldEditor key={prop.name} value={value} field={prop.name} onChange={val => { handleMetaChange(prop.name, val); }} />
+    isEditor ? <UrlFieldEditor key={prop.name} value={value} field={prop.name} onChange={val => { handleMetaChange(prop.name, val); return undefined; }} />
       : readUrlField(value).length > 0 ? <UrlFieldValue value={value} field={prop.name} detail /> : <span>{t('common.empty')}</span>
   ) : prop.type === 'rich_text' ? (
     isEditor ? <textarea aria-label={prop.name} value={propertyDisplayText(value)} rows={3} onChange={e => { handleMetaChange(prop.name, e.target.value); }} placeholder={t('common.empty')} className="w-full resize-y bg-transparent rounded-lg px-2 py-1 text-sm text-[var(--text-primary)] outline-none hover:bg-[var(--bg-secondary)] focus:bg-[var(--bg-secondary)]" />

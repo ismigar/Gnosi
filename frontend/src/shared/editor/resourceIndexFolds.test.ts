@@ -25,8 +25,9 @@ describe('managed resource index folds', () => {
         expect(blocks.filter(b => b.type === 'toggle')).toHaveLength(1);
         expect(fold).toMatchObject({
             initiallyClosed: true, label: '10\\. [[primary|Idea {principal}]] (pendent de validació)',
-            children: [{ content: expect.stringContaining(citation) }],
         });
+        const children = (fold as { children?: readonly { content?: string }[] } | undefined)?.children;
+        expect(children?.[0]?.content).toContain(citation);
         expect(projected).toContain('## Capítol\n### Apartat');
         expect(projected).toContain('11. [[leaf|Sense subnotes]]');
 
@@ -34,9 +35,11 @@ describe('managed resource index folds', () => {
 
     it('round-trips through the native editor mapper without storing index toggles', async () => {
         const parsed = await richMarkdownToBlocks(outline, BlockNoteEditor.create());
-        expect(parsed).toContainEqual(expect.objectContaining({
-            type: 'resource_index', props: { markdown: expect.stringContaining(outline.split('\n')[4] ?? '') },
-        }));
+        const index = parsed.find(block => block !== null && typeof block === 'object'
+            && 'type' in block && block.type === 'resource_index');
+        const props = index && typeof index === 'object' && 'props' in index
+            ? index.props as { markdown?: string } : undefined;
+        expect(props?.markdown).toContain(outline.split('\n')[4] ?? '');
         const saved = blocksToRichMarkdown(parsed);
         expect(saved).toContain(start);
         expect(saved).toContain(end);

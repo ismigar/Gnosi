@@ -71,7 +71,7 @@ export function ResourceEditorialPreview({ resourceId, tableId }: {
             </details>
             <details>
                 <summary className="cursor-pointer font-semibold">{t('llm_wiki.editorial_preview_pending', { total: preview.pending_passages.length })}</summary>
-                <ul className="space-y-2 mt-2">{preview.pending_passages.map((passage, i) => <li key={`${passage.page}:${passage.paragraph}:${i}`}>
+                <ul className="space-y-2 mt-2">{preview.pending_passages.map((passage, i) => <li key={`${passage.page ?? ''}:${passage.paragraph ?? ''}:${String(i)}`}>
                     <h4 className="font-semibold">{t('llm_wiki.editorial_preview_ref', { page: passage.page ?? '–', paragraph: passage.paragraph ?? '–' })}</h4>
                     <blockquote>{passage.excerpt}</blockquote>
                     <p className="break-words">{passage.reason}</p>

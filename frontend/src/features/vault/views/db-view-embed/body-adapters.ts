@@ -38,7 +38,7 @@ export function createBodyAdapters({ ctx, table, handleOpenConfig, templates, ha
         // Never put a failed or already-absent single row into the undo stack.
         void Promise.resolve(ctx.onDeletePage?.(id, title))
             .then(moved => { if (moved === true) announceDeleted([id]); })
-            .catch(error => { reportEmbedError('deletePage failed', error); });
+            .catch((error: unknown) => { reportEmbedError('deletePage failed', error); });
     };
     const onDeleteSelectedAdapter = (ids: Set<string>) => {
         const selected = [...ids];
@@ -55,7 +55,8 @@ export function createBodyAdapters({ ctx, table, handleOpenConfig, templates, ha
                         // an undo action for a deletion this request did not do.
                         emitAppEvent('gnosi:page-deleted', { pageId: id });
                     } else {
-                        failed.push(String(apiErrorStatus(result.reason) || '?'));
+                        const status = apiErrorStatus(result.reason);
+                        failed.push(typeof status === 'number' || typeof status === 'string' ? String(status) : '?');
                     }
                 });
                 announceDeleted(moved);

@@ -137,13 +137,12 @@ export function useDashboardEvents(context: DashboardActions) {
             context.setPages(previous => previous.some(page => page.id === id) ? previous.filter(page => page.id !== id) : previous);
             context.setTableNotes(previous => previous.some(page => page.id === id) ? previous.filter(page => page.id !== id) : previous);
             context.setVisibleTableRecordsById(previous => {
-                let changed = false;
-                const next = Object.fromEntries(Object.entries(previous).map(([table, rows]) => {
-                    if (!rows.some(row => row.id === id)) return [table, rows];
-                    changed = true;
-                    return [table, rows.filter(row => row.id !== id)];
+                const tables = Object.entries(previous);
+                if (!tables.some(([, rows]) => rows.some(row => row.id === id))) return previous;
+                return Object.fromEntries(tables.map(([table, rows]) => {
+                    const remaining = rows.filter(row => row.id !== id);
+                    return [table, remaining.length === rows.length ? rows : remaining];
                 }));
-                return changed ? next : previous;
             });
             return; // Local undo belongs to the initiating app action, not the stream.
         }

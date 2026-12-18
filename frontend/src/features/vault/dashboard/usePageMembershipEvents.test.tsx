@@ -19,7 +19,7 @@ it('accepts a remote delete only in its original vault and reconciles once on re
     const source = Object.assign(new EventTarget(), { close: vi.fn() });
     fixture.open.mockReturnValue(source);
     const received = vi.fn();
-    const unsub = subscribeAppEvent('gnosi:page-membership', detail => received(detail));
+    const unsub = subscribeAppEvent('gnosi:page-membership', detail => { received(detail); });
     const probe = mountTestComponent(<Probe />);
     const send = (data: string) => source.dispatchEvent(new MessageEvent('page-membership', { data }));
     try {

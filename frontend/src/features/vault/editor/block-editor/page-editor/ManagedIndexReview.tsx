@@ -16,7 +16,7 @@ export function ManagedIndexReview({ context }: { context: PageEditorController 
     }).catch(() => {
       if (!controller.signal.aborted) setLookup(null);
     });
-    return () => controller.abort();
+    return () => { controller.abort(); };
   }, [enabled, noteFilename]);
 
   const result = enabled && lookup?.page === noteFilename ? lookup.result : null;

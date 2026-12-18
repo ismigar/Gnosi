@@ -1,4 +1,3 @@
-import { dispatchWindowEvent } from '../../../../shared/platform/browser-events';
 import { emitAppEvent as emitContextEvent, subscribeAppEvent } from '../../../../shared/platform/app-events';
 import { resetBrowserTestStorage } from '../../../../../tests/browser-storage';
 import { GlobalTooltip } from '../../../../shared/ui/tooltip/GlobalTooltip';
@@ -9,7 +8,7 @@ import { DbViewEmbed } from '../DbViewEmbed';
 import { VaultGallery } from '../VaultGallery';
 import { VaultTimeline } from '../../../../shared/record-views/VaultTimeline';
 import { VaultEditorContext, type VaultEditorContextValue } from '../../../../shared/editor/VaultEditorContext';
-import { PaneVisibilityContext } from '../../../../shared/ui/PaneVisibility';
+import { registerEmbeddedReloadTests } from './embeddedReload.test-utils';
 import type { VaultViewBodyProps } from '../VaultViewBody';
 import { defineStorageKey, readStorage, removeStorage, stringStorageCodec } from '../../../../shared/platform/browser-storage';
 import * as api from './api';
@@ -413,115 +412,35 @@ it('removes deleted rows immediately and reloads when gnosi:page-deleted or gnos
     expect(fixture.body?.notes?.map(n => n.id)).toEqual([]);
 });
 
-it('reloads embedded records when a kept-alive tab becomes visible again', async () => {
-    const renderWithVisibility = async (visible: boolean) => {
-        await act(async () => {
-            root.render(
-                <PaneVisibilityContext.Provider value={visible}>
-                    <VaultEditorContext.Provider value={context}>
-                        <DbViewEmbed block={block} />
-                    </VaultEditorContext.Provider>
-                </PaneVisibilityContext.Provider>,
-            );
-            await Promise.resolve();
-        });
-    };
-
-    await renderWithVisibility(true);
-    expect(fixture.body?.notes?.map(n => n.id)).toEqual(['a', 'b']);
-    const initialCalls = vi.mocked(api.fetchVaultPagesByTable).mock.calls.length;
-
-    await renderWithVisibility(false);
-    expect(vi.mocked(api.fetchVaultPagesByTable).mock.calls.length).toBe(initialCalls);
-
-    vi.mocked(api.fetchVaultPagesByTable).mockResolvedValueOnce([
-        { id: 'b', title: 'B', metadata: { table_id: 'table-1' } },
-    ]);
-    await renderWithVisibility(true);
-    expect(vi.mocked(api.fetchVaultPagesByTable).mock.calls.length).toBe(initialCalls + 1);
-    expect(fixture.body?.notes?.map(n => n.id)).toEqual(['b']);
-});
-
-it('keeps the mounted rows through a failed refresh and recovers automatically', async () => {
-    await render();
-    const body = container.querySelector('[data-testid="body"]');
-    expect(body?.textContent).toContain('Alpha');
-    vi.useFakeTimers();
-    try {
-        vi.mocked(api.fetchVaultPagesByTable).mockRejectedValueOnce(new TypeError('Failed to fetch'))
-            .mockResolvedValueOnce([{ id: 'b', title: 'Updated', metadata: {} }]);
-        await act(async () => { dispatchWindowEvent(new Event('focus')); await Promise.resolve(); });
-        expect(container.querySelector('[data-testid="body"]')).toBe(body);
-        await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
-        expect(body?.textContent).toBe('Updated');
-    } finally { vi.useRealTimers(); }
-});
-
-it('bounds connection retries after reopening and lets the user retry in place', async () => {
-    const read = vi.mocked(api.fetchPageViews);
-    read.mockRejectedValue(new TypeError('Failed to fetch'));
-    await render();
-    vi.useFakeTimers();
-    try {
-        await act(async () => { dispatchWindowEvent(new Event('focus')); await Promise.resolve(); });
-        const before = read.mock.calls.length;
-        await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
-        expect(read).toHaveBeenCalledTimes(before + 2);
-        read.mockResolvedValue({ page_id: 'page', sections: [section] });
-        await click(container.querySelector('button[aria-label="Retry"]'));
-        expect(container.textContent).toContain('Alpha');
-    } finally { vi.useRealTimers(); }
-});
-
-it('cancels the scheduled read when the editor closes', async () => {
-    await render();
-    vi.useFakeTimers();
-    try {
-        const read = vi.mocked(api.fetchPageViews).mockRejectedValueOnce(new TypeError('Failed to fetch'));
-        await act(async () => { dispatchWindowEvent(new Event('focus')); await Promise.resolve(); });
-        expect(read).toHaveBeenCalledTimes(2);
-        await act(async () => { root.render(null); await Promise.resolve(); });
-        await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
-        expect(read).toHaveBeenCalledTimes(2);
-    } finally { vi.useRealTimers(); }
-});
-
-it('does not automatically repeat an HTTP error', async () => {
-    await render();
-    vi.useFakeTimers();
-    try {
-        const read = vi.mocked(api.fetchPageViews).mockRejectedValueOnce(Object.assign(new Error('Failed to fetch'), { status: 403 }));
-        await act(async () => { dispatchWindowEvent(new Event('focus')); await Promise.resolve(); });
-        await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
-        expect(read).toHaveBeenCalledTimes(2);
-        expect(container.textContent).toContain('Error loading the view');
-    } finally { vi.useRealTimers(); }
+registerEmbeddedReloadTests({
+    getRoot: () => root, getContainer: () => container, getContext: () => context,
+    block, section, fixture, render, click,
 });
 
 it('keeps moved records out of an open embed when a stale table refresh arrives, and accepts an explicit restore', async () => {
     await render();
     expect(fixture.body?.notes?.map(row => row.id)).toEqual(['a', 'b']);
     // The test transport deliberately continues returning its pre-delete rows.
-    vi.mocked(api.deleteVaultPage).mockImplementation(async id => ({ id, status: 'soft_deleted', retention_days: 90 }));
-    await act(async () => { fixture.body?.onDeleteSelected?.(new Set(['a', 'b'])); });
+    vi.mocked(api.deleteVaultPage).mockImplementation(id => Promise.resolve({ id, status: 'soft_deleted', retention_days: 90 }));
+    await act(async () => { fixture.body?.onDeleteSelected?.(new Set(['a', 'b'])); await Promise.resolve(); });
     expect(fixture.body?.notes).toEqual([]);
 
-    await act(async () => { emitContextEvent('gnosi:page-membership', { action: 'restored', pageId: 'b' }); });
+    await act(async () => { emitContextEvent('gnosi:page-membership', { action: 'restored', pageId: 'b' }); await Promise.resolve(); });
     expect(fixture.body?.notes?.map(row => row.id)).toEqual(['b']);
 
     // The same server push is sent for a deletion made outside the app.
-    await act(async () => { emitContextEvent('gnosi:page-membership', { action: 'deleted', pageId: 'b' }); });
+    await act(async () => { emitContextEvent('gnosi:page-membership', { action: 'deleted', pageId: 'b' }); await Promise.resolve(); });
     expect(fixture.body?.notes).toEqual([]);
 });
 
 it('does not hide a single row or create undo history if the delete failed', async () => {
-    const deletePage = vi.fn(async () => false);
+    const deletePage = vi.fn().mockResolvedValue(false);
     context = { ...context, onDeletePage: deletePage };
     await render();
     const recorded = vi.fn();
     const stop = subscribeAppEvent('gnosi:records-deleted', recorded);
     try {
-        await act(async () => { fixture.body?.onDeletePage?.('a', 'Alpha'); });
+        await act(async () => { fixture.body?.onDeletePage?.('a', 'Alpha'); await Promise.resolve(); });
         expect(deletePage).toHaveBeenCalledWith('a', 'Alpha');
         expect(recorded).not.toHaveBeenCalled();
         expect(fixture.body?.notes?.map(row => row.id)).toEqual(['a', 'b']);
