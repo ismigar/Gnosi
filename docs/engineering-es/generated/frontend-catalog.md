@@ -52,7 +52,7 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | Grupo | Archivos | Líneas | Referencias literales a la API |
 | --- | ---: | ---: | ---: |
 | `app` | 23 | 2753 | 0 |
-| `features` | 1400 | 147197 | 61 |
+| `features` | 1400 | 147204 | 61 |
 | `generated` | 3 | 62280 | 643 |
 | `shared` | 376 | 39487 | 545 |
 
@@ -226,7 +226,7 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/calendar/components/calendar-sidebar-right/EventForm.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/calendar/components/calendar-sidebar-right/EventForm.tsx) | 97 | `EventForm` | — |
 | [`frontend/src/features/calendar/components/calendar-sidebar-right/EventLocation.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/calendar/components/calendar-sidebar-right/EventLocation.tsx) | 80 | `EventLocation` | — |
 | [`frontend/src/features/calendar/components/calendar-sidebar-right/EventRecurrence.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/calendar/components/calendar-sidebar-right/EventRecurrence.tsx) | 123 | `EventRecurrence` | — |
-| [`frontend/src/features/calendar/components/calendar-sidebar-right/EventTravelDetails.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/calendar/components/calendar-sidebar-right/EventTravelDetails.tsx) | 22 | `EventTravelDetails` | — |
+| [`frontend/src/features/calendar/components/calendar-sidebar-right/EventTravelDetails.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/calendar/components/calendar-sidebar-right/EventTravelDetails.tsx) | 26 | `EventTravelDetails` | — |
 | [`frontend/src/features/calendar/components/calendar-sidebar-right/calendarBoundary.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/calendar/components/calendar-sidebar-right/calendarBoundary.ts) | 57 | `attendeeList`, `calendarEntry`, `eventMetadata`, `exdatesFor`, `record`, `stringList`, `textValue` | — |
 | [`frontend/src/features/calendar/components/calendar-sidebar-right/calendarTestFixtures.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/calendar/components/calendar-sidebar-right/calendarTestFixtures.ts) | 24 | `CALENDARS`, `FIELDS`, `LOCAL_CALENDAR`, `LOCAL_EVENT`, `externalCalendar`, `externalEvent`, `mutation`, `pageSummary` | — |
 | [`frontend/src/features/calendar/components/calendar-sidebar-right/calendarTypes.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/calendar/components/calendar-sidebar-right/calendarTypes.ts) | 107 | — | — |
@@ -234,7 +234,7 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | [`frontend/src/features/calendar/components/calendar-sidebar-right/eventDeleteActions.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/calendar/components/calendar-sidebar-right/eventDeleteActions.ts) | 125 | `eventDeleteActions` | — |
 | [`frontend/src/features/calendar/components/calendar-sidebar-right/eventFormModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/calendar/components/calendar-sidebar-right/eventFormModel.ts) | 190 | `buildDatetime`, `buildExternalDatetime`, `buildExternalEventData`, `buildExternalEventTimes`, `buildLocalMetadata`, `defaultWritableCalendarId`, `eventCalendarChoices`, `eventDateFields`, `padTime`, `recurrenceText` | — |
 | [`frontend/src/features/calendar/components/calendar-sidebar-right/eventFormOptions.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/calendar/components/calendar-sidebar-right/eventFormOptions.ts) | 51 | `eventFormOptions` | — |
-| [`frontend/src/features/calendar/components/calendar-sidebar-right/eventSaveActions.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/calendar/components/calendar-sidebar-right/eventSaveActions.ts) | 307 | `eventSaveActions` | — |
+| [`frontend/src/features/calendar/components/calendar-sidebar-right/eventSaveActions.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/calendar/components/calendar-sidebar-right/eventSaveActions.ts) | 310 | `eventSaveActions` | — |
 | [`frontend/src/features/calendar/components/calendar-sidebar-right/eventTravelTime.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/calendar/components/calendar-sidebar-right/eventTravelTime.ts) | 9 | `googleTravelPatch` | — |
 | [`frontend/src/features/calendar/components/calendar-sidebar-right/useEventAutosave.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/calendar/components/calendar-sidebar-right/useEventAutosave.ts) | 49 | `useEventAutosave` | — |
 | [`frontend/src/features/calendar/components/calendar-sidebar-right/useEventFields.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/calendar/components/calendar-sidebar-right/useEventFields.ts) | 217 | `useEventFields` | — |

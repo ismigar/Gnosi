@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 from typing import Any
 
 from backend.domains.calendar import caldav_resources
 from backend.domains.calendar.caldav_transport import CalDAVClient
 from backend.domains.calendar.provider_errors import CalendarProviderError
+from backend.domains.calendar.google_travel import google_travel_times
+from backend.domains.calendar.google_travel_blocks import prepare_appointment, reconcile_travel_blocks
 from backend.services.integration_manager import integration_manager
+
+log = logging.getLogger(__name__)
 
 
 def select_account_reference(
@@ -133,6 +138,7 @@ def create_provider_event(
     """Create conditionally; a stable ID makes a retried booking recoverable."""
     data = dict(event_data)
     provider = data.pop("provider", None)
+    requested_travel_blocks = data.pop("gnosi_travel_blocks", False) is True
     account = configured_account(email, calendar_id, provider)
     if account_provider(account) == "caldav":
         client = CalDAVClient(account)
@@ -142,11 +148,20 @@ def create_provider_event(
     service = _google_service(email)
     if stable_id is not None:
         data["id"] = hashlib.sha256(stable_id.encode()).hexdigest()
+    elif requested_travel_blocks or google_travel_times(data):
+        prepare_appointment(data)
     try:
         options: dict[str, Any] = {"calendarId": calendar_id, "body": data}
         if data.get("conferenceData"):
             options["conferenceDataVersion"] = 1
-        return dict(service.events().insert(**options).execute())
+        event = dict(service.events().insert(**options).execute())
+        if stable_id is None and google_travel_times(event):
+            try:
+                reconcile_travel_blocks(service.events(), calendar_id, event)
+            except Exception:
+                log.warning("Google appointment saved but travel blocks could not be reconciled", exc_info=True)
+                event["travel_blocks_pending"] = True
+        return event
     except Exception as error:
         if stable_id is not None and getattr(getattr(error, "resp", None), "status", None) == 409:
             try:

@@ -3682,6 +3682,8 @@
     "location_placeholder": "Salle 3, https://meet.google...",
     "location_verified": "Lieu vérifié",
     "travel_time": "Temps de trajet",
+    "travel_blocks_timed_only": "Les créneaux de trajet Google sont réservés aux rendez-vous non récurrents avec une heure de début et de fin.",
+    "travel_blocks_pending": "Le rendez-vous est enregistré, mais les trajets n’ont pas pu être synchronisés. Rouvrez et enregistrez le rendez-vous pour réessayer.",
     "travel_time_before": "Trajet avant",
     "travel_time_after": "Trajet après",
     "view_on_map": "Voir sur la carte",

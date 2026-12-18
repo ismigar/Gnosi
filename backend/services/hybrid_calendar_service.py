@@ -22,6 +22,7 @@ from backend.domains.calendar.appointment_reminders import caldav_reminder_minut
 from backend.domains.calendar.timing import calendar_phase
 from backend.domains.calendar.cache_scope import scoped_calendar_key
 from backend.domains.calendar.google_travel import google_travel_times
+from backend.domains.calendar.google_travel_blocks import is_travel_block
 from backend.domains.calendar.conference_links import google_join_url, caldav_join_url
 from backend.domains.calendar.caldav_transport import CalDAVClient, checked_url
 from backend.domains.calendar.caldav_time import effective_event_end, parse_calendar
@@ -226,7 +227,8 @@ def google_list_events(
                 )
                 return
             for event in (response or {}).get("items", []):
-                events.append(_normalize_google_event(event, email, cal))
+                if not is_travel_block(event):
+                    events.append(_normalize_google_event(event, email, cal))
 
         try:
             batch = service.new_batch_http_request(callback=collect_batch_result)
@@ -246,7 +248,8 @@ def google_list_events(
             with calendar_phase("http"):
                 result = request_for(cal).execute()
             for e in result.get("items", []):
-                events.append(_normalize_google_event(e, email, cal))
+                if not is_travel_block(e):
+                    events.append(_normalize_google_event(e, email, cal))
         except Exception as ex:
             log.warning(f"google_list_events calendar={cal['id']} {email}: {ex}")
 

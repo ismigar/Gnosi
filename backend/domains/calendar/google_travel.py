@@ -8,7 +8,7 @@ _TRAVEL_FIELDS = {
 }
 
 
-def _private_properties(event: dict[str, Any]) -> dict[str, Any]:
+def private_event_properties(event: dict[str, Any]) -> dict[str, Any]:
     properties = event.get("extendedProperties")
     if not isinstance(properties, dict):
         return {}
@@ -28,7 +28,7 @@ def _valid_minutes(value: object) -> bool:
 
 def google_travel_times(event: dict[str, Any]) -> dict[str, str]:
     """Normalize our keys only; never expose other private event properties."""
-    private = _private_properties(event)
+    private = private_event_properties(event)
     return {
         field: private[key]
         for key, field in _TRAVEL_FIELDS.items()
@@ -39,8 +39,8 @@ def google_travel_times(event: dict[str, Any]) -> dict[str, str]:
 def google_travel_patch(
     patch: dict[str, Any], event: dict[str, Any]
 ) -> dict[str, dict[str, str | None]]:
-    requested = _private_properties(patch)
-    current = _private_properties(event)
+    requested = private_event_properties(patch)
+    current = private_event_properties(event)
     changes = {
         key: requested[key]
         for key in _TRAVEL_FIELDS

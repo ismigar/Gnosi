@@ -156,6 +156,9 @@ activo. Las citas de Google existentes conservan los valores del calendario hast
 que se editan sus recordatorios.
 
 Vault y Google pueden guardar duraciones distintas antes y después de la cita.
-El valor antiguo de Vault se conserva como tiempo de ida. Google guarda ambas
-duraciones como propiedades privadas de la misma cita. Gnosi las recupera, pero
-no aparecen en el editor de Google ni reservan tiempo.
+El valor antiguo de Vault se conserva como tiempo de ida. Las citas nuevas de
+Google no recurrentes con horario reservan hasta dos bloques privados y ocupados
+si se indica la duración del trayecto. Google muestra los bloques sin invitados,
+avisos ni detalles; Gnosi muestra una sola cita. Los cambios y eliminaciones
+desde Gnosi actualizan o retiran los bloques. No se añaden bloques automáticos
+a citas antiguas, recurrentes ni de día completo.

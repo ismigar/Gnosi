@@ -157,6 +157,7 @@ describe('calendar sidebar behavior', () => {
         expect(createCalendarEvent).toHaveBeenCalledOnce();
         expect(vi.mocked(createCalendarEvent).mock.calls[0]?.[0].event).toMatchObject({
             start: {date: '2026-09-02'}, end: {date: '2026-09-03'},
+            gnosi_travel_blocks: true,
             extendedProperties: {private: {gnosiTravelBeforeMinutes: '30', gnosiTravelAfterMinutes: '45'}},
         });
 

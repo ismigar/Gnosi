@@ -12,7 +12,7 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | --- | ---: | ---: |
 | Playwright | 41 | 132 |
 | Vitest | 823 | 3807 |
-| pytest | 943 | 7485 |
+| pytest | 944 | 7489 |
 
 ## Archivos
 
@@ -884,6 +884,7 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | Vitest | [`frontend/tests/word-addin.test.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/tests/word-addin.test.ts) | 13 | call-pattern estimate |
 | pytest | [`backend/domains/calendar/tests/test_api_contracts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/calendar/tests/test_api_contracts.py) | 13 | Python AST |
 | pytest | [`backend/domains/calendar/tests/test_appointment_reminders.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/calendar/tests/test_appointment_reminders.py) | 3 | Python AST |
+| pytest | [`backend/domains/calendar/tests/test_google_travel_blocks.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/calendar/tests/test_google_travel_blocks.py) | 4 | Python AST |
 | pytest | [`backend/domains/calendar/tests/test_timing.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/calendar/tests/test_timing.py) | 5 | Python AST |
 | pytest | [`backend/tests/__init__.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/__init__.py) | 0 | Python AST |
 | pytest | [`backend/tests/cloud_file_fixtures.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/cloud_file_fixtures.py) | 0 | Python AST |

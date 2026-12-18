@@ -343,6 +343,8 @@
     "location_placeholder": "Sala 3, https://meet.google...",
     "location_verified": "Ubicación verificada",
     "travel_time": "Tiempo de desplazamiento",
+    "travel_blocks_timed_only": "Los bloques de desplazamiento en Google solo se crean para citas no recurrentes con hora de inicio y fin.",
+    "travel_blocks_pending": "Se ha guardado la cita, pero no se han podido sincronizar los desplazamientos. Vuelve a abrir y guardar la cita para reintentarlo.",
     "travel_time_before": "Desplazamiento antes",
     "travel_time_after": "Desplazamiento después",
     "view_on_map": "Ver en el mapa",

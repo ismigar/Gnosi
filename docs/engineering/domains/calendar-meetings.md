@@ -171,6 +171,9 @@ notify through Gnosi while its scheduler is running. Existing Google appointment
 keep their calendar defaults until their reminders are edited.
 
 Vault and Google appointments can store different travel durations before and after the
-event; an older Vault travel value remains the duration before the appointment. Google
-stores the durations as private properties on the same event. They are restored in Gnosi
-but do not appear in Google's editor or reserve busy time.
+event; an older Vault travel value remains the duration before the appointment. New
+non-repeating Google appointments with a start and end time automatically reserve up
+to two private busy blocks for the durations entered. Google shows separate blocks
+without guests, reminders, or appointment details; Gnosi shows one appointment.
+Edits and deletions in Gnosi update or remove the linked blocks. Old appointments,
+recurring series and all-day events are not assigned new blocks automatically.

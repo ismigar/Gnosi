@@ -343,6 +343,8 @@
     "location_placeholder": "Sala 3, https://meet.google...",
     "location_verified": "Ubicació verificada",
     "travel_time": "Temps de desplaçament",
+    "travel_blocks_timed_only": "Els blocs de desplaçament a Google només es creen per a cites no recurrents amb hora d’inici i d’acabament.",
+    "travel_blocks_pending": "S’ha desat la cita, però no s’han pogut sincronitzar els desplaçaments. Torna a obrir i desar la cita per reintentar-ho.",
     "travel_time_before": "Desplaçament abans",
     "travel_time_after": "Desplaçament després",
     "view_on_map": "Veure al mapa",

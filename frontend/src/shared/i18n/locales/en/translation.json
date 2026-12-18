@@ -391,6 +391,8 @@
     "location_placeholder": "Room 3, https://meet.google...",
     "location_verified": "Verified location",
     "travel_time": "Travel time",
+    "travel_blocks_timed_only": "Google travel blocks are only available for non-repeating appointments with a start and end time.",
+    "travel_blocks_pending": "Appointment saved, but travel blocks could not be synchronized. Reopen and save the appointment to retry.",
     "travel_time_before": "Travel before",
     "travel_time_after": "Travel after",
     "view_on_map": "View on map",

@@ -166,5 +166,9 @@ existants conservent les réglages de leur calendrier jusqu'à modification des 
 
 Les rendez-vous du Vault et de Google peuvent enregistrer des durées différentes
 avant et après le rendez-vous. La valeur Vault précédente est conservée pour l'aller.
-Google enregistre les deux durées comme propriétés privées du même rendez-vous.
-Gnosi les récupère, mais Google ne les affiche pas et ne bloque pas ces créneaux.
+De nouveaux rendez-vous Google ponctuels avec des heures réservent jusqu'à deux
+créneaux privés et occupés quand une durée de trajet est saisie. Google affiche
+les créneaux sans invités, alertes ni détails; Gnosi affiche un seul rendez-vous.
+Les modifications et suppressions dans Gnosi mettent à jour ou retirent les
+créneaux. Aucun créneau n'est ajouté automatiquement aux rendez-vous anciens,
+récurrents ou de journée entière.

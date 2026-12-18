@@ -10,8 +10,8 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 
 | Surface | Count |
 | --- | ---: |
-| Backend Python files | 2222 |
-| Backend Python test files | 894 |
+| Backend Python files | 2224 |
+| Backend Python test files | 895 |
 | Frontend JS/TS source files | 2604 |
 | Frontend unit test files | 802 |
 | Registered FastAPI routers | 42 |
@@ -22,7 +22,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 
 | Surface | Files | Purpose boundary |
 | --- | ---: | --- |
-| `backend/` | 2364 | FastAPI, services, models, agents, scheduling, and storage adapters |
+| `backend/` | 2366 | FastAPI, services, models, agents, scheduling, and storage adapters |
 | `frontend/src/` | 2718 | React application, UI behavior, state, and browser integrations |
 | `pipeline/` | 108 | Reusable development and application skills, and deterministic processing tools |
 | `desktop/` | 142 | Desktop lifecycle, backend packaging, IPC, and updates |

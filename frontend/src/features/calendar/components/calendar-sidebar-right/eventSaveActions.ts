@@ -137,7 +137,7 @@ export function eventSaveActions(props: EventFormProps, state: EventFieldState, 
                     const created = await createCalendarEvent({
                         calendarId: selCal.google_calendar_id || 'primary',
                         email: selCal.account || '',
-                        event: { ...buildExternalEventData(fields), ...((!selCal.provider || selCal.provider === 'google') ? googleTravelPatch(fields) : {}), ...(selCal.provider === 'caldav' ? providerText : {}), provider: selCal.provider },
+                        event: { ...buildExternalEventData(fields), ...((!selCal.provider || selCal.provider === 'google') ? { ...googleTravelPatch(fields), gnosi_travel_blocks: true } : {}), ...(selCal.provider === 'caldav' ? providerText : {}), provider: selCal.provider },
                     });
                     if (created.id) {
                         etagRef.current = created.etag || null;
@@ -147,6 +147,9 @@ export function eventSaveActions(props: EventFormProps, state: EventFieldState, 
                             start: created.start?.dateTime || created.start?.date || undefined,
                             end: created.end?.dateTime || created.end?.date || undefined };
                         setCreatedId(created.id);
+                        if (created.travel_blocks_pending === true) {
+                            toast.error(t('calendar.travel_blocks_pending', 'Appointment saved, but travel blocks could not be synchronized. Reopen and save the appointment to retry.'));
+                        }
                         // If the appointment already existed in the Vault (calendar change Tasks→Google),
                         // delete it so it doesn't remain duplicated.
                         if (createdIdRef.current) {

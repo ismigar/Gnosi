@@ -9,6 +9,7 @@ from typing import Any
 from backend.services.integration_manager import integration_manager
 from backend.domains.calendar.timing import calendar_phase
 from backend.domains.calendar.google_travel import google_travel_patch
+from backend.domains.calendar.google_travel_blocks import is_travel_block, reconcile_travel_blocks
 
 log = logging.getLogger(__name__)
 _credential_reads_lock = threading.Lock()
@@ -302,6 +303,8 @@ def update_google_event(
         # omit the master's recurrence, which makes special event types such as
         # birthdays fail Google's validation.
         event = service.events().get(calendarId=cal_id, eventId=event_uid).execute()
+        if is_travel_block(event):
+            return False
         target_event = event
         target_event_uid = event_uid
         is_birthday = event.get("eventType") == "birthday"
@@ -327,7 +330,10 @@ def update_google_event(
         if body:
             if not plugins_enabled_now("calendar"):
                 return False
-            service.events().patch(calendarId=cal_id, eventId=target_event_uid, body=body).execute()
+            updated = service.events().patch(calendarId=cal_id, eventId=target_event_uid, body=body).execute()
+            if isinstance(updated, dict) and updated.get("id"):
+                target_event = updated
+        reconcile_travel_blocks(service.events(), cal_id, target_event)
         return True
     except Exception as e:
         log.error(f"Error updating Google Calendar event {event_uid} for {email}: {e}")

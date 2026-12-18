@@ -130,6 +130,9 @@ està actiu. Les cites de Google ja existents mantenen els valors del seu calend
 que se n'editen els recordatoris.
 
 Les cites del Vault i de Google poden guardar temps diferents abans i després de la
-cita. El valor antic del Vault es conserva com a temps d'anada. Google desa tots dos
-temps com a dades privades de la mateixa cita. Gnosi els recupera, però Google no els
-mostra a l'editor ni reserva aquell temps.
+cita. El valor antic del Vault es conserva com a temps d'anada. Les cites noves de
+Google no recurrents que tenen hora reserven fins a dos blocs privats i ocupats si
+s'indica el temps de desplaçament. Google mostra els blocs sense convidats, avisos
+ni detalls de la cita; Gnosi mostra una sola cita. Els canvis i esborrats des de
+Gnosi actualitzen o retiren els blocs. No s'afegeixen blocs automàtics a cites
+antigues, recurrents o de dia complet.
