@@ -77,6 +77,18 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "es": "Tienes una reunión a punto de empezar.",
         "fr": "Vous avez une réunion sur le point de commencer.",
     },
+    "calendar.appointment_reminder.title": {
+        "ca": "Recordatori de cita: {title}",
+        "en": "Appointment reminder: {title}",
+        "es": "Recordatorio de cita: {title}",
+        "fr": "Rappel de rendez-vous : {title}",
+    },
+    "calendar.appointment_reminder.body": {
+        "ca": "Inici: {when}",
+        "en": "Starts: {when}",
+        "es": "Inicio: {when}",
+        "fr": "Début : {when}",
+    },
     "task.reminder.due_title": {
         "ca": "Recordatori de tasca: {title}",
         "en": "Task reminder: {title}",
@@ -317,6 +329,12 @@ _SCHEDULER_TASK_LABELS: dict[str, dict[str, str]] = {
         "en": "Meeting reminders",
         "es": "Recordatorios de reuniones",
         "fr": "Rappels de réunions",
+    },
+    "calendar_appointment_alerts": {
+        "ca": "Recordatoris de cites",
+        "en": "Appointment reminders",
+        "es": "Recordatorios de citas",
+        "fr": "Rappels de rendez-vous",
     },
     "task_reminders": {
         "ca": "Recordatoris de tasques",

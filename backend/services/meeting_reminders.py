@@ -229,6 +229,8 @@ def scan_and_notify() -> JsonObject:
     new_count = 0
 
     for ev in events:
+        if ev.get("provider") == "vault" and isinstance(ev.get("reminder_minutes"), list):
+            continue  # explicit reminders (including none) replace generic meeting alerts
         if ev.get("all_day"):
             continue  # all-day events are not point-in-time meetings
         start = _parse_dt(ev.get("start"))
