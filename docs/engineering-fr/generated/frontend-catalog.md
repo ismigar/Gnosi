@@ -52,7 +52,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | Groupe | Fichiers | Lignes | Références littérales à l’API |
 | --- | ---: | ---: | ---: |
 | `app` | 23 | 2753 | 0 |
-| `features` | 1397 | 147094 | 61 |
+| `features` | 1397 | 147096 | 61 |
 | `generated` | 3 | 62280 | 643 |
 | `shared` | 374 | 39423 | 545 |
 
@@ -1037,7 +1037,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/features/vault/editor/block-editor/page-editor/propertyCoercion.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/page-editor/propertyCoercion.ts) | 21 | `coercePageProperty` | — |
 | [`frontend/src/features/vault/editor/block-editor/page-editor/propertyModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/page-editor/propertyModel.ts) | 84 | `isPagePropertyReadOnly`, `namedPropertyMetadata`, `pagePropertyConfig`, `pagePropertyValue`, `pageTitleMetadata`, `propertyDisplayText`, `storedPropertyValue` | — |
 | [`frontend/src/features/vault/editor/block-editor/page-editor/types.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/page-editor/types.ts) | 123 | — | — |
-| [`frontend/src/features/vault/editor/block-editor/page-editor/useNoteBrainConnections.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/page-editor/useNoteBrainConnections.ts) | 100 | `useNoteBrainConnections` | — |
+| [`frontend/src/features/vault/editor/block-editor/page-editor/useNoteBrainConnections.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/page-editor/useNoteBrainConnections.ts) | 102 | `useNoteBrainConnections` | — |
 | [`frontend/src/features/vault/editor/block-editor/page-editor/useNoteComposer.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/page-editor/useNoteComposer.ts) | 63 | `useNoteComposer` | — |
 | [`frontend/src/features/vault/editor/block-editor/page-editor/usePageContext.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/page-editor/usePageContext.ts) | 29 | `usePageContext` | — |
 | [`frontend/src/features/vault/editor/block-editor/page-editor/usePageEditorController.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/editor/block-editor/page-editor/usePageEditorController.ts) | 38 | `usePageEditorController` | — |
