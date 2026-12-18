@@ -9,6 +9,7 @@ import { mutation } from './calendarTestFixtures';
 import { calendarConfigsFor } from '../../page/calendarPageModel';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({
+    i18n: { resolvedLanguage: 'en' },
     t: (key: string, fallback?: unknown) => typeof fallback === 'string' ? fallback : key,
 }) }));
 vi.mock('../../../../shared/notifications/toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));

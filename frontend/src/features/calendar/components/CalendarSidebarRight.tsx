@@ -20,6 +20,7 @@ export const CalendarSidebarRight = ({
     allNotes = [],
     onEventEdit,
     defaultCalendarId = '',
+    defaultReminders,
 }: CalendarSidebarRightProps) => {
     const { t } = useTranslation();
     const [activeTab, setActiveTab] = useState('shortcuts'); // 'shortcuts' | 'availability'
@@ -40,6 +41,7 @@ export const CalendarSidebarRight = ({
                         onSaved={onSaved}
                         onRsvp={onRsvp}
                         defaultCalendarId={defaultCalendarId}
+                        defaultReminders={defaultReminders}
                     />
                 </Suspense>
             </div>

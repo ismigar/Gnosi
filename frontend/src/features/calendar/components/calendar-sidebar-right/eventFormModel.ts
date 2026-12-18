@@ -1,3 +1,4 @@
+import { popupReminders } from '../../../../shared/dates/calendarReminders';
 import { inclusiveToExclusiveAllDayEnd } from '../../../../shared/dates/calendarUtils';
 import type { CalendarConfig, EventFields, EventMetadata, EventFormProps } from './calendarTypes';
 
@@ -88,6 +89,7 @@ export function buildExternalEventData(fields: EventFields) {
             ev.start = { dateTime: start, timeZone: tz };
             ev.end = { dateTime: end, timeZone: tz };
         }
+        if (fields.reminderMinutes !== undefined) ev.reminders = popupReminders(fields.reminderMinutes);
         if (location.trim()) ev.location = location.trim();
         if (description.trim()) ev.description = description.trim();
         if (attendees.length > 0) ev.attendees = attendees.map(a => ({ email: a.email, displayName: a.name || undefined }));
@@ -129,7 +131,10 @@ export function buildLocalMetadata(fields: EventFields, {eventData, calendars}: 
             // No location: clears the whole location block
             removeMetaKeys.push('location', 'location_lat', 'location_lon');
         }
-        if (reminder) metadata.reminder = reminder;
+        if (fields.reminderMinutes !== undefined && (!eventData || fields.remindersChanged || eventData.metadata.reminder_minutes !== undefined)) {
+            metadata.reminder_minutes = [...fields.reminderMinutes];
+            removeMetaKeys.push('reminder');
+        } else if (reminder) metadata.reminder = reminder;
         if (travelTime) metadata.travel_time = parseInt(travelTime, 10);
         else removeMetaKeys.push('travel_time');
         if (attendees.length > 0) metadata.attendees = attendees;

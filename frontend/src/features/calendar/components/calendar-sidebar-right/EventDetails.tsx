@@ -1,19 +1,17 @@
-import { Bell, Navigation } from 'lucide-react';
+import { Navigation } from 'lucide-react';
+import { CalendarReminderFields } from '../../../../shared/ui/settings/CalendarReminderFields';
 import type { EventFormController } from './useEventForm';
 export function EventDetails({controller}: {controller: EventFormController}) {
- const {reminder, setReminder, travelTime, setTravelTime, t, handleFieldBlur, inputClass, labelClass, REMINDER_OPTIONS, TRAVEL_TIME_OPTIONS} = controller;
- return <>                {/* Recordatori */}
-                <div>
-                    <label className={labelClass}>
-                        <Bell size={10} />
-                        {t('calendar.reminder', "Reminder")}
-                    </label>
-                    <select disabled={controller.isViewMode} value={reminder} onChange={(e) => { setReminder(e.target.value); }} onBlur={handleFieldBlur} className={inputClass}>
-                        {REMINDER_OPTIONS.map(opt => (
-                            <option key={opt.value} value={opt.value}>{opt.label}</option>
-                        ))}
-                    </select>
-                </div>
+ const {reminderMinutes, setReminderMinutes, travelTime, setTravelTime, t, inputClass, labelClass, TRAVEL_TIME_OPTIONS} = controller;
+ return <>
+                <CalendarReminderFields
+                    label={t('calendar.reminders_label', 'Reminders')}
+                    disabled={controller.isViewMode}
+                    value={reminderMinutes ?? []}
+                    emptyLabel={controller.eventData?.metadata._provider === 'google' && reminderMinutes === undefined
+                        ? t('calendar.use_provider_reminders', 'Uses calendar reminders') : undefined}
+                    onChange={setReminderMinutes}
+                />
 
                 {/* Travel time */}
                 <div>

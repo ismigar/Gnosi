@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 
 from icalendar import Calendar, Event
 
+from backend.domains.calendar.appointment_reminders import patch_caldav_alarms
 from backend.domains.calendar.caldav_attendees import patch_attendees
 from backend.domains.calendar.caldav_time import (
     effective_event_end,
@@ -255,6 +256,8 @@ def patch_component(event: Any, data: dict[str, Any]) -> None:
         _patch_dates(event, data)
     if "attendees" in data:
         patch_attendees(event, data["attendees"])
+    if "reminders" in data:
+        patch_caldav_alarms(event, data["reminders"])
     _replace(event, "DTSTAMP", datetime.now(timezone.utc))
     _replace(event, "SEQUENCE", int(event.get("SEQUENCE", 0)) + 1)
 

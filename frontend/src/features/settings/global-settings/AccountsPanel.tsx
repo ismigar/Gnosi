@@ -2,6 +2,7 @@ import { AccountList } from './AccountList';
 import { AccountProviderChoices } from './AccountProviderChoices';
 import { Calendar } from 'lucide-react';
 import { Database } from 'lucide-react';
+import { DefaultCalendarReminders } from './DefaultCalendarReminders';
 import { DavAccountForm } from './DavAccountForm';
 import { FormGroup } from '../../../shared/ui/settings/SettingsPrimitives';
 import { Globe } from 'lucide-react';
@@ -169,7 +170,7 @@ export function AccountsPanel({ context }: Props) {
           ...subCalOpts,
           ...accountOpts,
         ];
-        if (allCalOpts.length === 0) return null;
+        if (allCalOpts.length === 0) return <DefaultCalendarReminders integrations={integrations} setIntegrations={setIntegrations} />;
         return (
           <div style={{ marginBottom: '24px', padding: '18px 20px', background: 'var(--settings-sidebar-bg)', borderRadius: '16px', border: '1px solid var(--settings-border)' }}>
             <label style={{ fontSize: '0.72rem', fontWeight: '800', color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.08em', display: 'block', marginBottom: '10px' }}>
@@ -193,6 +194,7 @@ export function AccountsPanel({ context }: Props) {
             <p style={{ fontSize: '0.7rem', color: 'var(--text-tertiary)', marginTop: '8px', marginBottom: 0 }}>
               {tn('accounts.default_calendar_hint')}
             </p>
+            <DefaultCalendarReminders integrations={integrations} setIntegrations={setIntegrations} />
           </div>
         );
       })()}

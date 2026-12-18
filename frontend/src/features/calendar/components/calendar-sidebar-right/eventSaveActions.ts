@@ -1,3 +1,4 @@
+import { popupReminders } from '../../../../shared/dates/calendarReminders';
 import { toast } from '../../../../shared/notifications/toast';
 import type { TFunction } from 'i18next';
 import { createCalendarEvent, deleteCalendarEvent, updateCalendarEvent } from '../../../../shared/api/calendar';
@@ -10,7 +11,7 @@ import { buildExternalEventTimes, buildExternalEventData, buildLocalMetadata, re
 export function eventSaveActions(props: EventFormProps, state: EventFieldState, t: TFunction) {
  const {mode, eventData, calendars, onSaved, onClose} = props;
  const { fields, lastSavedDataRef, createdIdRef, isCreatingRef, googleRef, etagRef, resourceUrlRef, setSaving, setSaveError, setCreatedId, setIsRecurrenceModifyOpen } = state;
- const {title, allDay, startDate, endDate, startTime, endTime, calendarId, location, locationLat, locationLon, reminder, recurrence, selectedDays, endType, endCount, untilDate, description, attendees, travelTime} = fields;
+ const {title, allDay, startDate, endDate, startTime, endTime, calendarId, location, locationLat, locationLon, reminder, reminderMinutes, remindersChanged, recurrence, selectedDays, endType, endCount, untilDate, description, attendees, travelTime} = fields;
     const handleSubmit = async (e: {preventDefault: () => void} | null = null, silent = true, snapshot: string | null = null, isSeries = false, isInstanceOnly = false, isFollowing = false) => {
         if (e) e.preventDefault();
         if (!title.trim() || !startDate || eventData?.metadata.readonly || calendars.find(calendar => calendar.id === calendarId)?.provider === 'microsoft') return;
@@ -42,7 +43,7 @@ export function eventSaveActions(props: EventFormProps, state: EventFieldState, 
         if (isExistingGoogle) {
             const formSnap = snapshot || JSON.stringify({
                 title, allDay, startDate, endDate, startTime, endTime,
-                calendarId, location, locationLat, locationLon, reminder, recurrence, selectedDays,
+                calendarId, location, locationLat, locationLon, reminder, reminderMinutes, remindersChanged, recurrence, selectedDays,
                 endType, endCount, untilDate, description, attendees, travelTime
             });
             try {
@@ -57,6 +58,7 @@ export function eventSaveActions(props: EventFormProps, state: EventFieldState, 
                         end: externalEnd,
                         calendar_id: existGm._calendar_id || 'primary',
                         attendees,
+                        ...(remindersChanged && reminderMinutes !== undefined ? { reminders: popupReminders(reminderMinutes) } : {}),
                         ...(existGm._provider === 'caldav' ? { etag: etagRef.current, resource_url: resourceUrlRef.current } : {}),
                     },
                 });
@@ -78,6 +80,7 @@ export function eventSaveActions(props: EventFormProps, state: EventFieldState, 
                         all_day: allDay,
                         location: providerText.location,
                         description: providerText.description,
+                        reminder_minutes: reminderMinutes,
                         attendees,
                     },
                 });
@@ -99,7 +102,7 @@ export function eventSaveActions(props: EventFormProps, state: EventFieldState, 
         if (isGoogleCal && mode !== 'edit') {
             const formSnap = snapshot || JSON.stringify({
                 title, allDay, startDate, endDate, startTime, endTime,
-                calendarId, location, locationLat, locationLon, reminder, recurrence, selectedDays,
+                calendarId, location, locationLat, locationLon, reminder, reminderMinutes, remindersChanged, recurrence, selectedDays,
                 endType, endCount, untilDate, description, attendees, travelTime
             });
             try {
@@ -116,6 +119,7 @@ export function eventSaveActions(props: EventFormProps, state: EventFieldState, 
                             end: externalEnd,
                             calendar_id: googleRef.current.calendar_id,
                             attendees,
+                            ...(reminderMinutes !== undefined ? { reminders: popupReminders(reminderMinutes) } : {}),
                             ...(googleRef.current.provider === 'caldav' ? { etag: etagRef.current, resource_url: resourceUrlRef.current } : {}),
                         },
                     });
@@ -275,7 +279,7 @@ export function eventSaveActions(props: EventFormProps, state: EventFieldState, 
 
             lastSavedDataRef.current = snapshot || JSON.stringify({
                 title, allDay, startDate, endDate, startTime, endTime,
-                calendarId, location, locationLat, locationLon, reminder, recurrence, selectedDays,
+                calendarId, location, locationLat, locationLon, reminder, reminderMinutes, remindersChanged, recurrence, selectedDays,
                 endType, endCount, untilDate, description, attendees, travelTime
             });
         } catch {

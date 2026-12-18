@@ -254,6 +254,8 @@ def _event_patch_body(
         requested = patch_data[field] if field == "summary" else patch_data[field] or ""
         if requested != target_event.get(field, ""):
             body[field] = requested
+    if "reminders" in patch_data and patch_data["reminders"] != target_event.get("reminders"):
+        body["reminders"] = patch_data["reminders"]
     attendees = _event_attendees_patch(patch_data, target_event)
     if attendees is not None:
         body["attendees"] = attendees

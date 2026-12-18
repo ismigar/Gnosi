@@ -18,6 +18,7 @@ import requests
 from defusedxml import ElementTree as ET
 
 from backend.services.integration_manager import integration_manager
+from backend.domains.calendar.appointment_reminders import caldav_reminder_minutes, popup_minutes
 from backend.domains.calendar.timing import calendar_phase
 from backend.domains.calendar.cache_scope import scoped_calendar_key
 from backend.domains.calendar.conference_links import google_join_url, caldav_join_url
@@ -296,6 +297,7 @@ def _normalize_google_event(e: JsonObject, email: str, cal: JsonObject) -> JsonO
         "recurrence": e.get("recurrence"),
         "recurring_event_id": e.get("recurringEventId"),
         "event_type": e.get("eventType", "default"),
+        "reminder_minutes": popup_minutes(e.get("reminders")),
         "birthday_properties": e.get("birthdayProperties"),
         "is_read_only": cal.get("access_role") == "reader",
         "attendees": [
@@ -489,6 +491,7 @@ def _normalize_caldav_event(component: Any, email: str, cal: JsonObject) -> Json
         "status": _ical_prop(component, "STATUS", "confirmed").lower(),
         "link": _ical_prop(component, "URL"),
         "join_url": caldav_join_url(component),
+        "reminder_minutes": caldav_reminder_minutes(component),
         "attendees": _caldav_attendees(component, email),
         "organizer": display_address(_ical_prop(component, "ORGANIZER")),
         "recurrence": rrule_str,
