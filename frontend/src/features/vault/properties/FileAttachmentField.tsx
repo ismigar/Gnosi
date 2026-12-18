@@ -13,6 +13,7 @@ import {
 } from '../../../shared/resources/fileResource';
 import { ImageHoverPreview } from '../../../shared/ui/previews/ImageHoverPreview';
 import { InsertContentModal } from '../content/InsertContentModal';
+import { attachmentAddClass, attachmentLabelClass, attachmentListClass, attachmentRemoveClass, attachmentRowClass } from './attachmentFieldStyles';
 
 interface FileAttachmentFieldProps {
   readonly fileMode?: string;
@@ -137,16 +138,15 @@ export function FileAttachmentField({
         });
 
   return (
-    <div className="space-y-1.5">
+    <div className={attachmentListClass}>
       {entries.map((entry, index) => {
         const fileName = filenameFromTarget(entry);
         const previewUrl = toAssetPreviewUrl(entry);
-        const chipClassName = 'flex items-center gap-2 text-xs bg-[var(--bg-secondary)] rounded-lg px-2.5 py-1.5 border border-[var(--border-primary)]';
         const chipContents = (
           <>
             <FileText className="text-[var(--gnosi-primary)] shrink-0" size={13} />
             <button
-              className="truncate text-left text-[var(--gnosi-primary)] hover:underline flex-1"
+              className={attachmentLabelClass}
               onClick={(event) => {
                 event.stopPropagation();
                 openFileResource(toServedAssetUrl(entry) || entry, { navigate, t, title: fileName });
@@ -157,7 +157,7 @@ export function FileAttachmentField({
               {fileName}
             </button>
             <button
-              className="text-[var(--text-tertiary)] hover:text-red-500 transition-colors shrink-0"
+              className={attachmentRemoveClass}
               onClick={() => {
                 emit(entriesRef.current.filter((_, itemIndex) => itemIndex !== index));
               }}
@@ -173,15 +173,15 @@ export function FileAttachmentField({
             key={`${String(index)}-${entry}`}
             src={previewUrl}
             alt={fileName}
-            className={chipClassName}
+            className={attachmentRowClass}
           >
             {chipContents}
           </ImageHoverPreview>
-        ) : <div key={`${String(index)}-${entry}`} className={chipClassName}>{chipContents}</div>;
+        ) : <div key={`${String(index)}-${entry}`} className={attachmentRowClass}>{chipContents}</div>;
       })}
 
       <button
-        className="flex items-center justify-center w-7 h-7 rounded-lg border border-[var(--border-primary)] text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)] hover:border-[var(--gnosi-primary)]/50 hover:text-[var(--gnosi-primary)] transition-colors disabled:opacity-50"
+        className={attachmentAddClass}
         onClick={() => {
           setError('');
           setPickerOpen(true);

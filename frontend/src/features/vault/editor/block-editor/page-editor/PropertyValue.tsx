@@ -126,7 +126,7 @@ export function PropertyValue({ context, prop }: { context: PageEditorController
     </div>
   ) : prop.type === 'url' ? (
     isEditor ? <UrlFieldEditor key={prop.name} value={value} field={prop.name} onChange={val => { handleMetaChange(prop.name, val); }} />
-      : readUrlField(value).length > 0 ? <UrlFieldValue value={value} field={prop.name} /> : <span>{t('common.empty')}</span>
+      : readUrlField(value).length > 0 ? <UrlFieldValue value={value} field={prop.name} detail /> : <span>{t('common.empty')}</span>
   ) : prop.type === 'rich_text' ? (
     isEditor ? <textarea aria-label={prop.name} value={propertyDisplayText(value)} rows={3} onChange={e => { handleMetaChange(prop.name, e.target.value); }} placeholder={t('common.empty')} className="w-full resize-y bg-transparent rounded-lg px-2 py-1 text-sm text-[var(--text-primary)] outline-none hover:bg-[var(--bg-secondary)] focus:bg-[var(--bg-secondary)]" />
       : <span className="px-2 py-1 text-sm whitespace-pre-wrap break-words">{propertyDisplayText(value) || t('common.empty')}</span>

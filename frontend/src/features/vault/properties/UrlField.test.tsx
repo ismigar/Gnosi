@@ -21,30 +21,43 @@ describe('URL fields with multiple links', () => {
     it('adds and edits individual URLs, then removes only the chosen link', async () => {
         const onChange = vi.fn();
         const view = mountTestComponent(<StatefulField onChange={onChange} />);
-        const input = view.container.querySelector('input');
-        if (!input) throw new Error('URL input missing');
-        const fill = (value: string) => {
-            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value);
-            input.dispatchEvent(new Event('input', { bubbles: true }));
+        const input = () => {
+            const field = view.container.querySelector('input');
+            if (!field) throw new Error('URL input missing');
+            return field;
         };
-        const button = (label: string) => view.container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+        const fill = (value: string) => {
+            const field = input();
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, value);
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+        };
+        const button = (label: string) => [...view.container.querySelectorAll('button')]
+            .find(node => node.getAttribute('aria-label') === label || node.textContent === label);
         expect(view.container.querySelector('a')?.href).toBe(old);
-        await act(async () => { fill(next); });
+        expect(view.container.querySelector('input')).toBeNull();
         await act(async () => { button('editor.url_field_add')?.click(); });
+        expect(document.activeElement).toBe(input());
+        await act(async () => { fill(next); });
+        await act(async () => { button('common.save')?.click(); });
+        expect(view.container.querySelector('input')).toBeNull();
         expect(onChange).toHaveBeenLastCalledWith([old, next]);
         expect([...view.container.querySelectorAll('a')].map(a => a.href)).toEqual([old, next]);
         await act(async () => { button('editor.url_field_edit: ' + next)?.click(); });
-        expect(input.value).toBe(next);
+        expect(input().value).toBe(next);
         await act(async () => { fill(last); });
         await act(async () => { button('common.save')?.click(); });
         expect(onChange).toHaveBeenLastCalledWith([old, last]);
         await act(async () => { button('editor.url_field_remove: ' + old)?.click(); });
         expect(onChange).toHaveBeenLastCalledWith(last);
         expect(view.container.querySelectorAll('a')).toHaveLength(1);
-        await act(async () => { fill(last); });
         await act(async () => { button('editor.url_field_add')?.click(); });
+        await act(async () => { fill(last); });
+        await act(async () => { button('common.save')?.click(); });
         expect(onChange).toHaveBeenCalledTimes(3);
         expect(view.container.querySelector('[role=alert]')?.textContent).toBe('editor.url_field_duplicate');
+        await act(async () => { button('common.cancel')?.click(); });
+        expect(view.container.querySelector('input')).toBeNull();
+        expect(onChange).toHaveBeenCalledTimes(3);
         view.unmount();
     });
 
