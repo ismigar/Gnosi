@@ -1,14 +1,10 @@
 import { useCallback } from 'react';
-import { notifyError } from '../../../../shared/notifications/notifyError';
-import { transportFetch } from '../../../../shared/api/transports';
 import { clampIndex, isComputedType } from '../../properties/cellGridUtils';
 import { getFieldType } from '../../../../shared/records/model/schemaUtils';
-import { displayString, isRecord } from './fieldConfig';
 import { getMetaKey } from './metadata';
 import type { TableInputs } from './tableInputs';
 import type { useTableData } from './useTableData';
 import type { useTableEntry } from './useTableEntry';
-import type { useTableIdentity } from './useTableIdentity';
 import type { useTableMedia } from './useTableMedia';
 import type { useTableNavigation } from './useTableNavigation';
 import type { useTableOptimistic } from './useTableOptimistic';
@@ -35,7 +31,6 @@ type Inputs = Pick<ReturnType<typeof useTableState>,
     | 'gridColumnsRef'
     | 'navRowIndexByIdRef'
     | 'colIndexByKeyRef'
-    | 'noteById'
     | 'navRowIndexById'
     | 'colIndexByKey'
     | 'navRows'
@@ -44,11 +39,10 @@ type Inputs = Pick<ReturnType<typeof useTableState>,
   & Pick<ReturnType<typeof useTableSelection>, 'clearSelection'>
   & Pick<ReturnType<typeof useTableEntry>, 'handleLoadMoreRows'>
   & Pick<ReturnType<typeof useTableRows>, 'rowVirtualizer' | 'tableContainerRef'>
-  & Pick<ReturnType<typeof useTableOptimistic>, 'safeNotes' | 'setOptimisticTitles'>
-  & Pick<TableInputs, 'schema' | 'onCellSaved'>
+  & Pick<ReturnType<typeof useTableOptimistic>, 'safeNotes'>
+  & Pick<TableInputs, 'schema'>
   & Pick<ReturnType<typeof useTableMedia>, 'isImageField' | 'openMediaPicker'>
-  & Pick<ReturnType<typeof useTableSave>, 'handleCellSave'>
-  & Pick<ReturnType<typeof useTableIdentity>, 't'>;
+  & Pick<ReturnType<typeof useTableSave>, 'handleCellSave'>;
 
 export function useTableCursor({
   activeCellRef,
@@ -76,10 +70,6 @@ export function useTableCursor({
   isImageField,
   openMediaPicker,
   handleCellSave,
-  noteById,
-  setOptimisticTitles,
-  onCellSaved,
-  t,
   navRowIndexById,
   colIndexByKey,
   navRows,
@@ -140,15 +130,16 @@ export function useTableCursor({
     const note = safeNotes.find(n => n.id === cell.rowId);
     if (!note) return;
     if (cell.field === 'title') {
+      if (initialChar !== null) return; // a printable key must never replace a record title
       titlePreviewRef.current?.close(); // don't cover the input with the pop-up
-      setEditInitial(initialChar);
+      setEditInitial(null);
       setEditingCell({ rowId: note.id, field: 'title', originalMetaKey: 'title' });
       return;
     }
     const type = gridColumnsRef.current.find(column => column.key === cell.field)?.type ?? getFieldType(schema, cell.field);
     if (isComputedType(type)) return;
     const metaKey = getMetaKey(note, cell.field);
-    if (isImageField(cell.field, type)) { openMediaPicker(note, cell.field, type); return; }
+    if (type !== 'url' && isImageField(cell.field, type)) { openMediaPicker(note, cell.field, type); return; }
     if (type === 'checkbox') {
       const cur = note.metadata?.[metaKey];
       const checked = !!cur && cur !== 'false';
@@ -158,30 +149,6 @@ export function useTableCursor({
     setEditInitial(initialChar);
     setEditingCell({ rowId: note.id, field: cell.field, originalMetaKey: metaKey });
   }, [gridColumnsRef, activeCellRef, safeNotes, schema, isImageField, setEditInitial, setEditingCell, titlePreviewRef, openMediaPicker, handleCellSave]);
-  const saveTitle = useCallback(async (noteId: string, newTitle: string) => {
-    setEditingCell(null);
-    setEditInitial(null);
-    const note = noteById.get(noteId);
-    if (!note) return;
-    const trimmed = displayString(newTitle).trim();
-    if (trimmed === '' || trimmed === note.title) return; // no-op (empty doesn't clear the title)
-    setOptimisticTitles(prev => new Map(prev).set(noteId, trimmed));
-    try {
-      const response = await transportFetch(`/api/vault/pages/${noteId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: trimmed }),
-      });
-      if (!response.ok) {
-        const payload: unknown = await response.json().catch(() => ({}));
-        throw new Error(displayString((isRecord(payload) ? payload.detail : undefined) || `HTTP ${String(response.status)}`));
-      }
-      if (onCellSaved) onCellSaved();
-    } catch (error) {
-      setOptimisticTitles(prev => { const n = new Map(prev); n.delete(noteId); return n; });
-      notifyError('table-save-title', error, t('table.title_save_error', { defaultValue: "Couldn't save the title" }));
-    }
-  }, [noteById, onCellSaved, setEditInitial, setEditingCell, setOptimisticTitles, t]);
   const advanceCursorAfterEdit = useCallback((rowId: string, field: string) => {
     const r = navRowIndexById.get(rowId);
     const c = colIndexByKey.get(field);
@@ -196,5 +163,5 @@ export function useTableCursor({
       rowVirtualizer.scrollToIndex(target.descriptorIndex, { align: 'auto' });
     }
   }, [tableContainerRef, navRowIndexById, colIndexByKey, navRows, setAnchorCell, setActiveCell, rowVirtualizer]);
-  return { selectColumn, moveCursor, beginEditActive, saveTitle, advanceCursorAfterEdit };
+  return { selectColumn, moveCursor, beginEditActive, advanceCursorAfterEdit };
 }

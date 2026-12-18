@@ -1,5 +1,6 @@
 import { logError } from '../../notifications/notifyError';
 import { normalizeManagedBlockSpacing } from '../managedMarkdownUtils';
+import { readFoldableResourceIndex } from '../resourceIndexFolds';
 import {
     isRecord,
     isUnknownArray,
@@ -190,7 +191,15 @@ async function parseTextBuffer(
     const blocks: MarkdownBlock[] = [];
     const plain: string[] = [];
     let inFence = false;
-    for (const rawLine of lines) {
+    for (let index = 0; index < lines.length; index += 1) {
+        const rawLine = lines[index] ?? '';
+        const region = inFence ? null : readFoldableResourceIndex(lines, index);
+        if (region) {
+            await flushPlain(plain, blocks, editor);
+            blocks.push({ type: 'resource_index', props: { markdown: region.markdown } });
+            index = region.nextIndex - 1;
+            continue;
+        }
         const trimmed = rawLine.trim();
         if (/^\s*(```|~~~)/.test(rawLine)) {
             inFence = !inFence;

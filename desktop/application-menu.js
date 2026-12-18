@@ -52,6 +52,34 @@ function normalizeMenuLabels(labels) {
   );
 }
 
+// macOS handles the Edit menu accelerator before dispatching it to the
+// renderer. Offer it to a focused record grid, then preserve native undo
+// for text inputs and everything outside that grid.
+async function routeEditHistory(contents, redo) {
+  if (!contents || contents.isDestroyed()) return;
+  let handled = false;
+  try {
+    const url = new URL(contents.getURL());
+    if (url.protocol === 'app:' && url.hostname === 'gnosi' && !contents.isLoading() && !contents.isCrashed()) {
+      handled = await contents.executeJavaScript(`(() => {
+        const target = document.activeElement;
+        if (!(target instanceof HTMLElement) || !target.closest('[data-vault-table-scroll]')
+          || target.isContentEditable || target.closest('input, textarea, select')) return false;
+        return !target.dispatchEvent(new KeyboardEvent('keydown', {
+          key: 'z', code: 'KeyZ', metaKey: true, shiftKey: ${redo ? 'true' : 'false'},
+          bubbles: true, cancelable: true,
+        }));
+      })()`);
+    }
+  } catch {
+    // A window can navigate or close between activating the menu and dispatch.
+  }
+  if (!handled && !contents.isDestroyed()) {
+    if (redo) contents.redo();
+    else contents.undo();
+  }
+}
+
 function createApplicationMenuTemplate({
   labels,
   isDev = false,
@@ -64,6 +92,7 @@ function createApplicationMenuTemplate({
   onOpenHelp = () => {},
   onOpenGettingStarted = () => {},
   onOpenSettings = () => {},
+  onEditHistory,
 } = {}) {
   const text = normalizeMenuLabels(labels);
   const template = [];
@@ -126,8 +155,13 @@ function createApplicationMenuTemplate({
   template.push({
     label: text.edit,
     submenu: [
-      { label: text.undo, role: 'undo' },
-      { label: text.redo, role: 'redo' },
+      ...(isMac && typeof onEditHistory === 'function' ? [
+        { label: text.undo, accelerator: 'Command+Z', click: (_item, win) => onEditHistory(win, false) },
+        { label: text.redo, accelerator: 'Command+Shift+Z', click: (_item, win) => onEditHistory(win, true) },
+      ] : [
+        { label: text.undo, role: 'undo' },
+        { label: text.redo, role: 'redo' },
+      ]),
       { type: 'separator' },
       { label: text.cut, role: 'cut' },
       { label: text.copy, role: 'copy' },
@@ -203,4 +237,5 @@ module.exports = {
   DEFAULT_LABELS,
   createApplicationMenuTemplate,
   normalizeMenuLabels,
+  routeEditHistory,
 };

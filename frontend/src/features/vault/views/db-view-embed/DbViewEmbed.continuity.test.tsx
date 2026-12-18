@@ -497,3 +497,33 @@ it('does not automatically repeat an HTTP error', async () => {
         expect(container.textContent).toContain('Error loading the view');
     } finally { vi.useRealTimers(); }
 });
+
+it('keeps moved records out of an open embed when a stale table refresh arrives, and accepts an explicit restore', async () => {
+    await render();
+    expect(fixture.body?.notes?.map(row => row.id)).toEqual(['a', 'b']);
+    // The test transport deliberately continues returning its pre-delete rows.
+    vi.mocked(api.deleteVaultPage).mockImplementation(async id => ({ id, status: 'soft_deleted', retention_days: 90 }));
+    await act(async () => { fixture.body?.onDeleteSelected?.(new Set(['a', 'b'])); });
+    expect(fixture.body?.notes).toEqual([]);
+
+    await act(async () => { emitContextEvent('gnosi:page-membership', { action: 'restored', pageId: 'b' }); });
+    expect(fixture.body?.notes?.map(row => row.id)).toEqual(['b']);
+
+    // The same server push is sent for a deletion made outside the app.
+    await act(async () => { emitContextEvent('gnosi:page-membership', { action: 'deleted', pageId: 'b' }); });
+    expect(fixture.body?.notes).toEqual([]);
+});
+
+it('does not hide a single row or create undo history if the delete failed', async () => {
+    const deletePage = vi.fn(async () => false);
+    context = { ...context, onDeletePage: deletePage };
+    await render();
+    const recorded = vi.fn();
+    const stop = subscribeAppEvent('gnosi:records-deleted', recorded);
+    try {
+        await act(async () => { fixture.body?.onDeletePage?.('a', 'Alpha'); });
+        expect(deletePage).toHaveBeenCalledWith('a', 'Alpha');
+        expect(recorded).not.toHaveBeenCalled();
+        expect(fixture.body?.notes?.map(row => row.id)).toEqual(['a', 'b']);
+    } finally { stop(); }
+});

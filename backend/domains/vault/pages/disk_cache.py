@@ -58,7 +58,8 @@ def confirmed_trash_ids(vault: Path) -> frozenset[str]:
 
 
 def prepare_page_index(
-    document: object, make_path: Callable[[str], Path] = Path, *, trashed_ids: frozenset[str] = frozenset(),
+    document: object, make_path: Callable[[str], Path] = Path, *,
+    trashed_ids: frozenset[str] = frozenset(), vault: Path | None = None,
 ) -> tuple[dict[str, PageCacheEntry], dict[object, str], list[Path]]:
     """Retain open entries and raw IDs; reject an unusable derived envelope.
 
@@ -71,6 +72,21 @@ def prepare_page_index(
     if trashed_ids:
         document = {path: entry for path, entry in document.items()
                     if not (isinstance(page_id := entry.get("id"), str) and page_id in trashed_ids)}
+    if vault is not None:
+        missing_aliases: set[str] = set()
+        for raw_path, entry in document.items():
+            path = Path(raw_path)
+            if entry.get("id") != path.stem or not path.is_relative_to(vault):
+                continue
+            try:
+                # Metadata only: a temporarily unavailable file is not a deletion.
+                path.stat()
+            except FileNotFoundError:
+                missing_aliases.add(raw_path)
+            except OSError:
+                continue
+        if missing_aliases:
+            document = {path: entry for path, entry in document.items() if path not in missing_aliases}
     id_map: dict[object, str] = {}
     files_ordered: list[Path] = []
     for path, entry in document.items():

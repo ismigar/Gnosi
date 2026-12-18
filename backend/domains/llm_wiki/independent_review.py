@@ -9,6 +9,7 @@ from backend.domains.llm_wiki.audit_reference_context import bound_references
 from backend.domains.llm_wiki.audit_findings import (
     ReportedAuditIssues, check_resolutions, finding_coverage, named_findings, resolution_schema, saved_findings, without_resolutions,
 )
+from backend.domains.llm_wiki.audit_resume_findings import FINDINGS_PER_REVIEW, finding_batches, recover_failed_observation_history
 from backend.domains.llm_wiki.audit_checkpoint_provenance import audit_scope, verified_legacy_answer
 from backend.domains.llm_wiki.audit_citation_repairs import AuditCitationIssue, CitationCheck, SourceAuditValidator, citation_slots
 from backend.domains.llm_wiki.chunking import encoded, record, records
@@ -218,10 +219,33 @@ def audit_passage(worker: ContextualReader, reviewer: ReviewRuntime, primary: di
                   plan: dict[str, object], saved: dict[str, Any],
                   citation_issues: Callable[[list[dict[str, object]], list[dict[str, object]]], list[list[str]]] | None,
                   *, lookup_only: bool = False, findings: list[str] | None = None,
-                  reference_owner: str = "", references: Any = None,
+                  reference_owner: str = "", references: Any = None, retained_context: str = "",
+                  fresh_source: bool = False,
                   ) -> tuple[str, dict[str, object]]:
     from backend.domains.llm_wiki.audit_groups import passage_coverage
-    coverage = passage_coverage(plan, primary)
+    if findings and len(findings) > FINDINGS_PER_REVIEW and not lookup_only:
+        # Keep each answer independently resumable with an identity bound to
+        # its exact findings. Conflicting proposed edits cannot be combined.
+        from backend.domains.llm_wiki.audit_resume_merge import merge_audit_answers
+        batches = list(finding_batches(findings))
+        answers = []
+        for batch in batches:
+            _, batch_answer = audit_passage(worker, reviewer, primary, drafts, evidence, plan, {}, citation_issues,
+                                      findings=batch, reference_owner=reference_owner, references=references,
+                                      retained_context=retained_context)
+            answers.append(batch_answer)
+        merged = merge_audit_answers(answers, batches)
+        checked_sources = [primary, *(s for s in evidence if segment_source_key(s) != segment_source_key(primary))]
+        source_context = page_context(worker.pdf_edges, checked_sources, checked_sources)
+        _validate_audit(worker, primary, citation_issues, merged, drafts, [*checked_sources, *source_context.additions])
+        check_resolutions(merged, named_findings(finding_coverage(findings)))
+        return fingerprint(["bounded-audit", reviewer.identity, reference_owner, findings, retained_context, merged]), merged
+    coverage = [] if fresh_source else passage_coverage(plan, primary)
+    if retained_context:
+        coverage.append(retained_context)
+        coverage.append("The bound or candidate note is read-only context. Check whether it actually"
+                        " preserves this primary's claim and qualifications; do not assume coverage"
+                        " from an old batch slot or replace the contextual note.")
     coverage.extend(finding_coverage(findings or []))
     required = named_findings(coverage)
     key, payload, support = original_audit(worker, reviewer, primary, drafts, evidence, coverage)
@@ -355,20 +379,42 @@ class AuditTask:
         prior = pending.get(case.occurrence, {})
         self.outstanding = saved_findings(prior or self.saved)
         self.references = prior.get("review_references")
+        self.recheck_key = ""
+        self.manual = False
+        if case.source_recheck:
+            from backend.domains.llm_wiki.audit_fresh_context import record_recheck
+            if case.occurrence not in engine.state.get("source_rechecks", {}):
+                record_recheck(engine.state, case.occurrence, prior)
+                engine.save()
+            self.recheck_key = fingerprint(["source-recheck-1", reviewer.identity, reader.language, reader.dimensions,
+                case.occurrence, case.primary, case.drafts, case.evidence, case.retained_context])
+            self.manual = prior.get("manual_review_key") == self.recheck_key
+            self.outstanding = []
+            self.references = None
+        self.retained_context = case.retained_context if self.outstanding or case.source_recheck else ""
+        if not case.source_recheck and prior.get("resume_audit_recovered"):
+            self.retained_context = ("Earlier numbered passage labels are local to the old request and cannot"
+                                     " identify a note here. Check the original and the current drafts directly."
+                                     " Do not infer prior coverage if no anchored note is supplied. "
+                                     + self.retained_context)
         self.worker = reading_worker(reader, owners=tuple(prior.get("review_jobs", [])))
-        if prior and reader.job_id and reader.job_id not in self.worker.checkpoint_owners:
+        if prior and not self.manual and reader.job_id and reader.job_id not in self.worker.checkpoint_owners:
             prior["review_jobs"] = self.worker.checkpoint_jobs
             engine.save()
 
     def audit(self, report: Callable[[list[str]], None]) -> tuple[str, dict[str, object]]:
+        if self.manual:
+            raise PassageReviewIssue("This passage still needs manual verification.")
         self.worker.on_audit_findings = report
         case = self.case
         return audit_passage(self.worker, self.reviewer, case.primary, case.drafts, case.evidence, case.plan,
                              self.saved, self.engine.deps.citation_issues, findings=self.outstanding,
-                             reference_owner=case.occurrence, references=self.references)
+                             reference_owner=case.occurrence, references=self.references,
+                             retained_context=self.retained_context, fresh_source=case.source_recheck)
 
     def stage(self, reported: list[str]) -> None:
-        _stage_findings(self.engine, self.worker, self.case, self.outstanding, reported)
+        if not self.case.source_recheck:
+            _stage_findings(self.engine, self.worker, self.case, self.outstanding, reported)
 
 
 def run_individual_audits(engine: SemanticReader, reviewer: ReviewRuntime,
@@ -389,6 +435,15 @@ def run_individual_audits(engine: SemanticReader, reviewer: ReviewRuntime,
         task, error = outcome.item, outcome.error
         case = task.case
         if isinstance(error, PassageReviewIssue):
+            if task.recheck_key:
+                if not task.manual:
+                    issues = error.issues if isinstance(error, ReportedAuditIssues) else [str(error)]
+                    pending[case.occurrence] = {**pending_review(task.worker, case, " ".join(issues)),
+                                                "audit_findings": issues, "manual_review_key": task.recheck_key}
+                    engine.state["completed"] = False
+                    engine.save()
+                unresolved.add(task.index)
+                return None
             task.stage(error.issues if isinstance(error, ReportedAuditIssues) else [str(error)])
             if case.occurrence not in pending:
                 pending[case.occurrence] = {**pending_review(task.worker, case, str(error)),
@@ -451,14 +506,18 @@ def review_reading(engine: SemanticReader, reviewed: list[tuple[dict[str, object
         engine.state.update(independent_revision=reviewer.identity, independent_reviews={}, independent_synthesis=None, completed=False)
         engine.save()
     engine.state.setdefault("pending_audits", {})
+    if worker.resume_job_id and recover_failed_observation_history(engine.state):
+        engine.save()
     cases = review_passages(engine, reviewed)
     reader.phase("reviewing", 73)
     from backend.domains.llm_wiki.audit_corrections import correct_pending
     fill_grouped_reviews(engine, worker, reviewer, cases)
-    blocked = correct_pending(engine, worker, reviewer, cases)
+    blocked = correct_pending(engine, worker, reviewer, [case for case in cases if not case.source_recheck])
     accepted = run_individual_audits(engine, reviewer, cases, blocked)
     if count := engine.pending_count():
-        raise PendingPassagesRemaining(count)
+        pending = engine.state["pending_audits"]
+        manual = len(pending) == count and all(p.get("manual_review_key") for p in pending.values())
+        raise PendingPassagesRemaining(count, manual=manual)
     findings = []
     for index, case in enumerate(cases):
         answer, outstanding_findings = accepted[index]

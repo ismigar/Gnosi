@@ -4,6 +4,7 @@ import { AutoriaEditor, type AutoriaEditorHandle } from '../../properties/Autori
 import { displayString, getTableFieldConfig } from './fieldConfig';
 import { InlinePillsPicker } from './InlinePillsPicker';
 import { InlineSelectPicker } from './InlineSelectPicker';
+import { UrlFieldEditor } from '../../properties/UrlField';
 import { VaultDateProperty as TableDateProperty } from '../../properties/VaultDateProperty';
 import { normalizeRelationValues as normalizeTableRelations } from '../../properties/relationItemUtils';
 import { tableText } from './cellValues';
@@ -106,6 +107,13 @@ export function CellEditor({ model, value, type, noteId, field, originalMetaKey 
   const closeComposite = () => {
     setEditingCell(current => current?.rowId === noteId && current.field === field ? null : current);
   };
+
+  if (type === 'url') return (
+    <CompositeCellEditor onExit={closeComposite}>
+      <UrlFieldEditor value={value} field={field} initialDraft={editInitial ?? ''} autoFocus onExit={closeComposite}
+        onChange={urls => handleCellSave(noteId, field, urls, originalMetaKey, false, {}, true)} />
+    </CompositeCellEditor>
+  );
 
   if (type === 'autoria') {
     const current = Array.isArray(value) ? value : [];

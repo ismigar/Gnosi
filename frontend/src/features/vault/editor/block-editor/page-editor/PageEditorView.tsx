@@ -1,6 +1,7 @@
 import { CompactPageHeader } from './CompactPageHeader';
 import { PageBody } from './PageBody';
 import { PageHero } from './PageHero';
+import { ManagedIndexReview } from './ManagedIndexReview';
 import { PageLinksPanel } from './PageLinksPanel';
 import { PageModals } from './PageModals';
 import { PagePropertiesPanel } from './PagePropertiesPanel';
@@ -27,6 +28,7 @@ export function PageEditorView({ context }: { context: PageEditorController }) {
           </div>}
         </div>
       </div>
+      {!isFocusMode && <ManagedIndexReview key={context.noteFilename} context={context} />}
       <PageBody context={context} />
     </div>
     <PageModals context={context} /></div>);

@@ -20,3 +20,6 @@ def ensure_knowledge_fields(locale: str | None = None) -> None:
     config = llm_wiki_config.load_config()
     config["ui_locale"] = active_ui_locale(locale)
     vault_routes._reconcile_llm_wiki_source_contract(config)
+    from backend.domains.vault.knowledge.schema_service import ensure_brain_subitems
+
+    ensure_brain_subitems(str(config.get("brain_table_id") or ""), force=True)

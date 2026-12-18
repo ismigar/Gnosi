@@ -1,7 +1,8 @@
+import { UrlFieldValue } from '../../properties/UrlField';
 import { formatUnifiedDate, unifiedDate } from '../../../../shared/dates/unifiedDate';
 import { pageReferenceTitle } from '../../../../shared/records/pageReferenceTitle';
 import { NumberValue } from '../../../../shared/records/NumberValue';
-import { Calendar, CheckSquare, Clock, Link as LinkIcon, Unlock } from 'lucide-react';
+import { Calendar, CheckSquare, Clock, Unlock } from 'lucide-react';
 import { filenameFromTarget } from '../../../../shared/resources/fileResource';
 import { asBool } from '../../../../shared/filtering/vaultFilters';
 import { AutoriaDisplay } from '../../properties/AutoriaField';
@@ -131,17 +132,7 @@ export function CellValue({ model, value, type, noteId, field, originalMetaKey }
     case 'autoria':
       return <AutoriaDisplay value={value} />;
     case 'url':
-      {
-        const imageUrl = getImagePreviewUrlFromValue(value);
-        if (imageUrl) {
-          return <ImageHoverPreview src={imageUrl} alt={field} href={imageUrl} />;
-        }
-      }
-      return (
-        <a href={tableText(value)} target="_blank" rel="noreferrer" onClick={(e) => { e.stopPropagation(); }} className="text-indigo-500 hover:underline flex items-center gap-1 truncate max-w-[150px]">
-          <LinkIcon size={12} /> URL
-        </a>
-      );
+      return <UrlFieldValue value={value} field={field} thumbnail />;
     case 'files':
       return (
         <FileFieldValue

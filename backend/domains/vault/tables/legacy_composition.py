@@ -32,6 +32,7 @@ from backend.domains.vault.pages import save_service as page_save_service
 from backend.domains.vault.pages import tags as tags_query
 from backend.domains.vault.pages.cache import PAGES_RESPONSE_CACHE_TTL as _PAGES_RESP_CACHE_TTL
 from backend.domains.vault.pages.cache import PREVIEW_CACHE_MAX as _PREVIEW_CACHE_MAX
+from backend.domains.vault.pages.cache import page_response_cache_revision, store_page_response_if_current
 from backend.domains.vault.pages.cache import get_cached_page_response as _pages_cache_get
 from backend.domains.vault.pages.cache import get_cached_preview as _preview_cache_get
 from backend.domains.vault.pages.cache import get_indexer_status
@@ -417,6 +418,8 @@ table_row_query_dependencies = table_rows.TableRowQueryDependencies(
     vault_cache_key=lambda: _legacy._vault_cache_key(),
     cache_get=lambda key: _pages_cache_get(key),
     cache_set=lambda key, pages: _pages_cache_set(key, pages),
+    cache_revision=page_response_cache_revision,
+    store_if_current=store_page_response_if_current,
     cached_entries=lambda: _get_cached_page_entries(force_refresh=False),
     load_registry=lambda: _legacy.load_registry(),
     hidden_event_ids=lambda: _hidden_calendar_event_ids(),

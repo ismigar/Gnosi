@@ -278,6 +278,10 @@ async def get_llm_wiki_config() -> dict[str, object]:
         < _legacy.BRAIN_SOURCE_CONTRACT_REVISION
     ):
         cfg = await _legacy.asyncio.to_thread(_legacy._reconcile_llm_wiki_source_contract, cfg)
+    if _legacy._llm_wiki_enabled(_legacy._load_plugins_state()):
+        from backend.domains.vault.knowledge.schema_service import ensure_brain_subitems
+
+        await _legacy.asyncio.to_thread(ensure_brain_subitems, str(cfg.get("brain_table_id") or ""))
     return await _legacy.asyncio.to_thread(_llm_wiki_config_response, cfg)
 
 

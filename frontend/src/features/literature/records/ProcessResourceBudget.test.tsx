@@ -223,6 +223,50 @@ it('allows authorizing an additional budget extension when the estimate exceeds 
     expect(startResourceProcessing).not.toHaveBeenCalled();
 });
 
+
+it.each(['reading_budget_pending_cost', 'reading_budget_exhausted'] as const)(
+    'offers a manual extension after %s even when the estimate fits the available balance', async (error) => {
+        const defaults = await vi.mocked(estimateResourceProcessing)({});
+        const rate = 0.934;
+        const budget = { id: 'existing', limit_usd: 10.352, authorized_limit_usd: 10.352,
+            spent_usd: 9.501, reserved_usd: 0.401, remaining_usd: 0.45, additional_remaining_usd: 0.45 };
+        vi.mocked(findResumableResourceProcessing).mockResolvedValue({
+            ...runningJob, running: false, phase: 'partial', published_with_warnings: true, error, budget,
+        });
+        vi.mocked(estimateResourceProcessing).mockResolvedValue({
+            ...defaults, budget, cost_usd: 0.118, saved_chunks: 8, remaining_chunks: 0,
+            pending_review_steps: ['audit', 'synthesis'],
+            display_currency: { code: 'EUR', symbol: '€', usd_rate: rate, source: 'test', fetched_at: 'today' },
+            pending_verifications: [{ fragment: '11', page: '20', excerpt: 'Original source', reason: 'Unresolved' }],
+        });
+        vi.mocked(extendResourceProcessingBudget).mockResolvedValue({
+            ...budget, limit_usd: 11, authorized_limit_usd: 11, remaining_usd: 1.098,
+        });
+        const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="table-1" onClose={vi.fn()} />);
+        await flushProcessing();
+        const button = buttonWithText(dialog, 'Authorize extension');
+        const field = dialog.querySelector<HTMLInputElement>('input[aria-label="Additional budget (€)"]');
+        assert(field);
+        expect(button.disabled).toBe(true);
+        expect(dialog.textContent).toContain('no reliable minimum');
+        expect(dialog.textContent?.indexOf('Additional budget (€)')).toBeLessThan(
+            dialog.textContent?.indexOf('Pending verifications (1)') ?? 0,
+        );
+        expect(dialog.textContent).not.toContain('Exact gap');
+        expect(dialog.textContent).not.toContain('Publish now');
+        act(() => {
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, '0,60');
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        expect(extendResourceProcessingBudget).not.toHaveBeenCalled();
+        expect(button.disabled).toBe(false);
+        act(() => { button.click(); });
+        await flushProcessing();
+        expect(extendResourceProcessingBudget).toHaveBeenCalledTimes(1);
+        expect(vi.mocked(extendResourceProcessingBudget).mock.calls[0]?.[0].additional_usd).toBeCloseTo(0.60 / rate, 10);
+        expect(startResourceProcessing).not.toHaveBeenCalled();
+    },
+);
 it('waits for the refreshed balance before showing a saved budget refusal and retries the unchanged limit', async () => {
     const defaults = await vi.mocked(estimateResourceProcessing)({});
     const budget = { id: 'existing', limit_usd: 19.476093095725, spent_usd: 6.03, reserved_usd: 0, remaining_usd: 13.446 };

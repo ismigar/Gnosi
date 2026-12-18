@@ -94,3 +94,70 @@ def test_published_citations_handles_missing_checkpoint_and_null_collections(mon
     monkeypatch.setattr(llm_wiki_storage, "load_checkpoint", lambda _j, _k: {"plan": {"notes": None}})
     monkeypatch.setattr(llm_wiki_storage, "load_source_snapshot", lambda _t, _r, _s: {"content_hash": "h", "segments": None})
     assert reading_section_index.published_citations("sources", "book", {"note:1": "seg-1"}) == {}
+
+
+def test_managed_resource_index_groups_editorial_notes_and_marks_both_levels(monkeypatch):
+    entries = []
+    sections = [
+        SimpleNamespace(id=identifier, metadata={
+            "llm_wiki_source_table_id": "source", "llm_wiki_resource_id": "book",
+            "llm_wiki_section_path": path, "llm_wiki_section_order": order,
+        })
+        for identifier, path, order in [("chapter", "Capítol", [1]), ("sub", "Subapartat", [1, 1])]
+    ]
+    monkeypatch.setattr(llm_wiki_indices.llm_wiki_legacy_ports, "table_pages", lambda _id: sections)
+    monkeypatch.setattr(llm_wiki_storage, "index_page_metadata", lambda row: row.metadata)
+    monkeypatch.setattr(reading_section_index, "published_citations", lambda table, resource, segments: {
+        "child": dict(page=6, snapshot="snap", segment="seg", origin="origin"),
+    } if table == "source" and resource == "book" and "child" in segments else {})
+    monkeypatch.setattr(llm_wiki_indices, "_upsert_managed_page", lambda *args, **kwargs: entries.append(args) or {})
+
+    def note(identifier, title, state=None, relation=None, **extra):
+        return SimpleNamespace(id=identifier, title=title, metadata={
+            "llm_wiki_source_table_id": "source", "llm_wiki_resource_id": "book",
+            "llm_wiki_section_id": "sub", "llm_wiki_section_ancestor_ids": ["chapter"],
+            "llm_wiki_key": identifier, "Estat personalitzat": state, "Relació reanomenada": relation,
+            **extra,
+        })
+
+    def prop(identifier, name, role, **config):
+        return dict(id=identifier, name=name, config={"plugin_roles": {"llm-wiki": role}, **config})
+
+    llm_wiki_indices._upsert_resource_index(
+        "brain", "source", "book", [
+            note("primary", "Idea principal", "Pilar", llm_wiki_review_status="pending"),
+            note("child", "Idea complementària", "Apoyo", ["[[Idea principal|primary]]"], llm_wiki_review_status="pending"),
+            note("orphan", "Complement orfe", "Suport", ["missing"]),
+            note("unrelated", "Nota manual", parent_id="primary"),
+            note("review", "Per revisar", "Pending review"),
+            note("support-of-review", "Suport de la idea pendent", "Suport", ["review"]),
+            note("stale", "Nota obsoleta", "Pilar", llm_wiki_stale=True),
+            note("foreign", "Nota aliena", "Pilar", llm_wiki_resource_id="other"),
+            note("child-stale", "Adreçada a nota obsoleta", "Suport", ["stale"]),
+            note("child-foreign", "Adreçada a nota aliena", "Suport", ["foreign"]),
+        ], {}, {"ui_locale": "ca-ES"}, {
+            "selection": prop("selection", "Estat personalitzat", "editorial_selection",
+                              plugin_option_values={"principal": "Pilar"}),
+            "primary": prop("primary", "Relació reanomenada", "editorial_primary"),
+            "section": {"id": "section", "relation_database_id": "sections", "config": {"source_sections": True}},
+        },
+    )
+    _, _, role, key, content, metadata = entries[0]
+    assert (role, key) == ("resource-index", "resource:source:book")
+    assert metadata["llm_wiki_resource_id"] == "book"
+    assert metadata["llm_wiki_source_table_id"] == "source"
+    assert content.startswith("## Capítol\n\n### Subapartat\n\n")
+    assert "Tria editorial" not in content
+    assert "\n   - [[support-of-review|Suport de la idea pendent]]" in content
+    lines = content.splitlines()
+    parent_line = next(i for i, line in enumerate(lines) if "[[primary|Idea principal]]" in line)
+    assert lines[parent_line].endswith(" (pendent de validació)")
+    assert lines[parent_line + 1] == (
+        "   - [[child|Idea complementària]] · "
+        "[p. 6](gnosi-cite:?table=source&res=book&page=6&snapshot=snap&segment=seg&origin=origin) (pendent de validació)"
+    )
+    assert {line.partition(". ")[2] for line in lines if line[:1].isdigit()} == {
+        "[[primary|Idea principal]] (pendent de validació)", "[[orphan|Complement orfe]]",
+        "[[unrelated|Nota manual]]", "[[review|Per revisar]] (pendent de validació)",
+        "[[child-stale|Adreçada a nota obsoleta]]", "[[child-foreign|Adreçada a nota aliena]]",
+    }

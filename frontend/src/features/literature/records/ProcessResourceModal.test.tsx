@@ -7,6 +7,7 @@ import {
     estimateResourceProcessing,
     findResumableResourceProcessing,
     fetchResourceProcessingStatus,
+    fetchEditorialPreview,
     startResourceProcessing,
     type ResourceProcessingJob,
 } from '../../../shared/api/resource-processing';
@@ -32,6 +33,7 @@ vi.mock('../../../shared/api/resource-processing', () => ({
     estimateResourceProcessing: vi.fn(),
     findResumableResourceProcessing: vi.fn(),
     fetchResourceProcessingStatus: vi.fn(),
+    fetchEditorialPreview: vi.fn(),
     publishSavedResourceProcessing: vi.fn(),
     startResourceProcessing: vi.fn(),
 }));
@@ -60,6 +62,47 @@ beforeEach(() => {
 });
 
 describe('ProcessResourceModal', () => {
+    it('keeps publication intact and does not offer a futile retry for a manual-verification stop', async () => {
+        vi.mocked(fetchResourceProcessingStatus).mockResolvedValueOnce({
+            ...runningJob, running: false, phase: 'partial', published_with_warnings: true, pending_passages: 5,
+            error: 'reading_passages_need_manual_review: 5',
+        });
+        await render(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
+        act(() => { buttonWithText('Process').click(); });
+        await flushProcessing();
+        expect(document.body.textContent).toContain('reading_manual_review');
+        const choices = [...document.body.querySelectorAll('button')].map(button => button.textContent);
+        expect(choices).not.toContain('Retry');
+        expect(choices).not.toContain('Complete only what remains');
+        expect(choices).not.toContain('Publish now');
+        expect(choices).not.toContain('Publish with warnings');
+        expect(choices).toContain('Close');
+        expect(startResourceProcessing).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens a read-only editorial preview while the manual doubts stay separate', async () => {
+        vi.mocked(fetchResourceProcessingStatus).mockResolvedValueOnce({
+            ...runningJob, running: false, phase: 'partial', published_with_warnings: true, pending_passages: 2,
+            error: 'reading_passages_need_manual_review: 2',
+        });
+        vi.mocked(fetchEditorialPreview).mockResolvedValue({
+            published: 3, keep: [], groups: [{ kind: 'compare', notes: [
+                { id: 'a', title: 'Index orientation', body: 'From page 13.', references: [{ page: '13' }] },
+                { id: 'b', title: 'Navigation guide', body: 'From page 29.', references: [{ page: '29' }] },
+            ] }], excluded: [], pending_passages: [{ page: '44', paragraph: '7', excerpt: 'A source passage.', reason: 'Unconfirmed' }],
+        });
+        await render(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
+        act(() => { buttonWithText('Process').click(); });
+        await flushProcessing();
+        act(() => { buttonWithText('editorial_preview_title').click(); });
+        await flushProcessing();
+        expect(fetchEditorialPreview).toHaveBeenCalledOnce();
+        expect(document.body.textContent).toContain('Index orientation / Navigation guide');
+        expect(document.body.textContent).toContain('Unconfirmed');
+        expect(document.body.textContent).not.toContain('Publish now');
+        expect(startResourceProcessing).toHaveBeenCalledTimes(1);
+    });
+
     it('explains provider timeouts and retries without forcing a fresh run', async () => {
         vi.mocked(fetchResourceProcessingStatus).mockResolvedValueOnce({
             ...runningJob, running: false, phase: 'partial',

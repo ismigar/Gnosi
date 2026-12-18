@@ -1,8 +1,9 @@
+import { UrlFieldValue } from '../../properties/UrlField';
 import { ImageHoverPreview } from '../../../../shared/ui/previews/ImageHoverPreview';
 import { pageReferenceTitle } from '../../../../shared/records/pageReferenceTitle';
 import { NumberValue } from '../../../../shared/records/NumberValue';
 import type { ReactNode } from 'react';
-import { Calendar, CheckSquare, Link as LinkIcon } from 'lucide-react';
+import { Calendar, CheckSquare } from 'lucide-react';
 
 import type { LocaleFormatSettings } from '../../../../shared/i18n/useLocaleSettings';
 import { getImageSrc, toAssetPreviewUrl } from '../../../../shared/resources/fileResource';
@@ -158,22 +159,7 @@ export function VaultGalleryPropertyValue({
             />)}
         </div>;
     }
-    if (type === 'url') {
-        const url = displayText(value);
-        const link = <a
-            className="flex items-center gap-1 truncate text-xs text-[var(--gnosi-primary)] hover:underline"
-            href={url}
-            onClick={(event) => {
-                event.stopPropagation();
-            }}
-            rel="noreferrer"
-            target="_blank"
-        >
-            <LinkIcon size={12} /> URL
-        </a>;
-        const preview = toAssetPreviewUrl(url);
-        return preview ? <ImageHoverPreview src={preview} alt={field}>{link}</ImageHoverPreview> : link;
-    }
+    if (type === 'url') return <UrlFieldValue value={value} field={field} />;
     if (type === 'files') return <FileFieldValue field={field} value={value} variant="gallery" />;
     const source = getImageSrc(value);
     const previewUrl = toAssetPreviewUrl(source, type === 'image');

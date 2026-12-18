@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import cast
+from typing import Protocol, cast
 
 from backend.domains.vault.pages.foundation_values import PageMetadata
 
@@ -85,11 +85,19 @@ def id_title_index() -> dict[str, str]:
     return build_id_title_index()
 
 
-def mark_resource_processed(page_id: str, processed_at: str) -> None:
+class _MarkResourceProcessed(Protocol):
+    def __call__(
+        self, page_id: str, processed_at: str, /, *, source_table_id: str = "", thesis: tuple[str, ...] = (),
+    ) -> object: ...
+
+
+def mark_resource_processed(
+    page_id: str, processed_at: str, *, source_table_id: str = "", thesis: tuple[str, ...] = (),
+) -> None:
     from backend.api import vault_routes
 
-    mark = cast(
-        Callable[[str, str], None],
-        vault_routes.mark_resource_processed,
-    )
-    mark(page_id, processed_at)
+    mark = cast(_MarkResourceProcessed, vault_routes.mark_resource_processed)
+    if thesis:
+        mark(page_id, processed_at, source_table_id=source_table_id, thesis=thesis)
+    else:
+        mark(page_id, processed_at)

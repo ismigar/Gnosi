@@ -71,6 +71,7 @@ function parseObjectJson(value: unknown): MarkdownRecord | null {
 
 function serializeGnosiBlock(block: MarkdownBlock): string | null {
     const props = propsOf(block);
+    if (block.type === 'resource_index') return legacyStringOrEmpty(props.markdown) + '\n';
     if (block.type === 'database') {
         return `\`\`\`gnosi-database\n${JSON.stringify(props, null, 2)}\n\`\`\`\n`;
     }

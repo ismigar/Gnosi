@@ -19,6 +19,7 @@ interface Props {
     readonly granularity: ReadingGranularity;
     readonly onGranularity: (value: ReadingGranularity) => void;
     readonly resumePublished?: boolean;
+    readonly reservationPaused?: boolean;
     readonly extendingBudget?: boolean;
     readonly extendBudgetError?: string;
     readonly onExtendBudget?: (additionalUsd: number) => void;
@@ -56,7 +57,7 @@ const GRANULARITY_OPTIONS: readonly {
 
 export function ProcessResourcePreflight({
     estimate, estimateError, budgetLimit, onBudgetLimit,
-    granularity, onGranularity, resumePublished = false, extendingBudget = false, extendBudgetError = '', onExtendBudget,
+    granularity, onGranularity, resumePublished = false, reservationPaused = false, extendingBudget = false, extendBudgetError = '', onExtendBudget,
 }: Props) {
     const { t } = useTranslation();
     const { numberLocale } = useLocaleSettings();
@@ -134,7 +135,18 @@ export function ProcessResourcePreflight({
         ? `${estimate.review_model}${estimate.review_provider ? ` · ${estimate.review_provider}` : ''}`
         : '';
 
+    const budgetExtension = estimate?.priced && estimate.cost_usd != null && estimate.budget && onExtendBudget ? (
+        <BudgetExtension
+            key={JSON.stringify([estimate.budget.id, currency, rate, estimate.estimate_id])}
+            gapUsd={estimate.cost_usd - remainingBookBudget(estimate, estimate.budget.limit_usd)}
+            allowCustomWithoutGap={reservationPaused}
+            rate={rate} money={money} currencySymbol={currencySymbol}
+            busy={extendingBudget} error={extendBudgetError} authorize={onExtendBudget}
+        />
+    ) : null;
+
     return <div className="space-y-3 text-xs text-[var(--text-secondary)]">
+        {reservationPaused && budgetExtension}
         {steps && steps.length > 0 && <PendingReviewSteps steps={steps} />}
         {estimate?.warnings.includes('pdf_cover_omitted') && (
             <p className="text-[var(--text-secondary)]">{translate('pdf_check_cover', 'Cover detected. It has no notes and is excluded from content verification.')}</p>
@@ -354,14 +366,7 @@ export function ProcessResourcePreflight({
                     </div>
                 </div>
 
-                {estimate.priced && estimate.cost_usd != null && estimate.budget && onExtendBudget && (
-                    <BudgetExtension
-                        key={JSON.stringify([estimate.budget.id, currency, rate, estimate.estimate_id])}
-                        gapUsd={estimate.cost_usd - remainingBookBudget(estimate, estimate.budget.limit_usd)}
-                        rate={rate} money={money} currencySymbol={currencySymbol}
-                        busy={extendingBudget} error={extendBudgetError} authorize={onExtendBudget}
-                    />
-                )}
+                {!reservationPaused && budgetExtension}
                 </>
             )}
         </div>

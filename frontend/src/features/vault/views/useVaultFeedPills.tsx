@@ -1,8 +1,9 @@
+import { UrlFieldValue } from '../properties/UrlField';
 import { ImageHoverPreview } from '../../../shared/ui/previews/ImageHoverPreview';
 import { formatUnifiedDate } from '../../../shared/dates/unifiedDate';
 import { pageReferenceTitle } from '../../../shared/records/pageReferenceTitle';
 import { NumberValue } from '../../../shared/records/NumberValue';
-import { Calendar, CheckSquare, Link as LinkIcon } from 'lucide-react';
+import { Calendar, CheckSquare } from 'lucide-react';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -166,12 +167,7 @@ export function useVaultFeedPills({
         />
       ))}</span>;
     }
-    if (type === 'url') {
-      const url = feedValueString(value);
-      const link = <a href={url} target="_blank" rel="noreferrer" onClick={(event) => { event.stopPropagation(); }} className="flex max-w-sm items-center gap-1 truncate text-sm text-indigo-500 hover:text-indigo-600 hover:underline"><LinkIcon size={14} /> URL</a>;
-      const preview = toAssetPreviewUrl(url);
-      return preview ? <ImageHoverPreview src={preview} alt={field}>{link}</ImageHoverPreview> : link;
-    }
+    if (type === 'url') return <UrlFieldValue value={value} field={field} />;
     if (type === 'files') return <FileFieldValue value={value} field={field} variant="feed" />;
     if (type === 'image' || (typeof value === 'object' && !Array.isArray(value))) {
       const source = getImageSrc(value);

@@ -20,6 +20,7 @@ from backend.services.field_resolver import get_meta_value, set_meta_value
 from backend.services.plugin_fields import bind, bindings, role_property
 from backend.utils.open_values import get_value, iterable_values
 from backend.utils.metadata_io import read_vault_text
+from backend.services.workspace_service import WorkspaceContext
 
 if TYPE_CHECKING:
     from backend.api import vault_routes as _legacy
@@ -450,14 +451,23 @@ def _llm_wiki_source_title(
     )
 
 
-def mark_resource_processed(page_id: str, date_str: str) -> bool:
-    """Write the ingest date to the resource's `Processat pel Cervell` column."""
+def mark_resource_processed(
+    page_id: str, date_str: str, *, source_table_id: str = "", thesis: tuple[str, ...] = (),
+) -> bool:
+    """Record successful ingestion and, when available, the short source thesis."""
+    from backend.domains.llm_wiki.resource_thesis import update_body
+    from backend.domains.vault.pages.revision import read_page_revision
+
     path = _legacy.find_page_path(page_id)
     if not path or not path.exists():
         return False
-    raw = read_vault_text(path, root=_legacy.get_active_vault_path())
-    metadata, body = _legacy.parse_frontmatter(raw, path)
+    root = _legacy.get_active_vault_path()
+    metadata, body, _, revision = read_page_revision(path, _legacy.parse_frontmatter, root=root)
     table_id = str(metadata.get("table_id") or "")
+    original_metadata = dict(metadata)
+    original_body = body
+    if thesis and source_table_id == table_id and str(metadata.get("id") or "") == page_id:
+        body = update_body(body, thesis)
     ensure_llm_wiki_column(table_id)
     table = _legacy._table_by_id(table_id) or {}
     prop = role_property(table, "llm-wiki", "resource_processed")
@@ -465,6 +475,10 @@ def mark_resource_processed(page_id: str, date_str: str) -> bool:
         set_meta_value(metadata, table, str(prop["id"]), date_str)
     else:
         metadata[LLM_WIKI_PROCESSED_COL] = date_str
+    if original_metadata == metadata and original_body == body:
+        return True
+    if read_page_revision(path, _legacy.parse_frontmatter, root=root)[3] != revision:
+        return False
     _legacy.save_page_md(path, metadata, body)
     _legacy.register_page_in_index(path)
     return True
@@ -557,6 +571,182 @@ async def llm_wiki_status(
         return await _legacy.asyncio.to_thread(
             process_status, item_id, source_table_id=source_table_id
         )
+    except LlmWikiActionError as exc:
+        raise _legacy.HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+class EditorialReference(BaseModel):
+    page: str | None = None
+    paragraph: str | None = None
+
+
+class EditorialNotePreview(BaseModel):
+    id: str
+    title: str
+    body: str
+    references: list[EditorialReference]
+
+
+class EditorialExcludedNote(EditorialNotePreview):
+    reason: Literal["note_pending", "passage_pending", "evidence_unavailable"]
+
+
+class EditorialPassagePreview(EditorialReference):
+    excerpt: str
+    reason: str
+
+
+class EditorialGroupPreview(BaseModel):
+    kind: Literal["exact", "example", "compare"]
+    notes: list[EditorialNotePreview]
+
+
+class LlmWikiEditorialPreview(BaseModel):
+    published: int
+    keep: list[EditorialNotePreview]
+    groups: list[EditorialGroupPreview]
+    excluded: list[EditorialExcludedNote]
+    pending_passages: list[EditorialPassagePreview]
+
+
+class EditorialIndexContext(BaseModel):
+    resource_id: str | None = None
+    source_table_id: str | None = None
+
+
+@router.get(
+    "/llm-wiki/editorial-index-context/{item_id}",
+    dependencies=[_legacy.Depends(_legacy.require_role("editor"))],
+    response_model=EditorialIndexContext,
+)
+async def llm_wiki_editorial_index_context(item_id: str) -> dict[str, object]:
+    """Resolve the source of a managed index without opening the source document."""
+    from backend.services.llm_wiki_editorial_selection import index_source_context
+
+    return await _legacy.asyncio.to_thread(index_source_context, item_id)
+
+
+class ReviewedEditorialPlacement(BaseModel):
+    id: str
+    etag: str = Field(min_length=8)
+    kind: Literal["principal", "support", "review"]
+    primary_id: str = ""
+
+
+class ReviewedEditorialLayout(BaseModel):
+    choices: list[ReviewedEditorialPlacement] = Field(min_length=1, max_length=400)
+
+
+class ReviewedEditorialLayoutResult(BaseModel):
+    updated: int
+    total: int
+    pending_indexes: int
+
+
+@router.post("/llm-wiki/editorial-layout/{item_id}", response_model=ReviewedEditorialLayoutResult)
+async def llm_wiki_apply_reviewed_editorial_layout(
+    item_id: str,
+    payload: ReviewedEditorialLayout,
+    source_table_id: str = _legacy.Query(min_length=1),
+    context: WorkspaceContext = _legacy.Depends(_legacy.require_role("editor")),
+) -> dict[str, int]:
+    """Store an already-reviewed complete layout; do not invoke AI or source reading."""
+    from backend.services.llm_wiki_actions import LlmWikiActionError
+    from backend.services.llm_wiki_editorial_selection import apply_reviewed_layout
+
+    try:
+        return await apply_reviewed_layout(item_id, source_table_id, [row.model_dump() for row in payload.choices], context)
+    except LlmWikiActionError as exc:
+        raise _legacy.HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+class EditorialRetryStatus(BaseModel):
+    running: bool
+    remaining: int
+    completed: int
+    available: bool
+    error: str | None = None
+
+
+@router.get(
+    "/llm-wiki/editorial-retry/{item_id}",
+    response_model=EditorialRetryStatus,
+)
+async def llm_wiki_editorial_retry_status(
+    item_id: str, source_table_id: str = _legacy.Query(min_length=1),
+    context: WorkspaceContext = _legacy.Depends(_legacy.require_role("editor")),
+) -> dict[str, object]:
+    from backend.services.llm_wiki_actions import LlmWikiActionError
+    from backend.services.llm_wiki_editorial_retry import status
+
+    try:
+        return await _legacy.asyncio.to_thread(status, item_id, source_table_id, context)
+    except LlmWikiActionError as exc:
+        raise _legacy.HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+@router.post(
+    "/llm-wiki/editorial-retry/{item_id}",
+    response_model=EditorialRetryStatus,
+    status_code=202,
+)
+async def llm_wiki_start_editorial_retry(
+    item_id: str, source_table_id: str = _legacy.Query(min_length=1),
+    context: WorkspaceContext = _legacy.Depends(_legacy.require_role("editor")),
+) -> dict[str, object]:
+    from backend.services.llm_wiki_actions import LlmWikiActionError
+    from backend.services.llm_wiki_editorial_retry import start
+
+    try:
+        return await start(item_id, source_table_id, context)
+    except LlmWikiActionError as exc:
+        raise _legacy.HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+class EditorialSelectionRow(BaseModel):
+    id: str
+    title: str
+    kind: Literal["principal", "support", "review", "unselected"]
+    parent: str
+    section: str
+    page: int
+    position: int
+    origin: int
+
+
+@router.get(
+    "/llm-wiki/editorial-selection/{item_id}",
+    dependencies=[_legacy.Depends(_legacy.require_role("viewer"))],
+    response_model=list[EditorialSelectionRow],
+)
+async def llm_wiki_editorial_selection(
+    item_id: str, source_table_id: str = _legacy.Query(min_length=1)
+) -> list[EditorialSelectionRow]:
+    """Read the editorial fields of one resource; no PDF or model calls."""
+    from backend.services.llm_wiki_editorial_selection import load_editorial_rows
+    from backend.utils.metadata_io import MetadataUnavailable
+
+    try:
+        rows = await _legacy.asyncio.to_thread(load_editorial_rows, item_id, source_table_id)
+    except MetadataUnavailable as exc:
+        raise _legacy.HTTPException(status_code=503, detail="editorial_metadata_unavailable") from exc
+    return [EditorialSelectionRow.model_validate(row) for row in rows]
+
+
+@router.get(
+    "/llm-wiki/editorial-preview/{item_id}",
+    dependencies=[_legacy.Depends(_legacy.require_role("editor"))],
+    response_model=LlmWikiEditorialPreview,
+)
+async def llm_wiki_editorial_preview(
+    item_id: str, source_table_id: str = _legacy.Query(default="")
+) -> dict[str, object]:
+    """Preview comparisons on saved, source-bound notes. Does not read the PDF again or publish."""
+    from backend.services.llm_wiki_actions import LlmWikiActionError
+    from backend.services.llm_wiki_editorial_preview import load_editorial_preview
+
+    try:
+        return await _legacy.asyncio.to_thread(load_editorial_preview, item_id, source_table_id)
     except LlmWikiActionError as exc:
         raise _legacy.HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 

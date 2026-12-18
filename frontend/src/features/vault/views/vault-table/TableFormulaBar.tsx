@@ -26,11 +26,22 @@ export function TableFormulaBar({ model }: { model: TableController }) {
       onCancel={() => { model.tableContainerRef.current?.focus(); }}
       onSave={async draft => {
         if (!cell || !note || !column) return;
-        if (cell.field === 'title') await model.saveTitle(note.id, draft);
-        else await model.handleCellSave(note.id, cell.field,
+        const focused = document.activeElement;
+        if (cell.field === 'title') {
+          const pending = model.saveTitle(note.id, draft);
+          // Retorn completes this title edit, so the grid can receive Undo
+          // immediately instead of sending it to the formula input's draft.
+          const grid = model.tableContainerRef.current;
+          if (grid && !grid.closest('[inert]')) grid.focus({ preventScroll: true });
+          await pending;
+          return;
+        }
+        await model.handleCellSave(note.id, cell.field,
           column.type === 'number' && draft.trim() !== '' && Number.isFinite(Number(draft)) ? Number(draft) : draft,
           getMetaKey(note, cell.field));
-        model.tableContainerRef.current?.focus();
+        const grid = model.tableContainerRef.current;
+        if (grid && focused?.isConnected && document.activeElement === focused && grid.contains(focused)
+          && !grid.closest('[inert]')) grid.focus();
       }} />
     <button type="button" disabled={!cell || (model.selectedIds.size === 0 && model.selectionRect?.r0 === model.selectionRect?.r1)}
       onClick={() => { void model.fillDown(); }} title={model.t('table.fill_down_hint')}

@@ -18,6 +18,8 @@ from typing import Dict, List, Optional
 
 from backend.config.logger_config import get_logger
 from backend.domains.llm_wiki import connection_proposals, legacy_ports
+from backend.domains.llm_wiki.editorial_subitems import EDITORIAL_PARENT
+from backend.domains.vault.pages.foundation_values import PageMetadata
 from backend.services.agent_behavior import task_input
 from backend.utils.metadata_io import MetadataUnavailable, read_metadata_text
 from backend.utils.open_values import iterable_values
@@ -270,7 +272,16 @@ def generate_suggestions(
             seen_members.add(members)
             suggestion["source_locale"] = locale
             unique.append(suggestion)
-        return add_suggestions(unique)
+        if not unique:
+            return 0
+        proposed = {
+            str(member) for suggestion in unique for member in iterable_values(suggestion["member_ids"])
+        }
+        active = _live_suggestion_members(brain_table_id, config, proposed)
+        return add_suggestions([
+            item for item in unique
+            if all(str(member) in active for member in iterable_values(item["member_ids"]))
+        ])
     except MetadataUnavailable:
         raise
     except Exception as exc:  # noqa: BLE001
@@ -278,13 +289,49 @@ def generate_suggestions(
         return 0
 
 
+def _eligible_note_type(
+    meta: PageMetadata, table: dict[str, object], config: dict[str, object],
+) -> str:
+    from backend.domains.llm_wiki.brain_fields import role_value
+    from backend.services import llm_wiki_config
+
+    if (meta.get("is_template") or meta.get("llm_wiki_stale") or meta.get("llm_wiki_role")
+            or meta.get("llm_wiki_review_status") == "pending"
+            or meta.get("parent_id") or meta.get(EDITORIAL_PARENT)):
+        return ""
+    return llm_wiki_config.metadata_note_type(meta) or llm_wiki_config.note_type_kind(
+        role_value(meta, table, config, "note_type")
+    ) or ""
+
+
+def _page_key(page: object) -> object:
+    return page.get("id") if isinstance(page, dict) else getattr(page, "id", None)
+
+
+def _live_suggestion_members(
+    brain_table_id: str, config: dict[str, object], proposed: set[str],
+) -> set[str]:
+    """Refresh only proposed members' metadata; never reread their note bodies."""
+    from backend.services import llm_wiki_storage
+
+    table = legacy_ports.table_by_id(brain_table_id) or {}
+    candidates = [
+        page for page in legacy_ports.table_pages(brain_table_id)
+        if str(_page_key(page) or "").strip() in proposed
+    ]
+    return {
+        str(_page_key(page)).strip()
+        for page, meta in zip(candidates, llm_wiki_storage.page_metadata_batch(candidates), strict=True)
+        if _eligible_note_type(meta, table, config) in {"lectura", "permanent"}
+    }
+
+
 def _reading_notes_digest(
     brain_table_id: str, config: dict[str, object], focus: set[str],
     cached_excerpts: dict[str, str] | None = None,
 ) -> list[connection_proposals.Note]:
     """Check metadata before opening potentially cloud-backed note bodies."""
-    from backend.domains.llm_wiki.brain_fields import role_value
-    from backend.services import llm_wiki_config, llm_wiki_storage
+    from backend.services import llm_wiki_storage
 
     table = legacy_ports.table_by_id(brain_table_id) or {}
     fields = connection_proposals.source_fields(table, config)
@@ -292,15 +339,10 @@ def _reading_notes_digest(
     notes: list[connection_proposals.Note] = []
     paths: dict[str, Path] = {}
     for page, meta in zip(pages, llm_wiki_storage.page_metadata_batch(pages), strict=True):
-        if (meta.get("is_template") or meta.get("llm_wiki_stale") or meta.get("llm_wiki_role")
-                or meta.get("llm_wiki_review_status") == "pending"):
-            continue
-        note_type = llm_wiki_config.metadata_note_type(meta) or llm_wiki_config.note_type_kind(
-            role_value(meta, table, config, "note_type")
-        )
+        note_type = _eligible_note_type(meta, table, config)
         if note_type not in {"lectura", "permanent"}:
             continue
-        key = page.get("id") if isinstance(page, dict) else getattr(page, "id", None)
+        key = _page_key(page)
         identifier = str(key or meta.get("id") or "").strip()
         path = page.get("path") if isinstance(page, dict) else getattr(page, "path", None)
         if not identifier or not path or identifier in paths:

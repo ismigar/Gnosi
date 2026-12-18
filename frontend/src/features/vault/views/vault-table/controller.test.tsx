@@ -1,3 +1,4 @@
+import { fetchVaultPage, patchVaultPage } from '../../../../shared/api/vaults';
 import { notifyError } from '../../../../shared/notifications/notifyError';
 import { useTablePointerSelection } from './useTablePointerSelection';
 import { act, useLayoutEffect } from 'react';
@@ -26,6 +27,9 @@ vi.mock('../../../../shared/auth/auth-context', () => ({ useAuth: () => ({ user:
 vi.mock('../../../../shared/i18n/useLocaleSettings', () => ({ useLocaleSettings: () => fixture.locale }));
 vi.mock('../../../../shared/editor/useTitlePreview', () => ({ useTitlePreview: () => fixture.preview }));
 vi.mock('../../../../shared/api/vault-table', () => ({ patchVaultTablePage: vi.fn(), createVaultTablePage: vi.fn(), executeVaultTableButtonAction: vi.fn() }));
+vi.mock('../../../../shared/api/vaults', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../../shared/api/vaults')>(), fetchVaultPage: vi.fn(), patchVaultPage: vi.fn(),
+}));
 vi.mock('../../../../shared/api/transports', () => ({ transportFetch: vi.fn() }));
 vi.mock('../../../../shared/api/brain', () => ({ fetchLlmWikiConfig: vi.fn() }));
 vi.mock('../../../../shared/api/vault-schema', () => ({ fetchOptionCatalogs: vi.fn(), removeTableOption: vi.fn() }));
@@ -96,6 +100,12 @@ beforeEach(() => {
   keyboardOwnership.owner = null;
   vi.mocked(patchVaultTablePage).mockResolvedValue({ id: 'fixture', title: '', content: '', folder: '', message: '', metadata: {}, status: 'success' });
   vi.mocked(transportFetch).mockResolvedValue(new Response('{}', { status: 200 }));
+  vi.mocked(fetchVaultPage).mockReset().mockImplementation(async id => ({
+    id, title: notes.find(note => note.id === id)?.title, etag: 'etag', metadata: {}, content: '', folder: '',
+  }));
+  vi.mocked(patchVaultPage).mockReset().mockImplementation(async (id, patch) => ({
+    id, title: patch.title, status: 'success', message: '', metadata: {}, content: '', folder: '',
+  }));
 });
 afterEach(() => { vi.restoreAllMocks(); });
 describe('VaultTable controller contracts', () => {
@@ -151,9 +161,9 @@ describe('VaultTable controller contracts', () => {
   it('uses title-only PATCH and rolls back title failures', async () => {
     const table = mountController();
     await act(async () => { await table.model().saveTitle('a', '  Renamed  '); });
-    expect(transportFetch).toHaveBeenCalledWith('/api/vault/pages/a', expect.objectContaining({ body: '{"title":"Renamed"}' }));
+    expect(patchVaultPage).toHaveBeenCalledWith('a', { title: 'Renamed', expected_etag: 'etag' }, expect.anything());
     expect(table.model().noteById.get('a')?.title).toBe('Renamed');
-    vi.mocked(transportFetch).mockResolvedValueOnce(new Response('{"detail":"failure"}', { status: 500 }));
+    vi.mocked(patchVaultPage).mockRejectedValueOnce(new Error('failure'));
     await act(async () => { await table.model().saveTitle('b', 'Fail'); });
     expect(table.model().noteById.get('b')?.title).toBe('Beta');
   });

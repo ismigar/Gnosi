@@ -7576,6 +7576,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vault/knowledge/editorial-index-context/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Knowledge Llm Wiki Editorial Index Context
+         * @description Resolve the source of a managed index without opening the source document.
+         */
+        get: operations["knowledge_llm_wiki_editorial_index_context_llm_wiki_editorial_index_context__item_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/knowledge/editorial-layout/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Knowledge Llm Wiki Apply Reviewed Editorial Layout
+         * @description Store an already-reviewed complete layout; do not invoke AI or source reading.
+         */
+        post: operations["knowledge_llm_wiki_apply_reviewed_editorial_layout_llm_wiki_editorial_layout__item_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/knowledge/editorial-preview/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Knowledge Llm Wiki Editorial Preview
+         * @description Preview comparisons on saved, source-bound notes. Does not read the PDF again or publish.
+         */
+        get: operations["knowledge_llm_wiki_editorial_preview_llm_wiki_editorial_preview__item_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/knowledge/editorial-retry/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Knowledge Llm Wiki Editorial Retry Status */
+        get: operations["knowledge_llm_wiki_editorial_retry_status_llm_wiki_editorial_retry__item_id__get"];
+        put?: never;
+        /** Knowledge Llm Wiki Start Editorial Retry */
+        post: operations["knowledge_llm_wiki_start_editorial_retry_llm_wiki_editorial_retry__item_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/knowledge/editorial-selection/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Knowledge Llm Wiki Editorial Selection
+         * @description Read the editorial fields of one resource; no PDF or model calls.
+         */
+        get: operations["knowledge_llm_wiki_editorial_selection_llm_wiki_editorial_selection__item_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vault/knowledge/estimate": {
         parameters: {
             query?: never;
@@ -8687,6 +8785,104 @@ export interface paths {
          * @description Validate and atomically save Brain, sources, roles, and index fields.
          */
         put: operations["put_llm_wiki_config_api_vault_llm_wiki_config_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/llm-wiki/editorial-index-context/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Llm Wiki Editorial Index Context
+         * @description Resolve the source of a managed index without opening the source document.
+         */
+        get: operations["llm_wiki_editorial_index_context_api_vault_llm_wiki_editorial_index_context__item_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/llm-wiki/editorial-layout/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Llm Wiki Apply Reviewed Editorial Layout
+         * @description Store an already-reviewed complete layout; do not invoke AI or source reading.
+         */
+        post: operations["llm_wiki_apply_reviewed_editorial_layout_api_vault_llm_wiki_editorial_layout__item_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/llm-wiki/editorial-preview/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Llm Wiki Editorial Preview
+         * @description Preview comparisons on saved, source-bound notes. Does not read the PDF again or publish.
+         */
+        get: operations["llm_wiki_editorial_preview_api_vault_llm_wiki_editorial_preview__item_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/llm-wiki/editorial-retry/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Llm Wiki Editorial Retry Status */
+        get: operations["llm_wiki_editorial_retry_status_api_vault_llm_wiki_editorial_retry__item_id__get"];
+        put?: never;
+        /** Llm Wiki Start Editorial Retry */
+        post: operations["llm_wiki_start_editorial_retry_api_vault_llm_wiki_editorial_retry__item_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/llm-wiki/editorial-selection/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Llm Wiki Editorial Selection
+         * @description Read the editorial fields of one resource; no PDF or model calls.
+         */
+        get: operations["llm_wiki_editorial_selection_api_vault_llm_wiki_editorial_selection__item_id__get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -17434,6 +17630,103 @@ export interface components {
             /** Supports Resume */
             supports_resume: boolean;
         };
+        /** EditorialExcludedNote */
+        EditorialExcludedNote: {
+            /** Body */
+            body: string;
+            /** Id */
+            id: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "note_pending" | "passage_pending" | "evidence_unavailable";
+            /** References */
+            references: components["schemas"]["EditorialReference"][];
+            /** Title */
+            title: string;
+        };
+        /** EditorialGroupPreview */
+        EditorialGroupPreview: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "exact" | "example" | "compare";
+            /** Notes */
+            notes: components["schemas"]["EditorialNotePreview"][];
+        };
+        /** EditorialIndexContext */
+        EditorialIndexContext: {
+            /** Resource Id */
+            resource_id?: string | null;
+            /** Source Table Id */
+            source_table_id?: string | null;
+        };
+        /** EditorialNotePreview */
+        EditorialNotePreview: {
+            /** Body */
+            body: string;
+            /** Id */
+            id: string;
+            /** References */
+            references: components["schemas"]["EditorialReference"][];
+            /** Title */
+            title: string;
+        };
+        /** EditorialPassagePreview */
+        EditorialPassagePreview: {
+            /** Excerpt */
+            excerpt: string;
+            /** Page */
+            page?: string | null;
+            /** Paragraph */
+            paragraph?: string | null;
+            /** Reason */
+            reason: string;
+        };
+        /** EditorialReference */
+        EditorialReference: {
+            /** Page */
+            page?: string | null;
+            /** Paragraph */
+            paragraph?: string | null;
+        };
+        /** EditorialRetryStatus */
+        EditorialRetryStatus: {
+            /** Available */
+            available: boolean;
+            /** Completed */
+            completed: number;
+            /** Error */
+            error?: string | null;
+            /** Remaining */
+            remaining: number;
+            /** Running */
+            running: boolean;
+        };
+        /** EditorialSelectionRow */
+        EditorialSelectionRow: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "principal" | "support" | "review" | "unselected";
+            /** Origin */
+            origin: number;
+            /** Page */
+            page: number;
+            /** Parent */
+            parent: string;
+            /** Position */
+            position: number;
+            /** Section */
+            section: string;
+            /** Title */
+            title: string;
+        };
         /** EmailConnectionTestRequest */
         EmailConnectionTestRequest: {
             /**
@@ -20739,6 +21032,19 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** LlmWikiEditorialPreview */
+        LlmWikiEditorialPreview: {
+            /** Excluded */
+            excluded: components["schemas"]["EditorialExcludedNote"][];
+            /** Groups */
+            groups: components["schemas"]["EditorialGroupPreview"][];
+            /** Keep */
+            keep: components["schemas"]["EditorialNotePreview"][];
+            /** Pending Passages */
+            pending_passages: components["schemas"]["EditorialPassagePreview"][];
+            /** Published */
+            published: number;
+        };
         /** LlmWikiEstimateResponse */
         LlmWikiEstimateResponse: {
             /** Agent Id */
@@ -21018,6 +21324,14 @@ export interface components {
             truncated_missing_xref: boolean;
         } & {
             [key: string]: unknown;
+        };
+        /**
+         * LlmWikiMaintenanceRequest
+         * @description Optional note-id focus for semantic connection proposals.
+         */
+        LlmWikiMaintenanceRequest: {
+            /** Focus Ids */
+            focus_ids?: string[] | null;
         };
         /**
          * LlmWikiMaintenanceResponse
@@ -26586,6 +26900,37 @@ export interface components {
              * @default
              */
             title: string;
+        };
+        /** ReviewedEditorialLayout */
+        ReviewedEditorialLayout: {
+            /** Choices */
+            choices: components["schemas"]["ReviewedEditorialPlacement"][];
+        };
+        /** ReviewedEditorialLayoutResult */
+        ReviewedEditorialLayoutResult: {
+            /** Pending Indexes */
+            pending_indexes: number;
+            /** Total */
+            total: number;
+            /** Updated */
+            updated: number;
+        };
+        /** ReviewedEditorialPlacement */
+        ReviewedEditorialPlacement: {
+            /** Etag */
+            etag: string;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "principal" | "support" | "review";
+            /**
+             * Primary Id
+             * @default
+             */
+            primary_id: string;
         };
         /** ReviewedEvaluationReportResponse */
         ReviewedEvaluationReportResponse: {
@@ -47829,6 +48174,248 @@ export interface operations {
             };
         };
     };
+    knowledge_llm_wiki_editorial_index_context_llm_wiki_editorial_index_context__item_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditorialIndexContext"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    knowledge_llm_wiki_apply_reviewed_editorial_layout_llm_wiki_editorial_layout__item_id__post: {
+        parameters: {
+            query: {
+                source_table_id: string;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewedEditorialLayout"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewedEditorialLayoutResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    knowledge_llm_wiki_editorial_preview_llm_wiki_editorial_preview__item_id__get: {
+        parameters: {
+            query?: {
+                source_table_id?: string;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmWikiEditorialPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    knowledge_llm_wiki_editorial_retry_status_llm_wiki_editorial_retry__item_id__get: {
+        parameters: {
+            query: {
+                source_table_id: string;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditorialRetryStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    knowledge_llm_wiki_start_editorial_retry_llm_wiki_editorial_retry__item_id__post: {
+        parameters: {
+            query: {
+                source_table_id: string;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditorialRetryStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    knowledge_llm_wiki_editorial_selection_llm_wiki_editorial_selection__item_id__get: {
+        parameters: {
+            query: {
+                source_table_id: string;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditorialSelectionRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     knowledge_llm_wiki_estimate_llm_wiki_estimate_post: {
         parameters: {
             query?: never;
@@ -48005,10 +48592,7 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": {
-                    /** Focus Ids */
-                    focus_ids?: string[] | null;
-                } | null;
+                "application/json": components["schemas"]["LlmWikiMaintenanceRequest"] | null;
             };
         };
         responses: {
@@ -50601,6 +51185,248 @@ export interface operations {
             };
         };
     };
+    llm_wiki_editorial_index_context_api_vault_llm_wiki_editorial_index_context__item_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditorialIndexContext"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    llm_wiki_apply_reviewed_editorial_layout_api_vault_llm_wiki_editorial_layout__item_id__post: {
+        parameters: {
+            query: {
+                source_table_id: string;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewedEditorialLayout"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewedEditorialLayoutResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    llm_wiki_editorial_preview_api_vault_llm_wiki_editorial_preview__item_id__get: {
+        parameters: {
+            query?: {
+                source_table_id?: string;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmWikiEditorialPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    llm_wiki_editorial_retry_status_api_vault_llm_wiki_editorial_retry__item_id__get: {
+        parameters: {
+            query: {
+                source_table_id: string;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditorialRetryStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    llm_wiki_start_editorial_retry_api_vault_llm_wiki_editorial_retry__item_id__post: {
+        parameters: {
+            query: {
+                source_table_id: string;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditorialRetryStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    llm_wiki_editorial_selection_api_vault_llm_wiki_editorial_selection__item_id__get: {
+        parameters: {
+            query: {
+                source_table_id: string;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditorialSelectionRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     llm_wiki_estimate_api_vault_llm_wiki_estimate_post: {
         parameters: {
             query?: never;
@@ -50777,10 +51603,7 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": {
-                    /** Focus Ids */
-                    focus_ids?: string[] | null;
-                } | null;
+                "application/json": components["schemas"]["LlmWikiMaintenanceRequest"] | null;
             };
         };
         responses: {

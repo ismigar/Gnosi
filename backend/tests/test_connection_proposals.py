@@ -127,6 +127,45 @@ def test_no_invocation_for_ineligible_notes_or_absent_focus(brain, monkeypatch):
     assert not any(path.suffix == ".md" for path in reads)
 
 
+def test_subitems_never_become_connection_sources_or_targets(brain):
+    brain.note("a", FIRST, "one")
+    brain.note("b", SECOND, "two")
+    brain.note("child", SECOND, "three", parent_id="a")
+    brain.note("nested", FIRST, note_type="permanent", parent_id="child")
+    brain.note("editorial", SECOND, "four", llm_wiki_editorial_parent_id="b")
+    brain.response.extend([proposal(), proposal("a", "child"), proposal("nested", "b"),
+                           proposal("a", "editorial")])
+
+    assert service.generate_suggestions("brain", focus_ids=["child", "nested", "editorial"]) == 0
+    assert brain.prompts == []
+    assert service.generate_suggestions("brain") == 1
+    [(_, prompt, _)] = brain.prompts
+    assert {row["id"] for row in prompt["data"]["notes"]} == {"a", "b"}
+    assert [item["member_ids"] for item in service.load_queue()] == [["a", "b"]]
+
+
+def test_connection_queue_rechecks_parent_after_model_response(brain, monkeypatch):
+    brain.note("a", FIRST, "one")
+    moved = brain.note("b", SECOND, "two")
+    generate = agent_execution.generate_for
+    brain.response.append(proposal())
+
+    def demote(*args, **kwargs):
+        result = generate(*args, **kwargs)
+        moved.metadata["parent_id"] = "a"
+        return result
+
+    monkeypatch.setattr(agent_execution, "generate_for", demote)
+    assert service.generate_suggestions("brain", focus_ids=["a"]) == 0
+    assert service.load_queue() == []
+    assert len(brain.prompts) == 1
+
+    moved.metadata.pop("parent_id")
+    monkeypatch.setattr(agent_execution, "generate_for", generate)
+    assert service.generate_suggestions("brain", focus_ids=["a"]) == 1
+    assert [item["member_ids"] for item in service.load_queue()] == [["a", "b"]]
+
+
 @pytest.mark.parametrize("bad", [
     {"evidence": []}, {"evidence": [FIRST]}, {"evidence": [FIRST, "Made up"]},
     {"evidence": [SECOND, FIRST]}, {"evidence": [FIRST, FIRST]}, {"evidence": SECOND},

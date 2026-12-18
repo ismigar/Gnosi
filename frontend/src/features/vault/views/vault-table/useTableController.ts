@@ -1,3 +1,4 @@
+import { useTableTitleHistory } from './useTableTitleHistory';
 import { useTableSort } from './useTableSort';
 import { tableInputs } from './tableInputs';
 import type { VaultTableProps } from './types';
@@ -68,8 +69,9 @@ export function useTableController(props: VaultTableProps) {
   const withClipboard = { ...withMedia, ...clipboard };
   const cursor = useTableCursor(withClipboard);
   const withCursor = { ...withClipboard, ...cursor };
+  const titles = useTableTitleHistory(withCursor);
   const keyboard = useTableKeyboard(withCursor);
-  const withKeyboard = { ...withCursor, ...keyboard };
+  const withKeyboard = { ...withCursor, ...titles, ...keyboard };
   const actions = useTableActions(withKeyboard);
   const withActions = { ...withKeyboard, ...actions };
   const aggregation = useTableAggregation(withActions);

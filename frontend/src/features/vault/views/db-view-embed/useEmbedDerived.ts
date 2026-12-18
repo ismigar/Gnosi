@@ -9,7 +9,7 @@ import { searchesWholeTable } from '../../../../shared/records/hooks/useViewSear
 import { normalizeVisibleColumns } from './joins';
 import { applyFilterNode, multiKeySort, countRules } from './filter-model';
 import type { EmbedInputs } from './inputs';
-export function useEmbedDerived(inputs: EmbedInputs) {
+export function useEmbedDerived(inputs: EmbedInputs, hiddenIds?: ReadonlySet<string>) {
     const { view, tableViews, activeViewId, headingProp, headingLevelProp, rawRecords, tableRecords, pageId, searchTerm, searchScope, ctx, t } = inputs;
     const tableId = view?.source_table_id || view?.table_id;
     const wholeTable = searchesWholeTable(searchTerm, searchScope);
@@ -66,8 +66,8 @@ export function useEmbedDerived(inputs: EmbedInputs) {
         const sorts = (effectiveView?.sorts && effectiveView.sorts.length > 0)
             ? effectiveView.sorts
             : (effectiveView?.sort ? [effectiveView.sort] : []);
-        return multiKeySort(filtered, sorts);
-    }, [rawRecords, tableRecords, effectiveView, pageId, displayWhole, displayTree, sameScope]);
+        return multiKeySort(hiddenIds?.size ? filtered.filter(row => !hiddenIds.has(row.id)) : filtered, sorts);
+    }, [rawRecords, tableRecords, effectiveView, pageId, displayWhole, displayTree, sameScope, hiddenIds]);
     // Count exactly the same matches as the shared renderer, including title
     // phrases, structured authors, single characters, wildcards and regexes.
     const { sortedPages: rows } = useVaultViewData({

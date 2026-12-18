@@ -281,6 +281,11 @@ def _apply_plan(
         if check_write is not None:
             check_write()
         ensure_brain_page_schema(brain_table_id, str(active_config.get("ui_locale") or "en"))
+        if any(isinstance(note, dict) and note.get("editorial_selection")
+               for note in iterable_values(plan.get("notes"))):
+            from backend.domains.vault.knowledge.schema_service import ensure_editorial_fields
+
+            ensure_editorial_fields(brain_table_id, str(active_config.get("ui_locale") or "en"))
 
     dependencies = llm_wiki_writing.WritingDependencies(
         get_pages_for_table=_get_pages_for_table,
@@ -521,7 +526,7 @@ def _process_resource_with_pending_retries(
         except PendingPassagesRemaining as pending_exc:
             remaining = pending_exc.count
             made_progress = previous_pending is None or remaining < previous_pending
-            if retries >= max_retries or not made_progress:
+            if pending_exc.manual or retries >= max_retries or not made_progress:
                 raise
             retries += 1
             previous_pending = remaining
@@ -723,7 +728,17 @@ def _on_ingest_success(
     report: Dict[str, object],
 ) -> None:
     try:
-        legacy_ports.mark_resource_processed(source_page_id, _today())
+        from backend.domains.llm_wiki.resource_thesis import extract
+
+        thesis = (extract(report.get("summary"))
+                  if report.get("review_completed") is True and report.get("published_with_warnings") is not True
+                  else ())
+        if thesis:
+            legacy_ports.mark_resource_processed(
+                source_page_id, _today(), source_table_id=source_table_id, thesis=thesis,
+            )
+        else:
+            legacy_ports.mark_resource_processed(source_page_id, _today())
     except Exception as exc:  # noqa: BLE001
         logger.warning("llm_wiki could not update the optional processed field: %s", exc)
     try:

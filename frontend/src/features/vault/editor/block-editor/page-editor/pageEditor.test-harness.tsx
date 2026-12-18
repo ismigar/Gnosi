@@ -9,13 +9,13 @@ import type { PageViewModalProps } from '../../../view-config/page-view-modal/ty
 import { resetApiTestStorage } from '../../../../../../tests/api-request';
 
 const fixture = vi.hoisted(() => ({
-  role: 'owner', t: (key: string) => key, planning: {},
+  role: 'owner', llmWiki: false, t: (key: string) => key, planning: {},
   notifyError: vi.fn(), toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
 }));
 export { fixture };
 vi.mock('react-i18next', async original => ({ ...await original<typeof import('react-i18next')>(), useTranslation: () => ({ t: fixture.t }) }));
 vi.mock('../../../../../shared/api/use-api', () => ({ useApi: () => ({ role: fixture.role }) }));
-vi.mock('../../../../../shared/plugins/usePlugins', () => ({ usePlugins: () => ({ isEnabled: () => false, getPluginSettings: () => fixture.planning }) }));
+vi.mock('../../../../../shared/plugins/usePlugins', () => ({ usePlugins: () => ({ isEnabled: (id: string) => id === 'llm-wiki' && fixture.llmWiki, getPluginSettings: () => fixture.planning }) }));
 vi.mock('../../../../../shared/hooks/useTheme', () => ({ useTheme: () => ({ effectiveTheme: 'light' }) }));
 vi.mock('../../../../../shared/i18n/useLocaleSettings', () => ({ useLocaleSettings: () => ({ numberLocale: 'en-US', dateLocale: 'en-US' }) }));
 vi.mock('../../../../../shared/notifications/notifyError', () => ({ notifyError: fixture.notifyError, logError: vi.fn() }));
@@ -79,6 +79,7 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   resetApiTestStorage();
   fixture.role = 'owner';
+  fixture.llmWiki = false;
   vi.clearAllMocks();
   controller = undefined;
   innerProps = undefined;

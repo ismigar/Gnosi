@@ -126,3 +126,32 @@ def test_cached_trash_is_excluded_but_an_incomplete_restore_survives(
     assert runtime._load_page_index_from_disk(str(vault))
     assert set(entries[str(vault)]) == {restored_path, physical}
     assert ids[str(vault)] == {"restoring": restored_path, "new-note": physical}
+
+
+def test_missing_filename_alias_cannot_reappear_from_saved_cache(
+    cache_state: CacheState, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cache, entries, _, ids, _ = cache_state
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    absent, present, delayed, canonical = (
+        vault / name for name in ("Deleted page.md", "Online page.md", "Delayed page.md", "Canonical page.md")
+    )
+    present.touch()
+    stat = Path.stat
+
+    def provider_stat(path: Path, *args, **kwargs):
+        if path == delayed:
+            raise BlockingIOError("File provider is busy")
+        return stat(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", provider_stat)
+    cache.write_text(json.dumps({
+        str(absent): {"id": absent.stem, "_cloud_pending": True},
+        str(present): {"id": present.stem, "_cloud_pending": True},
+        str(delayed): {"id": delayed.stem, "_cloud_pending": True},
+        str(canonical): {"id": "canonical-id"},
+    }))
+    assert runtime._load_page_index_from_disk(str(vault))
+    assert set(entries[str(vault)]) == {str(present), str(delayed), str(canonical)}
+    assert absent.stem not in ids[str(vault)]

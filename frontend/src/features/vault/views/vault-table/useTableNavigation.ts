@@ -75,6 +75,18 @@ export function useTableNavigation({
 }: Inputs) {
   const visible = usePaneVisibility();
   const visibleRef = useLatestRef(visible);
+  // The selected cell is a logical cursor, not permission to move DOM focus.
+  // Search, the formula bar and other inputs belong to the person typing.
+  const focusableGrid = useCallback((allowNeutralFocus: boolean) => {
+    const grid = tableContainerRef.current;
+    const focused = document.activeElement;
+    if (!grid || !grid.isConnected || !visibleRef.current || grid.closest('[inert]')
+      || keyboardOwnership.owner !== gridInstanceIdRef.current) return null;
+    if (!focused || focused === document.body) return allowNeutralFocus ? grid : null;
+    if (!grid.contains(focused)
+      || focused.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="searchbox"]')) return null;
+    return grid;
+  }, [gridInstanceIdRef, tableContainerRef, visibleRef]);
   const navRows = useMemo(() => {
     const out: NavigationRow[] = [];
     rowDescriptors.forEach((d, i) => {
@@ -154,11 +166,7 @@ export function useTableNavigation({
       claimKeyboard();
       onRecordFocusRestored?.(requestId);
       requestAnimationFrame(() => {
-        const container = tableContainerRef.current;
-        const focused = document.activeElement;
-        if (!container || !visibleRef.current || container.closest('[inert]') || (focused && focused !== document.body && !container.contains(focused))) return;
-        if (focused instanceof Element && focused.closest('input,textarea,select,[contenteditable="true"]')) return;
-        container.focus({ preventScroll: true });
+        focusableGrid(true)?.focus({ preventScroll: true });
       });
       return undefined;
     }
@@ -174,12 +182,17 @@ export function useTableNavigation({
     const findRenderedCell = () => Array.from(tableContainerRef.current?.querySelectorAll<HTMLElement>('[data-title-cell]') || [])
       .find(element => element.dataset.titleCell === recordId);
     const stabilizeRenderedCellFocus = () => {
-      const cell = findRenderedCell();
-      const activeElement = document.activeElement;
-      if (cell && activeElement && activeElement !== document.body && activeElement !== cell) {
+      if (!focusableGrid(true)) {
         scheduledRecordFocusRequestRef.current = null;
+        // A later search result must not replay a return request the user has left.
+        if (visibleRef.current) {
+          restoredRecordFocusRequestRef.current = requestId;
+          onRecordFocusRestored?.(requestId);
+        }
         return;
       }
+      const cell = findRenderedCell();
+      const activeElement = document.activeElement;
 
       if (cell && activeElement === cell) {
         stableChecks += 1;
@@ -204,7 +217,7 @@ export function useTableNavigation({
     };
     setTimeout(stabilizeRenderedCellFocus, 0);
     return undefined;
-  }, [ROWS_BATCH_SIZE, activeView, childrenMap, claimKeyboard, enableSubitems, expandedGroups, expandedRows, groupByField, groupMeta, navRows, onRecordFocusRestored, restoreRecordFocus, rowVirtualizer, safeNotes, setActiveCell, setAnchorCell, setExpandedGroups, setExpandedRows, setVisibleRowsCount, sortedNotes, tableContainerRef, visibleRowsCount, visible, visibleRef, activeCellRef, gridColumns]);
+  }, [ROWS_BATCH_SIZE, activeView, childrenMap, claimKeyboard, enableSubitems, focusableGrid, expandedGroups, expandedRows, groupByField, groupMeta, navRows, onRecordFocusRestored, restoreRecordFocus, rowVirtualizer, safeNotes, setActiveCell, setAnchorCell, setExpandedGroups, setExpandedRows, setVisibleRowsCount, sortedNotes, tableContainerRef, visibleRowsCount, visible, visibleRef, activeCellRef, gridColumns]);
   const focusGroupHeaderByOffset = (fromDescriptorIndex: number, delta: number) => {
     const list = rowDescriptorsRef.current;
     for (let i = fromDescriptorIndex + delta;i >= 0 && i < list.length;i += delta) {
@@ -303,29 +316,30 @@ export function useTableNavigation({
       && focusTarget?.field === activeCellRef.current?.field;
     if (groupByField && !preservesActiveCell) {
       const firstGroupIdx = rowDescriptors.findIndex(d => d.kind === 'group-header');
-      if (firstGroupIdx >= 0) {
+      if (firstGroupIdx >= 0 && focusableGrid(false)) {
         rowVirtualizer.scrollToIndex(firstGroupIdx);
         requestAnimationFrame(() => {
-          tableContainerRef.current?.querySelector<HTMLElement>(`[data-index="${String(firstGroupIdx)}"] button`)?.focus({ preventScroll: true });
+          focusableGrid(false)?.querySelector<HTMLElement>(`[data-index="${String(firstGroupIdx)}"] button`)?.focus({ preventScroll: true });
         });
         return;
       }
     }
     if (focusTarget) {
       setActiveCell(focusTarget);
-      if (preservesActiveCell) {
+      if (preservesActiveCell && focusableGrid(false)) {
         const targetRow = navRows.find(row => row.id === focusTarget.rowId);
         if (targetRow?.descriptorIndex != null) {
           rowVirtualizer.scrollToIndex(targetRow.descriptorIndex, { align: 'center' });
           requestAnimationFrame(() => {
             const selector = `[data-title-cell="${CSS.escape(focusTarget.rowId)}"]`;
-            if (focusTarget.field === 'title') tableContainerRef.current?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
-            else tableContainerRef.current?.focus({ preventScroll: true });
+            const grid = focusableGrid(false);
+            if (focusTarget.field === 'title') grid?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+            else grid?.focus({ preventScroll: true });
           });
         }
       }
     }
-  }, [activeView?.id, searchTerm, sortSignature, navRows, gridColumns, groupByField, rowDescriptors, rowVirtualizer, gridInstanceIdRef, setAnchorCell, activeCellRef, tableContainerRef, setActiveCell, visible]);
+  }, [activeView?.id, searchTerm, sortSignature, navRows, gridColumns, groupByField, rowDescriptors, rowVirtualizer, gridInstanceIdRef, setAnchorCell, activeCellRef, focusableGrid, setActiveCell, visible]);
   const refreshState = useRef({ safeNotes, navRowIndexById, expandedGroups, expandedRows, viewId: activeView?.id });
   const refreshedRecord = useRef<string | null>(null);
   useEffect(() => {

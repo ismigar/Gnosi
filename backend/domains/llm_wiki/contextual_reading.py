@@ -40,7 +40,8 @@ def _invalid_answer(phase: str, reason: Exception) -> Exception:
         return reason
     if phase in {"source-repair", "source-disposition", "source-assessment", "source-audit", "source-audit-batch"}:
         return PassageReviewIssue(str(reason))
-    return RuntimeError(f"The reading skill returned an invalid {phase} result: {reason}")
+    from backend.domains.llm_wiki.reading_batch_recovery import ReadingResultInvalid
+    return ReadingResultInvalid(f"The reading skill returned an invalid {phase} result: {reason}")
 
 
 def _with_prior_review_issue(

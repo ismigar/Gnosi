@@ -36,6 +36,12 @@ _REASONS = {
         "fr": "Vérifiez les étiquettes. La proposition en ajoutait sans justification claire.",
         "en": "Check the tags. The proposed change added a tag without clear support.",
     },
+    "sample": {
+        "ca": "La font presenta aquest material com a exemple. Revisa a quina idea dona suport abans de validar-lo.",
+        "es": "La fuente presenta este material como ejemplo. Revisa qué idea respalda antes de validarlo.",
+        "fr": "La source présente ce passage comme un exemple. Vérifiez quelle idée il étaye avant de le valider.",
+        "en": "The source presents this material as an example. Check which idea it supports before approving it.",
+    },
     "pair": {
         "ca": "S’han conservat les dues notes. Revisa si expliquen la mateixa idea i si cal agrupar-les.",
         "es": "Se han conservado las dos notas. Revisa si explican la misma idea y si deben agruparse.",

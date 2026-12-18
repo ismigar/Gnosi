@@ -1,3 +1,5 @@
+import { readingNeedsManualReview } from '../../../../shared/notifications/resourceProcessingError';
+import { ResourceEditorialPreview } from './ResourceEditorialPreview';
 import { ForecastPause } from './ForecastPause';
 import { ReadingProgressDetails } from './ReadingProgressDetails';
 import { BusySpinner, ProgressBar } from '../../../../shared/ui/loading/ActivityIndicator';
@@ -54,6 +56,7 @@ interface ProcessResourceModalViewProps {
 
 function isReadingWarningNotice(job: ResourceProcessingJob | null): boolean {
     return job?.reading_stop_reason === 'review_output_limit'
+        || readingNeedsManualReview(job?.error)
         || Boolean(job?.error?.startsWith('reading_passages_pending:'))
         || job?.error === 'reading_budget_exhausted'
         || job?.error === 'reading_budget_pending_cost'
@@ -107,6 +110,8 @@ export function ProcessResourceModalView({
         && canStart && estimate.priced && estimate.cost_usd !== null
         && Math.min(available, estimate.budget.remaining_usd) > stopped.remaining_usd
         && Math.min(available, estimate.budget.remaining_usd) >= estimate.cost_usd;
+    const reservationPaused = state === 'error' && !fresh && previousBudgetWarning && !budgetRestored
+        && Boolean(stopped?.id && estimate?.budget?.id === stopped.id);
     const phase = getProcessPhase(job);
     const touched = countTouchedPages(job);
     const progress = getProgressPercent(job);
@@ -115,6 +120,7 @@ export function ProcessResourceModalView({
     const publishedWithWarnings = state === 'done' && job?.published_with_warnings === true;
     const showPublishedResume = publishedWithWarnings && !justPublished;
     const retryPublished = state === 'error' && job?.published_with_warnings === true && !fresh;
+    const manualReview = !fresh && readingNeedsManualReview(job?.error);
     const restartRequired = incompatible && !retryPublished;
     const steps = estimate?.pending_review_steps;
     const resumeLabel = steps?.length === 1 && steps[0] === 'synthesis'
@@ -133,7 +139,7 @@ export function ProcessResourceModalView({
     const [warningConfirmation, setWarningConfirmation] = useState<ResourceProcessingEstimate | null>(null);
     const [startFromScratchConfirmOpen, setStartFromScratchConfirmOpen] = useState(false);
     const showWarningAction = Boolean((state === 'confirm' || state === 'error') && estimate
-        && !extendingBudget && canPublishWithWarnings && !canPublishSaved && onPublishWithWarnings);
+        && !manualReview && !extendingBudget && canPublishWithWarnings && !canPublishSaved && onPublishWithWarnings);
     const warning = isReadingWarningNotice(job);
     const noticeStyle = warning ? NOTICE_STYLES.warning : NOTICE_STYLES.error;
     const failure = state === 'error' && (!pause || error !== t('llm_wiki.reading_budget_forecast_exceeded')) && !checkingBudget && !budgetRestored ? (
@@ -153,7 +159,7 @@ export function ProcessResourceModalView({
                         <p className="mt-2 whitespace-pre-wrap">{job.error}</p>
                     </details>
                 ) : null}
-                {!fresh && !retryPublished && (job?.chunks_done ?? 0) > 0 ? (
+                {!fresh && !retryPublished && !manualReview && (job?.chunks_done ?? 0) > 0 ? (
                     <p className="mt-2">
                         {translate(
                             'resume_hint',
@@ -223,6 +229,9 @@ export function ProcessResourceModalView({
                     ) : null}
 
                     {retryPublished && failure}
+                    {manualReview && job?.resource_id && job.source_table_id && job.published_with_warnings && (
+                        <ResourceEditorialPreview key={job.job_id ?? job.resource_id} resourceId={job.resource_id} tableId={job.source_table_id} />
+                    )}
                     {pause && estimate && onExtendBudget ? (
                         <ForecastPause pause={pause} estimate={estimate} busy={extendingBudget ?? false}
                             error={extendBudgetError ?? ""} authorize={onExtendBudget} />
@@ -231,6 +240,7 @@ export function ProcessResourceModalView({
                             budgetLimit={budgetLimit} onBudgetLimit={onBudgetLimit}
                             granularity={granularity} onGranularity={onGranularity}
                             resumePublished={retryPublished || (showPublishedResume && !fresh)}
+                            reservationPaused={reservationPaused}
                             extendingBudget={extendingBudget} extendBudgetError={extendBudgetError}
                             onExtendBudget={onExtendBudget} />
                     ) : null}
@@ -277,7 +287,7 @@ export function ProcessResourceModalView({
                 </div>
 
                 <div className="px-5 py-3 border-t border-[var(--border-primary)] bg-[var(--bg-secondary)] flex flex-wrap justify-end gap-2">
-                    {(state === 'confirm' || state === 'error') && !extendingBudget && canPublishSaved && onPublishSaved ? (
+                    {(state === 'confirm' || state === 'error') && !manualReview && !extendingBudget && canPublishSaved && onPublishSaved ? (
                         <button
                             type="button"
                             className="px-3 py-2 border border-emerald-500/50 rounded-md text-sm font-bold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 transition-colors mr-auto"
@@ -314,7 +324,7 @@ export function ProcessResourceModalView({
                             </button>
                             <button
                                 className="px-4 py-2 rounded-md text-sm font-bold text-white bg-[var(--gnosi-primary)] hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
-                                disabled={!incompatible && !canStart}
+                                disabled={manualReview || (!incompatible && !canStart)}
                                 data-autofocus="true"
                                 onClick={() => { if (incompatible) onReprocess(); else onStart(); }}
                             >
@@ -330,7 +340,7 @@ export function ProcessResourceModalView({
                             {pause ? translate('forecast_leave_paused', 'Leave paused') : t('common.close', 'Close')}
                         </button>
                     ) : null}
-                    {showPublishedResume ? (
+                    {showPublishedResume && !manualReview ? (
                         <button
                             type="button"
                             disabled={!canStart}
@@ -340,7 +350,7 @@ export function ProcessResourceModalView({
                             {fresh ? translate('reprocess', 'Reprocess') : resumeLabel}
                         </button>
                     ) : null}
-                    {state === 'error' && !pause?.gap ? (
+                    {state === 'error' && !pause?.gap && !manualReview ? (
                         <button
                             disabled={!restartRequired && !canStart}
                             className="px-4 py-2 rounded-md text-sm font-bold text-white bg-[var(--gnosi-primary)] hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"

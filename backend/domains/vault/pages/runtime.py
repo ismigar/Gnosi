@@ -476,8 +476,9 @@ def _load_page_index_from_disk(v_str: str) -> bool:
                 cache_path = legacy_path
         if cache_path.exists():
             raw = read_metadata_text(cache_path, encoding="utf-8")
+            vault = Path(v_str)
             data, id_map, files_ordered = prepare_page_index(
-                _legacy.json.loads(raw), _legacy.Path, trashed_ids=confirmed_trash_ids(Path(v_str)),
+                _legacy.json.loads(raw), _legacy.Path, trashed_ids=confirmed_trash_ids(vault), vault=vault,
             )
             full = has_full_coverage(cache_path, v_str, raw)
             with _page_index_lock:

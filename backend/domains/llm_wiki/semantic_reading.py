@@ -129,6 +129,7 @@ class SemanticReader:
             if getattr(self.deps, "reviewer", None):
                 self.state["claim_memory"] = 3
                 self.state["document_editorial"] = 1
+                self.state["editorial_layout_phase"] = 1
         elif (self.state.get("claim_memory") == 3 and not self.state.get("completed")
               and not self.state.get("independent_synthesis")):
             # An explicitly resumed extraction already has a paid draft plan.
@@ -738,14 +739,23 @@ class SemanticReader:
         if pending := self.pending_count():
             raise PendingPassagesRemaining(pending)
         notes, warnings = self.deps.reduce_plans(grounded_plans(reviewed), self.reader.origins, self.reader.dimensions)
-        if reviewer and self.state.get("unit_joins"):
+        layout = bool(reviewer and self.state.get("editorial_layout_phase"))
+        if layout:
+            from backend.domains.llm_wiki.cross_fragment_units import editorial_selection
+            notes = editorial_selection(notes, self.state.get("unit_joins") or [], self.reader.dimensions,
+                                        unfinished=set(self.state.get("unfinished_editorial") or []))
+        elif reviewer and self.state.get("unit_joins"):
             from backend.domains.llm_wiki.cross_fragment_units import consolidate
             notes = consolidate(notes, self.state["unit_joins"], self.reader.dimensions,
                                 flag_declined="review_pair_hints" in self.state,
                                 retained_title_links=self.state.get("claim_memory") == 3)
-        if self.state.get("document_editorial"):
+        if self.state.get("document_editorial") and not layout:
             from backend.domains.llm_wiki.document_editorial import exact_redundancy
             notes, _ = exact_redundancy(notes)
+            synthesis = self.state.get("independent_synthesis") or {}
+            if synthesis.get("sample_policy"):
+                from backend.domains.llm_wiki.document_editorial import keep_unassigned_examples_as_evidence
+                notes = keep_unassigned_examples_as_evidence(notes)
         self.reader.warnings.extend(warnings)
         from backend.domains.llm_wiki.reading_coherence import coherence_observations
         self.reader.warnings.extend(coherence_observations(notes, self.reader.language))

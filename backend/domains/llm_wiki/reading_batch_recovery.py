@@ -9,6 +9,10 @@ class ReadingInputTooLarge(RuntimeError):
     """The local input check refused the request before a provider call."""
 
 
+class ReadingResultInvalid(RuntimeError):
+    """The provider returned an invalid answer after corrective attempts."""
+
+
 class PassageReviewIssue(ValueError):
     """The specialist's answer failed a source or output check for one passage."""
 
@@ -16,9 +20,11 @@ class PassageReviewIssue(ValueError):
 class PendingPassagesRemaining(RuntimeError):
     """Extraction is partial and synthesis must wait for the remaining reviews."""
 
-    def __init__(self, count: int) -> None:
+    def __init__(self, count: int, *, manual: bool = False) -> None:
         self.count = count
-        super().__init__(f"reading_passages_pending: {count}")
+        self.manual = manual
+        reason = "reading_passages_need_manual_review" if manual else "reading_passages_pending"
+        super().__init__(f"{reason}: {count}")
 
 
 class IncompleteReadingBatch(ValueError):

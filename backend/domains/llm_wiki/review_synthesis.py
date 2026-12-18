@@ -166,7 +166,8 @@ def _select_pairs(source: dict[str, Any], original: list[list[dict[str, Any]]], 
 def _nominations(engine: SemanticReader, worker: ContextualReader,
                  reviewed: list[tuple[dict[str, object], dict[str, object]]] | None,
                  questions: bool, *, repeated_titles: bool = False, phrase_pairs: bool = False,
-                 repeated_evidence: bool = False, document_editorial: bool = False) -> list[list[dict[str, Any]]]:
+                 repeated_evidence: bool = False, document_editorial: bool = False,
+                 sample_policy: bool = False) -> list[list[dict[str, Any]]]:
     from backend.domains.llm_wiki.cross_fragment_units import _candidates, proposals
     from backend.domains.llm_wiki.editorial_classification import nominate
     if not reviewed:
@@ -174,7 +175,7 @@ def _nominations(engine: SemanticReader, worker: ContextualReader,
     if document_editorial:
         pairs = proposals(reviewed, worker.dimensions, claims=engine.review_claims,
                           repeated_titles=repeated_titles, phrase_pairs=True,
-                          repeated_evidence=repeated_evidence, document_editorial=True)
+                          repeated_evidence=repeated_evidence, document_editorial=True, sample_policy=sample_policy)
     elif phrase_pairs:
         pairs = proposals(reviewed, worker.dimensions, claims=engine.review_claims,
                           repeated_titles=repeated_titles, phrase_pairs=True, repeated_evidence=repeated_evidence)
@@ -190,6 +191,16 @@ def _nominations(engine: SemanticReader, worker: ContextualReader,
     return pairs
 
 
+def editorial_heading() -> dict[str, object]:
+    return {
+        "reading_engine": "semantic",
+        "instruction": ("Compare these already reviewed source-backed notes from the complete document. "
+                        "Do not reread or reconstruct the source. Keep every independently useful answer. "
+                        "Preserve exact original quotations, conditions and attribution, and abstain if a "
+                        "different application would affect what the reader does. Return a short summary of decisions."),
+    }
+
+
 def _remaining_editorial(engine: SemanticReader, worker: ContextualReader, reviewer: ReviewRuntime,
                         original: list[list[dict[str, Any]]], selected: list[int]) -> list[list[Any]]:
     """Compare the remaining same-source candidates without re-running extraction.
@@ -199,25 +210,25 @@ def _remaining_editorial(engine: SemanticReader, worker: ContextualReader, revie
     and context limits. If no further work is affordable, publish retained notes.
     """
     from backend.domains.llm_wiki.cross_fragment_units import offer, review_decisions, signature
-    from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue, ReadingInputTooLarge
+    from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue, ReadingInputTooLarge, ReadingResultInvalid
+    from backend.domains.llm_wiki.recovery import _can_retry
     from backend.services.reading_budget import ReadingBudgetError
 
     sent = set(selected)
+    state = getattr(engine, "state", {})
+    separate = bool(state.get("editorial_layout_phase"))
+    state.pop("unfinished_editorial", None)
+    state.pop("editorial_retry_manifest", None)
     handled = {signature(note) for number in sent for note in original[number]}
     pending = [pair for i, pair in enumerate(original)
-               if i not in sent and pair[0].get("_document_editorial") and "_idea_field" not in pair[0]
+               if i not in sent and pair[0].get("_document_editorial")
+               and (separate or ("_idea_field" not in pair[0] and not pair[0].get("_editorial_in_synthesis_only")))
                and not handled.intersection(map(signature, pair))]
     if not pending or not getattr(worker, "job_id", ""):
         return []
-    heading = {
-        "reading_engine": "semantic",
-        "instruction": ("Compare these already reviewed source-backed notes from the complete document. "
-                        "Do not reread or reconstruct the source. Keep every independently useful answer. "
-                        "Preserve exact original quotations, conditions and attribution, and abstain if a "
-                        "different application would affect what the reader does. Return a short summary of decisions."),
-    }
+    heading = editorial_heading()
     groups: list[list[list[dict[str, Any]]]] = []
-    skipped = False
+    unfinished: list[list[dict[str, Any]]] = []
     def fits(group: list[list[dict[str, Any]]]) -> bool:
         value = offer(heading, group, questions=True)
         return (len(encoded(value["possible_equivalents"]).encode()) <= 25000 and
@@ -229,9 +240,9 @@ def _remaining_editorial(engine: SemanticReader, worker: ContextualReader, revie
         elif fits([pair]):
             groups.append([pair])
         else:
-            skipped = True
+            unfinished.append(pair)
     result: list[list[Any]] = []
-    for group in groups:
+    for index, group in enumerate(groups):
         payload = offer(heading, group, questions=True)
         schema = payload["output_schema"]
         def validate(answer: dict[str, object]) -> None:
@@ -240,14 +251,25 @@ def _remaining_editorial(engine: SemanticReader, worker: ContextualReader, revie
             answer = worker.ask("document-editorial-" + fingerprint([reviewer.identity, payload])[:24],
                                 "source-synthesis", payload, validate, schema, executor=reviewer)
         except ReadingBudgetError:
-            skipped = True
+            unfinished.extend(pair for rest in groups[index:] for pair in rest)
             break
-        except (PassageReviewIssue, ReadingInputTooLarge, ValueError):
-            skipped = True
+        except (PassageReviewIssue, ReadingInputTooLarge, ReadingResultInvalid, ValueError):
+            unfinished.extend(group)
             continue
+        except Exception as exc:
+            if not _can_retry(exc):
+                raise
+            unfinished.extend(pair for rest in groups[index:] for pair in rest)
+            break
         result.extend(review_decisions(group, answer, language=worker.language,
                                        standalone=True, flag_declined=True))
-    if skipped:
+    if unfinished:
+        if separate:
+            state["unfinished_editorial"] = sorted({signature(note) for pair in unfinished for note in pair})
+            state["editorial_retry_manifest"] = {
+                "groups": unfinished, "runtime": reviewer.identity, "language": worker.language, "title": worker.title,
+                "dimensions": worker.dimensions, "version": 1,
+            }
         warning = "Document editorial review was incomplete. Notes without a verified editorial decision were kept."
         if warning not in engine.reader.warnings:
             engine.reader.warnings.append(warning)
@@ -288,9 +310,10 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
                            and (not saved or saved.get("repeated_evidence")))
     editorial_policy = bool(evidence_policy and engine.state.get("document_editorial")
                             and (not saved or saved.get("document_editorial")))
+    sample_policy = bool(editorial_policy and (not saved or saved.get("sample_policy")))
     if editorial_policy:
         pairs = _nominations(engine, worker, material_ready, questions, repeated_titles=policy,
-                             phrase_pairs=True, repeated_evidence=True, document_editorial=True)
+                             phrase_pairs=True, repeated_evidence=True, document_editorial=True, sample_policy=sample_policy)
     elif evidence_policy:
         pairs = _nominations(engine, worker, material_ready, questions, repeated_titles=policy,
                              phrase_pairs=True, repeated_evidence=True)
@@ -304,9 +327,12 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
         data = [*inputs, options, reviewer.input_budget, shown]
         return fingerprint(data if legacy else ["selected-pairs-v1", *data])
 
+    separate_editorial = bool(editorial_policy and engine.state.get("editorial_layout_phase"))
     identity = receipt(pairs, legacy=False) if pairs else fingerprint(inputs)
+    if separate_editorial:
+        identity = fingerprint(["separate-editorial-v1", identity])
     legacy = False
-    if saved and saved.get("key") != identity and material_ready:
+    if saved and saved.get("key") != identity and material_ready and not separate_editorial:
         # Paid earlier reviews only offered a prefix of the pre-distance ranking.
         previous = proposals(material_ready, worker.dimensions, False) if questions else pairs
         if previous and saved.get("key") == receipt(previous, legacy=True):
@@ -346,11 +372,22 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
     # Offer edits only in space left after accounting for *all* review findings.
     # A verbose pair need not crowd out shorter ones below it. Never trim a
     # pair's evidence. Bind the actual order for one-based decisions on resume.
-    selected, payload = _select_pairs(payload, original, pairs, questions, reviewer, fits)
+    selected: list[int]
+    if separate_editorial:
+        selected = []
+    else:
+        selected, payload = _select_pairs(payload, original, pairs, questions, reviewer, fits)
     pairs = [original[i] for i in selected]
     from backend.domains.llm_wiki.review_section_context import reconcile
     payload = reconcile(engine, worker, reviewer, payload, sections or [])
     schema = payload["output_schema"]
+    # Reuse paid checkpoints with their original identity. Only new synthesis
+    # responses can add the short thesis; this needs no additional model call.
+    from backend.domains.llm_wiki.resource_thesis import PROMPT
+
+    with_thesis = {**payload, "instruction": str(payload.get("instruction") or "") + PROMPT}
+    if fits("source-synthesis", with_thesis):
+        payload = with_thesis
 
     def validate(answer: dict[str, object]) -> None:
         _validate_final(answer, schema)
@@ -362,7 +399,8 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
         "key": identity, "answer": final, "offered": len(pairs), "positions": selected,
         "binding": fingerprint([identity, selected, final]), "repeated_titles": policy, "phrase_pairs": phrase_policy,
         **({"repeated_evidence": True} if evidence_policy else {}),
-        **({"document_editorial": True} if editorial_policy else {})}
+        **({"document_editorial": True} if editorial_policy else {}),
+        **({"sample_policy": True} if sample_policy else {})}
     engine.reader.models.extend(worker.models)
     engine.save()
     if editorial_policy:

@@ -23,6 +23,95 @@ _STOP = frozenset(
 _SUFFIX = re.compile(r"(aciones|ación|acions|ació|ements|ement|ando|iendo|mente|iques|ique|ing|ar|er|es|s)$")
 
 
+# These patterns identify a source that is demonstrating a *sample note*, not
+# a research paper that merely discusses a case. Require the exact primary
+# citation, not only an example word added by the model.
+_SAMPLE_NOTE = re.compile(
+    r"\b(?:ejemplos?\s+de\s+(?:zettels?|fichas?|notas?)|exemples?\s+de\s+(?:zettels?|fitxes?|notes?)|"
+    r"(?:sample|example)\s+(?:zettels?|cards?|notes?)|exemples?\s+de\s+fiches?)\b", re.I)
+_SAMPLE_RECORD = re.compile(
+    r"\b(?:zettel|ficha|fitxa|fiche|note|nota|card)\s+\d+\s*[:.\-]", re.I)
+_NOTE_FORM = re.compile(r"\b(?:zettels?|fichas?|fitxes?|fiches?|notes?|notas?|cards?)\b", re.I)
+_FORM_FIELDS = tuple(re.compile(pattern, re.I) for pattern in (
+    r"\b(?:identificad\w*|identifi(?:er|ant)\w*|unique id)\b",
+    r"\b(?:fechas?|dates?|data|dates)\b",
+    r"\b(?:t[ií]tol|t[íi]tulos?|title|titre)\b",
+    r"\b(?:etiquet\w*|tags?|metadatos|metadades|metadata|métadonnées)\b",
+    r"\b(?:fuentes?|sources?|fonts?|refer[èe][nê]ci\w*)\b",
+))
+# Conservative vetoes, not criteria used to create/rename notes. Use source
+# wording only and require unmistakable action and academic-writing context.
+_WRITING_ACTIONS = tuple(re.compile(pattern, re.I) for pattern in (
+    r"(?:redacci[oó]n|escriptura|rédaction|drafting|writing).{0,180}"
+    r"(?:revisi[oó]n|revisar|revisió|relire|review).{0,80}(?:fichas|fitxes|notas|notes|fiches)",
+    r"(?:ficha[- ]madre|fitxa[- ]mare|mother[- ]note|fiche[- ]m[eè]re).{0,140}"
+    r"(?:tesis|tesi|thesis|thèse|idea central|central idea|idée centrale)",
+    r"(?:p[aá]rrafo|paràgraf|paragraph|paragraphe).{0,105}"
+    r"(?:idea espec[ií]fica|idea concreta|specific idea|idée précise|referencia cruzada|cross-reference)"
+    r"|(?:atomicidad|atomicitat|atomicity|atomicité).{0,100}(?:p[aá]rrafo|paràgraf|paragraph|paragraphe)",
+    r"(?:durante la redacci[oó]n|mentre escrius|while writing|during drafting|pendant la rédaction).{0,160}"
+    r"(?:ajust|revis|new ideas|noves idees|nuevas ideas|nouvelles idées)"
+    r"|(?:ajust|revisit|revisar).{0,90}(?:durante la redacci[oó]n|mentre escrius|while writing|pendant la rédaction)",
+))
+
+
+def _primary_quotes(note: Row) -> list[str]:
+    anchor = note.get("source_segment_id")
+    return [str(c.get("quote", "")) for c in records(note.get("citations"))
+            if anchor and c.get("segment_id") == anchor]
+
+
+def sample_evidence(note: Row) -> str:
+    """Return the labelled example only if the framing is part of the citation."""
+    for quote in _primary_quotes(note):
+        if _SAMPLE_NOTE.search(quote) and _SAMPLE_RECORD.search(quote):
+            return quote
+    return ""
+
+
+def _fields(text: str) -> set[int]:
+    return {i for i, pattern in enumerate(_FORM_FIELDS) if pattern.search(text)}
+
+
+def preserves_example_framing(body: str) -> bool:
+    # A mere recap marker does not keep a case framed as an example.
+    return bool(re.search(r"\b(?:ejempl\w*|exempl\w*|illustrat\w*|ilustra\w*|il·lustra\w*)\b", body, re.I))
+
+
+def sample_support_pair(left: Row, right: Row) -> bool:
+    samples = [sample_evidence(n) for n in (left, right)]
+    if bool(samples[0]) == bool(samples[1]):
+        return False
+    source, method = (samples[0], right) if samples[0] else (samples[1], left)
+    if not _NOTE_FORM.search(str(method.get("title", ""))):
+        return False
+    evidence = " ".join(_primary_quotes(method))
+    return len(_fields(source) & _fields(evidence)) >= 2
+
+
+def distinct_writing_actions(left: Row, right: Row) -> bool:
+    def actions(note: Row) -> set[int]:
+        evidence = " ".join(" ".join(_primary_quotes(note)).split())
+        return {i for i, pattern in enumerate(_WRITING_ACTIONS) if pattern.search(evidence)}
+    one, two = actions(left), actions(right)
+    return len(one) == len(two) == 1 and one != two
+
+
+def keep_unassigned_examples_as_evidence(notes: list[Row]) -> list[Row]:
+    """When no safe match exists, preserve the draft and make its status explicit."""
+    from backend.domains.llm_wiki.editorial_pending import flag
+
+    result = []
+    for note in notes:
+        # A merged principle keeps its own primary citation. An example already
+        # described as such in its title is not a promoted claim to correct.
+        if (sample_evidence(note) and not _SAMPLE_NOTE.search(str(note.get("title", "")))
+                and note.get("review_status") != "pending" and not note.get("review_placeholder")):
+            note = flag(note, "sample")
+        result.append(note)
+    return result
+
+
 def _terms(text: str) -> set[str]:
     result = set()
     for word in _WORD.findall(text.casefold()):
@@ -38,12 +127,18 @@ def _quoted(note: Row) -> tuple[set[str], set[str]]:
             _terms(" ".join(str(c["quote"]) for c in citations)))
 
 
-def nominations(items: list[tuple[object, Row]], single: set[str]) -> list[tuple[float, int, int]]:
+def nominations(items: list[tuple[object, Row]], single: set[str], *, sample_policy: bool = False) -> list[tuple[float, int, int]]:
     """Compare every eligible draft with its strongest same-source neighbours.
 
     Themes, short common expressions, section boundaries and counts cannot
     authorize a merge. Return ordered candidates for the independent review.
     """
+    samples = [sample_evidence(note) if sample_policy else "" for _, note in items]
+    form_candidates = defaultdict(list)
+    for i, (origin, note) in enumerate(items):
+        if sample_policy and (samples[i] or (_NOTE_FORM.search(note["title"])
+                and len(_fields(" ".join(_primary_quotes(note)))) >= 2)):
+            form_candidates[origin].append(i)
     profiles = [(_terms(n["title"]), _terms(_LITERAL.sub(" ", n["body_md"])), *_quoted(n),
                  bool(_EDITORIAL_FRAMES.search(n["title"] + " " + n["body_md"]))) for _, n in items]
     frequency = Counter((origin, word) for (origin, _), (title, body, _, quote, _) in zip(items, profiles, strict=True)
@@ -56,6 +151,8 @@ def nominations(items: list[tuple[object, Row]], single: set[str]) -> list[tuple
         title, body, segments, quote, example = profiles[i]
         rare = {w for w in title | body | quote if frequency[origin, w] <= max(8, min(64, sizes[origin] // 4))}
         possible = {j for word in rare for j in by_term[origin, word]}
+        if sample_policy and i in form_candidates[origin]:
+            possible.update(j for j in form_candidates[origin] if j < i and bool(samples[i]) != bool(samples[j]))
         possible.update(j for segment in segments for j in by_segment[origin, segment][-64:])
         for w in rare:
             by_term[origin, w].append(i)
@@ -73,7 +170,10 @@ def nominations(items: list[tuple[object, Row]], single: set[str]) -> list[tuple
                 len(related_evidence) >= 3 and len(shared_answer) >= 2 and bool(cross))
             repeated = (len(title_overlap) >= 2 and len(shared_answer) >= 2 and
                         len(title_overlap | shared_answer) >= 4 and len(cross) >= 3)
-            if not (example_pair or repeated):
+            source_example = sample_policy and sample_support_pair(other, n)
+            if sample_policy and distinct_writing_actions(other, n):
+                continue
+            if not (example_pair or repeated or source_example):
                 continue
             conflicting = any(record(n.get("dimensions")).get(k) != record(other.get("dimensions")).get(k)
                               for k in single)
@@ -84,7 +184,7 @@ def nominations(items: list[tuple[object, Row]], single: set[str]) -> list[tuple
             weight = sum(1 / frequency[origin, w] ** .5 for w in title_overlap | (shared_answer & cross))
             score = weight + min(len(shared_answer), 8) * .10 + min(len(related_evidence), 6) * .08
             score += .50 * bool(shared_primary) + .36 * bool(example_pair)
-            candidates.append((score, j, i))
+            candidates.append((score + 1.15 * source_example, j, i))
     return sorted(candidates, key=lambda x: (-x[0], x[1], x[2]))
 
 
@@ -101,6 +201,16 @@ TRIAGE_GUIDANCE = (
 )
 
 
+SAMPLE_GUIDANCE = (
+    " A pair marked source_example is an explicitly labelled sample note and a possible method it demonstrates."
+    " Only choose support if the method note actually teaches what the cited example demonstrates."
+    " Lead with the methodological principle; preserve the example as an example in its body and keep"
+    " its exact citations. Do not treat the sample topic as a claim by the author. Do not collapse distinct"
+    " actions just because they belong to the same process, such as planning the argument, formulating"
+    " its thesis, structuring its paragraphs and revising the notes during writing."
+)
+
+
 def choices(pairs: list[list[Row]], answer: Row) -> Row:
     """Only candidate-specific, proof-bearing support or restatement decisions can merge."""
     required = {i for i, pair in enumerate(pairs, 1) if pair[0].get("_document_editorial")}
@@ -110,6 +220,10 @@ def choices(pairs: list[list[Row]], answer: Row) -> Row:
     counts = Counter(c["pair"] for c in proposed if c.get("pair") in required)
     adopt = {c["pair"] for c in proposed if counts[c.get("pair")] == 1
              and c.get("disposition") in ("support", "redundant")}
+    examples = {i for i in required if pairs[i - 1][0].get("_source_example_pair")}
+    for i in examples:
+        if not any(c.get("pair") == i and c.get("disposition") == "support" for c in proposed):
+            adopt.discard(i)
     edits = [e for e in records(answer.get("edits")) if e["pair"] not in required or
              (e["pair"] in adopt and e["action"] == "same_claim")]
     return {**answer, "edits": edits, "combine": [i for i in answer.get("combine", []) if i not in required]}

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from backend.domains.llm_wiki.audit_amendments import open_findings
+from backend.domains.llm_wiki.audit_resume_findings import FINDINGS_PER_REVIEW
 from backend.domains.llm_wiki.audit_reference_context import bound_references
 from backend.domains.llm_wiki.audit_checkpoint_provenance import audit_scope
 from backend.domains.llm_wiki.audit_quote_spans import SpanReview, restore_quotes, span_binding, span_request
@@ -116,6 +117,8 @@ def _correct(engine: SemanticReader, worker: ContextualReader, reviewer: ReviewR
         _correct(engine, worker, reviewer, entries[middle:])
         return
     partial_findings: dict[str, list[str]] = {}
+    partial_dispositions: dict[str, dict[str, list[str]]] = {}
+    partial_new: dict[str, list[str]] = {}
     truncated = False
     answers: Mapping[str, object]
     try:
@@ -130,11 +133,14 @@ def _correct(engine: SemanticReader, worker: ContextualReader, reviewer: ReviewR
                                 list(payload['passages']))
         answers = SpanReview(recovered.decisions) if scoped_span else recovered.decisions
         partial_findings = recovered.findings
+        partial_dispositions = recovered.dispositions
+        partial_new = recovered.new_findings
         unowned = [issue for slot in partial_findings.keys() - payload['passages'].keys()
                    for issue in partial_findings[slot]]
         if unowned:
             for slot in payload['passages']:
                 partial_findings.setdefault(slot, []).extend(unowned)
+                partial_new.setdefault(slot, []).extend(unowned)
     except (ReadingCheckpointUnavailable, PassageReviewIssue, ReadingInputTooLarge):
         return
     pending = engine.state['pending_audits']
@@ -145,6 +151,15 @@ def _correct(engine: SemanticReader, worker: ContextualReader, reviewer: ReviewR
         slot = f'passage_{i}'
         if truncated and slot not in answers:
             additions = partial_findings.get(slot, [])
+            dispositions = {k: v for k, v in partial_dispositions.get(slot, {}).items()
+                            if k in named_findings(finding_coverage(entry.findings))}
+            if dispositions:
+                # The stored request already owns these objections. Keep the
+                # latest explanations without multiplying the next schema.
+                pending[case.occurrence]['audit_disposition_diagnostics'] = dispositions
+                rephrased = {reason for values in dispositions.values() for reason in values}
+                explicit = set(partial_new.get(slot, []))
+                additions = [value for value in additions if value in explicit or value not in rephrased]
             if len(entries) == 1:
                 pending[case.occurrence]['grouped_correction'] = {
                     'key': entry.key, 'findings': entry.findings, 'decision': {}, 'unassigned': [],
@@ -192,7 +207,8 @@ def correct_pending(engine: SemanticReader, worker: ContextualReader, reviewer: 
     newly_grouped = []
     for case in cases:
         prior = engine.state['pending_audits'].get(case.occurrence)
-        if not prior or prior.get('grouped_correction') or not (findings := saved_findings(prior)):
+        if (not prior or prior.get('grouped_correction') or prior.get('resume_audit_recovered')
+                or not (findings := saved_findings(prior)) or len(findings) > FINDINGS_PER_REVIEW):
             continue
         worker.checkpoint_owners = tuple(prior.get('review_jobs', []))
         if worker.resume_job_id:

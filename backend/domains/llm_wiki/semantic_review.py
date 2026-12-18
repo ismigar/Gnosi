@@ -148,7 +148,7 @@ def review_plans(engine: SemanticReader, global_map: str, notes_map: str, *,
                 anchor = batch.targets[slot][3]
                 for row in reviewed[ci][1]["coverage"]:
                     if row["segment_id"] == note["source_segment_id"]:
-                        row["unit_anchor"] = [str(reviewed[ci][0]["id"]), anchor["id"], anchor.get("locator")]
+                        row["unit_anchor"] = [str(reviewed[batch.targets[slot][0]][0]["id"]), anchor["id"], anchor.get("locator")]
                 note = {**note, "_review_omission": "Consolidated: " + str(validated[slot]["title"])}
             if "_review_omission" not in note and engine.state.get("units_prepared"):
                 from backend.domains.llm_wiki.cross_fragment_units import signature

@@ -42,6 +42,40 @@ managed source-section marker through schema editing. It is not an assignable AI
 dimension. The reading skill excludes paratext by default while still accounting
 for every excluded segment in coverage.
 
+For new semantic reading runs with an independent reviewer, present an editorial
+selection after source synthesis. Automatically link supporting notes only when
+the whole-document comparison supplies an accepted, source-bound decision; never
+use a count per page or citation overlap as proof. Keep the original reading
+notes, their language and their separate evidence. Verified notes can still be
+published when an optional comparison times out or cannot fit within the approved
+budget. The affected notes appear under pending editorial review, separate from
+unverified source passages. Each completed comparison uses the existing bound
+checkpoint mechanism. Older in-flight jobs keep their original reading policy.
+
+The Brain table stores editable selection and main-note relation fields. Activating
+LLM Wiki enables the Brain table's native subitems, not other tables. An editorial
+complement is a native subitem of its principal; an independent manual hierarchy
+is never claimed or cleared automatically. The managed resource index follows
+the source outline, lists the main notes in reading order, nests complementary
+notes, and marks any item still awaiting validation. Resume controls live in
+that separate Brain index. Generation and maintenance never insert an index
+heading, index link, or note block on the source resource. Successful verified
+synthesis may add exactly one managed paragraph of four to six short lines
+in the source language, explaining its main thesis. Omit it when the synthesis
+does not identify a well-supported thesis; do not make a separate model call,
+change surrounding content, or overwrite a manually edited summary. Reuse an
+existing reviewed layout without extraction when every
+active page and its revision are positively identified. Review and field editing
+require no reread of the attachment.
+
+If optional comparisons are interrupted after source validation, an editor can
+resume them from the published resource. This action reuses the saved,
+publication-bound evidence, reviewer profile and existing book allowance; it
+does not extract the PDF or redo source review. It checks the original saved
+note revision, keeps user edits, and changes only the two editorial fields.
+A verified model answer is checkpointed before applying it, so resuming an
+interrupted write does not repeat the paid comparison.
+
 Chunks prefer section/chapter and paragraph boundaries; oversized blocks prefer
 sentence/word boundaries. Tables and lists remain intact when they fit. Neighbours
 are explicitly context-only. Model context capacity reserves output, framing and

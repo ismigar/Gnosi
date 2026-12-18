@@ -1,4 +1,6 @@
+import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { mountTestComponent } from '../../../tests/mount-react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { VaultMarkdown } from './VaultMarkdown';
@@ -37,6 +39,48 @@ describe('VaultMarkdown', () => {
         expect(html).toContain('<h2');
         expect(html).toContain('Tasques');
         expect(html).not.toContain('toggle-heading');
+    });
+    it('renders a separate keyboard-focusable toggle next to a normal-sized note label', () => {
+        const md = [
+            '<!-- gnosi:llm-wiki:start resource:source:record -->',
+            '3. [[before|Idea anterior]]',
+            '4. [[main|Idea principal]]',
+            '   - [[child|Subnota]] (pendent de validació)',
+            '5. [[single|Idea sense subnotes]]',
+            '<!-- gnosi:llm-wiki:end resource:source:record -->',
+        ].join('\n');
+        const html = renderToStaticMarkup(<VaultMarkdown md={md} />);
+        expect(html).toContain('gnosi-index-branch__label');
+        expect(html).not.toContain('text-2xl');
+        expect(html).not.toContain('<h1');
+        const view = mountTestComponent(<VaultMarkdown md={md} />);
+        const button = view.container.querySelector<HTMLButtonElement>('.gnosi-index-branch__button');
+        const content = view.container.querySelector<HTMLElement>('.gnosi-index-branch__children');
+        if (!button || !content) throw new Error('Missing index fold controls');
+        expect(view.container.querySelectorAll('.gnosi-index-branch__button')).toHaveLength(1);
+        const branchList = button.closest('ol');
+        expect(branchList?.start).toBe(4);
+        expect(branchList?.className).toBe(view.container.querySelector('ol[start="3"]')?.className);
+        expect(branchList?.className).toBe(view.container.querySelector('ol[start="5"]')?.className);
+        expect(branchList?.querySelector('li')).not.toBeNull();
+        expect(branchList?.querySelector('.gnosi-index-branch__label')?.textContent).toBe('Idea principal');
+        expect(button.tagName).toBe('BUTTON');
+        expect(button.textContent).toBe('');
+        expect(button.title).toBe('editor.index_show_subnotes');
+        expect(button.getAttribute('aria-label')).toBe(button.title);
+        expect(button.getAttribute('aria-controls')).toBe(content.id);
+        expect(button.getAttribute('aria-expanded')).toBe('false');
+        expect(content.hidden).toBe(true);
+        act(() => { button.focus(); button.click(); });
+        expect(document.activeElement).toBe(button);
+        expect(button.getAttribute('aria-expanded')).toBe('true');
+        expect(button.title).toBe('editor.index_hide_subnotes');
+        expect(content.hidden).toBe(false);
+        expect(content.textContent).toContain('Subnota (pendent de validació)');
+        act(() => { button.click(); });
+        expect(content.hidden).toBe(true);
+        expect(view.container.textContent).toContain('Idea sense subnotes');
+        view.unmount();
     });
     it('renders headings containing styled spans with br without breaking into raw markdown links', () => {
         const md = '# <span style="background-color: rgb(246, 243, 249);">📖 Cervell digital<br></span> Notes pendents de processar.';

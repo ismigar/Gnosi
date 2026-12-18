@@ -26,7 +26,6 @@ export function RowTitleCell({ model, note, isChild, depth }: { model: TableCont
     hasVisibleLanguageColumn,
     enableSubitems,
     setExpandedRows,
-    editInitial,
     saveTitle,
     advanceCursorAfterEdit,
     titlePreview,
@@ -38,6 +37,10 @@ export function RowTitleCell({ model, note, isChild, depth }: { model: TableCont
   const isExpanded = expandedRows.has(note.id);
   const titleSel = getCellSelState(note.id, 'title');
   const isEditingTitle = editingCell?.rowId === note.id && editingCell.field === 'title';
+  const cancelTitleEdit = () => {
+    setEditingCell(current => current?.rowId === note.id && current.field === 'title' ? null : current);
+    setEditInitial(null);
+  };
   const selectTitleCell = (e: React.MouseEvent) => {
     if (e.shiftKey && activeCell) {
       if (!anchorCell) setAnchorCell(activeCell);
@@ -116,14 +119,16 @@ export function RowTitleCell({ model, note, isChild, depth }: { model: TableCont
       {isEditingTitle ? (
         <input
           autoFocus
-          defaultValue={editInitial != null ? editInitial : (note.title ?? '')}
+          defaultValue={note.title ?? ''}
+          title={t('table.title_edit_hint')}
           onClick={(e) => { e.stopPropagation(); }}
           onDoubleClick={(e) => { e.stopPropagation(); }}
-          onBlur={(e) => { void saveTitle(note.id, e.currentTarget.value); }}
+          onBlur={cancelTitleEdit}
           onKeyDown={(e) => {
             e.stopPropagation();
+            if (e.nativeEvent.isComposing) return;
             if (e.key === 'Enter') { e.preventDefault(); void saveTitle(note.id, e.currentTarget.value); advanceCursorAfterEdit(note.id, 'title'); return; }
-            if (e.key === 'Escape') { e.preventDefault(); setEditingCell(null); setEditInitial(null); return; }
+            if (e.key === 'Escape') { e.preventDefault(); cancelTitleEdit(); }
           }}
           className="flex-1 min-w-0 px-1 py-0.5 text-sm border border-[var(--border-primary)] rounded focus:outline-none focus:ring-1 focus:ring-[var(--gnosi-primary)] bg-[var(--bg-primary)] text-[var(--text-primary)] font-medium"
         />

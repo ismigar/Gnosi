@@ -2,10 +2,11 @@ import { useEffect, useEffectEvent } from 'react';
 import { toast } from '../../../shared/notifications/toast';
 import { documentTabId } from '../../../shared/resources/fileResource';
 import { isGlobalSearchShortcut } from '../../../shared/page-search/globalSearchUtils';
-import { subscribeAppEvent, subscribeAppSignal, type OpenDocumentEventDetail, type RelationUnlinkedEventDetail } from '../../../shared/platform/app-events';
+import { subscribeAppEvent, subscribeAppSignal, type OpenDocumentEventDetail, type RelationUnlinkedEventDetail, type PageMembershipEventDetail } from '../../../shared/platform/app-events';
 import { subscribeWindowEvent } from '../../../shared/platform/browser-events';
 import { record, text, readDocumentKind } from './readers';
 import type { RelationOperation } from './types';
+import { usePageMembershipEvents } from './usePageMembershipEvents';
 import type { DashboardActions } from './useDashboardActions';
 // Dashboard owns this legacy event, using the same domain augmentation pattern
 // as the sidebar and embedded views; no shared adapter change is needed.
@@ -13,6 +14,7 @@ declare module '../../../shared/platform/app-events' {
     interface AppEventMap { readonly 'vault-open-folder': { readonly folder?: string }; }
 }
 export function useDashboardEvents(context: DashboardActions) {
+    usePageMembershipEvents();
     const { pendingRelationUndoRef, setPendingRelationUndo } = context;
     const onGenogramsChanged = useEffectEvent(() => { void context.fetchPages(); if (context.activeTableId) void context.fetchPagesByTable(context.activeTableId); });
     const onGenogramsPrepared = useEffectEvent(() => { void context.fetchRegistry(); });
@@ -129,6 +131,25 @@ export function useDashboardEvents(context: DashboardActions) {
         context.setUndoStack(previous => [...previous, { type: 'delete', ids }]);
         context.setRedoStack([]);
     });
+    const onPageMembership = useEffectEvent((detail: PageMembershipEventDetail) => {
+        if (detail.action === 'deleted') {
+            const id = detail.pageId;
+            context.setPages(previous => previous.some(page => page.id === id) ? previous.filter(page => page.id !== id) : previous);
+            context.setTableNotes(previous => previous.some(page => page.id === id) ? previous.filter(page => page.id !== id) : previous);
+            context.setVisibleTableRecordsById(previous => {
+                let changed = false;
+                const next = Object.fromEntries(Object.entries(previous).map(([table, rows]) => {
+                    if (!rows.some(row => row.id === id)) return [table, rows];
+                    changed = true;
+                    return [table, rows.filter(row => row.id !== id)];
+                }));
+                return changed ? next : previous;
+            });
+            return; // Local undo belongs to the initiating app action, not the stream.
+        }
+        void context.fetchPages();
+        if (context.activeTableId) void context.fetchPagesByTable(context.activeTableId);
+    });
     useEffect(() => {
         const cleanup = [
             subscribeWindowEvent('keydown', event => { onKeyDown(event); }),
@@ -144,6 +165,7 @@ export function useDashboardEvents(context: DashboardActions) {
             subscribeAppEvent('gnosi:relation-unlinked', detail => { onRelationUnlinked(detail); }),
             subscribeAppEvent('vault-open-folder', detail => { onFolder(detail); }),
             subscribeAppEvent('gnosi:records-deleted', detail => { onRecordsDeleted(detail); }),
+            subscribeAppEvent('gnosi:page-membership', onPageMembership),
         ];
         return () => { cleanup.forEach(unsubscribe => { unsubscribe(); }); };
     }, []);

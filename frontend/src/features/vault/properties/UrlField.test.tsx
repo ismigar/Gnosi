@@ -1,0 +1,64 @@
+import { useState } from 'react';
+import { act } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { mountTestComponent } from '../../../../tests/mount-react';
+import { readUrlField, UrlFieldEditor, UrlFieldValue } from './UrlField';
+import { coerceValueForField, serializeCellForClipboard } from './cellGridUtils';
+
+vi.mock('react-i18next', () => ({
+    useTranslation: () => ({ t: (key: string, vars?: { url?: string }) => vars?.url ? key + ': ' + vars.url : key }),
+}));
+const old = 'https://example.test/first';
+const next = 'https://example.test/a,b?x=1';
+const last = 'https://example.test/final.pdf';
+
+function StatefulField({ onChange }: { onChange: (value: string | string[]) => void }) {
+    const [value, setValue] = useState<string | string[]>(old);
+    return <UrlFieldEditor value={value} field="Website" onChange={value => { setValue(value); onChange(value); }} />;
+}
+
+describe('URL fields with multiple links', () => {
+    it('adds and edits individual URLs, then removes only the chosen link', async () => {
+        const onChange = vi.fn();
+        const view = mountTestComponent(<StatefulField onChange={onChange} />);
+        const input = view.container.querySelector('input');
+        if (!input) throw new Error('URL input missing');
+        const fill = (value: string) => {
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value);
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        };
+        const button = (label: string) => view.container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+        expect(view.container.querySelector('a')?.href).toBe(old);
+        await act(async () => { fill(next); });
+        await act(async () => { button('editor.url_field_add')?.click(); });
+        expect(onChange).toHaveBeenLastCalledWith([old, next]);
+        expect([...view.container.querySelectorAll('a')].map(a => a.href)).toEqual([old, next]);
+        await act(async () => { button('editor.url_field_edit: ' + next)?.click(); });
+        expect(input.value).toBe(next);
+        await act(async () => { fill(last); });
+        await act(async () => { button('common.save')?.click(); });
+        expect(onChange).toHaveBeenLastCalledWith([old, last]);
+        await act(async () => { button('editor.url_field_remove: ' + old)?.click(); });
+        expect(onChange).toHaveBeenLastCalledWith(last);
+        expect(view.container.querySelectorAll('a')).toHaveLength(1);
+        await act(async () => { fill(last); });
+        await act(async () => { button('editor.url_field_add')?.click(); });
+        expect(onChange).toHaveBeenCalledTimes(3);
+        expect(view.container.querySelector('[role=alert]')?.textContent).toBe('editor.url_field_duplicate');
+        view.unmount();
+    });
+
+    it('round-trips an entire URL field through table copy and paste', () => {
+        const clipboard = serializeCellForClipboard([old, next], 'url');
+        expect(coerceValueForField(clipboard, 'url')).toEqual({ value: [old, next] });
+        expect(coerceValueForField(next, 'url')).toEqual({ value: next });
+    });
+
+    it('keeps URL commas intact and displays unsafe legacy values without opening them', () => {
+        expect(readUrlField([old, '', next, old])).toEqual([old, next]);
+        const view = mountTestComponent(<UrlFieldValue value={[old, 'javascript:alert(1)', last]} field="Website" />);
+        expect([...view.container.querySelectorAll('a')].map(a => a.href)).toEqual([old, last]);
+        expect(view.container.textContent).toContain('javascript:alert(1)');
+        view.unmount();
+    });
+});

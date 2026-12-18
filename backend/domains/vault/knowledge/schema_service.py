@@ -9,6 +9,7 @@ from backend.domains.configuration import (
 from backend.domains.configuration import (
     llm_wiki_schema as _llm_wiki_schema,
 )
+from backend.domains.llm_wiki.editorial_subitems import enable_subitems_in_registry
 from backend.domains.vault.pages.foundation_values import PageMetadata
 from backend.domains.vault.registry.records import RecordReader, is_record
 from backend.services.plugin_fields import bindings
@@ -52,6 +53,59 @@ _BRAIN_SCHEMA_DEFINITIONS: list[tuple[str, str, dict[str, str]]] = [
         {"ca": "Etiquetes", "en": "Tags", "es": "Etiquetas", "fr": "Étiquettes"},
     ),
 ]
+_EDITORIAL_FIELDS = {
+    "editorial_selection": ("select", {"ca": "Tria editorial", "en": "Editorial selection",
+                                      "es": "Selección editorial", "fr": "Sélection éditoriale"}),
+    "editorial_primary": ("relation", {"ca": "Nota principal", "en": "Main note",
+                                     "es": "Nota principal", "fr": "Note principale"}),
+}
+
+
+def ensure_brain_subitems(table_id: str, *, force: bool = False) -> None:
+    if not table_id:
+        return
+    with _legacy.registry_mutation():
+        registry = _legacy.load_registry()
+        if enable_subitems_in_registry(registry, table_id, force=force):
+            _legacy.save_registry(registry)
+
+
+def ensure_editorial_fields(table_id: str, locale: str) -> None:
+    """Register real fields only for a Brain that publishes an editorial selection."""
+    from backend.domains.llm_wiki.field_catalogs import ensure_catalog
+    from backend.services.plugin_fields import bind
+
+    locale = locale.lower().split("-", 1)[0]
+    with _legacy.registry_mutation():
+        registry = _legacy.load_registry()
+        table = next((item for item in iterable_values(registry.get("tables"))
+                      if is_record(item) and item.get("id") == table_id), None)
+        if not table:
+            return
+        props = [prop for prop in iterable_values(table.get("properties")) if is_record(prop)]
+        used = {str(prop.get("name") or "").casefold() for prop in props}
+        changed = False
+        for role, (kind, labels) in _EDITORIAL_FIELDS.items():
+            if any(bindings(prop).get("llm-wiki") == role for prop in props):
+                continue
+            base = labels.get(locale, labels["en"])
+            name, number = base, 2
+            while name.casefold() in used:
+                name, number = f"{base} ({number})", number + 1
+            added = _brain_property(role, name, kind, table_id)
+            if kind == "relation":
+                added.update(relation_database_id=table_id, cardinality="many-to-one")
+            bind(added, "llm-wiki", role)
+            ensure_catalog(added, role, locale)
+            props.append(added)
+            used.add(name.casefold())
+            changed = True
+        layout_changed = enable_subitems_in_registry(registry, table_id)
+        if changed or layout_changed:
+            table["properties"] = props
+            _legacy.save_registry(registry)
+
+
 _BRAIN_SOURCE_NAMES = {"ca": "Font", "en": "Source", "es": "Fuente", "fr": "Source"}
 _BRAIN_SOURCE_SINGULAR_TOKENS = {"font", "source", "fuente"}
 _BRAIN_SOURCE_PLURAL_TOKENS = {"fonts", "sources", "fuentes"}
@@ -160,6 +214,7 @@ def ensure_brain_table_schema(
             if ensure_source_sections(registry, table, locale):
                 added += len(list(iterable_values(table.get("properties") or []))) - previous_count
                 _legacy.save_registry(registry)
+    ensure_brain_subitems(table_id)
     return added
 
 
@@ -174,6 +229,11 @@ def ensure_brain_page_schema(table_id: str, locale: str) -> None:
     page_only = replace(_BRAIN_SCHEMA_DEPENDENCIES,
                         schema=lambda language: [row for row in _brain_schema(language) if row[0] == "page"])
     _llm_wiki_schema.ensure_brain_table_schema(table_id, locale, None, page_only)
+
+
+def ensure_brain_fields_for_layout(brain_table_id: str, locale: str) -> None:
+    ensure_brain_subitems(brain_table_id)
+    ensure_editorial_fields(brain_table_id, locale)
 
 
 def _brain_schema_token(value: object) -> str:

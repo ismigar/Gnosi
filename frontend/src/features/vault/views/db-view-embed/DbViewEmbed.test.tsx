@@ -480,13 +480,17 @@ describe('embedded record and view actions', () => {
         await act(async () => { tab.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); await Promise.resolve(); });
         expect(document.querySelector<HTMLInputElement>('input[type="text"]')?.value).toBe('Renamed');
     });
-    it('reports successful and already-deleted ids for global undo, excluding failures', async () => {
+    it('clears already-deleted rows without adding them or denied rows to global undo', async () => {
         await render();
         const received: (readonly string[])[] = [];
         const cleanup = subscribeAppEvent('gnosi:records-deleted', detail => { received.push(detail.ids); });
+        const stale: string[] = [];
+        const cleanupStale = subscribeAppEvent('gnosi:page-deleted', detail => { if (detail.pageId) stale.push(detail.pageId); });
         vi.mocked(api.deleteVaultPage).mockImplementation(id => id === 'a' ? Promise.resolve({ id, status: 'ok', retention_days: 30 }) : Promise.reject(Object.assign(new Error('delete failed'), { status: id === 'missing' ? 404 : 403 })));
         await act(async () => { await Promise.resolve(); fixture.body?.onDeleteSelected?.(new Set(['a', 'missing', 'denied'])); });
-        expect(received).toEqual([['a', 'missing']]); cleanup();
+        expect(received).toEqual([['a']]);
+        expect(stale).toEqual(['missing']);
+        cleanup(); cleanupStale();
     });
     it('opens tools through the shared event and renders the inline graph without the table renderer', async () => {
         context = { ...context, registry: { ...context.registry, views: [] } };

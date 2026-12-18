@@ -4,7 +4,7 @@ from copy import deepcopy
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from backend.domains.llm_wiki.cross_fragment_units import consolidate, offer, proposals, review_decisions
+from backend.domains.llm_wiki.cross_fragment_units import consolidate, editorial_selection, offer, proposals, review_decisions
 from backend.domains.llm_wiki.document_editorial import exact_redundancy
 from backend.domains.llm_wiki.review_synthesis import _remaining_editorial
 from backend.services.reading_budget import ReadingBudgetError
@@ -46,8 +46,9 @@ def _rewrite(pair, number=1):
 def test_cross_section_restatement_needs_an_explicit_editorial_disposition_and_all_citations():
     reviewed = _index()
     notes = [p["notes"][0] for _, p in reviewed]
-    pairs = proposals(reviewed, [], document_editorial=True)
+    pairs = proposals(reviewed, [], document_editorial=True, sample_policy=True)
     assert [n["source_segment_id"] for n in pairs[0]] == ["13", "29"]
+    assert pairs[0][0]["_document_editorial"]
     payload = offer({"instruction": ""}, pairs, questions=True)
     assert "editorial_choices" in payload["output_schema"]["properties"]
     assert "do not replace them with a generic statement" in payload["instruction"]
@@ -107,3 +108,105 @@ def test_unoffered_editorial_candidates_are_checkpointed_without_rereading(monke
     unused.assert_not_called()
     assert _remaining_editorial(engine, worker, reviewer, pairs, []) == []
     assert len(engine.reader.warnings) == 1 and "were kept" in engine.reader.warnings[0]
+
+
+def _method_and_labelled_sample():
+    return [
+        _note(5, "Una ficha usa un identificador y una fecha",
+              "El identificador único distingue la ficha. La fecha ayuda a situarla.",
+              "Para distinguir una ficha, escribe un identificador único y registra la fecha.", "Método"),
+        _note(13, "El consumo cambia con la temperatura",
+              "El ejemplo usa un identificador y una fecha. El consumo cambia con la temperatura en este ejemplo.",
+              "Ejemplos de fichas de práctica: Ficha 1: Consumo. Identificador único y fecha. "
+              "En el ejemplo, el consumo cambia con la temperatura.", "Ilustraciones"),
+    ]
+
+
+def test_a_labelled_sample_can_support_the_method_but_is_never_an_equivalent_claim():
+    reviewed = list(reversed(_method_and_labelled_sample()))
+    pairs = proposals(reviewed, [], document_editorial=True, sample_policy=True)
+    assert len(pairs) == 1
+    assert pairs[0][0]["source_segment_id"] == "5"
+    assert pairs[0][0]["_source_example_pair"]
+    assert "source_example pair numbers: 1." in offer({"instruction": ""}, pairs, questions=True)["instruction"]
+    edit = {"pair": 1, "action": "same_claim", "reason": "La ficha de práctica solo muestra cómo usar los campos.",
+            "questions": ["¿Cómo distingo una ficha?"],
+            "outputs": [{"title": pairs[0][0]["title"],
+                         "body_md": "El identificador único distingue la ficha y la fecha ayuda a situarla. "
+                                    "El ejemplo del consumo muestra ambos campos. En ese ejemplo el consumo "
+                                    "cambia con la temperatura.",
+                         "sentences": [1, 2, 3, 4], "citations": [1, 2]}]}
+    assert not review_decisions(pairs, {"edits": [edit], "editorial_choices": [
+        {"pair": 1, "disposition": "redundant"}]}, "es")
+    answer = {"edits": [edit], "editorial_choices": [{"pair": 1, "disposition": "support"}]}
+    decisions = review_decisions(pairs, answer, "es")
+    assert len(decisions) == 1
+    originals = [plan["notes"][0] for _, plan in reviewed]
+    [merged] = consolidate(originals, decisions, [])
+    assert merged["managed_key"] == "note-5"
+    assert {q["locator"]["page"] for q in merged["citations"]} == {5, 13}
+    assert "ejemplo" in merged["body_md"] and "temperatura" not in merged["title"]
+    edit["outputs"][0]["citations"] = [1]
+    assert not review_decisions(pairs, answer, "es")
+
+
+def test_a_sample_that_cannot_be_placed_is_preserved_as_pending_but_actual_results_are_not():
+    from backend.domains.llm_wiki.document_editorial import keep_unassigned_examples_as_evidence
+    _, plan = _method_and_labelled_sample()[1]
+    sample = plan["notes"][0]
+    comparison = deepcopy(sample)
+    comparison["citations"][0]["quote"] = "La muestra del estudio registró que el consumo cambia con la temperatura."
+    result = keep_unassigned_examples_as_evidence([sample, comparison])
+    assert result[0]["editorial_issue"] == "sample" and result[0]["review_status"] == "pending"
+    assert result[0]["citations"] == sample["citations"]
+    assert result[1] == comparison
+    assert "review_status" not in sample
+
+
+def test_distinct_writing_moves_survive_even_when_titles_and_body_overlap():
+    from itertools import combinations
+    from backend.domains.llm_wiki.document_editorial import distinct_writing_actions
+    examples = [
+        "La redacción comienza con la revisión de las notas, para hallar el hilo.",
+        "La ficha-madre contiene la idea central o tesis del artículo.",
+        "Cada párrafo o sección representa una idea específica del argumento.",
+        "Ajustar las fichas durante la redacción permite incorporar avances.",
+    ]
+    reviewed = [_note(35 + i, "Organizar la escritura académica con fichas",
+                      "Las fichas permiten desarrollar el argumento del artículo al redactar un trabajo de investigación.",
+                      passage, "Redacción") for i, passage in enumerate(examples)]
+    notes = [plan["notes"][0] for _, plan in reviewed]
+    assert all(distinct_writing_actions(a, b) for a, b in combinations(notes, 2))
+    assert proposals(reviewed, [], document_editorial=True, sample_policy=True) == []
+    assert consolidate(notes, [], []) == notes
+
+def test_editorial_presentation_keeps_both_originals_and_independent_decisions():
+    reviewed = _index()
+    notes = [p["notes"][0] for _, p in reviewed]
+    saved = deepcopy(notes)
+    pairs = proposals(reviewed, [], document_editorial=True, sample_policy=True)
+    answer = {"edits": [_rewrite(pairs[0])], "editorial_choices": [{"pair": 1, "disposition": "redundant"}]}
+    decisions = review_decisions(pairs, answer, "es")
+    result = editorial_selection(notes, decisions, [])
+    assert [n["editorial_selection"] for n in result] == ["principal", "support", "principal"]
+    assert result[1]["editorial_primary_key"] == "note-13"
+    assert [n["body_md"] for n in result] == [n["body_md"] for n in saved]
+    assert [n["citations"] for n in result] == [n["citations"] for n in saved]
+    assert notes == saved
+    assert {n["editorial_selection"] for n in editorial_selection(notes, [], [])} == {"principal"}
+    notes[1]["review_status"] = "pending"
+    assert [n["editorial_selection"] for n in editorial_selection(notes, decisions, [])] == [
+        "principal", "review", "principal",
+    ]
+
+
+def test_optional_editorial_timeout_retains_notes_without_rereading(monkeypatch):
+    pairs = proposals(_index(), [], document_editorial=True)
+    worker = SimpleNamespace(ask=Mock(side_effect=TimeoutError), job_id="id", title="Book", language="es", models=[], dimensions=[])
+    reviewer = SimpleNamespace(identity="reviewer", input_budget=120000, count_tokens=len)
+    engine = SimpleNamespace(reader=SimpleNamespace(warnings=[], models=[]), state={"editorial_layout_phase": 1})
+    monkeypatch.setattr("backend.domains.llm_wiki.review_synthesis.fits_review", lambda *_args: True)
+    assert _remaining_editorial(engine, worker, reviewer, pairs, []) == []
+    assert worker.ask.call_count == 1
+    assert "Notes without a verified editorial decision were kept" in engine.reader.warnings[0]
+    assert engine.state["editorial_retry_manifest"]["groups"] == pairs
