@@ -11,24 +11,24 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | Group | Modules | Lines |
 | --- | ---: | ---: |
 | `agent` | 57 | 9984 |
-| `api` | 42 | 13806 |
+| `api` | 42 | 13810 |
 | `app` | 8 | 830 |
 | `application root` | 2 | 68 |
 | `config` | 14 | 1454 |
 | `data` | 2 | 221 |
-| `domains` | 770 | 152391 |
+| `domains` | 772 | 152528 |
 | `mcp` | 3 | 429 |
 | `migrations` | 44 | 2541 |
 | `models` | 14 | 1360 |
-| `platform` | 19 | 3111 |
-| `scheduler` | 9 | 1585 |
+| `platform` | 19 | 3129 |
+| `scheduler` | 9 | 1600 |
 | `scripts` | 2 | 69 |
 | `security` | 6 | 948 |
-| `services` | 324 | 65949 |
+| `services` | 325 | 66150 |
 | `sync` | 1 | 1 |
 | `utils` | 8 | 1318 |
 
-Total: **1325 modules** and **256065 source lines**.
+Total: **1328 modules** and **256440 source lines**.
 
 ## agent
 
@@ -103,7 +103,7 @@ Total: **1325 modules** and **256065 source lines**.
 | [`backend/api/analytics_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/api/analytics_routes.py) | 378 | 0 | 12 | 7 | 12 | No module docstring |
 | [`backend/api/auth_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/api/auth_routes.py) | 384 | 7 | 11 | 0 | 11 | Auth endpoints — register / login / logout / me. |
 | [`backend/api/booking_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/api/booking_routes.py) | 102 | 0 | 9 | 0 | 0 | Availability aggregation and token-authorized booking endpoints. |
-| [`backend/api/calendar_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/api/calendar_routes.py) | 742 | 0 | 30 | 22 | 20 | No module docstring |
+| [`backend/api/calendar_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/api/calendar_routes.py) | 746 | 0 | 30 | 22 | 20 | No module docstring |
 | [`backend/api/collab_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/api/collab_routes.py) | 246 | 2 | 3 | 1 | 4 | Real-time collaboration — presence + per-page message relay. |
 | [`backend/api/config_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/api/config_routes.py) | 13 | 0 | 0 | 0 | 0 | Compatibility facade for the configuration settings router. |
 | [`backend/api/contacts_routes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/api/contacts_routes.py) | 319 | 0 | 9 | 7 | 1 | No module docstring |
@@ -305,19 +305,21 @@ Total: **1325 modules** and **256065 source lines**.
 | [`backend/domains/booking/vault_busy.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/booking/vault_busy.py) | 193 | 1 | 8 | 0 | 0 | Strict local calendar projection, including long and recurring events. |
 | [`backend/domains/calendar/__init__.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/calendar/__init__.py) | 1 | 0 | 0 | 0 | 0 | Calendar domain. |
 | [`backend/domains/calendar/api_contracts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/calendar/api_contracts.py) | 61 | 5 | 0 | 0 | 5 | Explicit request contracts for the public Calendar API. |
+| [`backend/domains/calendar/appointment_reminders.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/calendar/appointment_reminders.py) | 70 | 0 | 7 | 0 | 0 | Portable reminder offsets shared by Calendar UI providers and Vault. |
 | [`backend/domains/calendar/cache_scope.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/calendar/cache_scope.py) | 31 | 0 | 3 | 0 | 0 | Cache ownership for authenticated Calendar reads and their provider workers. |
 | [`backend/domains/calendar/caldav_attendees.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/calendar/caldav_attendees.py) | 62 | 0 | 3 | 0 | 0 | Preserve calendar user addresses and scheduling parameters on editor saves. |
 | [`backend/domains/calendar/caldav_availability.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/calendar/caldav_availability.py) | 169 | 0 | 6 | 0 | 0 | Strict event-based availability for servers without free-busy REPORT (iCloud). |
-| [`backend/domains/calendar/caldav_resources.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/calendar/caldav_resources.py) | 403 | 0 | 17 | 0 | 0 | CalDAV resources retain provider data and use conditional HTTP writes. |
+| [`backend/domains/calendar/caldav_resources.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/calendar/caldav_resources.py) | 406 | 0 | 17 | 0 | 0 | CalDAV resources retain provider data and use conditional HTTP writes. |
 | [`backend/domains/calendar/caldav_time.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/calendar/caldav_time.py) | 159 | 2 | 6 | 0 | 3 | RFC 5545 duration arithmetic without losing nominal days or exact hours. |
 | [`backend/domains/calendar/caldav_transport.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/calendar/caldav_transport.py) | 202 | 1 | 4 | 0 | 1 | Confined CalDAV discovery and transport, including iCloud principal discovery. |
 | [`backend/domains/calendar/conference_links.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/calendar/conference_links.py) | 44 | 0 | 3 | 0 | 0 | Normalize provider conference links without exposing executable URL schemes. |
 | [`backend/domains/calendar/geocoding.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/calendar/geocoding.py) | 99 | 0 | 2 | 1 | 2 | Provider-neutral Photon address lookup for Calendar. |
-| [`backend/domains/calendar/google.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/calendar/google.py) | 393 | 0 | 12 | 0 | 8 | No module docstring |
+| [`backend/domains/calendar/google.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/calendar/google.py) | 399 | 0 | 12 | 0 | 8 | No module docstring |
+| [`backend/domains/calendar/google_travel.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/calendar/google_travel.py) | 53 | 0 | 4 | 0 | 1 | Private Google event properties used to round-trip Gnosi travel times. |
 | [`backend/domains/calendar/mutations.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/calendar/mutations.py) | 104 | 0 | 5 | 1 | 1 | Calendar mutation helpers independent from FastAPI transport concerns. |
 | [`backend/domains/calendar/provider_errors.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/calendar/provider_errors.py) | 11 | 1 | 0 | 0 | 1 | Provider failures that remain distinguishable from empty calendars. |
 | [`backend/domains/calendar/provider_operations.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/calendar/provider_operations.py) | 187 | 0 | 9 | 0 | 3 | Strict provider operations shared by private calendar editing and public booking. |
-| [`backend/domains/calendar/runtime.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/calendar/runtime.py) | 300 | 1 | 9 | 0 | 3 | Provider-neutral calendar loading, caching, and Vault event projection. |
+| [`backend/domains/calendar/runtime.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/calendar/runtime.py) | 305 | 1 | 9 | 0 | 3 | Provider-neutral calendar loading, caching, and Vault event projection. |
 | [`backend/domains/calendar/schemas.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/calendar/schemas.py) | 265 | 27 | 0 | 0 | 13 | Pydantic contracts for the public Calendar API. |
 | [`backend/domains/calendar/timing.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/calendar/timing.py) | 129 | 1 | 4 | 1 | 0 | Private opt-in timings for GET /calendar/calendars and /calendar/events. |
 | [`backend/domains/configuration/__init__.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/configuration/__init__.py) | 1 | 0 | 0 | 0 | 0 | Configuration domain. |
@@ -1055,7 +1057,7 @@ Total: **1325 modules** and **256065 source lines**.
 | [`backend/platform/files/skill_worker.py`](https://github.com/ismigar/Gnosi/blob/main/backend/platform/files/skill_worker.py) | 201 | 4 | 2 | 0 | 2 | Reuse two native processes across event loops. Every request gets a new provider grant. |
 | [`backend/platform/files/snapshots.py`](https://github.com/ismigar/Gnosi/blob/main/backend/platform/files/snapshots.py) | 390 | 4 | 5 | 1 | 3 | Bounded, cross-event-loop coordination of demand and speculative file reads. |
 | [`backend/platform/notification_broker.py`](https://github.com/ismigar/Gnosi/blob/main/backend/platform/notification_broker.py) | 105 | 2 | 0 | 0 | 2 | Thread-safe Server-Sent Events broker for live notification delivery. |
-| [`backend/platform/notification_i18n.py`](https://github.com/ismigar/Gnosi/blob/main/backend/platform/notification_i18n.py) | 353 | 0 | 3 | 0 | 3 | Localized user-facing templates for backend-generated notifications. |
+| [`backend/platform/notification_i18n.py`](https://github.com/ismigar/Gnosi/blob/main/backend/platform/notification_i18n.py) | 371 | 0 | 3 | 0 | 3 | Localized user-facing templates for backend-generated notifications. |
 | [`backend/platform/notification_settings.py`](https://github.com/ismigar/Gnosi/blob/main/backend/platform/notification_settings.py) | 186 | 0 | 7 | 0 | 4 | Per-device notification preferences and Quiet Hours evaluation. |
 | [`backend/platform/notifications.py`](https://github.com/ismigar/Gnosi/blob/main/backend/platform/notifications.py) | 451 | 7 | 3 | 0 | 10 | Provider-neutral notification channels for local Gnosi operations. |
 | [`backend/platform/translation_server.py`](https://github.com/ismigar/Gnosi/blob/main/backend/platform/translation_server.py) | 33 | 0 | 1 | 0 | 1 | HTTP transport adapter for the optional Zotero translation server. |
@@ -1069,10 +1071,10 @@ Total: **1325 modules** and **256065 source lines**.
 | [`backend/scheduler/contracts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/scheduler/contracts.py) | 28 | 2 | 0 | 0 | 2 | Typed scheduler configuration contracts. |
 | [`backend/scheduler/execution.py`](https://github.com/ismigar/Gnosi/blob/main/backend/scheduler/execution.py) | 235 | 0 | 9 | 0 | 5 | Record attempts and report outcomes for work dispatched by the scheduler. |
 | [`backend/scheduler/literature_tasks.py`](https://github.com/ismigar/Gnosi/blob/main/backend/scheduler/literature_tasks.py) | 53 | 0 | 3 | 0 | 3 | Vault-aware scheduler adapters for academic literature maintenance. |
-| [`backend/scheduler/manager.py`](https://github.com/ismigar/Gnosi/blob/main/backend/scheduler/manager.py) | 775 | 1 | 0 | 0 | 1 | Manage scheduled tasks using APScheduler. |
+| [`backend/scheduler/manager.py`](https://github.com/ismigar/Gnosi/blob/main/backend/scheduler/manager.py) | 787 | 1 | 0 | 0 | 1 | Manage scheduled tasks using APScheduler. |
 | [`backend/scheduler/notifications.py`](https://github.com/ismigar/Gnosi/blob/main/backend/scheduler/notifications.py) | 7 | 0 | 0 | 0 | 0 | Compatibility facade for the scheduler notification boundary. |
 | [`backend/scheduler/startup_policy.py`](https://github.com/ismigar/Gnosi/blob/main/backend/scheduler/startup_policy.py) | 23 | 0 | 2 | 0 | 2 | Startup policy for automatic scheduler dispatch. |
-| [`backend/scheduler/task_handlers.py`](https://github.com/ismigar/Gnosi/blob/main/backend/scheduler/task_handlers.py) | 325 | 1 | 9 | 0 | 10 | Large scheduler task handlers kept outside the lifecycle manager. |
+| [`backend/scheduler/task_handlers.py`](https://github.com/ismigar/Gnosi/blob/main/backend/scheduler/task_handlers.py) | 328 | 1 | 9 | 0 | 10 | Large scheduler task handlers kept outside the lifecycle manager. |
 
 ## scripts
 
@@ -1206,6 +1208,7 @@ Total: **1325 modules** and **256065 source lines**.
 | [`backend/services/button_page_mutations.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/button_page_mutations.py) | 60 | 0 | 1 | 1 | 0 | Apply validated button changes through the canonical page mutation workflow. |
 | [`backend/services/button_relation_context.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/button_relation_context.py) | 55 | 1 | 2 | 0 | 0 | Frozen destination candidates for generated relations, checked before save. |
 | [`backend/services/button_skill_execution.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/button_skill_execution.py) | 50 | 0 | 3 | 0 | 0 | Execute a selected skill against a row with a typed, bounded write contract. |
+| [`backend/services/calendar_appointment_alerts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/calendar_appointment_alerts.py) | 194 | 0 | 5 | 0 | 1 | Deliver explicit reminders for local calendar appointments without a model. |
 | [`backend/services/calendar_event_aggregation.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/calendar_event_aggregation.py) | 94 | 2 | 2 | 0 | 2 | Bounded, provider-neutral loading of independent calendar accounts. |
 | [`backend/services/capability_audit.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/capability_audit.py) | 239 | 0 | 8 | 0 | 3 | Bounded metadata-only audit log for governed capability execution. |
 | [`backend/services/capability_automations.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/capability_automations.py) | 479 | 1 | 17 | 3 | 4 | Durable, budgeted automation definitions for governed agent skills. |
@@ -1244,7 +1247,7 @@ Total: **1325 modules** and **256065 source lines**.
 | [`backend/services/graph_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/graph_service.py) | 44 | 0 | 0 | 0 | 0 | Compatibility facade for the graph domain. |
 | [`backend/services/handwriting.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/handwriting.py) | 383 | 1 | 15 | 0 | 7 | Handwriting recognition (ink → text) LOCAL with TrOCR. |
 | [`backend/services/handwriting_download.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/handwriting_download.py) | 251 | 3 | 9 | 0 | 2 | Explicit, observable and cancellable TrOCR downloads, without loading weights. |
-| [`backend/services/hybrid_calendar_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/hybrid_calendar_service.py) | 569 | 1 | 23 | 0 | 8 | Hybrid Calendar Service — queries Google Calendar and CalDAV directly without a vault. |
+| [`backend/services/hybrid_calendar_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/hybrid_calendar_service.py) | 574 | 1 | 23 | 0 | 8 | Hybrid Calendar Service — queries Google Calendar and CalDAV directly without a vault. |
 | [`backend/services/hybrid_mail_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/hybrid_mail_service.py) | 89 | 0 | 0 | 0 | 0 | Compatibility facade for the canonical hybrid mail provider adapters. |
 | [`backend/services/imap_idle_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/imap_idle_service.py) | 17 | 0 | 0 | 0 | 0 | Compatibility facade for the canonical IMAP IDLE service. |
 | [`backend/services/imap_mail_sync_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/imap_mail_sync_service.py) | 35 | 0 | 0 | 0 | 0 | Compatibility facade for the canonical IMAP synchronization service. |
@@ -1289,7 +1292,7 @@ Total: **1325 modules** and **256065 source lines**.
 | [`backend/services/media_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/media_service.py) | 574 | 1 | 1 | 0 | 1 | No module docstring |
 | [`backend/services/meeting_contracts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/meeting_contracts.py) | 85 | 0 | 4 | 0 | 0 | Meeting excerpts with explicit source evidence and localized presentation. |
 | [`backend/services/meeting_notes.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/meeting_notes.py) | 337 | 0 | 13 | 0 | 3 | Private durable meeting jobs: local transcription, validated excerpts, canonical page. |
-| [`backend/services/meeting_reminders.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/meeting_reminders.py) | 335 | 0 | 15 | 0 | 4 | AI-powered meeting reminder engine (agenda). |
+| [`backend/services/meeting_reminders.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/meeting_reminders.py) | 337 | 0 | 15 | 0 | 4 | AI-powered meeting reminder engine (agenda). |
 | [`backend/services/microsoft_calendar_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/microsoft_calendar_service.py) | 269 | 1 | 10 | 0 | 0 | Read-only Microsoft Graph calendars using dedicated calendar OAuth accounts. |
 | [`backend/services/microsoft_mail_service.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/microsoft_mail_service.py) | 511 | 0 | 21 | 0 | 9 | Microsoft Graph API mail service. |
 | [`backend/services/model_billing.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/model_billing.py) | 140 | 2 | 4 | 0 | 3 | Official provider plan evidence for comparison, never inference accounting. |

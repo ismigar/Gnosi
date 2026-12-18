@@ -160,3 +160,17 @@ Local recurrence skips nonexistent wall times before applying COUNT; excluded re
 The anonymous surface is exactly GET `/api/booking/public/{token}`, GET its `/slots` and POST its `/reservations`. Owner-only management lives at `/api/booking/links` and aggregate checks at `/api/booking/availability`. A durable SQLite claim serializes overlapping reservations across one owner's links and across different owners checking the same vault or external calendar before writing an event. Unrelated owners' calendars do not block one another. Idempotent replay never repeats an uncertain provider write; pending claims keep their slot blocked and are visible to the owner. Concurrent changes made directly in another calendar client cannot be made atomic with Gnosi's reservation transaction.
 
 Read dispatch selects unresolved account metadata without unlocking credentials. Authentication remains inside the selected provider adapter, and the provider/account/calendar selection is retained when accounts share an email.
+
+## Appointment reminders and travel
+
+New Gnosi appointments start with reminders 120 and 10 minutes before the start.
+Settings → Accounts → Calendar can replace or disable those defaults without changing
+existing appointments. Each appointment can independently use zero to five alerts.
+Google uses popup overrides, CalDAV uses display alarms, and Vault appointments
+notify through Gnosi while its scheduler is running. Existing Google appointments
+keep their calendar defaults until their reminders are edited.
+
+Vault and Google appointments can store different travel durations before and after the
+event; an older Vault travel value remains the duration before the appointment. Google
+stores the durations as private properties on the same event. They are restored in Gnosi
+but do not appear in Google's editor or reserve busy time.

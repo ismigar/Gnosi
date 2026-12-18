@@ -217,9 +217,9 @@ export function eventSaveActions(props: EventFormProps, state: EventFieldState, 
                         exdates: [],
                     };
                     delete newMetadata.id;
-                    for (const key of ['travel_time', 'travel_time_after']) {
-                        if (removeMetaKeys.includes(key)) delete newMetadata[key];
-                    }
+                    if (removeMetaKeys.includes('travel_time')) delete newMetadata.travel_time;
+                    if (removeMetaKeys.includes('travel_time_after')) delete newMetadata.travel_time_after;
+                    if (removeMetaKeys.includes('reminder')) delete newMetadata.reminder;
 
                     const response = await createVaultPage({
                         title: title.trim(),

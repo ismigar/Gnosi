@@ -154,3 +154,17 @@ La récurrence locale ignore les heures inexistantes avant d’appliquer COUNT ;
 L'accès anonyme est limité à GET `/api/booking/public/{token}`, GET `/slots` et POST `/reservations` sous ce lien. La gestion privée utilise `/api/booking/links` et la consultation agrégée `/api/booking/availability`. Une réservation persistante dans SQLite sérialise les créneaux des liens du même propriétaire ainsi que ceux de propriétaires différents consultant le même vault ou calendrier externe avant de créer l'événement. Les calendriers de propriétaires sans ressources partagées ne se bloquent pas entre eux. Une nouvelle tentative ne répète pas une écriture incertaine : la demande en attente bloque le créneau et reste visible au propriétaire. Les changements simultanés dans d'autres clients ne peuvent pas participer à cette transaction.
 
 La lecture sélectionne les métadonnées du compte sans déverrouiller les identifiants. L’authentification reste dans l’adaptateur du fournisseur sélectionné, et la sélection du fournisseur, du compte et du calendrier est conservée lorsque les comptes partagent une adresse électronique.
+
+## Rappels et déplacements des rendez-vous
+
+Les nouveaux rendez-vous Gnosi reçoivent des rappels 120 et 10 minutes avant leur
+début. Réglages → Comptes → Calendrier permet de modifier ou désactiver ces valeurs
+sans changer les rendez-vous existants. Un rendez-vous peut avoir de zéro à cinq
+alertes. Google utilise des notifications contextuelles, CalDAV des alarmes visuelles
+et le Vault notifie via Gnosi lorsque le planificateur tourne. Les rendez-vous Google
+existants conservent les réglages de leur calendrier jusqu'à modification des rappels.
+
+Les rendez-vous du Vault et de Google peuvent enregistrer des durées différentes
+avant et après le rendez-vous. La valeur Vault précédente est conservée pour l'aller.
+Google enregistre les deux durées comme propriétés privées du même rendez-vous.
+Gnosi les récupère, mais Google ne les affiche pas et ne bloque pas ces créneaux.
