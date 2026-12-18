@@ -128,7 +128,7 @@ def test_create_read_move_clear_readd_delete(remote: MemoryGoogle) -> None:
         assert block["visibility"] == "private"
         assert block["transparency"] == "opaque"
         assert block["reminders"] == {"useDefault": False, "overrides": []}
-        assert "Private appointment" not in block["summary"]
+        assert block["summary"] == "Temps de viatge"
         assert "attendees" not in block
     assert all(data["sendUpdates"] == "none" for _, _, data in remote.log[1:])
     assert remote.rows[parent_id]["start"] == parent["start"]
@@ -182,3 +182,23 @@ def test_new_draft_gets_blocks_after_adding_travel_but_old_events_do_not(remote:
 def test_no_companion_events_for_all_day_or_repeating_appointments(remote: MemoryGoogle, extra: dict[str, Any]) -> None:
     make_event(**extra)
     assert not remote.children()
+
+
+@pytest.mark.parametrize(("language", "title"), [
+    ("ca-ES", "Temps de viatge"),
+    ("es", "Tiempo de viaje"),
+    ("en-GB", "Travel time"),
+    ("fr-FR", "Temps de trajet"),
+])
+def test_both_blocks_use_gnosi_configured_language(
+    remote: MemoryGoogle, monkeypatch: pytest.MonkeyPatch, language: str, title: str,
+) -> None:
+    from backend.config import app_config
+    from backend.platform.notification_i18n import resolve_language
+
+    monkeypatch.setattr(google_travel_blocks, "resolve_language", resolve_language)
+    monkeypatch.setattr(app_config, "load_params", lambda **_: SimpleNamespace(settings={"language": language}))
+    make_event()
+    blocks = remote.children()
+    assert [block["summary"] for block in blocks] == [title, title]
+    assert [block["extendedProperties"]["private"]["gnosiTravelLeg"] for block in blocks] == ["before", "after"]

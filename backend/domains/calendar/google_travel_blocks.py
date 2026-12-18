@@ -12,11 +12,11 @@ from backend.platform.notification_i18n import resolve_language
 _MANAGED = "gnosiTravelBlocks"
 _PARENT = "gnosiTravelParent"
 _LEG = "gnosiTravelLeg"
-_LABELS = {
-    "ca": {"before": "Desplaçament d’anada", "after": "Desplaçament de tornada"},
-    "es": {"before": "Desplazamiento de ida", "after": "Desplazamiento de vuelta"},
-    "en": {"before": "Outbound travel", "after": "Return travel"},
-    "fr": {"before": "Trajet aller", "after": "Trajet retour"},
+_TRAVEL_TITLES = {
+    "ca": "Temps de viatge",
+    "es": "Tiempo de viaje",
+    "en": "Travel time",
+    "fr": "Temps de trajet",
 }
 
 
@@ -62,7 +62,7 @@ def travel_block_payloads(event: dict[str, Any], language: str) -> dict[str, dic
     if start is None or end is None or end <= start:
         return {}
     travel = google_travel_times(event)
-    labels = _LABELS.get(language, _LABELS["ca"])
+    title = _TRAVEL_TITLES.get(language, _TRAVEL_TITLES["ca"])
     desired: dict[str, dict[str, Any]] = {}
     for leg, key in (("before", "travel_time"), ("after", "travel_time_after")):
         if key not in travel:
@@ -70,7 +70,7 @@ def travel_block_payloads(event: dict[str, Any], language: str) -> dict[str, dic
         minutes = timedelta(minutes=int(travel[key]))
         lo, hi = (start - minutes, start) if leg == "before" else (end, end + minutes)
         desired[leg] = {
-            "summary": labels[leg],
+            "summary": title,
             "start": {"dateTime": lo.isoformat()},
             "end": {"dateTime": hi.isoformat()},
             "visibility": "private",
