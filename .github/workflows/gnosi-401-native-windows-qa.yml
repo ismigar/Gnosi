@@ -14,7 +14,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 75
     env:
-      CANDIDATE_COMMIT: ea7e958730b2ff8839c44903343796d40004ecf2
+      CANDIDATE_COMMIT: 94e03c5c4ed30abb96ddd6fdf0f80c78006d3511
       GNOSI_PYTHON_CMD: python
       NODE_OPTIONS: --max-old-space-size=4096
     steps:

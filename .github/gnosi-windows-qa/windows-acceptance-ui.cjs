@@ -30,8 +30,10 @@ async function persisted(text){
 async function dismissCompactVaultSidebar(page){
   const backdrop=page.locator('.vault-shell__backdrop');
   if(await backdrop.isVisible()){
-    await page.locator('#vault-navigation .vault-shell__drawer-close').click();
-    await backdrop.waitFor({state:'hidden'});
+    // This is the app's documented narrow-layout dismissal action. The drawer
+    // can render its close button in the DOM while styles hide the button.
+    await page.keyboard.press('Escape');
+    await backdrop.waitFor({state:'hidden',timeout:5000});
   }
 }
 async function main(){
