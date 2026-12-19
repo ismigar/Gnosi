@@ -340,7 +340,7 @@ _ACTION_DENIAL_SUFFIX_RE = re.compile(
 )
 
 _ACTION_LOCAL_NEGATION_RE = re.compile(
-    r"(?:^|\b)(?:do not|don t|never|not|no|mai|nunca|jamais|sans|sense|sin|ne|n)\s+"
+    r"(?:^|\b)(?:do not|cannot|[a-z]+n t|never|not|no|mai|nunca|jamais|sans|sense|sin|ne|n)\s+"
     r"(?:(?:actually|realment|realmente|vraiment|la|le|les|lo|los|las|els|el|en|hi|li|ls|cap|ningun|ninguna|aucun|aucune)\s+){0,3}$"
 )
 
