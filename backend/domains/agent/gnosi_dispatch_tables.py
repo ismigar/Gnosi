@@ -153,10 +153,10 @@ async def _delete_table(
     from backend.api.vault_routes import delete_table as route_delete_table
 
     table_id = str(arguments["table_id"])
-    table = await asyncio.to_thread(_table, table_id)
+    table = _table(table_id)
     if not table:
         raise LookupError("Table not found.")
-    snapshot = await asyncio.to_thread(_table_delete_snapshot, table)
+    snapshot = _table_delete_snapshot(table)
     revision_fields = ("table_revision", "views_revision", "rows_revision", "asset_revision")
     if any(str(snapshot[field]) != str(arguments.get(field) or "") for field in revision_fields):
         raise ActionConflictError(
@@ -165,9 +165,9 @@ async def _delete_table(
     row_action = str(arguments.get("row_action") or "").strip().lower()
     if row_action not in {"unlink", "delete"}:
         raise ValueError("The confirmed table row action is invalid.")
-    prepared = await asyncio.to_thread(_prepare_table_rows, snapshot, table_id)
+    prepared = _prepare_table_rows(snapshot, table_id)
     if row_action == "unlink":
-        changed, partial = await asyncio.to_thread(_unlink_table_rows, prepared)
+        changed, partial = _unlink_table_rows(prepared)
     else:
         changed, partial = await _trash_table_rows(prepared)
     if partial is not None:
@@ -186,9 +186,7 @@ async def _delete_table(
     except MetadataUnavailable:
         raise
     except Exception as error:
-        partial = await asyncio.to_thread(
-            _table_delete_conflict_result, error, row_action, changed
-        )
+        partial = _table_delete_conflict_result(error, row_action, changed)
         if partial is not None:
             if partial.get("failed_ids") == []:
                 partial["failed_ids"] = [table_id]
@@ -219,7 +217,7 @@ async def _restore_page_version(
 
     page_id = str(arguments["page_id"])
     timestamp = str(arguments["timestamp"])
-    path = await asyncio.to_thread(_resolve_page, page_id)
+    path = _resolve_page(page_id)
     if not path:
         raise LookupError("Current page not found.")
     version = _vault() / ".history" / page_id / f"{timestamp}.md"
@@ -230,17 +228,9 @@ async def _restore_page_version(
         if table and background_tasks is not None:
             background_tasks.add_task(_deps().recompute_formulas, table, page_id)
         return {"status": "success", "cleanup_status": "queued" if table and background_tasks is not None else "not_required"}
-    await asyncio.to_thread(
-        _require_file_revision,
-        path,
-        str(arguments.get("current_revision") or ""),
-        "The current page",
-    )
-    await asyncio.to_thread(
-        _require_file_revision,
-        version,
-        str(arguments.get("version_revision") or ""),
-        "The saved version",
+    _require_file_revision(path, str(arguments.get("current_revision") or ""), "The current page")
+    _require_file_revision(
+        version, str(arguments.get("version_revision") or ""), "The saved version"
     )
     tasks = background_tasks or BackgroundTasks()
     restore_version = cast(
@@ -262,7 +252,7 @@ async def _empty_trash(
     expected_entries = list(arguments.get("entries") or [])
     if _value_revision(expected_entries) != str(arguments.get("snapshot_digest") or ""):
         raise ActionConflictError("The trash snapshot is invalid.")
-    current = {item["id"]: item for item in await asyncio.to_thread(_trash_snapshot)}
+    current = {item["id"]: item for item in _trash_snapshot()}
     purged = 0
     failed_ids: list[str] = []
     freed = 0
@@ -303,9 +293,7 @@ async def _change_schema(
     from backend.api.vault_routes import save_schema
 
     schema_path = (_vault() / str(arguments["folder"]) / "schema.json").resolve()
-    current_revision = (
-        await asyncio.to_thread(_file_revision, schema_path) if schema_path.exists() else ""
-    )
+    current_revision = _file_revision(schema_path) if schema_path.exists() else ""
     if current_revision != str(arguments.get("current_revision") or ""):
         raise ActionConflictError("The schema changed after the confirmation preview.")
     save_table_schema = cast(

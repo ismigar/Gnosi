@@ -42,7 +42,6 @@ TERMINAL_STATUSES = frozenset({
 })
 ALLOWED_CONFIRMATION_ACTIONS = frozenset({
     "archive_mail",
-    "bulk_apply_template",
     "bulk_update_rows",
     "change_schema",
     "create_calendar_event",

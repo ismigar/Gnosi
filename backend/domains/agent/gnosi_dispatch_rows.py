@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
-from pathlib import Path
 from backend.platform.files.availability import MetadataUnavailable
 from backend.utils.metadata_io import read_metadata_bytes
 
@@ -12,7 +10,6 @@ from functools import partial
 
 from backend.domains.agent.gnosi_dispatch_basic import ActionHandler
 from backend.domains.agent.gnosi_mutation import same_value, storage_fields
-from backend.domains.agent.gnosi_template_actions import execute_bulk_apply_template
 from backend.domains.agent.row_titles import apply_row_title, row_title_state
 from backend.domains.agent.gnosi_support import (
     _BULK_UPDATE_LOCK,
@@ -31,7 +28,6 @@ from backend.domains.agent.gnosi_support import (
     _sidecar_snapshot,
     _table,
     _table_rows_snapshot,
-    materialize_vault_paths,
     _value_revision,
     _write_page,
 )
@@ -143,7 +139,10 @@ def _write_transaction(
     return None
 
 
-def _replace_reference_ids_in_titles_sync(arguments: dict[str, Any]) -> dict[str, Any]:
+async def _replace_reference_ids_in_titles(
+    arguments: dict[str, Any], workspace_id: str, background_tasks: Any
+) -> dict[str, Any]:
+    del workspace_id, background_tasks
     source_table_id = str(arguments.get("source_table_id") or "")
     if not _table(source_table_id):
         raise LookupError("Source table not found.")
@@ -165,13 +164,6 @@ def _replace_reference_ids_in_titles_sync(arguments: dict[str, Any]) -> dict[str
         "row_ids": [item["id"] for item in prepared[:MAX_LIST_ITEMS]],
         "truncated": len(prepared) > MAX_LIST_ITEMS,
     }
-
-
-async def _replace_reference_ids_in_titles(
-    arguments: dict[str, Any], workspace_id: str, background_tasks: Any
-) -> dict[str, Any]:
-    del workspace_id, background_tasks
-    return await asyncio.to_thread(_replace_reference_ids_in_titles_sync, arguments)
 
 
 def _prepare_bulk_updates(updates: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -215,19 +207,13 @@ def _prepare_bulk_updates(updates: list[dict[str, Any]]) -> list[dict[str, Any]]
     return prepared
 
 
-def _resolve_bulk_update_paths(updates: list[dict[str, Any]]) -> list[Path]:
-    paths: list[Path] = []
-    for update in updates:
-        row_id = str(update.get("id") or "")
-        path = _resolve_page(row_id) if row_id else None
-        if path is not None:
-            paths.append(path)
-    return paths
-
-
-def _bulk_update_rows_sync(
-    arguments: dict[str, Any], updates: list[dict[str, Any]]
+async def _bulk_update_rows(
+    arguments: dict[str, Any], workspace_id: str, background_tasks: Any
 ) -> dict[str, Any]:
+    del workspace_id, background_tasks
+    updates = list(arguments.get("updates") or [])
+    if not updates or len(updates) > MAX_LIST_ITEMS:
+        raise ValueError("The bulk update size is invalid.")
     with _BULK_UPDATE_LOCK:
         if arguments.get("view_scope") is not None:
             from backend.domains.agent.title_replacements import validate_title_view
@@ -246,20 +232,7 @@ def _bulk_update_rows_sync(
     }
 
 
-async def _bulk_update_rows(
-    arguments: dict[str, Any], workspace_id: str, background_tasks: Any
-) -> dict[str, Any]:
-    del workspace_id, background_tasks
-    updates = list(arguments.get("updates") or [])
-    if not updates or len(updates) > MAX_LIST_ITEMS:
-        raise ValueError("The bulk update size is invalid.")
-    target_paths = await asyncio.to_thread(_resolve_bulk_update_paths, updates)
-    await materialize_vault_paths(target_paths)
-    return await asyncio.to_thread(_bulk_update_rows_sync, arguments, updates)
-
-
 ROW_HANDLERS: dict[str, ActionHandler] = {
     "replace_reference_ids_in_titles": _replace_reference_ids_in_titles,
     "bulk_update_rows": _bulk_update_rows,
-    "bulk_apply_template": execute_bulk_apply_template,
 }

@@ -2,12 +2,7 @@
 
 from __future__ import annotations
 
-from backend.utils.metadata_io import (
-    MetadataUnavailable,
-    read_metadata_bytes,
-    read_metadata_text,
-    vault_file_snapshot_async,
-)
+from backend.utils.metadata_io import MetadataUnavailable, read_metadata_bytes, read_metadata_text
 
 import hashlib
 import json
@@ -142,36 +137,6 @@ def _require_file_revision(path: Path, expected: str, target: str) -> None:
         raise ActionConflictError(f"{target} changed after the confirmation preview.")
 
 
-async def materialize_vault_paths(
-    paths: Iterable[Path],
-    *,
-    concurrency: int = 4,
-) -> None:
-    """Ask the storage provider to download only the required vault files on demand."""
-    import asyncio
-
-    unique: List[Path] = []
-    seen: set[Path] = set()
-    for path in paths:
-        if path not in seen and path.exists():
-            seen.add(path)
-            unique.append(path)
-    if not unique:
-        return
-    try:
-        root: Optional[Path] = _vault()
-    except RuntimeError:
-        root = None
-    semaphore = asyncio.Semaphore(max(1, min(concurrency, 8)))
-
-    async def _one(target: Path) -> None:
-        async with semaphore:
-            with await vault_file_snapshot_async(target, root=root):
-                return
-
-    await asyncio.gather(*(_one(item) for item in unique))
-
-
 def _contact_snapshot(contact: Any) -> Dict[str, Any]:
     return {
         "id": str(contact.id),
@@ -228,11 +193,11 @@ async def _mail_message_snapshot(
     folder: str = "",
 ) -> Optional[Dict[str, str]]:
     """Resolve an account-bound message locally or from its remote provider."""
-    import asyncio
-
-    local = await asyncio.to_thread(_mail_message_preview, account, message_id)
+    local = _mail_message_preview(account, message_id)
     if local:
         return local
+
+    import asyncio
 
     from backend.api.mail_routes import get_message
 

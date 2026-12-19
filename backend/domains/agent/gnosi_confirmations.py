@@ -240,26 +240,6 @@ def bulk_update_rows(updates: List[Dict[str, Any]], view_scope: Optional[Dict[st
 
 
 @_typed_tool
-def bulk_apply_template(
-    template_id_or_title: str,
-    page_ids_or_titles: Optional[List[str]] = None,
-    table_id_or_name: Optional[str] = None,
-    filter_field: Optional[str] = None,
-    filter_value: Optional[str] = None,
-) -> str:
-    """Prepares applying a table template to selected or filtered rows and waits for confirmation."""
-    from backend.domains.agent.gnosi_template_actions import prepare_bulk_apply_template
-
-    return prepare_bulk_apply_template(
-        template_id_or_title=template_id_or_title,
-        page_ids_or_titles=page_ids_or_titles,
-        table_id_or_name=table_id_or_name,
-        filter_field=filter_field,
-        filter_value=filter_value,
-    )
-
-
-@_typed_tool
 def replace_reference_ids_in_titles(
     source_table_id_or_name: str,
     reference_tables: Dict[str, str],

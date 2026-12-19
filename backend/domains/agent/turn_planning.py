@@ -52,7 +52,7 @@ DOMAIN_ALIASES = {
         "evento",
     ),
     "contacts": ("contact", "contacte", "contacto"),
-    "tasks": ("task", "tasca", "tasques", "tarea", "todo", "pendent"),
+    "tasks": ("task", "tasca", "tarea", "todo", "pendent"),
     "reader": ("reader", "news", "noticia", "noticies", "article", "rss", "feed", "unread"),
     "vault": (
         "vault",
@@ -76,13 +76,6 @@ DOMAIN_ALIASES = {
         "source",
         "projecte",
         "proyecto",
-        "plantilla",
-        "template",
-        "modele",
-        "etiqueta",
-        "tag",
-        "fila",
-        "row",
     ),
     "files": (
         "file",
@@ -119,10 +112,6 @@ DOMAIN_TOOL_MARKERS = {
         "context",
         "memory",
         "resource",
-        "row",
-        "tag",
-        "template",
-        "title",
     ),
     "files": ("file", "folder", "directory"),
     "web": ("web", "browser", "url", "http", "search"),
@@ -190,36 +179,17 @@ def normalize_request_text(value: Any) -> str:
     return " ".join(re.sub(r"[^a-z0-9]+", " ", plain).split())
 
 
-_CATALAN_ROW_FILES_RE = re.compile(
-    r"\b(?:les|aquestes|aquelles|unes|totes|quines|quantes|dues|tres|moltes|poques|algunes)"
-    r"\s+(?:\d+\s+)?files\b"
-)
-_CATALAN_ROW_CONTEXT_RE = re.compile(
-    r"\b(?:plantilla|taula|etiqueta|aplica|actualitza|sense|amb|totes|registres)\b"
-)
-_FILESYSTEM_CUE_RE = re.compile(
-    r"\b(?:fitxer|fitxers|arxiu|arxius|carpeta|carpetes|directori|directory|folder|path)\b"
-)
-
-
 def detect_request_domains(message: str) -> list[str]:
     """Return explicit request domains without inferring them from attachments."""
     text = f" {normalize_request_text(message)} "
-    search_text = _CATALAN_ROW_FILES_RE.sub(" fila ", text)
-    if (
-        re.search(r"\bfiles\b", search_text)
-        and _CATALAN_ROW_CONTEXT_RE.search(search_text)
-        and not _FILESYSTEM_CUE_RE.search(search_text)
-    ):
-        search_text = re.sub(r"\bfiles\b", "fila", search_text)
     domains = []
     for domain, aliases in DOMAIN_ALIASES.items():
-        if any(re.search(rf"\b{re.escape(alias)}\w*\b", search_text) for alias in aliases):
+        if any(re.search(rf"\b{re.escape(alias)}\w*\b", text) for alias in aliases):
             domains.append(domain)
     if "vault" in domains and any(domain != "vault" for domain in domains):
         explicit_vault_container = re.search(
             r"\b(?:vault|wiki|taula|taules|tabla|tablas|table|tables|database)\b",
-            search_text,
+            text,
         )
         if not explicit_vault_container:
             domains.remove("vault")
@@ -258,8 +228,7 @@ def _response_language(message: str) -> str:
 
 _NEGATED_ACTION_RE = re.compile(
     r"^(?:(?:si us plau|por favor|please|s il vous plait)\s+)?"
-    r"(?:(?:no|do not|don t|never|mai|nunca|jamais|ne)\b|"
-    r"n\s+(?=[a-z]+.*\b(?:pas|jamais|plus|rien|aucun|aucune)\b))"
+    r"(?:no|do not|don t|never|mai|nunca|jamais|ne)\b"
 )
 
 _ATTACHED_PAGE_PRIORITY_TOOLS = (
@@ -375,7 +344,7 @@ def build_turn_plan(
             context_requested
             and has_vault_context
             and _tool_matches_domains(name, ["vault"])
-            and (not domains or "vault" in domains or set(domains) <= {"tasks"})
+            and (not domains or "vault" in domains)
         )
         domain_tool = bool(
             domains

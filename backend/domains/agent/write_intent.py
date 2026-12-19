@@ -9,16 +9,11 @@ from typing import Optional, Sequence
 
 def _mask_quoted_text(text: str) -> str:
     """Mask quoted/code spans so examples and copied instructions grant nothing."""
-    # Two possible closing quotes (e.g. a plural possessive) can hide a
-    # denial or expose a quoted order. Do not infer intent in that case.
-    if any(len(re.findall(r"’(?!\w)", part)) > 1 for part in text.split("‘")[1:]):
-        return " " * len(text)
     patterns = (
         r"```.*?```",
         r"`[^`]*`",
         r'"[^"]*"',
         r"“[^”]*”",
-        r"‘[^‘]*?’(?!\w)",
         r"«[^»]*»",
         # Pair-delimited single quotes are examples/quotations too. The
         # surrounding-boundary checks preserve apostrophes inside words such
@@ -33,7 +28,7 @@ def _mask_quoted_text(text: str) -> str:
             masked,
             flags=re.DOTALL,
         )
-    return masked.replace("’", "'")
+    return masked
 
 
 def _affirmative_pattern_present(text: str, patterns: Sequence[str]) -> bool:
@@ -71,8 +66,8 @@ def _affirmative_pattern_present(text: str, patterns: Sequence[str]) -> bool:
         return False
 
     negations = re.compile(
-        r"\b(?:do not|cannot|[a-z]+n't|never|not|no|mai|nunca|jamais|sans|sense|sin|without)\b"
-        r"|\b(?:ne\b|n'[\wÀ-ÿ]+).*\b(?:pas|rien|jamais|plus|aucun|aucune)\b",
+        r"\b(?:do not|don't|never|not|no|mai|nunca|jamais|sans|sense)\b"
+        r"|\bne\b.*\bpas\b",
         re.IGNORECASE,
     )
     meta_context = re.compile(
@@ -80,37 +75,20 @@ def _affirmative_pattern_present(text: str, patterns: Sequence[str]) -> bool:
         r"explain|describe|analy[sz]e|tell me|"
         r"how\s+(?:to|do|can|could|would|should)|"
         r"what\s+(?:happens|would happen)|whether|"
-        r"can (?:i|we)|could (?:i|we)|may (?:i|we)|should (?:i|we)|"
-        r"did (?:i|you|we)|do (?:i|we) (?:need|have) to|"
-        r"is it possible|és possible|es posible|est-il possible|"
-        r"before\s+you|if\s+(?:you|i|we)|"
+        r"can i|could i|may i|before\s+you|if\s+(?:you|i|we)|"
         r"documentation|docs?|phrase|example|"
         r"explica|analitza|com\s+(?:puc|podria|es pot|cal)|"
-        r"què\s+passaria|abans\s+(?:que|de|d)|si\s+(?:tu|jo|et)|"
+        r"què\s+passaria|abans\s+(?:que|de)|si\s+(?:tu|jo|et)|"
         r"documentació|frase|exemple|"
         r"analiza|cómo\s+(?:puedo|podría|se puede)|qué\s+pasaría|"
         r"puedo|podría|antes\s+de|si\s+(?:tú|yo|te)|"
         r"documentación|ejemplo|"
         r"explique|analyse|comment\s+(?:puis-je|peut-on|faire)|"
-        r"que\s+se\s+passerait|puis-je|avant\s+(?:de|d)|"
-        r"est-ce\s+qu(?:e)?|dois-je|devrais-je|faut-il|ai-je|"
-        r"si\s+(?:tu|je|j|on|vous)|documentation|phrase|exemple"
+        r"que\s+se\s+passerait|puis-je|avant\s+de|"
+        r"si\s+(?:tu|je|vous)|documentation|phrase|exemple"
         r")\b",
         re.IGNORECASE,
     )
-    denial_clause = re.compile(
-        r"^(?:(?:però|pero|but|mais|si us plau|por favor|please|s'il vous plaît|"
-        r"actually|realment|realmente|vraiment)\s+)*"
-        r"(?:(?:do not|cannot|[a-z]+n't|never|not|no|mai|nunca|jamais|ne)\b|"
-        r"n'[\wÀ-ÿ]+.*\b(?:pas|rien|jamais|plus|aucun|aucune)\b)",
-        re.IGNORECASE,
-    )
-    if any(
-        denial_clause.match(part.strip())
-        for part in re.split(r"[.!?\n;]+", masked)
-        if part.strip()
-    ):
-        return False
     for pattern in patterns:
         start = 0
         while True:
@@ -471,16 +449,6 @@ def _explicit_brain_write_tool_names(
             "replace the schema",
             "cambia el esquema",
             "modifie le schéma",
-        ),
-        "bulk_apply_template": (
-            "aplica la plantilla",
-            "aplica'ls-hi la plantilla",
-            "aplica'ls la plantilla",
-            "aplica-hi la plantilla",
-            "apply the template",
-            "apply template",
-            "aplícales la plantilla",
-            "applique le modèle",
         ),
         "bulk_update_rows": (
             "actualitza massivament",
