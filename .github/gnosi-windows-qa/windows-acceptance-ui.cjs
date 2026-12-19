@@ -85,7 +85,16 @@ async function main(){
     await dismissCompactVaultSidebar(page);
     proof.note=await typeBody(scenario==='fresh'?fresh:before);
   } else {
-    await sidebar.getByRole('button',{name:title,exact:true}).click();
+    const wiki=sidebar.getByRole('button',{name:'Wiki',exact:true});
+    await wiki.waitFor({state:'visible'});
+    if(await wiki.getAttribute('aria-expanded')==='false'){
+      await wiki.click();
+    }
+    // Both releases render the clickable note row as a div, not a button.
+    const noteRow=sidebar.locator('[data-vault-page-id]').filter({
+      has:page.getByText(title,{exact:true})
+    });
+    await noteRow.getByText(title,{exact:true}).click();
     await editor.waitFor({state:'visible'});
     await dismissCompactVaultSidebar(page);
     if(mode==='edit'){
