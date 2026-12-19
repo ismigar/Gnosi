@@ -115,4 +115,30 @@ describe('VaultMarkdown', () => {
         expect(html).toContain('data-gnosi-highlight="orange"');
         expect(html).toContain('background-color:var(--gnosi-highlight-orange-bg)');
     });
+    it('renders Markdown list items with nested sub-items as collapsible disclosures while keeping flat items plain', () => {
+        const md = [
+            '1. Parent idea',
+            '   - Child one',
+            '   - Child two',
+            '     - Grandchild',
+            '2. Flat item',
+        ].join('\n');
+        const view = mountTestComponent(<VaultMarkdown md={md} />);
+        const disclosures = view.container.querySelectorAll<HTMLDetailsElement>('details.vault-markdown-list-toggle');
+        expect(disclosures).toHaveLength(2);
+        expect(disclosures[0]?.open).toBe(false);
+        expect(disclosures[1]?.open).toBe(false);
+        expect(disclosures[0]?.querySelector('.vault-markdown-list-toggle__summary')?.textContent).toContain('Parent idea');
+        expect(disclosures[0]?.querySelector('.vault-markdown-list-toggle__children')?.textContent).toContain('Child one');
+        expect(disclosures[1]?.querySelector('.vault-markdown-list-toggle__summary')?.textContent).toContain('Child two');
+        expect(disclosures[1]?.querySelector('.vault-markdown-list-toggle__children')?.textContent).toContain('Grandchild');
+
+        const flatItem = Array.from(view.container.querySelectorAll('li')).find(
+            (li) => li.textContent === 'Flat item',
+        );
+        expect(flatItem).toBeDefined();
+        expect(flatItem?.querySelector('details')).toBeNull();
+        expect(flatItem?.classList.contains('vault-markdown-list-item--collapsible')).toBe(false);
+        view.unmount();
+    });
 });

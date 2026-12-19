@@ -297,3 +297,80 @@ body.gnosi-toggle-nesting .prosemirror-dropcursor-inline {
     outline-offset: 2px;
     border-radius: 3px;
 }
+
+/* Collapsible nested Markdown list items (bullet, numbered, checklist) */
+.bn-editor .bn-block-outer[data-gnosi-list-collapsible="true"] > .bn-block {
+    position: relative;
+}
+
+.bn-editor .bn-block-group:has(> .bn-block-outer[data-gnosi-list-collapsible="true"])
+    > .bn-block-outer
+    > .bn-block:has(> .bn-block-content:is([data-content-type="bulletListItem"], [data-content-type="numberedListItem"], [data-content-type="checkListItem"]))
+    > .bn-block-content {
+    padding-inline-start: 1.35rem;
+}
+
+.bn-editor .bn-block-outer[data-gnosi-list-collapsed="true"] > .bn-block > .bn-block-group {
+    display: none;
+}
+
+.bn-editor .gnosi-list-toggle-button {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: 0.22rem;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-tertiary);
+    cursor: pointer;
+    opacity: 0.72;
+    transition: background-color 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+
+.bn-editor .bn-block-outer[data-gnosi-list-collapsible="true"]:hover > .bn-block > .gnosi-list-toggle-button,
+.bn-editor .gnosi-list-toggle-button:hover,
+.bn-editor .gnosi-list-toggle-button:focus-visible,
+.bn-editor .bn-block-outer[data-gnosi-list-collapsed="true"] > .bn-block > .gnosi-list-toggle-button {
+    opacity: 1;
+}
+
+.bn-editor .gnosi-list-toggle-button:hover {
+    background-color: var(--bg-hover, var(--bn-colors-hovered-background));
+    color: var(--text-primary);
+}
+
+.bn-editor .bn-block-outer[data-gnosi-list-collapsed="true"] > .bn-block > .gnosi-list-toggle-button {
+    color: var(--gnosi-primary);
+}
+
+.bn-editor .gnosi-list-toggle-button:focus-visible {
+    outline: 2px solid var(--gnosi-primary);
+    outline-offset: 1px;
+}
+
+.bn-editor .gnosi-list-toggle-button svg {
+    width: 0.9rem;
+    height: 0.9rem;
+    rotate: 0deg;
+}
+
+.bn-editor .bn-block-outer[data-gnosi-list-collapsed="true"] > .bn-block > .gnosi-list-toggle-button svg {
+    rotate: -90deg;
+}
+
+.bn-editor:dir(rtl) .bn-block-outer[data-gnosi-list-collapsed="true"] > .bn-block > .gnosi-list-toggle-button svg {
+    rotate: 90deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .bn-editor .gnosi-list-toggle-button svg {
+        transition: rotate 0.18s ease;
+    }
+}

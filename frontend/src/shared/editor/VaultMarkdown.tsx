@@ -1,4 +1,4 @@
-import { createContext, forwardRef, useCallback, useContext, useId, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
+import { Children, createContext, forwardRef, isValidElement, useCallback, useContext, useId, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import ReactMarkdown, { defaultUrlTransform, type Components, type ExtraProps } from 'react-markdown';
 import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
@@ -79,6 +79,49 @@ function stableMarkdownRenderer<Tag extends DynamicMarkdownTag>(tag: Tag) {
 
 const ORDERED_LIST_CLASS = 'my-2 list-decimal pl-10 tabular-nums';
 
+function MarkdownUl({ node: _node, ...props }: ComponentPropsWithoutRef<'ul'> & ExtraProps) {
+    return <ul className="my-2 list-disc pl-5" {...props} />;
+}
+
+function MarkdownOl({ node: _node, ...props }: ComponentPropsWithoutRef<'ol'> & ExtraProps) {
+    return <ol className={ORDERED_LIST_CLASS} {...props} />;
+}
+
+function isNestedMarkdownList(child: ReactNode): boolean {
+    if (!isValidElement(child)) return false;
+    return child.type === MarkdownUl || child.type === MarkdownOl || child.type === 'ul' || child.type === 'ol';
+}
+
+function CollapsibleMarkdownListItem({
+    children,
+    className,
+    node: _node,
+    ...rest
+}: ComponentPropsWithoutRef<'li'> & ExtraProps) {
+    const items = Children.toArray(children);
+    const firstListIndex = items.findIndex(isNestedMarkdownList);
+    if (firstListIndex < 0) {
+        return <li className={className} {...rest}>{children}</li>;
+    }
+    const summaryChildren = items.slice(0, firstListIndex);
+    const nestedChildren = items.slice(firstListIndex);
+    const itemClass = className
+        ? `${className} vault-markdown-list-item--collapsible`
+        : 'vault-markdown-list-item--collapsible';
+    return (
+        <li className={itemClass} {...rest}>
+            <details className="vault-markdown-list-toggle">
+                <summary className="vault-markdown-list-toggle__summary">
+                    <span className="vault-markdown-list-toggle__label">{summaryChildren}</span>
+                </summary>
+                <div className="vault-markdown-list-toggle__children">
+                    {nestedChildren}
+                </div>
+            </details>
+        </li>
+    );
+}
+
 const MARKDOWN_COMPONENTS: Components = {
     a: stableMarkdownRenderer('a'),
     img: stableMarkdownRenderer('img'),
@@ -87,8 +130,9 @@ const MARKDOWN_COMPONENTS: Components = {
     h1: (props) => <h1 className="my-2 text-2xl font-bold text-[var(--text-primary)]" {...props} />,
     h2: (props) => <h2 className="my-2 text-xl font-bold text-[var(--text-primary)]" {...props} />,
     h3: (props) => <h3 className="my-2 text-lg font-semibold text-[var(--text-primary)]" {...props} />,
-    ul: (props) => <ul className="my-2 list-disc pl-5" {...props} />,
-    ol: (props) => <ol className={ORDERED_LIST_CLASS} {...props} />,
+    ul: MarkdownUl,
+    ol: MarkdownOl,
+    li: CollapsibleMarkdownListItem,
     blockquote: (props) => <blockquote className="my-2 pl-3 italic text-[var(--text-tertiary)]" {...props} />,
 };
 const INLINE_MARKDOWN_COMPONENTS: Components = {
