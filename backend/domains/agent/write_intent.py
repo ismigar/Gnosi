@@ -9,12 +9,16 @@ from typing import Optional, Sequence
 
 def _mask_quoted_text(text: str) -> str:
     """Mask quoted/code spans so examples and copied instructions grant nothing."""
+    # Two possible closing quotes (e.g. a plural possessive) can hide a
+    # denial or expose a quoted order. Do not infer intent in that case.
+    if any(len(re.findall(r"’(?!\w)", part)) > 1 for part in text.split("‘")[1:]):
+        return " " * len(text)
     patterns = (
         r"```.*?```",
         r"`[^`]*`",
         r'"[^"]*"',
         r"“[^”]*”",
-        r"‘[^‘]*’(?!\w)",
+        r"‘[^‘]*?’(?!\w)",
         r"«[^»]*»",
         # Pair-delimited single quotes are examples/quotations too. The
         # surrounding-boundary checks preserve apostrophes inside words such
@@ -67,7 +71,7 @@ def _affirmative_pattern_present(text: str, patterns: Sequence[str]) -> bool:
         return False
 
     negations = re.compile(
-        r"\b(?:do not|don't|shouldn't|mustn't|never|not|no|mai|nunca|jamais|sans|sense|sin|without)\b"
+        r"\b(?:do not|cannot|[a-z]+n't|never|not|no|mai|nunca|jamais|sans|sense|sin|without)\b"
         r"|\b(?:ne\b|n'[\wÀ-ÿ]+).*\b(?:pas|rien|jamais|plus|aucun|aucune)\b",
         re.IGNORECASE,
     )
@@ -97,7 +101,7 @@ def _affirmative_pattern_present(text: str, patterns: Sequence[str]) -> bool:
     denial_clause = re.compile(
         r"^(?:(?:però|pero|but|mais|si us plau|por favor|please|s'il vous plaît|"
         r"actually|realment|realmente|vraiment)\s+)*"
-        r"(?:(?:do not|don't|shouldn't|mustn't|never|not|no|mai|nunca|jamais|ne)\b|"
+        r"(?:(?:do not|cannot|[a-z]+n't|never|not|no|mai|nunca|jamais|ne)\b|"
         r"n'[\wÀ-ÿ]+.*\b(?:pas|rien|jamais|plus|aucun|aucune)\b)",
         re.IGNORECASE,
     )
