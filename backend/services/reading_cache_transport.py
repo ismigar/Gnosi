@@ -41,6 +41,10 @@ def _without_repeated_contract(item: Any, output: dict[str, Any], *, explicit_ca
 REVIEW_PREFIX = ("reading_engine", "phase", "resource", "language", "global_map", "all_notes_map", "properties",
                  "source_document", "available_originals")
 _STANDARD_PREFIX_MODELS = frozenset({"gpt-5.6-luna", "gpt-6.2-sol"})
+_SINGLE_TURN_PREFIX_PHASES = frozenset({
+    "verify", "interpret", "source-repair", "source-assessment",
+    "source-disposition", "source-audit", "source-audit-batch",
+})
 
 
 def format_after_prefix(parameters: dict[str, Any]) -> dict[str, Any]:
@@ -134,7 +138,14 @@ def _review_context(item: Any, output: dict[str, Any]) -> tuple[dict[str, Any], 
         payload = json.loads(envelope["input"])
     except (ValueError, KeyError, TypeError):
         return None
-    if not isinstance(payload, dict) or payload.get("phase") != "verify" or not payload.get("global_map"):
+    if not isinstance(payload, dict):
+        return None
+    phase = payload.get("phase")
+    if phase not in _SINGLE_TURN_PREFIX_PHASES:
+        return None
+    if phase == "verify" and not payload.get("global_map"):
+        return None
+    if phase != "verify" and not (payload.get("resource") or payload.get("global_map")):
         return None
     keys = (*REVIEW_PREFIX, "instruction")
     shared = {key: payload[key] for key in keys if key in payload}
