@@ -14,14 +14,21 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 75
     env:
-      CANDIDATE_COMMIT: 3f951037271a27a1b180beb84beee7245b505721
+      CANDIDATE_COMMIT: 7cb3a33d8f2a6a29b9d776cbbc085b036c3041ed
       GNOSI_PYTHON_CMD: python
       NODE_OPTIONS: --max-old-space-size=4096
     steps:
       - name: Checkout the exact packaging-fix candidate
         uses: actions/checkout@v7
         with:
-          ref: 3f951037271a27a1b180beb84beee7245b505721
+          ref: 7cb3a33d8f2a6a29b9d776cbbc085b036c3041ed
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Checkout the test harness separately from the build
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: qa-harness
           persist-credentials: false
           fetch-depth: 1
       - name: Set up pnpm
@@ -88,3 +95,28 @@ jobs:
           "Installer size: $($installer.Length) bytes" >> $env:GITHUB_STEP_SUMMARY
           "Installer SHA-256: $digest" >> $env:GITHUB_STEP_SUMMARY
           "This diagnostic publishes neither a release nor installer artifacts." >> $env:GITHUB_STEP_SUMMARY
+      - name: Verify fresh install and real in-place update with the same installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          Set-Location $env:GNOSI_QA_ROOT
+          $installer = (Resolve-Path -LiteralPath desktop/dist/Gnosi-4.0.1-Setup.exe).Path
+          $digest = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          $playwright = (Resolve-Path -LiteralPath node_modules/.pnpm/playwright@1.62.1/node_modules/playwright).Path
+          $harness = Join-Path $env:GITHUB_WORKSPACE 'qa-harness/.github/gnosi-windows-qa/windows-acceptance.ps1'
+          $fresh = Join-Path $env:RUNNER_TEMP 'gnosi-x64-fresh-qa'
+          $upgrade = Join-Path $env:RUNNER_TEMP 'gnosi-x64-upgrade-qa'
+          try {
+            & $harness -Scenario fresh -CandidateInstaller $installer -CandidateSha256 $digest -SourceSha $env:CANDIDATE_COMMIT -PlaywrightModule $playwright -EvidenceDirectory $fresh -UninstallAfterFresh
+            & $harness -Scenario upgrade -CandidateInstaller $installer -CandidateSha256 $digest -SourceSha $env:CANDIDATE_COMMIT -PlaywrightModule $playwright -EvidenceDirectory $upgrade
+          } finally {
+            foreach ($item in @($fresh, $upgrade)) {
+              $receiptPath = Join-Path $item 'windows-acceptance.json'
+              if (Test-Path -LiteralPath $receiptPath -PathType Leaf) {
+                $receipt = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json
+                Write-Host ($receipt | ConvertTo-Json -Depth 15)
+                "Scenario $($receipt.scenario): $($receipt.status)" >> $env:GITHUB_STEP_SUMMARY
+              }
+            }
+          }
