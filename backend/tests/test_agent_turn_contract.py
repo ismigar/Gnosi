@@ -413,3 +413,154 @@ def test_short_greeting_with_attached_page_stays_conversation_without_tools():
 
     assert plan["mode"] == "conversation"
     assert plan["allowed_tool_names"] == []
+
+
+def test_natural_orders_on_all_records_plan_as_action_with_confirmation_gated_vault_tools():
+    prompts = (
+        "Totes les notes de tipús índex aplica'ls-hi la plantilla Nota índex",
+        "Totes les notes que no tenen plantilla aplica'ls-hi la plantilla Nota índex",
+        "A totes les notes de filosofia posa'ls l'etiqueta filosofia",
+        "Aplica la plantilla Nota índice a todas las notas de tipo índice",
+        "Apply the index template to all index notes",
+        "Applique le modèle Note index à toutes les notes de type index",
+        "Marca totes les tasques pendents com a completades",
+        "Tag every task in this table as urgent",
+        "Aplica la plantilla a totes les files",
+        "Actualitza totes les files sense plantilla",
+        "Files sense plantilla: aplica'ls la plantilla Nota índex",
+        "Busca totes les notes de filosofia i posa'ls l'etiqueta filosofia",
+        "Apply the template to all notes that do not have a template",
+        "Apply the template to all notes that don't have a template",
+        "Tag all tasks that don't have a tag yet",
+        "Applique le modèle Note index à toutes les notes qui n'ont pas de modèle",
+        "Ajoute l'étiquette philosophie à toutes les notes qui ne sont pas encore étiquetées",
+    )
+    tools = [
+        {"name": "inventory_context", "effects": ["read"], "dynamic_context": True},
+        {"name": "query_context_table", "effects": ["read"], "dynamic_context": True},
+        {"name": "update_page", "effects": ["local_write"], "confirmation": "explicit_request"},
+        {"name": "bulk_update_rows", "effects": ["bulk_write"], "confirmation": "always"},
+        {"name": "add_tags", "effects": ["local_write"], "confirmation": "explicit_request"},
+        {"name": "delete_page", "effects": ["destructive"], "confirmation": "always"},
+        {"name": "delete_table", "effects": ["destructive"], "confirmation": "always"},
+    ]
+    refs = [{"id": "table:brain", "type": "table", "ref": "brain", "label": "Cervell digital"}]
+
+    for message in prompts:
+        plan = factory.build_agent_turn_plan(
+            message,
+            context_refs=refs,
+            tool_metadata=tools,
+        )
+        assert plan["mode"] == "action", message
+        assert plan["required_tool"] is None, message
+        assert plan["budgets"]["max_model_calls"] > 0, message
+        assert {"inventory_context", "bulk_update_rows", "add_tags", "update_page"} <= set(
+            plan["allowed_tool_names"]
+        ), message
+        assert "delete_page" not in plan["allowed_tool_names"], message
+        assert "delete_table" not in plan["allowed_tool_names"], message
+
+
+def test_questions_negations_and_quoted_verbs_do_not_trigger_action_mode():
+    cases = (
+        ("Quines notes tenen l'etiqueta filosofia?", "inventory"),
+        ("Show me all notes with the tag philosophy", "inventory"),
+        ("Quin format tenen les notes?", "inventory"),
+        ("List all complete tasks", "inventory"),
+        ("Mostra'm la llista completa de notes", "inventory"),
+        ("Muéstrame la lista completa de notas", "inventory"),
+        ("Mostra'm la taula completa", "inventory"),
+        ("Mostra totes les notes amb descripció buida", "inventory"),
+        ("Llista totes les notes amb plantilla buida", "inventory"),
+        ("Lista todas las notas con descripción vacía", "inventory"),
+        ("Liste toutes les notes avec une description vide", "inventory"),
+        ("Find all notes with empty titles", "inventory"),
+        ("Show me all notes with duplicate titles", "inventory"),
+        ("Llista totes les tasques per completar", "inventory"),
+        ("Mostra el programa del curs", "inventory"),
+        ("Find the phone number of Joan", "lookup"),
+        ("Find the nearest grocery store", "lookup"),
+        ("Resumeix els punts clau de la nota sobre com aplicar plantilles", "analysis"),
+        ("Summarize the notes on how to write clean code", "analysis"),
+        ("Com puc aplicar una plantilla a totes les notes?", "lookup"),
+        ("Show me how to archive email", "lookup"),
+        ("Llista totes les notes de filosofia i mostra el seu format", "inventory"),
+        ("List all notes and show their format", "inventory"),
+        ("Find all notes and show their link", "inventory"),
+        ("Liste toutes les notes qui ont un ancien format", "inventory"),
+        ("Liste toutes les notes et montre le nouveau format", "inventory"),
+        ("Montre toutes les notes et affiche le dernier tag", "inventory"),
+        ("Abans d'aplicar la plantilla, llista totes les notes", "inventory"),
+        ("Avant d'appliquer le modèle, liste toutes les notes", "inventory"),
+        ("Totes les tasques per completar", "inventory"),
+        ("Todas las tareas por completar", "inventory"),
+        ('Mostra les entrades de la taula on recurs és "Aplica la plantilla"', "inventory"),
+    )
+    for message, expected in cases:
+        assert factory._request_mode(message) == expected, message
+
+    for negated in (
+        "No apliquis la plantilla a totes les notes",
+        "N'applique pas le modèle à toutes les notes",
+        "N'applique jamais le modèle à toutes les notes",
+        "N'ajoute pas d'étiquettes aux notes",
+        "N'édite pas les notes",
+        "Update the page, but do not actually change anything",
+        "Apply the template to all notes, don't change anything",
+        "Apply the template to all notes, please don't apply anything yet",
+        "Applique le modèle à toutes les notes, n'applique rien encore",
+        "Applique le modèle à toutes les notes, s'il vous plaît n'édite rien",
+        "Applique le modèle à toutes les notes sans rien modifier",
+        "Aplica la plantilla a totes les notes, sense aplicar res",
+        "Aplica la plantilla a todas las notas sin aplicar cambios",
+        "Apply the template to all notes without saving",
+        "Apply the template to all notes. Do not actually change anything.",
+        "Apply the template to all notes without modifying anything",
+        "Aplica la plantilla a totes les notes, però sense tocar res",
+        "Aplica la plantilla a totes les notes. No facis cap canvi realment.",
+        "Aplica la plantilla a totes les notes, no apliquis res encara",
+        "A totes les notes, si us plau no els posis cap etiqueta",
+        "Can this agent apply a template to all notes?",
+        "Can you explain how to apply a template to all notes?",
+        "Em pots explicar com aplicar una plantilla a totes les notes?",
+        "¿Puedes explicar cómo aplicar una plantilla a todas las notas?",
+        "Peux-tu m'expliquer comment appliquer un modèle à toutes les notes ?",
+        "Tell me how to apply a template to all notes",
+        "Puc aplicar la plantilla a totes les notes?",
+        "¿Puedo aplicar la plantilla a todas las notas?",
+        "Can I apply the template to all notes?",
+        "Should I apply the template to all notes?",
+        "Did I apply the template to all notes?",
+        "Did you apply the template to all notes?",
+        "Do I need to apply the template to all notes?",
+        "He d'aplicar la plantilla a totes les notes?",
+        "Cal aplicar la plantilla a totes les notes?",
+        "¿Debo aplicar la plantilla a todas las notas?",
+        "¿Tengo que aplicar la plantilla a todas las notas?",
+        "Dois-je appliquer le modèle à toutes les notes ?",
+        "Faut-il appliquer le modèle à toutes les notes ?",
+        "Ai-je appliqué le modèle à toutes les notes ?",
+        "Est-ce que j'ai appliqué le modèle à toutes les notes ?",
+        "Is it possible to apply the template to all notes?",
+        "És possible aplicar la plantilla a totes les notes?",
+        "¿Es posible aplicar la plantilla a todas las notas?",
+        "Est-il possible d'appliquer le modèle à toutes les notes ?",
+        "Est-ce que je peux appliquer le modèle à toutes les notes ?",
+        "I don't know how to apply a template to all notes",
+        "Hauria d'aplicar la plantilla a totes les notes?",
+        "¿Debería aplicar la plantilla a todas las notas?",
+        "Devrais-je appliquer le modèle à toutes les notes ?",
+        "Est-ce qu'il faut appliquer le modèle à toutes les notes ?",
+        "Est-ce qu'on peut appliquer le modèle à toutes les notes ?",
+        "Est-ce qu'on doit appliquer le modèle à toutes les notes ?",
+        "Should we apply the template to all notes?",
+        "Do we need to apply the template to all notes?",
+        "Did we apply the template to all notes?",
+        "Would applying the template change the tags?",
+        "Si on applique le modèle à toutes les notes, que se passe-t-il ?",
+        "Update the notes — actually don't",
+        "If I apply this template to all notes, what happens?",
+        "Si j'applique le modèle à toutes les notes, que se passe-t-il ?",
+    ):
+        assert factory._request_mode(negated) != "action", negated
