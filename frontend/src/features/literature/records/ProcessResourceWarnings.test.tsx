@@ -153,7 +153,7 @@ it('sends an explicit no-AI override only after confirming warning publication',
     };
     const confirm = readConfirmation();
     expect(confirm.textContent).toContain('“Pending verification” with the reason and source');
-    expect(confirm.textContent).toContain('skips the independent review, final editorial selection and grouping, final synthesis, and PDF highlights');
+    expect(confirm.textContent).toContain('saved reviews, editorial decisions and synthesis, which may cover only verified notes');
     expect(confirm.textContent).toContain('No additional AI calls');
     expect(publishSavedResourceProcessing).not.toHaveBeenCalled();
     act(() => { buttonWithText(confirm, 'Cancel').click(); });

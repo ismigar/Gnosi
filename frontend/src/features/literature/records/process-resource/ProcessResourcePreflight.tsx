@@ -96,7 +96,7 @@ function PublishGuidanceHint({
             <p className="rounded border border-amber-500/40 bg-amber-500/5 p-2 text-[var(--text-primary)]">
                 {translate(
                     'publish_with_warnings_hint',
-                    'Retry to finish verification, editorial selection and grouping, final synthesis, and PDF highlights. Use “Publish with warnings” only if you want provisional notes now without spending more AI—you can complete the remaining work later.',
+                    'Publishing with warnings reuses saved editorial selection and grouping and any saved synthesis. Unfinished checks and PDF highlights will remain pending.',
                 )}
             </p>
         );
