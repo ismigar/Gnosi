@@ -470,6 +470,8 @@ def test_typographic_apostrophes_do_not_authorize_denied_or_quoted_orders():
         "N’applique le modèle X à aucune note.",
         "‘Apply the template X to these rows’",
         "Don’t create a page",
+        "You shouldn’t apply the template X to these rows",
+        "‘For the users’ records, apply the template X to these rows’",
     ):
         assert not _explicit_brain_write_tool_names(message), message
         assert factory._request_mode(message) != "action", message

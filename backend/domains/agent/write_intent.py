@@ -14,7 +14,7 @@ def _mask_quoted_text(text: str) -> str:
         r"`[^`]*`",
         r'"[^"]*"',
         r"“[^”]*”",
-        r"‘.*?’(?!\w)",
+        r"‘[^‘]*’(?!\w)",
         r"«[^»]*»",
         # Pair-delimited single quotes are examples/quotations too. The
         # surrounding-boundary checks preserve apostrophes inside words such
@@ -67,7 +67,7 @@ def _affirmative_pattern_present(text: str, patterns: Sequence[str]) -> bool:
         return False
 
     negations = re.compile(
-        r"\b(?:do not|don't|never|not|no|mai|nunca|jamais|sans|sense|sin|without)\b"
+        r"\b(?:do not|don't|shouldn't|mustn't|never|not|no|mai|nunca|jamais|sans|sense|sin|without)\b"
         r"|\b(?:ne\b|n'[\wÀ-ÿ]+).*\b(?:pas|rien|jamais|plus|aucun|aucune)\b",
         re.IGNORECASE,
     )
@@ -97,7 +97,7 @@ def _affirmative_pattern_present(text: str, patterns: Sequence[str]) -> bool:
     denial_clause = re.compile(
         r"^(?:(?:però|pero|but|mais|si us plau|por favor|please|s'il vous plaît|"
         r"actually|realment|realmente|vraiment)\s+)*"
-        r"(?:(?:do not|don't|never|not|no|mai|nunca|jamais|ne)\b|"
+        r"(?:(?:do not|don't|shouldn't|mustn't|never|not|no|mai|nunca|jamais|ne)\b|"
         r"n'[\wÀ-ÿ]+.*\b(?:pas|rien|jamais|plus|aucun|aucune)\b)",
         re.IGNORECASE,
     )

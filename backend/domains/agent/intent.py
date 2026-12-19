@@ -311,14 +311,14 @@ _ACTION_CLAUSE_SPLIT_RE = re.compile(r"[.!?\n;]+")
 
 _ACTION_NEGATION_PREFIX_RE = re.compile(
     r"^(?:(?:si us plau|por favor|please|s il vous plait)\s+)?"
-    r"(?:(?:do not|don t|never|not|no|mai|nunca|jamais|ne)\b|"
+    r"(?:(?:do not|don t|shouldn t|mustn t|never|not|no|mai|nunca|jamais|ne)\b|"
     r"n\s+(?=[a-z]+.*\b(?:pas|jamais|plus|rien|aucun|aucune)\b))"
 )
 
 _ACTION_DENIAL_CLAUSE_RE = re.compile(
     r"^(?:(?:pero|but|mais|si us plau|por favor|please|s il vous plait|"
     r"actually|realment|realmente|vraiment)\s+)*"
-    r"(?:(?:do not|don t|never|not|no|mai|nunca|jamais|ne)\b|"
+    r"(?:(?:do not|don t|shouldn t|mustn t|never|not|no|mai|nunca|jamais|ne)\b|"
     r"n\s+(?=[a-z]+.*\b(?:pas|jamais|plus|rien|aucun|aucune)\b))"
 )
 
@@ -330,7 +330,7 @@ _ACTION_SCOPE_EXPANSION_RE = re.compile(
 
 _ACTION_DENIAL_SUFFIX_RE = re.compile(
     r"\b(?:pero|but|mais)\s+(?:(?:si us plau|por favor|please|s il vous plait)\s+)?"
-    r"(?:(?:do not|don t|never|not|no|mai|nunca|jamais|sense|sin|sans|ne)\b|"
+    r"(?:(?:do not|don t|shouldn t|mustn t|never|not|no|mai|nunca|jamais|sense|sin|sans|ne)\b|"
     r"n\s+[a-z]+.*\b(?:pas|jamais|plus|rien|aucun|aucune)\b)"
     r"|\b(?:do not|don t)\s+actually\b"
     r"|\bwithout\s+(?:actually\s+)?(?:modifying|changing|editing|touching|updating|deleting|applying|saving|doing)\b"
@@ -340,7 +340,7 @@ _ACTION_DENIAL_SUFFIX_RE = re.compile(
 )
 
 _ACTION_LOCAL_NEGATION_RE = re.compile(
-    r"(?:^|\b)(?:do not|don t|never|not|no|mai|nunca|jamais|sans|sense|sin|ne|n)\s+"
+    r"(?:^|\b)(?:do not|don t|shouldn t|mustn t|never|not|no|mai|nunca|jamais|sans|sense|sin|ne|n)\s+"
     r"(?:(?:actually|realment|realmente|vraiment|la|le|les|lo|los|las|els|el|en|hi|li|ls|cap|ningun|ninguna|aucun|aucune)\s+){0,3}$"
 )
 
