@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import socket
 import threading
 from contextlib import closing, contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -13,7 +14,33 @@ from urllib.parse import urlsplit
 import pytest
 
 from scripts.ci.acceptance_proxy import owned_proxy
-from scripts.ci.browser_acceptance import file_inventory, report_counts
+from scripts.ci.browser_acceptance import file_inventory, report_counts, reserve_ports
+
+
+def test_dynamic_browser_ports_are_distinct_reserved_and_released() -> None:
+    with reserve_ports(0, 0) as (frontend, backend):
+        front_port, back_port = frontend.getsockname()[1], backend.getsockname()[1]
+        assert front_port != back_port
+        with reserve_ports(0, 0) as (other_frontend, other_backend):
+            assert {front_port, back_port}.isdisjoint(
+                {other_frontend.getsockname()[1], other_backend.getsockname()[1]}
+            )
+        with socket.socket() as contender, pytest.raises(OSError):
+            contender.bind(("127.0.0.1", front_port))
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", front_port))
+
+
+def test_explicit_browser_port_still_fails_if_unavailable() -> None:
+    with socket.socket() as occupied:
+        occupied.bind(("127.0.0.1", 0))
+        port = occupied.getsockname()[1]
+        with pytest.raises(OSError), reserve_ports(port, 0):
+            pytest.fail("Must not use an already bound port")
+        with pytest.raises(ValueError, match="different"), reserve_ports(port, port):
+            pytest.fail("Must not share the ports")
+        with pytest.raises(ValueError, match="unprivileged"), reserve_ports(1, 0):
+            pytest.fail("Must not accept a privileged override")
 
 
 @pytest.mark.parametrize("stats", [

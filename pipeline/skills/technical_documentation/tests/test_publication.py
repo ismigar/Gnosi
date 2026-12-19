@@ -185,6 +185,13 @@ def test_ci_documentation_gate_runs_on_every_pr_and_candidate(
     assert events["pull_request"] in (None, {})
     assert "pull_request_target" not in events
     assert workflow_mapping(events["push"])["branches"] == ["main"]
+    dispatch = workflow_mapping(events["workflow_dispatch"])
+    assert set(dispatch) == {"inputs"}
+    dispatch_inputs = workflow_mapping(dispatch["inputs"])
+    assert set(dispatch_inputs) == {"release_candidate"}
+    dispatch_candidate = workflow_mapping(dispatch_inputs["release_candidate"])
+    assert dispatch_candidate["type"] == "boolean"
+    assert dispatch_candidate["default"] is True
     call = workflow_mapping(events["workflow_call"])
     assert "secrets" not in call
     inputs = workflow_mapping(call["inputs"])

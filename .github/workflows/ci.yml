@@ -6,6 +6,11 @@ on:
     branches: [main]
   # The stable publisher checks the top-level CI run at the exact release SHA.
   workflow_dispatch:
+    inputs:
+      release_candidate:
+        description: Run all stable-release checks, including documentation
+        type: boolean
+        default: true
   workflow_call:
     inputs:
       release_candidate:
@@ -41,7 +46,6 @@ jobs:
     env:
       CI_RELEASE_CANDIDATE: ${{ inputs.release_candidate }}
     if: >-
-      github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository) ||
       inputs.release_candidate
