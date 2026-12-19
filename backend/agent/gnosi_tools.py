@@ -90,6 +90,7 @@ save_mail_draft = integrations.save_mail_draft
 search_mail = integrations.search_mail
 send_mail = integrations.send_mail
 
+bulk_apply_template = confirmations.bulk_apply_template
 bulk_update_rows = confirmations.bulk_update_rows
 change_schema = confirmations.change_schema
 delete_table = confirmations.delete_table
@@ -111,6 +112,7 @@ CONFIRMED_WRITE_TOOLS.extend(
         restore_page_version,
         empty_trash,
         change_schema,
+        bulk_apply_template,
         bulk_update_rows,
         replace_reference_ids_in_titles,
     ]

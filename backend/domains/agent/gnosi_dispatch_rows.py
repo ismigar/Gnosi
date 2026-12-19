@@ -232,7 +232,10 @@ async def _bulk_update_rows(
     }
 
 
+from backend.domains.agent.gnosi_template_actions import execute_bulk_apply_template
+
 ROW_HANDLERS: dict[str, ActionHandler] = {
     "replace_reference_ids_in_titles": _replace_reference_ids_in_titles,
     "bulk_update_rows": _bulk_update_rows,
+    "bulk_apply_template": execute_bulk_apply_template,
 }
