@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
+import type { TFunction } from 'i18next';
+import { GnosiApiError } from '../../../../shared/api/errors';
 import type {
     ResourceProcessingJob,
     ResourceProcessingStart,
 } from '../../../../shared/api/resource-processing';
 import {
     countTouchedPages,
+    getEstimateErrorMessage,
     getPollingIdentifier,
     getProcessPhase,
     getProgressPercent,
@@ -128,5 +131,45 @@ describe('processResourceModel', () => {
             'Configure the Brain table',
             'Generic failure',
         )).toBe('Generic failure');
+    });
+
+
+    it('maps actionable estimate errors and falls back to generic message on transport failures', () => {
+        const t = ((key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key) as TFunction;
+
+        expect(getEstimateErrorMessage(
+            new Error('No readable configured attachment or URL was found'),
+            t,
+        )).toBe('No readable attachment or link was found for this resource. Check its attached files or URLs and try again.');
+
+        expect(getEstimateErrorMessage(
+            new Error('No Brain table is configured'),
+            t,
+        )).toBe('No Knowledge table is configured. Create one in Settings → Plugins → LLM Wiki.');
+
+        expect(getEstimateErrorMessage(
+            new Error('The LLM Wiki plugin is disabled'),
+            t,
+        )).toBe('The Knowledge plugin is disabled. Enable it in Settings to continue.');
+
+        expect(getEstimateErrorMessage(
+            new Error('This resource is already being processed'),
+            t,
+        )).toBe('This resource is already being processed.');
+
+        expect(getEstimateErrorMessage(
+            new GnosiApiError(new Response(null, { status: 404 }), { detail: 'Resource note-1 was not found' }),
+            t,
+        )).toBe('Resource note-1 was not found');
+
+        expect(getEstimateErrorMessage(
+            new GnosiApiError(new Response(null, { status: 500 }), { detail: 'Internal traceback' }),
+            t,
+        )).toBe('Could not estimate processing. Close and reopen to retry.');
+
+        expect(getEstimateErrorMessage(
+            new TypeError('Failed to fetch'),
+            t,
+        )).toBe('Could not estimate processing. Close and reopen to retry.');
     });
 });

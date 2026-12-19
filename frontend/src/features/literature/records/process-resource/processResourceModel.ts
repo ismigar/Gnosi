@@ -1,3 +1,6 @@
+import type { TFunction } from 'i18next';
+import { GnosiApiError } from '../../../../shared/api/errors';
+import { resourceProcessingError } from '../../../../shared/notifications/resourceProcessingError';
 import type {
     ResourceProcessingEstimate,
     ResourceProcessingJob,
@@ -20,6 +23,7 @@ export function remainingBookBudget(estimate: ResourceProcessingEstimate | null,
 }
 export const POLL_INTERVAL_MS = 1500;
 export const NO_BRAIN_TABLE_ERROR = 'No Brain table is configured';
+export const NO_READABLE_SOURCE_ERROR = 'No readable configured attachment or URL was found';
 
 
 export const PHASE_LABELS = {
@@ -127,6 +131,41 @@ export function getStartErrorMessage(
     const detail = error instanceof Error ? error.message : '';
     if (detail === NO_BRAIN_TABLE_ERROR) return missingTableMessage;
     return detail || genericMessage;
+}
+
+export function getEstimateErrorMessage(error: unknown, t: TFunction): string {
+    const detail = error instanceof Error ? error.message.trim() : '';
+    if (!detail) {
+        return t('llm_wiki.estimate_failed', {
+            defaultValue: 'Could not estimate processing. Close and reopen to retry.',
+        });
+    }
+    if (detail === NO_BRAIN_TABLE_ERROR) {
+        return t('llm_wiki.error_no_brain_table', {
+            defaultValue: 'No Knowledge table is configured. Create one in Settings → Plugins → LLM Wiki.',
+        });
+    }
+    if (detail.startsWith(NO_READABLE_SOURCE_ERROR)) {
+        return t('llm_wiki.estimate_no_source', {
+            defaultValue: 'No readable attachment or link was found for this resource. Check its attached files or URLs and try again.',
+        });
+    }
+    if (detail === 'The LLM Wiki plugin is disabled') {
+        return t('llm_wiki.estimate_plugin_disabled', {
+            defaultValue: 'The Knowledge plugin is disabled. Enable it in Settings to continue.',
+        });
+    }
+    if (detail === 'This resource is already being processed') {
+        return t('llm_wiki.estimate_already_running', {
+            defaultValue: 'This resource is already being processed.',
+        });
+    }
+    if (error instanceof GnosiApiError && error.status >= 400 && error.status < 500) {
+        return resourceProcessingError(detail, t);
+    }
+    return t('llm_wiki.estimate_failed', {
+        defaultValue: 'Could not estimate processing. Close and reopen to retry.',
+    });
 }
 
 export function forecastPause(job: ResourceProcessingJob | null | undefined, estimate: ResourceProcessingEstimate | null) {
