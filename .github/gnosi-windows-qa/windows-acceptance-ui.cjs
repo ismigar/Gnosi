@@ -39,7 +39,21 @@ async function main(){
   }
   if(!page)throw Error('No Gnosi app:// renderer appeared');
   page.setDefaultTimeout(45000);
+  const globalToggle=page.locator('button[aria-controls="gnosi-global-navigation"]');
+  if(await globalToggle.isVisible() && await globalToggle.getAttribute('aria-expanded')==='false'){
+    await globalToggle.click();
+  }
   await page.getByRole('link',{name:'My Knowledge',exact:true}).click();
+  const vaultToggle=page.locator('button[aria-controls="vault-navigation"]');
+  await vaultToggle.waitFor({state:'visible'});
+  if(await globalToggle.isVisible() && await globalToggle.getAttribute('aria-expanded')==='true'){
+    await globalToggle.click();
+  }
+  if(await vaultToggle.getAttribute('aria-expanded')==='false'){
+    await vaultToggle.click();
+  }
+  const sidebar=page.locator('#vault-navigation.is-open');
+  await sidebar.waitFor({state:'visible'});
   const editor=page.locator('[aria-label="Page content"][contenteditable="true"]');
   async function expectBody(text){
     await editor.getByText(text,{exact:true}).waitFor({state:'visible'});
@@ -55,12 +69,12 @@ async function main(){
   }
   const proof={scenario,mode,renderer:page.url()};
   if(mode==='create'){
-    await page.getByRole('button',{name:'Add wiki page',exact:true}).click();
+    await sidebar.getByRole('button',{name:'Add wiki page',exact:true}).click();
     await page.getByRole('textbox',{name:'What name do you want to give it?',exact:true}).fill(title);
     await page.getByRole('button',{name:'Create',exact:true}).click();
     proof.note=await typeBody(scenario==='fresh'?fresh:before);
   } else {
-    await page.getByRole('button',{name:title,exact:true}).click();
+    await sidebar.getByRole('button',{name:title,exact:true}).click();
     if(mode==='edit'){
       proof.prior=await expectBody(before);
       proof.note=await typeBody(edited);
