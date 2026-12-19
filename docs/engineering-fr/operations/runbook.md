@@ -1036,6 +1036,20 @@ jour, ni le retour arrière, ni la signature, ni la préservation des données
 réelles sur une cible donnée. Exigez des preuves réelles pour chaque
 plateforme avant publication ; la validation Docker est une vérification distincte.
 
+Avant de créer un installateur Windows x64, le processus d’empaquetage
+d’Electron vérifie le champ d’architecture PE de l’exécutable de bureau et
+des fichiers natifs du paquet Python. Une DLL ARM64 récupérée sur Windows
+sur ARM invalide le paquet même si son manifeste est valide. L’utilitaire
+x86 d’élévation de NSIS, fourni séparément, ne fait pas partie du paquet
+Python. Compilez et validez ce groupe sur un système Windows x64 natif.
+
+L’AppImage Linux ARM64 épingle le moteur statique pour ne pas dépendre de
+la bibliothèque système `libz.so` non versionnée. Son lanceur refuse de
+démarrer si le bac à sable Chromium ne peut pas être activé ; ne le
+désactivez pas pour valider un essai. Testez le lancement portable sur un
+Linux ARM64 compatible et vérifiez séparément le DEB natif, comme décrit
+dans le [guide de publication de l’application de bureau](https://github.com/ismigar/Gnosi/blob/main/desktop/RELEASING.md).
+
 ## Tableau des symptômes courants
 
 | Symptôme | Domaine probable | Éléments à examiner |

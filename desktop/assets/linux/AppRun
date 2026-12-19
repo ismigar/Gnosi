@@ -1,0 +1,37 @@
+#!/bin/bash
+# electron-builder first writes a generic AppRun and then overlays appOutDir.
+# This launcher replaces that generic script and never falls back to running
+# without the Chromium sandbox.
+set -euo pipefail
+
+fail() {
+  printf 'Gnosi AppImage: %s\n' "$1" >&2
+  exit 1
+}
+
+for arg in "$@"; do
+  case "$arg" in
+    --no-sandbox|--no-sandbox=*)
+      fail 'refusing to disable the Chromium sandbox.'
+      ;;
+  esac
+done
+
+# AppImage mounts cannot use the SUID sandbox. If this normal user namespace
+# probe fails, do not launch Gnosi without a renderer sandbox.
+if ! unshare -Ur true 2>/dev/null; then
+  fail 'the Chromium sandbox is unavailable. Use the native .deb package on a supported distribution.'
+fi
+
+APPDIR="${APPDIR:-$(cd -- "$(dirname -- "$0")" && pwd -P)}"
+[[ "$APPDIR" = /* && -x "$APPDIR/gnosi" ]] || fail 'could not locate the bundled Gnosi application.'
+
+export PATH="$APPDIR:$APPDIR/usr/sbin${PATH:+:$PATH}"
+export XDG_DATA_DIRS="$APPDIR/usr/share:${XDG_DATA_DIRS:+$XDG_DATA_DIRS:}/usr/local/share:/usr/share"
+export LD_LIBRARY_PATH="$APPDIR/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export GSETTINGS_SCHEMA_DIR="$APPDIR/usr/share/glib-2.0/schemas${GSETTINGS_SCHEMA_DIR:+:$GSETTINGS_SCHEMA_DIR}"
+
+if [[ -n "${APPIMAGE_EXIT_AFTER_INSTALL:-}" ]]; then
+  exit 0
+fi
+exec "$APPDIR/gnosi" "$@"

@@ -1041,6 +1041,19 @@ firma ni la conservación de datos reales en ningún destino. Exija pruebas
 reales de cada plataforma antes de publicar; la validación de Docker es
 una comprobación separada.
 
+Antes de crear un instalador de Windows x64, el proceso de empaquetado de
+Electron comprueba el campo de arquitectura PE del ejecutable de escritorio
+y de los archivos nativos del paquete de Python. Una DLL ARM64 recogida en
+Windows sobre ARM invalida el paquete aunque el manifiesto sea válido. El
+auxiliar x86 de elevación de NSIS, incluido por separado, no forma parte del
+paquete de Python. Compile y verifique este grupo en un Windows x64 nativo.
+
+La AppImage de Linux ARM64 fija el runtime estático para no depender de una
+biblioteca de sistema `libz.so` sin versión. El lanzador se niega a arrancar
+si no puede activar el aislamiento de Chromium; no lo desactive para dar la
+prueba por válida. Compruebe la AppImage en un Linux ARM64 compatible y
+verifique por separado el DEB nativo, como indica el [procedimiento de publicación de escritorio](https://github.com/ismigar/Gnosi/blob/main/desktop/RELEASING.md).
+
 ## Mapa de síntomas habituales
 
 | Síntoma | Área probable | Siguiente evidencia |

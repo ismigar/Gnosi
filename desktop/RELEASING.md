@@ -72,7 +72,13 @@ Repeating successful assembly verifies the sealed output and returns immediately
 
 Run actual fresh installation and upgrade acceptance on all four platforms,
 including creating, saving and reopening a synthetic note, and database integrity
-checks after closing the application. Builds or CI cannot stand in for these
+checks after closing the application.
+
+For Linux ARM64, exercise the actual AppImage and keep Chromium sandboxing
+enabled. The portable launcher intentionally refuses to start on systems where
+its unprivileged user namespace check fails; do not override the sandbox or
+record successful portable acceptance on that system. Test the native DEB on a
+supported installation separately. Builds or CI cannot stand in for these
 eight acceptance gates. Generate an identity-bound receipt template for each:
 
 ```bash
