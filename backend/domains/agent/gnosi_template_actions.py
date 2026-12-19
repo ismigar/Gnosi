@@ -10,11 +10,10 @@ from typing import Any, Callable, Dict, List, Optional, cast
 
 from backend.domains.agent.gnosi_support import (
     _confirmation,
-    _file_revision,
+    ActionConflictError,
     _json,
     _page_files,
     _parse,
-    _require_file_revision,
     _resolve_page,
     _table,
     materialize_vault_paths,
@@ -23,6 +22,25 @@ from backend.utils.metadata_io import MetadataUnavailable
 
 MAX_BULK_TEMPLATE_PAGES = 500
 _PREVIEW_PAGE_LIMIT = 50
+
+
+def _snapshot(path: Path) -> tuple[Dict[str, Any], str]:
+    """Use the same coordinated read and sidecar-aware token as the locked writer."""
+    from backend.api.vault_routes import parse_frontmatter
+    from backend.domains.vault.pages.revision import read_page_revision
+    from backend.services.context_vars import active_vault_path
+
+    metadata, _, _, revision = read_page_revision(
+        path, parse_frontmatter, root=active_vault_path.get()
+    )
+    return cast(Dict[str, Any], metadata), revision
+
+
+def _verified_snapshot(path: Path, expected: str, target: str) -> Dict[str, Any]:
+    metadata, actual = _snapshot(path)
+    if actual != expected:
+        raise ActionConflictError(f"{target} changed after the confirmation preview.")
+    return metadata
 
 
 def _norm_key(value: Any) -> str:
@@ -183,12 +201,16 @@ def _collect_explicit_targets(
         path = _resolve_page(identifier)
         if not path:
             return [], f"Page not found: {identifier}"
-        metadata, _body = _parse(path)
+        metadata, revision = _snapshot(path)
         if metadata.get("is_template") is True:
             return [], f"Target page is a template and cannot be overwritten: {identifier}"
         if _table_id_of(metadata) != table_id:
             return [], f"Page '{identifier}' does not belong to the template's table."
-        page_id = str(metadata.get("id") or identifier)
+        page_id = str(metadata.get("id") or "").strip()
+        if not page_id or identifier.casefold() not in {
+            page_id.casefold(), path.stem.casefold(), str(metadata.get("title") or "").casefold()
+        }:
+            return [], f"Page no longer matches: {identifier}"
         if page_id in seen:
             continue
         seen.add(page_id)
@@ -196,7 +218,7 @@ def _collect_explicit_targets(
             {
                 "id": page_id,
                 "title": str(metadata.get("title") or path.stem)[:500],
-                "revision": _file_revision(path),
+                "revision": revision,
             }
         )
     return targets, None
@@ -212,49 +234,35 @@ def _collect_filtered_targets(
     expected_norm = _norm_key(filter_value)
     targets: List[Dict[str, str]] = []
     indexed = _indexed_table_pages(table_id)
+    candidates: list[tuple[Path, str]] = []
     if indexed:
         for page in indexed:
-            metadata = getattr(page, "metadata", None)
+            cached = getattr(page, "metadata", None)
             raw_path = getattr(page, "path", None)
-            if not isinstance(metadata, dict) or not raw_path:
+            if not isinstance(cached, dict) or not raw_path or cached.get("is_template") is True:
                 continue
-            if metadata.get("is_template") is True:
-                continue
-            if not _row_matches_filter(metadata, field_keys, expected_norm):
-                continue
-            page_id = str(metadata.get("id") or getattr(page, "id", "") or "").strip()
-            if not page_id:
-                continue
-            path = Path(raw_path)
-            targets.append(
-                {
-                    "id": page_id,
-                    "title": str(
-                        metadata.get("title") or getattr(page, "title", "") or path.stem
-                    )[:500],
-                    "revision": _file_revision(path),
-                }
-            )
-        return sorted(targets, key=lambda item: (item["title"].casefold(), item["id"]))
-    for path in _page_files():
-        try:
-            metadata, _body = _parse(path)
-        except MetadataUnavailable:
-            raise
-        except Exception:
-            continue
+            if _row_matches_filter(cached, field_keys, expected_norm):
+                indexed_id = str(cached.get("id") or getattr(page, "id", "") or "").strip()
+                if indexed_id:
+                    candidates.append((Path(raw_path), indexed_id))
+    else:
+        candidates = [(path, "") for path in _page_files()]
+    seen: set[str] = set()
+    for path, indexed_id in candidates:
+        metadata, revision = _snapshot(path)
         if metadata.get("is_template") is True or _table_id_of(metadata) != table_id:
             continue
         if not _row_matches_filter(metadata, field_keys, expected_norm):
             continue
         page_id = str(metadata.get("id") or "").strip()
-        if not page_id:
+        if not page_id or page_id in seen or (indexed_id and page_id != indexed_id):
             continue
+        seen.add(page_id)
         targets.append(
             {
                 "id": page_id,
                 "title": str(metadata.get("title") or path.stem)[:500],
-                "revision": _file_revision(path),
+                "revision": revision,
             }
         )
     return sorted(targets, key=lambda item: (item["title"].casefold(), item["id"]))
@@ -277,7 +285,21 @@ def prepare_bulk_apply_template(
     )
     if template_error or not template_path or not template_meta:
         return _json({"error": template_error or "Template not found."})
+    selected_id = str(template_meta.get("id") or "").strip()
+    template_meta, template_revision = _snapshot(template_path)
     template_table_id = _table_id_of(template_meta)
+    needle = template_id_or_title.strip()
+    if (
+        template_meta.get("is_template") is not True
+        or not template_table_id
+        or (scoped_table_id and template_table_id != scoped_table_id)
+        or str(template_meta.get("id") or "").strip() != selected_id
+        or not _template_matches(
+            selected_id, str(template_meta.get("title") or template_path.stem).strip(),
+            template_path.stem, needle.casefold(), _norm_key(needle),
+        )
+    ):
+        return _json({"error": "The template changed. Refresh and retry."})
     effective_table = table_obj or _table(template_table_id)
     table_label = str((effective_table or {}).get("name") or template_table_id)
     template_id = str(template_meta.get("id") or "").strip()
@@ -319,7 +341,7 @@ def prepare_bulk_apply_template(
         {
             "template_id": template_id,
             "template_title": template_title,
-            "template_revision": _file_revision(template_path),
+            "template_revision": template_revision,
             "table_id": template_table_id,
             "pages": targets,
         },
@@ -363,14 +385,16 @@ def _verify_execution_revisions(
     template_path: Path,
     resolved_pages: List[tuple[str, str, Path]],
 ) -> List[str]:
-    _require_file_revision(template_path, template_revision, f"Template '{template_id}'")
-    template_meta, _body = _parse(template_path)
+    template_meta = _verified_snapshot(template_path, template_revision, f"Template '{template_id}'")
+    if template_meta.get("id") != template_id:
+        raise ActionConflictError("Template identity changed.")
     if template_meta.get("is_template") is not True or _table_id_of(template_meta) != table_id:
         raise ValueError("The template is no longer valid for this table.")
     page_ids: List[str] = []
     for page_id, revision, path in resolved_pages:
-        _require_file_revision(path, revision, f"Page '{page_id}'")
-        metadata, _page_body = _parse(path)
+        metadata = _verified_snapshot(path, revision, f"Page '{page_id}'")
+        if metadata.get("id") != page_id:
+            raise ActionConflictError("Target page identity changed.")
         if metadata.get("is_template") is True or _table_id_of(metadata) != table_id:
             raise ValueError(f"Page '{page_id}' is no longer a valid row in this table.")
         page_ids.append(page_id)
@@ -407,8 +431,10 @@ async def execute_bulk_apply_template(
         bulk_apply_template as apply_template_route,
     )
 
+    expected = {page_id: revision for page_id, revision, _ in resolved_pages}
+    expected[template_id] = template_revision
     raw_result = await apply_template_route(
-        BulkApplyTemplateRequest(template_id=template_id, page_ids=page_ids)
+        BulkApplyTemplateRequest(template_id=template_id, page_ids=page_ids, expected_etags=expected)
     )
     result: Dict[str, Any] = dict(raw_result)
     conflicts = list(result.get("conflicts") or [])

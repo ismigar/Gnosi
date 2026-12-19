@@ -192,6 +192,9 @@ def test_prepare_and_execute_bulk_apply_template_by_filter(tmp_path: Path, monke
     )
     assert exec_result["status"] == "completed"
     assert exec_result["updated_count"] == 2
+    assert called_route.pop("expected_etags") == {
+        key: gnosi_template_actions._snapshot(by_id[key])[1] for key in ("tpl-1", "row-1", "row-2")
+    }
     assert called_route == {"template_id": "tpl-1", "page_ids": ["row-1", "row-2"]}
 
     # Optimistic concurrency: mutating a target row after confirmation must fail closed.
@@ -288,13 +291,13 @@ def test_index_first_filtering_does_not_read_unrelated_cloud_files(tmp_path: Pat
         },
     )
     touched: list[Path] = []
-    real_rev = gnosi_template_actions._file_revision
+    real_rev = gnosi_template_actions._snapshot
 
-    def tracking_rev(path: Path) -> str:
+    def tracking_rev(path: Path):
         touched.append(path)
         return real_rev(path)
 
-    monkeypatch.setattr(gnosi_template_actions, "_file_revision", tracking_rev)
+    monkeypatch.setattr(gnosi_template_actions, "_snapshot", tracking_rev)
     monkeypatch.setattr(
         gnosi_template_actions,
         "_confirmation",
@@ -343,14 +346,14 @@ def test_execute_bulk_apply_template_runs_off_event_loop_and_materializes_on_dem
     monkeypatch.setattr(gnosi_template_actions, "materialize_vault_paths", fake_materialize)
 
     # Assert revision checks never execute on the running asyncio event loop.
-    real_require = gnosi_template_actions._require_file_revision
+    real_require = gnosi_template_actions._verified_snapshot
 
-    def assert_off_loop_require(path: Path, expected: str, target: str) -> None:
+    def assert_off_loop_require(path: Path, expected: str, target: str):
         with pytest.raises(RuntimeError):
             asyncio.get_running_loop()
-        real_require(path, expected, target)
+        return real_require(path, expected, target)
 
-    monkeypatch.setattr(gnosi_template_actions, "_require_file_revision", assert_off_loop_require)
+    monkeypatch.setattr(gnosi_template_actions, "_verified_snapshot", assert_off_loop_require)
 
     async def fake_route(payload: Any) -> dict[str, Any]:
         return {
@@ -370,9 +373,9 @@ def test_execute_bulk_apply_template_runs_off_event_loop_and_materializes_on_dem
             "bulk_apply_template",
             {
                 "template_id": "tpl-1",
-                "template_revision": gnosi_support._file_revision(tpl),
+                "template_revision": gnosi_template_actions._snapshot(tpl)[1],
                 "table_id": "brain",
-                "pages": [{"id": "row-1", "revision": gnosi_support._file_revision(row1)}],
+                "pages": [{"id": "row-1", "revision": gnosi_template_actions._snapshot(row1)[1]}],
             },
             workspace_id="personal",
         )
