@@ -142,6 +142,8 @@ it('sends an explicit no-AI override only after confirming warning publication',
     vi.mocked(publishSavedResourceProcessing).mockResolvedValue(started);
     const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" sourceTableId="resources" onClose={vi.fn()} />);
     expect(dialog.textContent).not.toContain('Publish now');
+    expect(dialog.textContent).toContain('editorial selection and grouping');
+    expect(dialog.textContent).toContain('PDF highlights');
     act(() => { buttonWithText(dialog, 'Publish with warnings').click(); });
     const readConfirmation = () => {
         const confirm = [...document.body.querySelectorAll<HTMLElement>('[role="dialog"]')]
@@ -151,6 +153,7 @@ it('sends an explicit no-AI override only after confirming warning publication',
     };
     const confirm = readConfirmation();
     expect(confirm.textContent).toContain('“Pending verification” with the reason and source');
+    expect(confirm.textContent).toContain('skips the independent review, final editorial selection and grouping, final synthesis, and PDF highlights');
     expect(confirm.textContent).toContain('No additional AI calls');
     expect(publishSavedResourceProcessing).not.toHaveBeenCalled();
     act(() => { buttonWithText(confirm, 'Cancel').click(); });
