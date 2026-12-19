@@ -25,7 +25,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | `backend/` | 2369 | FastAPI, services, models, agents, scheduling, and storage adapters |
 | `frontend/src/` | 2718 | React application, UI behavior, state, and browser integrations |
 | `pipeline/` | 108 | Reusable development and application skills, and deterministic processing tools |
-| `desktop/` | 142 | Desktop lifecycle, backend packaging, IPC, and updates |
+| `desktop/` | 146 | Desktop lifecycle, backend packaging, IPC, and updates |
 | `extensions/` | 122 | Office, browser, plugin, marketplace, and external-system adapters |
 | `tests/e2e/` | 67 | Host-level Playwright acceptance tests |
 | `scripts/` | 52 | Native, self-host, release, and maintenance scripts |

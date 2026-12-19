@@ -1021,6 +1021,19 @@ neta, la primera arrencada, l’actualització, la reversió, la signatura ni la
 preservació de dades reals en cap destinació. Exigiu evidència real de cada
 plataforma abans de publicar; la validació de Docker és una comprovació separada.
 
+Abans de crear un instal·lador de Windows x64, el procés d’empaquetatge
+d’Electron comprova el camp d’arquitectura PE de l’executable d’escriptori i
+dels fitxers natius del paquet de Python. Una DLL ARM64 recollida en un
+Windows sobre ARM invalida el paquet encara que el manifest sigui vàlid.
+L’auxiliar x86 d’elevació d’NSIS, empaquetat per separat, no forma part del
+paquet de Python. Compileu i valideu aquest grup en un Windows x64 natiu.
+
+L’AppImage de Linux ARM64 fixa el runtime estàtic per no dependre d’una
+biblioteca de sistema `libz.so` sense versió. El llançador no arrenca si no
+pot activar l’aïllament de Chromium; no el desactiveu per donar la prova per
+bona. Proveu l’AppImage en un Linux ARM64 compatible i verifiqueu per separat
+el DEB natiu, tal com indica el [runbook de publicació de l’aplicació d’escriptori](https://github.com/ismigar/Gnosi/blob/main/desktop/RELEASING.md).
+
 ## Mapa de símptomes habituals
 
 | Símptoma | Àrea probable | Evidència següent |
