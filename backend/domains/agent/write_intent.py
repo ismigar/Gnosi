@@ -14,6 +14,7 @@ def _mask_quoted_text(text: str) -> str:
         r"`[^`]*`",
         r'"[^"]*"',
         r"“[^”]*”",
+        r"‘.*?’(?!\w)",
         r"«[^»]*»",
         # Pair-delimited single quotes are examples/quotations too. The
         # surrounding-boundary checks preserve apostrophes inside words such
@@ -28,7 +29,7 @@ def _mask_quoted_text(text: str) -> str:
             masked,
             flags=re.DOTALL,
         )
-    return masked
+    return masked.replace("’", "'")
 
 
 def _affirmative_pattern_present(text: str, patterns: Sequence[str]) -> bool:

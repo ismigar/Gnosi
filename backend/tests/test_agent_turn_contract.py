@@ -462,6 +462,19 @@ def test_natural_orders_on_all_records_plan_as_action_with_confirmation_gated_va
         assert "delete_table" not in plan["allowed_tool_names"], message
 
 
+def test_typographic_apostrophes_do_not_authorize_denied_or_quoted_orders():
+    from backend.domains.agent.write_intent import _explicit_brain_write_tool_names
+
+    for message in (
+        "Don’t apply the template X to these rows",
+        "N’applique le modèle X à aucune note.",
+        "‘Apply the template X to these rows’",
+        "Don’t create a page",
+    ):
+        assert not _explicit_brain_write_tool_names(message), message
+        assert factory._request_mode(message) != "action", message
+
+
 def test_questions_negations_and_quoted_verbs_do_not_trigger_action_mode():
     cases = (
         ("Quines notes tenen l'etiqueta filosofia?", "inventory"),
