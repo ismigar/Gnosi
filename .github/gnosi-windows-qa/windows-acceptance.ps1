@@ -22,9 +22,13 @@ if ($env:GITHUB_ACTIONS -cne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-host
 $CandidateInstaller = (Resolve-Path -LiteralPath $CandidateInstaller).Path
 if ((Split-Path -Leaf $CandidateInstaller) -ne 'Gnosi-4.0.1-Setup.exe') { throw 'Unexpected candidate installer filename.' }
 $PlaywrightModule = (Resolve-Path -LiteralPath $PlaywrightModule).Path
-$script:node = (Get-Command node.exe -CommandType Application).Source
-$script:python = (Get-Command python.exe -CommandType Application).Source
-if ((& $node -p "process.arch") -ne 'x64') { throw 'Node process is not native x64.' }
+$script:node = (Resolve-Path -LiteralPath $env:GNOSI_QA_NODE).Path
+$script:python = (Resolve-Path -LiteralPath $env:GNOSI_QA_PYTHON).Path
+if ((& $node -p "process.version + ':' + process.arch") -cne 'v22.22.2:x64') {
+  throw 'Acceptance must use the pinned native x64 Node.'
+}
+& $python -c "import platform,sys; assert sys.version_info[:2] == (3,11) and platform.machine().upper() == 'AMD64', (sys.version, platform.machine())"
+if ($LASTEXITCODE -ne 0) { throw 'Acceptance must use the pinned native x64 Python.' }
 $script:root = Join-Path "$env:SystemDrive\" ('gnqa-' + [guid]::NewGuid().ToString('N').Substring(0,8))
 New-Item -ItemType Directory -Path $root | Out-Null
 if (-not $EvidenceDirectory) { $EvidenceDirectory = Join-Path $env:RUNNER_TEMP "gnosi-$Scenario-evidence" }

@@ -14,14 +14,14 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 75
     env:
-      CANDIDATE_COMMIT: 7cb3a33d8f2a6a29b9d776cbbc085b036c3041ed
+      CANDIDATE_COMMIT: ea7e958730b2ff8839c44903343796d40004ecf2
       GNOSI_PYTHON_CMD: python
       NODE_OPTIONS: --max-old-space-size=4096
     steps:
       - name: Checkout the exact packaging-fix candidate
         uses: actions/checkout@v7
         with:
-          ref: 7cb3a33d8f2a6a29b9d776cbbc085b036c3041ed
+          ref: ea7e958730b2ff8839c44903343796d40004ecf2
           persist-credentials: false
           fetch-depth: 1
       - name: Checkout the test harness separately from the build
@@ -58,8 +58,20 @@ jobs:
           if ($env:RUNNER_ARCH -ne 'X64' -or @(Get-CimInstance Win32_Processor | Where-Object Architecture -ne 9).Count -ne 0) {
             throw 'The worker is not native Windows x64.'
           }
-          if ((node -p process.arch) -ne 'x64') { throw 'Node is not x64.' }
-          python -c "import platform; assert platform.machine().upper() == 'AMD64', platform.machine()"
+          $node = Get-Command node.exe -CommandType Application -All | Select-Object -First 1
+          $python = Get-Command python.exe -CommandType Application -All | Select-Object -First 1
+          if (-not $node -or -not $python) { throw 'Required runner tools were not found.' }
+          $nodePath = (Resolve-Path -LiteralPath $node.Source).Path
+          $pythonPath = (Resolve-Path -LiteralPath $python.Source).Path
+          if ((& $nodePath -p "process.version + ':' + process.arch") -cne 'v22.22.2:x64') { throw 'Node is not pinned x64 Node 22.22.2.' }
+          & $pythonPath -c "import platform,sys; assert sys.version_info[:2] == (3,11) and platform.machine().upper() == 'AMD64', (sys.version, platform.machine())"
+          "GNOSI_QA_NODE=$nodePath" >> $env:GITHUB_ENV
+          "GNOSI_QA_PYTHON=$pythonPath" >> $env:GITHUB_ENV
+          $scriptPath = Join-Path $env:GITHUB_WORKSPACE 'qa-harness/.github/gnosi-windows-qa/windows-acceptance.ps1'
+          $tokens = $null
+          $parseErrors = $null
+          $null = [System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$tokens, [ref]$parseErrors)
+          if ($parseErrors) { throw ('Invalid Windows acceptance script: ' + ($parseErrors -join '; ')) }
           if ((git rev-parse HEAD).Trim() -ne $env:CANDIDATE_COMMIT) { throw 'Candidate commit does not match.' }
           $root = Split-Path -Qualifier $env:GITHUB_WORKSPACE
           $free = (Get-PSDrive -Name $root.TrimEnd(':')).Free
