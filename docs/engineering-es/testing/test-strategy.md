@@ -366,6 +366,10 @@ La configuración Playwright habitual sigue conectándose a servicios existentes
 seleccionados explícitamente. La creación y propiedad de servicios se limita
 a este lanzador de aceptación.
 
+El lanzador de aceptación reserva dos puertos de loopback distintos por ejecución.
+Use `--frontend-port` y `--backend-port` solo para fijarlos explícitamente.
+Si el puerto indicado está ocupado, la prueba falla sin conectarse al servicio existente.
+
 Playwright se ejecuta como un proyecto del host contra la aplicación nativa. La configuración anónima cubre el arranque y el comportamiento público; la autenticada cubre la funcionalidad del workspace. Las pruebas de dominio ejercitan Vault, paneles, correo, calendario, contactos, dibujos, automatización, chat del agente y navegación.
 
 Las instantáneas visuales cubren páginas representativas de escritorio y móvil. Ante un cambio de interfaz, inspeccione la página renderizada, pulse el control modificado, observe la consola y tome una captura. Confirme que los modales, las capas superpuestas, las notificaciones emergentes y los menús utilizan el sistema registrado de z-index y no bloquean la interacción.

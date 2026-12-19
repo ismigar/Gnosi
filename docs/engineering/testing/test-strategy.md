@@ -365,6 +365,10 @@ a new ignored evidence directory, or pass `--output` with a new directory.
 The normal Playwright configuration still connects only to explicitly selected
 existing services; service ownership is confined to this acceptance launcher.
 
+The acceptance launcher reserves two separate loopback ports for each run.
+Use `--frontend-port` and `--backend-port` only for explicit overrides;
+a busy override fails instead of attaching to an existing service.
+
 Playwright runs as a host-level project against the native application. An
 anonymous setup covers boot and public behavior; authenticated setup covers
 workspace functionality. Domain tests exercise Vault, dashboard, mail,

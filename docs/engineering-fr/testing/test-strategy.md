@@ -374,6 +374,10 @@ créer un nouveau répertoire de preuves ignorées, ou indiquez-en un nouveau av
 services existants explicitement choisis. La création et la propriété des services
 sont limitées à ce lanceur d'acceptation.
 
+Le lanceur d’acceptation réserve deux ports loopback distincts par exécution.
+Utilisez `--frontend-port` et `--backend-port` uniquement pour les fixer explicitement.
+Si le port indiqué est occupé, le test échoue sans se connecter au service existant.
+
 Playwright s'exécute comme projet sur l'hôte contre l'application native. Une préparation anonyme couvre le démarrage et le comportement public ; la préparation authentifiée couvre les fonctions du workspace. Les tests des domaines exercent le vault, le tableau de bord, le courrier, le calendrier, les contacts, les dessins, l'automatisation, le chat de l'agent et la navigation.
 
 Les instantanés visuels couvrent des pages représentatives sur ordinateur et mobile. Pour une modification d'interface, inspectez la page réellement rendue, cliquez sur le contrôle modifié, surveillez la console et prenez une capture d'écran. Vérifiez que les fenêtres modales, superpositions, notifications et menus utilisent le système de z-index enregistré et ne bloquent pas les interactions.

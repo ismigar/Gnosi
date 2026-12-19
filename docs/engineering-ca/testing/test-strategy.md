@@ -371,6 +371,10 @@ La configuració Playwright ordinària continua connectant-se a serveis existent
 seleccionats explícitament. La creació i propietat dels serveis queda limitada
 a aquest llançador d'acceptació.
 
+El llançador d'acceptació reserva dos ports de loopback diferents per execució.
+Feu servir `--frontend-port` i `--backend-port` només per fixar-los explícitament.
+Si el port indicat està ocupat, la prova falla i no es connecta al servei existent.
+
 Playwright s'executa com a projecte del host contra l'aplicació nativa. La
 preparació anònima cobreix l'arrencada i el comportament públic; l'autenticada,
 la funcionalitat del workspace. Les proves de domini exerciten Vault, tauler,
