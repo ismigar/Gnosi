@@ -71,7 +71,9 @@ jobs:
           git -C $short fetch --depth 1 --no-tags $env:GITHUB_WORKSPACE $env:CANDIDATE_COMMIT
           git -C $short -c core.autocrlf=false checkout --detach $env:CANDIDATE_COMMIT
           git -C $short submodule update --init --recursive --depth 1
-          $buildTemp = Join-Path $short '.qa-tmp'
+          # PyInstaller's resource-policy boundary must distinguish frozen third-party wheels from repo sources.
+          $buildTemp = Join-Path "$root\" 'g4t'
+          if (Test-Path -LiteralPath $buildTemp) { throw 'Short temporary path already exists.' }
           New-Item -ItemType Directory -Path $buildTemp | Out-Null
           "GNOSI_QA_ROOT=$short" >> $env:GITHUB_ENV
           "TMP=$buildTemp" >> $env:GITHUB_ENV
