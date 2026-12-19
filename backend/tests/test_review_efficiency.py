@@ -204,10 +204,11 @@ def test_review_limit_keeps_stop_reason_without_accepting_repairs(monkeypatch, i
     assert info.value.text == ("partial" if initial else "")
 
 
-def test_joint_review_preserves_each_notes_objections_when_splitting_a_large_checkpoint():
+@pytest.mark.parametrize("count", [6, 10])
+def test_joint_review_preserves_each_notes_objections_when_splitting_a_large_checkpoint(count):
     from backend.domains.llm_wiki.reading_batch_recovery import PendingPassagesRemaining
 
-    issues = ["note_1: wrong attribution", *(f"note_2: error {i}" for i in range(6))]
+    issues = ["note_1: wrong attribution", *(f"note_2: error {i}" for i in range(count))]
     retried = {}
 
     def generate(request):
@@ -225,6 +226,18 @@ def test_joint_review_preserves_each_notes_objections_when_splitting_a_large_che
     with pytest.raises(PendingPassagesRemaining):
         engine.review(gm, nm)
     engine.reader.job_id = "second"
-    engine.review(gm, nm)
-    assert retried.get("Argument 0") == [issues[0]], retried
-    assert sorted(retried["Argument 1"]) == [issue.replace("note_2", "note_1") for issue in issues[1:]]
+    expected = [issue.replace("note_2", "note_1") for issue in issues[1:]]
+    if count == 6:
+        engine.review(gm, nm)
+        assert sorted(retried["Argument 1"]) == expected
+    else:
+        with pytest.raises(PendingPassagesRemaining, match="reading_passages_need_manual_review: 1"):
+            engine.review(gm, nm)
+        assert "Argument 1" not in retried
+        row, = engine.state["pending_review_groups"].values()
+        assert row["prior_finding_offsets"] == {issue: [1] for issue in expected}
+        engine.reader.job_id = "third"
+        with pytest.raises(PendingPassagesRemaining, match="reading_passages_need_manual_review: 1"):
+            engine.review(gm, nm)
+        assert "Argument 1" not in retried
+    assert retried["Argument 0"] == [issues[0]]

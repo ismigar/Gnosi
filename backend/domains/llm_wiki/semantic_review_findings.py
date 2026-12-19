@@ -178,6 +178,19 @@ MAX_JOINT_REVIEW_ATTEMPTS = 3
 def defer_review_attempt(engine: SemanticReader, batch: ReviewBatch, deferred: set[str],
                          prior: dict[str, Any]) -> bool:
     """Check earlier attempts before recording this job as a reviewer."""
+    findings = record(batch.payload.get("prior_findings"))
+    if len(batch.targets) == 1 and len(findings) > MAX_PRIOR_FINDINGS:
+        # A split child may have no checkpoint of its own yet. Preserve
+        # all projected obligations before the queue prunes its parent.
+        messages = [str(item["finding"]) for item in records(list(findings.values()))]
+        target = batch.targets[0]
+        passage = passage_occurrence(engine.reader.chunks[target[0]], target[3])
+        prior[batch.key] = {
+            **prior.get(batch.key, {}), "offset": batch.offset, "size": 1,
+            "passages": {passage: target[3].get("locator")}, "reason": messages[0],
+            "prior_findings": messages, "prior_finding_offsets": {msg: [batch.offset] for msg in messages},
+            "manual_review_key": batch.key,
+        }
     if len(batch.targets) == 1 and manual_review_required(prior.get(batch.key), batch.key):
         prior[batch.key]["manual_review_key"] = batch.key
         deferred.add(batch.key)
