@@ -4,7 +4,7 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import TYPE_CHECKING, Any
 
-from backend.domains.llm_wiki.chunking import record, records
+from backend.domains.llm_wiki.chunking import encoded, record, records
 from backend.domains.llm_wiki.reading_concurrency import reading_worker
 from backend.domains.llm_wiki.reading_quality import validate_boundary_coverage
 from backend.domains.llm_wiki.semantic_contracts import TEXT, obj, validate_schema
@@ -38,7 +38,10 @@ def should_consolidate(engine: SemanticReader) -> bool:
     threshold = _DENSITY_THRESHOLDS.get(granularity)
     if threshold is None or getattr(engine.deps, "reviewer", None) is None:
         return False
-    if engine.state.get("pre_review_consolidated") or engine.state.get("reviewed_groups"):
+    if any(engine.state.get(key) for key in (
+        "pre_review_consolidated", "reviewed_groups", "pending_review_groups", "reviewed_ranges",
+        "evidence_round_findings", "units_prepared", "independent_reviews", "review_pool", "previous_reviewed_groups",
+    )):
         return False
     chunks = engine.reader.chunks
     if len(chunks) < MIN_CHUNKS_FOR_CONSOLIDATION:
@@ -81,10 +84,10 @@ def _validate_consolidation(answer: dict[str, object], schema: dict[str, object]
 
 def _union_citations(notes: list[dict[str, object]], indices: list[int]) -> list[dict[str, object]]:
     combined: list[dict[str, object]] = []
-    seen: set[tuple[str, str]] = set()
+    seen: set[str] = set()
     for idx in indices:
         for citation in records(notes[idx - 1].get("citations")):
-            key = (str(citation.get("segment_id") or ""), str(citation.get("quote") or ""))
+            key = encoded(citation)
             if key not in seen:
                 seen.add(key)
                 combined.append(deepcopy(citation))
@@ -126,18 +129,22 @@ def _apply_consolidation(plan: dict[str, Any], notes: list[dict[str, object]], d
 def consolidate_overdense_plans(engine: SemanticReader, global_map: str) -> None:
     if not should_consolidate(engine):
         return
-    from backend.services.reading_budget import ReadingBudgetError
+    from backend.domains.llm_wiki.reading_batch_recovery import ReadingInputTooLarge, ReadingResultInvalid
+    from backend.services.reading_book_metrics import consolidation_worthwhile
+
+    if not consolidation_worthwhile(engine):
+        return
 
     granularity = engine.reader.granularity
     trigger = _CHUNK_TRIGGERS[granularity]
     target = "0 to 1" if granularity == "essential" else "1 to 2"
     worker = reading_worker(engine.reader)
     plans = engine.state.get("plans", {})
-    changed = False
+    history = engine.state.setdefault("consolidation_history", {})
     for chunk in engine.reader.chunks:
         chunk_id = str(chunk["id"])
         plan = plans.get(chunk_id)
-        if not isinstance(plan, dict):
+        if not isinstance(plan, dict) or chunk_id in history:
             continue
         notes = records(plan.get("notes"))
         if len(notes) < trigger:
@@ -162,7 +169,7 @@ def consolidate_overdense_plans(engine: SemanticReader, global_map: str) -> None
                 f"Consolidate these draft notes from one section toward {target} cohesive autonomous "
                 "notes under the selected granularity. Merge redundant claims, list items, or illustrative examples "
                 "into one comprehensive note (all original citations from merged notes are preserved automatically). "
-                "Drop ONLY purely bibliographic, editorial, or non-substantive items with a concrete reason "
+                "Propose dropping ONLY purely bibliographic, editorial, or non-substantive items with a concrete reason "
                 "that does not blame a truncation or processing boundary. "
                 "Keep genuinely distinct substantive concepts separate. Account for every 1-based note index once."
             ),
@@ -178,14 +185,29 @@ def consolidate_overdense_plans(engine: SemanticReader, global_map: str) -> None
                 _validate,
                 schema,
             )
-            _apply_consolidation(plan, notes, answer)
-            changed = True
-        except ReadingBudgetError:
-            raise
-        except (ValueError, KeyError, TypeError, RuntimeError):
+        except (ValueError, ReadingInputTooLarge, ReadingResultInvalid):
+            # Invalid output is optional. Cancellation, budget, checkpoint and
+            # provider failures must stop the run and leave it resumable.
             continue
+        decision: dict[str, Any] = deepcopy(answer)
+        proposed = records(decision.get("drop"))
+        # A reason alone cannot prove that a passage has no substantive content.
+        # Keep the draft in joint review and require an independent source audit.
+        decision["keep"] = [*list(decision["keep"]), *(row["note"] for row in proposed)]
+        decision["drop"] = []
+        result = deepcopy(plan)
+        _apply_consolidation(result, notes, decision)
+        affected = {int(str(row["note"])) for row in proposed}
+        for merge in records(decision.get("merge")):
+            indices = merge["absorb"]
+            if isinstance(indices, list):
+                affected.update(int(str(i)) for i in indices)
+        history[chunk_id] = {"original": plan, "proposal": answer, "decision": decision,
+                             "result": deepcopy(result),
+                             "audit_segments": sorted({str(notes[i - 1]["source_segment_id"]) for i in affected})}
+        plans[chunk_id] = result
+        if result != plan:
+            engine.state["notes_map"] = None
     engine.reader.models.extend(worker.models)
     engine.state["pre_review_consolidated"] = True
-    if changed:
-        engine.state["notes_map"] = None
     engine.save()

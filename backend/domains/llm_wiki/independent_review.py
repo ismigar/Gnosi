@@ -528,18 +528,29 @@ def review_reading(engine: SemanticReader, reviewed: list[tuple[dict[str, object
     engine.state.setdefault("pending_audits", {})
     if worker.resume_job_id and recover_failed_observation_history(engine.state):
         engine.save()
-    cases = review_passages(engine, reviewed)
+    groups = engine.state.get("pending_review_groups", {})
+    held = {occurrence for group in groups.values() for occurrence in group["passages"]}
+    cases = [case for case in review_passages(engine, reviewed) if case.occurrence not in held]
     reader.phase("reviewing", 73)
     from backend.domains.llm_wiki.audit_corrections import correct_pending
     fill_grouped_reviews(engine, worker, reviewer, cases)
     blocked = correct_pending(engine, worker, reviewer, [case for case in cases if not case.source_recheck])
     accepted = run_individual_audits(engine, reviewer, cases, blocked)
-    if count := engine.pending_count():
+    count = engine.pending_count()
+    if count:
+        from backend.domains.llm_wiki.review_selection import passage_occurrence
         pending = engine.state["pending_audits"]
-        manual = len(pending) == count and all(p.get("manual_review_key") for p in pending.values())
-        raise PendingPassagesRemaining(count, manual=manual)
+        if (len(held.union(pending)) != count or any(not p.get("manual_review_key") for p in pending.values())
+                or any(group.get("manual_review_key") != key for key, group in groups.items())):
+            raise PendingPassagesRemaining(count)
+        # Exclude manual audits from this projection, never from the saved plan.
+        for chunk, plan in reviewed:
+            blocked_ids = {s["id"] for s in records(chunk.get("segments")) if passage_occurrence(chunk, s) in pending}
+            plan["notes"] = [note for note in records(plan["notes"]) if note["source_segment_id"] not in blocked_ids]
     findings = []
     for index, case in enumerate(cases):
+        if count and case.occurrence in pending:
+            continue
         answer, outstanding_findings = accepted[index]
         summary = _finding(worker, case, answer, document_numbers)
         if outstanding_findings:
@@ -549,5 +560,12 @@ def review_reading(engine: SemanticReader, reviewed: list[tuple[dict[str, object
         findings.append(summary)
     from backend.domains.llm_wiki.review_synthesis import synthesize
     from backend.domains.llm_wiki.review_section_context import reviewed_sections
+    if count:
+        # The two original book maps still contain unverified drafts.
+        for _, plan in reviewed:
+            plan["notes"] = [note for note in records(plan["notes"]) if note.get("review_status") != "pending"]
+        if any(plan["notes"] for _, plan in reviewed):
+            synthesize(engine, worker, reviewer, "", "", findings, reviewed=reviewed, pending_count=count)
+        raise PendingPassagesRemaining(count, manual=True)
     checks = reviewed_sections(engine.state.get("review_sections", []), reviewed, [case.primary for case in cases])
     return synthesize(engine, worker, reviewer, global_map, notes_map, findings, reviewed=reviewed, sections=checks)

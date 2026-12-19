@@ -67,6 +67,10 @@ def flagged_passages(passages: list[dict[str, object]], observations: dict[str, 
 def selected_passages(chunks: list[dict[str, object]], state: dict[str, Any], granularity: str | None = None) -> set[str]:
     selected = sample_passages(chunks, granularity=granularity)
     selected.update(state.get("unit_audits", []))
+    history = state.get("consolidation_history", {})
+    for chunk in chunks:
+        affected = history.get(str(chunk["id"]), {}).get("audit_segments", [])
+        selected.update(passage_key(s) for s in records(chunk.get("segments")) if s["id"] in affected)
     observations = state.get("observations", {})
     if not observations:
         return selected

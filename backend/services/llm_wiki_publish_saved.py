@@ -74,9 +74,11 @@ def _replay_saved_audits(
         for s in records(origin.get("segments"))
     }
     def flag(case: ReviewPassage, reason: str) -> None:
-        for note in records(case.plan.get("notes")):
+        notes = records(case.plan.get("notes"))
+        for note in notes:
             if note.get("source_segment_id") == case.primary["id"]:
                 note.update(review_status="pending", review_reason=reason[:400], review_stage="independent")
+        case.plan["notes"] = notes
 
     for case in cases:
         current = [note for note in records(case.plan.get("notes"))
@@ -84,7 +86,7 @@ def _replay_saved_audits(
         if with_warnings and any(note.get("review_status") == "pending" for note in current):
             continue  # Do not let an old audit certify an unaccepted draft.
         prior = record(pending_audits.get(case.occurrence) or pending_audits.get(passage_key(case.primary)))
-        if with_warnings and prior:
+        if prior and (with_warnings or prior.get("manual_review_key")):
             findings = saved_findings(prior)
             flag(case, findings[0] if findings else "Independent source review is incomplete.")
             continue
@@ -131,6 +133,14 @@ def _mark_warning_publication(
     if omitted:
         warnings.append(f"Not published: {omitted} note(s) lacked defensible source citations or otherwise failed offline validation.")
     return {"published_with_warnings": True, "pending_notes": pending, "omitted_notes": omitted}
+
+
+def _saved_summary(receipt: object, global_map: str) -> str:
+    if isinstance(receipt, dict):
+        from backend.domains.llm_wiki.review_synthesis import _check_binding
+        _check_binding(receipt)
+        receipt = record(receipt.get("answer")).get("summary")
+    return receipt.strip() if isinstance(receipt, str) and receipt.strip() else global_map
 
 
 def _build_offline_plan(
@@ -226,7 +236,7 @@ def _build_offline_plan(
                 if with_warnings else review_plans(sreader, global_map, notes_map, checkpoints_only=True))
     saved_audits = record(sreader.state.get("independent_reviews"))
     pending_audits = record(sreader.state.get("pending_audits"))
-    if saved_audits or (with_warnings and pending_audits):
+    if saved_audits or (with_warnings and pending_audits) or any(record(p).get("manual_review_key") for p in pending_audits.values()):
         _replay_saved_audits(sreader, reviewed, origins, saved_audits, pending_audits, with_warnings=with_warnings)
     if with_warnings and (pending_audits or saved_audits):
         from backend.domains.llm_wiki.offline_review import keep_bound_pending_notes
@@ -269,7 +279,7 @@ def _build_offline_plan(
         warnings.append(
             "Published using the Brain index captured during the saved joint review."
         )
-    summary = str(sreader.state.get("independent_synthesis") or global_map)
+    summary = _saved_summary(sreader.state.get("independent_synthesis"), global_map)
     return {
         **publication,
         "summary": summary,

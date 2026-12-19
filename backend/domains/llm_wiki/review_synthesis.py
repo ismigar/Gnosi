@@ -312,6 +312,8 @@ def _fit_synthesis_evidence(worker: ContextualReader, reviewer: ReviewRuntime, *
                             fits: Callable[[str, dict[str, object]], bool]) -> dict[str, Any]:
     if not fits("source-synthesis", payload):
         material: list[dict[str, object]] = [{"source_map": global_map}, {"notes_map": notes_map}]
+        if "verified_notes" in payload:
+            material = [{"verified_note": note} for note in records(payload["verified_notes"])]
         for finding in findings:
             corrections = finding["corrections"]
             if isinstance(corrections, list) and len(corrections) > 1:
@@ -332,17 +334,32 @@ def _finish_editorial(engine: SemanticReader, worker: ContextualReader, reviewer
         engine.save()
 
 
-def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: ReviewRuntime, global_map: str,
-               notes_map: str, findings: list[dict[str, object]], *,
-               reviewed: list[tuple[dict[str, object], dict[str, object]]] | None = None,
-               sections: list[dict[str, Any]] | None = None) -> str:
-    from backend.domains.llm_wiki.cross_fragment_units import offer, proposals, review_decisions
+def _synthesis_request(global_map: str, notes_map: str, findings: list[dict[str, object]],
+                       reviewed: list[tuple[dict[str, object], dict[str, object]]] | None,
+                       pending_count: int) -> tuple[dict[str, Any], dict[str, Any], str]:
     instruction = ("Write the final synthesis in the requested language. Apply the accepted corrections and their evidence "
                    "to the source and note maps. Reconcile from the passages upward: revise section conclusions and the "
                    "overall thesis wherever a reviewed detail narrows, contradicts or corrects a higher-level map. "
                    "Preserve attribution, disagreement, qualifications and the limits of the sample.")
     base = {"reading_engine": "semantic", "output_schema": MAP_SCHEMA, "reviewed_passages": len(findings)}
+    if pending_count:
+        instruction = ("Write a partial synthesis in the requested language from the verified notes and findings only. "
+                       "State that some passages await manual review. Preserve qualifications, attribution and "
+                       "disagreement. Do not infer missing claims or generalize to the whole document.")
+        base["pending_passages"] = pending_count
     payload: dict[str, Any] = {**base, "source_map": global_map, "notes_map": notes_map, "findings": findings, "instruction": instruction}
+    if pending_count:
+        payload["verified_notes"] = [{"title": note["title"], "body": note["body_md"]}
+                                     for _, plan in reviewed or [] for note in records(plan["notes"])]
+    return base, payload, instruction
+
+
+def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: ReviewRuntime, global_map: str,
+               notes_map: str, findings: list[dict[str, object]], *,
+               reviewed: list[tuple[dict[str, object], dict[str, object]]] | None = None,
+               sections: list[dict[str, Any]] | None = None, pending_count: int = 0) -> str:
+    from backend.domains.llm_wiki.cross_fragment_units import offer, proposals, review_decisions
+    base, payload, instruction = _synthesis_request(global_map, notes_map, findings, reviewed, pending_count)
     saved = engine.state.get("independent_synthesis") or {}
     if saved:
         engine.state["unit_joins"] = []
@@ -421,6 +438,7 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
                                                   flag_declined=standalone)
     engine.state["independent_synthesis"] = {
         "key": identity, "answer": final, "offered": len(pairs), "positions": selected,
+        **({"pending_passages": pending_count} if pending_count else {}),
         "binding": fingerprint([identity, selected, final]), "repeated_titles": policy, "phrase_pairs": phrase_policy,
         **({"repeated_evidence": True} if evidence_policy else {}),
         **({"document_editorial": True} if editorial_policy else {}),

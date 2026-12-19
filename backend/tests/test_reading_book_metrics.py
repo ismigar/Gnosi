@@ -1,0 +1,75 @@
+"""Offline recovery, usage accounting and opt-out with disposable ledgers."""
+import json
+import sqlite3
+import sys
+from types import SimpleNamespace
+
+import pytest
+
+from backend.services import reading_book_metrics as metrics
+
+
+def test_book_metrics_scoped_costs_recovery_and_policy(tmp_path, monkeypatch, capsys):
+    from backend.services import agent_execution_scope, llm_wiki_storage
+
+    folder = tmp_path / "jobs"
+    folder.mkdir()
+    plan = dict(provider="p", model="reader", reviewer=dict(provider="p", model="specialist"))
+    job = dict(job_id="first", resource_id="r", source_table_id="t", started_at=1, budget_id="b", granularity="balanced",
+               phase="partial", resume_lineage="first", execution=plan)
+    (folder / "first.json").write_text(json.dumps(job))
+    resumed = folder / "second.json"
+    resumed.write_text(json.dumps(dict(job, job_id="second", started_at=2, phase="done", pages_touched=7)))
+    (folder / "current.json").write_text(json.dumps(dict(job, job_id="current", resume_lineage="current", started_at=3)))
+    checkpoint = tmp_path / "checkpoints" / "first"
+    checkpoint.mkdir(parents=True)
+    original = {"notes": ["PRIVATE", "B", "C"]}
+    history = {str(i): dict(original=original, decision={"merge": [{"absorb": [1]}], "drop": []},
+                            proposal={"drop": [{"note": 2}]}) for i in range(5)}
+    state = {"plans": {k: {"notes": ["B", "C"]} for k in history}, "consolidation_history": history}
+    (checkpoint / "semantic-state.json").write_text(json.dumps(state))
+    missing = metrics.report(resumed, tmp_path)
+    assert missing["settled_usd"] is None and missing["notes"]["published"] == 7
+    assert not (tmp_path / "llm_usage.sqlite").exists()
+    assert metrics.report(folder / "first.json", tmp_path)["notes"]["published"] is None
+    with sqlite3.connect(tmp_path / "agent_runs.sqlite") as db:
+        db.execute("CREATE TABLE agent_runs (run_id,user_id,workspace_id,vault_path,payload,request)")
+        db.execute("INSERT INTO agent_runs VALUES ('second','me','w','v','{}','{}')")
+        for phase, parent, vault in [("verify", "second", "v"), ("consolidate", "first", "v"),
+                                     ("outside", "second", "other"), ("different", "current", "v")]:
+            request = json.dumps({"input": json.dumps({"phase": phase, "notes": [1, 2]})})
+            db.execute("INSERT INTO agent_runs VALUES (?,'me','w',?,?,?)",
+                       (phase, vault, json.dumps({"parent_run_id": parent}), request))
+    with sqlite3.connect(tmp_path / "llm_usage.sqlite") as db:
+        db.execute("CREATE TABLE reading_reservations (call_id,budget_id,reported_usd)")
+        db.execute("CREATE TABLE usage_calls (id,run_id,provider,model_id,user_id,workspace_id,input_tokens,cached_tokens,status)")
+        for phase, model, amount, cached in [("verify", "specialist", .04, 25), ("consolidate", "reader", .03, None),
+                                             ("outside", "reader", 99, 99), ("different", "reader", 99, 99)]:
+            for i in range(5):
+                db.execute("INSERT INTO usage_calls VALUES (?,?,'p',?,'me','w',100,?,'completed')",
+                           (phase + str(i), phase, model, cached))
+                db.execute("INSERT INTO reading_reservations VALUES (?,'b',?)", (phase + str(i), amount))
+    result = metrics.report(resumed, tmp_path)
+    assert result["settled_usd"] == pytest.approx(.35)
+    assert result["cache_read_ratio"] == .25
+    assert result["estimated_net_savings_usd"] == pytest.approx(-.05)
+    assert result["notes"] == dict(extracted=15, merged_away=5, proposed_drops=5, dropped=0, published=7,
+                                    recoverable_chunks=list(history))
+    assert "PRIVATE" not in json.dumps(result)
+    monkeypatch.setattr(sys, "argv", ["report", str(resumed), "--original", "0"])
+    metrics.main()
+    assert json.loads(capsys.readouterr().out) == original
+    monkeypatch.setattr(metrics, "resolve_data_dir", lambda **kw: tmp_path)
+    monkeypatch.setattr(llm_wiki_storage, "local_root", lambda: tmp_path)
+    scope = SimpleNamespace(user_id="me", workspace_id="w", vault_path="v")
+    monkeypatch.setattr(agent_execution_scope, "current_scope", lambda: scope)
+    engine = SimpleNamespace(reader=SimpleNamespace(job_id="current", granularity="balanced"), state={})
+    assert not metrics.consolidation_worthwhile(engine)
+    engine.reader.granularity = "essential"
+    assert metrics.consolidation_worthwhile(engine)
+    engine.reader.granularity = "balanced"
+    scope.user_id = "other"
+    assert metrics.consolidation_worthwhile(engine)
+    with sqlite3.connect(tmp_path / "llm_usage.sqlite") as db:
+        db.execute("UPDATE reading_reservations SET reported_usd=NULL WHERE call_id='verify1'")
+    assert metrics.report(resumed, tmp_path)["estimated_net_savings_usd"] is None

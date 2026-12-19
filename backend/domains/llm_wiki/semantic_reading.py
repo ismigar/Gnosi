@@ -717,9 +717,9 @@ class SemanticReader:
             self.save()
         return str(self.state["notes_map"])
 
-    def review(self, global_map: str, notes_map: str) -> list[tuple[dict[str, object], dict[str, object]]]:
+    def review(self, global_map: str, notes_map: str, *, continue_manual: bool = False) -> list[tuple[dict[str, object], dict[str, object]]]:
         from backend.domains.llm_wiki.semantic_review import review_plans
-        return review_plans(self, global_map, notes_map)
+        return review_plans(self, global_map, notes_map, continue_manual=continue_manual)
 
     def run(self) -> tuple[dict[str, object], list[str]]:
         if not self.reader.chunks:
@@ -737,7 +737,9 @@ class SemanticReader:
             from backend.domains.llm_wiki.reading_units import prepare_units
             prepare_units(self.state, self.reader.chunks)
         notes_map = self.note_map()
-        reviewed = self.review(global_map, notes_map)
+        reviewed = self.review(global_map, notes_map, continue_manual=bool(reviewer))
+        if self.state.get("pending_review_groups") and not any(plan["notes"] for _, plan in reviewed):
+            raise PendingPassagesRemaining(self.pending_count(), manual=True)
         if getattr(self.deps, "reviewer", None):
             if self.state.get("units_prepared"):
                 from backend.domains.llm_wiki.reading_units import unit_audits

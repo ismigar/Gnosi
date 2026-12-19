@@ -105,7 +105,8 @@ def review_material(reader: ContextualReader, plans: dict[str, Any]) -> tuple[
 
 
 def review_plans(engine: SemanticReader, global_map: str, notes_map: str, *,
-                 checkpoints_only: bool = False, allow_unverified: bool = False) -> list[tuple[dict[str, object], dict[str, object]]]:
+                 checkpoints_only: bool = False, allow_unverified: bool = False,
+                 continue_manual: bool = False) -> list[tuple[dict[str, object], dict[str, object]]]:
     reader = engine.reader
     engine.review_windows = {}
     engine.review_claims = []
@@ -118,8 +119,10 @@ def review_plans(engine: SemanticReader, global_map: str, notes_map: str, *,
 
         layout = review_layout_locations(reader, [target[3] for target in destinations])
     from backend.domains.llm_wiki.semantic_review_execution import review_batches
+    verified: set[tuple[int, int]] = set()
     for batch, validated in review_batches(engine, entries, destinations, global_map, notes_map, pdf_repairs,
-                                           checkpoints_only=checkpoints_only, layout_pages=layout, allow_unverified=allow_unverified):
+                                           checkpoints_only=checkpoints_only, layout_pages=layout, allow_unverified=allow_unverified,
+                                           continue_manual=continue_manual):
         if not checkpoints_only and engine.state.get("claim_memory") in (2, 3):
             from backend.domains.llm_wiki.note_language import reviewed_note_language
             from backend.domains.llm_wiki.editorial_pending import _required_positions, flag
@@ -157,6 +160,7 @@ def review_plans(engine: SemanticReader, global_map: str, notes_map: str, *,
                 windows = engine.review_windows
                 origin = engine.state.get("review_window_origins", {}).get(batch.key, batch.key)
                 windows[key] = origin if windows.get(key, origin) == origin else ""
+            verified.add((ci, ni))
             updated = records(reviewed[ci][1]["notes"])
             updated[ni] = note
             reviewed[ci][1]["notes"] = updated
@@ -165,9 +169,20 @@ def review_plans(engine: SemanticReader, global_map: str, notes_map: str, *,
             reviewed[ci][1]["warnings"] = list(dict.fromkeys([*reviewed[ci][1]["warnings"], *warnings]))
             evidence = [*records(reviewed[ci][1].get("evidence_segments")), *batch.evidence]
             reviewed[ci][1]["evidence_segments"] = list({encoded(s): s for s in evidence}.values())
+    if continue_manual and engine.state.get("pending_review_groups"):
+        _retain_verified(reviewed, verified)
+    from backend.domains.llm_wiki.review_anchor import relocate
+    relocate(reviewed)
     if allow_unverified:
         from backend.domains.llm_wiki.offline_review import keep_bound_pending_notes
 
         keep_bound_pending_notes(reviewed, reader)
     _finalize_review_plans(reviewed, reader)
     return reviewed
+
+
+def _retain_verified(reviewed: list[tuple[dict[str, object], dict[str, Any]]], verified: set[tuple[int, int]]) -> None:
+    # Keep paid drafts unchanged in state. Only restored, verified positions
+    # can enter independent review, even when two notes share a passage.
+    for ci, (_, plan) in enumerate(reviewed):
+        plan["notes"] = [note for ni, note in enumerate(records(plan["notes"])) if (ci, ni) in verified]

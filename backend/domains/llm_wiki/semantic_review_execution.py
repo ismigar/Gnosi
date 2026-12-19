@@ -5,6 +5,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from typing import Any, TYPE_CHECKING, cast
 
+from backend.domains.llm_wiki.review_anchor import proposed_anchor, verified_batch
 from backend.domains.llm_wiki.review_followup import (
     authorize_scope, isolate_request, next_request, rejected_followup, reported_issues, resume_request, unscoped,
 )
@@ -340,6 +341,8 @@ def validate_answer(answer: dict[str, object], batch: ReviewBatch, reader: Conte
         requests = records(answer.get("evidence_requests"))
         if any(not str(r["query"]).strip() and not r["pages"] for r in requests):
             raise ValueError("Evidence requests need a query or concrete pages")
+        if batch.payload.get("separate_pdf_assessment") and batch.payload.get("disputed_claims"):
+            batch = proposed_anchor(reader, batch, canonical)
         notes = bind_review(unscoped(canonical), batch.evidence_targets, reader.dimensions, shared_evidence=batch.evidence)
         if not requests:
             from backend.domains.llm_wiki.reading_units import check_units
@@ -658,7 +661,7 @@ def revalidate_saved_batch(engine: SemanticReader, batch: ReviewBatch) -> Review
     try:
         if saved_sources is not None:
             batch = replace(batch, retrieved=restore_review_sources(engine.reader, saved_sources))
-        validate_answer(answer, batch.for_replay(), engine.reader)
+        validate_answer(answer, verified_batch(engine, batch, answer).for_replay(), engine.reader)
     except (ValueError, TypeError, KeyError, ValidationError, RuntimeError) as error:
         engine.state.setdefault("invalidated_review_groups", {})[batch.key] = {"answer": answer, "error": str(error)}
         del engine.state["reviewed_groups"][batch.key]
@@ -681,7 +684,8 @@ def restore_review_result(engine: SemanticReader, batch: ReviewBatch) -> tuple[R
         except RuntimeError as error:
             raise ReadingCheckpointUnavailable(str(error)) from error
     answer = engine.state["reviewed_groups"][batch.key]
-    validated = bind_review(answer, batch.evidence_targets, engine.reader.dimensions, shared_evidence=batch.evidence)
+    anchored = verified_batch(engine, batch, answer)
+    validated = bind_review(answer, anchored.evidence_targets, engine.reader.dimensions, shared_evidence=batch.evidence)
     from backend.domains.llm_wiki.reading_units import check_units
     check_units(batch.for_replay(), validated)
     validate_reviewed_prose([n for n in validated if "_review_omission" not in n], batch.evidence, engine.reader.language)
@@ -690,6 +694,8 @@ def restore_review_result(engine: SemanticReader, batch: ReviewBatch) -> tuple[R
     from backend.domains.llm_wiki.editorial_pending import retain_originals
     retain_originals(batch, answer, validated, engine.reader.dimensions,
                      resolved=engine.state.get("resolved_review_findings", {}).get(batch.key))
+    if anchored is not batch and validated[0]["source_segment_id"] != batch.targets[0][3]["id"]:
+        validated[0]["_reanchored_from"] = batch.targets[0][3]["id"]
     engine.reader.warnings.extend(str(w) for w in answer["warnings"])
     return batch, validated
 
@@ -708,7 +714,7 @@ def _pending_batch_notes(engine: SemanticReader, batch: ReviewBatch) -> list[dic
     return notes
 
 
-def _finish_review_queue(engine: SemanticReader, deferred: set[str]) -> None:
+def _finish_review_queue(engine: SemanticReader, deferred: set[str], *, continue_manual: bool = False) -> None:
     pending = engine.state.get("pending_review_groups", {})
     # A changed batch size can replace old ranges with fully verified new
     # ones. Prune old findings only after traversing all current targets.
@@ -720,17 +726,18 @@ def _finish_review_queue(engine: SemanticReader, deferred: set[str]) -> None:
         count = engine.pending_count()
         manual = (
             bool(remaining)
-            and not engine.state.get("pending_audits")
             and not any(d.get("issues") for d in engine.state.get("review_drafts", {}).values())
             and all(item.get("manual_review_key") == key for key, item in remaining.items())
         )
-        raise PendingPassagesRemaining(count, manual=manual)
+        if continue_manual and manual:
+            return
+        raise PendingPassagesRemaining(count, manual=manual and not engine.state.get("pending_audits"))
 
 
 def review_batches(engine: SemanticReader, entries: list[dict[str, object]], destinations: list[Target],
                    global_map: str, notes_map: str, pdf_repairs: set[int], *,
                    checkpoints_only: bool = False, layout_pages: dict[int, tuple[str, int]] | None = None,
-                   allow_unverified: bool = False,
+                   allow_unverified: bool = False, continue_manual: bool = False,
                    ) -> Iterator[tuple[ReviewBatch, list[dict[str, object]]]]:
     if allow_unverified and not checkpoints_only:
         raise ValueError("Unverified publication must use saved review only")
@@ -786,4 +793,4 @@ def review_batches(engine: SemanticReader, entries: list[dict[str, object]], des
             continue
         yield restore_review_result(engine, batch)
     if not checkpoints_only:
-        _finish_review_queue(engine, deferred)
+        _finish_review_queue(engine, deferred, continue_manual=continue_manual)

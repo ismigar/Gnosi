@@ -125,6 +125,10 @@ def independent_work(chunks: list[dict[str, object]], saved: dict[str, Any], rev
     counts = Counter(passage_key(s) for c in chunks for s in records(c["segments"]))
     receipts = saved.get("independent_reviews", {}) if saved.get("independent_revision") == revision else {}
     pending = saved.get("pending_audits", {})
+    # The independent pass excludes these exact occurrences while joint
+    # confirmation is blocked. Other occurrences may share the same segment.
+    held = {occurrence for key, group in saved.get("pending_review_groups", {}).items()
+            if group.get("manual_review_key") == key for occurrence in group.get("passages", {})}
     remaining: set[str] = set()
     outstanding: set[str] = set()
     targeted = 0
@@ -135,6 +139,8 @@ def independent_work(chunks: list[dict[str, object]], saved: dict[str, Any], rev
                 continue
             key = passage_key(source)
             occurrence = passage_occurrence(chunk, source)
+            if occurrence in held:
+                continue
             receipt = occurrence if counts[key] > 1 else key
             if (key in selected and receipt not in receipts) or occurrence in pending:
                 remaining.add(key)
