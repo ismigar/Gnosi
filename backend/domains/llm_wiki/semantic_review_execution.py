@@ -23,7 +23,7 @@ from backend.domains.llm_wiki.reading_batch_recovery import (
 )
 from backend.domains.llm_wiki.semantic_review_findings import (
     PartialJointReview, ReportedJointIssues, defer_review, disputed_pdf, include_prior_findings,
-    isolate_findings, manual_review_required, pending_windows,
+    defer_review_attempt, isolate_findings, pending_windows,
 )
 from backend.domains.llm_wiki.reading_concurrency import is_sibling_stop, reading_queue, reading_worker
 from backend.domains.llm_wiki.semantic_context import auxiliary_limit, iter_groups, relevant, source_view
@@ -574,14 +574,8 @@ def run_review_queue(engine: SemanticReader, batches: Iterator[ReviewBatch], def
             if checked.receipt_only:
                 continued = True  # Invalidated. Rebuild full sources and preflight on the next wave.
                 continue
-            if len(batch.targets) == 1 and manual_review_required(prior.get(batch.key), batch.key):
-                prior[batch.key]["manual_review_key"] = batch.key
-                deferred.add(batch.key)
-                engine.save()
+            if defer_review_attempt(engine, batch, deferred, prior):
                 continue
-            if batch.key in prior and engine.reader.job_id:
-                prior[batch.key]["review_jobs"] = list(dict.fromkeys((*batch.checkpoint_owners, engine.reader.job_id)))
-                engine.save()
             round_findings = engine.state.get("evidence_round_findings", {})
             # The same range replays its paid evidence round before injecting
             # its new findings. A split range still inherits those findings.

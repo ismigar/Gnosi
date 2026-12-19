@@ -181,6 +181,20 @@ def _bound_findings(findings: dict[str, list[int]]) -> dict[str, list[int]]:
     return dict(list(findings.items())[-MAX_PRIOR_FINDINGS:])
 
 
+def defer_review_attempt(engine: SemanticReader, batch: ReviewBatch, deferred: set[str],
+                         prior: dict[str, Any]) -> bool:
+    """Check earlier attempts before recording this job as a reviewer."""
+    if len(batch.targets) == 1 and manual_review_required(prior.get(batch.key), batch.key):
+        prior[batch.key]["manual_review_key"] = batch.key
+        deferred.add(batch.key)
+        engine.save()
+        return True
+    if batch.key in prior and engine.reader.job_id:
+        prior[batch.key]["review_jobs"] = list(dict.fromkeys((*batch.checkpoint_owners, engine.reader.job_id)))
+        engine.save()
+    return False
+
+
 def manual_review_required(item: object, key: str) -> bool:
     if not isinstance(item, dict):
         return False
