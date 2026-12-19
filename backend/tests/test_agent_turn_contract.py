@@ -470,6 +470,9 @@ def test_typographic_apostrophes_do_not_authorize_denied_or_quoted_orders():
         "N’applique le modèle X à aucune note.",
         "‘Apply the template X to these rows’",
         "Don’t create a page",
+        "For ‘Project’, don’t edit users’ records or apply the template X to these rows",
+        "You aren’t allowed to apply the template X to these rows",
+        "You can’t apply the template X to these rows",
         "You shouldn’t apply the template X to these rows",
         "‘For the users’ records, apply the template X to these rows’",
     ):
