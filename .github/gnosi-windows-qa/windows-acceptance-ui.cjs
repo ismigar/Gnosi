@@ -27,6 +27,13 @@ async function persisted(text){
   }
   throw Error('Rendered UI marker did not persist to a synthetic Markdown file');
 }
+async function dismissCompactVaultSidebar(page){
+  const backdrop=page.locator('.vault-shell__backdrop');
+  if(await backdrop.isVisible()){
+    await page.locator('#vault-navigation .vault-shell__drawer-close').click();
+    await backdrop.waitFor({state:'hidden'});
+  }
+}
 async function main(){
   const browser=await chromium.connectOverCDP(endpoint,{timeout:30000});
   const controller=browser.contexts()[0];
@@ -72,9 +79,13 @@ async function main(){
     await sidebar.getByRole('button',{name:'Add wiki page',exact:true}).click();
     await page.getByRole('textbox',{name:'What name do you want to give it?',exact:true}).fill(title);
     await page.getByRole('button',{name:'Create',exact:true}).click();
+    await editor.waitFor({state:'visible'});
+    await dismissCompactVaultSidebar(page);
     proof.note=await typeBody(scenario==='fresh'?fresh:before);
   } else {
     await sidebar.getByRole('button',{name:title,exact:true}).click();
+    await editor.waitFor({state:'visible'});
+    await dismissCompactVaultSidebar(page);
     if(mode==='edit'){
       proof.prior=await expectBody(before);
       proof.note=await typeBody(edited);
