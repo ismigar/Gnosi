@@ -258,7 +258,7 @@ def _response_language(message: str) -> str:
 
 _NEGATED_ACTION_RE = re.compile(
     r"^(?:(?:si us plau|por favor|please|s il vous plait)\s+)?"
-    r"(?:no|do not|don t|never|mai|nunca|jamais|ne\b|"
+    r"(?:(?:no|do not|don t|never|mai|nunca|jamais|ne)\b|"
     r"n\s+(?=[a-z]+.*\b(?:pas|jamais|plus|rien|aucun|aucune)\b))"
 )
 

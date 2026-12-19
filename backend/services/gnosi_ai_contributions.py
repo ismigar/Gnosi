@@ -328,6 +328,8 @@ def core_gnosi_registrations() -> Tuple[Tuple[ToolDescriptor, Any], ...]:
                 ToolEffect.DATA_EGRESS,
                 ToolEffect.NOTIFICATION,
             ]
+        elif name == "bulk_apply_template":
+            effects = [ToolEffect.LOCAL_WRITE, ToolEffect.BULK_WRITE]
         else:
             effects = (
                 [ToolEffect.EXTERNAL_WRITE]
@@ -351,7 +353,11 @@ def core_gnosi_registrations() -> Tuple[Tuple[ToolDescriptor, Any], ...]:
                 metadata={
                     "domain": _domain(name),
                     "prepares_confirmation": prepares_confirmation,
-                    **({"max_argument_value_chars": 64_000} if name == "bulk_update_rows" else {}),
+                    **(
+                        {"max_argument_value_chars": 64_000}
+                        if name in {"bulk_update_rows", "bulk_apply_template"}
+                        else {}
+                    ),
                 },
             ),
             handler,
