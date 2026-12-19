@@ -182,3 +182,28 @@ it('does not expose warning publication without server eligibility or for incomp
     expect(dialog.textContent).not.toContain('Publish with warnings');
     expect(publishSavedResourceProcessing).not.toHaveBeenCalled();
 });
+
+it('surfaces missing-attachment estimate errors and keeps Close secondary when Resume verification is shown', async () => {
+    vi.mocked(findResumableResourceProcessing).mockResolvedValueOnce({
+        ...runningJob,
+        running: false,
+        phase: 'done',
+        progress: 100,
+        chunks_done: 65,
+        chunks_total: 65,
+        published_with_warnings: true,
+        pending_notes: 264,
+    });
+    vi.mocked(estimateResourceProcessing).mockRejectedValueOnce(
+        new Error('No readable configured attachment or URL was found'),
+    );
+    const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-missing-pdf" sourceTableId="resources" onClose={vi.fn()} />);
+    const alert = dialog.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain('No readable attachment or link was found for this resource');
+    expect(dialog.textContent).not.toContain('Could not estimate processing');
+    const closeButton = buttonWithText(dialog, 'Close');
+    const resumeButton = buttonWithText(dialog, 'Resume verification');
+    expect(resumeButton.disabled).toBe(true);
+    expect(closeButton.className).not.toContain('bg-[var(--gnosi-primary)]');
+    expect(resumeButton.className).toContain('bg-[var(--gnosi-primary)]');
+});

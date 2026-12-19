@@ -198,7 +198,14 @@ export function ProcessResourcePreflight({
 
         <div className="space-y-2.5 rounded-lg border border-[var(--border-primary)] p-3">
             {!estimate ? (
-                <p>{estimateError || <LoadingIndicator>{translate('estimate_loading', 'Calculating estimate…')}</LoadingIndicator>}</p>
+                estimateError ? (
+                    <div role="alert" className="flex items-start gap-2 text-red-600 dark:text-red-400">
+                        <AlertTriangle className="shrink-0 mt-0.5" size={16} />
+                        <p className="leading-relaxed [overflow-wrap:anywhere]">{estimateError}</p>
+                    </div>
+                ) : (
+                    <p><LoadingIndicator>{translate('estimate_loading', 'Calculating estimate…')}</LoadingIndicator></p>
+                )
             ) : (
                 <>
                     <div className="space-y-1">
