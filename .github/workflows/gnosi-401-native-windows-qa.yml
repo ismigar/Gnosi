@@ -1,0 +1,90 @@
+name: Gnosi 4.0.1 native Windows x64 diagnostic
+on:
+  push:
+    branches:
+      - qa/gnosi-401-windows-x64
+permissions:
+  contents: read
+concurrency:
+  group: gnosi-401-native-windows-qa
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: windows-2025
+    timeout-minutes: 75
+    env:
+      CANDIDATE_COMMIT: 3f951037271a27a1b180beb84beee7245b505721
+      GNOSI_PYTHON_CMD: python
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - name: Checkout the exact packaging-fix candidate
+        uses: actions/checkout@v7
+        with:
+          ref: 3f951037271a27a1b180beb84beee7245b505721
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 11.19.0
+      - name: Set up x64 Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.2'
+          architecture: x64
+      - name: Set up x64 Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          architecture: x64
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: '0.9.15'
+          enable-cache: false
+      - name: Verify the native host and prepare a short build path
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ($env:RUNNER_ARCH -ne 'X64' -or @(Get-CimInstance Win32_Processor | Where-Object Architecture -ne 9).Count -ne 0) {
+            throw 'The worker is not native Windows x64.'
+          }
+          if ((node -p process.arch) -ne 'x64') { throw 'Node is not x64.' }
+          python -c "import platform; assert platform.machine().upper() == 'AMD64', platform.machine()"
+          if ((git rev-parse HEAD).Trim() -ne $env:CANDIDATE_COMMIT) { throw 'Candidate commit does not match.' }
+          $root = Split-Path -Qualifier $env:GITHUB_WORKSPACE
+          $free = (Get-PSDrive -Name $root.TrimEnd(':')).Free
+          Write-Host ('Workspace disk free: {0:N1} GiB' -f ($free / 1GB))
+          if ($free -lt 12GB) { throw 'The standard worker does not have 12 GiB free for this build.' }
+          $short = Join-Path "$root\" 'g401'
+          if (Test-Path -LiteralPath $short) { throw 'Short build path already exists.' }
+          git init $short
+          git -C $short fetch --depth 1 --no-tags $env:GITHUB_WORKSPACE $env:CANDIDATE_COMMIT
+          git -C $short -c core.autocrlf=false checkout --detach $env:CANDIDATE_COMMIT
+          git -C $short submodule update --init --recursive --depth 1
+          $buildTemp = Join-Path $short '.qa-tmp'
+          New-Item -ItemType Directory -Path $buildTemp | Out-Null
+          "GNOSI_QA_ROOT=$short" >> $env:GITHUB_ENV
+          "TMP=$buildTemp" >> $env:GITHUB_ENV
+          "TEMP=$buildTemp" >> $env:GITHUB_ENV
+          "TMPDIR=$buildTemp" >> $env:GITHUB_ENV
+      - name: Build and verify the Windows installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          Set-Location $env:GNOSI_QA_ROOT
+          pnpm install --frozen-lockfile
+          bash scripts/runtime/build-zotero-reader.sh
+          pnpm build:frontend
+          pnpm --filter @gnosi/desktop build:win
+          node desktop/scripts/release-artifacts.cjs validate windows-x64 desktop/dist
+          git diff --exit-code HEAD --
+          $installer = Get-Item desktop/dist/Gnosi-4.0.1-Setup.exe
+          $digest = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "Windows x64 diagnostic candidate: $env:CANDIDATE_COMMIT" >> $env:GITHUB_STEP_SUMMARY
+          "Installer size: $($installer.Length) bytes" >> $env:GITHUB_STEP_SUMMARY
+          "Installer SHA-256: $digest" >> $env:GITHUB_STEP_SUMMARY
+          "This diagnostic publishes neither a release nor installer artifacts." >> $env:GITHUB_STEP_SUMMARY
