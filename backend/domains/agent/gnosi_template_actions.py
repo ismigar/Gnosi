@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import re
 import unicodedata
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, cast
 
 from backend.domains.agent.gnosi_support import (
     _confirmation,
@@ -16,6 +17,7 @@ from backend.domains.agent.gnosi_support import (
     _require_file_revision,
     _resolve_page,
     _table,
+    materialize_vault_paths,
 )
 from backend.utils.metadata_io import MetadataUnavailable
 
@@ -33,15 +35,52 @@ def _table_id_of(metadata: Dict[str, Any]) -> str:
     return str(metadata.get("table_id") or metadata.get("database_table_id") or "").strip()
 
 
-def _resolve_template(
-    template_id_or_title: str,
-    table_id: str = "",
-) -> tuple[Optional[Path], Optional[Dict[str, Any]], Optional[str]]:
-    needle = str(template_id_or_title or "").strip()
-    if not needle:
-        return None, None, "A template id or title is required."
-    needle_cf = needle.casefold()
-    needle_norm = _norm_key(needle)
+def _indexed_table_pages(table_id: str) -> List[Any]:
+    """Return locally indexed table pages without touching cloud-only .md files."""
+    if not table_id:
+        return []
+    try:
+        from backend.api.vault_routes import _get_pages_for_table
+
+        list_pages = cast(Callable[[str], List[Any]], _get_pages_for_table)
+        return list(list_pages(table_id) or [])
+    except MetadataUnavailable:
+        raise
+    except Exception:
+        return []
+
+
+def _template_matches(
+    page_id: str, title: str, stem: str, needle_cf: str, needle_norm: str
+) -> bool:
+    return (
+        page_id.casefold() == needle_cf
+        or title.casefold() == needle_cf
+        or stem.casefold() == needle_cf
+        or (bool(needle_norm) and _norm_key(title) == needle_norm)
+    )
+
+
+def _indexed_template_matches(
+    indexed: List[Any], needle_cf: str, needle_norm: str
+) -> list[tuple[Path, Dict[str, Any]]]:
+    matches: list[tuple[Path, Dict[str, Any]]] = []
+    for page in indexed:
+        metadata = getattr(page, "metadata", None)
+        raw_path = getattr(page, "path", None)
+        if not isinstance(metadata, dict) or not raw_path or metadata.get("is_template") is not True:
+            continue
+        path = Path(raw_path)
+        page_id = str(metadata.get("id") or getattr(page, "id", "") or "").strip()
+        title = str(metadata.get("title") or getattr(page, "title", "") or path.stem).strip()
+        if _template_matches(page_id, title, path.stem, needle_cf, needle_norm):
+            matches.append((path, metadata))
+    return matches
+
+
+def _scan_template_matches(
+    table_id: str, needle_cf: str, needle_norm: str
+) -> list[tuple[Path, Dict[str, Any]]]:
     matches: list[tuple[Path, Dict[str, Any]]] = []
     for path in _page_files():
         try:
@@ -52,18 +91,29 @@ def _resolve_template(
             continue
         if metadata.get("is_template") is not True:
             continue
-        row_table_id = _table_id_of(metadata)
-        if table_id and row_table_id != table_id:
+        if table_id and _table_id_of(metadata) != table_id:
             continue
         page_id = str(metadata.get("id") or "").strip()
         title = str(metadata.get("title") or path.stem).strip()
-        if (
-            page_id.casefold() == needle_cf
-            or title.casefold() == needle_cf
-            or path.stem.casefold() == needle_cf
-            or (needle_norm and _norm_key(title) == needle_norm)
-        ):
+        if _template_matches(page_id, title, path.stem, needle_cf, needle_norm):
             matches.append((path, metadata))
+    return matches
+
+
+def _resolve_template(
+    template_id_or_title: str,
+    table_id: str = "",
+) -> tuple[Optional[Path], Optional[Dict[str, Any]], Optional[str]]:
+    needle = str(template_id_or_title or "").strip()
+    if not needle:
+        return None, None, "A template id or title is required."
+    needle_cf = needle.casefold()
+    needle_norm = _norm_key(needle)
+    indexed = _indexed_table_pages(table_id) if table_id else []
+    if indexed:
+        matches = _indexed_template_matches(indexed, needle_cf, needle_norm)
+    else:
+        matches = _scan_template_matches(table_id, needle_cf, needle_norm)
     if not matches:
         return None, None, f"Template not found: {needle}"
     if len(matches) > 1:
@@ -161,6 +211,31 @@ def _collect_filtered_targets(
     field_keys = _candidate_field_keys(table, filter_field)
     expected_norm = _norm_key(filter_value)
     targets: List[Dict[str, str]] = []
+    indexed = _indexed_table_pages(table_id)
+    if indexed:
+        for page in indexed:
+            metadata = getattr(page, "metadata", None)
+            raw_path = getattr(page, "path", None)
+            if not isinstance(metadata, dict) or not raw_path:
+                continue
+            if metadata.get("is_template") is True:
+                continue
+            if not _row_matches_filter(metadata, field_keys, expected_norm):
+                continue
+            page_id = str(metadata.get("id") or getattr(page, "id", "") or "").strip()
+            if not page_id:
+                continue
+            path = Path(raw_path)
+            targets.append(
+                {
+                    "id": page_id,
+                    "title": str(
+                        metadata.get("title") or getattr(page, "title", "") or path.stem
+                    )[:500],
+                    "revision": _file_revision(path),
+                }
+            )
+        return sorted(targets, key=lambda item: (item["title"].casefold(), item["id"]))
     for path in _page_files():
         try:
             metadata, _body = _parse(path)
@@ -260,6 +335,48 @@ def prepare_bulk_apply_template(
     )
 
 
+def _resolve_execution_paths(
+    template_id: str, pages: List[Any]
+) -> tuple[Path, List[tuple[str, str, Path]]]:
+    template_path = _resolve_page(template_id)
+    if not template_path:
+        raise ValueError(f"Template not found: {template_id}")
+    resolved: List[tuple[str, str, Path]] = []
+    for entry in pages:
+        if not isinstance(entry, dict):
+            raise ValueError("Each target page entry must be an object.")
+        page_id = str(entry.get("id") or "").strip()
+        revision = str(entry.get("revision") or "").strip()
+        if not page_id or not revision:
+            raise ValueError("Each target page requires an id and revision.")
+        path = _resolve_page(page_id)
+        if not path:
+            raise ValueError(f"Page not found: {page_id}")
+        resolved.append((page_id, revision, path))
+    return template_path, resolved
+
+
+def _verify_execution_revisions(
+    template_id: str,
+    template_revision: str,
+    table_id: str,
+    template_path: Path,
+    resolved_pages: List[tuple[str, str, Path]],
+) -> List[str]:
+    _require_file_revision(template_path, template_revision, f"Template '{template_id}'")
+    template_meta, _body = _parse(template_path)
+    if template_meta.get("is_template") is not True or _table_id_of(template_meta) != table_id:
+        raise ValueError("The template is no longer valid for this table.")
+    page_ids: List[str] = []
+    for page_id, revision, path in resolved_pages:
+        _require_file_revision(path, revision, f"Page '{page_id}'")
+        metadata, _page_body = _parse(path)
+        if metadata.get("is_template") is True or _table_id_of(metadata) != table_id:
+            raise ValueError(f"Page '{page_id}' is no longer a valid row in this table.")
+        page_ids.append(page_id)
+    return page_ids
+
+
 async def execute_bulk_apply_template(
     arguments: dict[str, Any], workspace_id: str, background_tasks: Any
 ) -> dict[str, Any]:
@@ -272,30 +389,18 @@ async def execute_bulk_apply_template(
     if not template_id or not table_id or not pages or len(pages) > MAX_BULK_TEMPLATE_PAGES:
         raise ValueError("The bulk template application arguments are invalid.")
 
-    template_path = _resolve_page(template_id)
-    if not template_path:
-        raise ValueError(f"Template not found: {template_id}")
-    _require_file_revision(template_path, template_revision, f"Template '{template_id}'")
-    template_meta, _body = _parse(template_path)
-    if template_meta.get("is_template") is not True or _table_id_of(template_meta) != table_id:
-        raise ValueError("The template is no longer valid for this table.")
-
-    page_ids: List[str] = []
-    for entry in pages:
-        if not isinstance(entry, dict):
-            raise ValueError("Each target page entry must be an object.")
-        page_id = str(entry.get("id") or "").strip()
-        revision = str(entry.get("revision") or "").strip()
-        if not page_id or not revision:
-            raise ValueError("Each target page requires an id and revision.")
-        path = _resolve_page(page_id)
-        if not path:
-            raise ValueError(f"Page not found: {page_id}")
-        _require_file_revision(path, revision, f"Page '{page_id}'")
-        metadata, _page_body = _parse(path)
-        if metadata.get("is_template") is True or _table_id_of(metadata) != table_id:
-            raise ValueError(f"Page '{page_id}' is no longer a valid row in this table.")
-        page_ids.append(page_id)
+    template_path, resolved_pages = await asyncio.to_thread(
+        _resolve_execution_paths, template_id, pages
+    )
+    await materialize_vault_paths([template_path, *(path for _, _, path in resolved_pages)])
+    page_ids = await asyncio.to_thread(
+        _verify_execution_revisions,
+        template_id,
+        template_revision,
+        table_id,
+        template_path,
+        resolved_pages,
+    )
 
     from backend.domains.vault.citations.lookup_routes import (
         BulkApplyTemplateRequest,

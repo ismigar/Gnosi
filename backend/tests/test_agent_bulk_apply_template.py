@@ -228,3 +228,197 @@ def test_prepare_bulk_apply_template_rejects_template_target(tmp_path: Path, mon
     )
     assert "cannot be overwritten" in result["error"]
     assert gnosi_support._file_revision(tpl)
+
+
+def test_index_first_filtering_does_not_read_unrelated_cloud_files(tmp_path: Path, monkeypatch):
+    from types import SimpleNamespace
+
+    tpl = tmp_path / "Nota índex.md"
+    matched = tmp_path / "Índex A.md"
+    unmatched = tmp_path / "Cloud Only Unrelated.md"
+    _write_md(
+        tpl,
+        {"id": "tpl-1", "title": "Nota índex", "table_id": "brain", "is_template": True},
+        "# Plantilla",
+    )
+    _write_md(
+        matched,
+        {"id": "row-1", "title": "Índex A", "table_id": "brain", "tipus_de_nota": "Nota índex"},
+        "body",
+    )
+    _write_md(
+        unmatched,
+        {"id": "row-2", "title": "Cloud Only Unrelated", "table_id": "brain", "tipus_de_nota": "Permanent"},
+        "should never be opened",
+    )
+
+    indexed = [
+        SimpleNamespace(
+            id="tpl-1",
+            title="Nota índex",
+            path=str(tpl),
+            metadata={"id": "tpl-1", "title": "Nota índex", "table_id": "brain", "is_template": True},
+        ),
+        SimpleNamespace(
+            id="row-1",
+            title="Índex A",
+            path=str(matched),
+            metadata={"id": "row-1", "title": "Índex A", "table_id": "brain", "tipus_de_nota": "Nota índex"},
+        ),
+        SimpleNamespace(
+            id="row-2",
+            title="Cloud Only Unrelated",
+            path=str(unmatched),
+            metadata={"id": "row-2", "title": "Cloud Only Unrelated", "table_id": "brain", "tipus_de_nota": "Permanent"},
+        ),
+    ]
+    monkeypatch.setattr(gnosi_template_actions, "_indexed_table_pages", lambda _tid: indexed)
+    monkeypatch.setattr(
+        gnosi_template_actions,
+        "_page_files",
+        lambda: (_ for _ in ()).throw(AssertionError("should not scan all vault files")),
+    )
+    monkeypatch.setattr(
+        gnosi_template_actions,
+        "_table",
+        lambda _name: {
+            "id": "brain",
+            "name": "Cervell digital",
+            "properties": [{"id": "tipus_de_nota", "name": "Tipus de nota"}],
+        },
+    )
+    touched: list[Path] = []
+    real_rev = gnosi_template_actions._file_revision
+
+    def tracking_rev(path: Path) -> str:
+        touched.append(path)
+        return real_rev(path)
+
+    monkeypatch.setattr(gnosi_template_actions, "_file_revision", tracking_rev)
+    monkeypatch.setattr(
+        gnosi_template_actions,
+        "_confirmation",
+        lambda action, arguments, details: json.dumps({"action": action, "details": details}),
+    )
+
+    raw = gnosi_tools.bulk_apply_template.invoke(
+        {
+            "template_id_or_title": "Nota índex",
+            "table_id_or_name": "Cervell digital",
+            "filter_field": "Tipus de nota",
+            "filter_value": "Nota índex",
+        }
+    )
+    assert json.loads(raw)["details"]["count"] == 1
+    assert unmatched not in touched
+    assert matched in touched and tpl in touched
+
+
+def test_execute_bulk_apply_template_runs_off_event_loop_and_materializes_on_demand(
+    tmp_path: Path, monkeypatch
+):
+    tpl = tmp_path / "Nota índex.md"
+    row1 = tmp_path / "Índex 1.md"
+    _write_md(
+        tpl,
+        {"id": "tpl-1", "title": "Nota índex", "table_id": "brain", "is_template": True},
+        "# Plantilla",
+    )
+    _write_md(
+        row1,
+        {"id": "row-1", "title": "Índex 1", "table_id": "brain", "tipus_de_nota": "Nota índex"},
+        "body",
+    )
+
+    by_id = {"tpl-1": tpl, "row-1": row1}
+    monkeypatch.setattr(gnosi_template_actions, "_resolve_page", lambda ident: by_id.get(ident))
+    monkeypatch.setattr(gnosi_template_actions, "_parse", _parse_simple_md)
+
+    materialized: list[Path] = []
+
+    async def fake_materialize(paths: Any, *, concurrency: int = 4) -> None:
+        assert concurrency <= 8
+        materialized.extend(list(paths))
+
+    monkeypatch.setattr(gnosi_template_actions, "materialize_vault_paths", fake_materialize)
+
+    # Assert revision checks never execute on the running asyncio event loop.
+    real_require = gnosi_template_actions._require_file_revision
+
+    def assert_off_loop_require(path: Path, expected: str, target: str) -> None:
+        with pytest.raises(RuntimeError):
+            asyncio.get_running_loop()
+        real_require(path, expected, target)
+
+    monkeypatch.setattr(gnosi_template_actions, "_require_file_revision", assert_off_loop_require)
+
+    async def fake_route(payload: Any) -> dict[str, Any]:
+        return {
+            "updated": 1,
+            "updated_ids": ["row-1"],
+            "skipped": [],
+            "conflicts": [],
+            "errors": [],
+        }
+
+    from backend.domains.vault.citations import lookup_routes
+
+    monkeypatch.setattr(lookup_routes, "bulk_apply_template", fake_route)
+
+    result = asyncio.run(
+        gnosi_tools.execute_confirmed_action(
+            "bulk_apply_template",
+            {
+                "template_id": "tpl-1",
+                "template_revision": gnosi_support._file_revision(tpl),
+                "table_id": "brain",
+                "pages": [{"id": "row-1", "revision": gnosi_support._file_revision(row1)}],
+            },
+            workspace_id="personal",
+        )
+    )
+    assert result["status"] == "completed"
+    assert materialized == [tpl, row1]
+
+
+def test_materialize_vault_paths_deduplicates_bounds_concurrency_and_closes_leases(
+    tmp_path: Path, monkeypatch
+):
+    files = [tmp_path / f"note-{i}.md" for i in range(12)]
+    for f in files:
+        f.write_text("hello", encoding="utf-8")
+    missing = tmp_path / "does-not-exist.md"
+
+    active = 0
+    max_active = 0
+    seen: list[Path] = []
+    closed: list[Path] = []
+
+    class _FakeLease:
+        def __init__(self, target: Path) -> None:
+            self._target = target
+
+        def __enter__(self) -> "_FakeLease":
+            return self
+
+        def __exit__(self, *exc: object) -> None:
+            closed.append(self._target)
+
+    async def fake_snapshot(target: Path, *, root: Path | None = None) -> _FakeLease:
+        nonlocal active, max_active
+        active += 1
+        max_active = max(max_active, active)
+        seen.append(target)
+        await asyncio.sleep(0.01)
+        active -= 1
+        return _FakeLease(target)
+
+    monkeypatch.setattr(gnosi_support, "vault_file_snapshot_async", fake_snapshot)
+    monkeypatch.setattr(gnosi_support, "_vault", lambda: tmp_path)
+
+    asyncio.run(gnosi_support.materialize_vault_paths([*files, *files[:3], missing], concurrency=20))
+
+    assert len(seen) == 12
+    assert missing not in seen
+    assert max_active <= 8
+    assert len(closed) == 12
