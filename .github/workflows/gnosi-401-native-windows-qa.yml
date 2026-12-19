@@ -21,7 +21,7 @@ jobs:
       - name: Checkout the exact packaging-fix candidate
         uses: actions/checkout@v7
         with:
-          ref: ea7e958730b2ff8839c44903343796d40004ecf2
+          ref: ${{ env.CANDIDATE_COMMIT }}
           persist-credentials: false
           fetch-depth: 1
       - name: Checkout the test harness separately from the build
