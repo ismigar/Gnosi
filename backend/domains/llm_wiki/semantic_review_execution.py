@@ -574,14 +574,14 @@ def run_review_queue(engine: SemanticReader, batches: Iterator[ReviewBatch], def
             if checked.receipt_only:
                 continued = True  # Invalidated. Rebuild full sources and preflight on the next wave.
                 continue
-            if defer_review_attempt(engine, batch, deferred, prior):
-                continue
             round_findings = engine.state.get("evidence_round_findings", {})
             # The same range replays its paid evidence round before injecting
             # its new findings. A split range still inherits those findings.
             inherited = {key: value for key, value in round_findings.items() if key != batch.key}
             prepared = resume_request(engine.reader, checked, prior)
-            yield include_prior_findings(prepared, {**inherited, **prior})
+            projected = include_prior_findings(prepared, {**inherited, **prior})
+            if not defer_review_attempt(engine, projected, deferred, prior):
+                yield projected
 
     engine.state.update(last_action={"phase": "verify"}, last_result={})
     engine.save()
