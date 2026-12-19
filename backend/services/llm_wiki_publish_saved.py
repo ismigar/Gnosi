@@ -241,10 +241,22 @@ def _build_offline_plan(
     from backend.domains.llm_wiki.reading_hierarchy import grounded_plans
     reviewed = grounded_plans(reviewed)
     notes, reduce_warnings = llm_wiki._validate_and_reduce_plans(reviewed, origins, ai_dimensions)  # noqa: SLF001
-    # Publicar ara is deliberately offline: a lexical suggestion never
-    # authorizes discarding a claim without independent review.
-    from backend.domains.llm_wiki.document_editorial import exact_redundancy
-    notes, _ = exact_redundancy(notes)
+    # Apply already-paid editorial triage/consolidation decisions if present;
+    # otherwise Publicar ara stays purely offline with exact redundancy only.
+    unit_joins = sreader.state.get("unit_joins")
+    layout = bool(rev_runtime and sreader.state.get("editorial_layout_phase") and isinstance(unit_joins, list))
+    if layout:
+        from backend.domains.llm_wiki.cross_fragment_units import editorial_selection
+        notes = editorial_selection(notes, unit_joins if isinstance(unit_joins, list) else [], ai_dimensions,
+                                    unfinished=set(sreader.state.get("unfinished_editorial") or []))
+    else:
+        if rev_runtime and isinstance(unit_joins, list) and unit_joins:
+            from backend.domains.llm_wiki.cross_fragment_units import consolidate
+            notes = consolidate(notes, unit_joins, ai_dimensions,
+                                flag_declined="review_pair_hints" in sreader.state,
+                                retained_title_links=sreader.state.get("claim_memory") == 3)
+        from backend.domains.llm_wiki.document_editorial import exact_redundancy
+        notes, _ = exact_redundancy(notes)
     warnings = [*sreader.reader.warnings, *reduce_warnings]
     publication: dict[str, object] = {}
     if with_warnings:

@@ -42,7 +42,7 @@ REVIEW_PREFIX = ("reading_engine", "phase", "resource", "language", "global_map"
                  "source_document", "available_originals")
 _STANDARD_PREFIX_MODELS = frozenset({"gpt-5.6-luna", "gpt-6.2-sol"})
 _SINGLE_TURN_PREFIX_PHASES = frozenset({
-    "verify", "interpret", "source-repair", "source-assessment",
+    "verify", "interpret", "consolidate", "source-repair", "source-assessment",
     "source-disposition", "source-audit", "source-audit-batch",
 })
 

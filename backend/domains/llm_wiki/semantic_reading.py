@@ -731,6 +731,8 @@ class SemanticReader:
             check_draft_capacity(reviewer, self.reader.chunks, self.state["plans"], self.reader.dimensions, self.reader.title, self.reader.language)
         global_map = self.overview()
         self.extract(global_map)
+        from backend.domains.llm_wiki.pre_review_consolidation import consolidate_overdense_plans
+        consolidate_overdense_plans(self, global_map)
         if reviewer and (self.reader.granularity == "balanced" or self.state.get("claim_memory")):
             from backend.domains.llm_wiki.reading_units import prepare_units
             prepare_units(self.state, self.reader.chunks)
