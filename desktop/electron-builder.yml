@@ -95,6 +95,7 @@ extraResources:
       - "**/*"
       # macOS .icns is a build-time input only; .ico and .png are kept for optional Windows/Linux System Tray.
       - "!icon.icns"
+      - "!linux/AppRun" # Linux packaging copies this directly to the AppImage root.
   - from: dist-python/
     to: python
     filter:
@@ -120,8 +121,18 @@ mac:
     - target: zip
   artifactName: ${productName}-${version}-${arch}.${ext}
 
+# The legacy runtime needs an unversioned system libz.so on Linux ARM64.
+toolsets:
+  appimage: '1.0.3'
+
 linux:
   icon: assets/icon.png
+  # The pinned static AppImage target copies the app directory after generating
+  # its default launcher. Overlay the first-party launcher to fail closed rather
+  # than having the builder add --no-sandbox on restricted systems.
+  extraFiles:
+    - from: assets/linux/AppRun
+      to: AppRun
   executableName: gnosi
   syncDesktopName: true
   target:

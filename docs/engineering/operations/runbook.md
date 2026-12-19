@@ -907,6 +907,20 @@ do not establish clean installation, first launch, update, rollback, signing or
 real data preservation on any target. Require actual platform evidence before
 publishing; Docker validation is a separate check.
 
+Before creating a Windows x64 installer, the Electron packaging hook checks the
+PE machine field in the desktop executable and native files in the frozen
+Python payload. An ARM64 DLL collected on a Windows on Arm builder invalidates
+the package even if the group manifest is valid. The separately bundled x86
+NSIS elevation helper is not part of the Python payload. Use a native Windows
+x64 worker to build and validate this group.
+
+The Linux ARM64 AppImage pins the static runtime so it does not depend on an
+unversioned system `libz.so`. Its launcher refuses to start if a Chromium
+sandbox cannot be provided; do not override the sandbox to record a passing
+acceptance result. Test portable launch on a compatible Linux ARM64 host and
+verify the native DEB separately as described in the
+[desktop release runbook](https://github.com/ismigar/Gnosi/blob/main/desktop/RELEASING.md).
+
 ## Common symptom map
 
 | Symptom | Likely area | Next evidence |
