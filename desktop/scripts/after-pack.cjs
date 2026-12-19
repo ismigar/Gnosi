@@ -91,6 +91,9 @@ function depth(target) {
 exports.default = async function afterPack(context) {
   verifyPackagedRuntime(context);
   verifyPackagedBackendResources(context);
+  if (context.electronPlatformName === 'win32') {
+    require('./windows-payload-architecture.cjs').verifyWindowsPayloadArchitecture(context);
+  }
 
   if (context.electronPlatformName !== 'darwin') return;
 
