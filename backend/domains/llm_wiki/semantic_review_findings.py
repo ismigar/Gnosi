@@ -175,12 +175,6 @@ MAX_PRIOR_FINDINGS = 6
 MAX_JOINT_REVIEW_ATTEMPTS = 3
 
 
-def _bound_findings(findings: dict[str, list[int]]) -> dict[str, list[int]]:
-    if len(findings) <= MAX_PRIOR_FINDINGS:
-        return findings
-    return dict(list(findings.items())[-MAX_PRIOR_FINDINGS:])
-
-
 def defer_review_attempt(engine: SemanticReader, batch: ReviewBatch, deferred: set[str],
                          prior: dict[str, Any]) -> bool:
     """Check earlier attempts before recording this job as a reviewer."""
@@ -202,6 +196,9 @@ def manual_review_required(item: object, key: str) -> bool:
         return True
     if item.get("size") != 1:
         return False
+    # Limit automated retries, never the evidence retained for a note.
+    if len(issue_texts(item.get("prior_findings"))) > MAX_PRIOR_FINDINGS:
+        return True
     attempts = item.get("attempts")
     if type(attempts) is int and attempts >= MAX_JOINT_REVIEW_ATTEMPTS:
         return True
@@ -225,7 +222,6 @@ def include_prior_findings(batch: ReviewBatch, pending: dict[str, Any]) -> Revie
                     positions.extend(number for number in local if number not in positions)
     if not findings:
         return batch
-    findings = _bound_findings(findings)
     payload, schema = dict(batch.payload), deepcopy(batch.schema)
     if existing and "resolution_proofs" in schema["required"]:
         schema["required"].remove("resolution_proofs")
@@ -300,7 +296,6 @@ def defer_review(engine: SemanticReader, batch: ReviewBatch, issue: PassageRevie
         followup = prior.get("evidence_followup")
         if followup and not found:
             found[str(issue)] = [batch.offset]
-        found = _bound_findings(found)
         hold(batch.key, batch.offset, batch.targets, str(issue), found)
         prior_jobs = {
             job for job in (prior.get("review_jobs") if isinstance(prior.get("review_jobs"), list) else [])
@@ -309,7 +304,7 @@ def defer_review(engine: SemanticReader, batch: ReviewBatch, issue: PassageRevie
         prior_attempts = prior.get("attempts") if type(prior.get("attempts")) is int else 0
         attempts = max(prior_attempts, len(prior_jobs)) + 1
         pending[batch.key]["attempts"] = attempts
-        if len(batch.targets) == 1 and attempts >= MAX_JOINT_REVIEW_ATTEMPTS:
+        if len(batch.targets) == 1 and manual_review_required(pending[batch.key], batch.key):
             pending[batch.key]["manual_review_key"] = batch.key
         if followup:
             pending[batch.key]["evidence_followup"] = {**followup, "closed": True}

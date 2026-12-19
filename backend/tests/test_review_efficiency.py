@@ -114,7 +114,7 @@ def test_native_prefix_caches_other_single_turn_review_phases(phase):
     assert wire("Book", 1) != wire("Other", 1)
 
 
-def test_joint_review_bounds_prior_findings_and_escalates_deadlocked_single_note_to_manual_review():
+def test_joint_review_preserves_prior_findings_and_escalates_deadlocked_single_note_to_manual_review():
     from backend.domains.llm_wiki.reading_batch_recovery import PendingPassagesRemaining
     from backend.domains.llm_wiki.semantic_review_findings import (
         MAX_JOINT_REVIEW_ATTEMPTS, MAX_PRIOR_FINDINGS, manual_review_required,
@@ -159,16 +159,18 @@ def test_joint_review_bounds_prior_findings_and_escalates_deadlocked_single_note
         engine.review(gm, nm)
     assert calls == calls_before
 
-    # Existing bloated checkpoints with > MAX_PRIOR_FINDINGS are bounded cleanly.
-    row["prior_findings"] = [f"note_1: repeated issue {i}" for i in range(15)]
+    # Preserve every objection in an oversized checkpoint without another paid retry.
+    row["prior_findings"] = [f"note_1: repeated issue {i}" for i in range(MAX_PRIOR_FINDINGS + 9)]
     row["prior_finding_offsets"] = {msg: [0] for msg in row["prior_findings"]}
     row.pop("manual_review_key", None)
     row["attempts"] = 1
     row["review_jobs"] = ["job-1"]
-    with pytest.raises(PendingPassagesRemaining):
+    original = list(row["prior_findings"])
+    with pytest.raises(PendingPassagesRemaining, match="reading_passages_need_manual_review: 1"):
         engine.review(gm, nm)
     updated = next(iter(engine.state["pending_review_groups"].values()))
-    assert len(updated["prior_findings"]) <= MAX_PRIOR_FINDINGS
+    assert updated["prior_findings"] == original
+    assert calls == calls_before
 
 
 def test_forecast_uses_only_new_work_and_preserves_held_costs():
@@ -200,3 +202,29 @@ def test_review_limit_keeps_stop_reason_without_accepting_repairs(monkeypatch, i
     with pytest.raises(InterruptedReview) as info:
         transport.check_completion(request, "partial", {"finish_reason": "length"}, object(), "run", initial=initial)
     assert info.value.text == ("partial" if initial else "")
+
+
+def test_joint_review_preserves_each_notes_objections_when_splitting_a_large_checkpoint():
+    from backend.domains.llm_wiki.reading_batch_recovery import PendingPassagesRemaining
+
+    issues = ["note_1: wrong attribution", *(f"note_2: error {i}" for i in range(6))]
+    retried = {}
+
+    def generate(request):
+        answer = response(request)
+        if request["phase"] == "verify":
+            if engine.reader.job_id == "first":
+                answer["unresolved_issues"] = issues
+            else:
+                text = request["notes"][0]["primary"]["text"]
+                retried[text.partition(":")[0]] = [row["finding"] for row in request.get("prior_findings", {}).values()]
+        return answer
+
+    engine, gm, nm, _, _ = prepared(generate, count=2)
+    engine.reader.job_id = "first"
+    with pytest.raises(PendingPassagesRemaining):
+        engine.review(gm, nm)
+    engine.reader.job_id = "second"
+    engine.review(gm, nm)
+    assert retried.get("Argument 0") == [issues[0]], retried
+    assert sorted(retried["Argument 1"]) == [issue.replace("note_2", "note_1") for issue in issues[1:]]
