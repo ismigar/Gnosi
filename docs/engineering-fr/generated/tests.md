@@ -12,7 +12,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | --- | ---: | ---: |
 | Playwright | 41 | 132 |
 | Vitest | 823 | 3807 |
-| pytest | 944 | 7492 |
+| pytest | 944 | 7494 |
 
 ## Fichiers
 
@@ -1780,7 +1780,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | pytest | [`desktop/tests/test_backend_resources.py`](https://github.com/ismigar/Gnosi/blob/main/desktop/tests/test_backend_resources.py) | 35 | Python AST |
 | pytest | [`desktop/tests/test_genogram_resources.py`](https://github.com/ismigar/Gnosi/blob/main/desktop/tests/test_genogram_resources.py) | 1 | Python AST |
 | pytest | [`desktop/tests/test_local_install_retention.py`](https://github.com/ismigar/Gnosi/blob/main/desktop/tests/test_local_install_retention.py) | 17 | Python AST |
-| pytest | [`desktop/tests/test_release_session.py`](https://github.com/ismigar/Gnosi/blob/main/desktop/tests/test_release_session.py) | 17 | Python AST |
+| pytest | [`desktop/tests/test_release_session.py`](https://github.com/ismigar/Gnosi/blob/main/desktop/tests/test_release_session.py) | 19 | Python AST |
 | pytest | [`extensions/examples/test_build_index.py`](https://github.com/ismigar/Gnosi/blob/main/extensions/examples/test_build_index.py) | 3 | Python AST |
 | pytest | [`extensions/marketplace/test_reviewed_templates.py`](https://github.com/ismigar/Gnosi/blob/main/extensions/marketplace/test_reviewed_templates.py) | 6 | Python AST |
 | pytest | [`extensions/marketplace/test_signing_policy.py`](https://github.com/ismigar/Gnosi/blob/main/extensions/marketplace/test_signing_policy.py) | 5 | Python AST |

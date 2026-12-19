@@ -619,3 +619,31 @@ const groups = {'macos-arm64': ['latest-mac.yml', 'arm64.zip', 'arm64.dmg'],
         assert state["public"] == manifest
         assert (path / "evidence/public-manifest.json").is_file()
     assert all((incoming / group).is_dir() for group in release.GROUPS)
+
+
+def test_local_doctor_is_independent_of_runner_inventory(monkeypatch):
+    monkeypatch.setattr(release.shutil, "disk_usage", lambda path: SimpleNamespace(free=24 * 1024**3))
+    monkeypatch.setattr(release, "command", lambda *args: "")
+    monkeypatch.setattr(release, "github", lambda path: pytest.fail("unexpected runner inventory"))
+    monkeypatch.delenv("GNOSI_PLUGIN_SIGNING_KEY", raising=False)
+    result = release.doctor(24, signing=False)
+    assert result["ci_runners"] == "not_requested"
+    assert result["official_catalog_signing"] == "not_requested"
+    with pytest.raises(ValueError, match="existing official key"):
+        release.doctor(24, signing=True)
+
+
+def test_candidate_doctor_checks_each_self_hosted_target(monkeypatch):
+    monkeypatch.setattr(release.shutil, "disk_usage", lambda path: SimpleNamespace(free=24 * 1024**3))
+    monkeypatch.setattr(release, "command", lambda *args: "")
+    runners = [
+        {"status": "online", "labels": [{"name": value} for value in ("self-hosted", *group.upper().split("-"))]}
+        for group in release.GROUPS
+    ]
+    monkeypatch.setattr(release, "github", lambda path: {"runners": runners})
+    assert release.doctor(24, signing=False, ci_runners=True)["ci_runners"] == "online"
+    for runner, group in zip(runners, release.GROUPS, strict=True):
+        runner["status"] = "offline"
+        with pytest.raises(ValueError, match=group):
+            release.doctor(24, signing=False, ci_runners=True)
+        runner["status"] = "online"

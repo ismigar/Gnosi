@@ -92,18 +92,23 @@ def source_identity(version: str) -> dict:
             "locks": {name: digest(ROOT / name) for name in ("pnpm-lock.yaml", "uv.lock")}}
 
 
-def doctor(min_free_gib: int, *, signing: bool) -> dict:
+def doctor(min_free_gib: int, *, signing: bool, ci_runners: bool = False) -> dict:
     require(shutil.disk_usage(ROOT).free >= min_free_gib * 1024**3,
             f"Need at least {min_free_gib} GiB free before starting release work")
     command("node", "scripts/verify-toolchain.mjs")
     command("node", "-e", "require('./desktop/scripts/release-artifacts.cjs')")
     command("gh", "auth", "status")
     command("uv", "sync", "--frozen", "--check", "--inexact")
-    runners = github("actions/runners?per_page=100").get("runners", [])
-    for labels in ({"linux", "arm64"}, {"macos", "arm64"}, {"macos", "x64"}):
-        require(any(runner.get("status") == "online" and labels <= {
-            label["name"].lower() for label in runner.get("labels", [])
-        } for runner in runners), f"Required CI runner is offline: {sorted(labels)}")
+    if ci_runners:
+        runners = github("actions/runners?per_page=100").get("runners", [])
+        online = [
+            {label["name"].lower() for label in runner.get("labels", [])}
+            for runner in runners if runner.get("status") == "online"
+        ]
+        for group in GROUPS:
+            labels = {"self-hosted", *group.split("-")}
+            require(any(labels <= runner for runner in online),
+                    f"Required candidate workflow runner is offline: {group}")
     if signing:
         require(bool(os.environ.get("GNOSI_PLUGIN_SIGNING_KEY", "").strip()),
                 "Configure GNOSI_PLUGIN_SIGNING_KEY with the existing official key before building")
@@ -111,7 +116,7 @@ def doctor(min_free_gib: int, *, signing: bool) -> dict:
                 "from extensions.marketplace.signing_policy import load_official_private_key; "
                 "load_official_private_key()")
     return {"free_bytes": shutil.disk_usage(ROOT).free, "toolchain": "passed",
-            "github_auth": "passed", "ci_runners": "online",
+            "github_auth": "passed", "ci_runners": "online" if ci_runners else "not_requested",
             "official_catalog_signing": "passed" if signing else "not_requested"}
 
 
@@ -479,7 +484,9 @@ def main() -> None:
     sub = parser.add_subparsers(dest="action", required=True)
     check = sub.add_parser("doctor", help="Check disk, frozen dependencies, GitHub auth and official signing")
     check.add_argument("--min-free-gib", type=int, default=24)
-    check.add_argument("--signing", action="store_true")
+    check.add_argument("--signing", action="store_true", help="Verify the existing official catalog signer")
+    check.add_argument("--ci-runners", action="store_true",
+                       help="Also check self-hosted runners for the optional GitHub candidate workflow")
     init = sub.add_parser("init", help="Pin a tagged clean source and create a new owned session")
     init.add_argument("version")
     init.add_argument("session", type=Path)
@@ -501,7 +508,7 @@ def main() -> None:
     args = parser.parse_args()
     if args.action == "doctor":
         require(args.min_free_gib > 0, "Minimum free space must be positive")
-        LOG.info("Preflight: %s", doctor(args.min_free_gib, signing=args.signing))
+        LOG.info("Preflight: %s", doctor(args.min_free_gib, signing=args.signing, ci_runners=args.ci_runners))
     elif args.action == "init":
         require(args.min_free_gib > 0, "Minimum free space must be positive")
         initialize(args.session, args.version, args.min_free_gib)

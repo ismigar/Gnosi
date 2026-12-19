@@ -9,12 +9,19 @@ installation evidence can contain private test or operational material.
 
 ## Before building
 
-Prepare the frozen toolchain, then check capacity, GitHub authentication,
-the three online CI runner configurations and the existing official catalog key:
+Prepare the frozen toolchain and check capacity, dependencies, and GitHub
+authentication before building an architecture locally:
 
 ```bash
-./desktop/release.sh session doctor --signing
+./desktop/release.sh session doctor
 ```
+
+Local architecture builds do not need the other platform runners registered
+with GitHub. Use `--ci-runners` only when checking readiness for the optional
+GitHub candidate workflow; that flag checks all four self-hosted targets.
+Run with `--signing` on the assembly host to verify the existing official
+catalog signer. That signer is still mandatory when assembling the release.
+Neither flag changes artifact, installation, or exact-source CI gates.
 
 The default minimum is 24 GiB free; reserve additional space when VM disks can
 grow. `--min-free-gib N` is an explicit capacity choice, not automatic cleanup
@@ -65,7 +72,13 @@ Repeating successful assembly verifies the sealed output and returns immediately
 
 Run actual fresh installation and upgrade acceptance on all four platforms,
 including creating, saving and reopening a synthetic note, and database integrity
-checks after closing the application. Builds or CI cannot stand in for these
+checks after closing the application.
+
+For Linux ARM64, exercise the actual AppImage and keep Chromium sandboxing
+enabled. The portable launcher intentionally refuses to start on systems where
+its unprivileged user namespace check fails; do not override the sandbox or
+record successful portable acceptance on that system. Test the native DEB on a
+supported installation separately. Builds or CI cannot stand in for these
 eight acceptance gates. Generate an identity-bound receipt template for each:
 
 ```bash
