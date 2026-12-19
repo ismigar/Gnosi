@@ -21,7 +21,10 @@ from backend.domains.llm_wiki.pdf_page_context import PageContext, page_context
 from backend.domains.llm_wiki.reading_batch_recovery import (
     PassageReviewIssue, PendingPassagesRemaining, ReadingInputTooLarge, _has_answer_tokens,
 )
-from backend.domains.llm_wiki.semantic_review_findings import PartialJointReview, ReportedJointIssues, defer_review, disputed_pdf, include_prior_findings, isolate_findings, pending_windows
+from backend.domains.llm_wiki.semantic_review_findings import (
+    PartialJointReview, ReportedJointIssues, defer_review, disputed_pdf, include_prior_findings,
+    isolate_findings, manual_review_required, pending_windows,
+)
 from backend.domains.llm_wiki.reading_concurrency import is_sibling_stop, reading_queue, reading_worker
 from backend.domains.llm_wiki.semantic_context import auxiliary_limit, iter_groups, relevant, source_view
 from backend.domains.llm_wiki.semantic_contracts import bind_review, fields, review_schema
@@ -571,6 +574,11 @@ def run_review_queue(engine: SemanticReader, batches: Iterator[ReviewBatch], def
             if checked.receipt_only:
                 continued = True  # Invalidated. Rebuild full sources and preflight on the next wave.
                 continue
+            if len(batch.targets) == 1 and manual_review_required(prior.get(batch.key), batch.key):
+                prior[batch.key]["manual_review_key"] = batch.key
+                deferred.add(batch.key)
+                engine.save()
+                continue
             if batch.key in prior and engine.reader.job_id:
                 prior[batch.key]["review_jobs"] = list(dict.fromkeys((*batch.checkpoint_owners, engine.reader.job_id)))
                 engine.save()
@@ -714,7 +722,15 @@ def _finish_review_queue(engine: SemanticReader, deferred: set[str]) -> None:
     if pending or deferred:
         engine.save()
     if deferred:
-        raise PendingPassagesRemaining(engine.pending_count())
+        remaining = engine.state["pending_review_groups"]
+        count = engine.pending_count()
+        manual = (
+            bool(remaining)
+            and not engine.state.get("pending_audits")
+            and not any(d.get("issues") for d in engine.state.get("review_drafts", {}).values())
+            and all(item.get("manual_review_key") == key for key, item in remaining.items())
+        )
+        raise PendingPassagesRemaining(count, manual=manual)
 
 
 def review_batches(engine: SemanticReader, entries: list[dict[str, object]], destinations: list[Target],
