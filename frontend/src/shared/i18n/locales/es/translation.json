@@ -8101,6 +8101,13 @@
       "v4_0_1": {
         "highlights": {
           "usage": "Desde el menú Ayuda puedes activar o desactivar las estadísticas de uso seudónimas. Incluyen actividad diaria, cambios de versión y sistema operativo. No se envía el contenido de los documentos."
+        },
+        "improvements": {
+          "reading_indexes": "Las notas de lectura usan el idioma del recurso. Las notas índice agrupan por apartados las ideas principales y las subnotas plegables, e indican las validaciones pendientes.",
+          "calendar_reminders": "Configura los avisos predeterminados y añade varios recordatorios por cita. Añade tiempo de viaje antes y después y sincroniza esos bloques con Google Calendar."
+        },
+        "fixes": {
+          "vault_editing": "El buscador conserva el foco mientras escribes, se pueden deshacer los cambios guardados del título y los registros eliminados dejan de aparecer."
         }
       },
       "v4_0_0": {
