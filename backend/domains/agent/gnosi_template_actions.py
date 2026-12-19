@@ -427,9 +427,9 @@ async def execute_bulk_apply_template(
     )
 
     from backend.domains.vault.citations.lookup_routes import (
-        BulkApplyTemplateRequest,
         bulk_apply_template as apply_template_route,
     )
+    from backend.domains.vault.schemas.pages import BulkApplyTemplateRequest
 
     expected = {page_id: revision for page_id, revision, _ in resolved_pages}
     expected[template_id] = template_revision
