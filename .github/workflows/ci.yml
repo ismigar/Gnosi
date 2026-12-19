@@ -4,6 +4,13 @@ on:
   pull_request:
   push:
     branches: [main]
+  # The stable publisher checks the top-level CI run at the exact release SHA.
+  workflow_dispatch:
+    inputs:
+      release_candidate:
+        description: Run all stable-release checks, including documentation
+        type: boolean
+        default: true
   workflow_call:
     inputs:
       release_candidate:

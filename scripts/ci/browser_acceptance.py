@@ -16,8 +16,9 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Mapping, Sequence
+from typing import Iterator, Mapping, Sequence
 
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -30,11 +31,22 @@ ROOT = Path(__file__).resolve().parents[2]
 PROJECTS = ("chromium-anon", "disposable-web", "chromium-auth", "accessibility", "critical-workflows")
 
 
-def require_free_port(port: int) -> None:
-    if not 1024 <= port <= 65535:
-        raise ValueError("Acceptance ports must be unprivileged TCP ports")
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        probe.bind(("127.0.0.1", port))
+@contextmanager
+def reserve_ports(frontend_port: int, backend_port: int) -> Iterator[tuple[socket.socket, socket.socket]]:
+    """Reserve distinct loopback ports; zero lets the kernel select each port."""
+    for port in (frontend_port, backend_port):
+        if port != 0 and not 1024 <= port <= 65535:
+            raise ValueError("Acceptance ports must be unprivileged TCP ports")
+    if frontend_port == backend_port != 0:
+        raise ValueError("Frontend and backend require different owned ports")
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as frontend, socket.socket(
+        socket.AF_INET, socket.SOCK_STREAM
+    ) as backend:
+        bindings = ((frontend, frontend_port), (backend, backend_port))
+        # Bind explicit overrides before asking the kernel for any dynamic port.
+        for sock, port in sorted(bindings, key=lambda binding: binding[1] == 0):
+            sock.bind(("127.0.0.1", port))
+        yield frontend, backend
 
 
 def report_counts(report: Path, required_projects: Sequence[str] = ()) -> dict[str, int]:
@@ -149,12 +161,17 @@ def fixture_environment(environment: dict[str, str], state: dict[str, object], t
 
 
 def accept(output: Path, frontend_port: int, backend_port: int) -> None:
+    with reserve_ports(frontend_port, backend_port) as (frontend_reservation, backend_reservation):
+        accept_on_reserved_ports(output, frontend_reservation, backend_reservation)
+
+
+def accept_on_reserved_ports(
+    output: Path, frontend_reservation: socket.socket, backend_reservation: socket.socket
+) -> None:
     check_checkout(ROOT)
     initial = source_fingerprint(ROOT)
-    for port in (frontend_port, backend_port):
-        require_free_port(port)
-    if frontend_port == backend_port:
-        raise ValueError("Frontend and backend require different owned ports")
+    frontend_port = int(frontend_reservation.getsockname()[1])
+    backend_port = int(backend_reservation.getsockname()[1])
     output.mkdir(parents=True, exist_ok=False)
     result: dict[str, object] = {"status": "incomplete", "source_commit": initial[0], "source_diff_sha256": initial[1], "projects": [*PROJECTS, "persistence-restart", "personal-workflows"], "installed_app_acceptance": False}
     (output / "acceptance.json").write_text(json.dumps(result, indent=2) + "\n")
@@ -196,6 +213,7 @@ def accept(output: Path, frontend_port: int, backend_port: int) -> None:
         try:
             backend_command = (sys.executable, "scripts/ci/acceptance_backend.py", "--root", str(temporary), "--port", str(backend_port), "--frontend-port", str(frontend_port), "--state", str(temporary / "fixture-state.json"))
             backend_log = (output / "backend.log").open("wb"); handles.append(backend_log)
+            backend_reservation.close()
             backend = subprocess.Popen(backend_command, cwd=ROOT, env=environment, stdout=backend_log, stderr=subprocess.STDOUT, start_new_session=True)
             processes.append(backend)
             wait_ready(f"http://127.0.0.1:{backend_port}/api/health", backend)
@@ -209,6 +227,7 @@ def accept(output: Path, frontend_port: int, backend_port: int) -> None:
                 raise ValueError("Acceptance fixture belongs to a different source checkout")
             fixture_environment(environment, state, temporary)
             preview_log = (output / "frontend-preview.log").open("wb"); handles.append(preview_log)
+            frontend_reservation.close()
             preview = subprocess.Popen((node, str(vite), "preview", "--host", "127.0.0.1", "--port", str(frontend_port), "--strictPort"), cwd=ROOT / "frontend", env=environment, stdout=preview_log, stderr=subprocess.STDOUT, start_new_session=True)
             processes.append(preview)
             wait_ready(environment["GNOSI_BASE_URL"] + "/", preview)
@@ -263,8 +282,8 @@ def accept(output: Path, frontend_port: int, backend_port: int) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="New directory for candidate-bound acceptance evidence")
-    parser.add_argument("--frontend-port", type=int, default=5198)
-    parser.add_argument("--backend-port", type=int, default=5008)
+    parser.add_argument("--frontend-port", type=int, default=0, help="Local port override; default: choose a free port")
+    parser.add_argument("--backend-port", type=int, default=0, help="Local port override; default: choose a free port")
     args = parser.parse_args()
     output = args.output or ROOT / ".tmp/browser-acceptance" / uuid.uuid4().hex
     try:

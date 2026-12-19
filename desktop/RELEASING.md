@@ -82,7 +82,17 @@ unperformed check passed. `session status DIRECTORY` shows the recorded state.
 
 ## Publish, promote and automatically clean
 
-Supply the successful complete `ci.yml` run at the **exact tagged commit**:
+Run the top-level CI workflow explicitly on the reviewed release tag (replace
+the example version with the candidate version):
+
+```bash
+gh workflow run ci.yml --repo ismigar/Gnosi --ref v3.3.0
+```
+
+Ordinary pushes to `main` skip documentation, and the separate installer
+workflow is not a top-level `ci.yml` run. The manual CI run does not package or
+publish anything. Once its five jobs pass, supply that successful run at the
+**exact tagged commit**:
 
 ```bash
 ./desktop/release.sh session publish /local/releases/gnosi-3.3.0 --ci-run 123456789
