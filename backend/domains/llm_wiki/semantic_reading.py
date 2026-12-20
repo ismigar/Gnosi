@@ -21,6 +21,7 @@ from backend.domains.llm_wiki.reading_concurrency import (
 from backend.domains.llm_wiki.reading_hierarchy import grounded_plans, interpretation_wave, orient, upward_windows
 from backend.domains.llm_wiki.reading_identity import reading_identity, identity_parts, map_identity, resume_semantic_state
 from backend.domains.llm_wiki.semantic_map_windows import map_windows
+from backend.domains.llm_wiki.structured_overview import extract_with_overview, progress
 from backend.domains.llm_wiki.semantic_map_reduction import MapSizeLimit, map_limit, reduce_maps
 from backend.domains.llm_wiki.semantic_context import auxiliary_limit, overview_groups, reading_context, source_view, state_progress
 from backend.domains.llm_wiki.semantic_contracts import (
@@ -111,6 +112,7 @@ class SemanticReader:
                 self.state["document_editorial"] = 1
                 self.state["chapter_synthesis"] = 1
                 self.state["risk_sampling"] = 1
+                self.state["precise_review"] = 1
                 self.state["editorial_layout_phase"] = 1
         elif (self.state.get("claim_memory") == 3 and not self.state.get("completed")
               and not self.state.get("independent_synthesis")):
@@ -634,7 +636,7 @@ class SemanticReader:
                 # precisely that context, even if a sibling was already merged.
                 for view in views:
                     selected = remaining[offset:offset + len(view)]
-                    key, prepared = self.prepare_interpretation(selected, global_map)
+                    key, prepared = self.prepare_interpretation(selected, progress(self, global_map))
                     if cap == 4:
                         prepared = support.enrich(self, selected, prepared)
                     self.state["observation_span"] = max(len(view), self.state.get("observation_span", 4))
@@ -737,8 +739,7 @@ class SemanticReader:
             validate_review_capacity(reviewer, self.reader.chunks, self.reader.dimensions, self.reader.title, self.reader.language)
             from backend.domains.llm_wiki.review_draft_batches import check_draft_capacity
             check_draft_capacity(reviewer, self.reader.chunks, self.state["plans"], self.reader.dimensions, self.reader.title, self.reader.language)
-        global_map = self.overview()
-        self.extract(global_map)
+        global_map = extract_with_overview(self)
         from backend.domains.llm_wiki.pre_review_consolidation import consolidate_overdense_plans
         consolidate_overdense_plans(self, global_map)
         if reviewer and (self.reader.granularity == "balanced" or self.state.get("claim_memory")):

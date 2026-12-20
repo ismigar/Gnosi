@@ -93,6 +93,9 @@ def review_payload(reader: ContextualReader, batch: ReviewBatch, *,
     from backend.domains.llm_wiki.citation_continuity import slice_continuities
     from backend.services.reading_correction_facsimile import attach_review_panels
     payload: dict[str, Any] = {"reading_engine": "semantic", **batch.payload, "output_schema": batch.schema}
+    if batch.compact_navigation and not (batch.request_history or batch.parts or batch.redistribution):
+        from backend.domains.llm_wiki.reading_navigation import focus_review
+        focus_review(reader, payload, batch.targets)
     if batch.section_guide:
         from backend.domains.llm_wiki.review_section_context import include
         payload = include(payload, batch.section_guide)

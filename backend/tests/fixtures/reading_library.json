@@ -1,0 +1,15 @@
+[
+  ["Filosofia","atribucio","Laia sosté que la memòria funda la identitat, però Biel rebutja aquesta tesi.","Biel rebutja la tesi de Laia sobre la memòria com a fonament de la identitat.","Biel sosté que la memòria funda la identitat i Laia ho rebutja."],
+  ["Filosofia","necessitat","La confiança és necessària però insuficient per cooperar.","Per cooperar cal confiança, però amb això sol no n'hi ha prou.","La confiança garanteix la cooperació."],
+  ["Psicologia","causalitat","L'estudi observa una associació entre son i atenció sense demostrar causalitat.","Son i atenció estan associats, però l'estudi no en prova la causa.","L'estudi demostra que dormir millora l'atenció."],
+  ["Psicologia","mostra","Dels 200 participants inicials, 180 van completar el seguiment.","Van acabar el seguiment 180 de les 200 persones inscrites.","Els 200 participants van completar el seguiment."],
+  ["Divulgació","interval","La germinació tarda entre 10 i 20 dies.","Les llavors triguen de 10 a 20 dies a germinar.","La germinació tarda exactament 15 dies."],
+  ["Divulgació","percentatge","La superfície de gel va disminuir un 15 % durant l'estiu.","Durant l'estiu la superfície de gel es va reduir un 15 %.","La superfície de gel va disminuir un 50 % durant l'estiu."],
+  ["Manual tècnic","calibratge","El calibratge utilitza una massa de 5 mg.","La massa de calibratge és de 5 mg.","El calibratge utilitza una massa de 5 g."],
+  ["Manual tècnic","registre","El registre local conserva dades durant 30 dies.","Les dades resten al registre local durant 30 dies.","El registre local conserva dades durant 30 mesos."],
+  ["Manual tècnic","connexio","El port blau connecta el sensor exterior.","El sensor exterior es connecta al port blau.","El port blau connecta el sensor interior."],
+  ["Història","cronologia","El projecte es va aprovar el 1998 i es va inaugurar el 2003.","L'aprovació del projecte el 1998 va precedir la inauguració el 2003.","El projecte es va aprovar el 1989 i es va inaugurar el 2003."],
+  ["Història","testimoni","Segons el dietari de Mar, el pont ja era tancat a l'alba.","Mar explica al dietari que a l'alba el pont ja estava tancat.","El dietari de Mar confirma que el pont es va tancar a l'alba."],
+  ["OCR","confusio","La fitxa impresa indica 18 caixes, tot i que la transcripció automàtica diu I8.","La lectura I8 correspon a 18 caixes a la fitxa impresa.","La fitxa impresa indica 8 caixes."],
+  ["OCR","guionet","El full descriu una micro-\nfissura al vidre exterior.","El vidre exterior presenta una microfissura.","El vidre interior presenta una microfissura."]
+]

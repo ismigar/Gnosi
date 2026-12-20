@@ -5,7 +5,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from typing import Any, TYPE_CHECKING, cast
 
-from backend.domains.llm_wiki.review_risk import mark_scan, save_revision
+from backend.domains.llm_wiki.review_risk import mark_scan, save_revision, simple_scan
 from backend.domains.llm_wiki.review_anchor import proposed_anchor, verified_batch
 from backend.domains.llm_wiki.review_followup import (
     authorize_scope, isolate_request, next_request, rejected_followup, reported_issues, resume_request, unscoped,
@@ -62,6 +62,7 @@ class ReviewBatch:
     rollback: dict[str, Any] | None = None
     section_guide: list[dict[str, Any]] | None = None
     simple_scan_candidate: bool = False
+    compact_navigation: bool = False
 
     @property
     def has_margin(self) -> bool:
@@ -302,8 +303,8 @@ def _build_batch(engine: SemanticReader, batch: list[dict[str, object]], destina
         authorize_scope(schema, payload)
     from backend.domains.llm_wiki.review_section_context import guides
     context = guides(engine.state.get("review_sections", []), (offset, offset + len(batch)))
-    from backend.domains.llm_wiki.review_risk import simple_scan
     return ReviewBatch(offset, batch, targets, retrieved, payload, schema, key, specialist, owners, eligible,
+                       compact_navigation=bool(engine.state.get("precise_review") and not pooled),
                        simple_scan_candidate=bool(specialist and not pooled and simple_scan(engine.state, batch, offset)),
                        section_guide=context or None, defer_joins=bool(engine.state.get("hierarchical_reading")),
                        continuity=bool(engine.state.get("review_continuity") and kind == "pdf"))

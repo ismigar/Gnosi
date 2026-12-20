@@ -79,10 +79,11 @@ def _prepare_review_state(engine: SemanticReader) -> None:
         engine.save()
 
 
-def review_material(reader: ContextualReader, plans: dict[str, Any]) -> tuple[
+def review_material(reader: ContextualReader, plans: dict[str, Any], *, precise: bool = False) -> tuple[
     list[tuple[dict[str, object], dict[str, Any]]], list[dict[str, object]], list[Target],
 ]:
     """Construct identical review entries for scheduling and offline pricing."""
+    from backend.domains.llm_wiki.quantity_checks import discrepancies
     reviewed = [(chunk, deepcopy(plans[str(chunk["id"])])) for chunk in reader.chunks]
     neighbours = adjacent_originals(reader.chunks)
     entries: list[dict[str, object]] = []
@@ -99,7 +100,8 @@ def review_material(reader: ContextualReader, plans: dict[str, Any]) -> tuple[
             entries.append({"note": semantic_note(note, reader.dimensions), "primary": source_view(primary),
                             "support": [source_view(s) for s in support],
                             "prior_observations": plan.get("prior_warnings", []),
-                            "validation_issues": prose_issues(note, [primary, *support], reader.language)})
+                            "validation_issues": prose_issues(note, [primary, *support], reader.language)
+                            + (discrepancies(note, [primary, *support]) if precise else [])})
             destinations.append((ci, ni, note, primary, [primary, *support]))
     return reviewed, entries, destinations
 
@@ -111,7 +113,7 @@ def review_plans(engine: SemanticReader, global_map: str, notes_map: str, *,
     engine.review_windows = {}
     engine.review_claims = []
     _prepare_review_state(engine)
-    reviewed, entries, destinations = review_material(reader, engine.state["plans"])
+    reviewed, entries, destinations = review_material(reader, engine.state["plans"], precise=bool(engine.state.get("precise_review")))
     pdf_repairs = citation_findings(engine, entries, [target[2] for target in destinations])
     layout = {}
     if getattr(engine.deps, "reviewer", None):

@@ -12,14 +12,30 @@ from backend.domains.llm_wiki.source_structure import section_path
 Row = dict[str, Any]
 
 
-def _group(chunk: Row, source: Row, written: bool) -> tuple[str, str]:
+def _windows(chunks: list[Row]) -> dict[tuple[object, str], int]:
+    """Stable local neighbourhoods for sources without native chapter boundaries."""
+    counts: dict[str, int] = defaultdict(int)
+    windows = {}
+    for chunk in chunks:
+        owner = str(chunk.get("origin_id", ""))
+        for source in records(chunk.get("segments")):
+            if not section_path(source.get("locator")):
+                windows[chunk.get("id"), passage_key(source)] = counts[owner] // 24
+                counts[owner] += 1
+    return windows
+
+
+def _group(chunk: Row, source: Row, written: bool, windows: dict[tuple[object, str], int]) -> tuple[str, str]:
     chapter = section_path(source.get("locator"))[:1]
+    if not chapter and windows:
+        chapter = [{"window": windows.get((chunk.get("id"), passage_key(source)))}]
     kind = "omitted" if not written else "numeric" if any(c.isdigit() for c in str(source.get("text"))) else "prose"
     return fingerprint([chunk.get("origin_id"), chapter]), kind
 
 
 def expand(state: Row, reviewed: list[tuple[Row, Row]], cases: list[Any], accepted: Row,
-           controls: set[str]) -> bool:
+           controls: set[str], chunks: list[Row] | None = None) -> bool:
+    windows = _windows(chunks or [c for c, _ in reviewed]) if state.get("precise_review") else {}
     stats: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0, 0])
     done = set()
     changed = False
@@ -31,7 +47,7 @@ def expand(state: Row, reviewed: list[tuple[Row, Row]], cases: list[Any], accept
         defect = not result or bool(changes or result[1])
         if defect and key in controls and not state.get("risk_expanded"):
             state["risk_expanded"] = changed = True
-        counters = stats[_group(case.chunk, case.primary, bool(case.drafts))]
+        counters = stats[_group(case.chunk, case.primary, bool(case.drafts), windows)]
         counters[0] += 1
         counters[1] += int(defect)
         counters[2] += int(not result or any(c.get("position") == 0 for c in changes))
@@ -45,7 +61,7 @@ def expand(state: Row, reviewed: list[tuple[Row, Row]], cases: list[Any], accept
         for source in records(chunk.get("segments")):
             key = passage_key(source)
             if key not in done:
-                candidates[_group(chunk, source, source["id"] in written)].append(key)
+                candidates[_group(chunk, source, source["id"] in written, windows)].append(key)
     extra = set(state.get("adaptive_passages", []))
     previous = len(extra)
     severe = {group[1] for group, (_, _, count) in stats.items() if count}

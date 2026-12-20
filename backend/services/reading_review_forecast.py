@@ -58,7 +58,7 @@ def _known(reader: ContextualReader, saved: dict[str, Any], revision: str) -> tu
     from backend.domains.llm_wiki.semantic_review import apply_citation_findings, review_material
     from backend.services.llm_wiki_pdf_annotations import reading_citation_issues
     state = deepcopy(saved)
-    _, entries, targets = review_material(reader, state["plans"])
+    _, entries, targets = review_material(reader, state["plans"], precise=bool(state.get("precise_review")))
     issues = reading_citation_issues([t[2] for t in targets], reader.origins)
     repairs = apply_citation_findings(entries, issues)
     layout = review_layout_locations(reader, [target[3] for target in targets])

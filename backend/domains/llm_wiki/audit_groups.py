@@ -54,7 +54,8 @@ class ReviewPassage:
 
 
 def passage_coverage(plan: dict[str, object], primary: dict[str, object]) -> list[object]:
-    items: list[object] = []
+    checks = record(plan.get("_quantity_checks")).get(str(primary["id"]))
+    items: list[object] = list(checks) if isinstance(checks, list) else []
     for row in records(plan["coverage"]):
         if row["segment_id"] != primary["id"]:
             continue

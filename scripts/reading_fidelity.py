@@ -6,6 +6,8 @@ python -m scripts.reading_fidelity baseline.json candidate.json. Supply the
 settled cost as the optional top-level settled_usd field beside notes or plan.
 Use the same corpus and language for both runs. Exit 1 flags a quality loss or
 unrecognized prose for review. The controls measure these specific claims only.
+Add --library to export or compare the Catalan six-genre suite. OCR cases are
+synthetic transcriptions and do not test physical page recognition.
 """
 from __future__ import annotations
 
@@ -23,10 +25,14 @@ FIXTURE = Path(__file__).resolve().parents[1] / "backend/tests/fixtures/reading_
 Row = dict[str, Any]
 
 
-def corpus() -> tuple[Row, list[Row]]:
+def corpus(library: bool = False) -> tuple[Row, list[Row]]:
     cases = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    if library:
+        rows = json.loads(FIXTURE.with_name("reading_library.json").read_text(encoding="utf-8"))
+        cases = [dict(genre=g, id=k, pages=[text], paraphrases=[paraphrase], errors=[error])
+                 for g, k, text, paraphrase, error in rows]
     pages = [page for case in cases for page in case["pages"]]
-    origin = finalize_origin({"kind": "text", "label": "Reading fidelity v1", "input_order": 0,
+    origin = finalize_origin({"kind": "text", "label": "Reading library v1" if library else "Reading fidelity v1", "input_order": 0,
                               "segments": [{"text": page, "locator": {"page": i}} for i, page in enumerate(pages, 1)]})
     segments = iter(records(origin["segments"]))
     for case in cases:
@@ -34,8 +40,8 @@ def corpus() -> tuple[Row, list[Row]]:
     return origin, cases
 
 
-def reference() -> Row:
-    _, cases = corpus()
+def reference(library: bool = False) -> Row:
+    _, cases = corpus(library)
     return {"notes": [{"title": case["id"], "body_md": " ".join(case["pages"]),
                        "source_segment_id": case["sources"][0]["id"],
                        "citations": [{"segment_id": s["id"], "quote": s["text"]} for s in case["sources"]]}
@@ -43,7 +49,9 @@ def reference() -> Row:
 
 
 def _key(text: str) -> str:
-    return " ".join(text.casefold().split()).rstrip(".")
+    # Numeric statements may contain case-sensitive measurement prefixes.
+    normalized = text if any(c.isnumeric() for c in text) else text.casefold()
+    return " ".join(normalized.split()).rstrip(".")
 
 
 def _literal(citation: Row, sources: dict[str, Row]) -> bool:
@@ -60,9 +68,9 @@ def _cost(data: Row) -> float | None:
     return cost
 
 
-def evaluate(data: Row) -> Row:
+def evaluate(data: Row, library: bool = False) -> Row:
     """Match complete sentences and their evidence together, never keywords alone."""
-    origin, cases = corpus()
+    origin, cases = corpus(library)
     notes = data.get("plan", data)["notes"]
     if not isinstance(notes, list):
         raise ValueError("Expected a list of notes")
@@ -73,7 +81,7 @@ def evaluate(data: Row) -> Row:
     errors: set[str] = set()
     unsupported: set[str] = set()
     unknown: list[int] = []
-    exact = total = pending = 0
+    exact = total = pending = duplicates = 0
     for number, note in enumerate(notes, 1):
         quotes = note["citations"]
         body = note["body_md"]
@@ -93,6 +101,7 @@ def evaluate(data: Row) -> Row:
             elif key in accepted:
                 case = accepted[key]
                 if all((s["id"], s["text"]) in evidence for s in case["sources"]):
+                    duplicates += int(case["id"] in recovered)
                     recovered.add(case["id"])
                 else:
                     unsupported.add(case["id"])
@@ -101,19 +110,30 @@ def evaluate(data: Row) -> Row:
     recovered.difference_update(errors)
     cost = _cost(data)
     return {
+        "duplicates": duplicates, "genres": genre_scores(cases, recovered, errors),
         "corpus": origin["content_hash"], "ideas": len(cases), "recovered": sorted(recovered),
         "omissions": sorted({c["id"] for c in cases} - recovered - errors - unsupported),
-        "errors": sorted(errors), "attribution_errors": int("attribution" in errors),
+        "errors": sorted(errors), "attribution_errors": len(errors & {"attribution", "atribucio"}),
         "insufficient_evidence": sorted(unsupported), "needs_review": sorted(set(unknown)), "pending": pending,
         "exact_quotes": exact, "total_quotes": total, "quote_fidelity": exact / total if total else None,
         "settled_usd": cost, "usd_per_correct_idea": cost / len(recovered) if cost is not None and recovered else None,
     }
 
 
-def compare(baseline: Row, candidate: Row) -> Row:
-    before, after = evaluate(baseline), evaluate(candidate)
+def genre_scores(cases: list[Row], recovered: set[str], errors: set[str]) -> Row:
+    genres = sorted({c["genre"] for c in cases if "genre" in c})
+    result = {}
+    for genre in genres:
+        ids = {c["id"] for c in cases if c.get("genre") == genre}
+        result[genre] = dict(ideas=len(ids), correct=len(ids & recovered), errors=len(ids & errors))
+    return result
+
+
+def compare(baseline: Row, candidate: Row, *, library: bool = False) -> Row:
+    before, after = evaluate(baseline, library), evaluate(candidate, library)
     lost = sorted(set(before["recovered"]) - set(after["recovered"]))
     passed = (len(after["recovered"]) == after["ideas"] and after["quote_fidelity"] == 1
+              and after["duplicates"] <= before["duplicates"]
               and not any(after[k] for k in ("errors", "insufficient_evidence", "needs_review", "pending")))
     gained = sorted(set(after["recovered"]) - set(before["recovered"]))
     delta = None
@@ -127,6 +147,7 @@ def compare(baseline: Row, candidate: Row) -> Row:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--library", action="store_true")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--source", action="store_true")
     mode.add_argument("--reference", action="store_true")
@@ -135,12 +156,12 @@ def main() -> int:
     if args.source or args.reference:
         if args.plans:
             parser.error("Choose either export or comparison")
-        result = corpus()[0] if args.source else reference()
+        result = corpus(args.library)[0] if args.source else reference(args.library)
     else:
         if len(args.plans) != 2:
             parser.error("Provide baseline and candidate JSON files")
         try:
-            result = compare(*(json.loads(path.read_text(encoding="utf-8")) for path in args.plans))
+            result = compare(*(json.loads(path.read_text(encoding="utf-8")) for path in args.plans), library=args.library)
         except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
             parser.error(f"Cannot evaluate the supplied reading plans ({type(exc).__name__})")
     print(json.dumps(result, indent=2, allow_nan=False))

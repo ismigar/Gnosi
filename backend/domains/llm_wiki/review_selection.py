@@ -66,7 +66,7 @@ def flagged_passages(passages: list[dict[str, object]], observations: dict[str, 
 
 def mandatory_passages(chunks: list[dict[str, object]], state: dict[str, Any], granularity: str | None = None) -> set[str]:
     selected = sample_passages(chunks, granularity=granularity)
-    selected.update(state.get("unit_audits", []))
+    selected.update(state.get("unit_audits", []), state.get("unit_rechecks", []))
     history = state.get("consolidation_history", {})
     for chunk in chunks:
         affected = history.get(str(chunk["id"]), {}).get("audit_segments", [])

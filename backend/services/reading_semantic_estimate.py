@@ -55,7 +55,9 @@ def phase_estimate(runtime: Any, chunks: list[dict[str, object]], remaining: lis
                    granularity: str = "balanced") -> dict[str, Any]:
     factors = granularity_estimate_factors(granularity)
     budget = runtime.input_budget
-    overview_count = len(overview_groups(chunks, runtime.count_tokens, budget))
+    # Before extraction the full route remains possible. Only completed outlines skip this reserve.
+    outlined = saved.get("overview_route") == "reference" and saved.get("global_map") and not remaining
+    overview_count = 0 if outlined else len(overview_groups(chunks, runtime.count_tokens, budget))
     overview = max(0, overview_count - len(saved.get("overview_complete", {})))
     # Summary reduction levels depend on the actual generated maps. Count their
     # maximum requested size here; no paid call is made by the estimate.

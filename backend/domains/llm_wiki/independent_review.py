@@ -525,6 +525,9 @@ def _review_selected(engine: SemanticReader, worker: ContextualReader, reviewer:
     if state.get("risk_sampling") == 1:
         # Keep extraction risks, and include new risks introduced by joint editing.
         risks, _ = classify(chunks, {str(c["id"]): plan for c, plan in reviewed})
+        if state.get("precise_review"):
+            from backend.domains.llm_wiki.quantity_checks import flag_quantities
+            risks.update(flag_quantities(chunks, {str(c["id"]): plan for c, plan in reviewed}))
         state["review_risks"] = sorted(risks)
         mode = getattr(engine.reader, "granularity", "balanced")
         _, controls, extra = sampling(chunks, state, mandatory_passages(chunks, state, mode), sample_interval(mode))
@@ -542,7 +545,7 @@ def _review_selected(engine: SemanticReader, worker: ContextualReader, reviewer:
     cases = [case for case in review_passages(engine, reviewed) if case.occurrence not in held]
     accepted = wave(cases)
     from backend.domains.llm_wiki.adaptive_audits import expand
-    while expand(state, reviewed, cases, accepted, controls):
+    while expand(state, reviewed, cases, accepted, controls, chunks):
         engine.save()
         done = {c.occurrence for c in cases}
         cases = [c for c in review_passages(engine, reviewed) if c.occurrence not in held]
