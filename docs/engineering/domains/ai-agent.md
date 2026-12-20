@@ -1802,3 +1802,9 @@ Source-reading review also checks conceptual coverage in note bodies: argument s
 ## Skill preferred-role routing and request classification
 
 In `adaptive` model-routing mode, `backend/services/agent_model_strategy.py` resolves `preferred_role_from_runtime` from the active skills in the profile's `resolved_runtime` using the precedence order `expert`, `director`, `documentalist`, `administrative`, `allrounder`, `worker`. `backend/agent/model_router.py` (`classify_request`, `route_model`) combines that `preferred_role` hint with hardened request classification (`_TOKEN_RE` tokenization, fenced code detection, multi-step question/line detection, and tightened simple-query criteria) while keeping hard routing constraints (`backend/services/agent_routing_policy.py`) authoritative. `backend/services/agent_operation_catalog.py` exposes skill operation metadata so catalog-driven operations participate in the same capability-aware routing.
+
+## Confirmed bulk templates
+
+An action request can propose a write. The agent needs a tool result to report success. For `bulk_apply_template`, the index narrows the search. Gnosi checks the selected rows against the current files and presents a confirmation tied to the template and row revisions, including sidecar flags.
+
+Execution checks the revisions again. The writer compares the template it actually reads and checks each row under its write lock using `expected_etags`. A changed template stops the operation. A concurrent row edit is preserved and reported as a conflict. Other rows may succeed. Review the results and refresh the selection before retrying.

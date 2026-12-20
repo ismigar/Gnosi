@@ -3035,6 +3035,7 @@
           "read_notion_database_schema": "Consulta els camps d’una base de dades de Notion",
           "clone_notion_content": "Importa contingut de Notion",
           "append_to_page": "Afegeix contingut al final d’una pàgina",
+          "bulk_apply_template": "Aplica una plantilla a diverses files",
           "bulk_update_rows": "Modifica diversos registres d’una taula",
           "change_schema": "Substitueix l’esquema d’una carpeta",
           "delete_contact": "Elimina un contacte",
@@ -3161,6 +3162,7 @@
           "append_to_page": "Afegeix contingut al final d’una pàgina després d’una petició explícita.",
           "archive_mail": "Prepara l’arxivament de missatges i demana confirmació abans de modificar la bústia.",
           "batch_mail_action": "Aplica una acció compatible a un màxim de 100 missatges després de confirmar-la.",
+          "bulk_apply_template": "Prepara l’aplicació d’una plantilla a files seleccionades o filtrades d’una taula per confirmar-la.",
           "bulk_update_rows": "Prepara fins a 100 modificacions de registres d’una taula per confirmar-les.",
           "cancel_capability_job": "Demana la cancel·lació d’un treball compatible que s’està executant.",
           "cancel_reader_topic_analysis": "Demana la cancel·lació d’una anàlisi del Lector en curs.",
@@ -7110,6 +7112,12 @@
         "change_schema": {
           "title": "Substituir l'esquema",
           "summary": "Vols substituir l'esquema de {{folder}} per un de {{property_count}} propietats?"
+        },
+        "bulk_apply_template": {
+          "title": "Aplicar plantilla massivament",
+          "summary_one": "Vols aplicar la plantilla {{template}} a {{count}} registre?",
+          "summary_other": "Vols aplicar la plantilla {{template}} a {{count}} registres?",
+          "summary_many": "Vols aplicar la plantilla {{template}} a {{count}} registres?"
         },
         "bulk_update_rows": {
           "title": "Actualitzar files massivament",

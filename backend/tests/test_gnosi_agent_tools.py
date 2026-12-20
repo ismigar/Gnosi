@@ -286,6 +286,10 @@ def test_stale_page_revision_blocks_confirmed_delete(tmp_path, monkeypatch):
 
 
 def test_bulk_update_rolls_back_every_written_row(tmp_path, monkeypatch):
+    from backend.services.context_vars import active_vault_path
+
+    # isolated_request_vault resets the request context after each test.
+    active_vault_path.set(tmp_path)
     first = tmp_path / "First.md"
     second = tmp_path / "Second.md"
     first.write_text("first-original", encoding="utf-8")

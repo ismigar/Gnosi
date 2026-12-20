@@ -354,14 +354,16 @@ async def bulk_update_metadata(
 def _read_template(
     template_id: str,
     dependencies: MetadataMutationDependencies,
+    expected: RegistryData,
 ) -> tuple[RegistryData, str] | None:
     template_path = dependencies.find_page(template_id)
     if not template_path or not template_path.exists():
         return None
-    metadata, body = dependencies.parse_frontmatter(
-        read_vault_text(template_path, root=active_vault_path.get()),
-        template_path,
+    metadata, body, _, revision = read_page_revision(
+        template_path, dependencies.parse_frontmatter, root=active_vault_path.get()
     )
+    if _etag_conflict(template_id, revision, expected):
+        raise HTTPException(status_code=409, detail="Template changed after preview")
     return metadata, body or ""
 
 
@@ -427,8 +429,9 @@ async def bulk_apply_template(
         raise HTTPException(status_code=400, detail="page_ids must be a non-empty list")
     if not template_id:
         raise HTTPException(status_code=400, detail="template_id is required")
+    expected_etags = _etag_map(payload)
     try:
-        template = await asyncio.to_thread(_read_template, template_id, dependencies)
+        template = await asyncio.to_thread(_read_template, template_id, dependencies, expected_etags)
     except (OSError, ValueError) as error:
         raise HTTPException(status_code=400, detail=f"Could not read template: {error}") from error
     if not template:
@@ -443,7 +446,6 @@ async def bulk_apply_template(
     if not table:
         raise HTTPException(status_code=400, detail="Template does not belong to a table")
     property_keys = _template_property_keys(table, template_metadata)
-    expected_etags = _etag_map(payload)
     updated, skipped, conflicts, errors = _result_collections()
     page_ids = dict.fromkeys(str(page_id) for page_id in raw_page_ids if page_id)
     for page_id in page_ids:
