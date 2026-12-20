@@ -26,15 +26,20 @@ async def _delete_page(
     del workspace_id, background_tasks
     from backend.api.vault_routes import _move_page_to_trash
 
-    path = _resolve_page(str(arguments["page_id"]))
+    path = await asyncio.to_thread(_resolve_page, str(arguments["page_id"]))
     if not path:
         raise LookupError("Page not found.")
-    _require_file_revision(path, str(arguments.get("page_revision") or ""), "The page")
+    await asyncio.to_thread(
+        _require_file_revision,
+        path,
+        str(arguments.get("page_revision") or ""),
+        "The page",
+    )
     move_to_trash = cast(
         Callable[[str, Path], dict[str, Any]],
         _move_page_to_trash,
     )
-    move_to_trash(str(arguments["page_id"]), path)
+    await asyncio.to_thread(move_to_trash, str(arguments["page_id"]), path)
     return {"status": "trashed", "page_id": str(arguments["page_id"])}
 
 
