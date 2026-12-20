@@ -7,7 +7,7 @@ from backend.domains.llm_wiki.chunking import records
 from backend.domains.llm_wiki.claim_alignment import incompatible
 from backend.domains.llm_wiki.editorial_pending import flag
 from backend.domains.llm_wiki.quantity_checks import discrepancies
-from backend.domains.llm_wiki.writing_pending_messages import editorial_warnings
+from backend.domains.llm_wiki.writing_pending_messages import _pending_language, editorial_warnings
 
 
 def _issues(text: str, quotes: list[str]) -> list[str]:
@@ -42,9 +42,19 @@ def check_final_notes(notes: list[dict[str, object]], warnings: list[str], langu
                         "quotes": [_fingerprint(q) for q in quotes]}
                 for field, issues in checks.items()
             }
+            note["review_language"] = language
+            locale = _pending_language(note)
+            fields = {
+                "ca": ("el títol", "el text de la nota", "el títol i el text de la nota"),
+                "es": ("el título", "el texto de la nota", "el título y el texto de la nota"),
+                "fr": ("le titre", "le texte de la note", "le titre et le texte de la note"),
+                "en": ("the title", "the note body", "the title and note body"),
+            }[locale]
+            target = fields[2 if len(checks) == 2 else 0 if "title" in checks else 1]
             note["review_reason"] = {
-                "ca": "Comprova el sentit i les xifres de l’afirmació amb les cites originals.",
-                "es": "Comprueba el sentido y las cifras de la afirmación con las citas originales.",
-                "fr": "Vérifiez le sens et les chiffres de cette affirmation avec les citations originales.",
-            }.get(language.casefold().split("-")[0], "Check the meaning and figures against the cited passages.")
+                "ca": f"Contrasta {target} amb les cites originals. Comprova el sentit i les xifres.",
+                "es": f"Contrasta {target} con las citas originales. Comprueba el sentido y las cifras.",
+                "fr": f"Comparez {target} aux citations originales. Vérifiez le sens et les chiffres.",
+                "en": f"Compare {target} with the original quotations. Check the meaning and figures.",
+            }[locale]
             warnings.extend(w for w in editorial_warnings([note], language) if w not in warnings)

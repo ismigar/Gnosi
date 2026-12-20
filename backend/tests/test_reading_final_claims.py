@@ -74,3 +74,21 @@ def test_translation_retains_negation() -> None:
     assert translation_changed("The dose is 5 mg.", "La dose est de 5 g.")
     assert translation_changed("Only children.", "Les enfants.")
     assert translation_changed("Only children.", "Només adults.")
+
+
+@pytest.mark.parametrize("language,target", [
+    ("Catalan", "el títol i el text de la nota"),
+    ("ca-ES", "el títol i el text de la nota"),
+    ("Español", "el título y el texto de la nota"),
+    ("French", "le titre et le texte de la note"),
+    ("English", "the title and note body"),
+])
+def test_final_warning_identifies_both_disputed_fields_in_reader_language(language, target):
+    note = dict(title="Risk increased by 20 %", body_md="Risk decreased by 50 %.",
+                citations=[dict(quote="Risk decreased by 20 %.")])
+    warnings = []
+    check_final_notes([note], warnings, language)
+    assert note["review_status"] == "pending" and set(note["claim_findings"]) == {"title", "body_md"}
+    assert len(warnings) == 1 and target in warnings[0]
+    if language != "English":
+        assert "Check the meaning" not in warnings[0]
