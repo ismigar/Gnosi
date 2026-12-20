@@ -133,3 +133,17 @@ def test_partial_overlap_and_detached_empty_page():
     origin["segments"][2]["locator"]["page"] = 3
     _, groups = _groups(origin, raw)
     assert len(groups) == 1 and len(groups[0]["drafts"]) == 2 and len(groups[0]["replaces"]) == 4
+
+
+def test_reference_copy_is_not_evidence_even_alongside_a_real_excerpt():
+    from backend.domains.llm_wiki.reading_identity import canonical_hash
+    from backend.services.reading_local_score import score
+    note = dict(body_md="The team met.", citations=[dict(page=3)])
+    result = dict(reviews=[dict(note=note)], checks=dict(issues=[]), issues=[])
+    refs = [dict(id="r1", page=3, idea="The team postponed the vote.", critical_error="They voted."),
+            dict(id="r2", page=4, idea="The chair resigned.", critical_error="They stayed.")]
+    def judge(instruction, data):
+        return json.dumps(dict(complete=True, critical_error=False, evidence=[note["body_md"], data["idea"]]))
+    scored = score(result, canonical_hash(result), refs, judge)
+    assert not scored["passed"]
+    assert [row["status"] for row in scored["decisions"]] == ["reference_instead_of_note", "missing_note"]

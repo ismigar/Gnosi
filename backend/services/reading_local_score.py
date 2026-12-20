@@ -14,6 +14,27 @@ Do not infer missing details. Quote exact continuous candidate text for each par
 Use complete=false for partial coverage, missing nuances, contradiction or uncertainty."""
 
 
+def _decision(verdict: dict[str, Any], texts: list[str], reference: dict[str, Any]) -> str:
+    if not texts:
+        return "missing_note"
+    if verdict.get("critical_error") is True:
+        return "critical_error"
+    if verdict.get("complete") is False:
+        return "incomplete"
+    excerpts = verdict.get("evidence")
+    if (verdict.get("complete") is not True or verdict.get("critical_error") is not False
+            or not isinstance(excerpts, list) or not excerpts):
+        return "invalid_verdict"
+    for excerpt in excerpts:
+        if not isinstance(excerpt, str) or not excerpt.strip():
+            return "invalid_verdict"
+        if not any(excerpt in text for text in texts):
+            if excerpt in reference["idea"] or excerpt in reference["critical_error"]:
+                return "reference_instead_of_note"
+            return "unverified_excerpt"
+    return "supported"
+
+
 def score(result: dict[str, Any], frozen_hash: str, references: list[dict[str, Any]], judge: Ask) -> dict[str, Any]:
     """Fail closed on stale plans, empty references, unverifiable verdicts and unresolved issues."""
     if canonical_hash(result) != frozen_hash:
@@ -30,11 +51,8 @@ def score(result: dict[str, Any], frozen_hash: str, references: list[dict[str, A
             verdict = _decode(judge(_JUDGE, data)) if texts else {}
         except ValueError:
             verdict = {}
-        excerpts = verdict.get("evidence")
-        passed = (verdict.get("complete") is True and verdict.get("critical_error") is False
-                  and isinstance(excerpts, list) and bool(excerpts)
-                  and all(isinstance(s, str) and s.strip() and any(s in text for text in texts) for s in excerpts))
-        decisions.append(dict(id=reference["id"], passed=passed, verdict=verdict))
+        status = _decision(verdict, texts, reference)
+        decisions.append(dict(id=reference["id"], passed=status == "supported", status=status, verdict=verdict))
     clean = bool(result.get("checks")) and not result["issues"] and not result["checks"]["issues"]
     return dict(result_hash=frozen_hash, decisions=decisions,
                 passed=clean and all(d["passed"] for d in decisions), automatic_approval=False)
