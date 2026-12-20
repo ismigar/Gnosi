@@ -91,6 +91,10 @@ def _parse_simple_md(path: Path) -> tuple[dict[str, Any], str]:
 
 
 def test_prepare_and_execute_bulk_apply_template_by_filter(tmp_path: Path, monkeypatch):
+    from backend.services.context_vars import active_vault_path
+
+    # isolated_request_vault resets the request context after each test.
+    active_vault_path.set(tmp_path)
     tpl = tmp_path / "Nota índex.md"
     row1 = tmp_path / "Índex Filosofia.md"
     row2 = tmp_path / "Índex Història.md"

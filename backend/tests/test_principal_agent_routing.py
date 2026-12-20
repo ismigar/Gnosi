@@ -54,7 +54,7 @@ def plan_for(identifier="worker", *, read_only=True):
     ("Revisa l'argumentació d'aquest text sobre una taula.", False),
     ("Fes el mateix amb aquests.", False),
     ("Cambia los títulos de los registros seleccionados.", True),
-    ("Please put the selected items in alphabetical order.", False),
+    ("Please put the selected items in alphabetical order.", True),
     ("Peux-tu relire ce passage et proposer une meilleure version ?", False),
 ])
 def test_free_form_principal_request_plans_and_delegates_without_requesting_help(
