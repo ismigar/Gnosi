@@ -34,7 +34,9 @@ def test_literal_recovery_is_a_proposal_only():
                   support=[dict(sentence=1, finding=1)])
     result = recover(answer, [quote], {7: quote}, [])
     assert result["needs_review"] and result["changes"][0]["kind"] == "literal"
-    assert quote in result["candidate"] and answer["summary"] == result["changes"][0]["original"]
+    assert result["candidate"] == "«" + quote[:-1] + "»."
+    assert result["changes"][0]["quote"] == quote and not result["unresolved"]
+    assert answer["summary"] == result["changes"][0]["original"]
 
 
 def test_stalled_repairs_do_not_repay():
