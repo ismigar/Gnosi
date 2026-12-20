@@ -188,12 +188,13 @@ def price_work(groups: Counter[Group], samples: dict[Group, Sample], framing: in
 def allocate(reader: ContextualReader, reviewer: Any, saved: dict[str, Any], planned: int,
              budget_id: str, escalation: float, rows: list[Observation] | None = None) -> tuple[int, Work]:
     from backend.services.agent_context_budget import reading_price_counter
-    if not any(chunk.get("kind") == "pdf" for chunk in reader.chunks):
+    known = bool(reader.chunks) and all(str(c["id"]) in saved.get("plans", {}) for c in reader.chunks)
+    if not known and not any(chunk.get("kind") == "pdf" for chunk in reader.chunks):
         return planned, Work()
     from backend.services.reading_forecast_cache import forecast_groups
 
     def compute() -> tuple[int, Counter[Group]]:
-        if all(str(c["id"]) in saved.get("plans", {}) for c in reader.chunks):
+        if known:
             return _known(reader, saved, reviewer.identity)
         return _projected(reader, planned)
 

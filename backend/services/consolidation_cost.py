@@ -110,6 +110,18 @@ def assess(engine: Any, *, final: bool = False) -> bool:
     attempts = len(history) + len(state.get("invalid_consolidations", []))
     if sample.get("stopped"):
         return False
+    if not attempts and not final and bool(getattr(engine.reader, "job_id", "")) and hasattr(engine.deps.reviewer, "identity"):
+        from backend.domains.llm_wiki.reading_batch_recovery import ReadingInputTooLarge
+        try:
+            before = _windows(engine, state["plans"], Counter())
+        except (ValueError, KeyError, TypeError, AttributeError, OSError, ReadingInputTooLarge):
+            pass  # An unpriced pilot is still strictly bounded.
+        else:
+            # At least one window survives a merge. With no specialist
+            # windows to avoid, extra audits can only reduce the return.
+            if not before["specialist"] and before["reader"] <= 1:
+                sample.update(stopped=True, before=before, after=before, batch_pricing=True)
+                return False
     if attempts < sample.get("next", 5) and not final:
         return True
     chunks, mode = engine.reader.chunks, engine.reader.granularity
@@ -124,6 +136,6 @@ def assess(engine: Any, *, final: bool = False) -> bool:
     if final:
         return True
     net = _forecast(engine, sample) if merged else None
-    sample.update(next=attempts * 2, pilot_net_usd=net, stopped=not merged or (net is not None and net < 0))
+    sample.update(next=attempts * 2, pilot_net_usd=net, stopped=not merged or net is None or net <= 0)
     engine.save()
     return not sample["stopped"]

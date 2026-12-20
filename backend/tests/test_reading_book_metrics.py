@@ -49,6 +49,12 @@ def test_book_metrics_scoped_costs_recovery_and_policy(tmp_path, monkeypatch, ca
                 db.execute("INSERT INTO usage_calls VALUES (?,?,'p',?,'me','w',100,?,'completed')",
                            (phase + str(i), phase, model, cached))
                 db.execute("INSERT INTO reading_reservations VALUES (?,'b',?)", (phase + str(i), amount))
+    # A foreign trace claiming this job makes the total unknowable. Once its
+    # actual parent is restored the shared budget must still exclude its cost.
+    assert metrics.report(resumed, tmp_path)["settled_usd"] is None
+    with sqlite3.connect(tmp_path / "agent_runs.sqlite") as db:
+        db.execute("""UPDATE agent_runs SET payload=json_set(payload,'$.parent_run_id','other-job')
+                      WHERE vault_path='other'""")
     result = metrics.report(resumed, tmp_path)
     assert result["settled_usd"] == pytest.approx(.35)
     assert result["cache_read_ratio"] == .25

@@ -92,10 +92,31 @@ def _usage(root: Path, jobs: list[Row], scope: tuple[str, ...] | None) -> list[R
     totals: dict[tuple[str, str, str], Row] = {}
     with closing(sqlite3.connect((root.resolve() / "llm_usage.sqlite").as_uri() + "?mode=ro", uri=True, timeout=.2)) as db:
         db.execute("ATTACH DATABASE ? AS runs", ((root.resolve() / "agent_runs.sqlite").as_uri() + "?mode=ro",))
+        db.execute("BEGIN")
         owner = db.execute("SELECT user_id,workspace_id,vault_path FROM runs.agent_runs WHERE run_id=?",
                            (jobs[0]["job_id"],)).fetchone()
         if not owner or (scope and owner != scope):
             raise ValueError("Reading scope unavailable")
+        # A book budget can span unrelated jobs. First ensure every
+        # reservation can be assigned uniquely, then apply the scope and
+        # lineage filters. Never infer ownership from a budget alone.
+        budgets = json.dumps([j["budget_id"] for j in jobs])
+        parents = json.dumps([j["job_id"] for j in jobs])
+        ambiguous = db.execute("""
+            SELECT 1 FROM reading_reservations r
+            LEFT JOIN usage_calls u ON u.id=r.call_id
+            LEFT JOIN runs.agent_runs a ON a.run_id=u.run_id AND a.user_id=u.user_id AND a.workspace_id=u.workspace_id
+            WHERE r.budget_id IN (SELECT value FROM json_each(?))
+            GROUP BY r.call_id HAVING COUNT(*) != 1 OR COUNT(a.run_id) != 1
+              OR COUNT(a.vault_path) != 1
+              OR COUNT(CASE WHEN json_valid(a.payload) THEN json_extract(a.payload,'$.parent_run_id') END) != 1
+              OR MAX(CASE WHEN json_valid(a.payload) THEN
+                json_extract(a.payload,'$.parent_run_id') IN (SELECT value FROM json_each(?))
+                AND (a.user_id IS NOT ? OR a.workspace_id IS NOT ? OR a.vault_path IS NOT ?) END)
+            LIMIT 1
+        """, (budgets, parents, *owner)).fetchone()
+        if ambiguous:
+            return []
         rows = db.execute("""
             SELECT a.request, u.provider, u.model_id, u.input_tokens, u.cached_tokens, r.reported_usd, u.status,
                    CASE WHEN u.rowid = MAX(u.rowid) OVER (PARTITION BY u.run_id)
@@ -106,7 +127,7 @@ def _usage(root: Path, jobs: list[Row], scope: tuple[str, ...] | None) -> list[R
             AND a.user_id=? AND a.workspace_id=? AND a.vault_path=? AND json_valid(a.payload)
             AND json_extract(a.payload,'$.parent_run_id') IN (SELECT value FROM json_each(?))
             ORDER BY u.rowid
-        """, (json.dumps([j["budget_id"] for j in jobs]), *owner, json.dumps([j["job_id"] for j in jobs])))
+        """, (budgets, *owner, parents))
         for request, provider, model, inputs, cached, amount, status, result, run in rows:
             phase, size = _phase(request)
             group = totals.setdefault((phase, provider, model), dict(
@@ -153,7 +174,7 @@ def report(path: Path, data_dir: Path, *, scope: tuple[str, ...] | None = None) 
             raise
         usage = []
     if not usage:
-        return dict(notes=counts, outcomes=outcomes(state, usage), usage=[], estimated_net_savings_usd=None, settled_usd=None, cache_read_ratio=None)
+        return dict(notes=counts, outcomes=outcomes(state, usage), usage_complete=False, usage=[], estimated_net_savings_usd=None, settled_usd=None, cache_read_ratio=None)
     consolidations = [g for g in usage if g["phase"] == "consolidate"]
     downstream = downstream_cost(usage, state.get("consolidation_economics", {}))
     net = None
@@ -167,8 +188,9 @@ def report(path: Path, data_dir: Path, *, scope: tuple[str, ...] | None = None) 
         if avoided is not None:
             net = avoided - downstream - sum(g["settled_usd"] for g in consolidations)
     measured = sum(g["measured_inputs"] for g in usage)
-    return dict(notes=counts, outcomes=outcomes(state, usage), usage=usage, estimated_extra_audits_and_repairs_usd=downstream, estimated_net_savings_usd=net,
-                settled_usd=sum(g["settled_usd"] for g in usage),
+    complete = not any(g["unsettled"] for g in usage)
+    return dict(notes=counts, outcomes=outcomes(state, usage), usage_complete=complete, usage=usage, estimated_extra_audits_and_repairs_usd=downstream, estimated_net_savings_usd=net,
+                settled_usd=sum(g["settled_usd"] for g in usage) if complete else None,
                 cache_read_ratio=sum(g["cache_reads"] for g in usage) / measured if measured else None)
 
 
