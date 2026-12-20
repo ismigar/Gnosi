@@ -107,12 +107,24 @@ class _Index:
         return result
 
 
+_DEFINITION = re.compile(
+    r"(?:(?:què (?:vol dir|significa)|qué significa|que signifie) (?:[a-zÀ-ÿ]+ ){0,2}[a-zÀ-ÿ]+"
+    r"|what does (?:[a-zÀ-ÿ]+ ){0,2}[a-zÀ-ÿ]+ mean)\s*\?", re.I)
+
+
+def _routine(text: str) -> bool:
+    """Only repeated, simple navigation prompts qualify for shared sampling."""
+    return _navigation_only(text) or bool(_DEFINITION.fullmatch(text.removeprefix("¿"))
+        and not (_SIGNAL.search(text) or _STRUCTURE.search(text) or _GLOBAL.search(text)))
+
+
 def route(chunks: list[dict[str, Any]], state: dict[str, Any]) -> tuple[str, list[str]]:
     observations = state["observations"]
     windows = _windows(chunks, state.get("observation_span", 4), observations)
     index = _Index(chunks)
     neighbours = index.neighbours
     selected: set[str] = set()
+    repeated: dict[str, dict[str, list[str]]] = defaultdict(dict)
     rebuild = False
     for batch, entry in observations.items():
         anchors = set(entry.get("review_passages", []))
@@ -120,6 +132,9 @@ def route(chunks: list[dict[str, Any]], state: dict[str, Any]) -> tuple[str, lis
         for field in ("questions", "warnings", "contradictions"):
             for issue in entry.get(field, []):
                 text = " ".join(str(issue).split())
+                if field == "questions" and windows.get(batch) and _routine(text):
+                    repeated[text][batch] = windows[batch]
+                    continue
                 related = index.related(text, field)
                 navigation = field == "questions" and _navigation_only(text)
                 if (_GLOBAL.search(text) and not navigation) or (field == "contradictions" and not related):
@@ -130,5 +145,13 @@ def route(chunks: list[dict[str, Any]], state: dict[str, Any]) -> tuple[str, lis
                     return "global", sorted(neighbours)
                 selected.update(local)
                 selected.update(related)
+    for question, batches in repeated.items():
+        selected.update(index.related(question, "questions"))
+        local_keys = {key for group in batches.values() for key in group}
+        if len(batches) <= 4:
+            selected.update(local_keys)
+        else:
+            selected.update(local_keys & index.risks)
+            selected.update(index._representatives(local_keys, dict.fromkeys(local_keys, 1.0)))
     expanded = {near for key in selected for near in neighbours.get(key, {key})}
     return ("structural" if rebuild else "local"), sorted(expanded)

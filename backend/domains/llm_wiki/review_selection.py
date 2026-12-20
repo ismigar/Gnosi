@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+import re
 from typing import Any
 
 from backend.domains.llm_wiki.chunking import record, records
@@ -34,15 +35,53 @@ def passage_occurrence(chunk: dict[str, object], segment: dict[str, object]) -> 
     return fingerprint([chunk["id"], passage_key(segment)])
 
 
+_LABEL = re.compile(r"(?:tema|topic|subject|sujet|apartat|secci[oó]n?|section|bloc|block|part|parte|partie|"
+                    r"paragraph|paràgraf|párrafo|paragraphe|passage|fragment|slide|page|pàgina|página)\s*#?\d+[.:]?", re.I)
+
+
+def _small_runs(chapters: dict[tuple[str, tuple[str, ...]], list[str]],
+                labels: dict[tuple[str, tuple[str, ...]], str], interval: int) -> list[list[str]]:
+    """Pool runs of short, mechanically numbered headings within one document."""
+    groups: list[list[str]] = []
+    pending: list[list[str]] = []
+    previous = None
+    def flush() -> None:
+        if len(pending) >= interval:
+            groups.append([k for group in pending for k in group])
+        else:
+            groups.extend(pending)
+        pending.clear()
+
+    for key, chapter in chapters.items():
+        template = (key[0], labels.get(key))
+        if not template[1] or template != previous or len(chapter) != 1:
+            flush()
+        if template[1] and len(chapter) == 1:
+            pending.append(chapter)
+        else:
+            groups.append(chapter)
+        previous = template
+    flush()
+    return groups
+
+
 def sample_passages(chunks: list[dict[str, object]], *, granularity: str | None = None) -> set[str]:
     interval = sample_interval(granularity)
     chapters: dict[tuple[str, tuple[str, ...]], list[str]] = defaultdict(list)
+    labels = {}
     for chunk in chunks:
         origin = str(chunk.get("origin_id") or chunk.get("origin_label") or "")
         for segment in records(chunk.get("segments")):
-            path = tuple(str(node["key"]) for node in section_path(segment.get("locator"))[:1])
+            locator = record(segment.get("locator"))
+            nodes = section_path(locator)
+            path = tuple(str(node["key"]) for node in nodes[:1])
+            if len(nodes) == 1 and locator.get("section_path") and len(str(segment.get("text", ""))) <= 320:
+                title = str(nodes[0]["title"]).strip()
+                if _LABEL.fullmatch(title):
+                    labels[origin, path] = re.sub(r"[\d\s#.:]+$", "", title.casefold())
             chapters[origin, path].append(passage_key(segment))
-    return {block[len(block) // 2] for chapter in chapters.values()
+    groups = _small_runs(chapters, labels, interval) if granularity in ("balanced", "essential") else list(chapters.values())
+    return {block[len(block) // 2] for chapter in groups
             for block in (chapter[start:start + interval] for start in range(0, len(chapter), interval))}
 
 
