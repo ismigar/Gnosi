@@ -12,6 +12,24 @@ from backend.domains.llm_wiki.reading_quality import REVIEW_QUALITY_VERSION
 from backend.domains.llm_wiki.technical_terms import retrieval_terms as retrieval_terms
 
 
+def order_extraction(state: dict[str, Any], chunks: list[dict[str, object]]) -> None:
+    # A failed earlier batch may be completed on resume after a paid sibling.
+    # Keep retrieval ties and synthesis material in source order either way.
+    from backend.domains.llm_wiki.contextual_reading import fingerprint
+    plans = state["plans"]
+    state["plans"] = {str(c["id"]): plans[str(c["id"])] for c in chunks if str(c["id"]) in plans}
+    observations = state["observations"]
+    ordered = {}
+    for start in range(len(chunks)):
+        ids: list[object] = []
+        for chunk in chunks[start:start + state.get("observation_span", 4)]:
+            ids.append(chunk["id"])
+            key = "semantic-extract-" + fingerprint(ids)[:20]
+            if key in observations:
+                ordered[key] = observations[key]
+    state["observations"] = {**ordered, **observations}
+
+
 def auxiliary_limit(budget: int, divisor: int, maximum: int) -> int:
     """Bound recurring navigation context independently of a large model window."""
     return min(budget // divisor, maximum)
@@ -196,21 +214,3 @@ def state_progress(state: dict[str, Any]) -> tuple[int, ...]:
             sum(len(draft["chunks"]) for draft in state.get("review_drafts", {}).values()),
             sum(bool(p.get("manual_review_key")) for p in state.get("pending_audits", {}).values())
             + sum(bool(p.get("manual_review_key")) for p in state.get("pending_review_groups", {}).values()))
-
-
-def order_extraction(state: dict[str, Any], chunks: list[dict[str, object]]) -> None:
-    # A failed earlier batch may be completed on resume after a paid sibling.
-    # Keep retrieval ties and synthesis material in source order either way.
-    from backend.domains.llm_wiki.contextual_reading import fingerprint
-    plans = state["plans"]
-    state["plans"] = {str(c["id"]): plans[str(c["id"])] for c in chunks if str(c["id"]) in plans}
-    observations = state["observations"]
-    ordered = {}
-    for start in range(len(chunks)):
-        ids: list[object] = []
-        for chunk in chunks[start:start + state.get("observation_span", 4)]:
-            ids.append(chunk["id"])
-            key = "semantic-extract-" + fingerprint(ids)[:20]
-            if key in observations:
-                ordered[key] = observations[key]
-    state["observations"] = {**ordered, **observations}
