@@ -113,6 +113,7 @@ class SemanticReader:
                 self.state["chapter_synthesis"] = 1
                 self.state["risk_sampling"] = 1
                 self.state["precise_review"] = 1
+                self.state["calibrated_reading"] = 1
                 self.state["editorial_layout_phase"] = 1
         elif (self.state.get("claim_memory") == 3 and not self.state.get("completed")
               and not self.state.get("independent_synthesis")):
@@ -157,7 +158,8 @@ class SemanticReader:
         if self.reader.job_id:
             self.deps.save_checkpoint(self.reader.job_id, "semantic-state", self.state)
             from backend.services.reading_progress import coverage
-            self.deps.update_job(self.reader.job_id, chunks_done=len(self.state["plans"]), **coverage(self.state),
+            from backend.services.reading_calibration import receipt
+            self.deps.update_job(self.reader.job_id, chunks_done=len(self.state["plans"]), **coverage(self.state), **receipt(self.state),
                                  reading_audits=len(self.state.get("independent_reviews", {})),
                                  pending_passages=self.pending_count(),
                                  effective_batch_size=self.state.get("effective_span", batch_limit(self.deps.batch_size, self.state)),
@@ -741,6 +743,8 @@ class SemanticReader:
             check_draft_capacity(reviewer, self.reader.chunks, self.state["plans"], self.reader.dimensions, self.reader.title, self.reader.language)
         global_map = extract_with_overview(self)
         from backend.domains.llm_wiki.pre_review_consolidation import consolidate_overdense_plans
+        from backend.services.reading_calibration import prepare
+        prepare(self)
         consolidate_overdense_plans(self, global_map)
         if reviewer and (self.reader.granularity == "balanced" or self.state.get("claim_memory")):
             from backend.domains.llm_wiki.reading_units import prepare_units

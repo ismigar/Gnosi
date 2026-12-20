@@ -21,6 +21,40 @@ def downstream_cost(usage: list[Row], sample: Row) -> float | None:
     return total * sample["extra"] / sample["selected"]
 
 
+def _windows(engine: Any, plans: Row) -> Row:
+    from backend.services.reading_review_forecast import _known
+    total, groups = _known(engine.reader, {**engine.state, "plans": plans}, engine.deps.reviewer.identity, allow_ocr=False)
+    specialist = sum(groups.values())
+    return {"reader": total - specialist, "specialist": specialist}
+
+
+def marginal(sample: Row, plan: Row) -> float | None:
+    before, after = sample.get("before"), sample.get("after")
+    if not before or not after:
+        return None
+    ordinary = before["reader"] - after["reader"]
+    specialist = before["specialist"] - after["specialist"]
+    rate = plan.get("reader_frame_usd")
+    joint = plan.get("joint_usd")
+    calls = plan.get("joint_calls")
+    if ordinary and rate is None or specialist and (not calls or joint is None):
+        return None
+    estimate = ordinary * (rate or 0) + specialist * (joint or 0) / (calls or 1)
+    return float(estimate) if math.isfinite(estimate) else None
+
+
+def _simulate(engine: Any, originals: Row, sample: Row) -> None:
+    if not getattr(engine.reader, "job_id", "") or not hasattr(engine.deps.reviewer, "identity"):
+        return
+    from backend.domains.llm_wiki.reading_batch_recovery import ReadingInputTooLarge
+    sample.update(batch_pricing=True, before=None, after=None)
+    try:
+        sample.update(before=_windows(engine, originals), after=_windows(engine, engine.state["plans"]))
+    except (ValueError, KeyError, TypeError, AttributeError, OSError, ReadingInputTooLarge):
+        # A non-priceable draft still receives its normal mandatory review.
+        return
+
+
 def _forecast(engine: Any, sample: Row) -> float | None:
     from backend.services import llm_wiki_storage, reading_book_metrics as metrics
     from backend.services.agent_execution_scope import current_scope
@@ -36,11 +70,13 @@ def _forecast(engine: Any, sample: Row) -> float | None:
         paid = [g for g in usage if g["phase"] == "consolidate"]
         if sum(g["calls"] for g in paid) < sample["attempts"] or any(g["unsettled"] for g in paid):
             return None
-        unit = plan["joint_usd"] / sample["drafts"]
+        avoided = marginal(sample, plan)
+        if not sample.get("batch_pricing"):  # Legacy checkpoint without a routable reviewer.
+            avoided = plan["joint_usd"] * sample["merged"] / sample["drafts"]
         audit = plan["audit_usd"] / plan["audit_passages"] if sample["extra"] else 0
-        if unit <= 0 or (sample["extra"] and audit <= 0):
+        if avoided is None or (sample["extra"] and audit <= 0):
             return None
-        net = unit * sample["merged"] - sum(g["settled_usd"] for g in paid) - audit * sample["extra"]
+        net = avoided - sum(g["settled_usd"] for g in paid) - audit * sample["extra"]
         return net if math.isfinite(net) else None
     except (sqlite3.Error, RuntimeError, OSError, ValueError, TypeError, KeyError, AttributeError, ZeroDivisionError):
         return None
@@ -63,6 +99,8 @@ def assess(engine: Any, *, final: bool = False) -> bool:
     merged = sum(len(m["absorb"]) for item in history.values() for m in item["decision"]["merge"])
     sample.update(attempts=attempts, merged=merged, selected=len(selected), extra=max(0, len(selected) - len(baseline)),
                   drafts=sum(len(p["notes"]) for p in originals.values()))
+    if merged:
+        _simulate(engine, originals, sample)
     if final:
         return True
     net = _forecast(engine, sample) if merged else None

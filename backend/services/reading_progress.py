@@ -24,6 +24,7 @@ def baseline(estimate: dict[str, Any]) -> dict[str, Any]:
         return {}
     budget = estimate.get("budget") or {}
     return {"draft_source": estimate.get("_draft_source"), "review_provider": estimate.get("review_provider"), "review_model": estimate.get("review_model"),
+            "reader_frame_usd": estimate.get("_reader_frame_usd"),
             "joint_usd": estimate.get("_joint_cost") or 0, "joint_calls": estimate.get("_joint_calls", 0),
             "audit_usd": estimate.get("_audit_cost") or 0, "quoted_usd": estimate["cost_usd"], "before_usd": budget.get("spent_usd", 0),
             "calls": estimate.get("planned_calls", 0), "chunks": estimate.get("saved_chunks", 0),

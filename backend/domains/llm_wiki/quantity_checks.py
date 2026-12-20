@@ -93,7 +93,8 @@ def discrepancies(note: dict[str, Any], sources: list[dict[str, object]] | None 
             return ["Verify the full numeric statement in the original beyond the quoted boundaries."]
         if _structures(claim, evidence):
             return ["Verify the full date or range, including both endpoints."]
-        if _unbound_claim(note, evidence):
+        from backend.domains.llm_wiki.quantity_equivalence import equivalent
+        if _unbound_claim(note, evidence) and not equivalent(note, evidence):
             return ["Verify the numeric paraphrase, its subject, date and complete units. Retain it if supported."]
         return []
     kind = "range and its endpoints" if _RANGE.search(evidence) else "number, date, sign or unit"

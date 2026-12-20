@@ -104,9 +104,11 @@ def phase_estimate(runtime: Any, chunks: list[dict[str, object]], remaining: lis
     schema = interpretation_schema(1, dimensions)
     # Full source maps stay in checkpoints. Only the two contracted navigation
     # maps recur in interpretation/review; originals remain separately priced.
-    repeated = calls * (2 * measure(runtime.instructions) + 3 * measure(encoded(schema)) + 2 * map_size + 2048)
+    frame = 2 * measure(runtime.instructions) + 3 * measure(encoded(schema)) + 2 * map_size + 2048
+    repeated = calls * frame
     inputs = 2 * pending + (source if overview else 0) + review_source + expected_notes * bool(note_maps) + repeated + 4000 * review
     return {"planned_calls": calls, "memory_restore_calls": 0, "input_token_bound": inputs,
+            "_review_frame": frame + 4000,
             "evidence_round_calls": MAX_EVIDENCE_ROUNDS * review,
             "evidence_input_token_bound": MAX_EVIDENCE_ROUNDS * review * budget,
             "evidence_output_token_bound": MAX_EVIDENCE_ROUNDS * review * 16384,

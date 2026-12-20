@@ -51,7 +51,8 @@ def history(reviewer: Any, budget_id: str, rows: list[Observation] | None = None
     return samples
 
 
-def _known(reader: ContextualReader, saved: dict[str, Any], revision: str) -> tuple[int, Counter[Group]]:
+def _known(reader: ContextualReader, saved: dict[str, Any], revision: str, *,
+           allow_ocr: bool = True) -> tuple[int, Counter[Group]]:
     from backend.domains.llm_wiki.semantic_review_findings import disputed_pdf, manual_review_required
     from backend.domains.llm_wiki.review_risk import simple_scan
     from backend.domains.llm_wiki.scan_text_check import verified_scan
@@ -97,6 +98,8 @@ def _known(reader: ContextualReader, saved: dict[str, Any], revision: str) -> tu
             elif routed:
                 if group.visual and offset not in repairs and simple_scan(state, batch, offset):
                     origin, page = layout[offset]
+                    if not allow_ocr and reader.pdf_visual_pages.get(origin, {}).get(page) == ("scanned_prose",):
+                        raise ValueError("Cannot predict review routing without fresh OCR")
                     if (reader.pdf_visual_pages.get(origin, {}).get(page) == ("scanned_prose",)
                             and verified_scan(reader, origin, page, {"notes": batch})):
                         offset += len(batch)

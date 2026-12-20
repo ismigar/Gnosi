@@ -173,7 +173,9 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
         output_bound += review_bound
         semantic_cost["phase_calls"]["independent_review"] = review_calls
         review_agent_id, review_agent_name, review_agent_managed_by = _agent_identity(reviewer)
-        review_fields = {"phase_costs": breakdown, "_joint_cost": joint_low, "_joint_calls": joint.calls, "_audit_cost": audit_cost,
+        # Price only the repeating reader envelope. Source material is still reviewed after a merge.
+        frame_usd = _quote(runtime, rates, True, semantic_cost.get("_review_frame", 0), 512, 0, {})[0]
+        review_fields = {"_reader_frame_usd": frame_usd, "phase_costs": breakdown, "_joint_cost": joint_low, "_joint_calls": joint.calls, "_audit_cost": audit_cost,
             "_audits": len(saved.get("independent_reviews", {})) if saved.get("independent_revision") == reviewer.identity else 0,
             "_audit_passages": expected_passages, "_synthesis": int(not completed),
             "review_provider": reviewer.provider, "review_model": reviewer.model,

@@ -1,7 +1,7 @@
 """Offline reading report. Run python -m backend.services.reading_book_metrics JOB.json.
 
 Counts refer to the selected reading and its resumes. Estimated net saving assumes
-avoided drafts would have incurred the observed average initial review cost.
+the change in planned review windows at quoted prices (legacy reports use average draft cost).
 It prorates downstream audits and repairs by additional selected passages and is never used to change a spending limit.
 """
 from __future__ import annotations
@@ -16,7 +16,7 @@ from typing import Any
 
 from backend.config.data_dir import resolve_data_dir
 
-from backend.services.consolidation_cost import downstream_cost
+from backend.services.consolidation_cost import downstream_cost, marginal
 from backend.services.reading_outcomes import operation, outcomes, unchanged
 
 Row = dict[str, Any]
@@ -161,7 +161,11 @@ def report(path: Path, data_dir: Path, *, scope: tuple[str, ...] | None = None) 
     if (counts and counts["recoverable_chunks"] and reviewed and consolidations and downstream is not None
             and not any(g["unsettled"] or g["phase"] == "unknown" for g in usage)):
         unit = sum(g["initial_review_usd"] for g in usage) / reviewed
-        net = (counts["merged_away"] + counts["dropped"]) * unit - downstream - sum(g["settled_usd"] for g in consolidations)
+        sample = state.get("consolidation_economics", {})
+        avoided = (marginal(sample, jobs[-1].get("reading_plan") or {}) if sample.get("batch_pricing")
+                   else (counts["merged_away"] + counts["dropped"]) * unit)
+        if avoided is not None:
+            net = avoided - downstream - sum(g["settled_usd"] for g in consolidations)
     measured = sum(g["measured_inputs"] for g in usage)
     return dict(notes=counts, outcomes=outcomes(state, usage), usage=usage, estimated_extra_audits_and_repairs_usd=downstream, estimated_net_savings_usd=net,
                 settled_usd=sum(g["settled_usd"] for g in usage),

@@ -6,7 +6,7 @@ from typing import Any
 
 from backend.domains.llm_wiki.chunking import encoded, records
 from backend.domains.llm_wiki.review_risk import _SIGNAL
-from backend.domains.llm_wiki.review_selection import passage_key
+from backend.domains.llm_wiki.retrospective_checks import route
 from backend.domains.llm_wiki.semantic_map_reduction import map_limit
 from backend.domains.llm_wiki.source_structure import section_path
 
@@ -85,13 +85,13 @@ def extract_with_overview(engine: Any) -> str:
     engine.reader.phase("overview", 10)
     initial = state["reference_outline"]
     engine.extract(initial)
-    # Later evidence can invalidate earlier interpretations. Rebuild the full map
-    # and require retrospective checks before synthesis, including omissions.
+    # Keep local concerns separate from changes to the overall argument.
     findings = any(o.get(k) for o in state["observations"].values()
                    for k in ("contradictions", "warnings", "questions", "review_passages"))
     if findings:
+        state["recheck_scope"], state["unit_rechecks"] = route(engine.reader.chunks, state)
+    if state.get("recheck_scope") in {"structural", "global"}:
         state["overview_route"] = "full"
-        state["unit_rechecks"] = sorted({passage_key(s) for c in engine.reader.chunks for s in records(c["segments"])})
         state.pop("reference_outline", None)
         engine.save()
         return engine.overview()
