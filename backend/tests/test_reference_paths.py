@@ -126,7 +126,7 @@ def test_cached_owned_group(monkeypatch):
             if "originals" in req:
                 received.append((r.job_id, req["source_binding"]))
                 return decisions(req)
-            return {"summary": "Synthetic book summary."}
+            return {"summary": "Argument 0: The opponent claims innate knowledge; experience contradicts this."}
 
         configure(r, answer)
         return r, saved

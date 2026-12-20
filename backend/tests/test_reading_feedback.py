@@ -86,7 +86,7 @@ def test_publication_overrides_pilot_and_distinguishes_missing_charges(tmp_path,
                                     consolidation_economics=dict(attempts=4, merged=0, pilot_net_usd=1)))
     assert data["reading_calibration"]["loss"] is None
     (tmp_path / "jobs/j.json").write_text(json.dumps(dict(job_id="j", **data)))
-    publication = dict(review_completed=True, managed_keys=["a", "b"], pages_touched=1)
+    publication = dict(review_completed=True, reviewed=True, quality_status="validated", managed_keys=["a", "b"], pages_touched=1)
     def read():
         return calibration.publication("j", publication)["reading_calibration"]
     result = read()
@@ -95,4 +95,6 @@ def test_publication_overrides_pilot_and_distinguishes_missing_charges(tmp_path,
     assert "managed_keys" not in result
     stats["usage"][0]["unsettled"] = 1
     assert read()["loss"] is None and read()["settled_usd"] is None
-    assert calibration.publication("j", dict(publication, pending_notes=1)) == {}
+    stats["usage"][0]["unsettled"] = 0
+    pending = calibration.publication("j", dict(publication, pending_notes=1))["reading_calibration"]
+    assert pending["risk"] and pending["loss"] is None and pending["estimated_net_usd"] is None

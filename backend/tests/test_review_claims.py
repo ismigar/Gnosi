@@ -498,7 +498,7 @@ def test_nomination_is_scoped_to_eligible_drafts_and_never_approves_a_merge():
 
     def ask(key, phase, payload, validate, schema, **kwargs):
         calls.append(phase)
-        answer = {"summary": "The two claims have been compared."}
+        answer = {"summary": "En el caso de una edición histórica importa la fecha."}
         validate(answer)
         return answer
 

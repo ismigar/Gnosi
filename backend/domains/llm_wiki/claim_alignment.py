@@ -12,7 +12,7 @@ CONDITION = re.compile(
     r"only|if|solely|as long as|seulement|uniquement|à condition que|unless|except\w*|excepte|salvo|sauf)\b", re.I)
 _SPLIT = re.compile(r"(?<=[.!?;])\s+|\n+")
 _RISE = re.compile(r"\b(?:creix\w*|puja\w*|augment\w*|sube\w*|aument\w*|increas\w*|ris(?:e\w*|ing)|rose|grew|hausse\w*)\b", re.I)
-_FALL = re.compile(r"\b(?:baix\w*|dismin\w*|reduc\w*|baja\w*|decreas\w*|fell|fall\w*|drop\w*|baisse\w*|diminu\w*)\b", re.I)
+_FALL = re.compile(r"\b(?:baix\w*|dismin\w*|redu(?:c|eix|ï|i|í)\w*|baja\w*|decreas\w*|fell|fall\w*|drop\w*|baisse\w*|diminu\w*)\b", re.I)
 _COMMON = set("the its with that and from for this are was his les des del dels los las una amb par pour con que dans "
               "his her their have has they had were will can does which about into over these those only this "
               "la el un le du on de en is by to of at in".split())
@@ -48,7 +48,9 @@ def clauses(text: str) -> list[str]:
             left = sentence[start:match.start()]
             end = separators[i + 1].start() if i + 1 < len(separators) else len(sentence)
             right = sentence[match.end():end]
-            if ((CONDITION.search(left) and CONDITION.search(right))
+            if ((match[0].strip().lower() in {"and", "i", "y", "et"} and _NUMBER.search(left)
+                 and re.match(r"(?:provides?|reports?|gives?|indica|ofereix|ofrece|fournit)\s+", right, re.I))
+                    or (CONDITION.search(left) and CONDITION.search(right))
                     or (_NUMBER.search(left) and _NUMBER.search(right) and terms(right))):
                 result.append(left)
                 start = match.end()
@@ -67,6 +69,9 @@ def conditional_frames(text: str) -> Counter[tuple[frozenset[str], frozenset[str
 
 def incompatible(claim: str, quotes: list[str]) -> bool:
     """Compare subject before considering value, including short names and row labels."""
+    from backend.domains.llm_wiki.claim_predicates import benefit_frame
+    if frame := benefit_frame(claim):
+        return not any(benefit_frame(q) == frame for q in quotes)
     if semantic_conflict(claim, quotes):
         return True
     if not (_NUMBER.search(claim) or any(_direction(claim)) or any(CONDITION.search(q) for q in quotes)):
@@ -87,6 +92,12 @@ def _unmatched(claim: str, clauses: list[str]) -> bool:
     direction = _direction(claim)
     values = _values(claim)
     from backend.domains.llm_wiki.measurement_guard import math_conflict, same_measurement
+    if values and len(best) > 1:
+        # A tie on subject vs predicate is ambiguous if different values
+        # are attached to the competing terms.
+        matches = {frozenset(terms(part) & subject) for part in best if _values(part)}
+        if len(matches) > 1 and any(_values(part) and not values <= _values(part) for part in best):
+            return True
     for part in best:
         if values and same_measurement(claim, part):
             return False
@@ -114,6 +125,9 @@ _EDITORIAL = set("author opponent claim claims source reviewed checked verified 
 
 def disconnected(claim: str, quotes: list[str], bridges: set[str]) -> bool:
     """Verified note wording can bridge a translated summary to the original."""
+    from backend.domains.llm_wiki.claim_predicates import benefit_frame
+    if frame := benefit_frame(claim):
+        return not any(benefit_frame(q) == frame for q in quotes)
     content = terms(claim) - _EDITORIAL
     return (len(content) >= 2 and not content & bridges
             and not any(content & terms(quote) for quote in quotes))

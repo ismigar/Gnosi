@@ -279,7 +279,8 @@ def _citation_candidates(
                 page_number = int(locator.get("page") or 0)
             except (TypeError, ValueError):
                 page_number = 0
-            if not origin or not quote or page_number < 1:
+            # Page references for diagrams have no literal text to highlight.
+            if not origin or not quote or page_number < 1 or locator.get("block") == "diagram":
                 continue
             key = _managed_key(resource_id, citation)
             priority = highlight_priority(

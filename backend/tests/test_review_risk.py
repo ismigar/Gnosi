@@ -19,7 +19,15 @@ def test_source_risk_even_if_the_draft_dropped_it(text):
 
 
 def test_one_control_defect_doubles_the_control_sample_once_and_resumes():
-    reader, _, saved = setup(count=9)
+    from backend.tests.test_semantic_reading import response
+
+    def clean(request):
+        result = response(request)
+        if request["phase"] == "interpret":
+            result.update(questions=[], contradictions=[])
+        return result
+
+    reader, _, saved = setup(count=9, generate=clean)
     for i, chunk in enumerate(reader.chunks):
         chunk["segments"][0].update(locator={"section": "One"}, text=f"Observation {i} describes the surroundings.")
     legacy = selected_passages(reader.chunks, {}, "balanced")

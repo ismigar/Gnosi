@@ -17,6 +17,7 @@ _ACTIONS = (
 _RELATION = re.compile(r"\b(?:" + "|".join(f"({action})" for action in _ACTIONS) + r")\b", re.I)
 _POPULATIONS = tuple(re.compile(r"\b(?:" + group + r")\b", re.I) for group in (
     r"(?<!older )adults?|adultes?|adult[oa]s?", r"child(?:ren)?|infants?|nens?|nenes|niñ[oa]s?|enfants?",
+    r"mice|mouse|ratolins?|ratones|souris", r"humans?|humanos?|humains?",
     r"adolescents?|adolescentes?|teenagers?", r"women|woman|dones|mujer(?:es)?|femmes?",
     r"men|man|homes|hombres?|hommes?", r"elderly|older adults?|gent gran|personas mayores|personnes âgées",
 ))
@@ -75,6 +76,9 @@ def _labels(text: str) -> set[str]:
 
 
 def _changed(source: str, claim: str) -> bool:
+    from backend.domains.llm_wiki.claim_predicates import changed, unsupported_event
+    if changed(source, claim) or unsupported_event(source, claim):
+        return True
     if _ENTITY.search(claim) and _ENTITY.search(source) and _labels(claim) != _labels(source):
         return True
     if (roles := _roles(claim)) and (prior := _roles(source)) and not roles <= prior:
@@ -94,9 +98,6 @@ def semantic_conflict(claim: str, quotes: list[str]) -> bool:
     from backend.domains.llm_wiki.claim_alignment import clauses, terms
 
     if not claim.strip() or claim in quotes:
-        return False
-    if not (_ENTITY.search(claim) or _RELATION.search(claim) or _CAUSE.search(claim) or _POINTS.search(claim)
-            or any(p.search(q) for q in quotes for p in _QUALIFIERS)):
         return False
     sources = [part for q in quotes for part in clauses(q)]
     for sentence in clauses(claim):

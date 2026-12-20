@@ -26,6 +26,12 @@ def profile(engine: Any, scope: Any) -> str:
                         engine.deps.execution_revision, engine.deps.reviewer.identity])
 
 
+def economic_sample(row: Mapping[str, object]) -> bool:
+    return (row.get("reviewed") is True and row.get("quality_status") == "validated"
+            and row.get("review_completed") is not False and not any(row.get(k) for k in ("warnings", "error", "pending_notes", "pending_passages",
+                                             "omitted_notes", "published_with_warnings")))
+
+
 def history(folder: Path, job: Row, key: str) -> list[Row]:
     seen = {(job["source_table_id"], job["resource_id"])}
     results = []
@@ -34,12 +40,14 @@ def history(folder: Path, job: Row, key: str) -> list[Row]:
             row = json.loads(path.read_text(encoding="utf-8"))
             book = row["source_table_id"], row["resource_id"]
             sample = row.get("reading_calibration")
-            if (book in seen or row.get("phase") != "done" or row.get("error") or row.get("pending_passages")
-                    or row.get("pending_notes") or row.get("published_with_warnings") or row.get("review_completed") is False
+            if (book in seen or row.get("phase") != "done" or row.get("error")
                     or row.get("job_id") != path.stem or not isinstance(sample, dict) or sample.get("profile") != key):
                 continue
             seen.add(book)
-            results.append(sample)
+            if economic_sample(row):
+                results.append(sample)
+            elif sample.get("risk"):
+                results.append({"risk": True, "loss": None})
             if len(results) >= 12:
                 break
         except (ValueError, KeyError, TypeError, OSError):
@@ -120,7 +128,7 @@ def publication(job_id: str, report: Mapping[str, object]) -> Row:
     """Attach the compact result atomically with the normal completion update."""
     from backend.services import llm_wiki_storage, reading_book_metrics as metrics
     from backend.services.agent_execution_scope import current_scope
-    if not report.get("review_completed") or report.get("pending_notes") or report.get("published_with_warnings"):
+    if not report.get("review_completed"):
         return {}
     try:
         scope = current_scope()
@@ -136,6 +144,9 @@ def publication(job_id: str, report: Mapping[str, object]) -> Row:
         published = len(set(keys)) if isinstance(keys, list) else None
         stats = metrics.report(path, Path(metrics.resolve_data_dir(create=False)),
                                scope=(scope.user_id, scope.workspace_id, str(scope.vault_path)))
-        return {"reading_calibration": finalized(sample, stats, published)}
+        result = finalized(sample, stats, published)
+        if not economic_sample(report):
+            result.update(loss=None, estimated_net_usd=None, usd_per_published=None)
+        return {"reading_calibration": result}
     except (OSError, sqlite3.Error, RuntimeError, TypeError, ValueError, KeyError, AttributeError):
         return {}  # Optional metrics cannot block a publication or turn unknown costs into gains.

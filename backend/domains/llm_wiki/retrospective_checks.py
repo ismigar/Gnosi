@@ -130,6 +130,11 @@ def _routine(text: str) -> bool:
         and not (_SIGNAL.search(text) or _STRUCTURE.search(text) or _GLOBAL.search(text)))
 
 
+_LOCAL_CONFLICT = re.compile(
+    r"(?:in this (?:passage|paragraph|fragment)|en aquest (?:passatge|fragment|paràgraf)|"
+    r"en este (?:pasaje|fragmento|párrafo)|dans ce (?:passage|paragraphe))\s*[.!?]?$", re.I)
+
+
 def route(chunks: list[dict[str, Any]], state: dict[str, Any]) -> tuple[str, list[str]]:
     observations = state["observations"]
     windows = _windows(chunks, state.get("observation_span", 4), observations)
@@ -152,6 +157,11 @@ def route(chunks: list[dict[str, Any]], state: dict[str, Any]) -> tuple[str, lis
                     continue
                 related = index.related(text, field)
                 navigation = field == "questions" and _navigation_only(text)
+                if (field == "contradictions" and not related and not _GLOBAL.search(text)
+                        and anchors and anchors <= set(windows.get(batch, [])) and _LOCAL_CONFLICT.search(text)):
+                    rebuild = True
+                    selected.update(windows[batch])
+                    continue
                 if (_GLOBAL.search(text) and not navigation) or (field == "contradictions" and not related):
                     return "global", sorted(neighbours)
                 rebuild |= bool(_STRUCTURE.search(text) or field == "contradictions")

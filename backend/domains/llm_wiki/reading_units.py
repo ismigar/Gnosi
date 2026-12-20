@@ -190,6 +190,24 @@ def _literal_examples(plans: dict[str, Any], chunks: dict[str, dict[str, object]
     return {key for key, count in matches.items() if count == 1}
 
 
+def _suspect_omission(reason: str, source: dict[str, Any]) -> bool:
+    return (bool(re.search(r"\b(?:navigat\w*|naveg\w*|boilerplate|filler|non.substantive|no substantive|"
+                           r"no idea|sense contingut|sin contenido|sans contenu)\b", reason, re.I))
+            and not reason.endswith("omitted automatically.")
+            and len(str(source.get("text", "")).split()) >= 2
+            and not re.fullmatch(r"(?:next|previous|següent|anterior|siguiente|suivant) (?:page|pàgina|página|chapter|capítol|capítulo|chapitre)[.]?",
+                                 str(source.get("text", "")).strip(), re.I))
+
+
+def missing_claims(coverage: list[dict[str, object]], notes: list[dict[str, object]],
+                   chunks: list[dict[str, object]]) -> list[str]:
+    cited = {str(c.get("segment_id")) for note in notes for c in records(note.get("citations"))}
+    sources = {str(s["id"]): s for chunk in chunks for s in records(chunk.get("segments"))}
+    return [f"Review omitted passage {key} ({row.get('reason')})" for row in coverage
+            if (key := str(row.get("segment_id"))) not in cited and key in sources
+            and _suspect_omission(str(row.get("reason", "")), sources[key])]
+
+
 def unit_audits(plans: dict[str, Any], chunks: list[dict[str, object]], *, reviewed: bool = False) -> list[str]:
     from backend.domains.llm_wiki.front_matter import opening_index, unverified_deferral
     from backend.domains.llm_wiki.review_selection import passage_key
@@ -209,7 +227,7 @@ def unit_audits(plans: dict[str, Any], chunks: list[dict[str, object]], *, revie
             reason = str(row.get("reason", ""))
             absorbed = reason.casefold().startswith(("covered by", "consolidated", "supporting example"))
             if (row.get("claim_memory") or (source["id"] not in primary
-                    and (absorbed or unverified_deferral((owner, number) in roles, reason))
+                    and (absorbed or _suspect_omission(reason, source) or unverified_deferral((owner, number) in roles, reason))
                     and not _covered(plans, owners, owner, source, row))):
                 flags.append(passage_key(source))
     return flags

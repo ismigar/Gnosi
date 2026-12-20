@@ -184,7 +184,9 @@ def extract_resource_sources(
                 )
             )
 
-    return _deduplicate_origins(origins), warnings
+    unique = _deduplicate_origins(origins)
+    warnings.extend(origin_domain.import_warnings(unique))
+    return unique, warnings
 
 
 def chunk_origins(
@@ -326,12 +328,18 @@ def _extract_pdf(path: Path, *, source_path: Path | None = None) -> list[dict[st
 
 def _extract_bound_pdf(path: Path, *, source_path: Path | None = None) -> tuple[list[dict[str, object]], str]:
     from backend.config.data_dir import resolve_data_dir
-    from backend.domains.llm_wiki.pdf_extraction_cache import extract_bound_pdf
+    from backend.domains.llm_wiki.pdf_extraction_cache import extract_bound_pdf, cached_ocr
+    from backend.domains.llm_wiki.pdf_evidence import bind_pages
 
-    return extract_bound_pdf(path, resolve_data_dir() / "llm_wiki" / "pdf-extractions",
-                              lambda: document_domain.extract_pdf(path, run_tesseract=_run_tesseract,
-                                                                  temporary_root=_temporary_root, logger=logger),
-                              source_path=source_path)
+    root = resolve_data_dir() / "llm_wiki" / "pdf-extractions"
+
+    def extract() -> list[dict[str, object]]:
+        recognize = cached_ocr(root, source_path or path, _run_tesseract)
+        segments = document_domain.extract_pdf(path, run_tesseract=recognize,
+                                               temporary_root=_temporary_root, logger=logger)
+        return bind_pages(path, segments)
+
+    return extract_bound_pdf(path, root, extract, source_path=source_path)
 
 
 def _extract_docx(path: Path) -> list[dict[str, object]]:
@@ -787,7 +795,5 @@ def _origin_id(origin: dict[str, object]) -> str:
     return origin_domain.origin_id(origin)
 
 
-def _deduplicate_origins(
-    origins: list[dict[str, object]],
-) -> list[dict[str, object]]:
+def _deduplicate_origins(origins: list[dict[str, object]]) -> list[dict[str, object]]:
     return origin_domain.deduplicate_origins(origins)

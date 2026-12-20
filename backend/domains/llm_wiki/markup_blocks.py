@@ -48,7 +48,7 @@ def _span(value: Any) -> int:
 def blocks(soup: Any, structure: HeadingContext, **location: object) -> list[dict[str, object]]:
     from bs4 import Comment, NavigableString, Tag
 
-    for element in soup.find_all(["head", "script", "style", "noscript", "svg", "nav", "template"]):
+    for element in soup.find_all(["head", "script", "style", "noscript", "nav", "template"]):
         element.decompose()
     preserve_inline(soup)
     table = 0
@@ -95,7 +95,7 @@ def _segments(rows: Iterator[tuple[str, dict[str, object]]], structure: HeadingC
     for value, marker in rows:
         text = " ".join(value.split())
         if text:
-            if "[MathML]" in text:
+            if any(flag in text for flag in ("[MathML]", "[SVG]", "[Image ", "�")):
                 marker = {**marker, "requires_visual_review": True}
             segments.append({"text": text, "locator": {**location, **structure.locator(),
                                                        "paragraph": len(segments) + 1, **marker}})

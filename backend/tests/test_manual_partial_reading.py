@@ -50,7 +50,7 @@ def test_manual_joint_review_synthesizes_only_verified_work_and_reuses_it():
     assert len(saved["pending_review_groups"]) == 1
     assert len(saved["independent_reviews"]) == 2
     assert sum(len(plan["notes"]) for plan in saved["plans"].values()) == 3
-    assert _saved_summary(saved["independent_synthesis"], "full") == "The reviewed subset."
+    assert _saved_summary(saved["independent_synthesis"]) == "The reviewed subset."
     synthesis, = [r for r in requests if "verified_notes" in r]
     assert len(synthesis["verified_notes"]) == 2
     assert synthesis["pending_passages"] == 1 and "Argument 0:" not in json.dumps(synthesis)
@@ -66,11 +66,11 @@ def test_manual_joint_review_synthesizes_only_verified_work_and_reuses_it():
 
 
 def test_offline_summary_does_not_render_checkpoint_metadata():
-    assert _saved_summary({"key": "opaque", "answer": {"summary": "Checked."}}, "Draft.") == "Checked."
-    assert _saved_summary("Legacy.", "Draft.") == "Legacy."
-    assert _saved_summary({}, "Draft.") == "Draft."
+    assert _saved_summary({"key": "opaque", "answer": {"summary": "Checked."}}) == "Checked."
+    assert _saved_summary("Legacy.") == "Legacy."
+    assert _saved_summary({}) == ""
     with pytest.raises(ValueError):
-        _saved_summary({"answer": {"summary": "Tampered."}, "binding": "bad"}, "Draft.")
+        _saved_summary({"answer": {"summary": "Tampered."}, "binding": "bad"})
 
 
 @pytest.mark.parametrize("manual", [True, False])

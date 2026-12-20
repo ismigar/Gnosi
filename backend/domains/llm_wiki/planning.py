@@ -89,10 +89,9 @@ def validate_and_reduce_plans(
         for segment in _mapping_list(origin.get("segments"))
     }
     allowed_by_field = {str(item["field_id"]): item for item in ai_dimensions}
-    counters: dict[tuple[str, str], int] = {}
     reduced: list[dict[str, object]] = []
     warnings: list[str] = []
-    seen_evidence: set[tuple[str, str, str]] = set()
+    seen_evidence: set[str] = set()
 
     for chunk, plan in plans:
         primary_ids = {str(item.get("id")) for item in _mapping_list(chunk.get("segments"))}
@@ -114,21 +113,10 @@ def validate_and_reduce_plans(
             if first_segment_id not in segments:
                 first_segment_id = str(citations[0]["segment_id"])
             first_segment = segments[first_segment_id]
-            counter_key = (str(first_segment["origin_id"]), first_segment_id)
-            counters[counter_key] = counters.get(counter_key, 0) + 1
-            managed_key = hashlib.sha256(
-                (f"{first_segment['origin_id']}|{first_segment_id}|{counters[counter_key]}").encode(
-                    "utf-8"
-                )
-            ).hexdigest()[:24]
-            evidence_key = (
-                str(first_segment["origin_id"]),
-                first_segment_id,
-                normalized_text(note.get("title")),
-            )
-            if evidence_key in seen_evidence:
+            managed_key = _idea_key(note, first_segment, citations, segments)
+            if managed_key in seen_evidence:
                 continue
-            seen_evidence.add(evidence_key)
+            seen_evidence.add(managed_key)
             reduced.append(
                 {
                     **note,
@@ -182,6 +170,18 @@ def validate_ai_dimensions(
         ]
         output[field_id] = (mapped if bool(spec.get("multiple")) else mapped[0]) if mapped else None
     return output
+
+
+def _idea_key(note: dict[str, object], primary: dict[str, object],
+              citations: list[dict[str, object]], segments: dict[str, dict[str, object]]) -> str:
+    """Bind the idea to its physical evidence, independent of model order and file hash."""
+    anchors = []
+    for citation in citations:
+        segment = segments[str(citation["segment_id"])]
+        anchors.append([segment["document_key"], segment.get("order"), citation["locator"], citation["quote"]])
+    fields = {k: v for k, v in note.items() if k not in ("source_segment_id", "citations")}
+    payload = [primary["document_key"], primary.get("order"), primary.get("text"), fields, anchors]
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:24]
 
 
 def _validated_citations(

@@ -19,7 +19,7 @@ def test_book_metrics_scoped_costs_recovery_and_policy(tmp_path, monkeypatch, ca
                phase="partial", resume_lineage="first", execution=plan)
     (folder / "first.json").write_text(json.dumps(job))
     resumed = folder / "second.json"
-    resumed.write_text(json.dumps(dict(job, job_id="second", started_at=2, phase="done", pages_touched=7)))
+    resumed.write_text(json.dumps(dict(job, job_id="second", started_at=2, phase="done", reviewed=True, quality_status="validated", pages_touched=7)))
     (folder / "current.json").write_text(json.dumps(dict(job, job_id="current", resume_lineage="current", started_at=3)))
     checkpoint = tmp_path / "checkpoints" / "first"
     checkpoint.mkdir(parents=True)

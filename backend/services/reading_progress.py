@@ -22,7 +22,22 @@ def coverage(state: dict[str, Any]) -> dict[str, int]:
     after = state.get("consolidation_economics", {}).get("after")
     if state.get("pre_review_consolidated") and after and not accepted:
         result["initial_reader_windows"] = after["reader"]
+        if "specialist" in after:
+            result["initial_specialist_windows"] = after["specialist"]
     return result
+
+
+def route_forecast(engine: Any) -> None:
+    from collections import Counter
+    from backend.services.consolidation_cost import _windows
+    if not engine.reader.job_id or engine.state.get("reviewed_groups") or not hasattr(engine.deps.reviewer, "identity"):
+        return
+    try:
+        counts = _windows(engine, engine.state["plans"], Counter())
+    except (ValueError, KeyError, TypeError, AttributeError, RuntimeError):
+        return  # Keep the preflight forecast when routing needs fresh evidence.
+    engine.deps.update_job(engine.reader.job_id, initial_reader_windows=counts["reader"],
+                           initial_specialist_windows=counts["specialist"])
 
 
 def baseline(estimate: dict[str, Any]) -> dict[str, Any]:
@@ -108,7 +123,10 @@ def forecast(job: dict[str, Any], budget: dict[str, Any], plan: dict[str, Any]) 
     drafts = max(1, (job.get("review_total") or 0) - plan.get("reviewed", 0))
     reader_windows = job.get("initial_reader_windows", 0) if not plan.get("reviewed") else 0
     frames = reader_windows * (plan.get("reader_frame_usd") or 0)
-    outstanding = (plan.get("joint_usd", 0) + frames) * max(0.0, 1 - verified / drafts)
+    joint = plan.get("joint_usd", 0)
+    if not plan.get("reviewed") and plan.get("joint_calls") and "initial_specialist_windows" in job:
+        joint *= job["initial_specialist_windows"] / plan["joint_calls"]
+    outstanding = (joint + frames) * max(0.0, 1 - verified / drafts)
     audited = max(0, (job.get("reading_audits") or 0) - plan.get("audits", 0))
     passages = plan.get("audit_passages", 0)
     calls = (plan.get("phases") or {}).get("independent_review", 0)

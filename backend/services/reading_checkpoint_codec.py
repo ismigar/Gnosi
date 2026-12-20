@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 from copy import deepcopy
+import base64
 import json
+import zlib
 from typing import Any
 
 from backend.domains.llm_wiki.reading_identity import canonical_hash
@@ -28,8 +30,14 @@ def pack(state: Any) -> Any:
         plans[key] = {**plan, "evidence_segments": indices}
     if not pool:
         return state
-    return {**state, "plans": plans, "_source_pool": {"version": 1, "sources": pool,
-            "digest": canonical_hash([pool, _refs(plans)])}}
+    block: dict[str, Any] = {"version": 1, "sources": pool}
+    raw = ("[" + ",".join(positions) + "]").encode()
+    if 8192 <= len(raw) <= 64 * 1024**2:
+        encoded = base64.b64encode(zlib.compress(raw, 1)).decode("ascii")
+        if len(encoded) < len(raw) * 0.9:
+            block = {"version": 2, "compressed": encoded, "length": len(raw)}
+    block["digest"] = canonical_hash([pool, _refs(plans)])
+    return {**state, "plans": plans, "_source_pool": block}
 
 
 def _refs(plans: dict[str, Any]) -> dict[str, Any]:
@@ -40,8 +48,20 @@ def unpack(state: Any) -> Any:
     if not isinstance(state, dict) or "_source_pool" not in state:
         return state
     data = state.pop("_source_pool")
-    pool = data["sources"]
-    if data["version"] != 1 or data["digest"] != canonical_hash([pool, _refs(state["plans"])]):
+    if data["version"] == 2 and 0 < data["length"] <= 64 * 1024**2:
+        decoder = zlib.decompressobj()
+        try:
+            raw = decoder.decompress(base64.b64decode(data["compressed"], validate=True), data["length"] + 1)
+        except zlib.error as exc:
+            raise ValueError("Invalid compressed evidence") from exc
+        if len(raw) != data["length"] or not decoder.eof or decoder.unused_data:
+            raise ValueError("Invalid evidence length")
+        pool = json.loads(raw)
+    elif data["version"] == 1:
+        pool = data["sources"]
+    else:
+        raise ValueError("Invalid checkpoint version or size")
+    if data["digest"] != canonical_hash([pool, _refs(state["plans"])]):
         raise ValueError("Invalid semantic checkpoint evidence")
     for plan in state["plans"].values():
         if "evidence_segments" in plan:

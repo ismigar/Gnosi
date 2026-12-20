@@ -35,6 +35,9 @@ def test_estimated_short_groups_cover_every_source_once(level):
     engine.extract(engine.overview())
     requests = [r for r in calls if r["phase"] == "interpret"]
     assert estimate["phase_calls"]["interpretation"] == len(requests) == 2
+    # Independent requests may start in either order. Assert order within both groups.
+    source = [s["text"] for s in reader.origins[0]["segments"]]
+    requests.sort(key=lambda r: source.index(r["primary_passages"][0]["text"]))
     assert [s["text"] for r in requests for s in r["primary_passages"]] == [
         s["text"] for s in reader.origins[0]["segments"]]
     assert len(engine.state["plans"]) == 16

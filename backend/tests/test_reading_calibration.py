@@ -29,6 +29,7 @@ def test_local_and_remote_concerns():
     assert check(warnings=["missing chapter"])[0] == "structural"
     assert len(check(warnings=["Invalidates the entire book"])[1]) == 240
     assert len(check(contradictions=["unknown"])[1]) == 240
+    assert check(contradictions=["Conflicting values in this passage."], review_passages=["120"]) == ("structural", ["119", "120", "121"])
 
 
 def test_numeric_paraphrases():
@@ -96,7 +97,8 @@ def test_only_completed_distinct_scoped_books_advance_pilot(tmp_path, monkeypatc
         outcomes=dict(audit_changes=1, audit_additions=1), settled_usd=2, estimated_net_savings_usd=None,
         usage=[dict(phase="consolidate", calls=4, settled_usd=1, unsettled=0)]), 10)
     def save(job, book, phase="done", **fields):
-        row = dict(job_id=job, resource_id=book, source_table_id="t", phase=phase, **fields)
+        row = dict(job_id=job, resource_id=book, source_table_id="t", phase=phase,
+                   reviewed=True, quality_status="validated", **fields)
         (folder / f"{job}.json").write_text(json.dumps(row))
         return row
     current = save(reader.job_id, "current", "running")

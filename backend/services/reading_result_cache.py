@@ -18,6 +18,11 @@ def result_key(request: AgentOperation, snapshot: AgentExecutionSnapshot, provid
     material = request.model_dump(exclude={"parent_run_id", "origin", "timeout_seconds", "resume_requires_parent"})
     material["options"].pop("reading_result_cache", None)
     frozen = snapshot.model_dump(exclude={"scope", "parent_run_id", "origin"})
+    # revision digests effective instructions, resources, skills and profile.
+    # Older snapshots can still depend on the live catalog.
+    if (snapshot.revision and snapshot.behavior_resources and request.skill_id in snapshot.skill_instructions
+            and set(snapshot.skill_ids) <= snapshot.skill_versions.keys()):
+        frozen.pop("catalog_revision")
     identity = [CACHE_VERSION, snapshot.scope.model_dump(), frozen, providers or {}, material]
     return hashlib.sha256(json.dumps(identity, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 

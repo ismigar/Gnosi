@@ -11,7 +11,7 @@ from copy import deepcopy
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
-from backend.domains.llm_wiki.audit_findings import ReportedAuditIssues, issue_texts
+from backend.domains.llm_wiki.audit_findings import ReportedAuditIssues, active_prior_findings, issue_texts
 from backend.domains.llm_wiki.chunking import encoded, record, records
 from backend.domains.llm_wiki.contextual_reading import ContextualReader, fingerprint
 from backend.domains.llm_wiki.reading_batch_recovery import PendingPassagesRemaining, batch_limit, reduce_batch, resume_incomplete_review
@@ -37,15 +37,6 @@ RepairOutcomes = dict[tuple[str, int], ReadingOutcome[tuple[str, int], RepairRes
 ENGINE_VERSION = 2
 EXTRACTION_WORKERS = 3
 REPAIR_WORKERS = 6
-
-
-def _active_prior_findings(prior: dict[str, Any]) -> tuple[str, ...] | None:
-    rejected = prior.get("rejected_proposal")
-    if isinstance(rejected, dict):
-        latest = issue_texts(rejected.get("findings"))
-        if latest:
-            return tuple(latest)
-    return tuple(issue_texts(prior["prior_findings"])) if "prior_findings" in prior else None
 
 
 def _labelled_chunks(chunks: list[dict[str, object]]) -> list[dict[str, object]]:
@@ -294,7 +285,7 @@ class SemanticReader:
                    "primary_passages": [source_view({**s, "origin_label": c.get("origin_label")}) for c in selected for s in records(c.get("segments"))], "properties": fields(self.reader.dimensions),
                    "brain_notes": self.reader.relevant_index("", primary, maximum=8,
                                                            limit=auxiliary_limit(self.reader.budget, 12, 4000)), **context,
-                   'instruction': 'Interpret the supplied primary passages in order. Return exactly one passages entry per primary passage, either containing notes or an empty notes list with a concrete omission reason. ' + granularity_instruction(granularity, claim_memory=bool(self.state.get("claim_memory"))) + " A sentence ending mid-list does not erase its already complete claims: explain each supported claim in note bodies before considering the unfinished tail. Never invent missing list items. Coverage reasons must explain substantive claims retained or source-grounded exclusion (including consolidation into a sibling note under the selected granularity), not justify loss by a processing boundary. Each note needs an exact quote from its own primary passage. Context clarifies interpretation, not additional extraction. Preserve qualifications and distinct voices; connect supported ideas with [[wikilinks]]. Record themes, unresolved questions and contradictions; do not edit previous memory or choose workflow actions."}
+                   'instruction': 'Interpret the supplied primary passages in order. Return exactly one passages entry per primary passage, either containing notes or an empty notes list with a concrete omission reason. ' + granularity_instruction(granularity, claim_memory=bool(self.state.get("claim_memory"))) + " A sentence ending mid-list does not erase its already complete claims: explain each supported claim in note bodies before considering the unfinished tail. Never invent missing list items. Coverage reasons must explain substantive claims retained or source-grounded exclusion (including consolidation into a sibling note under the selected granularity), not justify loss by a processing boundary. Each note needs an exact quote from its own primary passage. Context clarifies interpretation, not additional extraction. Preserve qualifications and distinct voices; connect supported ideas with [[wikilinks]]. Record themes, unresolved questions and contradictions. For a conflict confined to one passage, end its description with «in this passage» and mark that passage needs_specialist when available. Specify wider dependencies explicitly. Do not edit previous memory or choose workflow actions."}
         if context["related_notes"]:
             payload["instruction"] = str(payload["instruction"]) + " Related notes are provisional leads. Verify against original passages."
         orient(self, selected, payload)
@@ -481,7 +472,7 @@ class SemanticReader:
             )
             passage, sources = resolve_rejection(worker, reviewer, review, position, neighbours, draft["evidence"],
                                                  tuple(draft["review_jobs"]), prior.get("reason", ""),
-                                                 _active_prior_findings(prior),
+                                                 active_prior_findings(prior),
                                                  prior.get("rejected_proposal"), surrounding=extra,
                                                  reader_runtime=reader_repair_runtime)
             return passage, sources, worker.models
@@ -751,6 +742,9 @@ class SemanticReader:
             from backend.domains.llm_wiki.reading_units import prepare_units
             prepare_units(self.state, self.reader.chunks)
         notes_map = self.note_map()
+        if reviewer:
+            from backend.services.reading_progress import route_forecast
+            route_forecast(self)
         reviewed = self.review(global_map, notes_map, continue_manual=bool(reviewer))
         if self.state.get("pending_review_groups") and not any(plan["notes"] for _, plan in reviewed):
             raise PendingPassagesRemaining(self.pending_count(), manual=True)
@@ -786,12 +780,20 @@ class SemanticReader:
         if reviewer:
             from backend.domains.llm_wiki.incremental_reading import seal_drafts
             seal_drafts(self.state, self.reader.chunks, self.reader.origins, reviewer.identity, self.reader.granularity)
+        from backend.domains.llm_wiki.claim_final import check_final_notes
+        check_final_notes(notes, self.reader.warnings, self.reader.language)
+        from backend.domains.llm_wiki.origins import import_warnings
+        source_issues = import_warnings(self.reader.origins)
+        self.reader.warnings.extend(w for w in source_issues if w not in self.reader.warnings)
+        from backend.domains.llm_wiki.reading_units import missing_claims
+        coverage = [{**row, "chunk_id": c["id"]} for c, p in reviewed for row in records(p["coverage"])]
+        self.reader.warnings.extend(missing_claims(coverage, notes, self.reader.chunks))
         self.state["final_note_count"] = len(notes)
         self.state["completed"] = True
         self.save()
         return {"summary": global_map, "notes": notes, "warnings": self.reader.warnings,
-                "reviewed": True, "quality_review_version": REVIEW_QUALITY_VERSION,
-                "coverage": [{**row, "chunk_id": c["id"]} for c, p in reviewed for row in records(p["coverage"])]}, self.reader.models
+                "reviewed": not source_issues, "quality_review_version": REVIEW_QUALITY_VERSION,
+                "coverage": coverage}, self.reader.models
 
 
 def run_semantic(reader: ContextualReader) -> tuple[dict[str, object], list[str]]:

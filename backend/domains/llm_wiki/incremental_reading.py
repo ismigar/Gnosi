@@ -19,14 +19,21 @@ from backend.domains.llm_wiki.reading_quality import REVIEW_QUALITY_VERSION, val
 from backend.domains.llm_wiki.review_selection import passage_key, selected_passages
 
 
-def _anchor(segment: dict[str, Any]) -> str:
+def _anchor(segment: dict[str, Any], shifted: bool = False) -> str:
+    if shifted:
+        locator = {k: v for k, v in (segment.get("locator") or {}).items() if k not in ("paragraph", "line", "line_start", "line_end")}
+        if isinstance(locator.get("section_path"), list):
+            locator["section_path"] = [node.get("title") if isinstance(node, dict) else node for node in locator["section_path"]]
+        segment = {**segment, "locator": locator}
+        segment.pop("order", None)
     return canonical_hash({k: v for k, v in segment.items() if k != "id"})
 
 
-def _chunk_binding(chunk: dict[str, Any]) -> str:
+def _chunk_binding(chunk: dict[str, Any], shifted: bool = False) -> str:
     return canonical_hash([chunk.get("kind"), chunk.get("origin_label"), chunk.get("section"),
-                           [_anchor(s) for s in records(chunk.get("segments"))],
-                           [_anchor(s) for s in records(chunk.get("context_segments"))]])
+                           [_anchor(s, shifted) for s in records(chunk.get("segments"))],
+                           [_anchor(s, shifted) for s in records(chunk.get("context_segments"))]]
+                          + ([chunk["visual_revision"]] if chunk.get("visual_revision") else []))
 
 
 def _documents(origins: list[dict[str, object]]) -> str:
@@ -38,6 +45,8 @@ def seal_drafts(state: dict[str, Any], chunks: list[dict[str, object]], origins:
     selected = selected_passages(chunks, state, granularity)
     state["draft_bindings"] = {
         "documents": _documents(origins), "reviewer": reviewer,
+        "portable": {str(c["id"]): _chunk_binding(c, True) for c in chunks
+                     if c.get("kind") != "pdf" and not c.get("visual_revision")},
         "chunks": {str(c["id"]): [_chunk_binding(c), canonical_hash(state["plans"][str(c["id"])]),
                                 [i for i, s in enumerate(records(c["segments"])) if passage_key(s) in selected]]
                    for c in chunks},
@@ -45,22 +54,24 @@ def seal_drafts(state: dict[str, Any], chunks: list[dict[str, object]], origins:
 
 
 def _rebind(plan: dict[str, Any], chunk: dict[str, Any], index: dict[str, dict[str, Any]],
-            dimensions: list[dict[str, object]], added: set[str] | None) -> dict[str, Any] | None:
+            dimensions: list[dict[str, object]], added: set[str] | None, shifted: bool = False) -> dict[str, Any] | None:
     draft = deepcopy(plan)
     ids: dict[str, str] = {}
     evidence = []
+    locators = {}
     primary_text = {s["id"]: s["text"] for s in records(chunk["segments"])}
     required = {n["source_segment_id"] for n in draft["notes"]}
     required.update(c["segment_id"] for n in draft["notes"] for c in n["citations"])
     # Never discard a cited source, even if the primary passage is unchanged.
     # Context neighbours are separately sealed by _chunk_binding.
     for old in records(draft["evidence_segments"]):
-        current = index.get(_anchor(old))
+        current = index.get(_anchor(old, shifted))
         if not current and old["id"] not in required:
             draft["_refresh_context"] = True
             continue
         if not current or ids.setdefault(str(old["id"]), current["id"]) != current["id"]:
             return None
+        locators[current["id"]] = current.get("locator")
         evidence.append(current)
     draft["evidence_segments"] = evidence
     for row in draft["coverage"]:
@@ -69,6 +80,8 @@ def _rebind(plan: dict[str, Any], chunk: dict[str, Any], index: dict[str, dict[s
         note["source_segment_id"] = ids[note["source_segment_id"]]
         for citation in note["citations"]:
             citation["segment_id"] = ids[citation["segment_id"]]
+            if shifted and citation.get("source_locator") is not None:
+                citation["source_locator"] = locators[citation["segment_id"]]
     # An omitted passage might acquire meaning in the new argument.
     primary = records(chunk["segments"])
     if {n["source_segment_id"] for n in draft["notes"]} != {s["id"] for s in primary}:
@@ -99,20 +112,38 @@ def _eligible(saved: dict[str, Any], parts: dict[str, str], context: str,
             and all(prior.get(k) == parts.get(k) for k in ("execution", "classification", "granularity")))
 
 
+def _index(segments: list[dict[str, Any]], single: bool, shifted: bool) -> dict[str, dict[str, Any]]:
+    bindings = [(_anchor(segment, shifted), segment) for segment in segments]
+    if single:
+        # Claim-memory evidence can come from the physical source without its
+        # wrapper label. An unlabelled original is safe to resolve only when
+        # there is exactly one known document and one matching physical anchor.
+        bindings.extend((_anchor({k: v for k, v in segment.items() if k != "origin_label"}, shifted), segment)
+                        for segment in segments)
+    counts = Counter(key for key, _ in bindings)
+    return {key: segment for key, segment in bindings if counts[key] == 1}
+
+
+def _moved_chunks(saved: dict[str, Any], chunks: list[dict[str, object]]) -> dict[str, str]:
+    prior = saved["draft_bindings"].get("portable")
+    if not isinstance(prior, dict) or not all(isinstance(value, str) for value in prior.values()):
+        return {}
+    counts = Counter(prior.values())
+    original = {value: key for key, value in prior.items() if counts[value] == 1}
+    current = {str(c["id"]): _chunk_binding(c, True) for c in chunks
+               if c.get("kind") != "pdf" and not c.get("visual_revision")}
+    counts = Counter(current.values())
+    return {key: original[value] for key, value in current.items() if counts[value] == 1 and value in original}
+
+
 def reusable_drafts(saved: Any, parts: dict[str, str], context: str, origins: list[dict[str, object]],
                     chunks: list[dict[str, object]], dimensions: list[dict[str, object]], reviewer: str) -> dict[str, Any]:
     if not isinstance(saved, dict) or not _eligible(saved, parts, context, origins, reviewer):
         return {}
     segments = [{**s, "origin_label": c.get("origin_label")} for c in chunks for s in records(c["segments"])]
-    bindings = [(_anchor(segment), segment) for segment in segments]
-    if len(origins) == 1:
-        # Claim-memory evidence can come from the physical source without its
-        # wrapper label. An unlabelled original is safe to resolve only when
-        # there is exactly one known document and one matching physical anchor.
-        bindings.extend((_anchor({k: v for k, v in segment.items() if k != "origin_label"}), segment)
-                        for segment in segments)
-    counts = Counter(key for key, _ in bindings)
-    index = {key: segment for key, segment in bindings if counts[key] == 1}
+    index = _index(segments, len(origins) == 1, False)
+    moved = _moved_chunks(saved, chunks)
+    portable = _index(segments, len(origins) == 1, True) if moved else {}
     try:
         added = added_context(saved, segments)
     except (KeyError, ValueError, TypeError, AttributeError):
@@ -122,14 +153,17 @@ def reusable_drafts(saved: Any, parts: dict[str, str], context: str, origins: li
     for chunk in chunks:
         key = str(chunk["id"])
         try:
-            binding, digest, positions = saved["draft_bindings"]["chunks"][key]
-            prior = saved["plans"][key]
-            if binding != _chunk_binding(chunk) or canonical_hash(prior) != digest:
+            previous = saved["draft_bindings"]["chunks"]
+            shifted = key not in previous or previous[key][0] != _chunk_binding(chunk)
+            source = moved[key] if shifted else key
+            _, digest, positions = previous[source]
+            prior = saved["plans"][source]
+            if canonical_hash(prior) != digest:
                 continue
-            draft = _rebind(prior, chunk, index, dimensions, added)
+            draft = _rebind(prior, chunk, portable if shifted else index, dimensions, added, shifted)
             if draft:
                 flags = [passage_key(records(chunk["segments"])[i]) for i in positions]
-                if draft.pop("_refresh_context", False):
+                if draft.pop("_refresh_context", False) or shifted:
                     refresh.add(key)
                     flags = [passage_key(s) for s in records(chunk["segments"])]
                 observations["semantic-extract-" + fingerprint([key])[:20]] = {"review_passages": flags}

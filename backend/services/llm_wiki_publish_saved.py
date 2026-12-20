@@ -135,12 +135,12 @@ def _mark_warning_publication(
     return {"published_with_warnings": True, "pending_notes": pending, "omitted_notes": omitted}
 
 
-def _saved_summary(receipt: object, global_map: str) -> str:
+def _saved_summary(receipt: object) -> str:
     if isinstance(receipt, dict):
         from backend.domains.llm_wiki.review_synthesis import _check_binding
         _check_binding(receipt)
         receipt = record(receipt.get("answer")).get("summary")
-    return receipt.strip() if isinstance(receipt, str) and receipt.strip() else global_map
+    return receipt.strip() if isinstance(receipt, str) and receipt.strip() else ""
 
 
 def _build_offline_plan(
@@ -280,8 +280,10 @@ def _build_offline_plan(
             "Published using the Brain index captured during the saved joint review."
         )
     from backend.domains.llm_wiki.synthesis_grounding import supported_saved
-    summary = _saved_summary(sreader.state.get("independent_synthesis"), global_map)
-    if not supported_saved(summary, notes):
+    summary = _saved_summary(sreader.state.get("independent_synthesis"))
+    if not summary:
+        warnings.append("Published notes only. The provisional navigation map is not a verified synthesis.")
+    elif not supported_saved(summary, notes):
         raise RuntimeError("reading_quality_unresolved: saved synthesis conflicts with verified evidence")
     return {
         **publication,
@@ -398,11 +400,12 @@ def _execute_publish_worker(
             rev_id = rev_runtime.identity if rev_runtime else ""
             reading_revision, _ = plan_revisions(
                 runtime.identity, source_title, resolved_language, source_dims, ai_dims,
-                brain_index, chunks, origins, rev_id, semantic=bool(runtime.snapshot.behavior_resources),
+                brain_index, chunks, origins, rev_id, semantic=bool(runtime.snapshot.behavior_resources), granularity=granularity,
             )
             resume_checkpoint: dict[str, object] = {
                 "plan": offline_plan,
                 "reading_revision": reading_revision,
+                "granularity": granularity,
                 "origin_hashes": [str(origin.get("content_hash") or "") for origin in origins],
                 "model": runtime.model,
             }

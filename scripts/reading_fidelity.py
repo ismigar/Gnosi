@@ -42,7 +42,11 @@ def corpus(library: bool = False) -> tuple[Row, list[Row]]:
 
 def reference(library: bool = False) -> Row:
     _, cases = corpus(library)
-    return {"notes": [{"title": case["id"], "body_md": " ".join(case["pages"]),
+    return {"completed": True, "reviewed": True, "usage_complete": True, "settled": True,
+            "coverage": {"completed": True}, "provider": "fixture", "tariff": "fixture", "profile": "fixture",
+            "model": "fixture", "language": "reference", "cache": "cold", "granularity": "balanced",
+            "resume": False, "source_hash": corpus(library)[0]["content_hash"],
+            "notes": [{"title": case["id"], "body_md": " ".join(case["pages"]),
                        "source_segment_id": case["sources"][0]["id"],
                        "citations": [{"segment_id": s["id"], "quote": s["text"]} for s in case["sources"]]}
                       for case in cases]}
@@ -58,7 +62,7 @@ def _literal(citation: Row, sources: dict[str, Row]) -> bool:
     source = sources.get(citation.get("segment_id", ""))
     quote = citation.get("quote")
     return bool(source and isinstance(quote, str) and quote.strip() and quote in source["text"]
-                and citation.get("source_locator", source["locator"]) == source["locator"])
+                and all(citation.get(k, source["locator"]) == source["locator"] for k in ("locator", "source_locator")))
 
 
 def _cost(data: Row) -> float | None:
@@ -130,6 +134,39 @@ def _judge(note: Row, valid: list[Row], accepted: Row, negatives: Row) -> tuple[
     return found, errors, unsupported, unknown
 
 
+def _eligible(data: Row) -> bool:
+    for row in (data, data.get("plan", {})):
+        coverage = row.get("coverage")
+        if isinstance(coverage, dict) and coverage.get("completed") is not True:
+            return False
+        if any(row.get(k) for k in ("pending_review_titles", "unsettled", "warnings", "pending_notes", "pending_passages", "omitted_notes",
+                                   "published_with_warnings", "reserved_usd", "error", "operator_published")):
+            return False
+        if row.get("quality_status", "validated") != "validated":
+            return False
+        if any(row.get(k, True) is not True for k in ("completed", "reviewed", "usage_complete", "settled", "review_completed")):
+            return False
+    return True
+
+
+def _comparable(a: Row, b: Row, digest: str) -> bool:
+    x, y = ({**row.get("plan", {}), **row} for row in (a, b))
+    experiment = x.get("experiment_variable")
+    if experiment != y.get("experiment_variable") or experiment not in (None, "model"):
+        return False
+    for row in (x, y):
+        if not isinstance(row.get("coverage"), dict) or row["coverage"].get("completed") is not True:
+            return False
+        if row.get("settled") is not True or not all(row.get(k) for k in ("provider", "tariff", "profile")):
+            return False
+        if row.get("source_hash") != digest or not all(row.get(k) is True for k in ("completed", "reviewed", "usage_complete")):
+            return False
+        if type(row.get("resume")) is not bool or not all(row.get(k) for k in ("model", "language", "granularity", "cache")):
+            return False
+    return all(x.get(k) == y.get(k) for k in ("model", "provider", "review_model", "language", "granularity",
+                                              "cache", "resume", "tariff", "profile") if k != experiment)
+
+
 def evaluate(data: Row, library: bool = False) -> Row:
     """Match complete sentences and their evidence together, never keywords alone."""
     origin, cases = corpus(library)
@@ -170,7 +207,7 @@ def evaluate(data: Row, library: bool = False) -> Row:
     validated.difference_update(errors)
     recovered.difference_update(errors)
     cost = _cost(data)
-    complete = (len(validated) == len(cases) and exact == total
+    complete = (_eligible(data) and len(validated) == len(cases) and exact == total
                 and not (unknown or pending or errors or unsupported or metadata["metadata_errors"] or metadata["metadata_review"]))
     return {
         **metadata, "book_validated": complete, "validated": sorted(validated),
@@ -210,7 +247,10 @@ def compare(baseline: Row, candidate: Row, *, library: bool = False) -> Row:
     delta = None
     if before["settled_usd"] is not None and after["settled_usd"] is not None:
         delta = after["settled_usd"] - before["settled_usd"]
-    return {"missing_metadata": missing, "baseline": before, "candidate": after, "lost_ideas": lost, "quality_passed": passed,
+    matched = _comparable(baseline, candidate, before["corpus"]) and _eligible(baseline) and _eligible(candidate)
+    if not matched:
+        delta = None
+    return {"cost_comparable": matched and delta is not None, "missing_metadata": missing, "baseline": before, "candidate": after, "lost_ideas": lost, "quality_passed": passed,
             "gained_ideas": gained, "cost_delta_usd": delta,
             "net_saving_usd": -delta if passed and before["book_validated"] and delta is not None else None,
             "marginal_usd_per_gained_idea": delta / len(gained) if passed and gained and delta is not None else None}

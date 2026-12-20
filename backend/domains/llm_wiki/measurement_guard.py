@@ -54,6 +54,14 @@ def same_measurement(claim: str, source: str) -> bool:
     return value is not None and value == _scaled(source)
 
 
+def _bound(text: str) -> str:
+    if re.fullmatch(r"maxim(?:um|al)?|m[àá]xim[oa]?", text, re.I):
+        return "maximum"
+    if re.fullmatch(r"minim(?:um|al)?|mínim[oa]?", text, re.I):
+        return "minimum"
+    return text.casefold()
+
+
 def _signatures(text: str) -> Counter[tuple[str, tuple[str, ...]]]:
     values: Counter[tuple[str, tuple[str, ...]]] = Counter()
     for part in re.split(r"(?<=[.!?;])\s+|\n+", text):
@@ -61,9 +69,9 @@ def _signatures(text: str) -> Counter[tuple[str, tuple[str, ...]]]:
         last = 0
         matches = list(_EXPRESSION.finditer(part))
         for i, match in enumerate(matches):
-            bounds = tuple(m[0].casefold() for m in _BOUND.finditer(part[last:match.start()]))
+            bounds = tuple(_bound(m[0]) for m in _BOUND.finditer(part[last:match.start()]))
             if i == len(matches) - 1:
-                bounds += tuple("after:" + m[0].casefold() for m in _BOUND.finditer(part[match.end():]))
+                bounds += tuple("after:" + _bound(m[0]) for m in _BOUND.finditer(part[match.end():]))
             values[re.sub(r"\s+", "", match[0]).replace("−", "-"), bounds] += 1
             last = match.end()
     return values

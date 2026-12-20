@@ -169,6 +169,7 @@ def apply_plan(
         brain_table_id,
         source_page_id,
         dependencies,
+        excluded={str(key) for key in iterable_values(plan.get("_replacement_excluded_ids") or [])},
     )
     context = _WriteContext(
         source_page_id=source_page_id,
@@ -514,10 +515,13 @@ def _collect_existing_notes(
     brain_table_id: str,
     source_page_id: str,
     dependencies: WritingDependencies,
+    excluded: set[str] | None = None,
 ) -> _ExistingNotes:
     existing = _ExistingNotes({}, {}, [])
     for page in dependencies.get_pages_for_table(brain_table_id) or []:
         metadata = dependencies.page_metadata(page)
+        if excluded and _index_page_id(page, metadata) in excluded:
+            continue
         if str(metadata.get("llm_wiki_resource_id") or "") == source_page_id:
             existing.managed_for_resource.append(page)
             key = str(metadata.get("llm_wiki_key") or "")

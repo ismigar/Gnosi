@@ -10,7 +10,7 @@ import tempfile
 from collections.abc import Callable
 from contextlib import ExitStack
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 from backend.domains.llm_wiki.pdfium_access import PDFIUM_LOCK
 from backend.domains.llm_wiki.markup_blocks import blocks
@@ -63,6 +63,13 @@ def _blank_scan(path: Path) -> bool:
                 return ImageChops.invert(rgb).getbbox() is None
 
 
+def _visible_page(path: Path, page_number: int, visible: bool) -> bool:
+    if shutil.which("tesseract"):
+        return visible
+    from backend.domains.llm_wiki.pdf_evidence import nonblank
+    return nonblank(path, page_number)
+
+
 def extract_pdf(
     path: Path,
     *,
@@ -92,6 +99,7 @@ def extract_pdf(
             sparse = density < 260 or (density < 500 and header in seen_headers)
             seen_headers.add(header)
             mixed = bool(text and getattr(page, "images", ()))
+            visible = False
             if (density < 30 and shutil.which("tesseract")) or mixed:
                 try:
                     if pdfium is None:
@@ -117,13 +125,22 @@ def extract_pdf(
                             recognized = run_tesseract(Path(tmp.name))
                             if recognized.strip():
                                 text = supplemental_text(text, recognized)
-                            elif not text and page.images and not _blank_scan(Path(tmp.name)):
-                                raise RuntimeError("OCR returned no text for an image page")
+                            elif not text:
+                                visible = not _blank_scan(Path(tmp.name))
+                                if visible and page.images:
+                                    raise RuntimeError("OCR returned no text for an image page")
                 except Exception as error:
                     logger.warning("llm_wiki PDF OCR failed on page %s: %s", page_number, error)
                     raise RuntimeError(f"PDF OCR incomplete on page {page_number}: {error}") from error
             elif not text and page.images:
                 raise RuntimeError(f"PDF OCR is required on page {page_number}, but Tesseract is unavailable")
+            if not text:
+                if _visible_page(path, page_number, visible):
+                    reference = f"[PDF diagram, page {page_number}]"
+                    first_lines.append(reference)
+                    segments.append({"text": reference, "locator": {
+                        "page": page_number, "paragraph": 1, "block": "diagram", "requires_visual_review": True,
+                    }})
             for paragraph_number, piece in enumerate(_paragraph_pieces(text), start=1):
                 first_lines.append(" ".join(piece.splitlines()[0].split()))
                 segments.append(
@@ -134,6 +151,17 @@ def extract_pdf(
                 )
     recover_pdf_hierarchy(segments, headings, typographic, first_lines=first_lines)
     return segments
+
+
+def _docx_text(paragraph: Any) -> str:
+    from backend.domains.llm_wiki.markup_inline import _script
+
+    runs = paragraph.runs
+    if "".join(run.text for run in runs) != paragraph.text:
+        return str(paragraph.text)
+    return "".join(_script(run.text, bool(run.font.superscript))
+                   if run.text and (run.font.superscript or run.font.subscript)
+                   else run.text for run in runs)
 
 
 def extract_docx(path: Path) -> list[Segment]:
@@ -148,12 +176,12 @@ def extract_docx(path: Path) -> list[Segment]:
     for paragraph in document.iter_inner_content():
         if isinstance(paragraph, Table):
             paragraph_number += 1
-            segments.append({"text": "\n".join(" | ".join(cell.text for cell in row.cells)
+            segments.append({"text": "\n".join(" | ".join("\n".join(_docx_text(p) for p in cell.paragraphs) for cell in row.cells)
                                                   for row in paragraph.rows),
                              "locator": {**structure.locator(), "paragraph": paragraph_number,
                                          "block": "table"}})
             continue
-        text = str(paragraph.text or "").strip()
+        text = _docx_text(paragraph).strip()
         if not text:
             continue
         style_name = str(getattr(paragraph.style, "name", "") or "")
@@ -206,7 +234,7 @@ def extract_html(raw_html: str) -> list[Segment]:
 
 def extract_text_file(path: Path) -> list[Segment]:
     """Extract paragraph and line locators from a UTF-8-compatible text file."""
-    raw = path.read_text(encoding="utf-8", errors="replace")
+    raw = path.read_text(encoding="utf-8-sig", errors="replace")
     return paragraph_segments(raw, locator_prefix="lines")
 
 
@@ -227,6 +255,7 @@ def paragraph_segments(raw: str, *, locator_prefix: str) -> list[Segment]:
                     "kind": locator_prefix,
                     **structure.locator(),
                     "line_start": start,
+                    **({"requires_visual_review": True} if any("�" in line for line in lines) else {}),
                     "line_end": end,
                     **({"block": "heading"} if heading else {}),
                 },
@@ -281,7 +310,7 @@ def run_tesseract(path: Path, *, extraction_error: type[RuntimeError]) -> str:
     if not binary:
         raise extraction_error("Tesseract is not installed")
     requested = ocr_languages(binary)
-    command = [binary, str(path), "stdout"]
+    command = [binary, str(path.resolve()), "stdout"]
     if requested:
         command.extend(["-l", "+".join(requested)])
     process = subprocess.run(

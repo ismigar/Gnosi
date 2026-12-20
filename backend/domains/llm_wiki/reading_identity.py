@@ -62,12 +62,14 @@ def plan_revisions(
     execution_revision: str, title: str, language: str,
     source_dimensions: dict[str, object], ai_dimensions: list[dict[str, object]],
     index: list[dict[str, object]], chunks: list[dict[str, object]],
-    origins: list[dict[str, object]], review_revision: str, *, semantic: bool,
+    origins: list[dict[str, object]], review_revision: str, *, semantic: bool, granularity: str = "balanced",
 ) -> tuple[str, str]:
     from backend.domains.llm_wiki.contextual_reading import fingerprint
     from backend.domains.llm_wiki.source_structure import document_key
 
     context = [execution_revision, title, language, source_dimensions, ai_dimensions]
+    if granularity != "balanced":
+        context.append({"granularity": granularity})
     sources = [chunks, [document_key(origin) for origin in origins]]
     previous = job_identity(fingerprint([*context, index, *sources]), review_revision)
     current = job_identity(fingerprint([*context, *sources]), review_revision) if semantic else previous

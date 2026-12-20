@@ -212,7 +212,10 @@ def consolidation_worthwhile(engine: Any) -> bool:
         pair = models(job)
         if not all(pair):
             return True
+        from backend.services.reading_calibration import economic_sample
         for other in _siblings(path, job):
+            if not economic_sample(other):
+                continue
             if (other.get("phase") != "done" or other.get("granularity") != engine.reader.granularity
                     or models(other) != pair):
                 continue
