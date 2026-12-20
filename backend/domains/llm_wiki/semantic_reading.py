@@ -458,7 +458,9 @@ class SemanticReader:
             reviewer.identity, self.deps.execution_revision, self.reader.language, review.primary[position],
             review.passages[position], drafts[key]["evidence"], neighbours.get(passage_key(review.primary[position])),
             surrounding.get(passage_key(review.primary[position])) if (key, passage_key(review.primary[position])) in wider_context else None,
-            bool(drafts[key]["issues"].get(str(position), {}).get("rejected_proposal")),
+            # Reassessing a saved proposal is a different task from reconstructing it.
+            "assessment" if (drafts[key]["issues"].get(str(position), {}).get("rejected_proposal") or {}).get("assessment_retry")
+            else bool(drafts[key]["issues"].get(str(position), {}).get("rejected_proposal")),
             (drafts[key]["issues"].get(str(position), {}).get("rejected_proposal") or {}).get("repair_context"),
         ]) for key, review in reviews.items() for position in review.rejected}
 
