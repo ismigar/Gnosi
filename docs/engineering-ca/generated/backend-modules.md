@@ -16,7 +16,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | `application root` | 2 | 68 |
 | `config` | 14 | 1454 |
 | `data` | 2 | 221 |
-| `domains` | 775 | 152887 |
+| `domains` | 775 | 152955 |
 | `mcp` | 3 | 429 |
 | `migrations` | 44 | 2541 |
 | `models` | 14 | 1360 |
@@ -24,11 +24,11 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | `scheduler` | 9 | 1600 |
 | `scripts` | 2 | 69 |
 | `security` | 6 | 948 |
-| `services` | 326 | 66196 |
+| `services` | 326 | 66207 |
 | `sync` | 1 | 1 |
 | `utils` | 8 | 1318 |
 
-Total: **1332 modules** and **256852 source lines**.
+Total: **1332 modules** and **256931 source lines**.
 
 ## agent
 
@@ -544,7 +544,7 @@ Total: **1332 modules** and **256852 source lines**.
 | [`backend/domains/llm_wiki/section_links.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/section_links.py) | 91 | 0 | 5 | 0 | 4 | Recover literal support across sections without treating old prose as evidence. |
 | [`backend/domains/llm_wiki/section_response.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/section_response.py) | 89 | 0 | 4 | 0 | 2 | Lossless provider aliases for the repeated fields in a large interpretation. |
 | [`backend/domains/llm_wiki/semantic_attribution.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_attribution.py) | 210 | 0 | 9 | 0 | 3 | Verifiable dispositions for claims reported by a source, not independent fact checks. |
-| [`backend/domains/llm_wiki/semantic_context.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_context.py) | 157 | 0 | 12 | 0 | 3 | Deterministic grouping and lexical retrieval over immutable reading evidence. |
+| [`backend/domains/llm_wiki/semantic_context.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_context.py) | 158 | 0 | 12 | 0 | 3 | Deterministic grouping and lexical retrieval over immutable reading evidence. |
 | [`backend/domains/llm_wiki/semantic_contracts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_contracts.py) | 224 | 0 | 13 | 0 | 2 | Small interpretation contracts; the application binds all persistent identities. |
 | [`backend/domains/llm_wiki/semantic_map_reduction.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_map_reduction.py) | 118 | 1 | 5 | 0 | 4 | Contract summaries without recursively splitting summaries into more calls. |
 | [`backend/domains/llm_wiki/semantic_map_windows.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_map_windows.py) | 51 | 1 | 3 | 0 | 0 | Split only incomplete map windows, preserving complete cached siblings. |
@@ -554,8 +554,8 @@ Total: **1332 modules** and **256852 source lines**.
 | [`backend/domains/llm_wiki/semantic_repairs.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_repairs.py) | 160 | 0 | 5 | 0 | 2 | One bounded repair of invalid passage interpretations; preserve valid work. |
 | [`backend/domains/llm_wiki/semantic_review.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_review.py) | 173 | 0 | 6 | 0 | 1 | Source-grounded joint review with sparse semantic replacements, never a rewrite loop. |
 | [`backend/domains/llm_wiki/semantic_review_evidence.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_review_evidence.py) | 164 | 1 | 5 | 0 | 2 | Bounded local evidence lookup; requests never invent or shorten originals. |
-| [`backend/domains/llm_wiki/semantic_review_execution.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_review_execution.py) | 779 | 2 | 21 | 0 | 2 | Two independent reviews with one coordinator and inherited spending scope. |
-| [`backend/domains/llm_wiki/semantic_review_findings.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_review_findings.py) | 304 | 2 | 11 | 0 | 4 | Retain independently valid notes from the last answer to a joint review. |
+| [`backend/domains/llm_wiki/semantic_review_execution.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_review_execution.py) | 789 | 2 | 21 | 0 | 2 | Two independent reviews with one coordinator and inherited spending scope. |
+| [`backend/domains/llm_wiki/semantic_review_findings.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/semantic_review_findings.py) | 361 | 2 | 13 | 0 | 5 | Retain independently valid notes from the last answer to a joint review. |
 | [`backend/domains/llm_wiki/source_sections.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/source_sections.py) | 96 | 0 | 1 | 0 | 1 | Persist source-owned section rows through the existing Vault page writer. |
 | [`backend/domains/llm_wiki/source_structure.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/source_structure.py) | 155 | 1 | 7 | 0 | 6 | Original heading paths, independent of note order and evidence locators. |
 | [`backend/domains/llm_wiki/suggestion_localization.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/suggestion_localization.py) | 44 | 0 | 3 | 0 | 0 | Validate and cache display translations without changing proposal evidence. |
@@ -1366,7 +1366,7 @@ Total: **1332 modules** and **256852 source lines**.
 | [`backend/services/reader_analysis.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reader_analysis.py) | 125 | 0 | 0 | 0 | 0 | Compatibility facade for the canonical Reader analysis domain. |
 | [`backend/services/reading_budget.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_budget.py) | 384 | 6 | 21 | 0 | 8 | Durable per-book reservations: a retry or resumed worker cannot reset spending. |
 | [`backend/services/reading_budget_grant.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_budget_grant.py) | 205 | 1 | 7 | 0 | 4 | Cumulative book budgets and separately restricted operator grants. |
-| [`backend/services/reading_cache_transport.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_cache_transport.py) | 152 | 2 | 4 | 0 | 4 | Keep variable reading schemas after the reusable native Responses prefix. |
+| [`backend/services/reading_cache_transport.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_cache_transport.py) | 163 | 2 | 4 | 0 | 4 | Keep variable reading schemas after the reusable native Responses prefix. |
 | [`backend/services/reading_correction_facsimile.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_correction_facsimile.py) | 366 | 0 | 11 | 0 | 7 | Bind a governed correction batch to its original PDF excerpts. |
 | [`backend/services/reading_cost_observations.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_cost_observations.py) | 98 | 1 | 4 | 0 | 1 | Scoped, settled book usage. Keep only numeric observations in memory. |
 | [`backend/services/reading_coverage_forecast.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_coverage_forecast.py) | 54 | 0 | 1 | 0 | 1 | Rebind already reviewed quotations for pricing only. Never write a review receipt. |
