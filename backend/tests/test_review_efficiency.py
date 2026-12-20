@@ -94,6 +94,85 @@ def test_native_prefix_keeps_strict_schema_images_and_all_source_fields():
     assert wire("Book", 1) != wire("Other", 1)
 
 
+@pytest.mark.parametrize("phase", ["source-assessment", "source-repair", "source-audit", "interpret"])
+def test_native_prefix_caches_other_single_turn_review_phases(phase):
+    def wire(book, number):
+        payload = {"notes": [number], "phase": phase, "resource": book, "language": "es",
+                   "instruction": "Verify against the original."}
+        schema = {"type": "object", "description": str(number)}
+        output = {"type": "json_schema", "strict": True, "schema": schema}
+        raw = json.dumps({"input": json.dumps(payload), "operation": "knowledge.process-source.phase",
+                          "output_schema": schema})
+        params = format_after_prefix({"model": "gpt-6.2-sol", "text": {"format": output},
+            "input": [{"role": "system", "content": "Policy"},
+                      {"role": "user", "content": raw}]})
+        assert params["input"][-1] == {"type": "configuration_update", "text": {"format": output}}
+        assert json.loads(json.loads(params["input"][1]["content"])["input"]) == payload
+        return params["prompt_cache_key"], params["input"][1]["content"].split("notes")[0]
+
+    assert wire("Book", 1) == wire("Book", 2)
+    assert wire("Book", 1) != wire("Other", 1)
+
+
+def test_joint_review_preserves_prior_findings_and_escalates_deadlocked_single_note_to_manual_review():
+    from backend.domains.llm_wiki.reading_batch_recovery import PendingPassagesRemaining
+    from backend.domains.llm_wiki.semantic_review_findings import (
+        MAX_JOINT_REVIEW_ATTEMPTS, MAX_PRIOR_FINDINGS, manual_review_required,
+    )
+
+    calls = 0
+
+    def generate(request):
+        nonlocal calls
+        if request["phase"] != "verify":
+            return response(request)
+        calls += 1
+        return {
+            "assessment": "Primary anchor cannot be changed in schema.",
+            "changes": {"note_1": None},
+            "warnings": [],
+            "unresolved_issues": [f"note_1: anchor mismatch attempt {calls}"],
+            "source_limitations": [],
+            "evidence_requests": [],
+        }
+
+    engine, gm, nm, _, _ = prepared(generate, count=1)
+    for attempt in range(1, MAX_JOINT_REVIEW_ATTEMPTS):
+        engine.reader.job_id = f"job-{attempt}"
+        with pytest.raises(PendingPassagesRemaining, match="reading_passages_pending: 1"):
+            engine.review(gm, nm)
+        row = next(iter(engine.state["pending_review_groups"].values()))
+        assert row["attempts"] == attempt
+        assert not row.get("manual_review_key")
+
+    engine.reader.job_id = f"job-{MAX_JOINT_REVIEW_ATTEMPTS}"
+    with pytest.raises(PendingPassagesRemaining, match="reading_passages_need_manual_review: 1"):
+        engine.review(gm, nm)
+    row = next(iter(engine.state["pending_review_groups"].values()))
+    assert row["attempts"] == MAX_JOINT_REVIEW_ATTEMPTS
+    assert manual_review_required(row, next(iter(engine.state["pending_review_groups"])))
+
+    # Subsequent resume makes zero additional AI calls and stays in manual review.
+    calls_before = calls
+    engine.reader.job_id = f"job-{MAX_JOINT_REVIEW_ATTEMPTS + 1}"
+    with pytest.raises(PendingPassagesRemaining, match="reading_passages_need_manual_review: 1"):
+        engine.review(gm, nm)
+    assert calls == calls_before
+
+    # Preserve every objection in an oversized checkpoint without another paid retry.
+    row["prior_findings"] = [f"note_1: repeated issue {i}" for i in range(MAX_PRIOR_FINDINGS + 9)]
+    row["prior_finding_offsets"] = {msg: [0] for msg in row["prior_findings"]}
+    row.pop("manual_review_key", None)
+    row["attempts"] = 1
+    row["review_jobs"] = ["job-1"]
+    original = list(row["prior_findings"])
+    with pytest.raises(PendingPassagesRemaining, match="reading_passages_need_manual_review: 1"):
+        engine.review(gm, nm)
+    updated = next(iter(engine.state["pending_review_groups"].values()))
+    assert updated["prior_findings"] == original
+    assert calls == calls_before
+
+
 def test_forecast_uses_only_new_work_and_preserves_held_costs():
     plan = baseline({"cost_usd": 2, "budget": {"spent_usd": 10}, "planned_calls": 5,
                      "phase_calls": {"review": 5}, "_reviewed": 90, "saved_chunks": 8})
@@ -123,3 +202,42 @@ def test_review_limit_keeps_stop_reason_without_accepting_repairs(monkeypatch, i
     with pytest.raises(InterruptedReview) as info:
         transport.check_completion(request, "partial", {"finish_reason": "length"}, object(), "run", initial=initial)
     assert info.value.text == ("partial" if initial else "")
+
+
+@pytest.mark.parametrize("count", [6, 10])
+def test_joint_review_preserves_each_notes_objections_when_splitting_a_large_checkpoint(count):
+    from backend.domains.llm_wiki.reading_batch_recovery import PendingPassagesRemaining
+
+    issues = ["note_1: wrong attribution", *(f"note_2: error {i}" for i in range(count))]
+    retried = {}
+
+    def generate(request):
+        answer = response(request)
+        if request["phase"] == "verify":
+            if engine.reader.job_id == "first":
+                answer["unresolved_issues"] = issues
+            else:
+                text = request["notes"][0]["primary"]["text"]
+                retried[text.partition(":")[0]] = [row["finding"] for row in request.get("prior_findings", {}).values()]
+        return answer
+
+    engine, gm, nm, _, _ = prepared(generate, count=2)
+    engine.reader.job_id = "first"
+    with pytest.raises(PendingPassagesRemaining):
+        engine.review(gm, nm)
+    engine.reader.job_id = "second"
+    expected = [issue.replace("note_2", "note_1") for issue in issues[1:]]
+    if count == 6:
+        engine.review(gm, nm)
+        assert sorted(retried["Argument 1"]) == expected
+    else:
+        with pytest.raises(PendingPassagesRemaining, match="reading_passages_need_manual_review: 1"):
+            engine.review(gm, nm)
+        assert "Argument 1" not in retried
+        row, = engine.state["pending_review_groups"].values()
+        assert row["prior_finding_offsets"] == {issue: [1] for issue in expected}
+        engine.reader.job_id = "third"
+        with pytest.raises(PendingPassagesRemaining, match="reading_passages_need_manual_review: 1"):
+            engine.review(gm, nm)
+        assert "Argument 1" not in retried
+    assert retried["Argument 0"] == [issues[0]]

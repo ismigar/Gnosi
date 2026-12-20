@@ -171,6 +171,54 @@ def _project_finding(finding: str, number: int) -> str:
     return _NOTE.sub(local, finding)
 
 
+MAX_PRIOR_FINDINGS = 6
+MAX_JOINT_REVIEW_ATTEMPTS = 3
+
+
+def defer_review_attempt(engine: SemanticReader, batch: ReviewBatch, deferred: set[str],
+                         prior: dict[str, Any]) -> bool:
+    """Check earlier attempts before recording this job as a reviewer."""
+    findings = record(batch.payload.get("prior_findings"))
+    if len(batch.targets) == 1 and len(findings) > MAX_PRIOR_FINDINGS:
+        # A split child may have no checkpoint of its own yet. Preserve
+        # all projected obligations before the queue prunes its parent.
+        messages = [str(item["finding"]) for item in records(list(findings.values()))]
+        target = batch.targets[0]
+        passage = passage_occurrence(engine.reader.chunks[target[0]], target[3])
+        prior[batch.key] = {
+            **prior.get(batch.key, {}), "offset": batch.offset, "size": 1,
+            "passages": {passage: target[3].get("locator")}, "reason": messages[0],
+            "prior_findings": messages, "prior_finding_offsets": {msg: [batch.offset] for msg in messages},
+            "manual_review_key": batch.key,
+        }
+    if len(batch.targets) == 1 and manual_review_required(prior.get(batch.key), batch.key):
+        prior[batch.key]["manual_review_key"] = batch.key
+        deferred.add(batch.key)
+        engine.save()
+        return True
+    if batch.key in prior and engine.reader.job_id:
+        prior[batch.key]["review_jobs"] = list(dict.fromkeys((*batch.checkpoint_owners, engine.reader.job_id)))
+        engine.save()
+    return False
+
+
+def manual_review_required(item: object, key: str) -> bool:
+    if not isinstance(item, dict):
+        return False
+    if item.get("manual_review_key") == key:
+        return True
+    if item.get("size") != 1:
+        return False
+    # Limit automated retries, never the evidence retained for a note.
+    if len(issue_texts(item.get("prior_findings"))) > MAX_PRIOR_FINDINGS:
+        return True
+    attempts = item.get("attempts")
+    if type(attempts) is int and attempts >= MAX_JOINT_REVIEW_ATTEMPTS:
+        return True
+    jobs = item.get("review_jobs")
+    return isinstance(jobs, list) and len(set(jobs)) >= MAX_JOINT_REVIEW_ATTEMPTS
+
+
 def include_prior_findings(batch: ReviewBatch, pending: dict[str, Any]) -> ReviewBatch:
     existing = records(list(record(batch.payload.get("prior_findings")).values()))
     findings = {str(item["finding"]): list(cast(list[int], item["notes"])) for item in existing}
@@ -262,6 +310,15 @@ def defer_review(engine: SemanticReader, batch: ReviewBatch, issue: PassageRevie
         if followup and not found:
             found[str(issue)] = [batch.offset]
         hold(batch.key, batch.offset, batch.targets, str(issue), found)
+        prior_jobs = {
+            job for job in (prior.get("review_jobs") if isinstance(prior.get("review_jobs"), list) else [])
+            if job and job != engine.reader.job_id
+        }
+        prior_attempts = prior.get("attempts") if type(prior.get("attempts")) is int else 0
+        attempts = max(prior_attempts, len(prior_jobs)) + 1
+        pending[batch.key]["attempts"] = attempts
+        if len(batch.targets) == 1 and manual_review_required(pending[batch.key], batch.key):
+            pending[batch.key]["manual_review_key"] = batch.key
         if followup:
             pending[batch.key]["evidence_followup"] = {**followup, "closed": True}
     state["completed"] = False

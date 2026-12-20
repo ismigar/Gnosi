@@ -5,7 +5,7 @@ import { defineStorageKey, readStorage, removeStorage, stringStorageCodec, write
 import { useTranslation } from 'react-i18next';
 import type { ProcessResourceModalProps } from './processResourceModel';
 import { discoverResourceProcessingTask, dismissResourceProcessingTask, getResourceProcessingTasks, processingTaskId, setResourceProcessingBackground, startResourceProcessingTask, subscribeResourceProcessingTasks, useResourceProcessingTasks } from './resourceProcessingTasks';
-import { DEFAULT_SPENDING_LIMIT_USD, POLL_INTERVAL_MS, forecastPause, remainingBookBudget } from './processResourceModel';
+import { DEFAULT_SPENDING_LIMIT_USD, POLL_INTERVAL_MS, forecastPause, getEstimateErrorMessage, remainingBookBudget } from './processResourceModel';
 
 function useEstimateKey(inputs: string) {
     return useMemo(() => Symbol(inputs), [inputs]);
@@ -76,8 +76,8 @@ export function useProcessResourceController({ force = false, isOpen, noteId, on
                 setPreflight({ key: estimateKey, result, error: '' });
                 if (budgetEditedFor.current !== id) setBudgetState(result.budget?.limit_usd ?? DEFAULT_SPENDING_LIMIT_USD);
             }
-        }).catch(() => {
-            if (!request.signal.aborted) setPreflight({ key: estimateKey, result: null, error: t('llm_wiki.estimate_failed') });
+        }).catch((error: unknown) => {
+            if (!request.signal.aborted) setPreflight({ key: estimateKey, result: null, error: getEstimateErrorMessage(error, t) });
         });
         return () => { request.abort(); };
     }, [needsEstimate, noteId, sourceTableId, id, force, reprocess, batchSize, granularity, hasTask, estimateKey, t]);

@@ -19,6 +19,7 @@ interface Props {
     readonly granularity: ReadingGranularity;
     readonly onGranularity: (value: ReadingGranularity) => void;
     readonly resumePublished?: boolean;
+    readonly showWarningHint?: boolean;
     readonly reservationPaused?: boolean;
     readonly extendingBudget?: boolean;
     readonly extendBudgetError?: string;
@@ -70,9 +71,42 @@ function parseBudgetAmount(raw: string, currencySymbol: string, decimalSep: stri
     return Number(withoutGroups.replace(',', '.'));
 }
 
+function PublishGuidanceHint({
+    resumePublished,
+    canPublishSaved,
+    hasPendingVerifications,
+    showWarningHint,
+    translate,
+}: {
+    readonly resumePublished: boolean;
+    readonly canPublishSaved: boolean;
+    readonly hasPendingVerifications: boolean;
+    readonly showWarningHint: boolean;
+    readonly translate: (key: string, defaultValue: string) => string;
+}) {
+    if (!resumePublished && canPublishSaved && !hasPendingVerifications) {
+        return (
+            <p className="rounded border border-emerald-500/30 bg-emerald-500/5 p-2 text-[var(--text-primary)]">
+                {translate('publish_saved_hint', 'You can publish the reviewed notes now without additional AI calls.')}
+            </p>
+        );
+    }
+    if (showWarningHint) {
+        return (
+            <p className="rounded border border-amber-500/40 bg-amber-500/5 p-2 text-[var(--text-primary)]">
+                {translate(
+                    'publish_with_warnings_hint',
+                    'Retry to finish verification, editorial selection and grouping, final synthesis, and PDF highlights. Use “Publish with warnings” only if you want provisional notes now without spending more AI—you can complete the remaining work later.',
+                )}
+            </p>
+        );
+    }
+    return null;
+}
+
 export function ProcessResourcePreflight({
     estimate, estimateError, budgetLimit, onBudgetLimit,
-    granularity, onGranularity, resumePublished = false, reservationPaused = false, extendingBudget = false, extendBudgetError = '', onExtendBudget,
+    granularity, onGranularity, resumePublished = false, showWarningHint = false, reservationPaused = false, extendingBudget = false, extendBudgetError = '', onExtendBudget,
 }: Props) {
     const { t } = useTranslation();
     const { numberLocale } = useLocaleSettings();
@@ -198,7 +232,14 @@ export function ProcessResourcePreflight({
 
         <div className="space-y-2.5 rounded-lg border border-[var(--border-primary)] p-3">
             {!estimate ? (
-                <p>{estimateError || <LoadingIndicator>{translate('estimate_loading', 'Calculating estimate…')}</LoadingIndicator>}</p>
+                estimateError ? (
+                    <div role="alert" className="flex items-start gap-2 text-red-600 dark:text-red-400">
+                        <AlertTriangle className="shrink-0 mt-0.5" size={16} />
+                        <p className="leading-relaxed [overflow-wrap:anywhere]">{estimateError}</p>
+                    </div>
+                ) : (
+                    <p><LoadingIndicator>{translate('estimate_loading', 'Calculating estimate…')}</LoadingIndicator></p>
+                )
             ) : (
                 <>
                     <div className="space-y-1">
@@ -328,11 +369,13 @@ export function ProcessResourcePreflight({
                     </p>
                 )}
 
-                {!resumePublished && estimate.can_publish_saved_review && !estimate.pending_verifications?.length && (
-                    <p className="rounded border border-emerald-500/30 bg-emerald-500/5 p-2 text-[var(--text-primary)]">
-                        {translate('publish_saved_hint', 'You can publish the reviewed notes now without additional AI calls.')}
-                    </p>
-                )}
+                <PublishGuidanceHint
+                    resumePublished={resumePublished}
+                    canPublishSaved={Boolean(estimate.can_publish_saved_review)}
+                    hasPendingVerifications={Boolean(estimate.pending_verifications?.length)}
+                    showWarningHint={showWarningHint}
+                    translate={translate}
+                />
 
                 <div className="border-t border-[var(--border-primary)] pt-2.5 space-y-1.5">
                     <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.9fr)] gap-2 text-center">

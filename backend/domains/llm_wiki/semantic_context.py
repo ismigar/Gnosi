@@ -154,4 +154,5 @@ def state_progress(state: dict[str, Any]) -> tuple[int, ...]:
             int(bool(state.get("notes_map"))), int(bool(state.get("global_map"))), len(state.get("maps", [])),
             len(state.get("independent_reviews", {})), int(bool(state.get("independent_synthesis"))),
             sum(len(draft["chunks"]) for draft in state.get("review_drafts", {}).values()),
-            sum(bool(p.get("manual_review_key")) for p in state.get("pending_audits", {}).values()))
+            sum(bool(p.get("manual_review_key")) for p in state.get("pending_audits", {}).values())
+            + sum(bool(p.get("manual_review_key")) for p in state.get("pending_review_groups", {}).values()))

@@ -5,7 +5,7 @@ import { ReadingProgressDetails } from './ReadingProgressDetails';
 import { BusySpinner, ProgressBar } from '../../../../shared/ui/loading/ActivityIndicator';
 import { ModalPortal } from '../../../../shared/ui/ModalPortal';
 import { useState, type RefObject } from 'react';
-import { ConfirmModal } from '../../../../shared/ui/dialogs/ConfirmModal';
+import { ProcessResourceConfirmations } from './ProcessResourceConfirmations';
 import { QueuePreflight } from './ReadingQueuePanel';
 import { ProcessResourcePreflight } from './ProcessResourcePreflight';
 import { ProcessResourceResult } from './ProcessResourceResult';
@@ -151,8 +151,11 @@ export function ProcessResourceModalView({
         );
     const [warningConfirmation, setWarningConfirmation] = useState<ResourceProcessingEstimate | null>(null);
     const [startFromScratchConfirmOpen, setStartFromScratchConfirmOpen] = useState(false);
+    const showPublishSavedAction = Boolean((state === 'confirm' || state === 'error') && !manualReview && !extendingBudget && canPublishSaved && onPublishSaved);
     const showWarningAction = Boolean((state === 'confirm' || state === 'error') && estimate
         && !manualReview && !extendingBudget && canPublishWithWarnings && !canPublishSaved && onPublishWithWarnings);
+    const hasFollowupPrimaryAction = (showPublishedResume && !manualReview)
+        || (state === 'error' && !pause?.gap && !manualReview);
     const warning = isReadingWarningNotice(job);
     const noticeStyle = warning ? NOTICE_STYLES.warning : NOTICE_STYLES.error;
     const failure = state === 'error' && (!pause || error !== t('llm_wiki.reading_budget_forecast_exceeded')) && !checkingBudget && !budgetRestored ? (
@@ -253,6 +256,7 @@ export function ProcessResourceModalView({
                             budgetLimit={budgetLimit} onBudgetLimit={onBudgetLimit}
                             granularity={granularity} onGranularity={onGranularity}
                             resumePublished={retryPublished || (showPublishedResume && !fresh)}
+                            showWarningHint={showWarningAction}
                             reservationPaused={reservationPaused}
                             extendingBudget={extendingBudget} extendBudgetError={extendBudgetError}
                             onExtendBudget={onExtendBudget} />
@@ -299,88 +303,31 @@ export function ProcessResourceModalView({
                     {!retryPublished && failure}
                 </div>
 
-                <div className="px-5 py-3 border-t border-[var(--border-primary)] bg-[var(--bg-secondary)] flex flex-wrap justify-end gap-2">
-                    {(state === 'confirm' || state === 'error') && !manualReview && !extendingBudget && canPublishSaved && onPublishSaved ? (
-                        <button
-                            type="button"
-                            className="px-3 py-2 border border-emerald-500/50 rounded-md text-sm font-bold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 transition-colors mr-auto"
-                            onClick={onPublishSaved}
-                        >
-                            {translate('publish_saved_action', 'Publish now')}
-                        </button>
-                    ) : null}
-                    {showWarningAction ? (
-                        <button
-                            type="button"
-                            className="px-3 py-2 border border-[var(--status-warning)] rounded-md text-sm font-bold text-[var(--status-warning)] hover:bg-[var(--bg-primary)] transition-colors mr-auto"
-                            onClick={() => { setWarningConfirmation(estimate); }}
-                        >
-                            {warningAction}
-                        </button>
-                    ) : null}
-                    {canStartFromScratch ? (
-                        <button
-                            type="button"
-                            className="px-4 py-2 border border-[var(--border-primary)] rounded-md text-sm font-bold text-[var(--text-secondary)]/80 hover:bg-[var(--bg-primary)] transition-colors"
-                            onClick={() => { setStartFromScratchConfirmOpen(true); }}
-                        >
-                            {translate('start_from_scratch', 'Start from scratch')}
-                        </button>
-                    ) : null}
-                    {state === 'confirm' ? (
-                        <>
-                            <button
-                                className="px-4 py-2 border border-[var(--border-primary)] rounded-md text-sm font-bold text-[var(--text-secondary)]/80 hover:bg-[var(--bg-primary)] transition-colors"
-                                onClick={onCancel}
-                            >
-                                {t('common.cancel', 'Cancel')}
-                            </button>
-                            <button
-                                className="px-4 py-2 rounded-md text-sm font-bold text-white bg-[var(--gnosi-primary)] hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
-                                disabled={manualReview || (!incompatible && !canStart)}
-                                data-autofocus="true"
-                                onClick={() => { if (incompatible) onReprocess(); else onStart(); }}
-                            >
-                                {incompatible || fresh ? translate('reprocess', 'Reprocess') : translate('modal_confirm', 'Process')}
-                            </button>
-                        </>
-                    ) : null}
-                    {state === 'done' || state === 'error' ? (
-                        <button
-                            className="px-4 py-2 rounded-md text-sm font-bold text-white bg-[var(--gnosi-primary)] hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
-                            onClick={onCancel}
-                        >
-                            {pause ? translate('forecast_leave_paused', 'Leave paused') : t('common.close', 'Close')}
-                        </button>
-                    ) : null}
-                    {showPublishedResume && !manualReview ? (
-                        <button
-                            type="button"
-                            disabled={!canStart}
-                            className="px-4 py-2 rounded-md text-sm font-bold text-white bg-[var(--gnosi-primary)] hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
-                            onClick={onStart}
-                        >
-                            {fresh ? translate('reprocess', 'Reprocess') : resumeLabel}
-                        </button>
-                    ) : null}
-                    {state === 'error' && !pause?.gap && !manualReview ? (
-                        <button
-                            disabled={!restartRequired && !canStart}
-                            className="px-4 py-2 rounded-md text-sm font-bold text-white bg-[var(--gnosi-primary)] hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
-                            onClick={() => { if (restartRequired) onReprocess(); else onStart(); }}
-                        >
-                            {restartRequired || fresh ? translate('reprocess', 'Reprocess') : pause ? translate('forecast_resume', 'Resume processing') : retryPublished ? resumeLabel : translate('retry', 'Retry')}
-                        </button>
-                    ) : null}
-                    {state === 'running' ? (
-                        <span className="text-xs text-[var(--text-secondary)]/60 self-center">
-                            {translate(
-                                'running_hint',
-                                'You can close; follow progress in the corner of the window.',
-                            )}
-                        </span>
-                    ) : null}
-                </div>
+                <ProcessResourceFooter
+                    canStart={canStart}
+                    canStartFromScratch={canStartFromScratch}
+                    fresh={fresh}
+                    hasFollowupPrimaryAction={hasFollowupPrimaryAction}
+                    incompatible={incompatible}
+                    manualReview={manualReview}
+                    onCancel={onCancel}
+                    onPublishSaved={onPublishSaved}
+                    onReprocess={onReprocess}
+                    onStart={onStart}
+                    onStartFromScratch={() => { setStartFromScratchConfirmOpen(true); }}
+                    onWarn={() => { setWarningConfirmation(estimate); }}
+                    pause={pause}
+                    restartRequired={restartRequired}
+                    resumeLabel={resumeLabel}
+                    retryPublished={retryPublished}
+                    showPublishedResume={showPublishedResume}
+                    showPublishSavedAction={showPublishSavedAction}
+                    showWarningAction={showWarningAction}
+                    state={state}
+                    t={t}
+                    translate={translate}
+                    warningAction={warningAction}
+                />
             </div>
         </div></ModalPortal>
             <ProcessResourceConfirmations
@@ -404,58 +351,113 @@ export function ProcessResourceModalView({
         </>, document.body);
 }
 
-interface ConfirmationsProps {
-    readonly existingLinkedNotes: number;
-    readonly showWarning: boolean;
-    readonly showStartFromScratch: boolean;
-    readonly warningAction: string;
+interface FooterProps {
+    readonly canStart: boolean;
+    readonly canStartFromScratch: boolean;
+    readonly fresh: boolean;
+    readonly hasFollowupPrimaryAction: boolean;
+    readonly incompatible: boolean;
+    readonly manualReview: boolean;
+    readonly onCancel: () => void;
+    readonly onPublishSaved?: () => void;
+    readonly onReprocess: (options?: { readonly deleteExistingNotes?: boolean }) => void;
+    readonly onStart: () => void;
+    readonly onStartFromScratch: () => void;
+    readonly onWarn: () => void;
+    readonly pause: ReturnType<typeof forecastPause>;
+    readonly restartRequired: boolean;
+    readonly resumeLabel: string;
+    readonly retryPublished: boolean;
+    readonly showPublishedResume: boolean;
+    readonly showPublishSavedAction: boolean;
+    readonly showWarningAction: boolean;
+    readonly state: ProcessResourceState;
+    readonly t: ReturnType<typeof useTranslation>['t'];
     readonly translate: (key: string, defaultValue: string, values?: Readonly<Record<string, string | number>>) => string;
-    readonly onCloseWarning: () => void;
-    readonly onConfirmWarning: () => Promise<void>;
-    readonly onCloseStartFromScratch: () => void;
-    readonly onConfirmStartFromScratch: () => void;
+    readonly warningAction: string;
 }
 
-function ProcessResourceConfirmations({
-    existingLinkedNotes, showWarning, showStartFromScratch, warningAction,
-    translate, onCloseWarning, onConfirmWarning, onCloseStartFromScratch, onConfirmStartFromScratch,
-}: ConfirmationsProps) {
-    return <>
-        {showWarning ? (
-            <ConfirmModal
-                isOpen
-                title={translate('publish_with_warnings_confirm', 'Publish notes pending verification?')}
-                message={translate('publish_with_warnings_message',
-                    'Pending notes will be marked “Pending verification” with the reason and source. No additional AI calls will be made.')}
-                confirmText={warningAction}
-                autofocusConfirm={false}
-                confirmOnEnter={false}
-                isDestructive={false}
-                onClose={onCloseWarning}
-                onConfirm={onConfirmWarning}
-            />
-        ) : null}
-        {showStartFromScratch ? (
-            <ConfirmModal
-                isOpen
-                title={translate('start_from_scratch_confirm_title', 'Start from scratch?')}
-                message={existingLinkedNotes > 0
-                    ? translate(
-                        'start_from_scratch_confirm_with_notes',
-                        'Saved progress will be discarded when processing starts. The {{count}} existing notes linked to this resource will be moved to the trash just before the new notes are written. Continue?',
-                        { count: existingLinkedNotes },
-                    )
-                    : translate(
-                        'start_from_scratch_confirm_no_notes',
-                        'Saved progress for this resource will be discarded and processing will start from the beginning. Continue?',
+const SECONDARY_BTN = 'px-3 py-2 border border-[var(--border-primary)] rounded-md text-sm font-bold text-[var(--text-secondary)]/80 hover:bg-[var(--bg-primary)] transition-colors whitespace-nowrap';
+const PRIMARY_BTN = 'px-3 py-2 rounded-md text-sm font-bold text-white bg-[var(--gnosi-primary)] hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap';
+
+function ProcessResourceFooter({
+    canStart, canStartFromScratch, fresh, hasFollowupPrimaryAction, incompatible, manualReview,
+    onCancel, onPublishSaved, onReprocess, onStart, onStartFromScratch, onWarn, pause,
+    restartRequired, resumeLabel, retryPublished, showPublishedResume, showPublishSavedAction,
+    showWarningAction, state, t, translate, warningAction,
+}: FooterProps) {
+    const hasLeftFooterAction = showPublishSavedAction || showWarningAction;
+    return (
+        <div className="px-5 py-3 border-t border-[var(--border-primary)] bg-[var(--bg-secondary)] flex flex-wrap items-center justify-end gap-2">
+            {showPublishSavedAction ? (
+                <button
+                    type="button"
+                    className="px-3 py-2 border border-emerald-500/50 rounded-md text-sm font-bold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 transition-colors mr-auto whitespace-nowrap"
+                    onClick={onPublishSaved}
+                >
+                    {translate('publish_saved_action', 'Publish now')}
+                </button>
+            ) : null}
+            {showWarningAction ? (
+                <button
+                    type="button"
+                    className="px-3 py-2 border border-[var(--status-warning)] rounded-md text-sm font-bold text-[var(--status-warning)] hover:bg-[var(--bg-primary)] transition-colors mr-auto whitespace-nowrap"
+                    onClick={onWarn}
+                >
+                    {warningAction}
+                </button>
+            ) : null}
+            {canStartFromScratch ? (
+                <button
+                    type="button"
+                    className={`${SECONDARY_BTN}${hasLeftFooterAction ? '' : ' mr-auto'}`}
+                    onClick={onStartFromScratch}
+                >
+                    {translate('start_from_scratch', 'Start from scratch')}
+                </button>
+            ) : null}
+            {state === 'confirm' ? (
+                <>
+                    <button className={SECONDARY_BTN} onClick={onCancel}>
+                        {t('common.cancel', 'Cancel')}
+                    </button>
+                    <button
+                        className={PRIMARY_BTN}
+                        disabled={manualReview || (!incompatible && !canStart)}
+                        data-autofocus="true"
+                        onClick={() => { if (incompatible) onReprocess(); else onStart(); }}
+                    >
+                        {incompatible || fresh ? translate('reprocess', 'Reprocess') : translate('modal_confirm', 'Process')}
+                    </button>
+                </>
+            ) : null}
+            {state === 'done' || state === 'error' ? (
+                <button className={hasFollowupPrimaryAction ? SECONDARY_BTN : PRIMARY_BTN} onClick={onCancel}>
+                    {pause ? translate('forecast_leave_paused', 'Leave paused') : t('common.close', 'Close')}
+                </button>
+            ) : null}
+            {showPublishedResume && !manualReview ? (
+                <button type="button" disabled={!canStart} className={PRIMARY_BTN} onClick={onStart}>
+                    {fresh ? translate('reprocess', 'Reprocess') : resumeLabel}
+                </button>
+            ) : null}
+            {state === 'error' && !pause?.gap && !manualReview ? (
+                <button
+                    disabled={!restartRequired && !canStart}
+                    className={PRIMARY_BTN}
+                    onClick={() => { if (restartRequired) onReprocess(); else onStart(); }}
+                >
+                    {restartRequired || fresh ? translate('reprocess', 'Reprocess') : pause ? translate('forecast_resume', 'Resume processing') : retryPublished ? resumeLabel : translate('retry', 'Retry')}
+                </button>
+            ) : null}
+            {state === 'running' ? (
+                <span className="text-xs text-[var(--text-secondary)]/60 self-center">
+                    {translate(
+                        'running_hint',
+                        'You can close; follow progress in the corner of the window.',
                     )}
-                confirmText={translate('start_from_scratch', 'Start from scratch')}
-                autofocusConfirm={false}
-                confirmOnEnter={false}
-                isDestructive={true}
-                onClose={onCloseStartFromScratch}
-                onConfirm={onConfirmStartFromScratch}
-            />
-        ) : null}
-    </>;
+                </span>
+            ) : null}
+        </div>
+    );
 }
