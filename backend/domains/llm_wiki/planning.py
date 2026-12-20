@@ -84,10 +84,13 @@ def validate_and_reduce_plans(
             "snapshot_id": origin.get("snapshot_id"),
             "source_url": origin.get("source_url"),
             "document_key": document_key(origin),
+            "portable": origin.get("kind") in ("text", "body", "html", "epub", "docx", "markdown"),
         }
         for origin in origins
         for segment in _mapping_list(origin.get("segments"))
     }
+    from backend.domains.llm_wiki.reading_note_identity import anchor_index, page_key
+    anchors = anchor_index(segments)
     allowed_by_field = {str(item["field_id"]): item for item in ai_dimensions}
     reduced: list[dict[str, object]] = []
     warnings: list[str] = []
@@ -113,7 +116,8 @@ def validate_and_reduce_plans(
             if first_segment_id not in segments:
                 first_segment_id = str(citations[0]["segment_id"])
             first_segment = segments[first_segment_id]
-            managed_key = _idea_key(note, first_segment, citations, segments)
+            version = _idea_key(note, first_segment, citations, segments)
+            managed_key, ambiguous = page_key(note, first_segment_id, citations, version, first_segment["origin_id"], anchors)
             if managed_key in seen_evidence:
                 continue
             seen_evidence.add(managed_key)
@@ -121,6 +125,11 @@ def validate_and_reduce_plans(
                 {
                     **note,
                     "managed_key": managed_key,
+                    **({"_physical_key": version, "_passage_anchor": anchors[0][first_segment_id],
+                        "_legacy_evidence": [first_segment["text"], {k: v for k, v in note.items()
+                                                                   if k not in ("source_segment_id", "citations")}]}
+                       if version != managed_key else {}),
+                    **({"_ambiguous_anchor": True} if ambiguous else {}),
                     "citations": citations,
                     "dimensions": validate_dimensions(
                         note.get("dimensions"),

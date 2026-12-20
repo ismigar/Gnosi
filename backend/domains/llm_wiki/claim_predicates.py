@@ -52,7 +52,8 @@ def _reversed(source: str, claim: str) -> bool:
 
 
 def changed(source: str, claim: str) -> bool:
-    if _reversed(source, claim):
+    from backend.domains.llm_wiki.claim_events import event_changed
+    if event_changed(source, claim) or _reversed(source, claim):
         return True
     if (_BEFORE.search(source) and _AFTER.search(claim)) or (_AFTER.search(source) and _BEFORE.search(claim)):
         return True

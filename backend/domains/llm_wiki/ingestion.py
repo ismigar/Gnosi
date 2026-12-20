@@ -328,8 +328,6 @@ def process_resource(
     )
     if dependencies.check_write is not None:
         dependencies.check_write()
-    if retire := getattr(dependencies.before_publication, "retire", None):
-        retire()
     if job_id:
         writing_progress(90)
     return report

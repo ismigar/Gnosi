@@ -26,6 +26,8 @@ REVIEW_SUMMARY = (
     " Keep assessment concise: give decisions and reasons for corrections and findings."
     " Do not repeat unchanged note bodies or quote catalogs in assessment. Preserve all proofs.")
 CHECK = (
+    " In assessment tie each central action, actor, recipient and condition to the note and its exact original."
+    " Treat unsupported substitutions as unresolved."
     " For each draft ask whether its title answers a question and its body explains that answer"
     " without the title. If the body echoes the title, develop it using available evidence. Correct failures. Check that the body actually explains"
     " each absorbed original, including how each example supports the principle. If evidence cannot"
@@ -191,21 +193,36 @@ def _literal_examples(plans: dict[str, Any], chunks: dict[str, dict[str, object]
 
 
 def _suspect_omission(reason: str, source: dict[str, Any]) -> bool:
-    return (bool(re.search(r"\b(?:navigat\w*|naveg\w*|boilerplate|filler|non.substantive|no substantive|"
-                           r"no idea|sense contingut|sin contenido|sans contenu)\b", reason, re.I))
-            and not reason.endswith("omitted automatically.")
-            and len(str(source.get("text", "")).split()) >= 2
-            and not re.fullmatch(r"(?:next|previous|següent|anterior|siguiente|suivant) (?:page|pàgina|página|chapter|capítol|capítulo|chapitre)[.]?",
-                                 str(source.get("text", "")).strip(), re.I))
+    # Free text claiming redundancy is not a proof of absorption.
+    text = str(source.get("text", "")).strip()
+    return len(text.split()) >= 2 and not re.fullmatch(
+        r"(?:(?:next|previous|següent|anterior|siguiente|suivant) (?:page|pàgina|página|chapter|capítol|capítulo|chapitre)"
+        r"|table of contents|índex general|tabla de contenidos|table des matières)[.]?", text, re.I)
 
 
 def missing_claims(coverage: list[dict[str, object]], notes: list[dict[str, object]],
-                   chunks: list[dict[str, object]]) -> list[str]:
+                   chunks: list[dict[str, object]], state: dict[str, Any] | None = None) -> list[str]:
+    from backend.domains.llm_wiki.review_selection import passage_occurrence
+    from backend.domains.llm_wiki.front_matter import classify_non_substantive_chunks
+    automatic = classify_non_substantive_chunks(chunks)
     cited = {str(c.get("segment_id")) for note in notes for c in records(note.get("citations"))}
-    sources = {str(s["id"]): s for chunk in chunks for s in records(chunk.get("segments"))}
-    return [f"Review omitted passage {key} ({row.get('reason')})" for row in coverage
-            if (key := str(row.get("segment_id"))) not in cited and key in sources
-            and _suspect_omission(str(row.get("reason", "")), sources[key])]
+    rows = {(str(row.get("chunk_id", "")), str(row["segment_id"])): row for row in coverage}
+    warnings = []
+    for chunk in chunks:
+        owner = str(chunk.get("id", ""))
+        for source in records(chunk.get("segments")):
+            key = str(source["id"])
+            row = rows.get((owner, key), rows.get(("", key)))
+            if not row or key in cited or (owner in automatic and automatic[owner] == row.get("reason")) or not _suspect_omission(str(row.get("reason", "")), source):
+                continue
+            message = f"Review omitted passage {key} ({row.get('reason')})"
+            warnings.append(message)
+            if state is not None:
+                occurrence = passage_occurrence(chunk, source)
+                state.setdefault("pending_audits", {}).setdefault(occurrence, {
+                    "reason": message, "chunk_id": owner, "locator": source.get("locator"),
+                    "audit_findings": ["The original lacks a cited note. Restore any independent claim or qualification."]})
+    return warnings
 
 
 def unit_audits(plans: dict[str, Any], chunks: list[dict[str, object]], *, reviewed: bool = False) -> list[str]:
@@ -213,6 +230,8 @@ def unit_audits(plans: dict[str, Any], chunks: list[dict[str, object]], *, revie
     from backend.domains.llm_wiki.review_selection import passage_key
     owners = {str(c["id"]): c for c in chunks}
     flags = []
+    from backend.domains.llm_wiki.front_matter import classify_non_substantive_chunks
+    automatic = classify_non_substantive_chunks(chunks)
     roles = opening_index(chunks)
     examples = _literal_examples(plans, owners) if reviewed else set()
     for owner, chunk in owners.items():
@@ -225,9 +244,12 @@ def unit_audits(plans: dict[str, Any], chunks: list[dict[str, object]], *, revie
                     and str(source["id"]) in examples):
                 continue
             reason = str(row.get("reason", ""))
+            if owner in automatic and automatic[owner] == reason:
+                continue
             absorbed = reason.casefold().startswith(("covered by", "consolidated", "supporting example"))
             if (row.get("claim_memory") or (source["id"] not in primary
-                    and (absorbed or _suspect_omission(reason, source) or unverified_deferral((owner, number) in roles, reason))
+                    and (absorbed or unverified_deferral((owner, number) in roles, reason)
+                         or (len(str(source.get("text", "")).split()) >= 4 and _suspect_omission(reason, source)))
                     and not _covered(plans, owners, owner, source, row))):
                 flags.append(passage_key(source))
     return flags

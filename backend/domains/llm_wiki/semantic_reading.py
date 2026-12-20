@@ -82,7 +82,7 @@ class SemanticReader:
             previous_state = self.deps.load_checkpoint(source["job"], "semantic-state")
             drafts = reusable_drafts(previous_state, self.state["identity_parts"], self.state["reading_context"],
                                      reader.origins, reader.chunks, reader.dimensions,
-                                     getattr(self.deps.reviewer, "identity", ""))
+                                     getattr(self.deps.reviewer, "identity", ""), stable_only=source.get("stable_only", False))
             if not drafts or canonical_hash(drafts) != source["digest"]:
                 raise RuntimeError("reading_estimate_changed")
             self._source_citations.update(saved_citations(previous_state))
@@ -787,12 +787,12 @@ class SemanticReader:
         self.reader.warnings.extend(w for w in source_issues if w not in self.reader.warnings)
         from backend.domains.llm_wiki.reading_units import missing_claims
         coverage = [{**row, "chunk_id": c["id"]} for c, p in reviewed for row in records(p["coverage"])]
-        self.reader.warnings.extend(missing_claims(coverage, notes, self.reader.chunks))
+        self.reader.warnings.extend(missing_claims(coverage, notes, self.reader.chunks, self.state if reviewer else None))
         self.state["final_note_count"] = len(notes)
-        self.state["completed"] = True
+        self.state["completed"] = not self.pending_count()
         self.save()
         return {"summary": global_map, "notes": notes, "warnings": self.reader.warnings,
-                "reviewed": not source_issues, "quality_review_version": REVIEW_QUALITY_VERSION,
+                "reviewed": not source_issues and not self.pending_count(), "quality_review_version": REVIEW_QUALITY_VERSION,
                 "coverage": coverage}, self.reader.models
 
 

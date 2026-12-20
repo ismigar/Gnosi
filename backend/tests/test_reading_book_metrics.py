@@ -29,6 +29,7 @@ def test_book_metrics_scoped_costs_recovery_and_policy(tmp_path, monkeypatch, ca
     state = {"plans": {k: {"notes": ["B", "C"]} for k in history}, "consolidation_history": history}
     (checkpoint / "semantic-state.json").write_text(json.dumps(state))
     missing = metrics.report(resumed, tmp_path)
+    assert missing["usd_per_validated_note"] is None
     assert missing["settled_usd"] is None and missing["notes"]["published"] == 7
     assert not (tmp_path / "llm_usage.sqlite").exists()
     assert metrics.report(folder / "first.json", tmp_path)["notes"]["published"] is None
@@ -57,6 +58,7 @@ def test_book_metrics_scoped_costs_recovery_and_policy(tmp_path, monkeypatch, ca
                       WHERE vault_path='other'""")
     result = metrics.report(resumed, tmp_path)
     assert result["settled_usd"] == pytest.approx(.35)
+    assert result["usd_per_validated_note"] == pytest.approx(.05)
     assert result["cache_read_ratio"] == .25
     assert sum(g["repeated_calls"] for g in result["usage"]) == 8
     assert sum(g["repeated_usd"] for g in result["usage"]) == pytest.approx(.28)

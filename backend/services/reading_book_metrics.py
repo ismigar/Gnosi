@@ -174,7 +174,7 @@ def report(path: Path, data_dir: Path, *, scope: tuple[str, ...] | None = None) 
             raise
         usage = []
     if not usage:
-        return dict(notes=counts, outcomes=outcomes(state, usage), usage_complete=False, usage=[], estimated_net_savings_usd=None, settled_usd=None, cache_read_ratio=None)
+        return dict(notes=counts, outcomes=outcomes(state, usage), usage_complete=False, usd_per_validated_note=None, usage=[], estimated_net_savings_usd=None, settled_usd=None, cache_read_ratio=None)
     consolidations = [g for g in usage if g["phase"] == "consolidate"]
     downstream = downstream_cost(usage, state.get("consolidation_economics", {}))
     net = None
@@ -189,8 +189,13 @@ def report(path: Path, data_dir: Path, *, scope: tuple[str, ...] | None = None) 
             net = avoided - downstream - sum(g["settled_usd"] for g in consolidations)
     measured = sum(g["measured_inputs"] for g in usage)
     complete = not any(g["unsettled"] for g in usage)
+    published = (counts or {}).get("published")
+    total = sum(g["settled_usd"] for g in usage) if complete else None
+    validated = (jobs[0].get("quality_status") == "validated" and jobs[0].get("reviewed") is True
+                 and not jobs[0].get("published_with_warnings"))
     return dict(notes=counts, outcomes=outcomes(state, usage), usage_complete=complete, usage=usage, estimated_extra_audits_and_repairs_usd=downstream, estimated_net_savings_usd=net,
-                settled_usd=sum(g["settled_usd"] for g in usage) if complete else None,
+                settled_usd=total, usd_per_validated_note=total / published if (
+                    validated and total is not None and isinstance(published, int) and published > 0) else None,
                 cache_read_ratio=sum(g["cache_reads"] for g in usage) / measured if measured else None)
 
 

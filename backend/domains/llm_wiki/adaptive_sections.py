@@ -1,6 +1,7 @@
 """Plan structured reading by workload. Keep the ordinary schedule as a cost ceiling."""
 from __future__ import annotations
 
+import os
 import re
 from collections.abc import Callable
 from typing import Any
@@ -74,21 +75,32 @@ def _short_prose(chunk: Chunk) -> bool:
 
 def _combine_short(run: list[Chunk], views: list[Any], count: Callable[[str], int],
                    limit: int, ordinary: list[list[Any]]) -> list[list[Any]]:
-    """Join pairs of complete windows without moving any boundary inside a section."""
+    """Join complete windows without moving any boundary inside a section."""
     loads = [_load(c) for c in run]
     result: list[list[Any]] = []
+    pilot = os.getenv("GNOSI_READING_PILOT_12") == "1"
     start = i = 0
     while i < len(ordinary):
         end = start + len(ordinary[i])
-        if i + 1 < len(ordinary):
-            stop = end + len(ordinary[i + 1])
+        # Pilot a third complete window only for very light prose. Avoid a
+        # tiny tail, preserve all raw-input, section and retry boundaries.
+        for width in ((3, 2) if pilot else (2,)):
+            if i + width > len(ordinary) or (width == 3 and len(ordinary) - i == 4):
+                continue
+            stop = start + sum(map(len, ordinary[i:i + width]))
             group = run[start:stop]
-            if (4 < len(group) <= 8 and len({route(c) for c in group}) == len(group)
+            if width == 3 and any(re.search(
+                    r"\b(?:above|below|preceding|following|previous|anterior|següent|siguiente|précédent|suivant)\b",
+                    str(records(c["segments"])[0]["text"]), re.I) for c in group if records(c["segments"])):
+                continue
+            if (4 * (width - 1) < len(group) <= 4 * width
+                    and len({route(c) for c in group}) == len(group)
                     and all(_short_prose(c) for c in group)
-                    and sum(loads[start:stop]) <= 1280
+                    and sum(loads[start:stop]) <= 640 * width
                     and any(j == len(group) for j, _ in _ranges(group, views[start:stop], count, limit, 0, loads[start:stop]))):
-                i += 1
+                i += width - 1
                 end = stop
+                break
         result.append(views[start:end])
         start = end
         i += 1

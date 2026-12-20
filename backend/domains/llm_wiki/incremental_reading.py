@@ -137,7 +137,7 @@ def _moved_chunks(saved: dict[str, Any], chunks: list[dict[str, object]]) -> dic
 
 
 def reusable_drafts(saved: Any, parts: dict[str, str], context: str, origins: list[dict[str, object]],
-                    chunks: list[dict[str, object]], dimensions: list[dict[str, object]], reviewer: str) -> dict[str, Any]:
+                    chunks: list[dict[str, object]], dimensions: list[dict[str, object]], reviewer: str, *, stable_only: bool = False) -> dict[str, Any]:
     if not isinstance(saved, dict) or not _eligible(saved, parts, context, origins, reviewer):
         return {}
     segments = [{**s, "origin_label": c.get("origin_label")} for c in chunks for s in records(c["segments"])]
@@ -164,6 +164,8 @@ def reusable_drafts(saved: Any, parts: dict[str, str], context: str, origins: li
             if draft:
                 flags = [passage_key(records(chunk["segments"])[i]) for i in positions]
                 if draft.pop("_refresh_context", False) or shifted:
+                    if stable_only:
+                        continue
                     refresh.add(key)
                     flags = [passage_key(s) for s in records(chunk["segments"])]
                 observations["semantic-extract-" + fingerprint([key])[:20]] = {"review_passages": flags}

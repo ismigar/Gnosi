@@ -45,180 +45,207 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
                                          getattr(runtime, "compatible_legacy_revision", None))
     from backend.domains.llm_wiki.review_synthesis import refresh_restated_claim_review
     editorial_refresh = bool(reviewer and refresh_restated_claim_review(saved, reviewer.identity))
-    draft_source = None
-    if force and reviewer and previous.get("phase") == "done" and previous.get("job_id"):
-        from backend.domains.llm_wiki.incremental_reading import reusable_drafts
-        prior = llm_wiki_storage.load_checkpoint(str(previous["job_id"]), "semantic-state")
-        saved = reusable_drafts(prior, parts, fingerprint([source_title, language]), origins, chunks,
-                                dimensions, reviewer.identity)
-        draft_source = _draft_reference(previous, saved)
-    from backend.domains.llm_wiki.front_matter import exclude_cover_audits, omitted_cover_ids
-    exclude_cover_audits(chunks, saved)
-    if any(omitted_cover_ids(c, saved.get("plans", {}).get(str(c["id"]), {})) for c in chunks):
-        warnings = [*warnings, "pdf_cover_omitted"]
+    routes = _draft_routes(previous, saved, force, reviewer, parts, fingerprint([source_title, language]),
+                           origins, chunks, dimensions)
     count, token_method = reading_price_counter(runtime.provider, runtime.model)
-    batch_size = batch_limit(batch_size, saved)
-    remaining = [chunk for chunk in chunks if str(chunk["id"]) not in saved.get("plans", {})]
     source_tokens = sum(count(str(segment.get("text", ""))) for origin in origins for segment in records(origin.get("segments")))
     budget = None
     if previous.get("job_id") or previous.get("budget_id"):
         budget = reading_budget.book_status(str(previous.get("budget_id") or ""), vault_root, str(source_table.get("id") or ""), resource_id)
-    semantic_cost = {}
     from backend.services.reading_cost_observations import observations
     budget_id = str((budget or {}).get("id") or "")
     scope = getattr(getattr(reviewer, "snapshot", None), "scope", None)
     history = observations(scope, budget_id, reviewer.provider, reviewer.model) if reviewer else []
-    joint = reading_review_forecast.Work()
-    projected = saved
-    def route_review(planned: int) -> tuple[int, int]:
-        nonlocal joint, projected
-        from backend.domains.llm_wiki.contextual_reading import ContextualReader
-        from backend.domains.llm_wiki.ingestion import IngestionDependencies
-        if reviewer is None:
-            return planned, 0
-        # Only the read-only token counter and context budget are used during planning.
-        from backend.domains.llm_wiki.reading_language import reading_language
-        prose = reading_language(language, chunks, saved)
-        reader = ContextualReader(cast(IngestionDependencies, runtime), chunks, origins, source_title, prose, index, dimensions)
-        from backend.services.reading_coverage_forecast import projected_state
-        projected = projected_state(reader, saved, reviewer.identity)
-        projected = {**projected, "risk_sampling": 1} if not saved or draft_source else projected
-        regular, joint = reading_review_forecast.allocate(reader, reviewer, saved, planned,
-            budget_id, factors.review_escalation_rate, history)
-        return regular, joint.calls - joint.followups
-    if semantic:
-        from backend.domains.llm_wiki.pdf_visual_pages import visual_pages_for_origins
-        from backend.services.reading_semantic_estimate import phase_estimate
-        semantic_cost = phase_estimate(runtime, chunks, remaining, dimensions, saved, batch_size,
-                                       visual=visual_pages_for_origins(origins) if remaining else {},
-                                       price_count=count, granularity=granularity, route_review=route_review)
-        calls = semantic_cost["planned_calls"]
-        restore_calls = 0
-        input_bound = semantic_cost["input_token_bound"]
-        output_assumed = semantic_cost["output_tokens_assumed"]
-        output_bound = semantic_cost["output_token_bound"]
-    else:
-        calls, restore_calls, input_bound, output_assumed, output_bound = _legacy_bounds(
-            runtime, dimensions, remaining, batch_size, saved, count, factors.note_ratio,
-        )
-    rates = _rates(runtime)
-    low, high, flex = _quote(runtime, rates, semantic, input_bound, output_assumed, output_bound, semantic_cost)
-    priced = rates is not None
-    review_fields = {}
-    outstanding: set[str] = set()
-    if reviewer is not None:
-        from backend.domains.llm_wiki.independent_review import validate_review_capacity
-        from backend.services.reading_semantic_estimate import independent_estimate, independent_work
-        validate_review_capacity(reviewer, chunks, dimensions, source_title, language)
-        from backend.domains.llm_wiki.review_draft_batches import additional_review_calls, check_draft_capacity
-        check_draft_capacity(reviewer, chunks, saved.get("plans", {}), dimensions, source_title, language)
-        review_rates = _rates(reviewer)
-        sampled, outstanding, targeted = independent_work(chunks, projected, reviewer.identity, granularity=granularity)
-        sample_count = len(outstanding)
-        # Forecast one extra flagged passage per remaining extraction batch. Allow
-        # every remaining passage and additional map reductions in the upper projection.
-        remaining_segments = sum(len(records(c.get("segments"))) for c in remaining)
-        raw_flags = min(semantic_cost["phase_calls"]["interpretation"], remaining_segments)
-        possible_flags = min(remaining_segments, math.ceil(raw_flags * factors.review_flag_factor)) if raw_flags else 0
-        passages = sum(len(records(c.get("segments"))) for c in chunks)
-        completed = saved.get("independent_revision") == reviewer.identity and saved.get("independent_synthesis")
-        extra_batches = additional_review_calls(reviewer, chunks, saved.get("plans", {}), sampled, dimensions, source_title, language)
-        expected_passages = min(passages, sample_count + possible_flags)
-        review_count, _ = reading_price_counter(reviewer.provider, reviewer.model)
-        typical_passage = max(1, sum(review_count(encoded(segment)) for chunk in chunks for segment in records(chunk.get("segments")))
-                              // max(1, sum(len(records(c.get("segments"))) for c in chunks)))
-        input_per_call = review_count(reviewer.instructions) + 6 * typical_passage + 4096
-        audit = independent_estimate(
-            reviewer, review_count, expected_passages, targeted, extra_batches, int(not completed), typical_passage,
-            granularity=granularity, history=tuple(history))
-        review_calls, review_input, review_output, review_bound = audit.calls, audit.inputs, audit.outputs, 16384 * audit.calls
-        possible_reviews = min(passages, sample_count + remaining_segments)
-        extra_calls = max(0, possible_reviews + extra_batches + int(not completed) - review_calls)
-        if possible_reviews > 1:
-            extra_calls += possible_reviews  # Includes intermediate evidence syntheses.
-        if (saved.get("document_editorial") or not saved.get("plans")) and not completed:
-            expected_notes = sum(len(records(p.get("notes"))) for p in records(list(saved.get("plans", {}).values())))
-            expected_notes += math.ceil(remaining_segments * factors.note_ratio)
-            # One optional bounded request per group of candidate pairs. This
-            # is a contingency estimate, not a target for notes or actual calls.
-            extra_calls += math.ceil(expected_notes / 8)
-        # Each remaining passage can also need a source-grounded correction
-        # during extraction, before its independent final audit.
-        review_low, review_high, _ = _quote(reviewer, review_rates, True, review_input, review_output, review_bound,
-            {"evidence_input_token_bound": extra_calls * input_per_call + remaining_segments * reviewer.input_budget + max(0, audit.original_inputs - review_input),
-             "evidence_output_token_bound": (extra_calls + remaining_segments) * 16384})
-        if review_low is not None and review_high is not None:
-            measured, _, _ = _quote(reviewer, review_rates, True, audit.observed_inputs, audit.observed_outputs, 0, {})
-            review_low += max(0.0, audit.observed_usd - (measured or 0))
-            review_high = max(review_low, review_high)
-        audit_cost = review_low
-        joint_low: float | None = 0.0
-        if joint.calls:
-            joint_low, joint_high = _joint_quote(reviewer, review_rates, joint)
-            if review_low is not None and review_high is not None and joint_low is not None and joint_high is not None:
-                review_low += joint_low
-                review_high += joint_high
-            semantic_cost["phase_calls"]["review"] += joint.calls
-            calls += joint.calls
-            input_bound += joint.inputs
-            output_assumed += joint.outputs
-            output_bound += joint.calls * 16384
-        breakdown = _breakdown(reviewer, review_rates, low, joint, joint_low, audit, audit_cost)
-        low = low + review_low if low is not None and review_low is not None else None
-        high = high + review_high if high is not None and review_high is not None else None
-        priced = priced and review_rates is not None
-        calls += review_calls
-        input_bound += review_input
-        output_assumed += review_output
-        output_bound += review_bound
-        semantic_cost["phase_calls"]["independent_review"] = review_calls
-        review_agent_id, review_agent_name, review_agent_managed_by = _agent_identity(reviewer)
-        # Price only the repeating reader envelope. Source material is still reviewed after a merge.
-        frame_usd = _quote(runtime, rates, True, semantic_cost.get("_review_frame", 0), 512, 0, {})[0]
-        windows = _window_rates(reviewer, review_rates, history, review_count(reviewer.instructions) + 8192,
-                                factors.review_escalation_rate, frame_usd)
-        review_fields = {"_window_rates": windows, "_reader_frame_usd": frame_usd, "phase_costs": breakdown, "_joint_cost": joint_low, "_joint_calls": joint.calls, "_audit_cost": audit_cost,
-            "_audits": len(saved.get("independent_reviews", {})) if saved.get("independent_revision") == reviewer.identity else 0,
-            "_audit_passages": expected_passages, "_synthesis": int(not completed),
-            "review_provider": reviewer.provider, "review_model": reviewer.model,
-            "review_agent_id": review_agent_id, "review_agent_name": review_agent_name,
-            "review_agent_managed_by": review_agent_managed_by,
-            "review_cost_in_per_million_usd": review_rates["cost_in"] if review_rates else None,
-            "review_cost_out_per_million_usd": review_rates["cost_out"] if review_rates else None}
-        identity = job_identity(identity, reviewer.identity)
-    agent_id, agent_name, agent_managed_by = _agent_identity(runtime)
-    review_checkpoint_job_id = str(previous.get("job_id") or "").strip()
-    can_publish_with_warnings = bool(review_checkpoint_job_id and previous.get("published_with_warnings") is not True
-                                     and not any(origin.get("kind") in {"audio", "video"} for origin in origins)
-                                     and _can_publish_with_warnings(semantic, remaining, saved))
-    from backend.services.reading_pending_passages import pending_passages
-    from backend.services.reading_progress import coverage
-    checks = pending_passages(saved, chunks, outstanding if saved.get("independent_revision") else set())
-    resume = None
-    if ((editorial_refresh or previous.get("published_with_warnings")) and not force and reviewer and not remaining
-            and chunks and previous_plans <= len(saved.get("plans", {}))):
-        raw_synthesis = review_fields.get("_synthesis")
-        synthesis_steps = raw_synthesis if isinstance(raw_synthesis, int) else 0
-        resume = _pending_steps(semantic_cost["phase_calls"], synthesis_steps, bool(checks or outstanding))
-    binding = [review_checkpoint_job_id, resume, sorted(outstanding), checks] if resume else []
-    return {"_draft_source": draft_source, "_reviewed": coverage(saved)["review_done"] if semantic else 0, **semantic_cost, **review_fields, "_reading_identity": identity, "estimate_id": fingerprint([identity, source_title, language, rates, batch_size, *([draft_source] if draft_source else []), len(saved.get("plans", {})), previous_plans, token_method, input_bound, output_assumed, low, high, flex, *binding, *([granularity] if granularity != "balanced" else [])]),
-            "granularity": granularity,
-            "agent_id": agent_id, "agent_name": agent_name, "agent_managed_by": agent_managed_by,
-            "provider": runtime.provider, "model": runtime.model, "currency": "USD", "priced": priced,
-            "processing_tier": "flex" if flex else "default",
-            "display_currency": currency_context(),
-            "cost_in_per_million_usd": rates["cost_in"] if rates else None,
-            "cost_out_per_million_usd": rates["cost_out"] if rates else None,
-            "incompatible_saved_chunks": max(0, previous_plans-len(saved.get("plans", {}))),
-            "chunks_total": len(chunks), "saved_chunks": len(saved.get("plans", {})), "remaining_chunks": len(remaining),
-            "batch_size": batch_size, "planned_calls": calls, "memory_restore_calls": restore_calls,
-            "source_token_bound": source_tokens, "token_count_method": token_method, "input_token_bound": input_bound,
-            "output_tokens_assumed": output_assumed, "output_token_bound": output_bound,
-            "cost_usd": low, "cost_with_repairs_usd": high, "budget": budget, "warnings": warnings, "_editorial_refresh": editorial_refresh,
-            "pending_verifications": checks, "pending_review_steps": resume,
-            "can_publish_saved_review": previous.get("published_with_warnings") is not True and _can_publish_saved(semantic, remaining, saved),
-            "can_publish_with_warnings": can_publish_with_warnings,
-            "review_checkpoint_job_id": review_checkpoint_job_id if can_publish_with_warnings else None}
+
+    def quote(saved: dict[str, Any], draft_source: dict[str, Any] | None, batch_size: int,
+              identity: str, warnings: list[Any]) -> dict[str, Any]:
+        semantic_cost: dict[str, Any] = {}
+        from backend.domains.llm_wiki.front_matter import exclude_cover_audits, omitted_cover_ids
+        exclude_cover_audits(chunks, saved)
+        if any(omitted_cover_ids(c, saved.get("plans", {}).get(str(c["id"]), {})) for c in chunks):
+            warnings = [*warnings, "pdf_cover_omitted"]
+        batch_size = batch_limit(batch_size, saved)
+        remaining = [chunk for chunk in chunks if str(chunk["id"]) not in saved.get("plans", {})]
+        joint = reading_review_forecast.Work()
+        projected = saved
+        def route_review(planned: int) -> tuple[int, int]:
+            nonlocal joint, projected
+            from backend.domains.llm_wiki.contextual_reading import ContextualReader
+            from backend.domains.llm_wiki.ingestion import IngestionDependencies
+            if reviewer is None:
+                return planned, 0
+            # Only the read-only token counter and context budget are used during planning.
+            from backend.domains.llm_wiki.reading_language import reading_language
+            prose = reading_language(language, chunks, saved)
+            reader = ContextualReader(cast(IngestionDependencies, runtime), chunks, origins, source_title, prose, index, dimensions)
+            from backend.services.reading_coverage_forecast import projected_state
+            projected = projected_state(reader, saved, reviewer.identity)
+            projected = {**projected, "risk_sampling": 1} if not saved or draft_source else projected
+            regular, joint = reading_review_forecast.allocate(reader, reviewer, saved, planned,
+                budget_id, factors.review_escalation_rate, history)
+            return regular, joint.calls - joint.followups
+        if semantic:
+            from backend.domains.llm_wiki.pdf_visual_pages import visual_pages_for_origins
+            from backend.services.reading_semantic_estimate import phase_estimate
+            semantic_cost = phase_estimate(runtime, chunks, remaining, dimensions, saved, batch_size,
+                                           visual=visual_pages_for_origins(origins) if remaining else {},
+                                           price_count=count, granularity=granularity, route_review=route_review)
+            calls = semantic_cost["planned_calls"]
+            restore_calls = 0
+            input_bound = semantic_cost["input_token_bound"]
+            output_assumed = semantic_cost["output_tokens_assumed"]
+            output_bound = semantic_cost["output_token_bound"]
+        else:
+            calls, restore_calls, input_bound, output_assumed, output_bound = _legacy_bounds(
+                runtime, dimensions, remaining, batch_size, saved, count, factors.note_ratio,
+            )
+        rates = _rates(runtime)
+        low, high, flex = _quote(runtime, rates, semantic, input_bound, output_assumed, output_bound, semantic_cost)
+        priced = rates is not None
+        review_fields = {}
+        outstanding: set[str] = set()
+        if reviewer is not None:
+            from backend.domains.llm_wiki.independent_review import validate_review_capacity
+            from backend.services.reading_semantic_estimate import independent_estimate, independent_work
+            validate_review_capacity(reviewer, chunks, dimensions, source_title, language)
+            from backend.domains.llm_wiki.review_draft_batches import additional_review_calls, check_draft_capacity
+            check_draft_capacity(reviewer, chunks, saved.get("plans", {}), dimensions, source_title, language)
+            review_rates = _rates(reviewer)
+            sampled, outstanding, targeted = independent_work(chunks, projected, reviewer.identity, granularity=granularity)
+            sample_count = len(outstanding)
+            # Forecast one extra flagged passage per remaining extraction batch. Allow
+            # every remaining passage and additional map reductions in the upper projection.
+            remaining_segments = sum(len(records(c.get("segments"))) for c in remaining)
+            raw_flags = min(semantic_cost["phase_calls"]["interpretation"], remaining_segments)
+            possible_flags = min(remaining_segments, math.ceil(raw_flags * factors.review_flag_factor)) if raw_flags else 0
+            passages = sum(len(records(c.get("segments"))) for c in chunks)
+            completed = saved.get("independent_revision") == reviewer.identity and saved.get("independent_synthesis")
+            extra_batches = additional_review_calls(reviewer, chunks, saved.get("plans", {}), sampled, dimensions, source_title, language)
+            expected_passages = min(passages, sample_count + possible_flags)
+            review_count, _ = reading_price_counter(reviewer.provider, reviewer.model)
+            typical_passage = max(1, sum(review_count(encoded(segment)) for chunk in chunks for segment in records(chunk.get("segments")))
+                                  // max(1, sum(len(records(c.get("segments"))) for c in chunks)))
+            input_per_call = review_count(reviewer.instructions) + 6 * typical_passage + 4096
+            audit = independent_estimate(
+                reviewer, review_count, expected_passages, targeted, extra_batches, int(not completed), typical_passage,
+                granularity=granularity, history=tuple(history))
+            review_calls, review_input, review_output, review_bound = audit.calls, audit.inputs, audit.outputs, 16384 * audit.calls
+            possible_reviews = min(passages, sample_count + remaining_segments)
+            extra_calls = max(0, possible_reviews + extra_batches + int(not completed) - review_calls)
+            if possible_reviews > 1:
+                extra_calls += possible_reviews  # Includes intermediate evidence syntheses.
+            if (saved.get("document_editorial") or not saved.get("plans")) and not completed:
+                expected_notes = sum(len(records(p.get("notes"))) for p in records(list(saved.get("plans", {}).values())))
+                expected_notes += math.ceil(remaining_segments * factors.note_ratio)
+                # One optional bounded request per group of candidate pairs. This
+                # is a contingency estimate, not a target for notes or actual calls.
+                extra_calls += math.ceil(expected_notes / 8)
+            # Each remaining passage can also need a source-grounded correction
+            # during extraction, before its independent final audit.
+            review_low, review_high, _ = _quote(reviewer, review_rates, True, review_input, review_output, review_bound,
+                {"evidence_input_token_bound": extra_calls * input_per_call + remaining_segments * reviewer.input_budget + max(0, audit.original_inputs - review_input),
+                 "evidence_output_token_bound": (extra_calls + remaining_segments) * 16384})
+            if review_low is not None and review_high is not None:
+                measured, _, _ = _quote(reviewer, review_rates, True, audit.observed_inputs, audit.observed_outputs, 0, {})
+                review_low += max(0.0, audit.observed_usd - (measured or 0))
+                review_high = max(review_low, review_high)
+            audit_cost = review_low
+            joint_low: float | None = 0.0
+            if joint.calls:
+                joint_low, joint_high = _joint_quote(reviewer, review_rates, joint)
+                if review_low is not None and review_high is not None and joint_low is not None and joint_high is not None:
+                    review_low += joint_low
+                    review_high += joint_high
+                semantic_cost["phase_calls"]["review"] += joint.calls
+                calls += joint.calls
+                input_bound += joint.inputs
+                output_assumed += joint.outputs
+                output_bound += joint.calls * 16384
+            breakdown = _breakdown(reviewer, review_rates, low, joint, joint_low, audit, audit_cost)
+            low = low + review_low if low is not None and review_low is not None else None
+            high = high + review_high if high is not None and review_high is not None else None
+            priced = priced and review_rates is not None
+            calls += review_calls
+            input_bound += review_input
+            output_assumed += review_output
+            output_bound += review_bound
+            semantic_cost["phase_calls"]["independent_review"] = review_calls
+            review_agent_id, review_agent_name, review_agent_managed_by = _agent_identity(reviewer)
+            # Price only the repeating reader envelope. Source material is still reviewed after a merge.
+            frame_usd = _quote(runtime, rates, True, semantic_cost.get("_review_frame", 0), 512, 0, {})[0]
+            windows = _window_rates(reviewer, review_rates, history, review_count(reviewer.instructions) + 8192,
+                                    factors.review_escalation_rate, frame_usd)
+            review_fields = {"_window_rates": windows, "_reader_frame_usd": frame_usd, "phase_costs": breakdown, "_joint_cost": joint_low, "_joint_calls": joint.calls, "_audit_cost": audit_cost,
+                "_audits": len(saved.get("independent_reviews", {})) if saved.get("independent_revision") == reviewer.identity else 0,
+                "_audit_passages": expected_passages, "_synthesis": int(not completed),
+                "review_provider": reviewer.provider, "review_model": reviewer.model,
+                "review_agent_id": review_agent_id, "review_agent_name": review_agent_name,
+                "review_agent_managed_by": review_agent_managed_by,
+                "review_cost_in_per_million_usd": review_rates["cost_in"] if review_rates else None,
+                "review_cost_out_per_million_usd": review_rates["cost_out"] if review_rates else None}
+            identity = job_identity(identity, reviewer.identity)
+        agent_id, agent_name, agent_managed_by = _agent_identity(runtime)
+        review_checkpoint_job_id = str(previous.get("job_id") or "").strip()
+        can_publish_with_warnings = bool(review_checkpoint_job_id and previous.get("published_with_warnings") is not True
+                                         and not any(origin.get("kind") in {"audio", "video"} for origin in origins)
+                                         and _can_publish_with_warnings(semantic, remaining, saved))
+        from backend.services.reading_pending_passages import pending_passages
+        from backend.services.reading_progress import coverage
+        checks = pending_passages(saved, chunks, outstanding if saved.get("independent_revision") else set())
+        resume = None
+        if ((editorial_refresh or previous.get("published_with_warnings")) and not force and reviewer and not remaining
+                and chunks and previous_plans <= len(saved.get("plans", {}))):
+            raw_synthesis = review_fields.get("_synthesis")
+            synthesis_steps = raw_synthesis if isinstance(raw_synthesis, int) else 0
+            resume = _pending_steps(semantic_cost["phase_calls"], synthesis_steps, bool(checks or outstanding))
+        binding = [review_checkpoint_job_id, resume, sorted(outstanding), checks] if resume else []
+        return {"_draft_source": draft_source, "_reviewed": coverage(saved)["review_done"] if semantic else 0, **semantic_cost, **review_fields, "_reading_identity": identity, "estimate_id": fingerprint([identity, source_title, language, rates, batch_size, *([draft_source] if draft_source else []), len(saved.get("plans", {})), previous_plans, token_method, input_bound, output_assumed, low, high, flex, *binding, *([granularity] if granularity != "balanced" else [])]),
+                "granularity": granularity,
+                "agent_id": agent_id, "agent_name": agent_name, "agent_managed_by": agent_managed_by,
+                "provider": runtime.provider, "model": runtime.model, "currency": "USD", "priced": priced,
+                "processing_tier": "flex" if flex else "default",
+                "display_currency": currency_context(),
+                "cost_in_per_million_usd": rates["cost_in"] if rates else None,
+                "cost_out_per_million_usd": rates["cost_out"] if rates else None,
+                "incompatible_saved_chunks": max(0, previous_plans-len(saved.get("plans", {}))),
+                "chunks_total": len(chunks), "saved_chunks": len(saved.get("plans", {})), "remaining_chunks": len(remaining),
+                "batch_size": batch_size, "planned_calls": calls, "memory_restore_calls": restore_calls,
+                "source_token_bound": source_tokens, "token_count_method": token_method, "input_token_bound": input_bound,
+                "output_tokens_assumed": output_assumed, "output_token_bound": output_bound,
+                "cost_usd": low, "cost_with_repairs_usd": high, "budget": budget, "warnings": warnings, "_editorial_refresh": editorial_refresh,
+                "pending_verifications": checks, "pending_review_steps": resume,
+                "can_publish_saved_review": previous.get("published_with_warnings") is not True and _can_publish_saved(semantic, remaining, saved),
+                "can_publish_with_warnings": can_publish_with_warnings,
+                "review_checkpoint_job_id": review_checkpoint_job_id if can_publish_with_warnings else None}
+
+    options = [quote(state, source, batch_size, identity, warnings) for state, source in routes]
+    return _economical_route(options)
+
+
+def _economical_route(options: list[dict[str, Any]]) -> dict[str, Any]:
+    return min((r for r in options if r["priced"] and r["cost_usd"] is not None),
+               key=lambda r: (r["cost_usd"], r["planned_calls"]), default=options[0])
+
+
+def _draft_routes(previous: dict[str, Any], saved: dict[str, Any], force: bool, reviewer: Any,
+                  parts: dict[str, str], context: str, origins: list[dict[str, object]],
+                  chunks: list[dict[str, object]], dimensions: list[dict[str, object]]
+                  ) -> list[tuple[dict[str, Any], dict[str, Any] | None]]:
+    from backend.domains.llm_wiki.incremental_reading import reusable_drafts
+    if not (force and reviewer and previous.get("phase") == "done" and previous.get("job_id")):
+        return [(saved, None)]
+    prior = llm_wiki_storage.load_checkpoint(str(previous["job_id"]), "semantic-state")
+    args = (prior, parts, context, origins, chunks, dimensions, reviewer.identity)
+    drafts = reusable_drafts(*args)
+    if not drafts:
+        return [({}, None)]
+    # Freshly interpreted passages use the normal risk and sampling policy.
+    # A shifted draft may never be used without its mandatory recheck.
+    routes: list[tuple[dict[str, Any], dict[str, Any] | None]] = [(drafts, _draft_reference(previous, drafts)), ({}, None)]
+    stable = reusable_drafts(*args, stable_only=True)
+    if stable and len(stable["plans"]) < len(drafts["plans"]):
+        routes.append((stable, {"job": str(previous["job_id"]), "digest": canonical_hash(stable), "stable_only": True}))
+    return routes
 
 
 def _draft_reference(previous: dict[str, Any], saved: dict[str, Any]) -> dict[str, str] | None:

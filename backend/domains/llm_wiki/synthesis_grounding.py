@@ -37,7 +37,8 @@ def with_support(payload: dict[str, Any]) -> dict[str, Any]:
     schema = obj({**base["properties"], "support": _SUPPORT})
     return {**payload, "output_schema": schema, "instruction": payload["instruction"] +
             " In support, link each central claim including thesis lines to its supporting findings. Use 1-based "
-            "sentence numbers across the summary (skip tag lines) and 1-based findings indices. Omit links "
+            "sentence numbers across the summary (skip tag lines) and 1-based findings indices. Match the actor, "
+            "action, recipient, direction and conditions to the exact original for each link. Omit links "
             "when the source is available only in the maps. Use empty arrays for unused fields."}
 
 
