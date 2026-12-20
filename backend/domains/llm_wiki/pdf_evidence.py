@@ -42,7 +42,7 @@ def bind_pages(path: Path, segments: list[dict[str, object]]) -> list[dict[str, 
 
 def nonblank(path: Path, number: int) -> bool:
     """Check even simple vector shapes when no OCR bitmap was produced."""
-    import pypdfium2 as pdfium  # type: ignore[import-untyped]  # Third-party adapter lacks py.typed.
+    import pypdfium2 as pdfium
     from PIL import ImageChops
 
     with PDFIUM_LOCK, pdfium.PdfDocument(str(path)) as document, ExitStack() as stack:

@@ -46,7 +46,7 @@ def _span(value: Any) -> int:
 
 
 def blocks(soup: Any, structure: HeadingContext, **location: object) -> list[dict[str, object]]:
-    from bs4 import Comment, NavigableString, Tag
+    from bs4.element import Comment, NavigableString, Tag
 
     for element in soup.find_all(["head", "script", "style", "noscript", "nav", "template"]):
         element.decompose()

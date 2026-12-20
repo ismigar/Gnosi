@@ -19,7 +19,7 @@ def downstream_cost(usage: list[Row], sample: Row) -> float | None:
         return 0.0
     if not sample.get("selected"):
         return None
-    return total * sample["extra"] / sample["selected"]
+    return float(total * sample["extra"] / sample["selected"])
 
 
 def _windows(engine: Any, plans: Row, mix: Counter[str]) -> Row:

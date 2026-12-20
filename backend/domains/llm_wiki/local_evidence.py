@@ -8,6 +8,7 @@ from backend.domains.llm_wiki import synthesis_grounding as grounding
 from backend.domains.llm_wiki.claim_alignment import terms
 from backend.domains.llm_wiki.pdf_page_context import _open_inline_edge
 from backend.domains.llm_wiki.quantity_checks import _values
+from backend.domains.llm_wiki.technical_terms import retrieval_terms
 
 # Concept keys rank candidates only. They must never authorize publication.
 _GROUPS = (
@@ -49,7 +50,7 @@ def _numeric_source(claim: str, text: str) -> str:
     candidates = [s for s in re.split(r"(?<=[.!?])\s+", text)
                   if values and s.endswith((".", "!", "?")) and values == _values(s)
                   and (len(terms(s) & terms(claim)) >= 2 or len(concepts(s) & concepts(claim)) >= 3)
-                  and not grounding._conflict(claim, [s], {s: grounding.retrieval_terms(s)})]
+                  and not grounding._conflict(claim, [s], {s: retrieval_terms(s)})]
     return candidates[0] if len(candidates) == 1 else ""
 
 
@@ -98,10 +99,10 @@ def recover(answer: dict[str, Any], findings: list[str], pages: dict[int, str],
     pending = [number for number, _, _ in grounding.disputes(updated, linked, reviewed)]
     review_links = []
     for number, i in enumerate(indices, 1):
-        claim_terms = grounding.retrieval_terms(parts[i])
-        ranked = sorted(evidence, key=lambda q: len(claim_terms & grounding.retrieval_terms(q)), reverse=True)
+        claim_terms = retrieval_terms(parts[i])
+        ranked = sorted(evidence, key=lambda q: len(claim_terms & retrieval_terms(q)), reverse=True)
         candidates = [dict(quote=q, page=_unique_page(q, pages)) for q in ranked[:3]
-                      if claim_terms & grounding.retrieval_terms(q)]
+                      if claim_terms & retrieval_terms(q)]
         review_links.append(dict(sentence=number, claim=parts[i], candidates=candidates,
                                  disputed=number in pending))
     return dict(candidate=updated["summary"], support=support, findings=linked,

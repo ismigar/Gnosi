@@ -14,7 +14,7 @@ from pathlib import Path
 import sqlite3
 from typing import Any
 
-from backend.config.data_dir import resolve_data_dir
+from backend.config.data_dir import resolve_data_dir as resolve_data_dir
 
 from backend.services.consolidation_cost import downstream_cost, marginal
 from backend.services.reading_outcomes import operation, outcomes, unchanged
@@ -229,7 +229,7 @@ def consolidation_worthwhile(engine: Any) -> bool:
             estimate = result["estimated_net_savings_usd"]
             if estimate is not None and len(result["notes"]["recoverable_chunks"]) >= 5 and sum(
                     g["initial_reviews"] for g in result["usage"]) >= 5:
-                return estimate >= 0
+                return bool(estimate >= 0)
             break
     except (sqlite3.Error, RuntimeError, OSError, ValueError, TypeError, KeyError, AttributeError):
         return True

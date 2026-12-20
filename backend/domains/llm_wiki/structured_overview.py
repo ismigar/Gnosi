@@ -97,7 +97,7 @@ def extract_with_overview(engine: Any) -> str:
         state["overview_route"] = "full"
         state.pop("reference_outline", None)
         engine.save()
-        return engine.overview()
+        return str(engine.overview())
     state["global_map"] = progress(engine, initial)
     engine.save()
     return str(state["global_map"])
