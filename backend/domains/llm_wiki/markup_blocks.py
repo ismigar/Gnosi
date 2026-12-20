@@ -4,13 +4,14 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import Any
 
+from backend.domains.llm_wiki.markup_inline import preserve_inline
 from backend.domains.llm_wiki.source_structure import HeadingContext
 
 _HEADINGS = {f"h{n}" for n in range(1, 7)}
 _BLOCKS = _HEADINGS | {
     "address", "article", "aside", "blockquote", "caption", "dd", "details", "div", "dl", "dt",
     "figcaption", "figure", "footer", "header", "li", "main", "ol", "p", "pre", "section", "summary",
-    "table", "ul",
+    "table", "ul", "image-alt",
 }
 
 
@@ -49,6 +50,7 @@ def blocks(soup: Any, structure: HeadingContext, **location: object) -> list[dic
 
     for element in soup.find_all(["head", "script", "style", "noscript", "svg", "nav", "template"]):
         element.decompose()
+    preserve_inline(soup)
     table = 0
 
     def walk(node: Tag, kind: str = "") -> Iterator[tuple[str, dict[str, object]]]:
@@ -62,9 +64,7 @@ def blocks(soup: Any, structure: HeadingContext, **location: object) -> list[dic
                 pending.append(str(child))
             elif isinstance(child, Tag):
                 if child.name not in _BLOCKS:
-                    if child.name == "br":
-                        pending.append(" ")
-                    elif child.find(list(_BLOCKS)) is None:
+                    if child.find(list(_BLOCKS)) is None:
                         pending.append(child.get_text())
                     else:
                         yield "".join(pending), marker
@@ -77,6 +77,8 @@ def blocks(soup: Any, structure: HeadingContext, **location: object) -> list[dic
                     heading = child.get_text(" ", strip=True)
                     if heading:
                         structure.push(int(child.name[1]), heading)
+                elif child.name == "image-alt":
+                    yield child.get_text(), {"block": "image-alt", "image": child.get("position")}
                 elif child.name == "table":
                     table += 1
                     yield from _table(child, table)
@@ -84,10 +86,17 @@ def blocks(soup: Any, structure: HeadingContext, **location: object) -> list[dic
                     yield from walk(child, child.name if child.name in {"dt", "dd", "figcaption"} else kind)
         yield "".join(pending), marker
 
+    return _segments(walk(soup.body or soup), structure, location)
+
+
+def _segments(rows: Iterator[tuple[str, dict[str, object]]], structure: HeadingContext,
+              location: dict[str, object]) -> list[dict[str, object]]:
     segments: list[dict[str, object]] = []
-    for value, marker in walk(soup.body or soup):
+    for value, marker in rows:
         text = " ".join(value.split())
         if text:
+            if "[MathML]" in text:
+                marker = {**marker, "requires_visual_review": True}
             segments.append({"text": text, "locator": {**location, **structure.locator(),
                                                        "paragraph": len(segments) + 1, **marker}})
     return segments

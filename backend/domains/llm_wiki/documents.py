@@ -91,7 +91,7 @@ def extract_pdf(
             header = re.sub(r"\d+", "#", text.partition("\n")[0])
             sparse = density < 260 or (density < 500 and header in seen_headers)
             seen_headers.add(header)
-            mixed = bool(text and sparse and getattr(page, "images", ()))
+            mixed = bool(text and getattr(page, "images", ()))
             if (density < 30 and shutil.which("tesseract")) or mixed:
                 try:
                     if pdfium is None:
@@ -104,7 +104,7 @@ def extract_pdf(
                         with PDFIUM_LOCK, ExitStack() as rendered:
                             pdf_page = pdfium[page_number - 1]
                             rendered.callback(pdf_page.close)
-                            crop = image_crop(pdf_page) if mixed else (0, 0, 0, 0)
+                            crop = image_crop(pdf_page, dense=not sparse) if mixed else (0, 0, 0, 0)
                             if crop is not None:
                                 if not shutil.which("tesseract"):
                                     raise RuntimeError("Tesseract is unavailable for a mixed image page")

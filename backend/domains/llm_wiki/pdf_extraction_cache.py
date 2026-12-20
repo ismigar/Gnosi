@@ -12,7 +12,7 @@ from filelock import FileLock
 
 from backend.utils.safe_io import safe_write_json
 
-EXTRACTION_VERSION = 4
+EXTRACTION_VERSION = 5
 
 
 def ocr_profile() -> str:
