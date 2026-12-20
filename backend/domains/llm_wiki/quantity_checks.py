@@ -84,6 +84,14 @@ def discrepancies(note: dict[str, Any], sources: list[dict[str, object]] | None 
     if not any(c.isnumeric() for c in claim):
         return []
     evidence = "\n".join(str(c.get("quote", "")) for c in records(note.get("citations")))
+    from backend.domains.llm_wiki.measurement_guard import same_measurement, math_conflict
+
+    if (not any(c.isnumeric() for c in str(note.get("title", "")))
+            and same_measurement(str(note.get("body_md", "")), evidence)
+            and (sources is None or not _cut_quote(note, sources))):
+        return []
+    if math_conflict(claim, [evidence]):
+        return ["Verify the bound, sign, fraction, exponent and units against the original."]
     available = _values(evidence)
     if asserted and not available:
         return ["Verify the numbers or dates in this note against the original. Its quotes contain no digits."]

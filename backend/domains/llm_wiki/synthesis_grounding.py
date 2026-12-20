@@ -9,6 +9,7 @@ from backend.domains.llm_wiki.claim_alignment import disconnected, incompatible,
 from backend.domains.llm_wiki.contextual_reading import ContextualReader, fingerprint
 from backend.domains.llm_wiki.independent_review import fits_review
 from backend.domains.llm_wiki.quantity_checks import _values
+from backend.domains.llm_wiki.measurement_guard import math_conflict, converted_statement
 from backend.domains.llm_wiki.semantic_contracts import MAP_SCHEMA, obj, validate_schema
 from backend.domains.llm_wiki.technical_terms import retrieval_terms
 
@@ -61,8 +62,10 @@ def links(answer: dict[str, Any], count: int) -> dict[int, list[int]]:
 
 def _conflict(claim: str, quotes: list[str], index: dict[str, set[str]],
               bridges: set[str] | None = None) -> bool:
-    if claim in quotes:
+    if claim in quotes or converted_statement(claim, quotes):
         return False
+    if math_conflict(claim, quotes):
+        return True
     values = _values(claim)
     if values:
         missing = values.copy()
@@ -132,7 +135,8 @@ def grounded(answer: dict[str, Any], findings: list[dict[str, object]],
         claim = parts[i]
         quotes = [originals[k] for k in selections.get(number, []) if originals[k]] or list(evidence)
         # A supplied link must not hide a better source matching the named subject.
-        if number in selections and _values(claim) and incompatible(claim, list(evidence)):
+        if (number in selections and _values(claim) and not converted_statement(claim, quotes)
+                and incompatible(claim, list(evidence))):
             quotes = list(evidence)
         elif not _conflict(claim, quotes, index, bridges):
             continue

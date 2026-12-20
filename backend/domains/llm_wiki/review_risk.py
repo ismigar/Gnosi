@@ -30,7 +30,7 @@ def high_risk(text: str, note: dict[str, object]) -> bool:
 
 
 def missing_limits(text: str, notes: list[dict[str, object]]) -> bool:
-    from backend.domains.llm_wiki.claim_alignment import CONDITION, conditional_frames
+    from backend.domains.llm_wiki.claim_alignment import CONDITION, conditional_frames, semantic_conflict
     from backend.domains.llm_wiki.quantity_checks import _NUMBER, _DATE, _WRITTEN_DATE
 
     def limits(value: str) -> Counter[str]:
@@ -39,10 +39,16 @@ def missing_limits(text: str, notes: list[dict[str, object]]) -> bool:
         found.update(" ".join(m[0].split()) for m in _NUMBER.finditer(value) if m[2] or notes)
         return found
 
+    from backend.domains.llm_wiki.measurement_guard import same_measurement, math_conflict
+
+    bodies = [str(n.get("body_md", "")) for n in notes]
+    if len(bodies) == 1 and same_measurement(bodies[0], text):
+        return False
+    if any(semantic_conflict(body, [text]) or math_conflict(body, [text]) for body in bodies):
+        return True
     expected = limits(text)
     if not expected:
         return False
-    bodies = [str(n.get("body_md", "")) for n in notes]
     prose = " ".join(bodies)
     if not expected <= limits(prose):
         return True

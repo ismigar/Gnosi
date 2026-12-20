@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 
+from backend.domains.llm_wiki.claim_roles import semantic_conflict as semantic_conflict
 from backend.domains.llm_wiki.quantity_checks import _NUMBER, _values
 
 CONDITION = re.compile(
@@ -66,6 +67,8 @@ def conditional_frames(text: str) -> Counter[tuple[frozenset[str], frozenset[str
 
 def incompatible(claim: str, quotes: list[str]) -> bool:
     """Compare subject before considering value, including short names and row labels."""
+    if semantic_conflict(claim, quotes):
+        return True
     if not (_NUMBER.search(claim) or any(_direction(claim)) or any(CONDITION.search(q) for q in quotes)):
         return False
     sources = [part for q in quotes for part in clauses(q)]
@@ -83,7 +86,12 @@ def _unmatched(claim: str, clauses: list[str]) -> bool:
     best = [part for part, score in zip(clauses, scores) if score == peak]
     direction = _direction(claim)
     values = _values(claim)
+    from backend.domains.llm_wiki.measurement_guard import math_conflict, same_measurement
     for part in best:
+        if values and same_measurement(claim, part):
+            return False
+        if values and math_conflict(claim, [part]):
+            continue
         if len(values) > 1 and _numbers(claim) != _numbers(part):
             continue
         if values and not values <= _values(part):
