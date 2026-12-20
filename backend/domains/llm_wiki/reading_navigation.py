@@ -7,7 +7,7 @@ from typing import Any
 
 from backend.domains.llm_wiki.chunking import records
 from backend.domains.llm_wiki.review_risk import _SIGNAL
-from backend.domains.llm_wiki.semantic_context import terms
+from backend.domains.llm_wiki.technical_terms import retrieval_terms
 
 
 def navigation(engine: Any, chunks: list[dict[str, Any]], overview: str) -> str:
@@ -24,8 +24,8 @@ def _shorten(count: Callable[[str], int], query: str, overview: str) -> str:
     parts = re.split(r"(?<=[.!?])\s+|\n{2,}", overview)
     if len(parts) < 5:
         return overview
-    words = terms(query)
-    matches = {i for i, part in enumerate(parts) if terms(part) & words}
+    words = retrieval_terms(query)
+    matches = {i for i, part in enumerate(parts) if retrieval_terms(part) & words}
     if not matches:
         return overview
     keep = {0, 1, len(parts) - 1, *matches}
