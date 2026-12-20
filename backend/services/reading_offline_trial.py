@@ -14,20 +14,29 @@ from typing import Any
 
 from pypdf import PdfReader
 
-from backend.domains.llm_wiki.local_evidence import _unique_page, continuation, recover
+from backend.domains.llm_wiki.local_evidence import _unique_page, continuation, recover, review_context
 from backend.domains.llm_wiki.reading_identity import canonical_hash
 from backend.services.llm_wiki_pdf_annotations import _find_quote_position
 from backend.services.reading_comparison import prepare
+
+
+def trial_origin(origin: dict[str, Any], pdf: Path, digest: str) -> dict[str, Any]:
+    """Attach the verified tail to a copy before creating a sample reader."""
+    if hashlib.sha256(pdf.read_bytes()).hexdigest() != digest:
+        raise ValueError("Source PDF changed")
+    pages = {s["locator"]["page"]: s["text"] for s in origin["segments"]}
+    edges = [dict(page=n-1, text=pages[n-1], continuation=text)
+             for n, text in _context(pdf, pages).items()]
+    return {**origin, "_trial_edges": edges}
 
 
 def recheck(raw: bytes, digest: str, pdf: Path, folder: Path) -> dict[str, Any]:
     schedule, sources = prepare(raw, digest)
     item = next(x for x in schedule if x["run"] == folder.name)
     book = next(x for x in json.loads(raw)["books"] if x["code"] == item["source"])
-    if hashlib.sha256(pdf.read_bytes()).hexdigest() != book["sha"]:
-        raise ValueError("Source PDF changed")
+    origin = trial_origin(sources[item["source"]], pdf, book["sha"])
     pages = {int(k): v for k, v in book["pages"].items()}
-    context = _context(pdf, pages)
+    context = {edge["page"]+1: edge["continuation"] for edge in origin["_trial_edges"]}
 
     def load(name: str) -> Any:
         return json.loads((folder / name).read_bytes())
@@ -50,6 +59,8 @@ def recheck(raw: bytes, digest: str, pdf: Path, folder: Path) -> dict[str, Any]:
     if len(passages) != len(pages) or not drafts or any(not n["quotes"] for n in drafts):
         raise ValueError("Missing draft or evidence")
     verified: dict[str, int] = {}
+    segment_pages = {s["id"]: s["locator"]["page"] for s in segments}
+    expanded: dict[str, str] = {}
 
     def locate(quote: str) -> int:
         if quote not in verified:
@@ -59,16 +70,68 @@ def recheck(raw: bytes, digest: str, pdf: Path, folder: Path) -> dict[str, Any]:
             verified[quote] = page
         return verified[quote]
 
-    locations = [[locate(q.strip()) for q in note["quotes"]] for note in drafts]
+    plans = [n for plan in state["plans"].values() for n in plan["notes"]]
+    locations = []
+    for note in drafts:
+        row = []
+        for raw_quote in note["quotes"]:
+            quote = raw_quote.strip()
+            if sum(text.count(quote) for text in pages.values()) > 1:
+                bound = {segment_pages[c["segment_id"]] for n in plans if n["title"] == note.get("title")
+                         and n["body_md"] == note.get("body_md") for c in n["citations"] if c["quote"].strip() == quote}
+                page, anchor = _expand(quote, pages, bound)
+                expanded[f"{page}:{quote}"] = anchor
+                quote = anchor
+            row.append(locate(quote))
+        locations.append(row)
+    corrections = _corrections(state, segment_pages, pages, locate)
+    audits = list(state.get("pending_audits", {}).values())
+    review = review_context({"phase": "source-audit"}, [origin], segments)
     result: dict[str, Any] = dict(run=folder.name, bank=digest, needs_review=True,
-                                  context_only=context, draft_quote_pages=locations,
+                                  context_only=context, review=review, draft_quote_pages=locations, expanded=expanded,
+                                  corrections=corrections, pending_audits=audits,
                                   pending_passages=[issue["locator"] for d in state.get("review_drafts", {}).values()
                                                     for issue in d["issues"].values()],
                                   synthesis=None)
     if (folder / "independent-synthesis.json").is_file():
         answer = load("independent-synthesis.json")["answer"]
-        result["synthesis"] = _synthesis(state, answer, pages, locate)
+        result["synthesis"] = _synthesis(state, answer, pages, locate, corrections)
     return result
+
+
+def _expand(quote: str, pages: dict[int, str], bound: set[int]) -> tuple[int, str]:
+    if len(bound) != 1 or not quote:
+        raise ValueError("Missing or ambiguous source location")
+    page = next(iter(bound))
+    text = pages[page]
+    pos = text.find(quote)
+    if pos < 0 or text.find(quote, pos + 1) >= 0:
+        raise ValueError("Ambiguous bound quote")
+    anchor = text[max(0, pos-45):pos+len(quote)+45]
+    return _unique_page(anchor, pages), anchor
+
+
+def _corrections(state: dict[str, Any], segment_pages: dict[str, int], pages: dict[int, str],
+                 locate: Callable[[str], int]) -> list[dict[str, Any]]:
+    changes = []
+    for review in state.get("independent_reviews", {}).values():
+        for change in review["answer"].get("changes", []):
+            note = change.get("replacement")
+            if not note:
+                continue
+            citations = []
+            for raw, key in zip(note["quotes"], note["quote_segment_ids"], strict=True):
+                quote = raw.strip()
+                page = segment_pages[key]
+                if not quote or pages[page].count(quote) != 1:
+                    raise ValueError("Invalid correction binding")
+                if sum(t.count(quote) for t in pages.values()) > 1:
+                    _, quote = _expand(quote, pages, {page})
+                if locate(quote) != page:
+                    raise ValueError("Incorrect correction page")
+                citations.append(dict(quote=quote, page=page, original=raw))
+            changes.append(dict(body_md=note["body_md"], citations=citations))
+    return changes
 
 
 def _context(pdf: Path, pages: dict[int, str]) -> dict[int, str]:
@@ -88,7 +151,7 @@ def _context(pdf: Path, pages: dict[int, str]) -> dict[int, str]:
 
 
 def _synthesis(state: dict[str, Any], answer: dict[str, Any], pages: dict[int, str],
-               locate: Callable[[str], int]) -> dict[str, Any]:
+               locate: Callable[[str], int], corrections: list[dict[str, Any]]) -> dict[str, Any]:
     by_page: dict[int, str] = {}
     for review in state["independent_reviews"].values():
         quote = review["answer"]["evidence_quote"]
@@ -98,7 +161,10 @@ def _synthesis(state: dict[str, Any], answer: dict[str, Any], pages: dict[int, s
         by_page[page] = quote
     if by_page.keys() != pages.keys() or state.get("pending_audits"):
         raise ValueError("Incomplete independent reviews")
-    notes = [n for p in state["plans"].values() for n in p["notes"]]
+    notes = [n for p in state["plans"].values() for n in p["notes"]] + corrections
+    for note in notes:
+        for citation in note["citations"]:
+            locate(citation["quote"])
     result = recover(answer, [by_page[k] for k in sorted(pages)], pages, notes)
     for change in result["changes"]:
         locate(change["quote"])

@@ -112,3 +112,55 @@ def test_trial_checks_original_pdf_offline_and_leaves_job_intact(tmp_path, monke
     pdf.write_bytes(b"changed")
     with pytest.raises(ValueError, match="PDF changed"):
         recheck(raw, digest, pdf, folder)
+
+
+def test_trial_tail_only_follows_its_bound_review_passage():
+    from backend.domains.llm_wiki.local_evidence import review_context
+    edge = dict(page=8, text="Why do", continuation="we read?")
+    origin = dict(_trial_edges=[edge])
+    source = dict(location=dict(page=8), text="Why do")
+    request = dict(phase="source-audit", support=[source])
+    prompt = review_context(request, [origin], [])
+    assert prompt["context_only"] == [dict(after_page=8, continuation="we read?")]
+    assert prompt["support"] == [source] and "context_only" not in request
+    for other in (dict(phase="extract"), dict(support=[dict(source, text="Different")]),
+                  dict(support=[dict(source, location=dict(page=7))])):
+        assert "context_only" not in review_context({**request, **other}, [origin], [])
+    assert review_context(request, [origin, origin], []) is request
+
+
+def test_native_control_requires_exact_glyph_and_unambiguous_word():
+    from backend.domains.llm_wiki.pdf_quote_matching import PageTextIndex, control_hyphen_span
+    def index(text):
+        return PageTextIndex(text, tuple(range(5, 5+len(text))))
+    quote = "re\x02sult"
+    native = "re\ufffesult"
+    assert control_hyphen_span(index(native), quote, lambda pos: pos == 7) == (5, 7)
+    assert not control_hyphen_span(index(native), quote, lambda pos: False)
+    for text in (native+native, native+"re-sult", "re-sult", "result"):
+        assert not control_hyphen_span(index(text), quote, lambda pos: True)
+    assert not control_hyphen_span(index("5\ufffe6"), "5\x026", lambda pos: True)
+
+
+def test_expand_preserves_bound_occurrence_and_rejects_bad_correction():
+    from backend.services.reading_offline_trial import _expand, _corrections
+    pages = {1: "Rain in June.", 2: "Snow in March."}
+    assert _expand("in", {1: "Cold in June.", 2: pages[2]}, {2}) == (2, pages[2])
+    for bound in (set(), {1}, {1, 2}):
+        with pytest.raises(ValueError):
+            _expand("in", pages, bound)
+    replacement = dict(quotes=["Snow"], quote_segment_ids=["one"], body_md="Snow")
+    state = dict(independent_reviews={"a": dict(answer=dict(changes=[dict(replacement=replacement)]))})
+    with pytest.raises(ValueError, match="binding"):
+        _corrections(state, {"one": 1}, pages, lambda _: 2)
+
+
+def test_exact_relink_before_repair_does_not_change_paid_answer():
+    from backend.domains.llm_wiki.synthesis_grounding import grounded, relink_exact
+    claim = "The engine weighs 50 kg."
+    answer = dict(summary=claim, support=[dict(sentence=1, finding=1)])
+    findings = [dict(quote="The fuel weighs 30 kg."), dict(quote=claim)]
+    fixed = grounded(answer, findings, None, None, None)
+    assert fixed["support"][0]["finding"] == 2 and answer["support"][0]["finding"] == 1
+    assert relink_exact(answer, findings + findings) == answer
+    assert relink_exact(answer, findings[:1]) == answer

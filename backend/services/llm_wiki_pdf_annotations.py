@@ -119,6 +119,15 @@ def _managed_key(resource_id: str, citation: dict[str, object]) -> str:
 
 def _page_span(page: _PdfTextPage, index: PageTextIndex, page_index: int, ordinal: int,
                context: str, quote: str, original: Callable[[int], str] | None) -> tuple[int, int] | None:
+    if "\x02" in quote:
+        from backend.domains.llm_wiki.pdf_quote_matching import control_hyphen_span
+        from pypdfium2 import raw
+
+        native = getattr(page, "raw", None)
+        if native is None:
+            return None
+        return control_hyphen_span(index_page(page), quote, lambda pos: (
+            raw.FPDFText_IsHyphen(native, pos) == 1 and raw.FPDFText_GetUnicode(native, pos) == 2))
     uncertain = "\ufffe" in index.text
     explicit_hyphen = "\u00ad" in quote
     raw_page = getattr(page, "raw", None)

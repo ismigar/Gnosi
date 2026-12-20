@@ -253,3 +253,25 @@ def flagged_hyphen_span(page: TextPage, extracted: str, paragraph: int, source: 
         text = original
     return paragraph_span(PageTextIndex(text, raw.indices), extracted, paragraph,
                           source, literal, normalize=preserve_hyphens)
+
+
+def control_hyphen_span(index: PageTextIndex, quote: str,
+                        verified: Callable[[int], bool]) -> tuple[int, int] | None:
+    """PDFium exposes U+0002 as U+FFFE in ranges. Verify each native glyph."""
+    offsets = [i for i, char in enumerate(quote) if char == "\x02"]
+    if not offsets or "\ufffe" in quote or "\u00ad" in quote or any(
+        not i or i + 1 == len(quote) or not quote[i-1].isalpha() or not quote[i+1].isalpha()
+        for i in offsets
+    ):
+        return None
+    target = compact(quote.replace("\x02", "\ufffe"))
+    matches = occurrences(index.text.replace("-", "\ufffe"), target.replace("-", "\ufffe"))
+    if len(matches) != 1:
+        return None
+    first, end = matches[0]
+    if index.text[first:end] != target:
+        return None
+    if not all(verified(index.indices[first+i]) for i, ch in enumerate(target) if ch == "\ufffe"):
+        return None
+    start = index.indices[first]
+    return start, index.indices[end-1] - start + 1

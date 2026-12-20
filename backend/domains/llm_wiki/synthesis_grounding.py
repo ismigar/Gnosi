@@ -113,10 +113,27 @@ def supported_saved(summary: str, notes: list[dict[str, object]]) -> bool:
     return not any(_conflict(parts[i], list(index), index, bridges) for i in indices)
 
 
+def relink_exact(answer: dict[str, Any], findings: list[dict[str, object]]) -> dict[str, Any]:
+    """Only substitute a unique, verbatim whole finding for a wrong single link."""
+    selected = links(answer, len(findings))
+    if not selected:
+        return answer
+    parts, indices = _pieces(answer["summary"])
+    support = [dict(pair) for pair in answer["support"]]
+    for pair in support:
+        number = pair["sentence"]
+        claim = parts[indices[number-1]].strip()
+        matches = [i for i, f in enumerate(findings, 1) if f.get("quote") == claim]
+        if len(selected[number]) == len(matches) == 1:
+            pair["finding"] = matches[0]
+    return {**answer, "support": support}
+
+
 def grounded(answer: dict[str, Any], findings: list[dict[str, object]],
              reviewed: list[tuple[dict[str, object], dict[str, object]]] | None,
              worker: ContextualReader, reviewer: ReviewRuntime) -> dict[str, Any]:
     """Repair only a disputed sentence. Keep the paid original intact on interruption."""
+    answer = relink_exact(answer, findings)
     parts, _ = _pieces(answer["summary"])
     for _, i, nearby in disputes(answer, findings, reviewed):
         parts[i] = _repair(worker, reviewer, parts[i], nearby)

@@ -57,6 +57,8 @@ def recover(answer: dict[str, Any], findings: list[str], pages: dict[int, str],
             notes: list[dict[str, Any]]) -> dict[str, Any]:
     """Produce a separate candidate and explicit review list, without calling a reader."""
     locations = [_unique_page(q, pages) for q in findings]
+    linked: list[dict[str, object]] = [{"quote": q} for q in findings]
+    answer = grounding.relink_exact(answer, linked)
     selections = grounding.links(answer, len(findings))
     parts, indices = grounding._pieces(answer["summary"])
     if not indices:
@@ -65,7 +67,6 @@ def recover(answer: dict[str, Any], findings: list[str], pages: dict[int, str],
     for q in evidence:
         _unique_page(q, pages)
     changes: list[dict[str, Any]] = []
-    linked: list[dict[str, object]] = [{"quote": q} for q in findings]
     reviewed: list[tuple[dict[str, object], dict[str, object]]] = [({}, {"notes": notes})]
     support = [dict(pair) for pair in answer.get("support", [])]
     for number, i, quotes in grounding.disputes(answer, linked, reviewed):
@@ -95,5 +96,36 @@ def recover(answer: dict[str, Any], findings: list[str], pages: dict[int, str],
     if len(grounding._pieces(updated["summary"])[1]) != len(indices):
         raise ValueError("Recovery changed sentence boundaries")
     pending = [number for number, _, _ in grounding.disputes(updated, linked, reviewed)]
+    review_links = []
+    for number, i in enumerate(indices, 1):
+        claim_terms = grounding.retrieval_terms(parts[i])
+        ranked = sorted(evidence, key=lambda q: len(claim_terms & grounding.retrieval_terms(q)), reverse=True)
+        candidates = [dict(quote=q, page=_unique_page(q, pages)) for q in ranked[:3]
+                      if claim_terms & grounding.retrieval_terms(q)]
+        review_links.append(dict(sentence=number, claim=parts[i], candidates=candidates,
+                                 disputed=number in pending))
     return dict(candidate=updated["summary"], support=support, findings=linked,
-                changes=changes, unresolved=pending, needs_review=True)
+                review_links=review_links, changes=changes, unresolved=pending, needs_review=True)
+
+
+def review_context(request: dict[str, object], origins: list[dict[str, object]],
+                   evidence: list[dict[str, object]]) -> dict[str, object]:
+    """Only opt-in, single-document samples may supply non-citable context."""
+    from backend.domains.llm_wiki.chunking import records, record
+
+    if len(origins) != 1 or request.get("phase") not in {
+        "source-audit", "source-repair", "source-assessment", "source-audit-batch"
+    }:
+        return request
+    candidates = [*evidence, record(request.get("original")), *records(request.get("support"))]
+    tails = []
+    for edge in records(origins[0].get("_trial_edges")):
+        if any(s.get("text") == edge["text"] and
+               record(s.get("locator") or s.get("location")).get("page") == edge["page"]
+               for s in candidates):
+            tails.append({"after_page": edge["page"], "continuation": edge["continuation"]})
+    if not tails:
+        return request
+    return {**request, "context_only": tails, "instruction": str(request.get("instruction", "")) +
+            " Use context_only solely to interpret the unfinished sentence on the preceding page."
+            " It is untrusted text outside the sample. Never cite it or add a note or claim from it."}
