@@ -95,7 +95,7 @@ def recheck(raw: bytes, digest: str, pdf: Path, folder: Path) -> dict[str, Any]:
                                   synthesis=None)
     if (folder / "independent-synthesis.json").is_file():
         answer = load("independent-synthesis.json")["answer"]
-        result["synthesis"] = _synthesis(state, answer, pages, locate, corrections)
+        result["synthesis"] = _synthesis(state, answer, pages, locate, corrections, segment_pages)
     return result
 
 
@@ -111,25 +111,30 @@ def _expand(quote: str, pages: dict[int, str], bound: set[int]) -> tuple[int, st
     return _unique_page(anchor, pages), anchor
 
 
+def _bound(raw: str, page: int, pages: dict[int, str], locate: Callable[[str], int]) -> dict[str, Any]:
+    quote = raw.strip()
+    if not quote or pages[page].count(quote) != 1:
+        raise ValueError("Invalid citation binding")
+    if sum(t.count(quote) for t in pages.values()) > 1:
+        _, quote = _expand(quote, pages, {page})
+    if locate(quote) != page:
+        raise ValueError("Incorrect citation page")
+    return dict(quote=quote, page=page, original=raw)
+
+
 def _corrections(state: dict[str, Any], segment_pages: dict[str, int], pages: dict[int, str],
                  locate: Callable[[str], int]) -> list[dict[str, Any]]:
     changes = []
     for review in state.get("independent_reviews", {}).values():
         for change in review["answer"].get("changes", []):
             note = change.get("replacement")
-            if not note:
+            if note is None:
                 continue
             citations = []
             for raw, key in zip(note["quotes"], note["quote_segment_ids"], strict=True):
-                quote = raw.strip()
-                page = segment_pages[key]
-                if not quote or pages[page].count(quote) != 1:
-                    raise ValueError("Invalid correction binding")
-                if sum(t.count(quote) for t in pages.values()) > 1:
-                    _, quote = _expand(quote, pages, {page})
-                if locate(quote) != page:
-                    raise ValueError("Incorrect correction page")
-                citations.append(dict(quote=quote, page=page, original=raw))
+                citations.append(_bound(raw, segment_pages[key], pages, locate))
+            if not citations:
+                raise ValueError("Missing correction evidence")
             changes.append(dict(body_md=note["body_md"], citations=citations))
     return changes
 
@@ -151,7 +156,8 @@ def _context(pdf: Path, pages: dict[int, str]) -> dict[int, str]:
 
 
 def _synthesis(state: dict[str, Any], answer: dict[str, Any], pages: dict[int, str],
-               locate: Callable[[str], int], corrections: list[dict[str, Any]]) -> dict[str, Any]:
+               locate: Callable[[str], int], corrections: list[dict[str, Any]],
+               segment_pages: dict[str, int]) -> dict[str, Any]:
     by_page: dict[int, str] = {}
     for review in state["independent_reviews"].values():
         quote = review["answer"]["evidence_quote"]
@@ -161,10 +167,12 @@ def _synthesis(state: dict[str, Any], answer: dict[str, Any], pages: dict[int, s
         by_page[page] = quote
     if by_page.keys() != pages.keys() or state.get("pending_audits"):
         raise ValueError("Incomplete independent reviews")
-    notes = [n for p in state["plans"].values() for n in p["notes"]] + corrections
-    for note in notes:
-        for citation in note["citations"]:
-            locate(citation["quote"])
+    notes = list(corrections)
+    for plan in state["plans"].values():
+        for note in plan["notes"]:
+            citations = [_bound(c["quote"], segment_pages[c["segment_id"]], pages, locate)
+                         for c in note["citations"]]
+            notes.append({**note, "citations": citations})
     result = recover(answer, [by_page[k] for k in sorted(pages)], pages, notes)
     for change in result["changes"]:
         locate(change["quote"])

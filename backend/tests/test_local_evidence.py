@@ -164,3 +164,20 @@ def test_exact_relink_before_repair_does_not_change_paid_answer():
     assert fixed["support"][0]["finding"] == 2 and answer["support"][0]["finding"] == 1
     assert relink_exact(answer, findings + findings) == answer
     assert relink_exact(answer, findings[:1]) == answer
+
+
+def test_synthesis_reuses_bound_expansion_and_rejects_empty_replacements():
+    from backend.services.reading_offline_trial import _corrections, _synthesis
+    from backend.domains.llm_wiki.local_evidence import _unique_page
+    pages = {1: "Cold in June.", 2: "Snow in March."}
+    saved = dict(quote="in", segment_id="two")
+    note = dict(citations=[saved], body_md="Snow in March.")
+    reviews = {k: dict(answer=dict(evidence_quote=v)) for k, v in pages.items()}
+    state = dict(plans={"one": dict(notes=[note])}, independent_reviews=reviews)
+    def locate(quote):
+        return _unique_page(quote, pages)
+    result = _synthesis(state, dict(summary=pages[2]), pages, locate, [], {"two": 2})
+    assert not result["unresolved"] and saved["quote"] == "in"
+    reviews[1]["answer"]["changes"] = [dict(replacement=dict(quotes=[], quote_segment_ids=[], body_md="Missing"))]
+    with pytest.raises(ValueError, match="Missing correction evidence"):
+        _corrections(state, {"two": 2}, pages, locate)
