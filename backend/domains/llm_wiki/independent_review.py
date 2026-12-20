@@ -532,6 +532,8 @@ def _review_selected(engine: SemanticReader, worker: ContextualReader, reviewer:
             controls.clear()
 
     def wave(batch: list[ReviewPassage]) -> dict[str, tuple[dict[str, object], list[str]]]:
+        from backend.domains.llm_wiki.transferable_audits import restore
+        restore(state, worker, reviewer, batch)
         fill_grouped_reviews(engine, worker, reviewer, batch)
         blocked = correct_pending(engine, worker, reviewer, [case for case in batch if not case.source_recheck])
         results = run_individual_audits(engine, reviewer, batch, blocked)
@@ -539,19 +541,15 @@ def _review_selected(engine: SemanticReader, worker: ContextualReader, reviewer:
 
     cases = [case for case in review_passages(engine, reviewed) if case.occurrence not in held]
     accepted = wave(cases)
-    for case in cases:
-        if passage_key(case.primary) not in controls:
-            continue
-        result = accepted.get(case.occurrence)
-        if result and not (result[0].get("changes") or result[1]):
-            continue
-        # Persist before new calls, so a budget pause prices exactly the unpaid cases.
-        state["risk_expanded"] = True
+    from backend.domains.llm_wiki.adaptive_audits import expand
+    while expand(state, reviewed, cases, accepted, controls):
         engine.save()
         done = {c.occurrence for c in cases}
         cases = [c for c in review_passages(engine, reviewed) if c.occurrence not in held]
-        accepted.update(wave([c for c in cases if c.occurrence not in done]))
-        break
+        new = [c for c in cases if c.occurrence not in done]
+        if not new:
+            break
+        accepted.update(wave(new))
     return cases, {i: accepted[c.occurrence] for i, c in enumerate(cases) if c.occurrence in accepted}
 
 
@@ -574,6 +572,8 @@ def review_reading(engine: SemanticReader, reviewed: list[tuple[dict[str, object
     held = {occurrence for group in groups.values() for occurrence in group["passages"]}
     reader.phase("reviewing", 73)
     cases, accepted = _review_selected(engine, worker, reviewer, reviewed, held)
+    from backend.domains.llm_wiki.transferable_audits import seal
+    seal(engine.state, worker, reviewer, cases)
     count = engine.pending_count()
     if count:
         from backend.domains.llm_wiki.review_selection import passage_occurrence

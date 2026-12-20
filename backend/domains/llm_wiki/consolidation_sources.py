@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+import re
 from typing import Any
 
 from backend.domains.llm_wiki.chunking import records
@@ -55,3 +56,39 @@ def bind_absorbed(chunk: dict[str, Any], result: dict[str, Any], notes: list[dic
         rows[0].update(unit_anchor=[str(chunk["id"]), anchor, primary[0].get("locator")],
                        reason="Consolidated with the anchored note")
     return True
+
+
+def _short_signals(text: str) -> set[str]:
+    tokens = re.findall(r"\w+", text)
+    # Ignore isolated function words only. Shared phrases, abbreviations,
+    # numbers and even single-letter symbols can identify a common subject.
+    articles = {"the", "a", "an", "of", "in", "to", "and", "el", "la", "els", "les", "de", "del",
+                "en", "un", "una", "i", "y", "las", "los", "et", "le", "des", "du"}
+    signals = {word.casefold() for word in tokens if word not in articles}
+    signals.update(" ".join(pair).casefold() for pair in zip(tokens, tokens[1:]))
+    return signals
+
+
+def clearly_distinct(notes: list[dict[str, object]]) -> bool:
+    """Bypass only well-grounded single-source drafts with disjoint vocabularies."""
+    from backend.domains.llm_wiki.review_risk import high_risk
+    from backend.domains.llm_wiki.semantic_context import terms
+    seen: set[str] = set()
+    sources: set[str] = set()
+    for note in notes:
+        source = str(note.get("source_segment_id") or "")
+        citations = records(note.get("citations"))
+        if not source or source in sources or len(citations) != 1 or citations[0].get("segment_id") != source:
+            return False
+        quote = str(citations[0].get("quote") or "")
+        title = terms(str(note.get("title", "")))
+        body = terms(str(note.get("body_md", "")))
+        words = title | body | terms(quote)
+        for text in (note.get("title"), note.get("body_md"), quote):
+            words.update(_short_signals(str(text)))
+        if (not title or len(body) < 3 or not (body & terms(quote)) or high_risk(quote, note)
+                or seen & words or note.get("source_limitations")):
+            return False
+        seen.update(words)
+        sources.add(source)
+    return bool(notes)

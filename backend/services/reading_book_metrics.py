@@ -17,6 +17,7 @@ from typing import Any
 from backend.config.data_dir import resolve_data_dir
 
 from backend.services.consolidation_cost import downstream_cost
+from backend.services.reading_outcomes import operation, outcomes, unchanged
 
 Row = dict[str, Any]
 
@@ -86,6 +87,8 @@ def _phase(request: str) -> tuple[str, int]:
 
 
 def _usage(root: Path, jobs: list[Row], scope: tuple[str, ...] | None) -> list[Row]:
+    from backend.domains.llm_wiki.reading_identity import canonical_hash
+    seen: set[str] = set()
     totals: dict[tuple[str, str, str], Row] = {}
     with closing(sqlite3.connect((root.resolve() / "llm_usage.sqlite").as_uri() + "?mode=ro", uri=True, timeout=.2)) as db:
         db.execute("ATTACH DATABASE ? AS runs", ((root.resolve() / "agent_runs.sqlite").as_uri() + "?mode=ro",))
@@ -94,19 +97,33 @@ def _usage(root: Path, jobs: list[Row], scope: tuple[str, ...] | None) -> list[R
         if not owner or (scope and owner != scope):
             raise ValueError("Reading scope unavailable")
         rows = db.execute("""
-            SELECT a.request, u.provider, u.model_id, u.input_tokens, u.cached_tokens, r.reported_usd, u.status
+            SELECT a.request, u.provider, u.model_id, u.input_tokens, u.cached_tokens, r.reported_usd, u.status,
+                   CASE WHEN u.rowid = MAX(u.rowid) OVER (PARTITION BY u.run_id)
+                        THEN json_extract(a.payload, '$.result') END, u.run_id
             FROM reading_reservations r JOIN usage_calls u ON u.id=r.call_id
             JOIN runs.agent_runs a ON a.run_id=u.run_id AND a.user_id=u.user_id AND a.workspace_id=u.workspace_id
             WHERE r.budget_id IN (SELECT value FROM json_each(?))
             AND a.user_id=? AND a.workspace_id=? AND a.vault_path=? AND json_valid(a.payload)
             AND json_extract(a.payload,'$.parent_run_id') IN (SELECT value FROM json_each(?))
+            ORDER BY u.rowid
         """, (json.dumps([j["budget_id"] for j in jobs]), *owner, json.dumps([j["job_id"] for j in jobs])))
-        for request, provider, model, inputs, cached, amount, status in rows:
+        for request, provider, model, inputs, cached, amount, status, result, run in rows:
             phase, size = _phase(request)
             group = totals.setdefault((phase, provider, model), dict(
                 phase=phase, provider=provider, model=model, calls=0, unsettled=0, settled_usd=0.0,
-                measured_inputs=0, cache_reads=0, review_notes=0, initial_reviews=0, initial_review_usd=0.0))
+                measured_inputs=0, cache_reads=0, review_notes=0, initial_reviews=0, initial_review_usd=0.0,
+                failed_calls=0, failed_usd=0.0, repeated_calls=0, repeated_usd=0.0,
+                unchanged_calls=0, classified_calls=0, unchanged_usd=0.0))
             group["calls"] += 1
+            request_id = canonical_hash([provider, model, operation(request, run)])
+            repeated = request_id in seen
+            seen.add(request_id)
+            failed = status in {"failed", "error", "cancelled", "canceled"}
+            clean = unchanged(result, phase) if status == "completed" else None
+            group["failed_calls"] += int(failed)
+            group["repeated_calls"] += int(repeated)
+            group["classified_calls"] += int(clean is not None)
+            group["unchanged_calls"] += int(clean is True)
             if type(inputs) is int and type(cached) is int and 0 <= cached <= inputs:
                 group["measured_inputs"] += inputs
                 group["cache_reads"] += cached
@@ -114,6 +131,9 @@ def _usage(root: Path, jobs: list[Row], scope: tuple[str, ...] | None) -> list[R
                 group["unsettled"] += 1
                 continue
             group["settled_usd"] += float(amount)
+            group["failed_usd"] += float(amount) * failed
+            group["repeated_usd"] += float(amount) * repeated
+            group["unchanged_usd"] += float(amount) * (clean is True)
             if phase == "verify" and size and status == "completed":
                 group["review_notes"] += size
                 group["initial_reviews"] += 1
@@ -133,7 +153,7 @@ def report(path: Path, data_dir: Path, *, scope: tuple[str, ...] | None = None) 
             raise
         usage = []
     if not usage:
-        return dict(notes=counts, usage=[], estimated_net_savings_usd=None, settled_usd=None, cache_read_ratio=None)
+        return dict(notes=counts, outcomes=outcomes(state, usage), usage=[], estimated_net_savings_usd=None, settled_usd=None, cache_read_ratio=None)
     consolidations = [g for g in usage if g["phase"] == "consolidate"]
     downstream = downstream_cost(usage, state.get("consolidation_economics", {}))
     net = None
@@ -143,7 +163,7 @@ def report(path: Path, data_dir: Path, *, scope: tuple[str, ...] | None = None) 
         unit = sum(g["initial_review_usd"] for g in usage) / reviewed
         net = (counts["merged_away"] + counts["dropped"]) * unit - downstream - sum(g["settled_usd"] for g in consolidations)
     measured = sum(g["measured_inputs"] for g in usage)
-    return dict(notes=counts, usage=usage, estimated_extra_audits_and_repairs_usd=downstream, estimated_net_savings_usd=net,
+    return dict(notes=counts, outcomes=outcomes(state, usage), usage=usage, estimated_extra_audits_and_repairs_usd=downstream, estimated_net_savings_usd=net,
                 settled_usd=sum(g["settled_usd"] for g in usage),
                 cache_read_ratio=sum(g["cache_reads"] for g in usage) / measured if measured else None)
 

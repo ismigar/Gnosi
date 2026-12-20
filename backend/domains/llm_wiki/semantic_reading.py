@@ -101,6 +101,7 @@ class SemanticReader:
             reader.language = reading_language(reader.language, reader.chunks, previous)
             self.state["resolved_language"] = reader.language
         if not selected_resume:
+            self.state["reading_efficiency"] = 1
             self.state["review_continuity"] = 1
             self.state["review_planning"] = 1
             # Keep prior review prompts and their price proofs intact on resume.
@@ -281,7 +282,8 @@ class SemanticReader:
         from backend.domains.llm_wiki.reading_granularity import granularity_instruction, normalize_granularity
 
         granularity = normalize_granularity(self.reader.granularity)
-        payload = {"global_map": global_map, "related_observations": selected_memory, "documents": [c.get("origin_label") for c in selected],
+        from backend.domains.llm_wiki.reading_navigation import navigation
+        payload = {"global_map": navigation(self, selected, global_map), "related_observations": selected_memory, "documents": [c.get("origin_label") for c in selected],
                    "granularity": granularity,
                    "primary_passages": [source_view({**s, "origin_label": c.get("origin_label")}) for c in selected for s in records(c.get("segments"))], "properties": fields(self.reader.dimensions),
                    "brain_notes": self.reader.relevant_index("", primary, maximum=8,
@@ -656,6 +658,8 @@ class SemanticReader:
         from backend.domains.llm_wiki.reading_batch_recovery import ReadingInputTooLarge, _has_answer_tokens
         from backend.services.reading_budget import ReadingBudgetError
 
+        from backend.domains.llm_wiki.reading_batch_recovery import grow_after_success, lowered
+
         def interpret(key: str, _report: Callable[[list[str]], None]) -> tuple[dict[str, object], list[str]]:
             prepared = requests[key]
             worker = reading_worker(self.reader)
@@ -685,6 +689,7 @@ class SemanticReader:
                 if isinstance(error, ReadingInputTooLarge) and len(selected) > 1:
                     # Preflight rejected the envelope. Replan only this unsent range.
                     self.state["batch_size_limit"] = min(3, len(selected) // 2, self.state.get("batch_size_limit", 4))
+                    lowered(self.state)
                     del requests[key]
                 elif reduce_batch(self.state, error) or (
                     _has_answer_tokens(error) and len(selected) > batch_limit(self.deps.batch_size, self.state)
@@ -700,6 +705,7 @@ class SemanticReader:
             self.state.update(last_action={"phase": "interpretation-received"}, last_result={})
             self.state["plans"].update(self.accept_interpretation(key, prepared, _labelled_chunks(selected), answer))
             del requests[key]
+            grow_after_success(self.state, self.deps.batch_size, len(selected))
             fresh.append(key)
             self.save()
         self.order_extraction()
@@ -774,6 +780,7 @@ class SemanticReader:
         if reviewer:
             from backend.domains.llm_wiki.incremental_reading import seal_drafts
             seal_drafts(self.state, self.reader.chunks, self.reader.origins, reviewer.identity, self.reader.granularity)
+        self.state["final_note_count"] = len(notes)
         self.state["completed"] = True
         self.save()
         return {"summary": global_map, "notes": notes, "warnings": self.reader.warnings,

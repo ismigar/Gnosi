@@ -115,7 +115,14 @@ def compare(baseline: Row, candidate: Row) -> Row:
     lost = sorted(set(before["recovered"]) - set(after["recovered"]))
     passed = (len(after["recovered"]) == after["ideas"] and after["quote_fidelity"] == 1
               and not any(after[k] for k in ("errors", "insufficient_evidence", "needs_review", "pending")))
-    return {"baseline": before, "candidate": after, "lost_ideas": lost, "quality_passed": passed}
+    gained = sorted(set(after["recovered"]) - set(before["recovered"]))
+    delta = None
+    if before["settled_usd"] is not None and after["settled_usd"] is not None:
+        delta = after["settled_usd"] - before["settled_usd"]
+    return {"baseline": before, "candidate": after, "lost_ideas": lost, "quality_passed": passed,
+            "gained_ideas": gained, "cost_delta_usd": delta,
+            "net_saving_usd": -delta if passed and delta is not None else None,
+            "marginal_usd_per_gained_idea": delta / len(gained) if passed and gained and delta is not None else None}
 
 
 def main() -> int:

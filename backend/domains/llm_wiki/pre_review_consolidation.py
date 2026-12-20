@@ -5,8 +5,9 @@ from copy import deepcopy
 from typing import TYPE_CHECKING, Any
 
 from backend.domains.llm_wiki.chunking import encoded, record, records
-from backend.domains.llm_wiki.consolidation_sources import bind_absorbed, deduplicate, unique_drafts
+from backend.domains.llm_wiki.consolidation_sources import bind_absorbed, clearly_distinct, deduplicate, unique_drafts
 from backend.domains.llm_wiki.reading_concurrency import reading_worker
+from backend.domains.llm_wiki.reading_navigation import navigation
 from backend.domains.llm_wiki.reading_quality import validate_boundary_coverage
 from backend.domains.llm_wiki.semantic_contracts import TEXT, obj, validate_schema
 
@@ -161,6 +162,9 @@ def consolidate_overdense_plans(engine: SemanticReader, global_map: str) -> None
         notes = records(plan.get("notes"))
         if len(notes) < trigger:
             continue
+        if engine.state.get("reading_efficiency") and clearly_distinct(notes):
+            engine.state.setdefault("distinct_chunks", {})[chunk_id] = True
+            continue
         if not assess(engine):
             break
         schema = _consolidate_schema(len(notes))
@@ -176,7 +180,7 @@ def consolidate_overdense_plans(engine: SemanticReader, global_map: str) -> None
         payload: dict[str, object] = {
             "reading_engine": "semantic",
             "granularity": granularity,
-            "global_map": global_map,
+            "global_map": navigation(engine, [chunk], global_map),
             "notes": briefs,
             "output_schema": schema,
             "instruction": (

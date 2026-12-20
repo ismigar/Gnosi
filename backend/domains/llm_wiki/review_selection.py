@@ -96,7 +96,7 @@ def selected_passages(chunks: list[dict[str, object]], state: dict[str, Any], gr
     if state.get("risk_sampling") == 1:
         from backend.domains.llm_wiki.review_risk import sampling
         risks, controls, extra = sampling(chunks, state, selected, sample_interval(granularity))
-        selected.update(risks, controls)
+        selected.update(risks, controls, state.get("adaptive_passages", []))
         if state.get("risk_expanded"):
             selected.update(extra)
     return selected

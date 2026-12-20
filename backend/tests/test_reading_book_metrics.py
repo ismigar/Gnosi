@@ -52,7 +52,27 @@ def test_book_metrics_scoped_costs_recovery_and_policy(tmp_path, monkeypatch, ca
     result = metrics.report(resumed, tmp_path)
     assert result["settled_usd"] == pytest.approx(.35)
     assert result["cache_read_ratio"] == .25
+    assert sum(g["repeated_calls"] for g in result["usage"]) == 8
+    assert sum(g["repeated_usd"] for g in result["usage"]) == pytest.approx(.28)
+    assert result["outcomes"]["audit_usd_per_addition"] is None
     assert result["estimated_net_savings_usd"] == pytest.approx(-.05)
+    with sqlite3.connect(tmp_path / "agent_runs.sqlite") as db:
+        db.execute("""UPDATE agent_runs SET request=json_set(request, '$.reading_result_cache_key','same',
+                    '$._worker_pid',1) WHERE run_id='verify'""")
+        db.execute("""INSERT INTO agent_runs SELECT 'retry',user_id,workspace_id,vault_path,
+                    json_set(payload,'$.parent_run_id','first'),json_set(request,'$._worker_pid',2)
+                    FROM agent_runs WHERE run_id='verify'""")
+    with sqlite3.connect(tmp_path / "llm_usage.sqlite") as db:
+        db.execute("UPDATE usage_calls SET run_id='retry' WHERE id='verify4'")
+    with sqlite3.connect(tmp_path / "agent_runs.sqlite") as db:
+        db.execute("UPDATE agent_runs SET payload=json_set(payload,'$.result',?) WHERE run_id='verify'",
+                   (json.dumps({"changes": [], "warnings": []}),))
+    resumed_report = metrics.report(resumed, tmp_path)
+    verified = next(g for g in resumed_report["usage"] if g["phase"] == "verify")
+    assert verified["classified_calls"] == verified["unchanged_calls"] == 1
+    assert verified["unchanged_usd"] == pytest.approx(.04)
+    assert sum(g["repeated_calls"] for g in resumed_report["usage"]) == 8
+    assert sum(g["repeated_usd"] for g in resumed_report["usage"]) == pytest.approx(.28)
     assert result["notes"] == dict(extracted=15, merged_away=5, proposed_drops=5, dropped=0, published=7,
                                     recoverable_chunks=list(history))
     assert "PRIVATE" not in json.dumps(result)
@@ -73,3 +93,13 @@ def test_book_metrics_scoped_costs_recovery_and_policy(tmp_path, monkeypatch, ca
     with sqlite3.connect(tmp_path / "llm_usage.sqlite") as db:
         db.execute("UPDATE reading_reservations SET reported_usd=NULL WHERE call_id='verify1'")
     assert metrics.report(resumed, tmp_path)["estimated_net_savings_usd"] is None
+    with sqlite3.connect(tmp_path / "llm_usage.sqlite") as db:
+        db.execute("UPDATE reading_reservations SET reported_usd=.04 WHERE call_id='verify1'")
+    from backend.services.agent_execution_trace import _discard_finished_input
+    with sqlite3.connect(tmp_path / "agent_runs.sqlite") as db:
+        db.execute("ALTER TABLE agent_runs ADD COLUMN snapshot")
+        _discard_finished_input(db, "retry", {"status": "completed"})
+    retained = metrics.report(resumed, tmp_path)
+    assert sum(g["repeated_calls"] for g in retained["usage"]) == 8
+    assert sum(g["repeated_usd"] for g in retained["usage"]) == pytest.approx(.28)
+    assert retained["estimated_net_savings_usd"] is None

@@ -1,7 +1,7 @@
 """Reuse only source-bound drafts on explicit reprocessing of a changed book.
 
 A draft is not a review receipt. Rebuild all global context, joint verification,
-independent checks and synthesis before anything can be published.
+synthesis and revalidate any matching independent text decisions before publication.
 """
 from __future__ import annotations
 
@@ -113,4 +113,7 @@ def reusable_drafts(saved: Any, parts: dict[str, str], context: str, origins: li
         except (KeyError, TypeError, IndexError, ValueError, RuntimeError):
             continue
     language = {"resolved_language": saved["resolved_language"]} if "resolved_language" in saved else {}
-    return {"plans": plans, "observations": observations, **language} if plans else {}
+    offers = saved.get("audit_offers") or {}
+    matched = {k: offers[k] for k in plans if k in offers}
+    return {"plans": plans, "observations": observations, **language,
+            **({"prior_audit_offers": matched} if matched else {})} if plans else {}
