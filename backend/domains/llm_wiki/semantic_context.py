@@ -105,7 +105,7 @@ def relevant(values: list[dict[str, object]], query: str, count: Callable[[str],
     wordsets = [retrieval_terms(str(row.get(text_key, ""))) for row in values]
     frequencies = Counter(word for words in wordsets for word in words)
     requested = retrieval_terms(query)
-    scores = [sum(math.log(1 + len(values) / frequencies[word]) for word in words & requested)
+    scores = [math.fsum(math.log(1 + len(values) / frequencies[word]) for word in sorted(words & requested))
               for words in wordsets]
     ranked = sorted(range(len(values)), key=lambda i: (-scores[i], i))
     result: list[dict[str, object]] = []
@@ -133,7 +133,7 @@ def _excerpt(text: str, query: set[str]) -> str | None:
     parts = re.split(r"(?<=[.!?])\s+", text)
     matches = [retrieval_terms(part) & query for part in parts]
     frequency = Counter(word for words in matches for word in words)
-    scores = [sum(1 / frequency[w] for w in sorted(words)) for words in matches]
+    scores = [math.fsum(1 / frequency[w] for w in sorted(words)) for words in matches]
     best = max(range(len(parts)), key=scores.__getitem__)
     start = end = best
     def qualified(i: int) -> bool:
@@ -149,7 +149,13 @@ def _excerpt(text: str, query: set[str]) -> str | None:
 
 def _preview(note: dict[str, object], query: set[str]) -> dict[str, object] | None:
     excerpt = _excerpt(str(note.get("body_md") or ""), query)
-    return {"title": note.get("title"), "body_md": excerpt} if excerpt is not None else None
+    if excerpt is None:
+        return None
+    positions = note.get("_positions")
+    preview = {"title": note.get("title"), "body_md": excerpt}
+    if isinstance(positions, list) and len(positions) > 1:
+        preview.update(occurrences=len(positions), source_chunk_numbers=sorted(set(positions)))
+    return preview
 
 
 def reading_context(chunks: list[dict[str, object]], selected: list[dict[str, object]],
@@ -169,9 +175,8 @@ def reading_context(chunks: list[dict[str, object]], selected: list[dict[str, ob
     reserved = {s["id"] for s in anchors}
     retrieved = anchors + relevant([s for s in originals if s["id"] not in reserved], query, count,
                                    allowance - (count(encoded(anchors)) if anchors else 0), min_score=min_original_score)
-    from backend.domains.llm_wiki.interpretation_context import usable
-    prior = [dict(n, text=str(n.get("title", "")) + " " + str(n.get("body_md", "")))
-             for plan in plans.values() for n in records(plan.get("notes")) if usable(n)]
+    from backend.domains.llm_wiki.interpretation_context import distinct_previews
+    prior = distinct_previews(chunks, plans)
     query_terms = retrieval_terms(query)
     notes = relevant(prior, query, count, auxiliary_limit(budget, 14, 3500),
                      project=lambda row: _preview(row, query_terms))

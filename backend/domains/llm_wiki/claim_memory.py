@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import Counter
+import math
 import re
 from typing import Any
 from collections.abc import Callable
@@ -110,8 +111,8 @@ def offer(chunks: list[dict[str, object]], selected: list[dict[str, object]], pl
             # prose is in another language. This only nominates a candidate.
             literal_match = literal if len(literal) >= 3 else set()
             if doc == origin:
-                score = max(score, sum((1.6 if w in literal_match else 1.5 if w in title else 1.)
-                                       / frequency[origin, w] ** .5 for w in lexical | literal_match))
+                score = max(score, math.fsum((1.6 if w in literal_match else 1.5 if w in title else 1.)
+                                       / frequency[origin, w] ** .5 for w in sorted(lexical | literal_match)))
         if score:
             ranked.append((score, key, primary, note, support))
     offered: list[dict[str, Any]] = []

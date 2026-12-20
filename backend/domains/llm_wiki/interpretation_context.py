@@ -61,3 +61,24 @@ def distinct_observations(observations: Row) -> list[dict[str, object]]:
         positions.setdefault(encoded(item), []).append(number)
     return [{"text": text, **({"occurrences": len(rows), "observation_numbers": rows} if len(rows) > 1 else {})}
             for text, rows in positions.items()]
+
+
+def distinct_previews(chunks: list[dict[str, object]], plans: Row) -> list[dict[str, object]]:
+    """Coalesce identical full drafts within a document, before excerpting.
+
+    Only navigation is compacted. Keep every citation and note in the original plan.
+    """
+    from backend.domains.llm_wiki.chunking import encoded
+
+    owners = {str(c["id"]): (i, c.get("origin_id") or c.get("origin_label")) for i, c in enumerate(chunks, 1)}
+    groups: dict[str, Row] = {}
+    for owner, plan in plans.items():
+        position, document = owners.get(owner, (0, None))
+        for note in records(plan.get("notes")):
+            if not usable(note):
+                continue
+            title, body = note.get("title"), note.get("body_md")
+            key = encoded([document or owner, title, body, note.get("dimensions")])
+            item = groups.setdefault(key, {"title": title, "body_md": body, "text": f"{title} {body}", "_positions": []})
+            item["_positions"].append(position)
+    return list(groups.values())

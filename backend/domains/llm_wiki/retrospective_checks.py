@@ -51,6 +51,7 @@ class _Index:
         self.order: dict[str, int] = {}
         self.chapters: dict[str, tuple[str, str]] = {}
         self.risks: set[str] = set()
+        self.specific: set[str] = set()
         previous = None
         for chunk in chunks:
             origin = str(chunk.get("origin_id", ""))
@@ -67,6 +68,8 @@ class _Index:
                 text = str(source["text"])
                 if _SIGNAL.search(text):
                     self.risks.add(key)
+                if any(c.isnumeric() for c in text) or _RESTRICTION.search(text):
+                    self.specific.add(key)
                 for term in retrieval_terms(text):
                     self.hits[term].add(key)
 
@@ -112,6 +115,15 @@ _DEFINITION = re.compile(
     r"|what does (?:[a-zÀ-ÿ]+ ){0,2}[a-zÀ-ÿ]+ mean)\s*\?", re.I)
 
 
+_RESTRICTION = re.compile(r"\b(?:only|if|només|si|solo|únicament|seulement|uniquement)\b", re.I)
+_GENERIC = re.compile(
+    r"(?:què (?:vol dir|significa) (?:això|aquest (?:concepte|terme))(?: en aquest context)?"
+    r"|qué (?:significa|quiere decir) (?:esto|este (?:concepto|término))(?: en este contexto)?"
+    r"|que (?:signifie|veut dire) (?:cela|ce (?:concept|terme))(?: dans ce contexte)?"
+    r"|(?:what does this(?: term| concept)? mean|what is the meaning of this(?: term| concept)?)"
+    r"(?: in this context)?)\s*\?", re.I)
+
+
 def _routine(text: str) -> bool:
     """Only repeated, simple navigation prompts qualify for shared sampling."""
     return _navigation_only(text) or bool(_DEFINITION.fullmatch(text.removeprefix("¿"))
@@ -132,6 +144,9 @@ def route(chunks: list[dict[str, Any]], state: dict[str, Any]) -> tuple[str, lis
         for field in ("questions", "warnings", "contradictions"):
             for issue in entry.get(field, []):
                 text = " ".join(str(issue).split())
+                if field == "questions" and windows.get(batch) and _GENERIC.fullmatch(text.removeprefix("¿")):
+                    repeated[""][batch] = windows[batch]
+                    continue
                 if field == "questions" and windows.get(batch) and _routine(text):
                     repeated[text][batch] = windows[batch]
                     continue
@@ -146,12 +161,15 @@ def route(chunks: list[dict[str, Any]], state: dict[str, Any]) -> tuple[str, lis
                 selected.update(local)
                 selected.update(related)
     for question, batches in repeated.items():
-        selected.update(index.related(question, "questions"))
+        if question:
+            selected.update(index.related(question, "questions"))
         local_keys = {key for group in batches.values() for key in group}
         if len(batches) <= 4:
             selected.update(local_keys)
         else:
             selected.update(local_keys & index.risks)
+            if not question:
+                selected.update(local_keys & index.specific)
             selected.update(index._representatives(local_keys, dict.fromkeys(local_keys, 1.0)))
     expanded = {near for key in selected for near in neighbours.get(key, {key})}
     return ("structural" if rebuild else "local"), sorted(expanded)

@@ -21,7 +21,7 @@ def prose_vectors(items: list[tuple[object, dict[str, Any]]]) -> tuple[list[dict
         weights = {word: (1 + math.log(tf)) * max(.25, math.log((1 + sizes[origin]) /
                                                                  (1 + frequency[origin, word])))
                    for word, tf in rows[i].items()}
-        norm = math.sqrt(sum(w * w for w in weights.values()))
+        norm = math.sqrt(math.fsum(w * w for w in weights.values()))
         vector = {word: w / norm for word, w in weights.items()}
         vectors.append(vector)
     return vectors, frequency
@@ -66,7 +66,7 @@ def phrase_restatements(items: list[tuple[object, dict[str, Any]]], single: set[
                     continue
                 home = (titles[i] & titles[j]) - set(phrase)
                 cross = ((titles[i] & bodies[j]) | (titles[j] & bodies[i])) - (home | set(phrase))
-                score = sum(w * vectors[j].get(word, 0) for word, w in vectors[i].items())
+                score = math.fsum(w * vectors[j].get(word, 0) for word, w in vectors[i].items())
                 if home and len(cross) >= 2 and score >= .15:
                     priority = score + min(len(cross), 6) / 20 + .10 / len(positions)
                     scores[j, i] = max(scores.get((j, i), 0.), priority)
@@ -98,7 +98,7 @@ def related_claims(items: list[tuple[object, dict[str, Any]]], single: set[str],
                 continue
             if any(record(note.get("dimensions")).get(k) != record(other.get("dimensions")).get(k) for k in single):
                 continue
-            score = sum(w * vectors[j].get(word, 0) for word, w in vector.items())
+            score = math.fsum(w * vectors[j].get(word, 0) for word, w in vector.items())
             # Parallel titles can point to one answer explained in different words.
             # Accept a lower prose score only with both strong title overlap and
             # independent shared terms in the explanations, not common topic alone.
