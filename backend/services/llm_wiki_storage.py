@@ -587,14 +587,22 @@ def resume_checkpoint_jobs(job_id: str) -> list[str]:
 def save_checkpoint(job_id: str, name: str, payload: object) -> Path:
     path = local_root() / "checkpoints" / _safe_component(job_id) / f"{_safe_component(name)}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    safe_write_json(path, payload, indent=2, ensure_ascii=False)
+    if name == "semantic-state":
+        from backend.services.reading_checkpoint_codec import pack
+        safe_write_json(path, pack(payload), indent=None, separators=(",", ":"), ensure_ascii=False)
+    else:
+        safe_write_json(path, payload, indent=2, ensure_ascii=False)
     return path
 
 
 def load_checkpoint(job_id: str, name: str) -> object:
-    return _read_json(
+    payload = _read_json(
         local_root() / "checkpoints" / _safe_component(job_id) / f"{_safe_component(name)}.json"
     )
+    if name == "semantic-state":
+        from backend.services.reading_checkpoint_codec import unpack
+        return unpack(payload)
+    return payload
 
 
 def save_snapshot(
