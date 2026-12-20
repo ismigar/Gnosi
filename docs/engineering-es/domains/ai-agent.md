@@ -1911,3 +1911,9 @@ La revisión de lectura también comprueba la cobertura conceptual en el cuerpo 
 ## Enrutamiento por rol preferido de habilidades y clasificación de peticiones
 
 En modo de enrutamiento de modelos `adaptive`, `backend/services/agent_model_strategy.py` resuelve `preferred_role_from_runtime` a partir de las habilidades activas en el `resolved_runtime` del perfil siguiendo el orden de precedencia `expert`, `director`, `documentalist`, `administrative`, `allrounder`, `worker`. `backend/agent/model_router.py` (`classify_request`, `route_model`) combina ese indicio `preferred_role` con una clasificación de peticiones reforzada (tokenización con `_TOKEN_RE`, detección de bloques de código delimitados, detección de preguntas o líneas multipaso y criterios más estrictos para consultas simples) manteniendo autoritarias las restricciones duras de enrutamiento (`backend/services/agent_routing_policy.py`). `backend/services/agent_operation_catalog.py` expone los metadatos de operación de las habilidades para que las operaciones guiadas por catálogo participen en el mismo enrutamiento consciente de capacidades.
+
+## Aplicación masiva de plantillas con confirmación
+
+Una orden puede generar una propuesta de escritura. Para afirmar que ha tenido éxito, el agente necesita el resultado de una herramienta. Para `bulk_apply_template`, el índice acota la búsqueda. Gnosi comprueba las filas seleccionadas en los archivos actuales y vincula la confirmación a las revisiones de la plantilla y las filas, incluidos los indicadores de los metadatos auxiliares.
+
+Al ejecutar la orden se vuelven a comprobar las revisiones. El servicio compara la plantilla que lee y comprueba cada fila bajo el bloqueo de escritura con `expected_etags`. Si cambia la plantilla, la operación se detiene. Una edición concurrente se conserva y se comunica como conflicto. Las demás filas pueden actualizarse. Revise los resultados y actualice la selección antes de volver a intentarlo.
