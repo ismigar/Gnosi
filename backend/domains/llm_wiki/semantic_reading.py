@@ -108,6 +108,8 @@ class SemanticReader:
             if getattr(self.deps, "reviewer", None):
                 self.state["claim_memory"] = 3
                 self.state["document_editorial"] = 1
+                self.state["chapter_synthesis"] = 1
+                self.state["risk_sampling"] = 1
                 self.state["editorial_layout_phase"] = 1
         elif (self.state.get("claim_memory") == 3 and not self.state.get("completed")
               and not self.state.get("independent_synthesis")):

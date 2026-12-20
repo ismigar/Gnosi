@@ -1,0 +1,71 @@
+"""Estimate marginal audit costs per selected passage. Never modify spending limits."""
+from __future__ import annotations
+
+import math
+from pathlib import Path
+import sqlite3
+from typing import Any
+
+from backend.domains.llm_wiki.review_selection import selected_passages
+
+Row = dict[str, Any]
+DOWNSTREAM = {"source-audit", "source-audit-batch", "source-repair", "source-assessment", "source-disposition"}
+
+
+def downstream_cost(usage: list[Row], sample: Row) -> float | None:
+    total = sum(g["settled_usd"] for g in usage if g["phase"] in DOWNSTREAM)
+    if not total:
+        return 0.0
+    if not sample.get("selected"):
+        return None
+    return total * sample["extra"] / sample["selected"]
+
+
+def _forecast(engine: Any, sample: Row) -> float | None:
+    from backend.services import llm_wiki_storage, reading_book_metrics as metrics
+    from backend.services.agent_execution_scope import current_scope
+    if not getattr(engine.reader, "job_id", ""):
+        return None
+    try:
+        scope = current_scope()
+        path = llm_wiki_storage.local_root() / "jobs" / f"{engine.reader.job_id}.json"
+        jobs, _ = metrics._lineage(path)
+        plan = jobs[-1]["reading_plan"]
+        usage = metrics._usage(Path(metrics.resolve_data_dir(create=False)), jobs,
+                               (scope.user_id, scope.workspace_id, str(scope.vault_path)))
+        paid = [g for g in usage if g["phase"] == "consolidate"]
+        if sum(g["calls"] for g in paid) < sample["attempts"] or any(g["unsettled"] for g in paid):
+            return None
+        unit = plan["joint_usd"] / sample["drafts"]
+        audit = plan["audit_usd"] / plan["audit_passages"] if sample["extra"] else 0
+        if unit <= 0 or (sample["extra"] and audit <= 0):
+            return None
+        net = unit * sample["merged"] - sum(g["settled_usd"] for g in paid) - audit * sample["extra"]
+        return net if math.isfinite(net) else None
+    except (sqlite3.Error, RuntimeError, OSError, ValueError, TypeError, KeyError, AttributeError, ZeroDivisionError):
+        return None
+
+
+def assess(engine: Any, *, final: bool = False) -> bool:
+    """Check at 5, 10, 20… attempts. A failed optional decision also consumed a call."""
+    state = engine.state
+    history = state["consolidation_history"]
+    sample = state.setdefault("consolidation_economics", {})
+    attempts = len(history) + len(state.get("invalid_consolidations", []))
+    if sample.get("stopped"):
+        return False
+    if attempts < sample.get("next", 5) and not final:
+        return True
+    chunks, mode = engine.reader.chunks, engine.reader.granularity
+    originals = {k: history.get(k, {}).get("original", p) for k, p in state["plans"].items()}
+    baseline = selected_passages(chunks, dict(state, plans=originals, consolidation_history={}), mode)
+    selected = selected_passages(chunks, state, mode)
+    merged = sum(len(m["absorb"]) for item in history.values() for m in item["decision"]["merge"])
+    sample.update(attempts=attempts, merged=merged, selected=len(selected), extra=max(0, len(selected) - len(baseline)),
+                  drafts=sum(len(p["notes"]) for p in originals.values()))
+    if final:
+        return True
+    net = _forecast(engine, sample) if merged else None
+    sample.update(next=attempts * 2, pilot_net_usd=net, stopped=not merged or (net is not None and net < 0))
+    engine.save()
+    return not sample["stopped"]

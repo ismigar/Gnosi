@@ -2,7 +2,7 @@
 
 Counts refer to the selected reading and its resumes. Estimated net saving assumes
 avoided drafts would have incurred the observed average initial review cost.
-It excludes downstream edits and is never used to change a spending limit.
+It prorates downstream audits and repairs by additional selected passages and is never used to change a spending limit.
 """
 from __future__ import annotations
 
@@ -15,6 +15,8 @@ import sqlite3
 from typing import Any
 
 from backend.config.data_dir import resolve_data_dir
+
+from backend.services.consolidation_cost import downstream_cost
 
 Row = dict[str, Any]
 
@@ -58,9 +60,11 @@ def _lineage(path: Path) -> tuple[list[Row], Row]:
 def _counts(state: Row, job: Row) -> Row:
     history = state.get("consolidation_history", {})
     extracted = sum(len(history.get(key, {}).get("original", plan)["notes"]) for key, plan in state["plans"].items())
+    duplicates = sum(state.get("duplicate_counts", {}).values())
     changes = [item["decision"] for item in history.values()]
     return {
-        "extracted": extracted,
+        "extracted": extracted + duplicates,
+        **({"exact_duplicates": duplicates} if duplicates else {}),
         "merged_away": sum(len(merge["absorb"]) for change in changes for merge in change["merge"]),
         "dropped": sum(len(change["drop"]) for change in changes),
         "proposed_drops": sum(len(item.get("proposal", {}).get("drop", [])) for item in history.values()),
@@ -131,14 +135,15 @@ def report(path: Path, data_dir: Path, *, scope: tuple[str, ...] | None = None) 
     if not usage:
         return dict(notes=counts, usage=[], estimated_net_savings_usd=None, settled_usd=None, cache_read_ratio=None)
     consolidations = [g for g in usage if g["phase"] == "consolidate"]
+    downstream = downstream_cost(usage, state.get("consolidation_economics", {}))
     net = None
     reviewed = sum(g["review_notes"] for g in usage)
-    if (counts and counts["recoverable_chunks"] and reviewed and consolidations
+    if (counts and counts["recoverable_chunks"] and reviewed and consolidations and downstream is not None
             and not any(g["unsettled"] or g["phase"] == "unknown" for g in usage)):
         unit = sum(g["initial_review_usd"] for g in usage) / reviewed
-        net = (counts["merged_away"] + counts["dropped"]) * unit - sum(g["settled_usd"] for g in consolidations)
+        net = (counts["merged_away"] + counts["dropped"]) * unit - downstream - sum(g["settled_usd"] for g in consolidations)
     measured = sum(g["measured_inputs"] for g in usage)
-    return dict(notes=counts, usage=usage, estimated_net_savings_usd=net,
+    return dict(notes=counts, usage=usage, estimated_extra_audits_and_repairs_usd=downstream, estimated_net_savings_usd=net,
                 settled_usd=sum(g["settled_usd"] for g in usage),
                 cache_read_ratio=sum(g["cache_reads"] for g in usage) / measured if measured else None)
 

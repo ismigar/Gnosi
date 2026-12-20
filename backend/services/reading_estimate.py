@@ -82,6 +82,7 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
         reader = ContextualReader(cast(IngestionDependencies, runtime), chunks, origins, source_title, prose, index, dimensions)
         from backend.services.reading_coverage_forecast import projected_state
         projected = projected_state(reader, saved, reviewer.identity)
+        projected = {**projected, "risk_sampling": 1} if not saved or draft_source else projected
         regular, joint = reading_review_forecast.allocate(reader, reviewer, saved, planned,
             budget_id, factors.review_escalation_rate, history)
         return regular, joint.calls - joint.followups

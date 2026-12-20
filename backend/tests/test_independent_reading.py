@@ -156,8 +156,8 @@ def test_reader_routes_only_identified_difficult_passages_plus_distributed_sampl
                 passage["needs_specialist"] = original["text"].startswith(("Argument 0:", "Argument 6:"))
         return answer
     reader, _, _ = setup(count=7, generate=reading)
-    for chunk in reader.chunks:
-        chunk["segments"][0]["locator"] = {"section": "One chapter"}
+    for i, chunk in enumerate(reader.chunks):
+        chunk["segments"][0].update(locator={"section": "One chapter"}, text=f"Argument {i}: This is a simple observation.")
     seen = []
     def reviewing(prompt, validate, timeout):
         request = json.loads(prompt)
@@ -172,7 +172,8 @@ def test_reader_routes_only_identified_difficult_passages_plus_distributed_sampl
     reader.dependencies.reviewer = SimpleNamespace(identity="reviewer", input_budget=48000, count_tokens=len, generate_structured=reviewing)
     reader.dependencies.citation_issues = None
     reader.run()
-    assert sorted(seen) == ["Argument 0", "Argument 3", "Argument 6"]
+    assert len(set(seen)) == len(seen) == 4  # Two flags, the midpoint and a random control.
+    assert {"Argument 0", "Argument 3", "Argument 6"} <= set(seen)
 
 
 def test_six_notes_on_one_original_can_resume_a_partly_completed_audit():

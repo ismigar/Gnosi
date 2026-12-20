@@ -51,4 +51,7 @@ def projected_state(reader: ContextualReader, state: dict[str, Any], revision: s
         if (ci, ni) not in accepted:
             draft["review_status"] = "pending"
     plans = {str(c["id"]): plan for c, plan in reviewed}
+    if state.get("risk_sampling") == 1:
+        from backend.domains.llm_wiki.review_risk import classify
+        state = {**state, "review_risks": sorted(classify(reader.chunks, plans)[0])}
     return {**state, "unit_audits": unit_audits(plans, reader.chunks, reviewed=True)}

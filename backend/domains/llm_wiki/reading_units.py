@@ -219,8 +219,7 @@ def prepare_units(state: dict[str, Any], chunks: list[dict[str, object]]) -> Non
     """Resolve coverage against bound evidence before review. Escalate unverifiable absorption."""
     if not state.get("autonomous_units") or state.get("units_prepared"):
         return
-    for plan in state["plans"].values():
-        # Only identical notes on the very same source, with identical evidence and classification.
-        plan["notes"] = list({encoded(n): n for n in records(plan["notes"])}.values())
+    from backend.domains.llm_wiki.consolidation_sources import deduplicate
+    deduplicate(state)
     state["unit_audits"] = unit_audits(state["plans"], chunks)
     state["units_prepared"] = True

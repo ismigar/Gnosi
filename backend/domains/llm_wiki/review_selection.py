@@ -64,7 +64,7 @@ def flagged_passages(passages: list[dict[str, object]], observations: dict[str, 
     return selected
 
 
-def selected_passages(chunks: list[dict[str, object]], state: dict[str, Any], granularity: str | None = None) -> set[str]:
+def mandatory_passages(chunks: list[dict[str, object]], state: dict[str, Any], granularity: str | None = None) -> set[str]:
     selected = sample_passages(chunks, granularity=granularity)
     selected.update(state.get("unit_audits", []))
     history = state.get("consolidation_history", {})
@@ -88,4 +88,15 @@ def selected_passages(chunks: list[dict[str, object]], state: dict[str, Any], gr
                 else:
                     passages = [s for c in chunks[start:start + len(ids)] for s in records(c.get("segments"))]
                     selected.update(flagged_passages(passages, entry))
+    return selected
+
+
+def selected_passages(chunks: list[dict[str, object]], state: dict[str, Any], granularity: str | None = None) -> set[str]:
+    selected = mandatory_passages(chunks, state, granularity)
+    if state.get("risk_sampling") == 1:
+        from backend.domains.llm_wiki.review_risk import sampling
+        risks, controls, extra = sampling(chunks, state, selected, sample_interval(granularity))
+        selected.update(risks, controls)
+        if state.get("risk_expanded"):
+            selected.update(extra)
     return selected

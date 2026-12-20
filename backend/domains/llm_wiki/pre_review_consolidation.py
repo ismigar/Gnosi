@@ -5,6 +5,7 @@ from copy import deepcopy
 from typing import TYPE_CHECKING, Any
 
 from backend.domains.llm_wiki.chunking import encoded, record, records
+from backend.domains.llm_wiki.consolidation_sources import bind_absorbed, deduplicate, unique_drafts
 from backend.domains.llm_wiki.reading_concurrency import reading_worker
 from backend.domains.llm_wiki.reading_quality import validate_boundary_coverage
 from backend.domains.llm_wiki.semantic_contracts import TEXT, obj, validate_schema
@@ -33,7 +34,7 @@ def _consolidate_schema(count: int) -> dict[str, object]:
     })
 
 
-def should_consolidate(engine: SemanticReader) -> bool:
+def _can_prepare(engine: SemanticReader) -> bool:
     granularity = engine.reader.granularity
     threshold = _DENSITY_THRESHOLDS.get(granularity)
     if threshold is None or getattr(engine.deps, "reviewer", None) is None:
@@ -43,11 +44,18 @@ def should_consolidate(engine: SemanticReader) -> bool:
         "evidence_round_findings", "units_prepared", "independent_reviews", "review_pool", "previous_reviewed_groups",
     )):
         return False
+    return True
+
+
+def should_consolidate(engine: SemanticReader) -> bool:
+    if not _can_prepare(engine):
+        return False
+    threshold = _DENSITY_THRESHOLDS[engine.reader.granularity]
     chunks = engine.reader.chunks
     if len(chunks) < MIN_CHUNKS_FOR_CONSOLIDATION:
         return False
     plans = engine.state.get("plans", {})
-    total_notes = sum(len(records(record(plans.get(str(c["id"]))).get("notes"))) for c in chunks)
+    total_notes = sum(len(unique_drafts(record(plans.get(str(c["id"]))))) for c in chunks)
     return total_notes > threshold * len(chunks)
 
 
@@ -127,9 +135,13 @@ def _apply_consolidation(plan: dict[str, Any], notes: list[dict[str, object]], d
 
 
 def consolidate_overdense_plans(engine: SemanticReader, global_map: str) -> None:
+    if not _can_prepare(engine):
+        return
+    deduplicate(engine.state)
     if not should_consolidate(engine):
         return
     from backend.domains.llm_wiki.reading_batch_recovery import ReadingInputTooLarge, ReadingResultInvalid
+    from backend.services.consolidation_cost import assess
     from backend.services.reading_book_metrics import consolidation_worthwhile
 
     if not consolidation_worthwhile(engine):
@@ -144,11 +156,13 @@ def consolidate_overdense_plans(engine: SemanticReader, global_map: str) -> None
     for chunk in engine.reader.chunks:
         chunk_id = str(chunk["id"])
         plan = plans.get(chunk_id)
-        if not isinstance(plan, dict) or chunk_id in history:
+        if not isinstance(plan, dict) or chunk_id in history or chunk_id in engine.state.get("invalid_consolidations", []):
             continue
         notes = records(plan.get("notes"))
         if len(notes) < trigger:
             continue
+        if not assess(engine):
+            break
         schema = _consolidate_schema(len(notes))
         briefs = [
             {
@@ -188,6 +202,7 @@ def consolidate_overdense_plans(engine: SemanticReader, global_map: str) -> None
         except (ValueError, ReadingInputTooLarge, ReadingResultInvalid):
             # Invalid output is optional. Cancellation, budget, checkpoint and
             # provider failures must stop the run and leave it resumable.
+            engine.state.setdefault("invalid_consolidations", []).append(chunk_id)
             continue
         decision: dict[str, Any] = deepcopy(answer)
         proposed = records(decision.get("drop"))
@@ -197,6 +212,9 @@ def consolidate_overdense_plans(engine: SemanticReader, global_map: str) -> None
         decision["drop"] = []
         result = deepcopy(plan)
         _apply_consolidation(result, notes, decision)
+        if not bind_absorbed(chunk, result, notes, decision):
+            decision = {"keep": list(range(1, len(notes) + 1)), "merge": [], "drop": []}
+            result = deepcopy(plan)
         affected = {int(str(row["note"])) for row in proposed}
         for merge in records(decision.get("merge")):
             indices = merge["absorb"]
@@ -208,6 +226,7 @@ def consolidate_overdense_plans(engine: SemanticReader, global_map: str) -> None
         plans[chunk_id] = result
         if result != plan:
             engine.state["notes_map"] = None
+    assess(engine, final=True)
     engine.reader.models.extend(worker.models)
     engine.state["pre_review_consolidated"] = True
     engine.save()

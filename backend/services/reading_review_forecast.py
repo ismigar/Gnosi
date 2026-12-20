@@ -53,6 +53,8 @@ def history(reviewer: Any, budget_id: str, rows: list[Observation] | None = None
 
 def _known(reader: ContextualReader, saved: dict[str, Any], revision: str) -> tuple[int, Counter[Group]]:
     from backend.domains.llm_wiki.semantic_review_findings import disputed_pdf, manual_review_required
+    from backend.domains.llm_wiki.review_risk import simple_scan
+    from backend.domains.llm_wiki.scan_text_check import verified_scan
     from backend.domains.llm_wiki.semantic_review import apply_citation_findings, review_material
     from backend.services.llm_wiki_pdf_annotations import reading_citation_issues
     state = deepcopy(saved)
@@ -93,6 +95,12 @@ def _known(reader: ContextualReader, saved: dict[str, Any], revision: str) -> tu
                 total += 1
                 special[group] += 2
             elif routed:
+                if group.visual and offset not in repairs and simple_scan(state, batch, offset):
+                    origin, page = layout[offset]
+                    if (reader.pdf_visual_pages.get(origin, {}).get(page) == ("scanned_prose",)
+                            and verified_scan(reader, origin, page, {"notes": batch})):
+                        offset += len(batch)
+                        continue
                 special[group] += 1
         offset += len(batch)
     return total, special

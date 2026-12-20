@@ -115,7 +115,13 @@ def review_payload(reader: ContextualReader, batch: ReviewBatch, *,
             # have their own prompt, capacity check and atomic reservation.
             saved = {k: v for k, v in saved.items() if k != "reservation"}
         return attach(reviewer, reader, saved, payload)
-    return attach_review_panels(reviewer, reader, [t[3] for t in batch.targets], payload, batch.parts)
+    runtime, attached = attach_review_panels(reviewer, reader, [t[3] for t in batch.targets], payload, batch.parts)
+    if (batch.simple_scan_candidate and not batch.parts and not batch.request_history and not batch.has_margin
+            and attached.get("corroborated_scan") and not attached.get("visual_pages")
+            and not any(attached.get(k) for k in ("prior_findings", "provisional_review", "evidence_lookup",
+                                                   "separate_pdf_assessment", "disputed_claims"))):
+        return None, attached
+    return runtime, attached
 
 
 def retained_citations(batch: ReviewBatch) -> list[tuple[str, str]]:

@@ -513,6 +513,48 @@ def run_individual_audits(engine: SemanticReader, reviewer: ReviewRuntime,
     return accepted
 
 
+def _review_selected(engine: SemanticReader, worker: ContextualReader, reviewer: ReviewRuntime,
+                     reviewed: list[tuple[dict[str, object], dict[str, object]]],
+                     held: set[str]) -> tuple[list[ReviewPassage], dict[int, tuple[dict[str, object], list[str]]]]:
+    from backend.domains.llm_wiki.audit_corrections import correct_pending
+    from backend.domains.llm_wiki.review_risk import classify, sampling
+    from backend.domains.llm_wiki.review_selection import mandatory_passages, sample_interval
+
+    state, chunks = engine.state, engine.reader.chunks
+    controls: set[str] = set()
+    if state.get("risk_sampling") == 1:
+        # Keep extraction risks, and include new risks introduced by joint editing.
+        risks, _ = classify(chunks, {str(c["id"]): plan for c, plan in reviewed})
+        state["review_risks"] = sorted(risks)
+        mode = getattr(engine.reader, "granularity", "balanced")
+        _, controls, extra = sampling(chunks, state, mandatory_passages(chunks, state, mode), sample_interval(mode))
+        if not extra or state.get("risk_expanded"):
+            controls.clear()
+
+    def wave(batch: list[ReviewPassage]) -> dict[str, tuple[dict[str, object], list[str]]]:
+        fill_grouped_reviews(engine, worker, reviewer, batch)
+        blocked = correct_pending(engine, worker, reviewer, [case for case in batch if not case.source_recheck])
+        results = run_individual_audits(engine, reviewer, batch, blocked)
+        return {batch[i].occurrence: result for i, result in results.items()}
+
+    cases = [case for case in review_passages(engine, reviewed) if case.occurrence not in held]
+    accepted = wave(cases)
+    for case in cases:
+        if passage_key(case.primary) not in controls:
+            continue
+        result = accepted.get(case.occurrence)
+        if result and not (result[0].get("changes") or result[1]):
+            continue
+        # Persist before new calls, so a budget pause prices exactly the unpaid cases.
+        state["risk_expanded"] = True
+        engine.save()
+        done = {c.occurrence for c in cases}
+        cases = [c for c in review_passages(engine, reviewed) if c.occurrence not in held]
+        accepted.update(wave([c for c in cases if c.occurrence not in done]))
+        break
+    return cases, {i: accepted[c.occurrence] for i, c in enumerate(cases) if c.occurrence in accepted}
+
+
 def review_reading(engine: SemanticReader, reviewed: list[tuple[dict[str, object], dict[str, object]]],
                    global_map: str, notes_map: str) -> str:
     runtime = engine.deps.reviewer
@@ -530,12 +572,8 @@ def review_reading(engine: SemanticReader, reviewed: list[tuple[dict[str, object
         engine.save()
     groups = engine.state.get("pending_review_groups", {})
     held = {occurrence for group in groups.values() for occurrence in group["passages"]}
-    cases = [case for case in review_passages(engine, reviewed) if case.occurrence not in held]
     reader.phase("reviewing", 73)
-    from backend.domains.llm_wiki.audit_corrections import correct_pending
-    fill_grouped_reviews(engine, worker, reviewer, cases)
-    blocked = correct_pending(engine, worker, reviewer, [case for case in cases if not case.source_recheck])
-    accepted = run_individual_audits(engine, reviewer, cases, blocked)
+    cases, accepted = _review_selected(engine, worker, reviewer, reviewed, held)
     count = engine.pending_count()
     if count:
         from backend.domains.llm_wiki.review_selection import passage_occurrence

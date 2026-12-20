@@ -5,6 +5,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from typing import Any, TYPE_CHECKING, cast
 
+from backend.domains.llm_wiki.review_risk import mark_scan, save_revision
 from backend.domains.llm_wiki.review_anchor import proposed_anchor, verified_batch
 from backend.domains.llm_wiki.review_followup import (
     authorize_scope, isolate_request, next_request, rejected_followup, reported_issues, resume_request, unscoped,
@@ -60,6 +61,7 @@ class ReviewBatch:
     redistribution: dict[str, Any] | None = None
     rollback: dict[str, Any] | None = None
     section_guide: list[dict[str, Any]] | None = None
+    simple_scan_candidate: bool = False
 
     @property
     def has_margin(self) -> bool:
@@ -300,9 +302,10 @@ def _build_batch(engine: SemanticReader, batch: list[dict[str, object]], destina
         authorize_scope(schema, payload)
     from backend.domains.llm_wiki.review_section_context import guides
     context = guides(engine.state.get("review_sections", []), (offset, offset + len(batch)))
-    return ReviewBatch(offset, batch, targets, retrieved, payload, schema,
-                       key, specialist,
-                       owners, eligible, section_guide=context or None, defer_joins=bool(engine.state.get("hierarchical_reading")),
+    from backend.domains.llm_wiki.review_risk import simple_scan
+    return ReviewBatch(offset, batch, targets, retrieved, payload, schema, key, specialist, owners, eligible,
+                       simple_scan_candidate=bool(specialist and not pooled and simple_scan(engine.state, batch, offset)),
+                       section_guide=context or None, defer_joins=bool(engine.state.get("hierarchical_reading")),
                        continuity=bool(engine.state.get("review_continuity") and kind == "pdf"))
 
 
@@ -483,6 +486,7 @@ def _ask_rounds(worker: ContextualReader, batch: ReviewBatch, report: Callable[[
             if answer["unresolved_issues"]:
                 raise PassageReviewIssue("reading_quality_unresolved: " + encoded(answer["unresolved_issues"]))
             answer = finish(worker, executor, batch, answer, payload.get("visual_pages"))
+            answer = mark_scan(answer, proposed.simple_scan_candidate, executor, payload)
             return answer, worker.models, batch.retrieved
         if batch.request_history:
             raise next_request(batch, answer)
@@ -527,11 +531,8 @@ def store_result(engine: SemanticReader, batch: ReviewBatch,
     if "review_pair_hints" in engine.state:
         engine.state["review_pair_hints"][batch.key] = answer.get("same_claims", [])
     engine.state["reviewed_groups"][batch.key] = {k: v for k, v in answer.items() if k not in (
-        "resolution_proofs", "_prior_findings", "same_claims")}
-    if batch.pdf_reviewer or record(proofs).get("assessment"):
-        reviewer = engine.deps.reviewer
-        assert reviewer is not None
-        engine.state.setdefault("pdf_review_revisions", {})[batch.key] = reviewer.identity
+        "resolution_proofs", "_prior_findings", "same_claims", "_reader_scan")}
+    save_revision(engine, batch, answer, record(proofs))
     engine.state.get("pending_review_groups", {}).pop(batch.key, None)
     engine.state.get("evidence_round_findings", {}).pop(batch.key, None)
     engine.state.setdefault("reviewed_ranges", {})[str(batch.offset)] = len(batch.entries)
@@ -630,6 +631,8 @@ def run_review_queue(engine: SemanticReader, batches: Iterator[ReviewBatch], def
 def stale_review(state: dict[str, Any], key: str, specialist: bool, revision: str | None) -> bool:
     revisions = state.get("pdf_review_revisions", {})
     previous = revisions.get(key, state.get("independent_revision") if specialist else None)
+    if isinstance(previous, dict):
+        return not previous.get("reader") or previous["reader"] != state.get("identity_parts", {}).get("execution")
     return bool(specialist or previous) and previous != revision
 
 
