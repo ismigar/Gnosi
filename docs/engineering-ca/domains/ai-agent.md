@@ -811,7 +811,9 @@ Quan un passatge en revisió o una de les fonts que cita arriba a un salt de pà
 
 Quan cal refer una primera interpretació, el revisor pot resoldre una objecció general anterior amb els passatges originals complets i en ordre. La prova ha d’incloure el passatge principal i la continuació facilitada. El títol de la nota pot citar un fragment exacte del cos reconstruït. La reparació conserva les cites prèvies comprovades i vincula cada substitució a la nota indicada en l’esmena. La revisió final i les comprovacions d’afirmacions concretes continuen sent obligatòries.
 
-Si el revisor deixa un passatge pendent, Gnosi en desa la ubicació, el motiu i l’esborrany del lector. La lectura continua amb altres passatges dins del mateix límit de despesa. En reprendre-la, Gnosi aprofita la feina ja validada. La síntesi final i la publicació requereixen que tots els passatges hagin superat la revisió.
+Si el revisor deixa un passatge pendent, Gnosi en desa la ubicació, el motiu i l’esborrany del lector. La lectura continua amb altres passatges dins del mateix límit de despesa. En reprendre-la, Gnosi aprofita la feina ja validada. La síntesi completa requereix que tots els passatges superin la revisió. Una síntesi parcial pot cobrir només les notes verificades.
+
+Publicar amb avisos aprofita les revisions, les decisions editorials i la síntesi desades sense fer cap crida al proveïdor d’IA. Les notes pendents conserven el motiu i la font. Les comprovacions inacabades i els ressaltats del PDF queden pendents.
 
 El menú secundari Eines del Cervell és a la capçalera de la taula del Cervell,
 incloses les taules dins de pàgines. Ofereix la revisió determinista amb el

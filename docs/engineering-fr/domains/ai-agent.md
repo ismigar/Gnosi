@@ -873,7 +873,9 @@ Lorsqu’un passage examiné ou l’une de ses sources citées atteint un saut d
 
 Lorsque la première interprétation doit être reconstruite, le réviseur peut traiter une observation générale antérieure en citant les passages originaux complets dans leur ordre. La preuve doit inclure le passage principal et la suite fournie. Le titre peut citer un extrait exact du corps reconstruit. La correction conserve les citations déjà vérifiées et rattache chaque remplacement à la note désignée dans la modification. La révision finale et les vérifications des assertions précises restent obligatoires.
 
-Si un passage reste en attente de révision, Gnosi conserve son emplacement, le motif et le brouillon du lecteur. La lecture se poursuit sur les autres passages dans la même limite de dépenses. À la reprise, Gnosi réutilise le travail déjà validé. La synthèse finale et la publication exigent la validation de tous les passages.
+Si un passage reste en attente de révision, Gnosi conserve son emplacement, le motif et le brouillon du lecteur. La lecture se poursuit sur les autres passages dans la même limite de dépenses. À la reprise, Gnosi réutilise le travail déjà validé. La synthèse complète exige la validation de tous les passages. Une synthèse partielle peut couvrir uniquement les notes vérifiées.
+
+La publication avec avertissements réutilise les révisions, les décisions éditoriales et la synthèse enregistrées sans appeler le fournisseur d’IA. Les notes en attente conservent le motif et la source. Les vérifications inachevées et le surlignage du PDF restent en attente.
 
 Le menu secondaire Outils du Cerveau se trouve dans l’en-tête de sa table,
 y compris les tables intégrées aux pages. Il propose une vérification
