@@ -939,3 +939,9 @@ Generated view snapshot serializers escape HTML comment openers in list items, t
 ## Coordinated snapshot lease cleanup
 
 `backend/platform/files/snapshots.py` tracks pending waiters, active consumer leases, and handoff retention explicitly on each private `VaultFileSnapshot` directory (`_SnapshotState`). `backend/utils/metadata_io.py` and `await_snapshot` claim or release their waiter slots deterministically, so a temporary snapshot directory is removed as soon as the final lease closes, the final waiter cancels, or a handoff expires—without waiting for background worker-thread frames or garbage collection. `TemporaryDirectory` remains the fallback for direct callers that inspect a `Future` result without taking a lease.
+
+## Nested lists and review progress
+
+The editor and Markdown preview initially collapse nested list items. Use the disclosure control to inspect children. The editor also supports `Alt+Enter`. Folding leaves the saved list intact.
+
+The processing dialog explains estimation failures and which checks remain unfinished when publishing with warnings. Joint reviews keep every objection when splitting a group. A single note goes to manual review after three failed attempts or when more than six findings remain. Other notes can proceed. Eligible review phases reuse the common prompt prefix while keeping the individual inputs and response schema.

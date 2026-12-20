@@ -9,3 +9,65 @@
 .vault-preview-callout[data-tone="success"] { border-color: var(--status-success); }
 .vault-preview-columns { display: flex; flex-wrap: wrap; gap: .8rem; align-items: flex-start; }
 .vault-preview-column { flex: 1 1 12rem; min-width: 0; max-width: 100%; }
+
+/* Collapsible nested Markdown list items in read-only previews */
+.vault-markdown-list-toggle__summary {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  list-style: none;
+  cursor: pointer;
+  color: var(--text-primary);
+  border-radius: 4px;
+}
+.vault-markdown-list-toggle__summary::-webkit-details-marker {
+  display: none;
+}
+.vault-markdown-list-toggle__summary::before {
+  content: "";
+  display: inline-block;
+  inline-size: 0.85em;
+  block-size: 0.85em;
+  flex-shrink: 0;
+  align-self: center;
+  background-color: var(--text-tertiary);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat center / contain;
+  rotate: -90deg;
+}
+.vault-markdown-list-toggle__summary:dir(rtl)::before {
+  rotate: 90deg;
+}
+.vault-markdown-list-toggle[open] > .vault-markdown-list-toggle__summary::before {
+  rotate: 0deg;
+}
+.vault-markdown-list-toggle:not([open]) > .vault-markdown-list-toggle__summary::before {
+  background-color: var(--gnosi-primary);
+}
+.vault-markdown-list-toggle__summary:focus-visible {
+  outline: 2px solid var(--gnosi-primary);
+  outline-offset: 2px;
+}
+.vault-markdown-list-toggle__label {
+  min-width: 0;
+}
+.vault-markdown-list-toggle__label > p {
+  display: inline;
+  margin: 0;
+}
+.vault-markdown-list-toggle::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+.vault-markdown-list-toggle:not([open])::details-content {
+  block-size: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vault-markdown-list-toggle__summary::before {
+    transition: rotate 0.18s ease, background-color 0.15s ease;
+  }
+  .vault-markdown-list-toggle::details-content {
+    transition: block-size 0.2s ease, content-visibility 0.2s ease;
+    transition-behavior: allow-discrete;
+  }
+}

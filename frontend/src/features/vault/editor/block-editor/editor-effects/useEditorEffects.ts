@@ -1,5 +1,6 @@
 import { useToggleKeyboard } from './useToggleKeyboard';
 import { useTogglePersistence } from './useTogglePersistence';
+import { useCollapsibleListItems } from './useCollapsibleListItems';
 import { useAreaHeadings } from './useAreaHeadings';
 import { useCiteShortcut } from './useCiteShortcut';
 import { useEditorDrop } from './useEditorDrop';
@@ -10,6 +11,7 @@ import type { EditorEffectsInputs } from './types';
 export function useEditorEffects(inputs: EditorEffectsInputs) {
     useTogglePersistence(inputs);
     useToggleKeyboard(inputs);
+    useCollapsibleListItems(inputs);
     const isAreaPage = useAreaHeadings(inputs);
     useCiteShortcut(inputs);
     useEditorDrop(inputs);

@@ -1112,6 +1112,7 @@
           "read_notion_database_schema": "Consulter les champs d’une base Notion",
           "clone_notion_content": "Importer du contenu Notion",
           "append_to_page": "Ajouter du contenu en fin de page",
+          "bulk_apply_template": "Appliquer un modèle à plusieurs lignes",
           "bulk_update_rows": "Modifier plusieurs enregistrements",
           "change_schema": "Remplacer le schéma d’un dossier",
           "delete_contact": "Supprimer un contact",
@@ -1238,6 +1239,7 @@
           "append_to_page": "Ajoute du contenu en fin de page après une demande explicite.",
           "archive_mail": "Prépare l’archivage des messages et demande confirmation avant de modifier la boîte.",
           "batch_mail_action": "Applique une action prise en charge à 100 messages maximum après confirmation.",
+          "bulk_apply_template": "Prépare l’application d’un modèle aux lignes sélectionnées ou filtrées d’un tableau pour confirmation.",
           "bulk_update_rows": "Prépare jusqu’à 100 modifications d’enregistrements à confirmer.",
           "cancel_capability_job": "Demande l’annulation d’un travail compatible en cours.",
           "cancel_reader_topic_analysis": "Demande l’annulation d’une analyse du Lecteur en cours.",
@@ -4169,6 +4171,8 @@
   "editor": {
     "expand_section": "Développer la section",
     "collapse_section": "Replier la section",
+    "expand_list_item": "Développer les sous-éléments",
+    "collapse_list_item": "Replier les sous-éléments",
     "toggle_focus_mode": "Activer ou désactiver le mode concentration",
     "toggle_high_contrast": "Alterner le contraste renforcé",
     "toggle_large_text": "Alterner le texte agrandi",
@@ -7110,6 +7114,12 @@
         "change_schema": {
           "title": "Remplacer le schéma",
           "summary": "Remplacer le schéma de {{folder}} par {{property_count}} propriétés ?"
+        },
+        "bulk_apply_template": {
+          "title": "Appliquer un modèle en masse",
+          "summary_one": "Appliquer le modèle {{template}} à {{count}} enregistrement ?",
+          "summary_other": "Appliquer le modèle {{template}} à {{count}} enregistrements ?",
+          "summary_many": "Appliquer le modèle {{template}} à {{count}} enregistrements ?"
         },
         "bulk_update_rows": {
           "title": "Mettre les lignes à jour en masse",

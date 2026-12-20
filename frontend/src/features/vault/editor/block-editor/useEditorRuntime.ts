@@ -12,6 +12,7 @@ import type { PageEditorBodyProps } from './page-editor/types';
 import { useDropBridge } from './useDropBridge';
 import type { EditorChangeInfo } from './useEditorPersistence';
 import { isEmptyDocument } from './emptyDocument';
+import { createCollapsibleListExtension } from './editor-effects/collapsibleListExtension';
 
 export function useEditorRuntime({ noteFilename, initialContent, contextValue, metadata, metadataRef }: PageEditorBodyProps) {
     const { i18n, t } = useTranslation();
@@ -28,9 +29,19 @@ export function useEditorRuntime({ noteFilename, initialContent, contextValue, m
     const seeding = useRef(false);
     const isPersonalChange = useCallback((info?: EditorChangeInfo) => !seeding.current
         && (!collaboration || Boolean(info?.getChanges().some(change => change.source.type !== 'yjs-remote'))), [collaboration]);
+    const collapsibleListExtension = useMemo(
+        () => createCollapsibleListExtension({
+            expand: t('editor.expand_list_item', 'Expand sub-items'),
+            collapse: t('editor.collapse_list_item', 'Collapse sub-items'),
+        }),
+        // Recreating the extension would recreate TipTap; label updates are synced in useCollapsibleListItems.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [],
+    );
     const baseOptions = {
         schema, dictionary, uploadFile: uploadFileToAssetsDirect, dropCursor: multiColumnDropCursor,
         _tiptapOptions: {
+            extensions: [collapsibleListExtension],
             editorProps: {
                 attributes: { 'aria-label': t('editor.content_label', 'Page content') },
                 handleDrop,

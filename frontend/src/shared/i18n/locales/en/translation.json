@@ -1100,6 +1100,8 @@
   "editor": {
     "expand_section": "Expand section",
     "collapse_section": "Collapse section",
+    "expand_list_item": "Expand sub-items",
+    "collapse_list_item": "Collapse sub-items",
     "toggle_focus_mode": "Toggle focus mode",
     "toggle_high_contrast": "Toggle high contrast",
     "toggle_large_text": "Toggle large text",
@@ -3017,6 +3019,7 @@
           "read_notion_database_schema": "Read a Notion database’s fields",
           "clone_notion_content": "Import Notion content",
           "append_to_page": "Append content to a page",
+          "bulk_apply_template": "Apply a template to multiple rows",
           "bulk_update_rows": "Update multiple table records",
           "change_schema": "Replace a folder’s schema",
           "delete_contact": "Delete a contact",
@@ -3143,6 +3146,7 @@
           "append_to_page": "Appends content to a page after an explicit request.",
           "archive_mail": "Prepares archiving messages and requests confirmation before changing the mailbox.",
           "batch_mail_action": "Applies one supported action to at most 100 messages after confirmation.",
+          "bulk_apply_template": "Prepares applying a table template to selected or filtered rows for confirmation.",
           "bulk_update_rows": "Prepares up to 100 table record updates for confirmation.",
           "cancel_capability_job": "Requests cancellation of a supported running job.",
           "cancel_reader_topic_analysis": "Requests cancellation of a running Reader analysis.",
@@ -6553,6 +6557,12 @@
         "change_schema": {
           "title": "Replace schema",
           "summary": "Replace the schema for {{folder}} with {{property_count}} properties?"
+        },
+        "bulk_apply_template": {
+          "title": "Apply template in bulk",
+          "summary_one": "Apply template {{template}} to {{count}} record?",
+          "summary_other": "Apply template {{template}} to {{count}} records?",
+          "summary_many": "Apply template {{template}} to {{count}} records?"
         },
         "bulk_update_rows": {
           "title": "Update rows in bulk",

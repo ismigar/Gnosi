@@ -1014,3 +1014,9 @@ Los serializadores de copias generadas de vistas escapan los inicios de comentar
 ## Limpieza coordinada de concesiones de instantáneas
 
 `backend/platform/files/snapshots.py` registra de forma explícita los esperadores pendientes, las concesiones activas de consumidores y la retención de traspasos en cada directorio privado de `VaultFileSnapshot` (`_SnapshotState`). `backend/utils/metadata_io.py` y `await_snapshot` reclaman o liberan sus ranuras de espera de manera determinista, de modo que el directorio temporal de la instantánea se elimina en cuanto se cierra la última concesión, se cancela el último esperador o expira el traspaso, sin esperar a los marcos del hilo trabajador en segundo plano ni a la recolección de basura. `TemporaryDirectory` permanece como respaldo para los invocadores directos que inspeccionan un resultado de `Future` sin tomar una concesión.
+
+## Listas anidadas y progreso de la revisión
+
+El editor y la vista previa de Markdown muestran inicialmente plegados los elementos con sublistas. Use el desplegable para ver el contenido. El editor también admite `Alt+Enter`. Plegar la lista conserva el contenido guardado.
+
+El diálogo de procesamiento explica los errores de estimación y qué comprobaciones quedan pendientes al publicar con avisos. Al dividir un grupo de revisión se conservan todas las objeciones. Una nota individual pasa a revisión manual tras tres intentos fallidos o si quedan más de seis objeciones. Las demás notas pueden avanzar. Las fases compatibles reutilizan el prefijo común de la solicitud y conservan los datos individuales y el esquema de respuesta.

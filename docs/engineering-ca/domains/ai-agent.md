@@ -1845,3 +1845,9 @@ La revisió de lectura també comprova la cobertura conceptual al cos de les not
 ## Encaminament per rol preferit d’habilitats i classificació de peticions
 
 En mode d’encaminament de models `adaptive`, `backend/services/agent_model_strategy.py` resol `preferred_role_from_runtime` a partir de les habilitats actives del `resolved_runtime` del perfil seguint l’ordre de precedència `expert`, `director`, `documentalist`, `administrative`, `allrounder`, `worker`. `backend/agent/model_router.py` (`classify_request`, `route_model`) combina aquest indici `preferred_role` amb una classificació de peticions reforçada (tokenització amb `_TOKEN_RE`, detecció de blocs de codi delimitats, detecció de preguntes o línies multipas i criteris més estrictes per a consultes simples) tot mantenint autoritàries les restriccions dures d’encaminament (`backend/services/agent_routing_policy.py`). `backend/services/agent_operation_catalog.py` exposa les metadades d’operació de les habilitats perquè les operacions del catàleg participin en el mateix encaminament sensible a capacitats.
+
+## Aplicació massiva de plantilles amb confirmació
+
+Una ordre pot generar una proposta d’escriptura. Per afirmar que ha tingut èxit, l’agent necessita el resultat d’una eina. Per a `bulk_apply_template`, l’índex acota la cerca. Gnosi comprova les files seleccionades als fitxers actuals i vincula la confirmació a les revisions de la plantilla i de les files, inclosos els indicadors de les metadades auxiliars.
+
+En executar l’ordre es tornen a comprovar les revisions. El servei compara la plantilla que llegeix i comprova cada fila sota el bloqueig d’escriptura amb `expected_etags`. Si canvia la plantilla, l’operació s’atura. Una edició concurrent es conserva i es comunica com a conflicte. Les altres files es poden actualitzar. Reviseu els resultats i actualitzeu la selecció abans de tornar-ho a provar.

@@ -1937,3 +1937,9 @@ La révision de lecture vérifie aussi la couverture conceptuelle dans le corps 
 ## Routage par rôle préféré des compétences et classification des demandes
 
 En mode de routage de modèles `adaptive`, `backend/services/agent_model_strategy.py` résout `preferred_role_from_runtime` à partir des compétences actives dans le `resolved_runtime` du profil selon l’ordre de priorité `expert`, `director`, `documentalist`, `administrative`, `allrounder`, `worker`. `backend/agent/model_router.py` (`classify_request`, `route_model`) combine cet indice `preferred_role` avec une classification des demandes renforcée (tokenisation avec `_TOKEN_RE`, détection de blocs de code délimités, détection de questions ou lignes à plusieurs étapes et critères plus stricts pour les requêtes simples) tout en maintenant l’autorité des contraintes strictes de routage (`backend/services/agent_routing_policy.py`). `backend/services/agent_operation_catalog.py` expose les métadonnées d’opération des compétences afin que les opérations pilotées par le catalogue participent au même routage sensible aux capacités.
+
+## Application groupée de modèles avec confirmation
+
+Une demande peut déclencher une proposition d’écriture. L’agent doit disposer du résultat d’un outil pour annoncer la réussite. Pour `bulk_apply_template`, l’index limite la recherche. Gnosi vérifie les lignes sélectionnées dans les fichiers actuels et lie la confirmation aux versions du modèle et des lignes, y compris les indicateurs des métadonnées annexes.
+
+Les versions sont vérifiées à nouveau lors de l’exécution. Le service compare le modèle lu et vérifie chaque ligne sous verrou d’écriture avec `expected_etags`. Une modification du modèle arrête l’opération. Une modification concurrente reste intacte et donne lieu à un conflit. Les autres lignes peuvent être mises à jour. Vérifiez les résultats et actualisez la sélection avant de réessayer.

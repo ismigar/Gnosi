@@ -1034,3 +1034,9 @@ Les sérialiseurs des copies générées de vues échappent les débuts de comme
 ## Nettoyage coordonné des baux d’instantanés
 
 `backend/platform/files/snapshots.py` suit explicitement les attentes en cours, les baux actifs des consommateurs et la rétention des transferts sur chaque répertoire privé `VaultFileSnapshot` (`_SnapshotState`). `backend/utils/metadata_io.py` et `await_snapshot` réclament ou libèrent leurs emplacements d’attente de manière déterministe, afin que le répertoire temporaire d’instantané soit supprimé dès la fermeture du dernier bail, l’annulation du dernier demandeur ou l’expiration d’un transfert, sans attendre le dépilement du thread de travail ni le ramasse-miettes. `TemporaryDirectory` reste le mécanisme de secours pour les appelants directs qui inspectent un résultat `Future` sans prendre de bail.
+
+## Listes imbriquées et progression de la révision
+
+L’éditeur et l’aperçu Markdown replient initialement les éléments contenant des sous-listes. Utilisez le chevron pour en voir le contenu. L’éditeur accepte également `Alt+Enter`. Le repli conserve le contenu enregistré.
+
+La boîte de dialogue explique les erreurs d’estimation et les contrôles qui restent à effectuer lors de la publication avec avertissements. La division d’un groupe conserve toutes les objections. Une note individuelle passe en révision manuelle après trois échecs ou si plus de six objections restent en suspens. Les autres notes peuvent avancer. Les phases compatibles réutilisent le préfixe commun de la requête et conservent les données individuelles et le schéma de réponse.

@@ -1008,3 +1008,9 @@ Els serialitzadors de còpies generades de vistes escapen els inicis de comentar
 ## Neteja coordinada de concessions d’instantànies
 
 `backend/platform/files/snapshots.py` fa el seguiment explícit dels esperadors pendents, les concessions actives de consumidors i la retenció de traspassos a cada directori privat de `VaultFileSnapshot` (`_SnapshotState`). `backend/utils/metadata_io.py` i `await_snapshot` reclamen o alliberen els seus espais d’espera de manera determinista, de forma que el directori temporal de la instantània s’elimina tan bon punt es tanca l’última concessió, es cancel·la l’últim esperador o caduca el traspàs, sense esperar els marcs del fil de treball en segon pla ni la recol·lecció de brossa. `TemporaryDirectory` es manté com a alternativa de seguretat per als invocadors directes que inspeccionen un resultat de `Future` sense adquirir una concessió.
+
+## Llistes imbricades i progrés de la revisió
+
+L’editor i la previsualització de Markdown mostren inicialment plegats els elements amb subllistes. Feu servir el desplegable per veure’n el contingut. L’editor també admet `Alt+Enter`. Plegar la llista conserva el contingut desat.
+
+El diàleg de processament explica els errors d’estimació i quines comprovacions queden pendents en publicar amb avisos. Quan es divideix un grup de revisió, es conserven totes les objeccions. Una nota individual passa a revisió manual després de tres intents fallits o si hi ha més de sis objeccions pendents. Les altres notes poden avançar. Les fases compatibles reutilitzen el prefix comú de la petició i mantenen les dades individuals i l’esquema de resposta.
