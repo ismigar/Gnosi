@@ -5,6 +5,7 @@ import re
 from typing import TYPE_CHECKING, Any
 
 from backend.domains.llm_wiki.chunking import records
+from backend.domains.llm_wiki.claim_alignment import disconnected, incompatible, terms
 from backend.domains.llm_wiki.contextual_reading import ContextualReader, fingerprint
 from backend.domains.llm_wiki.independent_review import fits_review
 from backend.domains.llm_wiki.quantity_checks import _values
@@ -58,7 +59,10 @@ def links(answer: dict[str, Any], count: int) -> dict[int, list[int]]:
     return selected
 
 
-def _conflict(claim: str, quotes: list[str], index: dict[str, set[str]]) -> bool:
+def _conflict(claim: str, quotes: list[str], index: dict[str, set[str]],
+              bridges: set[str] | None = None) -> bool:
+    if claim in quotes:
+        return False
     values = _values(claim)
     if values:
         missing = values.copy()
@@ -68,13 +72,15 @@ def _conflict(claim: str, quotes: list[str], index: dict[str, set[str]]) -> bool
                 break
         if missing:
             return True
+    if incompatible(claim, quotes):
+        return True
     words = retrieval_terms(claim)
     if not words:
         return False
     scores = [len(words & index[q]) for q in quotes]
     peak = max(scores, default=0)
     if peak < 1:
-        return False
+        return disconnected(claim, quotes, bridges or set())
     best = [q for q, score in zip(quotes, scores) if score == peak]
     if any(claim.strip() == q.strip() for q in best):
         return False
@@ -97,8 +103,9 @@ def supported_saved(summary: str, notes: list[dict[str, object]]) -> bool:
     if not quotes:
         return not summary or not _values(summary)
     index = {q: retrieval_terms(q) for q in quotes}
+    bridges = {w for note in notes if note.get("citations") for w in terms(str(note.get("body_md", "")))}
     parts, indices = _pieces(summary)
-    return not any(_conflict(parts[i], list(index), index) for i in indices)
+    return not any(_conflict(parts[i], list(index), index, bridges) for i in indices)
 
 
 def grounded(answer: dict[str, Any], findings: list[dict[str, object]],
@@ -108,8 +115,11 @@ def grounded(answer: dict[str, Any], findings: list[dict[str, object]],
     selections = links(answer, len(findings))
     originals = [str(f.get("quote") or "") for f in findings]
     evidence = dict.fromkeys(originals)
+    bridges: set[str] = set()
     for _, plan in reviewed or []:
         for note in records(plan.get("notes")):
+            if note.get("citations"):
+                bridges.update(terms(str(note.get("body_md", ""))))
             evidence.update(dict.fromkeys(str(c.get("quote") or "") for c in records(note.get("citations"))))
     evidence.pop("", None)
     if not evidence:
@@ -121,10 +131,13 @@ def grounded(answer: dict[str, Any], findings: list[dict[str, object]],
     for number, i in enumerate(indices, 1):
         claim = parts[i]
         quotes = [originals[k] for k in selections.get(number, []) if originals[k]] or list(evidence)
-        if not _conflict(claim, quotes, index):
+        # A supplied link must not hide a better source matching the named subject.
+        if number in selections and _values(claim) and incompatible(claim, list(evidence)):
+            quotes = list(evidence)
+        elif not _conflict(claim, quotes, index, bridges):
             continue
-        terms = retrieval_terms(claim)
-        nearby = sorted(quotes, key=lambda q: len(terms & index[q]), reverse=True)[:3]
+        keywords = retrieval_terms(claim)
+        nearby = sorted(quotes, key=lambda q: len(keywords & index[q]), reverse=True)[:3]
         parts[i] = _repair(worker, reviewer, claim, nearby)
     return {**answer, "summary": "".join(parts)}
 

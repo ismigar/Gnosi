@@ -29,22 +29,27 @@ def high_risk(text: str, note: dict[str, object]) -> bool:
             or bool(_SIGNAL.search(text) or _SIGNAL.search(f"{note.get('title', '')} {note.get('body_md', '')}")))
 
 
-_CONDITION = re.compile(
-    r"\b(?:només|únicament|solament|si|sempre que|solo|sólo|solamente|siempre que|"
-    r"only|if|solely|as long as|seulement|uniquement|à condition que)\b", re.I)
-
-
 def missing_limits(text: str, notes: list[dict[str, object]]) -> bool:
+    from backend.domains.llm_wiki.claim_alignment import CONDITION, conditional_frames
     from backend.domains.llm_wiki.quantity_checks import _NUMBER, _DATE, _WRITTEN_DATE
 
     def limits(value: str) -> Counter[str]:
-        found = Counter(m[0].casefold() for regex in (_CONDITION, _DATE, _WRITTEN_DATE)
+        found = Counter(m[0].casefold() for regex in (CONDITION, _DATE, _WRITTEN_DATE)
                         for m in regex.finditer(value))
-        found.update(" ".join(m[0].split()) for m in _NUMBER.finditer(value) if m[2])
+        found.update(" ".join(m[0].split()) for m in _NUMBER.finditer(value) if m[2] or notes)
         return found
 
     expected = limits(text)
-    return bool(expected and not expected <= limits(" ".join(str(n.get("body_md", "")) for n in notes)))
+    if not expected:
+        return False
+    bodies = [str(n.get("body_md", "")) for n in notes]
+    prose = " ".join(bodies)
+    if not expected <= limits(prose):
+        return True
+    if not CONDITION.search(text):
+        return False
+    frames = conditional_frames(text)
+    return not (frames <= conditional_frames(prose) or frames <= conditional_frames("\n".join(bodies)))
 
 
 def classify(chunks: list[dict[str, object]], plans: dict[str, Any]) -> tuple[set[str], set[str]]:
