@@ -68,6 +68,41 @@ def _cost(data: Row) -> float | None:
     return cost
 
 
+def _metadata(data: Row, accepted: Row, negatives: Row) -> Row:
+    """Compare visible components by supported ideas, including the managed thesis."""
+    from backend.domains.llm_wiki.resource_thesis import OPEN, CLOSE, extract
+    contents: dict[str, set[str]] = {}
+    unknown, errors = set(), set()
+    for row in [data, data.get("plan", {})]:
+        if row.get("source_limitations"):
+            unknown.add("source_limitations")
+        fields = {k: row[k] for k in ("summary", "thesis") if k in row}
+        summary = fields.get("summary")
+        if isinstance(summary, str) and (OPEN in summary or CLOSE in summary):
+            lines = extract(summary)
+            if not lines:
+                errors.add("thesis")
+            else:
+                fields["summary"] = summary.partition(OPEN)[0]
+                fields["resource-thesis"] = "\n".join(lines)
+        for field, value in fields.items():
+            name = "thesis" if field == "resource-thesis" else field
+            ids = contents.setdefault(name, set())
+            if not isinstance(value, str) or not value.strip():
+                errors.add(name)
+                continue
+            for sentence in re.split(r"(?<=[.!?])\s+|\n+", value.strip()):
+                key = _key(sentence)
+                if key in accepted:
+                    ids.add(accepted[key]["id"])
+                elif key in negatives:
+                    errors.add(name)
+                else:
+                    unknown.add(name)
+    return {"metadata_ideas": {k: sorted(v) for k, v in contents.items()},
+            "metadata_review": sorted(unknown), "metadata_errors": sorted(errors)}
+
+
 def evaluate(data: Row, library: bool = False) -> Row:
     """Match complete sentences and their evidence together, never keywords alone."""
     origin, cases = corpus(library)
@@ -82,14 +117,7 @@ def evaluate(data: Row, library: bool = False) -> Row:
     unsupported: set[str] = set()
     unknown: list[int] = []
     exact = total = pending = duplicates = 0
-    plan = data.get("plan", data)
-    metadata = []
-    for row in (data, plan) if data is not plan else (plan,):
-        for field in ("summary", "thesis"):
-            if field in row and (not isinstance(row[field], str) or _key(row[field]) not in accepted):
-                metadata.append(field)
-        if row.get("source_limitations"):
-            metadata.append("source_limitations")
+    metadata = _metadata(data, accepted, negatives)
     for number, note in enumerate(notes, 1):
         quotes = note["citations"]
         body = note["body_md"]
@@ -126,7 +154,7 @@ def evaluate(data: Row, library: bool = False) -> Row:
     recovered.difference_update(errors)
     cost = _cost(data)
     return {
-        "metadata_review": sorted(set(metadata)),
+        **metadata,
         "duplicates": duplicates, "genres": genre_scores(cases, recovered, errors),
         "corpus": origin["content_hash"], "ideas": len(cases), "recovered": sorted(recovered),
         "omissions": sorted({c["id"] for c in cases} - recovered - errors - unsupported),
@@ -149,14 +177,18 @@ def genre_scores(cases: list[Row], recovered: set[str], errors: set[str]) -> Row
 def compare(baseline: Row, candidate: Row, *, library: bool = False) -> Row:
     before, after = evaluate(baseline, library), evaluate(candidate, library)
     lost = sorted(set(before["recovered"]) - set(after["recovered"]))
-    passed = (len(after["recovered"]) == after["ideas"] and after["quote_fidelity"] == 1
+    missing = {field: sorted(set(ids) - set(after["metadata_ideas"].get(field, [])))
+               for field, ids in before["metadata_ideas"].items()
+               if field not in after["metadata_ideas"] or not set(ids) <= set(after["metadata_ideas"][field])}
+    comparable = not (before["metadata_review"] or before["metadata_errors"])
+    passed = (comparable and not missing and len(after["recovered"]) == after["ideas"] and after["quote_fidelity"] == 1
               and after["duplicates"] <= before["duplicates"]
-              and not any(after[k] for k in ("errors", "insufficient_evidence", "needs_review", "pending", "metadata_review")))
+              and not any(after[k] for k in ("errors", "insufficient_evidence", "needs_review", "pending", "metadata_review", "metadata_errors")))
     gained = sorted(set(after["recovered"]) - set(before["recovered"]))
     delta = None
     if before["settled_usd"] is not None and after["settled_usd"] is not None:
         delta = after["settled_usd"] - before["settled_usd"]
-    return {"baseline": before, "candidate": after, "lost_ideas": lost, "quality_passed": passed,
+    return {"missing_metadata": missing, "baseline": before, "candidate": after, "lost_ideas": lost, "quality_passed": passed,
             "gained_ideas": gained, "cost_delta_usd": delta,
             "net_saving_usd": -delta if passed and delta is not None else None,
             "marginal_usd_per_gained_idea": delta / len(gained) if passed and gained and delta is not None else None}
