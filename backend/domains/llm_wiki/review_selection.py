@@ -6,7 +6,7 @@ from typing import Any
 
 from backend.domains.llm_wiki.chunking import record, records
 from backend.domains.llm_wiki.contextual_reading import fingerprint
-from backend.domains.llm_wiki.semantic_context import terms
+from backend.domains.llm_wiki.semantic_context import retrieval_terms
 from backend.domains.llm_wiki.source_structure import section_path
 
 SAMPLE_INTERVAL = 12
@@ -49,7 +49,7 @@ def sample_passages(chunks: list[dict[str, object]], *, granularity: str | None 
 def flagged_passages(passages: list[dict[str, object]], observations: dict[str, object]) -> set[str]:
     """Match each concern independently. Ambiguous concerns cover the tied originals."""
     selected: set[str] = set()
-    words = [terms(str(segment["text"])) for segment in passages]
+    words = [retrieval_terms(str(segment["text"])) for segment in passages]
     for field in ("questions", "contradictions", "warnings"):
         signals = observations.get(field)
         if not isinstance(signals, list):
@@ -57,7 +57,7 @@ def flagged_passages(passages: list[dict[str, object]], observations: dict[str, 
         for signal in signals:
             if not isinstance(signal, str) or not signal.strip():
                 continue
-            query = terms(signal)
+            query = retrieval_terms(signal)
             scores = [len(query & source) for source in words]
             best = max(scores, default=0)
             selected.update(passage_key(s) for s, score in zip(passages, scores) if score == best)

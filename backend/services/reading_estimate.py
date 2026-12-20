@@ -175,7 +175,9 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
         review_agent_id, review_agent_name, review_agent_managed_by = _agent_identity(reviewer)
         # Price only the repeating reader envelope. Source material is still reviewed after a merge.
         frame_usd = _quote(runtime, rates, True, semantic_cost.get("_review_frame", 0), 512, 0, {})[0]
-        review_fields = {"_reader_frame_usd": frame_usd, "phase_costs": breakdown, "_joint_cost": joint_low, "_joint_calls": joint.calls, "_audit_cost": audit_cost,
+        windows = _window_rates(reviewer, review_rates, history, review_count(reviewer.instructions) + 8192,
+                                factors.review_escalation_rate, frame_usd)
+        review_fields = {"_window_rates": windows, "_reader_frame_usd": frame_usd, "phase_costs": breakdown, "_joint_cost": joint_low, "_joint_calls": joint.calls, "_audit_cost": audit_cost,
             "_audits": len(saved.get("independent_reviews", {})) if saved.get("independent_revision") == reviewer.identity else 0,
             "_audit_passages": expected_passages, "_synthesis": int(not completed),
             "review_provider": reviewer.provider, "review_model": reviewer.model,
@@ -399,3 +401,20 @@ def _pending_steps(phases: dict[str, int], synthesis: int, has_pending: bool) ->
     if synthesis:
         steps.append("synthesis")
     return steps or ["publication"]
+
+def _window_rates(reviewer: Any, rates: Any, rows: list[Any], framing: int, escalation: float,
+                  frame: float | None) -> dict[str, float | None]:
+    """Cost per initial window including its expected evidence rounds."""
+    from collections import Counter
+    from backend.services.reading_review_forecast import Group, history, price_work
+    samples = history(reviewer, "", rows)
+    # The reader frame excludes the variable source and note text, which survive consolidation.
+    result = {"reader_single": frame, "reader_batch": frame}
+    for kind in ("text", "image", "scan"):
+        for suffix in ("single", "batch"):
+            group = Group(kind != "text", suffix == "single")
+            # No settled scan-only history: use the visual fallback without borrowing clean image outcomes.
+            work = price_work(Counter({group: 100}), {} if kind == "scan" else samples, framing, escalation)
+            quote = _joint_quote(reviewer, rates, work)[0]
+            result[kind + "_" + suffix] = None if quote is None else quote / 100
+    return result

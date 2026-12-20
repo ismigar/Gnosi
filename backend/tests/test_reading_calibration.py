@@ -90,8 +90,11 @@ def test_only_completed_distinct_scoped_books_advance_pilot(tmp_path, monkeypatc
     engine.extract(engine.overview())
     key = calibration.profile(engine, scope)
     data = calibration.receipt(dict(completed=True, calibration=dict(profile=key),
-                                    consolidation_economics=dict(pilot_net_usd=-1),
+                                    consolidation_economics=dict(attempts=4, merged=0),
                                     audit_strata=[dict(checked=20, defects=1, severe=1)]))
+    data["reading_calibration"] = calibration.finalized(data["reading_calibration"], dict(
+        outcomes=dict(audit_changes=1, audit_additions=1), settled_usd=2, estimated_net_savings_usd=None,
+        usage=[dict(phase="consolidate", calls=4, settled_usd=1, unsettled=0)]), 10)
     def save(job, book, phase="done", **fields):
         row = dict(job_id=job, resource_id=book, source_table_id="t", phase=phase, **fields)
         (folder / f"{job}.json").write_text(json.dumps(row))

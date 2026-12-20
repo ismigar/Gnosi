@@ -51,8 +51,16 @@ def history(reviewer: Any, budget_id: str, rows: list[Observation] | None = None
     return samples
 
 
+def _category(reader: ContextualReader, layout: Any, offset: int) -> str:
+    if offset not in layout:
+        return "text"
+    origin, page = layout[offset]
+    flags = reader.pdf_visual_pages.get(origin, {}).get(page, ())
+    return "scan" if any("scan" in tag or "ocr" in tag for tag in flags) else "image"
+
+
 def _known(reader: ContextualReader, saved: dict[str, Any], revision: str, *,
-           allow_ocr: bool = True) -> tuple[int, Counter[Group]]:
+           allow_ocr: bool = True, mix: Counter[str] | None = None) -> tuple[int, Counter[Group]]:
     from backend.domains.llm_wiki.semantic_review_findings import disputed_pdf, manual_review_required
     from backend.domains.llm_wiki.review_risk import simple_scan
     from backend.domains.llm_wiki.scan_text_check import verified_scan
@@ -90,6 +98,7 @@ def _known(reader: ContextualReader, saved: dict[str, Any], revision: str, *,
         if key not in accepted or stale_review(state, key, routed, revision):
             total += 1
             group = Group(offset in layout, len(batch) == 1)
+            special_count = special[group]
             kind = reader.chunks[targets[offset][0]].get("kind")
             if group.single and state.get("autonomous_units") and kind == "pdf" and (
                     disputed_pdf(kind, offset, pending) or state.get("resolved_review_findings", {}).get(key)):
@@ -105,6 +114,10 @@ def _known(reader: ContextualReader, saved: dict[str, Any], revision: str, *,
                         offset += len(batch)
                         continue
                 special[group] += 1
+            if mix is not None:
+                count = special[group] - special_count
+                category = _category(reader, layout, offset) if count else "reader"
+                mix[category + ("_single" if group.single else "_batch")] += count or 1
         offset += len(batch)
     return total, special
 

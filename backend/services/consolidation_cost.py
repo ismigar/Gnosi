@@ -1,6 +1,7 @@
 """Estimate marginal audit costs per selected passage. Never modify spending limits."""
 from __future__ import annotations
 
+from collections import Counter
 import math
 from pathlib import Path
 import sqlite3
@@ -21,17 +22,33 @@ def downstream_cost(usage: list[Row], sample: Row) -> float | None:
     return total * sample["extra"] / sample["selected"]
 
 
-def _windows(engine: Any, plans: Row) -> Row:
+def _windows(engine: Any, plans: Row, mix: Counter[str]) -> Row:
     from backend.services.reading_review_forecast import _known
-    total, groups = _known(engine.reader, {**engine.state, "plans": plans}, engine.deps.reviewer.identity, allow_ocr=False)
+    total, groups = _known(engine.reader, {**engine.state, "plans": plans}, engine.deps.reviewer.identity, allow_ocr=False, mix=mix)
     specialist = sum(groups.values())
     return {"reader": total - specialist, "specialist": specialist}
+
+
+def _weighted(mix: list[Row], rates: Row) -> float | None:
+    before, after = mix
+    total = 0.0
+    for category in sorted(before.keys() | after.keys()):
+        delta = before.get(category, 0) - after.get(category, 0)
+        if not delta:
+            continue
+        rate = rates.get(category)
+        if not isinstance(rate, (int, float)) or not math.isfinite(rate) or rate < 0:
+            return None
+        total += delta * rate
+    return total if math.isfinite(total) else None
 
 
 def marginal(sample: Row, plan: Row) -> float | None:
     before, after = sample.get("before"), sample.get("after")
     if not before or not after:
         return None
+    if plan.get("window_rates") and sample.get("mix"):
+        return _weighted(sample["mix"], plan["window_rates"])
     ordinary = before["reader"] - after["reader"]
     specialist = before["specialist"] - after["specialist"]
     rate = plan.get("reader_frame_usd")
@@ -47,9 +64,12 @@ def _simulate(engine: Any, originals: Row, sample: Row) -> None:
     if not getattr(engine.reader, "job_id", "") or not hasattr(engine.deps.reviewer, "identity"):
         return
     from backend.domains.llm_wiki.reading_batch_recovery import ReadingInputTooLarge
-    sample.update(batch_pricing=True, before=None, after=None)
+    sample.update(batch_pricing=True, before=None, after=None, mix=None)
+    before: Counter[str] = Counter()
+    after: Counter[str] = Counter()
     try:
-        sample.update(before=_windows(engine, originals), after=_windows(engine, engine.state["plans"]))
+        sample.update(before=_windows(engine, originals, before), after=_windows(engine, engine.state["plans"], after),
+                      mix=[dict(before), dict(after)])
     except (ValueError, KeyError, TypeError, AttributeError, OSError, ReadingInputTooLarge):
         # A non-priceable draft still receives its normal mandatory review.
         return

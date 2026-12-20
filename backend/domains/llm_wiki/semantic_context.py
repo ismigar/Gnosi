@@ -96,19 +96,40 @@ def terms(text: str) -> set[str]:
     return {word for word in re.findall(r"\w+", text.casefold()) if len(word) > 3}
 
 
+_DIGITS = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
+_SHORT = {"ph", "adn", "arn", "dna", "rna", "pib", "ia", "ai", "gdp"}
+
+
+def retrieval_terms(text: str) -> set[str]:
+    """Preserve chemical subscripts and short identifiers in the retrieval index."""
+    result = set()
+    for word in re.findall(r"\w+", text.translate(_DIGITS)):
+        lower = word.casefold()
+        if len(word) > 3 or lower in _SHORT:
+            result.add(lower)
+        elif len(word) >= 2 and (word.isupper() or (any(c.isalpha() for c in word)
+                                                    and any(c.isdigit() for c in word))):
+            result.add(word)
+    return result
+
+
 def relevant(values: list[dict[str, object]], query: str, count: Callable[[str], int], limit: int,
-             *, text_key: str = "text", min_score: float = 0.0) -> list[dict[str, object]]:
+             *, text_key: str = "text", min_score: float = 0.0,
+             project: Callable[[dict[str, object]], dict[str, object]] | None = None) -> list[dict[str, object]]:
     """Inverse document frequency reduces dominance of repeated generic words."""
-    wordsets = [terms(str(row.get(text_key, ""))) for row in values]
+    wordsets = [retrieval_terms(str(row.get(text_key, ""))) for row in values]
     frequencies = Counter(word for words in wordsets for word in words)
-    requested = terms(query)
+    requested = retrieval_terms(query)
     scores = [sum(math.log(1 + len(values) / frequencies[word]) for word in words & requested)
               for words in wordsets]
     ranked = sorted(range(len(values)), key=lambda i: (-scores[i], i))
     result: list[dict[str, object]] = []
     for index in ranked:
-        if scores[index] > min_score and count(encoded([*result, values[index]])) <= limit:
-            result.append(values[index])
+        if scores[index] <= min_score:
+            break
+        candidate = project(values[index]) if project else values[index]
+        if count(encoded([*result, candidate])) <= limit:
+            result.append(candidate)
     return result
 
 
@@ -118,6 +139,18 @@ def _compact_note_preview(body: object, limit: int = 320) -> str:
         return text
     cut = text[:limit].rsplit(" ", 1)[0].rstrip(" ,;:")
     return (cut or text[:limit]) + "…"
+
+
+def _preview(note: dict[str, object], query: set[str]) -> dict[str, object]:
+    text = str(note.get("body_md") or "")
+    preview = _compact_note_preview(text)
+    if len(text) > 320 and not retrieval_terms(preview) & query:
+        # Keep the matching sentence intact when a reference occurs late in a long note.
+        for sentence in re.split(r"(?<=[.!?])\s+|\n+", text):
+            if len(sentence) <= 316 and retrieval_terms(sentence) & query:
+                preview = "… " + sentence + (" …" if not text.endswith(sentence) else "")
+                break
+    return {"title": note.get("title"), "body_md": preview}
 
 
 def reading_context(chunks: list[dict[str, object]], selected: list[dict[str, object]],
@@ -139,11 +172,13 @@ def reading_context(chunks: list[dict[str, object]], selected: list[dict[str, ob
                                    allowance - (count(encoded(anchors)) if anchors else 0), min_score=min_original_score)
     prior = [dict(n, text=str(n.get("title", "")) + " " + str(n.get("body_md", "")))
              for plan in plans.values() for n in records(plan.get("notes"))]
-    notes = relevant(prior, query, count, auxiliary_limit(budget, 14, 3500))
+    query_terms = retrieval_terms(query)
+    notes = relevant(prior, query, count, auxiliary_limit(budget, 14, 3500),
+                     project=lambda row: _preview(row, query_terms))
     return {"evidence": [*primary, *neighbours, *retrieved],
             "neighbours": [source_view(s) for s in neighbours],
             "retrieved_originals": [source_view(s) for s in retrieved],
-            "related_notes": [{"title": n.get("title"), "body_md": _compact_note_preview(n.get("body_md"))} for n in notes]}
+            "related_notes": notes}
 
 
 def state_progress(state: dict[str, Any]) -> tuple[int, ...]:
