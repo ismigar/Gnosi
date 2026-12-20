@@ -114,10 +114,15 @@ def review_context(request: dict[str, object], origins: list[dict[str, object]],
     from backend.domains.llm_wiki.chunking import records, record
 
     if len(origins) != 1 or request.get("phase") not in {
-        "source-audit", "source-repair", "source-assessment", "source-audit-batch"
+        "verify", "source-audit", "source-repair", "source-assessment", "source-audit-batch"
     }:
         return request
     candidates = [*evidence, record(request.get("original")), *records(request.get("support"))]
+    for field in ("originals", "retrieved_originals", "primary_passages"):
+        candidates.extend(records(request.get(field)))
+    for note in records(request.get("notes")):
+        candidates.append(record(note.get("primary")))
+        candidates.extend(records(note.get("support")))
     tails = []
     for edge in records(origins[0].get("_trial_edges")):
         if any(s.get("text") == edge["text"] and
