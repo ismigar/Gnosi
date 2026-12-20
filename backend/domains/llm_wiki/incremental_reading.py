@@ -11,6 +11,7 @@ from typing import Any
 
 from backend.domains.llm_wiki.chunking import records
 from backend.domains.llm_wiki.contextual_reading import fingerprint
+from backend.domains.llm_wiki.draft_revalidation import added_context, self_contained
 from backend.domains.llm_wiki.reading_action_contracts import validate_note_dimensions
 from backend.domains.llm_wiki.reading_contracts import validate_notes
 from backend.domains.llm_wiki.reading_identity import canonical_hash
@@ -44,14 +45,14 @@ def seal_drafts(state: dict[str, Any], chunks: list[dict[str, object]], origins:
 
 
 def _rebind(plan: dict[str, Any], chunk: dict[str, Any], index: dict[str, dict[str, Any]],
-            dimensions: list[dict[str, object]]) -> dict[str, Any] | None:
+            dimensions: list[dict[str, object]], added: set[str] | None) -> dict[str, Any] | None:
     draft = deepcopy(plan)
     ids: dict[str, str] = {}
     evidence = []
     primary_text = {s["id"]: s["text"] for s in records(chunk["segments"])}
     required = {n["source_segment_id"] for n in draft["notes"]}
     required.update(c["segment_id"] for n in draft["notes"] for c in n["citations"])
-    # Only a self-contained literal draft can survive loss of optional retrieval.
+    # Never discard a cited source, even if the primary passage is unchanged.
     # Context neighbours are separately sealed by _chunk_binding.
     for old in records(draft["evidence_segments"]):
         current = index.get(_anchor(old))
@@ -75,8 +76,9 @@ def _rebind(plan: dict[str, Any], chunk: dict[str, Any], index: dict[str, dict[s
     if draft.get("_refresh_context"):
         for note in draft["notes"]:
             source = str(primary_text[note["source_segment_id"]])
-            if (note["body_md"] != source or note["title"] not in source
-                    or any(c["segment_id"] != note["source_segment_id"] for c in note["citations"])):
+            literal = note["body_md"] == source and note["title"] in source
+            if (any(c["segment_id"] != note["source_segment_id"] for c in note["citations"])
+                    or (not literal and not self_contained(note, added))):
                 return None
     validate_coverage_rows(draft["coverage"])
     validate_notes(draft, primary, evidence)
@@ -111,6 +113,10 @@ def reusable_drafts(saved: Any, parts: dict[str, str], context: str, origins: li
                         for segment in segments)
     counts = Counter(key for key, _ in bindings)
     index = {key: segment for key, segment in bindings if counts[key] == 1}
+    try:
+        added = added_context(saved, segments)
+    except (KeyError, ValueError, TypeError, AttributeError):
+        added = None
     plans, observations = {}, {}
     refresh: set[str] = set()
     for chunk in chunks:
@@ -120,7 +126,7 @@ def reusable_drafts(saved: Any, parts: dict[str, str], context: str, origins: li
             prior = saved["plans"][key]
             if binding != _chunk_binding(chunk) or canonical_hash(prior) != digest:
                 continue
-            draft = _rebind(prior, chunk, index, dimensions)
+            draft = _rebind(prior, chunk, index, dimensions, added)
             if draft:
                 flags = [passage_key(records(chunk["segments"])[i]) for i in positions]
                 if draft.pop("_refresh_context", False):
