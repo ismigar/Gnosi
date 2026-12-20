@@ -1,0 +1,108 @@
+"""Offline recovery proposals and bounded provider attempts using synthetic receipts."""
+import json
+
+import pytest
+
+from backend.domains.llm_wiki.local_evidence import continuation, recover
+from backend.domains.llm_wiki.reading_batch_recovery import PendingPassagesRemaining
+from backend.tests.test_reading_pending_passages import _reader, _review_handler
+from backend.tests.test_resource_reading_improvements import _audit, attach_reviewer, setup
+
+
+def test_context_is_bounded_to_first_complete_sentence():
+    assert continuation(8, "Why do", "we read? Next.") == "we read?"
+    assert continuation(8, "Finished.", "more.") == ""
+    assert continuation(8, "Partial", "Section Two") == ""
+    assert continuation(8, "Partial", "x" * 800 + ".") == ""
+
+
+def test_relink_requires_one_local_numeric_match():
+    source = "The engine weighs 50 kg."
+    other = "This is a machine."
+    answer = dict(summary=source, support=[dict(sentence=1, finding=1)])
+    result = recover(answer, [other], {8: other+" "+source}, [])
+    assert result["changes"][0]["kind"] == "relink" and result["needs_review"]
+    for wrong in ("The engine weighs 5 kg.", "The engine weighs 50 mg.", "The parcel weighs 50 kg."):
+        assert recover(answer, [other], {8: other+" "+wrong}, [])["unresolved"] == [1]
+    with pytest.raises(ValueError, match="ambiguous"):
+        recover(answer, [other], {7: other, 8: other}, [])
+
+
+def test_literal_recovery_is_a_proposal_only():
+    quote = "El tráfico y la demanda de infraestructura aumentan."
+    answer = dict(summary="El trànsit i la demanda d’infraestructura disminueixen.",
+                  support=[dict(sentence=1, finding=1)])
+    result = recover(answer, [quote], {7: quote}, [])
+    assert result["needs_review"] and result["changes"][0]["kind"] == "literal"
+    assert quote in result["candidate"] and answer["summary"] == result["changes"][0]["original"]
+
+
+def test_stalled_repairs_do_not_repay():
+    saved = None
+    visits = []
+    for i in range(5):
+        reader, _, saved = _reader(saved, str(i) if i else "", count=2)
+        reader.job_id = str(i+1)
+        attach_reviewer(reader, _review_handler(visits, lambda _: ["Missing evidence"]))
+        before = len(visits)
+        with pytest.raises(PendingPassagesRemaining):
+            reader.run()
+        if i == 4:
+            assert before == len(visits) and before > 0
+
+
+def test_invalid_claim_retry_ceiling():
+    saved = None
+    attempts = []
+
+    def fail(prompt, validate, timeout):
+        request = json.loads(prompt)
+        if request["phase"] != "source-synthesis":
+            return _audit(prompt, validate, timeout)
+        if "disputed_sentence" in request:
+            attempts.append(1)
+        validate({"summary": "Revenue was 123456 EUR."})
+        return json.dumps({"summary": "Revenue was 123456 EUR."}), "mock"
+
+    for i in range(4):
+        reader, _, saved = setup(count=3, checkpoints=saved, resume=str(i) if i else "")
+        reader.job_id = str(i+1)
+        attach_reviewer(reader, fail)
+        with pytest.raises(ValueError, match="Unresolved synthesis claim"):
+            reader.run()
+    assert len(attempts) == 2
+
+
+def test_trial_checks_original_pdf_offline_and_leaves_job_intact(tmp_path, monkeypatch):
+    import hashlib
+    import socket
+    from backend.domains.llm_wiki.reading_identity import canonical_hash
+    from backend.services.reading_comparison import prepare
+    from backend.services.reading_offline_trial import recheck
+    from backend.tests.test_reading_comparison import bank, freeze
+    from backend.tests.test_llm_wiki_pdf_annotations import _demo_pdf
+
+    monkeypatch.setattr(socket.socket, "connect", lambda *args: pytest.fail("Network access"))
+    pdf = _demo_pdf(tmp_path)
+    sample = bank()
+    quote = "Persistent citation highlights span multiple lines"
+    book = sample["books"][0]
+    book.update(sha=hashlib.sha256(pdf.read_bytes()).hexdigest(), pages={"1": quote})
+    book["expected"][0].update(page=1, anchor=quote)
+    raw, digest = freeze(sample)
+    _, sources = prepare(raw, digest)
+    folder = tmp_path / "A-L01"
+    folder.mkdir()
+    state = dict(identity_parts={}, identity=canonical_hash({}), plans={}, review_drafts={
+        "held": dict(evidence=sources["L01"]["segments"], issues={"0": {"locator": {"page": 1}}})})
+    (folder / "semantic-state.json").write_text(json.dumps(state))
+    path = folder / "semantic-extract-test.json"
+    path.write_text(json.dumps(dict(answer=dict(passages=[dict(notes=[dict(quotes=[quote])])]))))
+    before = {p: p.read_bytes() for p in folder.iterdir()}
+    report = recheck(raw, digest, pdf, folder)
+    assert report["draft_quote_pages"] == [[1]] and report["pending_passages"] == [{"page": 1}]
+    assert report["needs_review"] and report["synthesis"] is None
+    assert {p: p.read_bytes() for p in folder.iterdir()} == before
+    pdf.write_bytes(b"changed")
+    with pytest.raises(ValueError, match="PDF changed"):
+        recheck(raw, digest, pdf, folder)

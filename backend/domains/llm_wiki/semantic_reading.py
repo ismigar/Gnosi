@@ -23,7 +23,7 @@ from backend.domains.llm_wiki.reading_identity import reading_identity, identity
 from backend.domains.llm_wiki.semantic_map_windows import map_windows
 from backend.domains.llm_wiki.structured_overview import extract_with_overview, progress
 from backend.domains.llm_wiki.semantic_map_reduction import MapSizeLimit, map_limit, reduce_maps
-from backend.domains.llm_wiki.semantic_context import auxiliary_limit, overview_groups, source_view, state_progress
+from backend.domains.llm_wiki.semantic_context import auxiliary_limit, order_extraction, overview_groups, source_view, state_progress
 from backend.domains.llm_wiki.semantic_contracts import (
     MAP_SCHEMA, bind_interpretation, fields, interpretation_schema, validate_schema,
 )
@@ -454,6 +454,13 @@ class SemanticReader:
             reviews[key] = review
         self.save()
 
+        bindings = {(key, position): fingerprint([
+            reviewer.identity, self.deps.execution_revision, self.reader.language, review.primary[position],
+            review.passages[position], drafts[key]["evidence"], neighbours.get(passage_key(review.primary[position])),
+            surrounding.get(passage_key(review.primary[position])) if (key, passage_key(review.primary[position])) in wider_context else None,
+            drafts[key]["issues"].get(str(position), {}).get("rejected_proposal"),
+        ]) for key, review in reviews.items() for position in review.rejected}
+
         def repair(item: tuple[str, int], _report: Callable[[list[str]], None]) -> RepairResult:
             key, position = item
             draft, review = drafts[key], reviews[key]
@@ -461,6 +468,8 @@ class SemanticReader:
             source, owner = review.primary[position], review.owners[position]
             prior: dict[str, Any] = next((issue for issue in draft["issues"].values()
                           if issue["chunk_id"] == owner and issue["source"] == passage_key(source)), {})
+            if prior.get("repair_binding") == bindings[item] and prior.get("unchanged_failures", 0) >= 2:
+                raise PassageReviewIssue(prior["reason"])
             extra = surrounding.get(passage_key(source)) if (key, passage_key(source)) in wider_context else None
             candidate_reader = getattr(getattr(worker.dependencies, "generate_structured", None), "__self__", None)
             reader_repair_runtime = (
@@ -485,8 +494,8 @@ class SemanticReader:
         outcomes = repair_passages(remaining, repair, workers=REPAIR_WORKERS)
 
         for key, review in reviews.items():
-            self.merge_draft_repair(key, drafts[key], review, outcomes, reviewer.identity)
-        self.order_extraction()
+            self.merge_draft_repair(key, drafts[key], review, outcomes, reviewer.identity, bindings)
+        order_extraction(self.state, self.reader.chunks)
         self.save()
         failures = [error for result in outcomes.values() if (error := result.error) is not None
                     and not isinstance(error, PassageReviewIssue) and not is_sibling_stop(error)]
@@ -494,7 +503,7 @@ class SemanticReader:
             raise next((e for e in failures if not isinstance(e, ReadingReservationDeclined)), failures[0])
 
     def merge_draft_repair(self, key: str, draft: dict[str, Any], review: DraftReview,
-                           outcomes: RepairOutcomes, reviewer_identity: str) -> None:
+                           outcomes: RepairOutcomes, reviewer_identity: str, bindings: dict[tuple[str, int], str]) -> None:
         from backend.domains.llm_wiki.passage_assessment import RejectedProposal
         from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue
         from backend.domains.llm_wiki.review_selection import passage_key
@@ -521,6 +530,8 @@ class SemanticReader:
                                         "reason": str(error), "prior_findings": findings}
                 if isinstance(error, RejectedProposal):
                     issues[str(position)]["rejected_proposal"] = error.revision
+                from backend.domains.llm_wiki.repair_limits import repeated_issue
+                repeated_issue(prior, issues[str(position)], bindings[key, position])
                 review.withheld.add(owner)
             elif error is not None:
                 incomplete = True
@@ -577,25 +588,8 @@ class SemanticReader:
             self.state["observations"][key] = observations
             self.state["review_drafts"].pop(key, None)
 
-    def order_extraction(self) -> None:
-        # A failed earlier batch may be completed on resume after a paid sibling.
-        # Keep retrieval ties and synthesis material in source order either way.
-        chunks = self.reader.chunks
-        plans = self.state["plans"]
-        self.state["plans"] = {str(c["id"]): plans[str(c["id"])] for c in chunks if str(c["id"]) in plans}
-        observations = self.state["observations"]
-        ordered = {}
-        for start in range(len(chunks)):
-            ids: list[object] = []
-            for chunk in chunks[start:start + self.state.get("observation_span", 4)]:
-                ids.append(chunk["id"])
-                key = "semantic-extract-" + fingerprint(ids)[:20]
-                if key in observations:
-                    ordered[key] = observations[key]
-        self.state["observations"] = {**ordered, **observations}
-
     def extract(self, global_map: str) -> None:
-        self.order_extraction()
+        order_extraction(self.state, self.reader.chunks)
         existing = dict(self.state.get("review_drafts", {}))
         previously_pending = {key for key, draft in existing.items() if draft["issues"]}
         chunks = {str(c["id"]): c for c in self.reader.chunks}
@@ -610,7 +604,7 @@ class SemanticReader:
                 self.state["plans"][chunk_id] = build_omitted_chunk_plan(chunks[chunk_id], reason)
                 settled_front_matter = True
         if settled_front_matter:
-            self.order_extraction()
+            order_extraction(self.state, self.reader.chunks)
             self.save()
         from backend.domains.llm_wiki.topic_budget import TopicBudget
         support = TopicBudget()
@@ -704,7 +698,7 @@ class SemanticReader:
             grow_after_success(self.state, self.deps.batch_size, len(selected))
             fresh.append(key)
             self.save()
-        self.order_extraction()
+        order_extraction(self.state, self.reader.chunks)
         self.save()
         for error in deferred:
             if not wait_for_balance(error) or not fresh:

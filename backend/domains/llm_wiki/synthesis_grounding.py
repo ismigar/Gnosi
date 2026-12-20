@@ -8,6 +8,7 @@ from backend.domains.llm_wiki.chunking import records
 from backend.domains.llm_wiki.claim_alignment import disconnected, incompatible, terms
 from backend.domains.llm_wiki.contextual_reading import ContextualReader, fingerprint
 from backend.domains.llm_wiki.independent_review import fits_review
+from backend.domains.llm_wiki.repair_limits import UnsupportedSentence, bounded_sentence
 from backend.domains.llm_wiki.quantity_checks import _values
 from backend.domains.llm_wiki.measurement_guard import math_conflict, converted_statement
 from backend.domains.llm_wiki.semantic_contracts import MAP_SCHEMA, obj, validate_schema
@@ -116,6 +117,17 @@ def grounded(answer: dict[str, Any], findings: list[dict[str, object]],
              reviewed: list[tuple[dict[str, object], dict[str, object]]] | None,
              worker: ContextualReader, reviewer: ReviewRuntime) -> dict[str, Any]:
     """Repair only a disputed sentence. Keep the paid original intact on interruption."""
+    parts, _ = _pieces(answer["summary"])
+    for _, i, nearby in disputes(answer, findings, reviewed):
+        parts[i] = _repair(worker, reviewer, parts[i], nearby)
+    return {**answer, "summary": "".join(parts)}
+
+
+def disputes(answer: dict[str, Any], findings: list[dict[str, object]],
+             reviewed: list[tuple[dict[str, object], dict[str, object]]] | None,
+             ) -> list[tuple[int, int, list[str]]]:
+    """Collect disputed sentences with their evidence before any provider action."""
+    result: list[tuple[int, int, list[str]]] = []
     selections = links(answer, len(findings))
     originals = [str(f.get("quote") or "") for f in findings]
     evidence = dict.fromkeys(originals)
@@ -129,7 +141,7 @@ def grounded(answer: dict[str, Any], findings: list[dict[str, object]],
     if not evidence:
         if _values(answer["summary"]):
             raise RuntimeError("reading_quality_unresolved: no source for numeric synthesis")
-        return answer
+        return result
     index = {q: retrieval_terms(q) for q in evidence}
     parts, indices = _pieces(answer["summary"])
     for number, i in enumerate(indices, 1):
@@ -143,8 +155,8 @@ def grounded(answer: dict[str, Any], findings: list[dict[str, object]],
             continue
         keywords = retrieval_terms(claim)
         nearby = sorted(quotes, key=lambda q: len(keywords & index[q]), reverse=True)[:3]
-        parts[i] = _repair(worker, reviewer, claim, nearby)
-    return {**answer, "summary": "".join(parts)}
+        result.append((number, i, nearby))
+    return result
 
 
 def _repair(worker: ContextualReader, reviewer: ReviewRuntime, claim: str, quotes: list[str]) -> str:
@@ -161,8 +173,8 @@ def _repair(worker: ContextualReader, reviewer: ReviewRuntime, claim: str, quote
         if (not sentence or sentence == "UNRESOLVED" or "\n" in sentence or "<resource-thesis" in sentence or "</resource-thesis" in sentence
                 or len(_pieces(sentence)[1]) != 1 or _conflict(sentence, quotes, {q: retrieval_terms(q) for q in quotes})
                 or not any(retrieval_terms(sentence) & retrieval_terms(q) for q in quotes)):
-            raise ValueError("Unresolved synthesis claim. Check the original numbers, attribution and polarity.")
+            raise UnsupportedSentence("Unresolved synthesis claim. Check the original numbers, attribution and polarity.")
 
-    result = worker.ask("synthesis-claim-" + fingerprint(prompt)[:24], "source-synthesis", prompt, validate,
-                        MAP_SCHEMA, executor=reviewer)
+    result = bounded_sentence(worker, reviewer.identity, prompt, lambda: worker.ask(
+        "synthesis-claim-" + fingerprint(prompt)[:24], "source-synthesis", prompt, validate, MAP_SCHEMA, executor=reviewer))
     return str(result["summary"]).strip()
