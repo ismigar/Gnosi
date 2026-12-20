@@ -9,6 +9,7 @@ from collections.abc import Callable
 from backend.domains.llm_wiki.chunking import encoded, records
 from backend.domains.llm_wiki.editorial_similarity import _claim_words
 from backend.domains.llm_wiki.reading_contracts import validate_notes
+from backend.domains.llm_wiki.technical_terms import symbols
 from backend.domains.llm_wiki.reading_identity import canonical_hash
 from backend.domains.llm_wiki.semantic_quote_contracts import segment_source_key
 
@@ -46,6 +47,7 @@ def _identity(owner: str, note: dict[str, Any]) -> str:
 
 def _catalog(chunks: list[dict[str, object]], plans: dict[str, Any], origins: set[object]
              ) -> dict[str, list[tuple[str, dict[str, object], dict[str, Any]]]]:
+    from backend.domains.llm_wiki.interpretation_context import usable
     result: dict[str, list[tuple[str, dict[str, object], dict[str, Any]]]] = {}
     for chunk in chunks:
         owner = str(chunk["id"])
@@ -53,8 +55,7 @@ def _catalog(chunks: list[dict[str, object]], plans: dict[str, Any], origins: se
             continue
         originals = {s["id"]: s for s in records(chunk.get("segments"))}
         for note in records(plans[owner]["notes"]):
-            if (note.get("source_segment_id") not in originals or note.get("source_limitations")
-                    or note.get("review_status") == "pending" or "_review_omission" in note):
+            if note.get("source_segment_id") not in originals or not usable(note):
                 continue
             result.setdefault(_identity(owner, note), []).append((owner, originals[note["source_segment_id"]], note))
     return result
@@ -161,7 +162,8 @@ def attach(plans: dict[str, Any], fresh: dict[str, Any], chunks: list[dict[str, 
             fresh_text = str(new_original["text"])
             def tokens(text: str) -> set[str]:
                 return {m.group().casefold() for m in _CONDITION.finditer(text)}
-            if (tokens(fresh_text) - tokens(existing_text)
+            if (symbols(fresh_text) - symbols(str(first_original["text"]))
+                    or tokens(fresh_text) - tokens(existing_text)
                     or set(_CONTRIBUTOR.findall(fresh_text)) - set(_CONTRIBUTOR.findall(existing_text))
                     or set(re.findall(r"\b\d+(?:[.,]\d+)*", fresh_text))
                     - set(re.findall(r"\b\d+(?:[.,]\d+)*", existing_text))):

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+import math
 import re
 from typing import Any
 
@@ -9,6 +10,8 @@ from backend.domains.llm_wiki.chunking import records
 from backend.domains.llm_wiki.contextual_reading import fingerprint
 from backend.domains.llm_wiki.review_selection import passage_key
 from backend.domains.llm_wiki.semantic_context import retrieval_terms
+from backend.domains.llm_wiki.review_risk import _SIGNAL
+from backend.domains.llm_wiki.source_structure import section_path
 
 _GLOBAL = re.compile(r"\b(entire (?:book|work|document)|whole (?:book|document)|all chapters|"
                      r"tot el (?:llibre|document)|tota l.obra|todo el libro|tout le livre)\b", re.I)
@@ -41,22 +44,74 @@ def _windows(chunks: list[dict[str, Any]], span: int, observations: dict[str, An
     return result
 
 
+class _Index:
+    def __init__(self, chunks: list[dict[str, Any]]) -> None:
+        self.hits: dict[str, set[str]] = defaultdict(set)
+        self.neighbours: dict[str, set[str]] = defaultdict(set)
+        self.order: dict[str, int] = {}
+        self.chapters: dict[str, tuple[str, str]] = {}
+        self.risks: set[str] = set()
+        previous = None
+        for chunk in chunks:
+            origin = str(chunk.get("origin_id", ""))
+            for source in records(chunk.get("segments")):
+                key = passage_key(source)
+                self.order.setdefault(key, len(self.order))
+                path = section_path(source.get("locator"))
+                self.chapters[key] = origin, str(path[0]["key"]) if path else ""
+                self.neighbours[key].add(key)
+                if previous and previous[0] == origin:
+                    self.neighbours[key].add(previous[1])
+                    self.neighbours[previous[1]].add(key)
+                previous = origin, key
+                text = str(source["text"])
+                if _SIGNAL.search(text):
+                    self.risks.add(key)
+                for term in retrieval_terms(text):
+                    self.hits[term].add(key)
+
+    def related(self, text: str, field: str) -> set[str]:
+        matches = [self.hits[word] for word in sorted(retrieval_terms(text)) if word in self.hits]
+        candidates: set[str] = set().union(*matches)
+        # A warning or contradiction is evidence of a possible defect, never a sampling opportunity.
+        if field != "questions" or _SIGNAL.search(text):
+            return candidates
+        scores: dict[str, float] = defaultdict(float)
+        for hits in matches:
+            for key in hits:
+                scores[key] += 1 / len(hits)
+        selected = candidates & self.risks
+        for hits in matches:
+            selected.update(self._representatives(hits, scores))
+        return selected
+
+    def _representatives(self, hits: set[str], scores: dict[str, float]) -> set[str]:
+        # Fill a gradually growing sample, spreading ties over chapters and source order.
+        ordered = sorted(hits, key=self.order.__getitem__)
+        if len(ordered) <= 4:
+            return hits
+        width = math.ceil(math.sqrt(len(ordered)))
+        by_chapter: dict[tuple[str, str], list[str]] = defaultdict(list)
+        for key in ordered:
+            by_chapter[self.chapters[key]].append(key)
+        groups = list(by_chapter.values())
+        if len(groups) > width:
+            ordered = [max(group, key=scores.__getitem__) for group in groups]
+            groups = [ordered]
+        result = set()
+        for group in groups:
+            slots = max(1, round(width * len(group) / len(ordered)))
+            for i in range(slots):
+                block = group[i * len(group) // slots:(i + 1) * len(group) // slots]
+                result.add(max(block, key=scores.__getitem__))
+        return result
+
+
 def route(chunks: list[dict[str, Any]], state: dict[str, Any]) -> tuple[str, list[str]]:
     observations = state["observations"]
     windows = _windows(chunks, state.get("observation_span", 4), observations)
-    index: dict[str, set[str]] = defaultdict(set)
-    neighbours: dict[str, set[str]] = defaultdict(set)
-    previous = None
-    for chunk in chunks:
-        for source in records(chunk.get("segments")):
-            key = passage_key(source)
-            neighbours[key].add(key)
-            if previous and previous[0] == chunk.get("origin_id"):
-                neighbours[key].add(previous[1])
-                neighbours[previous[1]].add(key)
-            previous = chunk.get("origin_id"), key
-            for term in retrieval_terms(str(source["text"])):
-                index[term].add(key)
+    index = _Index(chunks)
+    neighbours = index.neighbours
     selected: set[str] = set()
     rebuild = False
     for batch, entry in observations.items():
@@ -65,9 +120,7 @@ def route(chunks: list[dict[str, Any]], state: dict[str, Any]) -> tuple[str, lis
         for field in ("questions", "warnings", "contradictions"):
             for issue in entry.get(field, []):
                 text = " ".join(str(issue).split())
-                scores = {word: index[word] for word in retrieval_terms(text) if word in index}
-                specific = [hits for hits in scores.values() if len(hits) <= max(3, len(neighbours) // 5)]
-                related = set().union(*specific)
+                related = index.related(text, field)
                 navigation = field == "questions" and _navigation_only(text)
                 if (_GLOBAL.search(text) and not navigation) or (field == "contradictions" and not related):
                     return "global", sorted(neighbours)

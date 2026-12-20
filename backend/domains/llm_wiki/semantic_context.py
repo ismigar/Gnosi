@@ -9,6 +9,7 @@ from typing import Any
 
 from backend.domains.llm_wiki.chunking import encoded, records, section_material
 from backend.domains.llm_wiki.reading_quality import REVIEW_QUALITY_VERSION
+from backend.domains.llm_wiki.technical_terms import retrieval_terms as retrieval_terms
 
 
 def auxiliary_limit(budget: int, divisor: int, maximum: int) -> int:
@@ -96,26 +97,9 @@ def terms(text: str) -> set[str]:
     return {word for word in re.findall(r"\w+", text.casefold()) if len(word) > 3}
 
 
-_DIGITS = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
-_SHORT = {"ph", "adn", "arn", "dna", "rna", "pib", "ia", "ai", "gdp"}
-
-
-def retrieval_terms(text: str) -> set[str]:
-    """Preserve chemical subscripts and short identifiers in the retrieval index."""
-    result = set()
-    for word in re.findall(r"\w+", text.translate(_DIGITS)):
-        lower = word.casefold()
-        if len(word) > 3 or lower in _SHORT:
-            result.add(lower)
-        elif len(word) >= 2 and (word.isupper() or (any(c.isalpha() for c in word)
-                                                    and any(c.isdigit() for c in word))):
-            result.add(word)
-    return result
-
-
 def relevant(values: list[dict[str, object]], query: str, count: Callable[[str], int], limit: int,
              *, text_key: str = "text", min_score: float = 0.0,
-             project: Callable[[dict[str, object]], dict[str, object]] | None = None) -> list[dict[str, object]]:
+             project: Callable[[dict[str, object]], dict[str, object] | None] | None = None) -> list[dict[str, object]]:
     """Inverse document frequency reduces dominance of repeated generic words."""
     wordsets = [retrieval_terms(str(row.get(text_key, ""))) for row in values]
     frequencies = Counter(word for words in wordsets for word in words)
@@ -128,29 +112,40 @@ def relevant(values: list[dict[str, object]], query: str, count: Callable[[str],
         if scores[index] <= min_score:
             break
         candidate = project(values[index]) if project else values[index]
-        if count(encoded([*result, candidate])) <= limit:
+        if candidate is not None and count(encoded([*result, candidate])) <= limit:
             result.append(candidate)
     return result
 
 
-def _compact_note_preview(body: object, limit: int = 320) -> str:
-    text = str(body or "").strip()
-    if len(text) <= limit:
+_QUALIFIER = re.compile(
+    r"\b(?:if|when|only|but|however|unless|except\w*|si|quan|només|però|tanmateix|excepte|"
+    r"cuando|solo|pero|sin embargo|sólo|quand|mais|seulement|sauf|tret|altrament|otherwise)\b", re.I)
+
+
+def _excerpt(text: str, query: set[str]) -> str | None:
+    from backend.domains.llm_wiki.review_risk import _SIGNAL
+    if len(text) <= 320:
         return text
-    cut = text[:limit].rsplit(" ", 1)[0].rstrip(" ,;:")
-    return (cut or text[:limit]) + "…"
+    parts = re.split(r"(?<=[.!?])\s+", text)
+    matches = [retrieval_terms(part) & query for part in parts]
+    frequency = Counter(word for words in matches for word in words)
+    scores = [sum(1 / frequency[w] for w in sorted(words)) for words in matches]
+    best = max(range(len(parts)), key=scores.__getitem__)
+    start = end = best
+    def qualified(i: int) -> bool:
+        return bool(_SIGNAL.search(parts[i]) or _QUALIFIER.search(parts[i]))
+    while start and (qualified(start) or qualified(start - 1)):
+        start -= 1
+    while end + 1 < len(parts) and qualified(end + 1):
+        end += 1
+    # A partial condition can reverse the meaning. Drop the optional hint if it does not fit.
+    excerpt = ("… " if start else "") + " ".join(parts[start:end + 1]) + (" …" if end + 1 < len(parts) else "")
+    return excerpt if len(excerpt) <= 320 else None
 
 
-def _preview(note: dict[str, object], query: set[str]) -> dict[str, object]:
-    text = str(note.get("body_md") or "")
-    preview = _compact_note_preview(text)
-    if len(text) > 320 and not retrieval_terms(preview) & query:
-        # Keep the matching sentence intact when a reference occurs late in a long note.
-        for sentence in re.split(r"(?<=[.!?])\s+|\n+", text):
-            if len(sentence) <= 316 and retrieval_terms(sentence) & query:
-                preview = "… " + sentence + (" …" if not text.endswith(sentence) else "")
-                break
-    return {"title": note.get("title"), "body_md": preview}
+def _preview(note: dict[str, object], query: set[str]) -> dict[str, object] | None:
+    excerpt = _excerpt(str(note.get("body_md") or ""), query)
+    return {"title": note.get("title"), "body_md": excerpt} if excerpt is not None else None
 
 
 def reading_context(chunks: list[dict[str, object]], selected: list[dict[str, object]],
@@ -170,8 +165,9 @@ def reading_context(chunks: list[dict[str, object]], selected: list[dict[str, ob
     reserved = {s["id"] for s in anchors}
     retrieved = anchors + relevant([s for s in originals if s["id"] not in reserved], query, count,
                                    allowance - (count(encoded(anchors)) if anchors else 0), min_score=min_original_score)
+    from backend.domains.llm_wiki.interpretation_context import usable
     prior = [dict(n, text=str(n.get("title", "")) + " " + str(n.get("body_md", "")))
-             for plan in plans.values() for n in records(plan.get("notes"))]
+             for plan in plans.values() for n in records(plan.get("notes")) if usable(n)]
     query_terms = retrieval_terms(query)
     notes = relevant(prior, query, count, auxiliary_limit(budget, 14, 3500),
                      project=lambda row: _preview(row, query_terms))

@@ -23,7 +23,7 @@ from backend.domains.llm_wiki.reading_identity import reading_identity, identity
 from backend.domains.llm_wiki.semantic_map_windows import map_windows
 from backend.domains.llm_wiki.structured_overview import extract_with_overview, progress
 from backend.domains.llm_wiki.semantic_map_reduction import MapSizeLimit, map_limit, reduce_maps
-from backend.domains.llm_wiki.semantic_context import auxiliary_limit, overview_groups, reading_context, source_view, state_progress
+from backend.domains.llm_wiki.semantic_context import auxiliary_limit, overview_groups, source_view, state_progress
 from backend.domains.llm_wiki.semantic_contracts import (
     MAP_SCHEMA, bind_interpretation, fields, interpretation_schema, validate_schema,
 )
@@ -273,7 +273,8 @@ class SemanticReader:
         # Chunks own the document label; their stored segment records need not
         # duplicate it. Bind exactly the same source view as the model receives.
         selected = _labelled_chunks(selected)
-        context = reading_context(self.reader.chunks, selected, self.state["plans"], self.deps.count_tokens, self.reader.budget)
+        from backend.domains.llm_wiki.interpretation_context import prepare
+        context, known, cited = prepare(self, selected)
         primary = [s for c in selected for s in records(c.get("segments"))]
         evidence = records(context.pop("evidence"))
         reviewer = getattr(self.deps, "reviewer", None)
@@ -293,6 +294,8 @@ class SemanticReader:
                    "brain_notes": self.reader.relevant_index("", primary, maximum=8,
                                                            limit=auxiliary_limit(self.reader.budget, 12, 4000)), **context,
                    'instruction': 'Interpret the supplied primary passages in order. Return exactly one passages entry per primary passage, either containing notes or an empty notes list with a concrete omission reason. ' + granularity_instruction(granularity, claim_memory=bool(self.state.get("claim_memory"))) + " A sentence ending mid-list does not erase its already complete claims: explain each supported claim in note bodies before considering the unfinished tail. Never invent missing list items. Coverage reasons must explain substantive claims retained or source-grounded exclusion (including consolidation into a sibling note under the selected granularity), not justify loss by a processing boundary. Each note needs an exact quote from its own primary passage. Context clarifies interpretation, not additional extraction. Preserve qualifications and distinct voices; connect supported ideas with [[wikilinks]]. Record themes, unresolved questions and contradictions; do not edit previous memory or choose workflow actions."}
+        if context["related_notes"]:
+            payload["instruction"] = str(payload["instruction"]) + " Related notes are provisional leads. Verify against original passages."
         orient(self, selected, payload)
         if self.state.get("autonomous_units"):
             from backend.domains.llm_wiki.reading_units import AUTONOMY, PLAN
@@ -303,7 +306,7 @@ class SemanticReader:
                 "missing evidence or a difficult inference needs an independent check. An open question from the author "
                 "that the draft faithfully preserves need not trigger another review.")
         if self.state.get("claim_memory") and paired:
-            from backend.domains.llm_wiki.claim_memory import GUIDANCE, REUSE, offer
+            from backend.domains.llm_wiki.claim_memory import GUIDANCE, REUSE
             from backend.domains.llm_wiki.semantic_quote_contracts import segment_source_key
 
             payload["instruction"] = str(payload["instruction"]) + GUIDANCE
@@ -314,9 +317,6 @@ class SemanticReader:
             if current_policy:
                 from backend.domains.llm_wiki.note_language import draft_language_instruction
                 payload["instruction"] = str(payload["instruction"]) + draft_language_instruction(self.reader.language)
-            known, cited = offer(self.reader.chunks, selected, self.state["plans"],
-                                 self.deps.count_tokens, auxiliary_limit(self.reader.budget, 24, 1800),
-                                 self.reader.dimensions, original_quotes=current_policy)
             if known:
                 payload["known_ideas"] = known
                 payload["instruction"] = str(payload["instruction"]) + REUSE

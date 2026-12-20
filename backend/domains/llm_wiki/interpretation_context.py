@@ -1,0 +1,52 @@
+"""Select usable earlier drafts once, keeping immutable primary evidence separate."""
+from __future__ import annotations
+
+from typing import Any
+
+from backend.domains.llm_wiki.chunking import records
+from backend.domains.llm_wiki.review_selection import passage_key
+
+Row = dict[str, Any]
+
+
+def usable(note: Row) -> bool:
+    return not (note.get("source_limitations") or note.get("review_status") == "pending"
+                or "_review_omission" in note or note.get("needs_specialist")
+                or note.get("validation_issues") or note.get("unresolved_issues"))
+
+
+def _eligible(engine: Any) -> Row:
+    state = engine.state
+    flags = {key for channel in ("observations", "review_drafts")
+             for obs in state.get(channel, {}).values() for key in obs.get("review_passages", [])}
+    blocked = {(str(c["id"]), s["id"]) for c in engine.reader.chunks for s in records(c.get("segments"))
+               if passage_key(s) in flags} if flags else set()
+    result = {}
+    for owner, plan in state["plans"].items():
+        limited = {r["segment_id"] for r in records(plan.get("coverage")) if r.get("source_limitations")}
+        notes = [n for n in records(plan.get("notes")) if usable(n)
+                 and (owner, n.get("source_segment_id")) not in blocked and n.get("source_segment_id") not in limited]
+        result[owner] = {**plan, "notes": notes}
+    return result
+
+
+def prepare(engine: Any, selected: list[Row]) -> tuple[Row, list[Row], list[Row]]:
+    from backend.domains.llm_wiki.claim_memory import _identity, offer
+    from backend.domains.llm_wiki.semantic_context import auxiliary_limit, reading_context
+
+    reader = engine.reader
+    plans = _eligible(engine)
+    policy = engine.state.get("claim_memory")
+    known: list[Row] = []
+    cited: list[Row] = []
+    if policy and getattr(engine.deps, "reviewer", None):
+        known, cited = offer(reader.chunks, selected, plans, engine.deps.count_tokens,
+                             auxiliary_limit(reader.budget, 24, 1800), reader.dimensions,
+                             original_quotes=policy in (2, 3))
+        if known:
+            # Exclude only the offered owner/segment/content identity, never just a matching title.
+            offered = {idea["id"] for idea in known}
+            for owner, plan in plans.items():
+                plan["notes"] = [note for note in plan["notes"] if _identity(owner, note) not in offered]
+    context = reading_context(reader.chunks, selected, plans, engine.deps.count_tokens, reader.budget)
+    return context, known, cited
