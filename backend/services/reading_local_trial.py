@@ -14,6 +14,8 @@ from typing import Any
 from backend.domains.llm_wiki import synthesis_grounding as grounding
 from backend.domains.llm_wiki.claim_final import check_final_notes
 from backend.domains.llm_wiki.reading_identity import canonical_hash
+from backend.domains.llm_wiki.reading_language import AUTO, reading_language
+from backend.domains.llm_wiki.note_language import mismatched_fields
 from backend.domains.llm_wiki.reading_quality import prose_issues
 from backend.services.reading_edition import revalidate
 from backend.services.reading_offline_trial import trial_origin
@@ -89,7 +91,17 @@ def _groups(origin: Row, extraction: Row) -> tuple[Row, list[Row]]:
     for i, segment in enumerate(segments):
         group = min(groups, key=lambda g: abs(g["index"]-i))
         group["segments"].append(segment)
-    return dict(notes=notes), groups
+    merged: list[Row] = []
+    for group in groups:
+        prior = merged[-1] if merged else None
+        if prior and prior["segments"][-1]["locator"]["page"] + 1 == group["segments"][0]["locator"]["page"] and (
+            set(prior["drafts"]) == set(group["drafts"])
+        ):
+            prior["replaces"].extend(group["replaces"])
+            prior["segments"].extend(group["segments"])
+        else:
+            merged.append(group)
+    return dict(notes=notes), merged
 
 
 def _material(group: Row, origin: Row, count: int) -> tuple[Row, dict[int, Row]]:
@@ -98,8 +110,11 @@ def _material(group: Row, origin: Row, count: int) -> tuple[Row, dict[int, Row]]
     originals = [dict(id=i, page=s["page"], text=s["quote"].replace("\x02", "")) for i, s in evidence.items()]
     first = origin["segments"].index(group["segments"][0])
     after = first + len(group["segments"])
-    before = origin["segments"][first-1]["text"][-420:] if first else ""
+    previous = origin["segments"][first-1] if first else None
+    before = (previous["text"][-420:] if previous and
+              previous["locator"]["page"] + 1 == spans[0]["page"] else "")
     following = (origin["segments"][after]["text"][:420] if after < len(origin["segments"])
+                 and origin["segments"][after]["locator"]["page"] == spans[-1]["page"] + 1
                  else next((e["continuation"] for e in origin["_trial_edges"] if e["page"] == spans[-1]["page"]), ""))
     return dict(originals=originals, context_only=[before, following], thesis_count=count), evidence
 
@@ -145,11 +160,16 @@ def _review(group: Row, origin: Row, count: int, ask: Ask) -> Row:
     request = dict(material, drafts=group["drafts"])
     attempts = []
     best: Row | None = None
+    language = reading_language(AUTO, [origin], {})
     for _ in range(3):
         try:
             proposal = _decode(ask(_WRITE, request))
             note = _candidate(proposal, group, evidence, count)
             problems = _check(note, group)
+            if mismatched_fields(note, "ca"):
+                problems.append("language")
+            if language != AUTO and mismatched_fields({"body_md": " ".join(note["thesis"])}, language):
+                problems.append("thesis language")
             audit = _decode(ask(_AUDIT, dict(material, context_only=[], proposal=proposal)))
             if not isinstance(audit.get("issues"), list) or not all(isinstance(s, str) for s in audit["issues"]):
                 raise ValueError("Invalid local audit")
@@ -162,8 +182,9 @@ def _review(group: Row, origin: Row, count: int, ask: Ask) -> Row:
         attempts.append(problems)
         if not problems or (len(attempts) > 1 and attempts[-2] == problems and best is not None):
             break
+        request["required"] = dict(thesis_language=language, thesis_sentences=count, body_language="ca")
         request["fix"] = [s if s in {"attribution", "factual error", "missing central idea",
-                          "unsupported certainty", "language", "citations"} or s.startswith("Check attribution")
+                          "unsupported certainty", "language", "citations", "thesis language"} or s.startswith("Check attribution")
                           else "Verify the wording, source IDs, qualifications and JSON format" for s in problems]
     return dict(best or dict(note=None, issues=attempts[-1]), attempts=attempts)
 

@@ -101,3 +101,19 @@ def test_blind_post_run_score_is_bound_to_frozen_note_and_page():
     with pytest.raises(ValueError, match="freeze"):
         score(result, digest, refs, judge)
     assert not score(result, canonical_hash(result), refs, judge)["passed"]
+
+
+@pytest.mark.parametrize("next_page,expected", [(2, 1), (8, 2)])
+def test_contiguous_duplicate_preserves_sources_and_gaps_are_not_context(next_page, expected):
+    origin, raw = sample()
+    origin["segments"].append(dict(id="other", locator=dict(page=next_page), text=_TEST_QUOTE))
+    origin["_trial_edges"] = []
+    raw["passages"].append(raw["passages"][0])
+    _, groups = _groups(origin, raw)
+    assert len(groups) == expected
+    for group in groups:
+        data, _ = _material(group, origin, 2)
+        assert not any(data["context_only"])
+    if expected == 1:
+        assert groups[0]["replaces"] == [1, 2, 3, 4]
+        assert [s["page"] for s in data["originals"]] == [1, 2]
