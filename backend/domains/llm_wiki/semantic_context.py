@@ -99,6 +99,7 @@ def terms(text: str) -> set[str]:
 
 def relevant(values: list[dict[str, object]], query: str, count: Callable[[str], int], limit: int,
              *, text_key: str = "text", min_score: float = 0.0,
+             measure: Callable[[list[dict[str, object]]], int] | None = None,
              project: Callable[[dict[str, object]], dict[str, object] | None] | None = None) -> list[dict[str, object]]:
     """Inverse document frequency reduces dominance of repeated generic words."""
     wordsets = [retrieval_terms(str(row.get(text_key, ""))) for row in values]
@@ -112,7 +113,10 @@ def relevant(values: list[dict[str, object]], query: str, count: Callable[[str],
         if scores[index] <= min_score:
             break
         candidate = project(values[index]) if project else values[index]
-        if candidate is not None and count(encoded([*result, candidate])) <= limit:
+        if candidate is None:
+            continue
+        proposed = [*result, candidate]
+        if (measure(proposed) if measure else count(encoded(proposed))) <= limit:
             result.append(candidate)
     return result
 

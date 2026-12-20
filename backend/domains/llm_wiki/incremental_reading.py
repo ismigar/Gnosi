@@ -48,8 +48,16 @@ def _rebind(plan: dict[str, Any], chunk: dict[str, Any], index: dict[str, dict[s
     draft = deepcopy(plan)
     ids: dict[str, str] = {}
     evidence = []
+    primary_text = {s["id"]: s["text"] for s in records(chunk["segments"])}
+    required = {n["source_segment_id"] for n in draft["notes"]}
+    required.update(c["segment_id"] for n in draft["notes"] for c in n["citations"])
+    # Only a self-contained literal draft can survive loss of optional retrieval.
+    # Context neighbours are separately sealed by _chunk_binding.
     for old in records(draft["evidence_segments"]):
         current = index.get(_anchor(old))
+        if not current and old["id"] not in required:
+            draft["_refresh_context"] = True
+            continue
         if not current or ids.setdefault(str(old["id"]), current["id"]) != current["id"]:
             return None
         evidence.append(current)
@@ -64,6 +72,12 @@ def _rebind(plan: dict[str, Any], chunk: dict[str, Any], index: dict[str, dict[s
     primary = records(chunk["segments"])
     if {n["source_segment_id"] for n in draft["notes"]} != {s["id"] for s in primary}:
         return None
+    if draft.get("_refresh_context"):
+        for note in draft["notes"]:
+            source = str(primary_text[note["source_segment_id"]])
+            if (note["body_md"] != source or note["title"] not in source
+                    or any(c["segment_id"] != note["source_segment_id"] for c in note["citations"])):
+                return None
     validate_coverage_rows(draft["coverage"])
     validate_notes(draft, primary, evidence)
     validate_note_dimensions(draft, dimensions)
@@ -98,6 +112,7 @@ def reusable_drafts(saved: Any, parts: dict[str, str], context: str, origins: li
     counts = Counter(key for key, _ in bindings)
     index = {key: segment for key, segment in bindings if counts[key] == 1}
     plans, observations = {}, {}
+    refresh: set[str] = set()
     for chunk in chunks:
         key = str(chunk["id"])
         try:
@@ -108,12 +123,15 @@ def reusable_drafts(saved: Any, parts: dict[str, str], context: str, origins: li
             draft = _rebind(prior, chunk, index, dimensions)
             if draft:
                 flags = [passage_key(records(chunk["segments"])[i]) for i in positions]
+                if draft.pop("_refresh_context", False):
+                    refresh.add(key)
+                    flags = [passage_key(s) for s in records(chunk["segments"])]
                 observations["semantic-extract-" + fingerprint([key])[:20]] = {"review_passages": flags}
                 plans[key] = draft
         except (KeyError, TypeError, IndexError, ValueError, RuntimeError):
             continue
     language = {"resolved_language": saved["resolved_language"]} if "resolved_language" in saved else {}
     offers = saved.get("audit_offers") or {}
-    matched = {k: offers[k] for k in plans if k in offers}
+    matched = {k: offers[k] for k in plans if k in offers and k not in refresh}
     return {"plans": plans, "observations": observations, **language,
             **({"prior_audit_offers": matched} if matched else {})} if plans else {}

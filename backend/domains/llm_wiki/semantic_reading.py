@@ -281,7 +281,8 @@ class SemanticReader:
         paired = reviewer is not None
         schema = interpretation_schema(len(primary), self.reader.dimensions, flag_review=paired)
         from backend.domains.llm_wiki.semantic_context import relevant
-        observations: list[dict[str, object]] = [{"text": encoded(value)} for value in self.state["observations"].values()]
+        from backend.domains.llm_wiki.interpretation_context import distinct_observations
+        observations = distinct_observations(self.state["observations"])
         selected_memory = relevant(observations, encoded([source_view(s) for s in primary]), self.deps.count_tokens,
                                    auxiliary_limit(self.reader.budget, 20, 4000))
         from backend.domains.llm_wiki.reading_granularity import granularity_instruction, normalize_granularity

@@ -50,3 +50,14 @@ def prepare(engine: Any, selected: list[Row]) -> tuple[Row, list[Row], list[Row]
                 plan["notes"] = [note for note in plan["notes"] if _identity(owner, note) not in offered]
     context = reading_context(reader.chunks, selected, plans, engine.deps.count_tokens, reader.budget)
     return context, known, cited
+
+
+def distinct_observations(observations: Row) -> list[dict[str, object]]:
+    """Preserve the positions of matching batches without repeating their prose."""
+    from backend.domains.llm_wiki.chunking import encoded
+
+    positions: dict[str, list[int]] = {}
+    for number, item in enumerate(observations.values(), 1):
+        positions.setdefault(encoded(item), []).append(number)
+    return [{"text": text, **({"occurrences": len(rows), "observation_numbers": rows} if len(rows) > 1 else {})}
+            for text, rows in positions.items()]

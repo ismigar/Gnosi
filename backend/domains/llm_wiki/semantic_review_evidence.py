@@ -133,14 +133,19 @@ def retrieve(sources: list[dict[str, object]], requests: list[dict[str, object]]
         scope = [s for s in sources if not document or s.get("origin_label", "") == document]
         matches = [s for s in scope if record(s.get("locator")).get("page") in pages] if pages else []
         for source in matches:
-            selected[segment_source_key(source)] = source
-        if count(encoded(list(selected.values()))) > limit:
+            if segment_source_key(source) not in present:
+                selected[segment_source_key(source)] = source
+        if selected and count(encoded([source_view(s) for s in selected.values()])) > limit:
             raise RuntimeError("reading_quality_unresolved: requested complete pages exceed the evidence budget")
         if query:
             candidates = [dict(s, search_text=encoded(source_view(s))) for s in scope
                           if segment_source_key(s) not in present | selected.keys()]
-            found = relevant(candidates, query, count, max(0, limit - count(encoded(list(selected.values())))), text_key="search_text")[:6]
-            selected.update((segment_source_key(s), {k: v for k, v in s.items() if k != "search_text"}) for s in found)
+            def measure(rows: list[dict[str, object]]) -> int:
+                return count(encoded([source_view(s) for s in [*selected.values(), *rows]]))
+
+            found = relevant(candidates, query, count, limit, text_key="search_text", measure=measure,
+                             project=lambda row: {k: v for k, v in row.items() if k != "search_text"})[:6]
+            selected.update((segment_source_key(s), s) for s in found)
             matches.extend(found)
         available_pages = {record(s.get("locator")).get("page") for s in scope}
         reports.append({"request": request, "matched_passages": len(matches),
