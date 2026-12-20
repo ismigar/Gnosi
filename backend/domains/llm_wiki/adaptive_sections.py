@@ -53,16 +53,60 @@ def _ranges(run: list[Chunk], views: list[Any], count: Callable[[str], int],
     return ranges
 
 
+def _short_prose(chunk: Chunk) -> bool:
+    """Only combine short, independent prose. Keep difficult sources on their normal path."""
+    from backend.domains.llm_wiki.claim_alignment import CONDITION
+    from backend.domains.llm_wiki.quantity_checks import _NUMBER
+    from backend.domains.llm_wiki.review_risk import _SIGNAL
+
+    segments = records(chunk.get("segments"))
+    if chunk.get("kind") not in {"html", "epub", "text", "markdown", "docx"} or len(segments) != 1:
+        return False
+    source = segments[0]
+    locator = source.get("locator") or {}
+    text = str(source["text"]).strip()
+    if not isinstance(locator, dict) or locator.get("block") not in (None, "p") or locator.get("requires_visual_review"):
+        return False
+    return (len(route(chunk)) > 1 and len(text) <= 320 and text.endswith((".", "!", "?", "…"))
+            and not _SIGNAL.search(text) and not CONDITION.search(text)
+            and not re.search(r"[|;:<>=≤≥]", text) and not any(m[2] for m in _NUMBER.finditer(text)))
+
+
+def _combine_short(run: list[Chunk], views: list[Any], count: Callable[[str], int],
+                   limit: int, ordinary: list[list[Any]]) -> list[list[Any]]:
+    """Join pairs of complete windows without moving any boundary inside a section."""
+    loads = [_load(c) for c in run]
+    result: list[list[Any]] = []
+    start = i = 0
+    while i < len(ordinary):
+        end = start + len(ordinary[i])
+        if i + 1 < len(ordinary):
+            stop = end + len(ordinary[i + 1])
+            group = run[start:stop]
+            if (4 < len(group) <= 8 and len({route(c) for c in group}) == len(group)
+                    and all(_short_prose(c) for c in group)
+                    and sum(loads[start:stop]) <= 1280
+                    and any(j == len(group) for j, _ in _ranges(group, views[start:stop], count, limit, 0, loads[start:stop]))):
+                i += 1
+                end = stop
+        result.append(views[start:end])
+        start = end
+        i += 1
+    return result
+
+
 def adaptive_batches(run: list[Chunk], views: list[Any], count: Callable[[str], int],
                      limit: int, ordinary: list[list[Any]],
                      visual: dict[str, dict[int, tuple[str, ...]]] | None) -> list[list[Any]]:
     """Prefer whole sections, then fewer calls and balanced requests."""
-    if len(run) <= 4 or not any(len(route(c)) >= 3 for c in run):
+    if len(run) <= 4:
         return ordinary
     interior = _breaks(run)
     from itertools import accumulate
     boundaries = set(accumulate(map(len, ordinary)))
     if not boundaries.intersection(interior):
+        return ordinary if visual else _combine_short(run, views, count, limit, ordinary)
+    if not any(len(route(c)) >= 3 for c in run):
         return ordinary
     loads = [_load(c) for c in run]
     if visual:
