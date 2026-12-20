@@ -47,7 +47,8 @@ def _numeric_source(claim: str, text: str) -> str:
     """Require one intact source sentence containing all values and shared vocabulary."""
     values = _values(claim)
     candidates = [s for s in re.split(r"(?<=[.!?])\s+", text)
-                  if values and values == _values(s) and len(terms(s) & terms(claim)) >= 2
+                  if values and s.endswith((".", "!", "?")) and values == _values(s)
+                  and (len(terms(s) & terms(claim)) >= 2 or len(concepts(s) & concepts(claim)) >= 3)
                   and not grounding._conflict(claim, [s], {s: grounding.retrieval_terms(s)})]
     return candidates[0] if len(candidates) == 1 else ""
 

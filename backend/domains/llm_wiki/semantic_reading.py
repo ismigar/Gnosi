@@ -458,7 +458,8 @@ class SemanticReader:
             reviewer.identity, self.deps.execution_revision, self.reader.language, review.primary[position],
             review.passages[position], drafts[key]["evidence"], neighbours.get(passage_key(review.primary[position])),
             surrounding.get(passage_key(review.primary[position])) if (key, passage_key(review.primary[position])) in wider_context else None,
-            drafts[key]["issues"].get(str(position), {}).get("rejected_proposal"),
+            bool(drafts[key]["issues"].get(str(position), {}).get("rejected_proposal")),
+            (drafts[key]["issues"].get(str(position), {}).get("rejected_proposal") or {}).get("repair_context"),
         ]) for key, review in reviews.items() for position in review.rejected}
 
         def repair(item: tuple[str, int], _report: Callable[[list[str]], None]) -> RepairResult:

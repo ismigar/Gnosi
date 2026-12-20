@@ -28,7 +28,14 @@ def bounded_sentence(worker: ContextualReader, revision: str, prompt: dict[str, 
         raise UnsupportedSentence("Unresolved synthesis claim. Repeated correction requires new evidence.")
     try:
         return request()
-    except UnsupportedSentence:
+    except Exception as error:
+        cause: BaseException | None = error
+        seen: set[int] = set()
+        while cause is not None and not isinstance(cause, UnsupportedSentence) and id(cause) not in seen:
+            seen.add(id(cause))
+            cause = cause.__cause__
+        if not isinstance(cause, UnsupportedSentence):
+            raise
         if worker.job_id:
             deps.save_checkpoint(worker.job_id, key, dict(identity=identity, attempts=attempts + 1))
         raise
@@ -36,5 +43,5 @@ def bounded_sentence(worker: ContextualReader, revision: str, prompt: dict[str, 
 
 def repeated_issue(prior: dict[str, Any], issue: dict[str, Any], binding: str) -> None:
     issue["repair_binding"] = binding
-    same = prior.get("repair_binding") == binding and prior.get("reason") == issue["reason"]
+    same = prior.get("repair_binding") == binding
     issue["unchanged_failures"] = 1 + (int(prior.get("unchanged_failures", 0)) if same else 0)

@@ -22,7 +22,7 @@ def test_relink_requires_one_local_numeric_match():
     answer = dict(summary=source, support=[dict(sentence=1, finding=1)])
     result = recover(answer, [other], {8: other+" "+source}, [])
     assert result["changes"][0]["kind"] == "relink" and result["needs_review"]
-    for wrong in ("The engine weighs 5 kg.", "The engine weighs 50 mg.", "The parcel weighs 50 kg."):
+    for wrong in ("The engine weighs 5 kg.", "The engine weighs 50 mg.", "The parcel weighs 50 kg.", "The engine weighs 50 kg when"):
         assert recover(answer, [other], {8: other+" "+wrong}, [])["unresolved"] == [1]
     with pytest.raises(ValueError, match="ambiguous"):
         recover(answer, [other], {7: other, 8: other}, [])
@@ -45,7 +45,7 @@ def test_stalled_repairs_do_not_repay():
     for i in range(5):
         reader, _, saved = _reader(saved, str(i) if i else "", count=2)
         reader.job_id = str(i+1)
-        attach_reviewer(reader, _review_handler(visits, lambda _: ["Missing evidence"]))
+        attach_reviewer(reader, _review_handler(visits, lambda _: ["Missing evidence" if i % 2 else "No supporting evidence"]))
         before = len(visits)
         with pytest.raises(PendingPassagesRemaining):
             reader.run()
@@ -53,7 +53,10 @@ def test_stalled_repairs_do_not_repay():
             assert before == len(visits) and before > 0
 
 
-def test_invalid_claim_retry_ceiling():
+@pytest.mark.parametrize("immediate", [True, False])
+def test_invalid_claim_retry_ceiling(immediate):
+    from backend.domains.llm_wiki.reading_batch_recovery import ReadingResultInvalid
+
     saved = None
     attempts = []
 
@@ -63,14 +66,15 @@ def test_invalid_claim_retry_ceiling():
             return _audit(prompt, validate, timeout)
         if "disputed_sentence" in request:
             attempts.append(1)
-        validate({"summary": "Revenue was 123456 EUR."})
+        if immediate:
+            validate({"summary": "Revenue was 123456 EUR."})
         return json.dumps({"summary": "Revenue was 123456 EUR."}), "mock"
 
     for i in range(4):
         reader, _, saved = setup(count=3, checkpoints=saved, resume=str(i) if i else "")
         reader.job_id = str(i+1)
         attach_reviewer(reader, fail)
-        with pytest.raises(ValueError, match="Unresolved synthesis claim"):
+        with pytest.raises((ReadingResultInvalid, ValueError), match="Unresolved synthesis claim"):
             reader.run()
     assert len(attempts) == 2
 
