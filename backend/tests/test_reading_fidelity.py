@@ -61,6 +61,8 @@ def test_real_semantic_reader_can_retain_both_parts_of_one_argument():
     page_break = cases[3]
     def simulated(request):
         result = response(request)
+        if request["phase"] == "overview":
+            result["summary"] = " ".join(page_break["pages"])
         if request["phase"] == "interpret":
             for item, source in zip(result["passages"], request["primary_passages"], strict=True):
                 if source["text"] == page_break["pages"][0]:

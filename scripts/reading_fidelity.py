@@ -82,6 +82,14 @@ def evaluate(data: Row, library: bool = False) -> Row:
     unsupported: set[str] = set()
     unknown: list[int] = []
     exact = total = pending = duplicates = 0
+    plan = data.get("plan", data)
+    metadata = []
+    for row in (data, plan) if data is not plan else (plan,):
+        for field in ("summary", "thesis"):
+            if field in row and (not isinstance(row[field], str) or _key(row[field]) not in accepted):
+                metadata.append(field)
+        if row.get("source_limitations"):
+            metadata.append("source_limitations")
     for number, note in enumerate(notes, 1):
         quotes = note["citations"]
         body = note["body_md"]
@@ -100,7 +108,15 @@ def evaluate(data: Row, library: bool = False) -> Row:
                 errors.add(negatives[key])
             elif key in accepted:
                 case = accepted[key]
-                if all((s["id"], s["text"]) in evidence for s in case["sources"]):
+                title = note.get("title")
+                titles = [case["id"], *case["pages"], *case["paraphrases"], " ".join(case["pages"])]
+                if not isinstance(title, str) or _key(title) not in {_key(t) for t in titles}:
+                    unknown.append(number)
+                if note.get("source_limitations"):
+                    unknown.append(number)
+                if note.get("source_segment_id") != case["sources"][0]["id"]:
+                    unsupported.add(case["id"])
+                elif all((s["id"], s["text"]) in evidence for s in case["sources"]):
                     duplicates += int(case["id"] in recovered)
                     recovered.add(case["id"])
                 else:
@@ -110,6 +126,7 @@ def evaluate(data: Row, library: bool = False) -> Row:
     recovered.difference_update(errors)
     cost = _cost(data)
     return {
+        "metadata_review": sorted(set(metadata)),
         "duplicates": duplicates, "genres": genre_scores(cases, recovered, errors),
         "corpus": origin["content_hash"], "ideas": len(cases), "recovered": sorted(recovered),
         "omissions": sorted({c["id"] for c in cases} - recovered - errors - unsupported),
@@ -134,7 +151,7 @@ def compare(baseline: Row, candidate: Row, *, library: bool = False) -> Row:
     lost = sorted(set(before["recovered"]) - set(after["recovered"]))
     passed = (len(after["recovered"]) == after["ideas"] and after["quote_fidelity"] == 1
               and after["duplicates"] <= before["duplicates"]
-              and not any(after[k] for k in ("errors", "insufficient_evidence", "needs_review", "pending")))
+              and not any(after[k] for k in ("errors", "insufficient_evidence", "needs_review", "pending", "metadata_review")))
     gained = sorted(set(after["recovered"]) - set(before["recovered"]))
     delta = None
     if before["settled_usd"] is not None and after["settled_usd"] is not None:
