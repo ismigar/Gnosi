@@ -156,7 +156,7 @@ def test_interrupted_group_operation_is_restored_on_a_new_parent_without_a_secon
     decision = {"assessment": "The author attributes the claim to the opponent.",
                 "evidence_quote": "The opponent claims innate knowledge", "unresolved_issues": []}
     calls = install_workflow(monkeypatch, [encoded({"passage_1": decision, "passage_2": decision}),
-                                           encoded({"summary": "Experience challenges the opponent's claim."}),
+                                           encoded({"summary": "Experience challenges the opponent's claim.", "support": []}),
                                            encoded({"summary": "Keep the distinct claims separate.", "edits": []})])
     def use_governed(reader, name):
         parent = execution.create_job_run(snapshot, name, "knowledge.process-source")
@@ -255,7 +255,7 @@ def test_governed_batch_keeps_an_open_finding_when_a_sibling_has_a_schema_error(
                 "evidence_quote_id": 1, "unresolved_issues": [], "changes": [], "finding_resolutions": {
                     "issue_1": {"status": "addressed", "reason": "The original names experience as the counterexample."}}}
     calls = install_workflow(monkeypatch, [json.dumps(x) for x in
-        (grouped, {}, targeted, targeted, {"summary": "The original attributes each claim to its speaker."},
+        (grouped, {}, targeted, targeted, {"summary": "The original attributes each claim to its speaker.", "support": []},
          {"summary": "Keep the distinct claims separate.", "edits": []})])
     reader, _, states = setup(count=3)
     with execution_scope(scope):
@@ -363,7 +363,7 @@ def test_every_paid_objection_survives_an_interrupted_amendment(runtime, monkeyp
         reasons.extend([{"status": "source_limitation", "reason": "The original does not specify this."}] * len(extra))
         amendment["findings"] = {"issue_1": {"status": "unresolved", "reason": extra, "evidence_excerpt": 1},
                                  "issue_2": {"status": "addressed", "reason": "Experience contradicts the claim.", "evidence_excerpt": 1}}
-    answers = [grouped, first_audit, amendment, decision(len(findings)), {"summary": "Experience qualifies the opponent's claim."}]
+    answers = [grouped, first_audit, amendment, decision(len(findings)), {"summary": "Experience qualifies the opponent's claim.", "support": []}]
     class Responses:
         def __getitem__(self, index):
             if stop.startswith("budget"):

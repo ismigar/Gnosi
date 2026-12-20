@@ -387,6 +387,7 @@ def _resolve_plan(
     *,
     offline_only: bool = False,
 ) -> tuple[dict[str, object], list[str]]:
+    from backend.domains.llm_wiki.synthesis_grounding import supported_saved
     current_hashes = [str(origin.get("content_hash") or "") for origin in sources.origins]
     checkpoint_plan = _checkpoint_plan(resume_checkpoint)
     checkpoint_hashes = (
@@ -398,7 +399,8 @@ def _resolve_plan(
             and resume_checkpoint is not None
             and resume_checkpoint.get("reading_revision") in reading_revisions
             and (checkpoint_plan.get("reviewed") is True or (offline_only and checkpoint_plan.get("operator_published") is True))
-            and (not dependencies.semantic_reading or checkpoint_plan.get("quality_review_version") == REVIEW_QUALITY_VERSION)):
+            and (not dependencies.semantic_reading or (checkpoint_plan.get("quality_review_version") == REVIEW_QUALITY_VERSION
+                 and supported_saved(str(checkpoint_plan.get("summary") or ""), _plan_notes(checkpoint_plan))))):
         model = str(resume_checkpoint.get("model") or "") if resume_checkpoint else ""
         if job_id:
             dependencies.update_job(

@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
+from backend.domains.llm_wiki import synthesis_grounding
 from backend.domains.llm_wiki.chunking import encoded, records
 from backend.domains.llm_wiki.contextual_reading import ContextualReader, fingerprint
 from backend.domains.llm_wiki.independent_review import fits_review
@@ -361,6 +362,50 @@ def _synthesis_request(global_map: str, notes_map: str, findings: list[dict[str,
     return base, payload, instruction
 
 
+def _restore_grounded(engine: SemanticReader, saved: dict[str, Any], schema: dict[str, Any],
+                      findings: list[dict[str, object]],
+                      reviewed: list[tuple[dict[str, object], dict[str, object]]] | None,
+                      worker: ContextualReader, reviewer: ReviewRuntime) -> str:
+    answer = saved["answer"]
+    _validate_final(answer, schema)
+    grounded = synthesis_grounding.grounded(answer, findings, reviewed, worker, reviewer)
+    if grounded != answer:
+        saved["answer"] = grounded
+        if "binding" in saved:
+            saved["binding"] = fingerprint([saved["key"], saved["positions"], grounded])
+        engine.reader.models.extend(worker.models)
+        engine.save()
+    return str(grounded["summary"]).strip()
+
+
+def _ask_grounded(payload: dict[str, Any], findings: list[dict[str, object]],
+                  reviewed: list[tuple[dict[str, object], dict[str, object]]] | None,
+                  worker: ContextualReader, reviewer: ReviewRuntime,
+                  fits: Callable[[str, dict[str, object]], bool]) -> dict[str, Any]:
+    schema = payload["output_schema"]
+    # Reuse paid checkpoints with their original identity. Only new synthesis
+    # responses can add the short thesis; this needs no additional model call.
+    from backend.domains.llm_wiki.resource_thesis import PROMPT
+
+    with_thesis = {**payload, "instruction": str(payload.get("instruction") or "") + PROMPT}
+    if fits("source-synthesis", with_thesis):
+        payload = with_thesis
+
+    if payload.get("findings") and payload["findings"] == findings:
+        linked = synthesis_grounding.with_support(payload)
+        if fits("source-synthesis", linked):
+            payload = linked
+
+    def validate(answer: dict[str, object]) -> None:
+        _validate_final(answer, payload["output_schema"] if "support" in answer else schema)
+        synthesis_grounding.links(answer, len(findings))
+
+    raw = worker.ask("independent-synthesis", "source-synthesis", payload, validate, payload["output_schema"], executor=reviewer)
+    final = synthesis_grounding.grounded(raw, findings, reviewed, worker, reviewer)
+    final.pop("support", None)
+    return final
+
+
 def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: ReviewRuntime, global_map: str,
                notes_map: str, findings: list[dict[str, object]], *,
                reviewed: list[tuple[dict[str, object], dict[str, object]]] | None = None,
@@ -378,8 +423,7 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
     if sections:
         inputs.append(sections)
     if saved.get("key") == fingerprint(inputs):
-        validate_summary(saved["answer"])
-        return str(saved["answer"]["summary"]).strip()
+        return _restore_grounded(engine, saved, MAP_SCHEMA, findings, reviewed, worker, reviewer)
     material_ready = reviewed if engine.state.get("units_prepared") else None
     questions = bool(engine.state.get("hierarchical_reading"))
     pairs, standalone, policy, phrase_policy, evidence_policy, editorial_policy, sample_policy = _synthesis_pairs(
@@ -405,11 +449,11 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
         positions = _bound_selection(saved, len(pairs), legacy=legacy)
         chosen = [pairs[i] for i in positions]
         schema = offer(payload, chosen, questions=questions and not legacy)["output_schema"] if chosen else MAP_SCHEMA
-        _validate_final(saved["answer"], schema)
+        summary = _restore_grounded(engine, saved, schema, findings, reviewed, worker, reviewer)
         engine.state["unit_joins"] = review_decisions(chosen, saved["answer"], language=worker.language,
                                                       standalone=standalone, flag_declined=standalone)
         _finish_editorial(engine, worker, reviewer, editorial_policy, pairs, positions)
-        return str(saved["answer"]["summary"]).strip()
+        return summary
 
     original = pairs
     if questions and material_ready:
@@ -432,19 +476,7 @@ def synthesize(engine: SemanticReader, worker: ContextualReader, reviewer: Revie
     pairs = [original[i] for i in selected]
     from backend.domains.llm_wiki.review_section_context import reconcile
     payload = reconcile(engine, worker, reviewer, payload, sections or [])
-    schema = payload["output_schema"]
-    # Reuse paid checkpoints with their original identity. Only new synthesis
-    # responses can add the short thesis; this needs no additional model call.
-    from backend.domains.llm_wiki.resource_thesis import PROMPT
-
-    with_thesis = {**payload, "instruction": str(payload.get("instruction") or "") + PROMPT}
-    if fits("source-synthesis", with_thesis):
-        payload = with_thesis
-
-    def validate(answer: dict[str, object]) -> None:
-        _validate_final(answer, schema)
-
-    final = worker.ask("independent-synthesis", "source-synthesis", payload, validate, schema, executor=reviewer)
+    final = _ask_grounded(payload, findings, reviewed, worker, reviewer, fits)
     engine.state["unit_joins"] = review_decisions(pairs, final, language=worker.language, standalone=standalone,
                                                   flag_declined=standalone)
     engine.state["independent_synthesis"] = {

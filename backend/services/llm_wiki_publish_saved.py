@@ -279,7 +279,10 @@ def _build_offline_plan(
         warnings.append(
             "Published using the Brain index captured during the saved joint review."
         )
+    from backend.domains.llm_wiki.synthesis_grounding import supported_saved
     summary = _saved_summary(sreader.state.get("independent_synthesis"), global_map)
+    if not supported_saved(summary, notes):
+        raise RuntimeError("reading_quality_unresolved: saved synthesis conflicts with verified evidence")
     return {
         **publication,
         "summary": summary,
