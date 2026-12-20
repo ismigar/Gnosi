@@ -177,9 +177,15 @@ def _review(group: Row, origin: Row, count: int, ask: Ask) -> Row:
     attempts = []
     best: Row | None = None
     language = reading_language(AUTO, [origin], {})
-    for _ in range(3):
+    for attempt in range(3):
+        instruction = _WRITE
+        if attempt:
+            target = {"es": "Spanish", "ca": "Catalan", "fr": "French", "en": "English"}.get(language, language)
+            instruction += (f" REQUIRED: thesis must contain exactly {count} sentences in {target}."
+                            " Return only title, body, ids, thesis. Body in Catalan, maximum 60 words."
+                            " Focus on specific names and claims rather than listing topics.")
         try:
-            proposal = _decode(ask(_WRITE, request))
+            proposal = _decode(ask(instruction, request))
             note = _candidate(proposal, group, evidence, count)
             problems = _check(note, group)
             if mismatched_fields(note, "ca"):
@@ -199,6 +205,8 @@ def _review(group: Row, origin: Row, count: int, ask: Ask) -> Row:
         if not problems or (len(attempts) > 1 and attempts[-2] == problems and best is not None):
             break
         request["required"] = dict(thesis_language=language, thesis_sentences=count, body_language="ca")
+        if "previous" in request:
+            request["drafts"] = [s[:220] for s in group["drafts"]]
         request["fix"] = [s if s in {"attribution", "factual error", "missing central idea",
                           "unsupported certainty", "language", "citations", "thesis language"} or s.startswith("Check attribution")
                           else "Verify the wording, source IDs, qualifications and JSON format" for s in problems]
