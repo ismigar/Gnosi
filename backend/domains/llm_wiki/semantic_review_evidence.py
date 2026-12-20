@@ -128,15 +128,20 @@ def retrieve(sources: list[dict[str, object]], requests: list[dict[str, object]]
     selected: dict[str, dict[str, object]] = {}
     present = {segment_source_key(s) for s in existing}
     reports = []
+    # Optional lexical matches must never crowd out an explicit page later in the same round.
+    mandatory = {(str(r["document"]), page) for r in requests for page in cast(list[int], r["pages"])}
+    for source in sources if mandatory else ():
+        page = record(source.get("locator")).get("page")
+        if isinstance(page, int) and (("", page) in mandatory or (str(source.get("origin_label", "")), page) in mandatory):
+            key = segment_source_key(source)
+            if key not in present:
+                selected[key] = source
+    if selected and count(encoded([source_view(s) for s in selected.values()])) > limit:
+        raise RuntimeError("reading_quality_unresolved: requested complete pages exceed the evidence budget")
     for request in requests:
         document, pages, query = str(request["document"]), cast(list[int], request["pages"]), str(request["query"]).strip()
         scope = [s for s in sources if not document or s.get("origin_label", "") == document]
         matches = [s for s in scope if record(s.get("locator")).get("page") in pages] if pages else []
-        for source in matches:
-            if segment_source_key(source) not in present:
-                selected[segment_source_key(source)] = source
-        if selected and count(encoded([source_view(s) for s in selected.values()])) > limit:
-            raise RuntimeError("reading_quality_unresolved: requested complete pages exceed the evidence budget")
         if query:
             candidates = [dict(s, search_text=encoded(source_view(s))) for s in scope
                           if segment_source_key(s) not in present | selected.keys()]
