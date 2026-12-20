@@ -40,7 +40,7 @@ def sample_passages(chunks: list[dict[str, object]], *, granularity: str | None 
     for chunk in chunks:
         origin = str(chunk.get("origin_id") or chunk.get("origin_label") or "")
         for segment in records(chunk.get("segments")):
-            path = tuple(str(node["key"]) for node in section_path(segment.get("locator")))
+            path = tuple(str(node["key"]) for node in section_path(segment.get("locator"))[:1])
             chapters[origin, path].append(passage_key(segment))
     return {block[len(block) // 2] for chapter in chapters.values()
             for block in (chapter[start:start + interval] for start in range(0, len(chapter), interval))}

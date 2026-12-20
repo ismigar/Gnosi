@@ -152,6 +152,8 @@ def test_reader_routes_only_identified_difficult_passages_plus_distributed_sampl
     def reading(request):
         answer = response(request)
         if request["phase"] == "interpret":
+            # This control isolates explicit flags without unrelated retrospective findings.
+            answer.update(questions=[], contradictions=[])
             for passage, original in zip(answer["passages"], request["primary_passages"]):
                 passage["needs_specialist"] = original["text"].startswith(("Argument 0:", "Argument 6:"))
         return answer

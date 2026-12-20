@@ -78,18 +78,21 @@ def extract_with_overview(engine: Any) -> str:
         if sketch:
             state["reference_outline"] = sketch
         engine.save()
-    if state["overview_route"] != "reference":
+    reference = state["overview_route"] == "reference"
+    if reference:
+        engine.reader.phase("overview", 10)
+        initial = state["reference_outline"]
+    else:
         initial = engine.overview()
-        engine.extract(initial)
-        return initial
-    engine.reader.phase("overview", 10)
-    initial = state["reference_outline"]
     engine.extract(initial)
     # Keep local concerns separate from changes to the overall argument.
     findings = any(o.get(k) for o in state["observations"].values()
                    for k in ("contradictions", "warnings", "questions", "review_passages"))
-    if findings:
+    if findings and (reference or any(o.get(k) for o in state["observations"].values()
+                                      for k in ("contradictions", "warnings", "questions"))):
         state["recheck_scope"], state["unit_rechecks"] = route(engine.reader.chunks, state)
+    if not reference:
+        return str(initial)
     if state.get("recheck_scope") in {"structural", "global"}:
         state["overview_route"] = "full"
         state.pop("reference_outline", None)

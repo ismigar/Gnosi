@@ -1,7 +1,7 @@
 """Escalate grounded semantic risks and spot-check lower-risk drafts."""
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 import re
 from typing import Any
 
@@ -29,6 +29,24 @@ def high_risk(text: str, note: dict[str, object]) -> bool:
             or bool(_SIGNAL.search(text) or _SIGNAL.search(f"{note.get('title', '')} {note.get('body_md', '')}")))
 
 
+_CONDITION = re.compile(
+    r"\b(?:només|únicament|solament|si|sempre que|solo|sólo|solamente|siempre que|"
+    r"only|if|solely|as long as|seulement|uniquement|à condition que)\b", re.I)
+
+
+def missing_limits(text: str, notes: list[dict[str, object]]) -> bool:
+    from backend.domains.llm_wiki.quantity_checks import _NUMBER, _DATE, _WRITTEN_DATE
+
+    def limits(value: str) -> Counter[str]:
+        found = Counter(m[0].casefold() for regex in (_CONDITION, _DATE, _WRITTEN_DATE)
+                        for m in regex.finditer(value))
+        found.update(" ".join(m[0].split()) for m in _NUMBER.finditer(value) if m[2])
+        return found
+
+    expected = limits(text)
+    return bool(expected and not expected <= limits(" ".join(str(n.get("body_md", "")) for n in notes)))
+
+
 def classify(chunks: list[dict[str, object]], plans: dict[str, Any]) -> tuple[set[str], set[str]]:
     from backend.domains.llm_wiki.review_selection import passage_key
     risks: set[str] = set()
@@ -42,7 +60,9 @@ def classify(chunks: list[dict[str, object]], plans: dict[str, Any]) -> tuple[se
             notes = by_source[str(source["id"])]
             text = str(source.get("text", ""))
             key = passage_key(source)
-            if not notes:  # Source signals must survive complete omission as well as preflight.
+            if missing_limits(text, notes):
+                risks.add(key)
+            elif not notes:  # Source signals must survive complete omission as well as preflight.
                 (risks if _SIGNAL.search(text) else eligible).add(key)
             else:
                 (risks if any(high_risk(text, n) for n in notes) else eligible).add(key)
