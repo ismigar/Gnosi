@@ -33,7 +33,7 @@ def case(tmp_path, monkeypatch):
              "The citation remains visible across the lines of the example."]
     answer = dict(summary="\n".join([lines[0], "<resource-thesis>", *lines, "</resource-thesis>"]),
                   support=[dict(sentence=i, finding=1) for i in range(1, 6)])
-    edition = dict(plan_hash=canonical_hash(plan), origin_hash=canonical_hash(origin),
+    edition = dict(pdf_sha256=hashlib.sha256(pdf.read_bytes()).hexdigest(), plan_hash=canonical_hash(plan), origin_hash=canonical_hash(origin),
                    edits=[revision], coverage=[dict(segment_id=segment, reason="One example")],
                    findings=[dict(citation)], answer=answer)
     return plan, edition, origin, pdf, hashlib.sha256(pdf.read_bytes()).hexdigest(), "en"
@@ -78,3 +78,21 @@ def test_recheck_finds_new_conflicts_in_both_fields_and_missing_support(case):
     result = revalidate(*case)
     assert set(result["notes"][0]["claim_findings"]) == {"title", "body_md"}
     assert "unlinked synthesis sentence" in result["issues"]
+
+
+def test_changed_pdf_cannot_reuse_decisions_even_with_matching_new_digest(case, tmp_path):
+    plan, edition, origin, _, _, language = case
+    other = _demo_pdf(tmp_path, context_repetitions=2)
+    with pytest.raises(ValueError, match="PDF changed"):
+        revalidate(plan, edition, origin, other, hashlib.sha256(other.read_bytes()).hexdigest(), language)
+
+
+@pytest.mark.parametrize("field", ["title", "body_md"])
+def test_disputed_field_cannot_be_cleared_by_changing_only_its_sibling(case, field):
+    plan, edition, *_ = case
+    original = plan["notes"][0]
+    original["claim_findings"] = {field: {"issues": ["claim_alignment"]}}
+    edition["plan_hash"] = canonical_hash(plan)
+    edition["edits"][0][field] = " " + original[field]
+    with pytest.raises(ValueError, match="Unchanged pending field"):
+        revalidate(*case)

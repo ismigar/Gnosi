@@ -31,7 +31,13 @@ def _revision(edit: Row, originals: list[Row], pages: dict[int, Row]) -> Row:
     if not edit["replaces"] or not edit["reason"].strip() or not citations:
         raise ValueError("Missing editorial decision or evidence")
     for pos in edit["replaces"]:
-        if not bound.intersection(c["segment_id"] for c in originals[pos-1]["citations"]):
+        original = originals[pos-1]
+        if original.get("review_status") == "pending":
+            disputed = original.get("claim_findings") or ("title", "body_md")
+            for field in disputed:
+                if edit[field].strip() == original[field].strip():
+                    raise ValueError(f"Unchanged pending field {field} in note {pos}")
+        if not bound.intersection(c["segment_id"] for c in original["citations"]):
             raise ValueError("Revision lost its source passage")
     return dict(title=edit["title"].strip(), body_md=edit["body_md"].strip(),
                 source_segment_id=citations[0]["segment_id"], citations=citations)
@@ -56,7 +62,7 @@ def _summary_issues(answer: Row, notes: list[Row], findings: list[Row]) -> list[
 
 def revalidate(plan: Row, edition: Row, origin: Row, pdf: Path, digest: str, language: str) -> Row:
     """Check all revisions together, including merges. Keep the original flags intact."""
-    if origin["kind"] != "pdf" or hashlib.sha256(pdf.read_bytes()).hexdigest() != digest:
+    if origin["kind"] != "pdf" or edition["pdf_sha256"] != digest or hashlib.sha256(pdf.read_bytes()).hexdigest() != digest:
         raise ValueError("Source PDF changed")
     if edition["plan_hash"] != canonical_hash(plan) or edition["origin_hash"] != canonical_hash(origin):
         raise ValueError("Stale edition")
