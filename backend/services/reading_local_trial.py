@@ -65,6 +65,23 @@ def _spans(segment: Row) -> list[Row]:
     return spans
 
 
+def _assign_segments(segments: list[Row], groups: list[Row]) -> None:
+    pages = [s["locator"]["page"] for s in segments]
+    if pages != sorted(set(pages)):
+        raise ValueError("Expected distinct pages in physical order")
+    start = 0
+    for end, page in enumerate(pages, 1):
+        if end < len(pages) and pages[end] == page + 1:
+            continue
+        local = [g for g in groups if start <= g["index"] < end]
+        if not local:
+            raise ValueError("No drafts for a separate page range")
+        for i in range(start, end):
+            group = min(local, key=lambda g: abs(g["index"]-i))
+            group["segments"].append(segments[i])
+        start = end
+
+
 def _groups(origin: Row, extraction: Row) -> tuple[Row, list[Row]]:
     segments = origin["segments"]
     passages = extraction["passages"]
@@ -88,15 +105,14 @@ def _groups(origin: Row, extraction: Row) -> tuple[Row, list[Row]]:
         groups.append(dict(index=i, drafts=list(dict.fromkeys(drafts)), replaces=positions, segments=[]))
     if not groups:
         raise ValueError("No drafts")
-    for i, segment in enumerate(segments):
-        group = min(groups, key=lambda g: abs(g["index"]-i))
-        group["segments"].append(segment)
+    _assign_segments(segments, groups)
     merged: list[Row] = []
     for group in groups:
         prior = merged[-1] if merged else None
         if prior and prior["segments"][-1]["locator"]["page"] + 1 == group["segments"][0]["locator"]["page"] and (
-            set(prior["drafts"]) == set(group["drafts"])
+            set(prior["drafts"]).intersection(group["drafts"])
         ):
+            prior["drafts"] = list(dict.fromkeys(prior["drafts"] + group["drafts"]))
             prior["replaces"].extend(group["replaces"])
             prior["segments"].extend(group["segments"])
         else:

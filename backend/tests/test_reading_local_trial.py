@@ -117,3 +117,19 @@ def test_contiguous_duplicate_preserves_sources_and_gaps_are_not_context(next_pa
     if expected == 1:
         assert groups[0]["replaces"] == [1, 2, 3, 4]
         assert [s["page"] for s in data["originals"]] == [1, 2]
+
+
+def test_partial_overlap_and_detached_empty_page():
+    origin, raw = sample()
+    draft = raw["passages"][0]["notes"][0]
+    origin["segments"].extend(dict(id=str(page), locator=dict(page=page), text=_TEST_QUOTE) for page in [8, 9])
+    raw["passages"].extend([dict(notes=[]), dict(notes=[draft, dict(draft, body_md="Other idea.")])])
+    _, groups = _groups(origin, raw)
+    assert [[s["locator"]["page"] for s in g["segments"]] for g in groups] == [[1], [8, 9]]
+    origin["segments"][1]["locator"]["page"] = 6
+    with pytest.raises(ValueError, match="separate page range"):
+        _groups(origin, raw)
+    origin["segments"][1]["locator"]["page"] = 2
+    origin["segments"][2]["locator"]["page"] = 3
+    _, groups = _groups(origin, raw)
+    assert len(groups) == 1 and len(groups[0]["drafts"]) == 2 and len(groups[0]["replaces"]) == 4
