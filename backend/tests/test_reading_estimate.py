@@ -193,7 +193,10 @@ def test_incompatible_checkpoint_and_stale_estimate_cannot_launch_worker(monkeyp
             actions.start_source_process('book', source_table_id='sources', estimate_id=identifier)
         start.assert_not_called()
     result['incompatible_saved_chunks'] = 0
-    actions.start_source_process('book', source_table_id='sources', estimate_id='current', force=True)
+    with pytest.raises(actions.LlmWikiActionError, match='reading_estimate_changed'):
+        actions.start_source_process('book', source_table_id='sources', estimate_id='current', force=True)
+    quote = actions.start_source_process('book', source_table_id='sources', estimate_only=True, force=True)
+    actions.start_source_process('book', source_table_id='sources', estimate_id=quote['estimate_id'], force=True)
     assert start.call_args.kwargs['force'] is True
     assert start.call_args.kwargs['expected_reading_identity'] == 'identity'
 

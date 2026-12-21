@@ -213,6 +213,7 @@ def process_resource(
     reading_revision, previous_writing_revision = plan_revisions(
         dependencies.execution_revision, source_title, language, source_dimensions, ai_dimensions,
         brain_index, sources.chunks, sources.origins, review_revision, semantic=dependencies.semantic_reading,
+        granularity=dependencies.granularity,
     )
     plan, models = _resolve_plan(
         source_title,
@@ -239,6 +240,12 @@ def process_resource(
             granularity=dependencies.granularity,
         )
         notes = enforce_note_language(notes, language_reader, offline=offline_only)
+        from backend.domains.llm_wiki.claim_final import check_final_notes
+        check_final_notes(notes, [], language)
+        from backend.domains.llm_wiki.reading_units import missing_claims
+        from backend.domains.llm_wiki.chunking import records
+        omissions = missing_claims(records(plan.get("coverage")), notes, sources.chunks)
+        sources.warnings.extend(sorted(set(omissions).difference(iterable_values(plan.get("warnings", [])))))
         plan["notes"] = notes
         models.extend(language_reader.models)
     from backend.domains.llm_wiki.writing import editorial_warnings
@@ -261,6 +268,9 @@ def process_resource(
             dependencies.check_write()
         dependencies.before_publication()
         brain_index = dependencies.load_brain_index(brain_table_id, source_page_id)
+        if excluded := getattr(dependencies.before_publication, "excluded_ids", None):
+            brain_index = [entry for entry in brain_index if entry.get("id") not in excluded]
+            plan = {**plan, "_replacement_excluded_ids": sorted(excluded)}
     if dependencies.semantic_reading:
         from backend.domains.llm_wiki.reading_links import refresh_reading_links
 
@@ -347,6 +357,9 @@ def _prepare_sources(
         source_table,
         source_config,
     )
+    from backend.domains.llm_wiki.origins import import_warnings
+
+    warnings = list(dict.fromkeys([*warnings, *import_warnings(origins)]))
     if not origins:
         details = "; ".join(warnings[:3])
         raise RuntimeError(f"No readable configured attachment or URL was found. {details}".strip())
@@ -387,6 +400,7 @@ def _resolve_plan(
     *,
     offline_only: bool = False,
 ) -> tuple[dict[str, object], list[str]]:
+    from backend.domains.llm_wiki.synthesis_grounding import supported_saved
     current_hashes = [str(origin.get("content_hash") or "") for origin in sources.origins]
     checkpoint_plan = _checkpoint_plan(resume_checkpoint)
     checkpoint_hashes = (
@@ -396,9 +410,11 @@ def _resolve_plan(
     )
     if (checkpoint_plan and checkpoint_hashes == current_hashes
             and resume_checkpoint is not None
+            and resume_checkpoint.get("granularity", "balanced") == getattr(dependencies, "granularity", "balanced")
             and resume_checkpoint.get("reading_revision") in reading_revisions
             and (checkpoint_plan.get("reviewed") is True or (offline_only and checkpoint_plan.get("operator_published") is True))
-            and (not dependencies.semantic_reading or checkpoint_plan.get("quality_review_version") == REVIEW_QUALITY_VERSION)):
+            and (not dependencies.semantic_reading or (checkpoint_plan.get("quality_review_version") == REVIEW_QUALITY_VERSION
+                 and supported_saved(str(checkpoint_plan.get("summary") or ""), _plan_notes(checkpoint_plan))))):
         model = str(resume_checkpoint.get("model") or "") if resume_checkpoint else ""
         if job_id:
             dependencies.update_job(
@@ -434,6 +450,7 @@ def _persist_reduced_plan(
         {
             "plan": plan,
             "reading_revision": reading_revision,
+            "granularity": dependencies.granularity,
             "origin_hashes": [str(origin.get("content_hash") or "") for origin in origins],
             "model": next((item for item in reversed(models) if item), ""),
         },

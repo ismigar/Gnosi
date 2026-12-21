@@ -8,12 +8,14 @@ agent tools return the same error as an auditable tool result.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Protocol, cast
 
 from backend.domains.vault.registry.records import is_record
+from backend.services.reading_replacement import Replacement, Signature, note_revision
 from backend.utils.open_values import get_value, integer_value, iterable_values
 from backend.utils.metadata_io import MetadataUnavailable, read_metadata_text
 
@@ -134,14 +136,16 @@ def linked_brain_notes(resource_id: str, brain_table_id: str) -> list[tuple[str,
 
 
 def trash_linked_brain_notes(resource_id: str, brain_table_id: str, *,
-                             confirmed: set[tuple[str, Path]] | None = None) -> list[str]:
+                             confirmed: set[Signature] | None = None) -> list[str]:
     """Soft-delete existing Brain notes linked to one resource (moves to Trash)."""
     from backend.api import vault_routes as legacy_vault_routes
     from backend.domains.vault.files import route_composition
 
+    if confirmed is not None and any(len(item) != 3 or not item[2] for item in confirmed):
+        return []
     trashed: list[str] = []
     for page_id, file_path in linked_brain_notes(resource_id, brain_table_id):
-        if not file_path.exists() or (confirmed is not None and (page_id, file_path) not in confirmed):
+        if not file_path.exists() or (confirmed is not None and (page_id, file_path, note_revision(page_id, file_path)) not in confirmed):
             continue
         legacy_vault_routes._move_page_to_trash(page_id, file_path)  # noqa: SLF001
         legacy_vault_routes.remove_from_link_index(page_id)
@@ -176,6 +180,7 @@ def start_source_process(
     delete_existing_notes: bool = False,
     estimate_only: bool = False,
     _queue_token: str = "",
+    _replacement_revision: str = "",
 ) -> Dict[str, object]:
     """Start one validated durable Brain ingest or reprocess job."""
 
@@ -245,11 +250,16 @@ def start_source_process(
         source_table,
         source_config,
     )
+    snapshot = Replacement(item_id, brain_table_id) if force and (estimate_only or estimate_id or delete_existing_notes) else None
+    replacement = snapshot if delete_existing_notes else None
+    if _replacement_revision and (not replacement or replacement.revision != _replacement_revision):
+        raise LlmWikiActionError(409, "reading_estimate_changed")
     preflight = _source_preflight(item_id, metadata, body, vr, source_table, source_config,
                                  brain_table_id, force=force, batch_size=batch_size, granularity=granularity,
+                                 replacement_revision=snapshot.revision if snapshot else "",
                                  estimate_id=estimate_id, estimate_only=estimate_only, source_title=title, language=resolved_language)
     if estimate_only:
-        preflight["existing_linked_notes"] = len(linked_brain_notes(item_id, brain_table_id))
+        preflight["existing_linked_notes"] = len(snapshot.confirmed) if snapshot else len(linked_brain_notes(item_id, brain_table_id))
         return preflight
     from backend.services import reading_queue
 
@@ -258,11 +268,6 @@ def start_source_process(
             raise LlmWikiActionError(409, "reading_estimate_changed")
         expected_reading_identity = str(preflight["_reading_identity"])
         from backend.services.reading_budget import ReadingBudgetError
-        confirmed = set(linked_brain_notes(item_id, brain_table_id)) if delete_existing_notes else set()
-
-        def replace_notes() -> None:
-            trash_linked_brain_notes(item_id, brain_table_id, confirmed=confirmed)
-
         try:
             job = llm_wiki.start_ingest(
                 item_id,
@@ -280,7 +285,7 @@ def start_source_process(
                 batch_size=batch_size,
                 granularity=granularity,
                 expected_reading_identity=expected_reading_identity,
-                before_publication=replace_notes if confirmed else None,
+                before_publication=replacement,
                 queue_token=token, reading_plan=cast(dict[str, object], preflight.get("_plan", {})),
             )
         except ReadingBudgetError as error:
@@ -300,6 +305,7 @@ def start_source_process(
         resource_id=item_id, source_table_id=resolved_source_table_id, language=resolved_language,
         force=force, max_cost_usd=max_cost_usd, batch_size=batch_size, granularity=granularity,
         estimate_id=estimate_id, delete_existing_notes=delete_existing_notes,
+        **({"_replacement_revision": replacement.revision} if replacement else {}),
     ), launch)
 
 
@@ -389,7 +395,7 @@ async def run_maintenance_async(
     return await asyncio.to_thread(run_maintenance, semantic=semantic, focus_ids=focus_ids)
 
 
-def _source_preflight(item_id: str, metadata: dict[str, object], body: str, vr: VaultActionsPort, source_table: dict[str, object], source_config: dict[str, object], brain_table_id: str, *, force: bool, batch_size: int, granularity: str = "balanced", estimate_id: str, estimate_only: bool, source_title: str = "", language: str = "") -> Dict[str, object]:
+def _source_preflight(item_id: str, metadata: dict[str, object], body: str, vr: VaultActionsPort, source_table: dict[str, object], source_config: dict[str, object], brain_table_id: str, *, force: bool, batch_size: int, granularity: str = "balanced", estimate_id: str, estimate_only: bool, replacement_revision: str = "", source_title: str = "", language: str = "") -> Dict[str, object]:
     expected_reading_identity = ""
     if estimate_only or estimate_id:
         from backend.services.reading_estimate import estimate
@@ -398,6 +404,11 @@ def _source_preflight(item_id: str, metadata: dict[str, object], body: str, vr: 
                                  source_config, brain_table_id, force=force, batch_size=batch_size, granularity=granularity, source_title=source_title, language=language)
         except (ValueError, RuntimeError) as error:
             raise LlmWikiActionError(400, str(error)) from error
+        if replacement_revision:
+            preflight = dict(preflight)
+            preflight["estimate_id"] = hashlib.sha256(
+                f"{preflight['estimate_id']}:{replacement_revision}".encode()
+            ).hexdigest()
         if estimate_only:
             return preflight
         if preflight["estimate_id"] != estimate_id:

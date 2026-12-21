@@ -112,6 +112,7 @@ def finish_publication(job_id: str, report: Mapping[str, object]) -> None:
     from backend.services import llm_wiki_storage
     from backend.services.llm_wiki import PHASE_DONE
 
+    from backend.services.reading_calibration import publication
     llm_wiki_storage.finish_job(
         job_id, phase=PHASE_DONE,
         pending_notes=report.get("pending_notes", 0),
@@ -126,4 +127,5 @@ def finish_publication(job_id: str, report: Mapping[str, object]) -> None:
         quality_status=report.get("quality_status", "needs_review"),
         coverage=report.get("coverage", []),
         index_report=report["index_report"],
+        **publication(job_id, report),
     )

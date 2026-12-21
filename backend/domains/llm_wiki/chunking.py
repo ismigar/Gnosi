@@ -139,6 +139,8 @@ def reading_chunks(
                     {
                         "id": f"chunk-{len(chunks) + len(local) + 1}",
                         "origin_id": origin["origin_id"],
+                        **({"visual_revision": [s.get("page_revision") or origin["_annotation_pdf_sha256"]
+                                                  for s in current]} if origin.get("_annotation_pdf_sha256") else {}),
                         "origin_label": origin.get("label", ""),
                         "kind": origin.get("kind", ""),
                         "section": str(record(current[0].get("locator")).get("section")

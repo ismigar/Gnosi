@@ -303,6 +303,9 @@ class ContextualReader:
             "output_contract": contract,
             **payload,
         }
+        if any(origin.get("_trial_edges") for origin in self.origins):
+            from backend.domains.llm_wiki.local_evidence import review_context
+            request = review_context(request, self.origins, quote_evidence or [])
         if contract == payload.get("output_schema"):
             request.pop("output_contract")
         if phase in {"extract", "review"}:

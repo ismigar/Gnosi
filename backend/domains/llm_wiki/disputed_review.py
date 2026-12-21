@@ -10,6 +10,7 @@ from backend.domains.llm_wiki.contextual_reading import fingerprint
 from backend.domains.llm_wiki.passage_assessment import assessment_targets, check_decisions
 from backend.domains.llm_wiki.reading_batch_recovery import PassageReviewIssue
 from backend.domains.llm_wiki.semantic_context import source_view
+from backend.domains.llm_wiki.review_anchor import anchor_receipt, proposed_anchor
 from backend.domains.llm_wiki.semantic_contracts import TEXT, obj, bind_review
 from backend.domains.llm_wiki.semantic_quote_contracts import segment_source_key
 from backend.domains.llm_wiki.semantic_review_findings import ReportedJointIssues
@@ -46,6 +47,11 @@ def proposal(batch: ReviewBatch) -> ReviewBatch:
         " example and qualification. Do not copy entire paragraphs to satisfy a proof. Your work is provisional."
         " A separate reviewer must assess the exact wording and citations against every objection."
         " If evidence is still missing, request the specific missing passages or report unresolved issues.")
+    if len(batch.targets) == 1:
+        payload["instruction"] = str(payload["instruction"]).replace(
+            "and include the note's own primary passage", "and cite the correct primary passage") + (
+            " If the original anchor is wrong, choose the actual primary passage in this same document."
+            " Cite it first and omit the incorrect anchor. The independent assessor must confirm the move.")
     if len(batch.targets) > 1:
         payload["instruction"] = str(payload["instruction"]).replace(
             "Propose one corrected standalone note addressing every disputed_claims item.",
@@ -56,7 +62,8 @@ def proposal(batch: ReviewBatch) -> ReviewBatch:
 def require_revision(note: dict[str, object], original: dict[str, object]) -> None:
     if "_review_omission" in note or not note.get("citations"):
         raise PassageReviewIssue("A disputed note needs a complete, supported reading")
-    if note["title"] == original["title"] and note["body_md"] == original["body_md"]:
+    if (note["source_segment_id"] == original["source_segment_id"]
+            and note["title"] == original["title"] and note["body_md"] == original["body_md"]):
         old = records(original["citations"])
         if not any(c not in old for c in records(note["citations"])):
             raise PassageReviewIssue("A disputed reading needs a correction or new supporting evidence")
@@ -69,7 +76,8 @@ def assess(reader: ContextualReader, reviewer: ReviewRuntime, batch: ReviewBatch
 
     positions = disputed_positions(prior)
     originals = [t[2] for t in batch.targets]
-    notes = bind_review(unscoped(answer), batch.evidence_targets, reader.dimensions, shared_evidence=batch.evidence)
+    anchored = proposed_anchor(reader, batch, answer)
+    notes = bind_review(unscoped(answer), anchored.evidence_targets, reader.dimensions, shared_evidence=batch.evidence)
     targets = assessment_targets([notes[n - 1] for n in positions], reader.dimensions)
     earlier = assessment_targets([originals[n - 1] for n in positions], reader.dimensions)
     findings = [str(record(item)["finding"]) for item in prior.values()]
@@ -98,6 +106,12 @@ def assess(reader: ContextualReader, reviewer: ReviewRuntime, batch: ReviewBatch
             " excerpt of its title or body and a specific reason. Combine only findings with the same evidence."
             " Mark unresolved for any unsupported point, missing evidence, ambiguity or new defect, even when"
             " the proposed note sounds plausible. Report new defects in unresolved_issues. Do not rewrite.")}
+    if anchored is not batch:
+        payload["earlier_primary"] = payload["primary"]
+        payload["primary"] = anchored.targets[0][3]["id"]
+        payload["instruction"] += (
+            " Confirm the new primary is the true origin of the same claim and the earlier primary loses"
+            " no independent claim. Cite the new primary in at least one decision. Otherwise report unresolved.")
     obligations = [[i for i, n in enumerate(positions, 1) if n in disputed_positions({"item": item})]
                    for item in prior.values()]
     if len(batch.targets) > 1:
@@ -125,6 +139,10 @@ def assess(reader: ContextualReader, reviewer: ReviewRuntime, batch: ReviewBatch
                 if (finding, number) not in required:
                     raise PassageReviewIssue("Select each affected note for its own finding")
                 required.discard((finding, number))
+        if anchored is not batch and not any(
+                targets[0]["citations"][int(str(row["citation"])) - 1]["segment_id"] == payload["primary"]
+                for row in records(value["decisions"])):
+            raise PassageReviewIssue("Assess the new primary passage using its bound citation")
         if required:
             raise PassageReviewIssue("Assess every affected note for each finding")
     key = "joint-assessment-" + fingerprint([reviewer.identity, payload])[:24]
@@ -132,7 +150,11 @@ def assess(reader: ContextualReader, reviewer: ReviewRuntime, batch: ReviewBatch
         proof = reader.ask(key, "source-assessment", payload, validate, schema, executor=reviewer)
     except ReportedAuditIssues as error:
         raise ReportedJointIssues(error.issues, str(error)) from error
-    return {**answer, "_prior_findings": prior, "resolution_proofs": {"assessment": key, "decisions": proof["decisions"]}}
+    receipt = {"assessment": key, "decisions": proof["decisions"]}
+    if anchored is not batch:
+        stored = {k: v for k, v in answer.items() if k != "same_claims"}
+        receipt["reanchor"] = anchor_receipt(anchored, stored, reviewer.identity, receipt)
+    return {**answer, "_prior_findings": prior, "resolution_proofs": receipt}
 
 
 def finish(reader: ContextualReader, reviewer: ReviewRuntime | None, batch: ReviewBatch,

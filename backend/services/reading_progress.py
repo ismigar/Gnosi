@@ -16,7 +16,28 @@ def coverage(state: dict[str, Any]) -> dict[str, int]:
             first = int(start)
             if first >= 0 and 0 < size <= total - first:
                 accepted.update(range(first, first + size))
-    return {"review_total": total, "review_done": len(accepted)}
+    result = {"review_total": total, "review_done": len(accepted)}
+    # The consolidation simulation has already routed the actual drafts.
+    # Expose only aggregate window counts, never notes or evidence.
+    after = state.get("consolidation_economics", {}).get("after")
+    if state.get("pre_review_consolidated") and after and not accepted:
+        result["initial_reader_windows"] = after["reader"]
+        if "specialist" in after:
+            result["initial_specialist_windows"] = after["specialist"]
+    return result
+
+
+def route_forecast(engine: Any) -> None:
+    from collections import Counter
+    from backend.services.consolidation_cost import _windows
+    if not engine.reader.job_id or engine.state.get("reviewed_groups") or not hasattr(engine.deps.reviewer, "identity"):
+        return
+    try:
+        counts = _windows(engine, engine.state["plans"], Counter())
+    except (ValueError, KeyError, TypeError, AttributeError, RuntimeError):
+        return  # Keep the preflight forecast when routing needs fresh evidence.
+    engine.deps.update_job(engine.reader.job_id, initial_reader_windows=counts["reader"],
+                           initial_specialist_windows=counts["specialist"])
 
 
 def baseline(estimate: dict[str, Any]) -> dict[str, Any]:
@@ -24,6 +45,8 @@ def baseline(estimate: dict[str, Any]) -> dict[str, Any]:
         return {}
     budget = estimate.get("budget") or {}
     return {"draft_source": estimate.get("_draft_source"), "review_provider": estimate.get("review_provider"), "review_model": estimate.get("review_model"),
+            "window_rates": estimate.get("_window_rates"),
+            "reader_frame_usd": estimate.get("_reader_frame_usd"),
             "joint_usd": estimate.get("_joint_cost") or 0, "joint_calls": estimate.get("_joint_calls", 0),
             "audit_usd": estimate.get("_audit_cost") or 0, "quoted_usd": estimate["cost_usd"], "before_usd": budget.get("spent_usd", 0),
             "calls": estimate.get("planned_calls", 0), "chunks": estimate.get("saved_chunks", 0),
@@ -94,10 +117,23 @@ def forecast(job: dict[str, Any], budget: dict[str, Any], plan: dict[str, Any]) 
     # not be extrapolated to the whole book on a tiny sample.
     weight = min(1.0, 4 * ratio)
     expected = quote * (1 - weight) + (current / ratio * weight if ratio else 0)
-    untouched = plan.get("audit_usd", 0) if (job.get("reading_audits") or 0) <= plan.get("audits", 0) else 0
-    if (job.get("review_done") or 0) <= plan.get("reviewed", 0):
-        untouched += plan.get("joint_usd", 0)
-    remaining = max(held, untouched, expected * (1 - ratio))
+    # The first receipt only retires its share of a phase. Cheap upstream
+    # work must not discount the remaining specialist windows or synthesis.
+    verified = max(0, (job.get("review_done") or 0) - plan.get("reviewed", 0))
+    drafts = max(1, (job.get("review_total") or 0) - plan.get("reviewed", 0))
+    reader_windows = job.get("initial_reader_windows", 0) if not plan.get("reviewed") else 0
+    frames = reader_windows * (plan.get("reader_frame_usd") or 0)
+    joint = plan.get("joint_usd", 0)
+    if not plan.get("reviewed") and plan.get("joint_calls") and "initial_specialist_windows" in job:
+        joint *= job["initial_specialist_windows"] / plan["joint_calls"]
+    outstanding = (joint + frames) * max(0.0, 1 - verified / drafts)
+    audited = max(0, (job.get("reading_audits") or 0) - plan.get("audits", 0))
+    passages = plan.get("audit_passages", 0)
+    calls = (plan.get("phases") or {}).get("independent_review", 0)
+    progress = min(1.0, audited / passages) if passages else 0.0
+    work = max(0, calls - plan.get("synthesis", 0)) / max(1, calls)
+    outstanding += plan.get("audit_usd", 0) * (1 - progress * work)
+    remaining = max(held, outstanding, expected * (1 - ratio))
     total = spent + remaining
     return {"forecast_total_usd": total, "forecast_remaining_usd": remaining,
             "forecast_warning": remaining > budget["remaining_usd"] + held + 1e-12

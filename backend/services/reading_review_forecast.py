@@ -51,12 +51,23 @@ def history(reviewer: Any, budget_id: str, rows: list[Observation] | None = None
     return samples
 
 
-def _known(reader: ContextualReader, saved: dict[str, Any], revision: str) -> tuple[int, Counter[Group]]:
-    from backend.domains.llm_wiki.semantic_review_findings import disputed_pdf
+def _category(reader: ContextualReader, layout: Any, offset: int) -> str:
+    if offset not in layout:
+        return "text"
+    origin, page = layout[offset]
+    flags = reader.pdf_visual_pages.get(origin, {}).get(page, ())
+    return "scan" if any("scan" in tag or "ocr" in tag for tag in flags) else "image"
+
+
+def _known(reader: ContextualReader, saved: dict[str, Any], revision: str, *,
+           allow_ocr: bool = True, mix: Counter[str] | None = None) -> tuple[int, Counter[Group]]:
+    from backend.domains.llm_wiki.semantic_review_findings import disputed_pdf, manual_review_required
+    from backend.domains.llm_wiki.review_risk import simple_scan
+    from backend.domains.llm_wiki.scan_text_check import verified_scan
     from backend.domains.llm_wiki.semantic_review import apply_citation_findings, review_material
     from backend.services.llm_wiki_pdf_annotations import reading_citation_issues
     state = deepcopy(saved)
-    _, entries, targets = review_material(reader, state["plans"])
+    _, entries, targets = review_material(reader, state["plans"], precise=bool(state.get("precise_review")))
     issues = reading_citation_issues([t[2] for t in targets], reader.origins)
     repairs = apply_citation_findings(entries, issues)
     layout = review_layout_locations(reader, [target[3] for target in targets])
@@ -81,16 +92,32 @@ def _known(reader: ContextualReader, saved: dict[str, Any], revision: str) -> tu
             encoded_entries=encoded_entries,
         )
         key = keys.key(offset, len(batch))
+        if len(batch) == 1 and manual_review_required(state.get("pending_review_groups", {}).get(key), key):
+            offset += 1
+            continue
         if key not in accepted or stale_review(state, key, routed, revision):
             total += 1
             group = Group(offset in layout, len(batch) == 1)
+            special_count = special[group]
             kind = reader.chunks[targets[offset][0]].get("kind")
             if group.single and state.get("autonomous_units") and kind == "pdf" and (
                     disputed_pdf(kind, offset, pending) or state.get("resolved_review_findings", {}).get(key)):
                 total += 1
                 special[group] += 2
             elif routed:
+                if group.visual and offset not in repairs and simple_scan(state, batch, offset):
+                    origin, page = layout[offset]
+                    if not allow_ocr and reader.pdf_visual_pages.get(origin, {}).get(page) == ("scanned_prose",):
+                        raise ValueError("Cannot predict review routing without fresh OCR")
+                    if (reader.pdf_visual_pages.get(origin, {}).get(page) == ("scanned_prose",)
+                            and verified_scan(reader, origin, page, {"notes": batch})):
+                        offset += len(batch)
+                        continue
                 special[group] += 1
+            if mix is not None:
+                count = special[group] - special_count
+                category = _category(reader, layout, offset) if count else "reader"
+                mix[category + ("_single" if group.single else "_batch")] += count or 1
         offset += len(batch)
     return total, special
 
@@ -161,12 +188,13 @@ def price_work(groups: Counter[Group], samples: dict[Group, Sample], framing: in
 def allocate(reader: ContextualReader, reviewer: Any, saved: dict[str, Any], planned: int,
              budget_id: str, escalation: float, rows: list[Observation] | None = None) -> tuple[int, Work]:
     from backend.services.agent_context_budget import reading_price_counter
-    if not any(chunk.get("kind") == "pdf" for chunk in reader.chunks):
+    known = bool(reader.chunks) and all(str(c["id"]) in saved.get("plans", {}) for c in reader.chunks)
+    if not known and not any(chunk.get("kind") == "pdf" for chunk in reader.chunks):
         return planned, Work()
     from backend.services.reading_forecast_cache import forecast_groups
 
     def compute() -> tuple[int, Counter[Group]]:
-        if all(str(c["id"]) in saved.get("plans", {}) for c in reader.chunks):
+        if known:
             return _known(reader, saved, reviewer.identity)
         return _projected(reader, planned)
 

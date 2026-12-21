@@ -371,6 +371,11 @@ class ReadingRuntime:
                 operation_input = compact_batch(compact_structured_input(prompt), envelope)
             schema = selection.schema if selection else canonical
             size = self.count_tokens(operation_input, output_schema=schema)
+            if selection and selection.phase in {"interpret", "verify"}:
+                from backend.domains.llm_wiki.reading_wire import compact
+                smaller = compact(operation_input)
+                if smaller != operation_input and (tokens := self.count_tokens(smaller, output_schema=schema)) < size:
+                    size, operation_input = tokens, smaller
             if size <= self.input_budget or not selection or not selection.audit_evidence:
                 break
         if (size > self.input_budget and isinstance(envelope, dict) and "initial_passage_context" in envelope

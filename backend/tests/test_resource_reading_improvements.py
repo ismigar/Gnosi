@@ -128,7 +128,15 @@ def _audit(prompt, validate, timeout):
 
 def test_reprocessing_rebinds_only_unchanged_sources_and_reviews_every_new_draft(monkeypatch):
     reader, calls, checkpoints = setup(count=12)
-    attach_reviewer(reader, _audit)
+    audited = []
+
+    def audit(prompt, validate, timeout):
+        request = json.loads(prompt)
+        if request["phase"] == "source-audit":
+            audited.append(request["original"]["text"])
+        return _audit(prompt, validate, timeout)
+
+    attach_reviewer(reader, audit)
     reader.dependencies.batch_size = 1
     monkeypatch.setattr("backend.domains.llm_wiki.semantic_context.relevant", lambda *_a, **_kw: [])
     reader.run()
@@ -148,10 +156,14 @@ def test_reprocessing_rebinds_only_unchanged_sources_and_reviews_every_new_draft
     assert not reusable_drafts(old, {**parts, "granularity": "essential"}, *args[1:], "reviewer-sol-medium")
     assert old == original
     calls.clear()
+    audited.clear()
     reader.dependencies.draft_source = {"job": "new", "digest": canonical_hash(seeded)}
     engine = SemanticReader(reader)
     assert not engine.state["reviewed_groups"] and not engine.state.get("independent_reviews")
     result, _ = engine.run()
+    reused = [k for k, r in engine.state["independent_reviews"].items() if r.get("reused")]
+    assert reused and len(audited) + len(reused) == 12
+    assert any("A new example." in text for text in audited)
     assert sum(len(c["primary_passages"]) for c in calls if c["phase"] == "interpret") == 3
     assert sum(len(c["notes"]) for c in calls if c["phase"] == "verify") == 12
     assert {n["source_segment_id"] for n in result["notes"]} == {s["id"] for s in origin["segments"]}

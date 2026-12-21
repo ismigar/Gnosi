@@ -227,7 +227,8 @@ def test_build_offline_plan_applies_saved_audits_and_never_calls_ai(monkeypatch:
 
     assert plan["operator_published"] is True
     assert plan["reviewed"] is False
-    assert plan["summary"] == "Global map of Ethics."
+    assert not plan["summary"]
+    assert any("navigation map" in warning for warning in plan["warnings"])
     notes = plan["notes"]
     assert isinstance(notes, list) and len(notes) == 1
     warnings = plan["warnings"]

@@ -83,6 +83,7 @@ def reduce_batch(state: dict[str, Any], error: Exception | str) -> bool:
     if batch_limit(4, state) <= limit:
         return False
     state["batch_size_limit"] = limit
+    lowered(state)
     return True
 
 
@@ -93,3 +94,20 @@ def resume_incomplete_review(state: dict[str, Any], error: str) -> None:
             and error.startswith("Unterminated string starting at:")
             and type(limit) is int and limit > 1):
         state["review_size_limit"] = max(1, limit // 2)
+
+
+def lowered(state: dict[str, Any]) -> None:
+    state["batch_streak"] = 0
+    state["batch_backoff"] = min(16, 2 * state.get("batch_backoff", 2))
+
+
+def grow_after_success(state: dict[str, Any], requested: int, delivered: int) -> None:
+    """Probe a larger batch only after sustained complete deliveries at the reduced limit."""
+    cap = batch_limit(requested, state)
+    if "batch_size_limit" not in state or cap >= min(requested, 4) or delivered != cap:
+        return
+    streak = state.get("batch_streak", 0) + 1
+    if streak < state.get("batch_backoff", 4):
+        state["batch_streak"] = streak
+        return
+    state.update(batch_size_limit=min(4, requested, cap * 2), batch_streak=0)

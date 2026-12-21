@@ -74,9 +74,11 @@ def _replay_saved_audits(
         for s in records(origin.get("segments"))
     }
     def flag(case: ReviewPassage, reason: str) -> None:
-        for note in records(case.plan.get("notes")):
+        notes = records(case.plan.get("notes"))
+        for note in notes:
             if note.get("source_segment_id") == case.primary["id"]:
                 note.update(review_status="pending", review_reason=reason[:400], review_stage="independent")
+        case.plan["notes"] = notes
 
     for case in cases:
         current = [note for note in records(case.plan.get("notes"))
@@ -84,7 +86,7 @@ def _replay_saved_audits(
         if with_warnings and any(note.get("review_status") == "pending" for note in current):
             continue  # Do not let an old audit certify an unaccepted draft.
         prior = record(pending_audits.get(case.occurrence) or pending_audits.get(passage_key(case.primary)))
-        if with_warnings and prior:
+        if prior and (with_warnings or prior.get("manual_review_key")):
             findings = saved_findings(prior)
             flag(case, findings[0] if findings else "Independent source review is incomplete.")
             continue
@@ -131,6 +133,14 @@ def _mark_warning_publication(
     if omitted:
         warnings.append(f"Not published: {omitted} note(s) lacked defensible source citations or otherwise failed offline validation.")
     return {"published_with_warnings": True, "pending_notes": pending, "omitted_notes": omitted}
+
+
+def _saved_summary(receipt: object) -> str:
+    if isinstance(receipt, dict):
+        from backend.domains.llm_wiki.review_synthesis import _check_binding
+        _check_binding(receipt)
+        receipt = record(receipt.get("answer")).get("summary")
+    return receipt.strip() if isinstance(receipt, str) and receipt.strip() else ""
 
 
 def _build_offline_plan(
@@ -226,7 +236,7 @@ def _build_offline_plan(
                 if with_warnings else review_plans(sreader, global_map, notes_map, checkpoints_only=True))
     saved_audits = record(sreader.state.get("independent_reviews"))
     pending_audits = record(sreader.state.get("pending_audits"))
-    if saved_audits or (with_warnings and pending_audits):
+    if saved_audits or (with_warnings and pending_audits) or any(record(p).get("manual_review_key") for p in pending_audits.values()):
         _replay_saved_audits(sreader, reviewed, origins, saved_audits, pending_audits, with_warnings=with_warnings)
     if with_warnings and (pending_audits or saved_audits):
         from backend.domains.llm_wiki.offline_review import keep_bound_pending_notes
@@ -241,10 +251,22 @@ def _build_offline_plan(
     from backend.domains.llm_wiki.reading_hierarchy import grounded_plans
     reviewed = grounded_plans(reviewed)
     notes, reduce_warnings = llm_wiki._validate_and_reduce_plans(reviewed, origins, ai_dimensions)  # noqa: SLF001
-    # Publicar ara is deliberately offline: a lexical suggestion never
-    # authorizes discarding a claim without independent review.
-    from backend.domains.llm_wiki.document_editorial import exact_redundancy
-    notes, _ = exact_redundancy(notes)
+    # Apply already-paid editorial triage/consolidation decisions if present;
+    # otherwise Publicar ara stays purely offline with exact redundancy only.
+    unit_joins = sreader.state.get("unit_joins")
+    layout = bool(rev_runtime and sreader.state.get("editorial_layout_phase") and isinstance(unit_joins, list))
+    if layout:
+        from backend.domains.llm_wiki.cross_fragment_units import editorial_selection
+        notes = editorial_selection(notes, unit_joins if isinstance(unit_joins, list) else [], ai_dimensions,
+                                    unfinished=set(sreader.state.get("unfinished_editorial") or []))
+    else:
+        if rev_runtime and isinstance(unit_joins, list) and unit_joins:
+            from backend.domains.llm_wiki.cross_fragment_units import consolidate
+            notes = consolidate(notes, unit_joins, ai_dimensions,
+                                flag_declined="review_pair_hints" in sreader.state,
+                                retained_title_links=sreader.state.get("claim_memory") == 3)
+        from backend.domains.llm_wiki.document_editorial import exact_redundancy
+        notes, _ = exact_redundancy(notes)
     warnings = [*sreader.reader.warnings, *reduce_warnings]
     publication: dict[str, object] = {}
     if with_warnings:
@@ -257,7 +279,12 @@ def _build_offline_plan(
         warnings.append(
             "Published using the Brain index captured during the saved joint review."
         )
-    summary = str(sreader.state.get("independent_synthesis") or global_map)
+    from backend.domains.llm_wiki.synthesis_grounding import supported_saved
+    summary = _saved_summary(sreader.state.get("independent_synthesis"))
+    if not summary:
+        warnings.append("Published notes only. The provisional navigation map is not a verified synthesis.")
+    elif not supported_saved(summary, notes):
+        raise RuntimeError("reading_quality_unresolved: saved synthesis conflicts with verified evidence")
     return {
         **publication,
         "summary": summary,
@@ -373,11 +400,12 @@ def _execute_publish_worker(
             rev_id = rev_runtime.identity if rev_runtime else ""
             reading_revision, _ = plan_revisions(
                 runtime.identity, source_title, resolved_language, source_dims, ai_dims,
-                brain_index, chunks, origins, rev_id, semantic=bool(runtime.snapshot.behavior_resources),
+                brain_index, chunks, origins, rev_id, semantic=bool(runtime.snapshot.behavior_resources), granularity=granularity,
             )
             resume_checkpoint: dict[str, object] = {
                 "plan": offline_plan,
                 "reading_revision": reading_revision,
+                "granularity": granularity,
                 "origin_hashes": [str(origin.get("content_hash") or "") for origin in origins],
                 "model": runtime.model,
             }

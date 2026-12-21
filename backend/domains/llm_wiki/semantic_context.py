@@ -9,6 +9,25 @@ from typing import Any
 
 from backend.domains.llm_wiki.chunking import encoded, records, section_material
 from backend.domains.llm_wiki.reading_quality import REVIEW_QUALITY_VERSION
+from backend.domains.llm_wiki.technical_terms import retrieval_terms as retrieval_terms
+
+
+def order_extraction(state: dict[str, Any], chunks: list[dict[str, object]]) -> None:
+    # A failed earlier batch may be completed on resume after a paid sibling.
+    # Keep retrieval ties and synthesis material in source order either way.
+    from backend.domains.llm_wiki.contextual_reading import fingerprint
+    plans = state["plans"]
+    state["plans"] = {str(c["id"]): plans[str(c["id"])] for c in chunks if str(c["id"]) in plans}
+    observations = state["observations"]
+    ordered = {}
+    for start in range(len(chunks)):
+        ids: list[object] = []
+        for chunk in chunks[start:start + state.get("observation_span", 4)]:
+            ids.append(chunk["id"])
+            key = "semantic-extract-" + fingerprint(ids)[:20]
+            if key in observations:
+                ordered[key] = observations[key]
+    state["observations"] = {**ordered, **observations}
 
 
 def auxiliary_limit(budget: int, divisor: int, maximum: int) -> int:
@@ -97,27 +116,64 @@ def terms(text: str) -> set[str]:
 
 
 def relevant(values: list[dict[str, object]], query: str, count: Callable[[str], int], limit: int,
-             *, text_key: str = "text", min_score: float = 0.0) -> list[dict[str, object]]:
+             *, text_key: str = "text", min_score: float = 0.0,
+             measure: Callable[[list[dict[str, object]]], int] | None = None,
+             project: Callable[[dict[str, object]], dict[str, object] | None] | None = None) -> list[dict[str, object]]:
     """Inverse document frequency reduces dominance of repeated generic words."""
-    wordsets = [terms(str(row.get(text_key, ""))) for row in values]
+    wordsets = [retrieval_terms(str(row.get(text_key, ""))) for row in values]
     frequencies = Counter(word for words in wordsets for word in words)
-    requested = terms(query)
-    scores = [sum(math.log(1 + len(values) / frequencies[word]) for word in words & requested)
+    requested = retrieval_terms(query)
+    scores = [math.fsum(math.log(1 + len(values) / frequencies[word]) for word in sorted(words & requested))
               for words in wordsets]
     ranked = sorted(range(len(values)), key=lambda i: (-scores[i], i))
     result: list[dict[str, object]] = []
     for index in ranked:
-        if scores[index] > min_score and count(encoded([*result, values[index]])) <= limit:
-            result.append(values[index])
+        if scores[index] <= min_score:
+            break
+        candidate = project(values[index]) if project else values[index]
+        if candidate is None:
+            continue
+        proposed = [*result, candidate]
+        if (measure(proposed) if measure else count(encoded(proposed))) <= limit:
+            result.append(candidate)
     return result
 
 
-def _compact_note_preview(body: object, limit: int = 320) -> str:
-    text = str(body or "").strip()
-    if len(text) <= limit:
+_QUALIFIER = re.compile(
+    r"\b(?:if|when|only|but|however|unless|except\w*|si|quan|només|però|tanmateix|excepte|"
+    r"cuando|solo|pero|sin embargo|sólo|quand|mais|seulement|sauf|tret|altrament|otherwise)\b", re.I)
+
+
+def _excerpt(text: str, query: set[str]) -> str | None:
+    from backend.domains.llm_wiki.review_risk import _SIGNAL
+    if len(text) <= 320:
         return text
-    cut = text[:limit].rsplit(" ", 1)[0].rstrip(" ,;:")
-    return (cut or text[:limit]) + "…"
+    parts = re.split(r"(?<=[.!?])\s+", text)
+    matches = [retrieval_terms(part) & query for part in parts]
+    frequency = Counter(word for words in matches for word in words)
+    scores = [math.fsum(1 / frequency[w] for w in sorted(words)) for words in matches]
+    best = max(range(len(parts)), key=scores.__getitem__)
+    start = end = best
+    def qualified(i: int) -> bool:
+        return bool(_SIGNAL.search(parts[i]) or _QUALIFIER.search(parts[i]))
+    while start and (qualified(start) or qualified(start - 1)):
+        start -= 1
+    while end + 1 < len(parts) and qualified(end + 1):
+        end += 1
+    # A partial condition can reverse the meaning. Drop the optional hint if it does not fit.
+    excerpt = ("… " if start else "") + " ".join(parts[start:end + 1]) + (" …" if end + 1 < len(parts) else "")
+    return excerpt if len(excerpt) <= 320 else None
+
+
+def _preview(note: dict[str, object], query: set[str]) -> dict[str, object] | None:
+    excerpt = _excerpt(str(note.get("body_md") or ""), query)
+    if excerpt is None:
+        return None
+    positions = note.get("_positions")
+    preview = {"title": note.get("title"), "body_md": excerpt}
+    if isinstance(positions, list) and len(positions) > 1:
+        preview.update(occurrences=len(positions), source_chunk_numbers=sorted(set(positions)))
+    return preview
 
 
 def reading_context(chunks: list[dict[str, object]], selected: list[dict[str, object]],
@@ -137,13 +193,15 @@ def reading_context(chunks: list[dict[str, object]], selected: list[dict[str, ob
     reserved = {s["id"] for s in anchors}
     retrieved = anchors + relevant([s for s in originals if s["id"] not in reserved], query, count,
                                    allowance - (count(encoded(anchors)) if anchors else 0), min_score=min_original_score)
-    prior = [dict(n, text=str(n.get("title", "")) + " " + str(n.get("body_md", "")))
-             for plan in plans.values() for n in records(plan.get("notes"))]
-    notes = relevant(prior, query, count, auxiliary_limit(budget, 14, 3500))
+    from backend.domains.llm_wiki.interpretation_context import distinct_previews
+    prior = distinct_previews(chunks, plans)
+    query_terms = retrieval_terms(query)
+    notes = relevant(prior, query, count, auxiliary_limit(budget, 14, 3500),
+                     project=lambda row: _preview(row, query_terms))
     return {"evidence": [*primary, *neighbours, *retrieved],
             "neighbours": [source_view(s) for s in neighbours],
             "retrieved_originals": [source_view(s) for s in retrieved],
-            "related_notes": [{"title": n.get("title"), "body_md": _compact_note_preview(n.get("body_md"))} for n in notes]}
+            "related_notes": notes}
 
 
 def state_progress(state: dict[str, Any]) -> tuple[int, ...]:

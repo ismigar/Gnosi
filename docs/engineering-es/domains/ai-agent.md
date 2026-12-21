@@ -864,7 +864,9 @@ Cuando un pasaje en revisión o una de las fuentes que cita llega a un salto de 
 
 Cuando hay que rehacer una primera interpretación, el revisor puede resolver una observación general previa con los pasajes originales completos y en orden. La prueba debe incluir el pasaje principal y la continuación facilitada. El título puede citar un fragmento exacto del cuerpo reconstruido. La reparación conserva las citas previas comprobadas y vincula cada sustitución a la nota indicada en la enmienda. Siguen siendo obligatorias la revisión final y las comprobaciones de afirmaciones concretas.
 
-Si el revisor deja un pasaje pendiente, Gnosi guarda su ubicación, el motivo y el borrador del lector. La lectura continúa con otros pasajes dentro del mismo límite de gasto. Al reanudarla, Gnosi aprovecha el trabajo ya validado. La síntesis final y la publicación requieren que todos los pasajes hayan superado la revisión.
+Si el revisor deja un pasaje pendiente, Gnosi guarda su ubicación, el motivo y el borrador del lector. La lectura continúa con otros pasajes dentro del mismo límite de gasto. Al reanudarla, Gnosi aprovecha el trabajo ya validado. La síntesis completa requiere que todos los pasajes superen la revisión. Una síntesis parcial puede cubrir solo las notas verificadas.
+
+Publicar con avisos aprovecha las revisiones, las decisiones editoriales y la síntesis guardadas sin llamar al proveedor de IA. Las notas pendientes conservan el motivo y la fuente. Las comprobaciones inacabadas y los resaltados del PDF quedan pendientes.
 
 El menú secundario Herramientas del Cerebro está en la cabecera de su tabla,
 incluidas las tablas dentro de páginas. Ofrece la revisión determinista con

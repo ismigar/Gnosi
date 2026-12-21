@@ -22,7 +22,7 @@ export function ProcessResourceConfirmations({
                 isOpen
                 title={translate('publish_with_warnings_confirm', 'Publish notes pending verification?')}
                 message={translate('publish_with_warnings_message',
-                    'Pending notes will be marked “Pending verification” with the reason and source. Publishing with warnings skips the independent review, final editorial selection and grouping, final synthesis, and PDF highlights. Use this only if you want provisional notes now without spending more AI—you can finish the rest later, or retry now to complete the full process. No additional AI calls will be made.')}
+                    'Pending notes will be marked “Pending verification” with the reason and source. Gnosi will use any saved reviews, editorial decisions and synthesis, which may cover only verified notes. Unfinished checks and PDF highlights will remain pending. No additional AI calls will be made.')}
                 confirmText={warningAction}
                 autofocusConfirm={false}
                 confirmOnEnter={false}

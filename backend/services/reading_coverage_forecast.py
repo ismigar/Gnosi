@@ -19,7 +19,7 @@ def projected_state(reader: ContextualReader, state: dict[str, Any], revision: s
             or not state.get("reviewed_groups") or state.get("independent_revision")
             or any(str(c["id"]) not in state["plans"] for c in reader.chunks)):
         return state
-    reviewed, entries, targets = review_material(reader, state["plans"])
+    reviewed, entries, targets = review_material(reader, state["plans"], precise=bool(state.get("precise_review")))
     keys = ReviewCheckpointKeys(entries, [t[4] for t in targets], state.get("positioned_review_notes", {}))
     accepted: set[tuple[int, int]] = set()
     end = 0
@@ -51,4 +51,9 @@ def projected_state(reader: ContextualReader, state: dict[str, Any], revision: s
         if (ci, ni) not in accepted:
             draft["review_status"] = "pending"
     plans = {str(c["id"]): plan for c, plan in reviewed}
+    if state.get("risk_sampling") == 1:
+        from backend.domains.llm_wiki.review_risk import classify
+        from backend.domains.llm_wiki.quantity_checks import flag_quantities
+        numbers = flag_quantities(reader.chunks, plans) if state.get("precise_review") else set()
+        state = {**state, "review_risks": sorted(classify(reader.chunks, plans)[0] | numbers)}
     return {**state, "unit_audits": unit_audits(plans, reader.chunks, reviewed=True)}

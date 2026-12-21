@@ -240,3 +240,14 @@ def test_trace_input_retention_keeps_only_opaque_result_identity_for_reuse(runti
         assert "input" not in kept and "reading_result_cache_key" in kept
         second = execution.run_sync(request(snapshot), snapshot=snapshot)
     assert first.result == second.result and len(calls) == 1
+
+
+def test_unrelated_catalog_revision_only_ignored_for_pinned_snapshot(runtime):
+    _, snapshot = runtime
+    req = request(snapshot)
+    frozen = snapshot.model_copy(update=dict(skill_versions={s: "one" for s in snapshot.skill_ids},
+                                             skill_instructions={req.skill_id: "read"}, behavior_resources={"rule": "one"}))
+    key = result_key(req, frozen)
+    assert key == result_key(req, frozen.model_copy(update=dict(catalog_revision="new")))
+    assert key != result_key(req, frozen.model_copy(update=dict(behavior_resources={"rule": "two"})))
+    assert key != result_key(req, frozen.model_copy(update=dict(instructions=["different"])))

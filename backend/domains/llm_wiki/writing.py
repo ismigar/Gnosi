@@ -169,6 +169,7 @@ def apply_plan(
         brain_table_id,
         source_page_id,
         dependencies,
+        excluded={str(key) for key in iterable_values(plan.get("_replacement_excluded_ids") or [])},
     )
     context = _WriteContext(
         source_page_id=source_page_id,
@@ -216,8 +217,11 @@ def apply_plan(
     if plan.get("reviewed") is True:
         notes = [note if note.get("review_status") == "pending" else {**note, "review_status": "validated"}
                  for note in notes]
+    from backend.domains.llm_wiki.reading_note_identity import reconcile
+    retain_prior = reconcile(notes, existing.by_key, plan, dependencies.page_metadata)
+    active_keys.update(str(n["_previous_block"]) for n in notes if n.get("_previous_block"))
     _bind_note_sections(plan, notes, context)
-    _bind_editorial_pages(notes, context, retain_inactive=plan.get("published_with_warnings") is True)
+    _bind_editorial_pages(notes, context, retain_inactive=retain_prior or plan.get("published_with_warnings") is True)
     progress = 75
     for position, note in enumerate(notes, 1):
         outcome = _apply_note(note, context, active_keys)
@@ -236,7 +240,7 @@ def apply_plan(
         if on_progress is not None and next_progress > progress:
             on_progress(next_progress)
             progress = next_progress
-    if plan.get("published_with_warnings") is not True:
+    if not retain_prior and plan.get("published_with_warnings") is not True:
         updated_ids.extend(_mark_stale_notes(context, active_keys))
     result: AppliedNotes = {
         "created": created,
@@ -399,7 +403,7 @@ def _apply_note(
         managed_key,
         managed_body,
         context.dependencies,
-        editorial_ancestry=context.editorial_ancestry,
+        editorial_ancestry=context.editorial_ancestry, previous_block=note.get("_previous_block"),
     ):
         return "updated", title, _index_page_id(page, context.dependencies.page_metadata(page))
     identifier = str(note.get("_editorial_page_id") or "") or context.dependencies.uuid_factory()
@@ -439,6 +443,7 @@ def _build_note_metadata(
             "note_type": context.dependencies.generated_note_type,
             "llm_wiki_managed": True,
             "llm_wiki_key": managed_key,
+            **({"llm_wiki_anchor": note["_passage_anchor"]} if note.get("_passage_anchor") else {}),
             "llm_wiki_source_table_id": context.source_table_id,
             "llm_wiki_resource_id": context.source_page_id,
             "llm_wiki_resource_title": context.source_title,
@@ -514,10 +519,13 @@ def _collect_existing_notes(
     brain_table_id: str,
     source_page_id: str,
     dependencies: WritingDependencies,
+    excluded: set[str] | None = None,
 ) -> _ExistingNotes:
     existing = _ExistingNotes({}, {}, [])
     for page in dependencies.get_pages_for_table(brain_table_id) or []:
         metadata = dependencies.page_metadata(page)
+        if excluded and _index_page_id(page, metadata) in excluded:
+            continue
         if str(metadata.get("llm_wiki_resource_id") or "") == source_page_id:
             existing.managed_for_resource.append(page)
             key = str(metadata.get("llm_wiki_key") or "")
@@ -560,6 +568,8 @@ def _existing_page(
     if page is not None:
         return page
     position = integer_value(note.get("position") or 0)
+    if note.get("_physical_key"):
+        return None  # Positional legacy pages cannot prove correspondence.
     candidates = existing.legacy_by_position.get(position, [])
     if len(candidates) == 1:
         existing.legacy_by_position[position] = []
@@ -574,7 +584,7 @@ def _update_existing_page(
     managed_body: str,
     dependencies: WritingDependencies,
     *,
-    editorial_ancestry: dict[str, str] | None = None,
+    editorial_ancestry: dict[str, str] | None = None, previous_block: object = None,
 ) -> bool:
     path = dependencies.page_path(page)
     if not path or not path.exists():
@@ -587,6 +597,8 @@ def _update_existing_page(
         old_metadata,
         str(getattr(page, "id", "") or old_metadata.get("id") or ""),
     )
+    from backend.domains.llm_wiki.reading_note_identity import migrate_block
+    old_body = migrate_block(old_body, previous_block, managed_key)
     _preserve_user_fields(old_metadata, metadata, dependencies)
     _project_editorial_parent(metadata, old_metadata, dependencies, editorial_ancestry or {})
     for field in ("llm_wiki_review_status", "llm_wiki_review_reason"):

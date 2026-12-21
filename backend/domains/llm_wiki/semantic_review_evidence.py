@@ -128,19 +128,29 @@ def retrieve(sources: list[dict[str, object]], requests: list[dict[str, object]]
     selected: dict[str, dict[str, object]] = {}
     present = {segment_source_key(s) for s in existing}
     reports = []
+    # Optional lexical matches must never crowd out an explicit page later in the same round.
+    mandatory = {(str(r["document"]), page) for r in requests for page in cast(list[int], r["pages"])}
+    for source in sources if mandatory else ():
+        page = record(source.get("locator")).get("page")
+        if isinstance(page, int) and (("", page) in mandatory or (str(source.get("origin_label", "")), page) in mandatory):
+            key = segment_source_key(source)
+            if key not in present:
+                selected[key] = source
+    if selected and count(encoded([source_view(s) for s in selected.values()])) > limit:
+        raise RuntimeError("reading_quality_unresolved: requested complete pages exceed the evidence budget")
     for request in requests:
         document, pages, query = str(request["document"]), cast(list[int], request["pages"]), str(request["query"]).strip()
         scope = [s for s in sources if not document or s.get("origin_label", "") == document]
         matches = [s for s in scope if record(s.get("locator")).get("page") in pages] if pages else []
-        for source in matches:
-            selected[segment_source_key(source)] = source
-        if count(encoded(list(selected.values()))) > limit:
-            raise RuntimeError("reading_quality_unresolved: requested complete pages exceed the evidence budget")
         if query:
             candidates = [dict(s, search_text=encoded(source_view(s))) for s in scope
                           if segment_source_key(s) not in present | selected.keys()]
-            found = relevant(candidates, query, count, max(0, limit - count(encoded(list(selected.values())))), text_key="search_text")[:6]
-            selected.update((segment_source_key(s), {k: v for k, v in s.items() if k != "search_text"}) for s in found)
+            def measure(rows: list[dict[str, object]]) -> int:
+                return count(encoded([source_view(s) for s in [*selected.values(), *rows]]))
+
+            found = relevant(candidates, query, count, limit, text_key="search_text", measure=measure,
+                             project=lambda row: {k: v for k, v in row.items() if k != "search_text"})[:6]
+            selected.update((segment_source_key(s), s) for s in found)
             matches.extend(found)
         available_pages = {record(s.get("locator")).get("page") for s in scope}
         reports.append({"request": request, "matched_passages": len(matches),

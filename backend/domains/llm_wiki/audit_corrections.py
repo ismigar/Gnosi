@@ -215,7 +215,8 @@ def correct_pending(engine: SemanticReader, worker: ContextualReader, reviewer: 
         return blocked
     entries = []
     newly_grouped = []
-    for case in cases:
+    from backend.domains.llm_wiki.related_corrections import ordered
+    for case in ordered(cases, engine.state, min(size, engine.state.get("correction_batch_limit", size))):
         prior = engine.state['pending_audits'].get(case.occurrence)
         if (not prior or prior.get('grouped_correction') or prior.get('resume_audit_recovered')
                 or not (findings := saved_findings(prior)) or len(findings) > FINDINGS_PER_REVIEW):

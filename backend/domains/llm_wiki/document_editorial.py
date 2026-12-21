@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+import math
 import re
 from typing import Any
 
@@ -181,7 +182,7 @@ def nominations(items: list[tuple[object, Row]], single: set[str], *, sample_pol
             # after an independent, explicitly verified classification proof.
             if conflicting:
                 continue
-            weight = sum(1 / frequency[origin, w] ** .5 for w in title_overlap | (shared_answer & cross))
+            weight = math.fsum(1 / frequency[origin, w] ** .5 for w in sorted(title_overlap | (shared_answer & cross)))
             score = weight + min(len(shared_answer), 8) * .10 + min(len(related_evidence), 6) * .08
             score += .50 * bool(shared_primary) + .36 * bool(example_pair)
             candidates.append((score + 1.15 * source_example, j, i))

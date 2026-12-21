@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import html
 import logging
 import re
 import shutil
@@ -11,9 +10,11 @@ import tempfile
 from collections.abc import Callable
 from contextlib import ExitStack
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 from backend.domains.llm_wiki.pdfium_access import PDFIUM_LOCK
+from backend.domains.llm_wiki.markup_blocks import blocks
+from backend.domains.llm_wiki.mixed_scan import Crop, image_crop, supplemental_text
 from backend.domains.llm_wiki.source_structure import HeadingContext
 
 
@@ -35,7 +36,7 @@ class _PdfBitmap(Protocol):
 
 
 class _PdfPage(Protocol):
-    def render(self, *, scale: float) -> _PdfBitmap: ...
+    def render(self, *, scale: float, crop: Crop = ...) -> _PdfBitmap: ...
     def close(self) -> None: ...
 
 
@@ -62,6 +63,13 @@ def _blank_scan(path: Path) -> bool:
                 return ImageChops.invert(rgb).getbbox() is None
 
 
+def _visible_page(path: Path, page_number: int, visible: bool) -> bool:
+    if shutil.which("tesseract"):
+        return visible
+    from backend.domains.llm_wiki.pdf_evidence import nonblank
+    return nonblank(path, page_number)
+
+
 def extract_pdf(
     path: Path,
     *,
@@ -82,10 +90,17 @@ def extract_pdf(
     first_lines: list[str] = []
     segments: list[Segment] = []
     pdfium: _PdfDocument | None = None
+    seen_headers: set[str] = set()
     with ExitStack() as resources:
         for page_number, page in enumerate(reader.pages, start=1):
             text = str(page.extract_text() or "").strip()
-            if len(re.sub(r"\s+", "", text)) < 30 and shutil.which("tesseract"):
+            density = len(re.sub(r"\s+", "", text))
+            header = re.sub(r"\d+", "#", text.partition("\n")[0])
+            sparse = density < 260 or (density < 500 and header in seen_headers)
+            seen_headers.add(header)
+            mixed = bool(text and getattr(page, "images", ()))
+            visible = False
+            if (density < 30 and shutil.which("tesseract")) or mixed:
                 try:
                     if pdfium is None:
                         import pypdfium2  # type: ignore[import-untyped]  # Third-party adapter lacks py.typed.
@@ -97,21 +112,35 @@ def extract_pdf(
                         with PDFIUM_LOCK, ExitStack() as rendered:
                             pdf_page = pdfium[page_number - 1]
                             rendered.callback(pdf_page.close)
-                            bitmap = pdf_page.render(scale=2.0)
-                            rendered.callback(bitmap.close)
-                            image = bitmap.to_pil()
-                            rendered.callback(image.close)
-                            image.save(tmp.name)
-                        recognized = run_tesseract(Path(tmp.name))
-                        if recognized.strip():
-                            text = recognized
-                        elif not text and page.images and not _blank_scan(Path(tmp.name)):
-                            raise RuntimeError("OCR returned no text for an image page")
+                            crop = image_crop(pdf_page, dense=not sparse) if mixed else (0, 0, 0, 0)
+                            if crop is not None:
+                                if not shutil.which("tesseract"):
+                                    raise RuntimeError("Tesseract is unavailable for a mixed image page")
+                                bitmap = pdf_page.render(scale=2.0, crop=crop)
+                                rendered.callback(bitmap.close)
+                                image = bitmap.to_pil()
+                                rendered.callback(image.close)
+                                image.save(tmp.name)
+                        if crop is not None:
+                            recognized = run_tesseract(Path(tmp.name))
+                            if recognized.strip():
+                                text = supplemental_text(text, recognized)
+                            elif not text:
+                                visible = not _blank_scan(Path(tmp.name))
+                                if visible and page.images:
+                                    raise RuntimeError("OCR returned no text for an image page")
                 except Exception as error:
                     logger.warning("llm_wiki PDF OCR failed on page %s: %s", page_number, error)
                     raise RuntimeError(f"PDF OCR incomplete on page {page_number}: {error}") from error
             elif not text and page.images:
                 raise RuntimeError(f"PDF OCR is required on page {page_number}, but Tesseract is unavailable")
+            if not text:
+                if _visible_page(path, page_number, visible):
+                    reference = f"[PDF diagram, page {page_number}]"
+                    first_lines.append(reference)
+                    segments.append({"text": reference, "locator": {
+                        "page": page_number, "paragraph": 1, "block": "diagram", "requires_visual_review": True,
+                    }})
             for paragraph_number, piece in enumerate(_paragraph_pieces(text), start=1):
                 first_lines.append(" ".join(piece.splitlines()[0].split()))
                 segments.append(
@@ -122,6 +151,17 @@ def extract_pdf(
                 )
     recover_pdf_hierarchy(segments, headings, typographic, first_lines=first_lines)
     return segments
+
+
+def _docx_text(paragraph: Any) -> str:
+    from backend.domains.llm_wiki.markup_inline import _script
+
+    runs = paragraph.runs
+    if "".join(run.text for run in runs) != paragraph.text:
+        return str(paragraph.text)
+    return "".join(_script(run.text, bool(run.font.superscript))
+                   if run.text and (run.font.superscript or run.font.subscript)
+                   else run.text for run in runs)
 
 
 def extract_docx(path: Path) -> list[Segment]:
@@ -136,12 +176,12 @@ def extract_docx(path: Path) -> list[Segment]:
     for paragraph in document.iter_inner_content():
         if isinstance(paragraph, Table):
             paragraph_number += 1
-            segments.append({"text": "\n".join(" | ".join(cell.text for cell in row.cells)
+            segments.append({"text": "\n".join(" | ".join("\n".join(_docx_text(p) for p in cell.paragraphs) for cell in row.cells)
                                                   for row in paragraph.rows),
                              "locator": {**structure.locator(), "paragraph": paragraph_number,
                                          "block": "table"}})
             continue
-        text = str(paragraph.text or "").strip()
+        text = _docx_text(paragraph).strip()
         if not text:
             continue
         style_name = str(getattr(paragraph.style, "name", "") or "")
@@ -172,6 +212,8 @@ def extract_epub(path: Path) -> list[Segment]:
     ordered = [by_id[item_id] for item_id, _linear in book.spine if item_id in by_id]
     ordered.extend(item for item in documents if item not in ordered)
     for item in ordered:
+        if isinstance(item, epub.EpubNav):
+            continue
         chapter_number += 1
         soup = BeautifulSoup(item.get_content(), "html.parser")
         title_node = soup.find(["h1", "h2", "title"])
@@ -179,28 +221,7 @@ def extract_epub(path: Path) -> list[Segment]:
         structure = HeadingContext(prefix=f"{item.get_name()}:")
         if title_node is not None and title_node.name == "title":
             structure.push(1, chapter)
-        paragraph_number = 0
-        for node in soup.find_all(["h1", "h2", "h3", "h4", "h5", "h6", "p", "li", "blockquote", "table"]):
-            if node.find_parent(["li", "blockquote", "table"]):
-                continue
-            text = node.get_text(" ", strip=True)
-            if re.fullmatch(r"h[1-6]", str(node.name)):
-                if text:
-                    structure.push(int(node.name[1]), text)
-                continue
-            if text:
-                paragraph_number += 1
-                segments.append(
-                    {
-                        "text": text,
-                        "locator": {
-                            "chapter": chapter,
-                            "chapter_number": chapter_number,
-                            **structure.locator(),
-                            "paragraph": paragraph_number,
-                        },
-                    }
-                )
+        segments.extend(blocks(soup, structure, chapter=chapter, chapter_number=chapter_number))
     return segments
 
 
@@ -208,34 +229,12 @@ def extract_html(raw_html: str) -> list[Segment]:
     """Extract readable HTML blocks with heading context."""
     from bs4 import BeautifulSoup
 
-    soup = BeautifulSoup(raw_html, "html.parser")
-    for node in soup(["script", "style", "noscript", "svg"]):
-        node.decompose()
-    segments: list[Segment] = []
-    structure = HeadingContext()
-    paragraph_number = 0
-    for node in soup.find_all(["h1", "h2", "h3", "h4", "h5", "h6", "p", "li", "blockquote", "table"]):
-        if node.find_parent(["li", "blockquote", "table"]):
-            continue
-        text = html.unescape(node.get_text(" ", strip=True))
-        if not text:
-            continue
-        if re.fullmatch(r"h[1-6]", str(node.name)):
-            structure.push(int(node.name[1]), text)
-            continue
-        paragraph_number += 1
-        segments.append(
-            {
-                "text": text,
-                "locator": {**structure.locator(), "paragraph": paragraph_number},
-            }
-        )
-    return segments
+    return blocks(BeautifulSoup(raw_html, "html.parser"), HeadingContext())
 
 
 def extract_text_file(path: Path) -> list[Segment]:
     """Extract paragraph and line locators from a UTF-8-compatible text file."""
-    raw = path.read_text(encoding="utf-8", errors="replace")
+    raw = path.read_text(encoding="utf-8-sig", errors="replace")
     return paragraph_segments(raw, locator_prefix="lines")
 
 
@@ -256,6 +255,7 @@ def paragraph_segments(raw: str, *, locator_prefix: str) -> list[Segment]:
                     "kind": locator_prefix,
                     **structure.locator(),
                     "line_start": start,
+                    **({"requires_visual_review": True} if any("�" in line for line in lines) else {}),
                     "line_end": end,
                     **({"block": "heading"} if heading else {}),
                 },
@@ -299,14 +299,18 @@ def extract_image(
     ]
 
 
+def ocr_languages(binary: str) -> list[str]:
+    languages = available_tesseract_languages(binary)
+    return [language for language in ("cat", "spa", "eng", "fra") if language in languages]
+
+
 def run_tesseract(path: Path, *, extraction_error: type[RuntimeError]) -> str:
     """Run OCR using the languages available on the current host."""
     binary = shutil.which("tesseract")
     if not binary:
         raise extraction_error("Tesseract is not installed")
-    languages = available_tesseract_languages(binary)
-    requested = [language for language in ("cat", "spa", "eng", "fra") if language in languages]
-    command = [binary, str(path), "stdout"]
+    requested = ocr_languages(binary)
+    command = [binary, str(path.resolve()), "stdout"]
     if requested:
         command.extend(["-l", "+".join(requested)])
     process = subprocess.run(

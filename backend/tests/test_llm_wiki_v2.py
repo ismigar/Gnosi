@@ -1189,7 +1189,7 @@ def test_matching_checkpoint_resumes_writing_without_another_llm_call(monkeypatc
         },
     )
 
-    assert saved_checkpoints == [("reduced-plan", {"plan": plan, "reading_revision": revision,
+    assert saved_checkpoints == [("reduced-plan", {"plan": plan, "granularity": "balanced", "reading_revision": revision,
                                                   "origin_hashes": [origin["content_hash"]], "model": "stored-model"})]
     if semantic:
         expected = {**plan, "notes": [{**plan["notes"][0], "body_md": "One idea. See [[specific-knowledge|Knowledge]]."}]}

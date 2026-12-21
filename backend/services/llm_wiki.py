@@ -575,7 +575,7 @@ def start_ingest(
     previous = llm_wiki_storage.get_job_status(source_page_id, source_table_id)
     resume_job_id, resume_checkpoint = resume_state(previous, force)
     from backend.domains.llm_wiki.reading_skill import SKILL_ID
-    from backend.services import agent_execution_store, reading_budget, reading_queue
+    from backend.services import agent_execution_store, reading_budget, reading_queue, reading_replacement
     from backend.services.agent_cancellation import AgentTurnCancelled
     from backend.services.llm_wiki_job_failures import finish_ingest_failure
     from backend.services.agent_execution import create_job_run, operation_session, prepare_snapshot
@@ -589,7 +589,7 @@ def start_ingest(
     budget_id = configure_budget(previous, resume_job_id, max_cost_usd, account)
     job = llm_wiki_storage.create_job(source_table_id, source_page_id, queue_token=queue_token)
     job_id = str(job["job_id"])
-    # Preserve legacy lineage on a resume; a fresh run creates its own boundary.
+    before_publication = reading_replacement.protect(before_publication, previous, job_id, resume_job_id)
     llm_wiki_storage.update_job(
         job_id, budget_id=budget_id, reading_plan=reading_plan or {}, batch_size=batch_size, granularity=granularity, resume_lineage=previous.get("resume_lineage") if resume_job_id else job_id,
     )
@@ -641,9 +641,7 @@ def start_ingest(
                 raise reading_budget.ReadingBudgetError(reading_budget.FORECAST_PAUSE)
             check_write()
             llm_wiki_storage.update_job(job_id, phase=PHASE_INDEXING, progress=90)
-            from backend.services import llm_wiki_index_jobs
-
-            index_report = llm_wiki_index_jobs.index_publication(
+            index_report = reading_replacement.index_and_retire(before_publication, check_write,
                 brain_table_id, llm_wiki_config.load_config(), source_table_id, source_page_id, source_title, report,
             )
             report["index_report"] = index_report

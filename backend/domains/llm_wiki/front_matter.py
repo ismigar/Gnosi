@@ -106,6 +106,11 @@ def _classify_page(
     first, section = texts[0], _section_title(body_segments)
     sentence_count = len(_SENTENCE_END.findall(combined))
 
+    if any(record(s.get("locator")).get("requires_visual_review")
+           or record(s.get("locator")).get("block") in {"table", "diagram"} for s in body_segments):
+        return None
+    if re.search(r"\d(?:[.,]\d+)?\s*(?:%|‰|[mµk]?g\b|ml\b)|[≤≥±=]", combined, re.I):
+        return None
     # A short preface, quotation or mixed page needs semantic triage, even
     # when it shares a page with copyright, a dedication or the contents.
     if opening_roles([{"segments": body_segments}]) or any(_QUOTE.match(t) for t in texts):

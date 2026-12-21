@@ -1,0 +1,38 @@
+[
+  {
+    "id": "negation-exception",
+    "pages": ["The library does not lend maps except to visiting cartographers."],
+    "paraphrases": ["Only visiting cartographers may borrow maps from the library."],
+    "errors": ["The library does not lend maps.", "The library lends maps to everyone."]
+  },
+  {
+    "id": "attribution",
+    "pages": ["Mira proposes weekly voting, but Jan rejects her proposal."],
+    "paraphrases": ["Jan opposes the weekly voting proposed by Mira."],
+    "errors": ["Jan proposes weekly voting, but Mira rejects his proposal.", "Mira and Jan both propose weekly voting."]
+  },
+  {
+    "id": "conditional",
+    "pages": ["The pilot suggests that shaded paths might shorten trips if the gates stay open."],
+    "paraphrases": ["According to the pilot, shaded paths could shorten trips provided the gates remain open."],
+    "errors": ["Shaded paths shorten trips.", "The pilot proves that shaded paths shorten trips if the gates stay open."]
+  },
+  {
+    "id": "page-break",
+    "pages": ["The delay came from a shortage of", "drivers rather than vehicles."],
+    "paraphrases": ["Too few drivers caused the delay, despite sufficient vehicles."],
+    "errors": ["A vehicle shortage caused the delay.", "The delay came from a shortage of drivers and vehicles."]
+  },
+  {
+    "id": "qualifying-example",
+    "pages": ["A quiet room can still distract, as a flashing clock in the silent laboratory showed."],
+    "paraphrases": ["The flashing clock in a silent laboratory shows that silence alone cannot prevent distraction."],
+    "errors": ["Quiet rooms prevent distraction.", "A quiet room can still distract."]
+  },
+  {
+    "id": "related-concepts",
+    "pages": ["Precision measures repeatability, while accuracy measures closeness to the reference."],
+    "paraphrases": ["Accuracy describes proximity to the reference and precision describes repeatability."],
+    "errors": ["Precision measures closeness to the reference, while accuracy measures repeatability.", "Precision and accuracy are equivalent."]
+  }
+]

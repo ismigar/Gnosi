@@ -155,6 +155,8 @@ def enforce_note_language(notes: list[dict[str, object]], reader: ContextualRead
             "prose": prose,
         }
 
+        from backend.domains.llm_wiki.claim_predicates import translation_changed
+
         def validate(answer: dict[str, object]) -> None:
             validate_schema(answer, schema)
             for field, raw in prose.items():
@@ -163,6 +165,8 @@ def enforce_note_language(notes: list[dict[str, object]], reader: ContextualRead
                     raise ValueError(f"{field} must be written in {title}")
                 if Counter(_LITERAL.findall(raw)) != Counter(_LITERAL.findall(changed)):
                     raise ValueError(f"{field} must preserve its quotations, links, code and numbers verbatim")
+                if translation_changed(raw, changed):
+                    raise ValueError(f"{field} must preserve the direction, negation, scope and measurements of the original")
             if mismatched_fields({**note, **answer}, expected):
                 raise ValueError(f"Reading note prose must be written in {title}")
             if issues := prose_issues({**note, **answer}, evidence, expected):

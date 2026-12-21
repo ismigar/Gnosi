@@ -524,3 +524,12 @@ def validate_resolution_proofs(answer: dict[str, object], findings: dict[str, ob
             continue
         raise UnresolvedPriorFindings(
             f"Substantiate {key} for every affected note, with a changed claim or newly bound original evidence: {issue}")
+
+
+def active_prior_findings(prior: dict[str, Any]) -> tuple[str, ...] | None:
+    rejected = prior.get("rejected_proposal")
+    if isinstance(rejected, dict):
+        latest = issue_texts(rejected.get("findings"))
+        if latest:
+            return tuple(latest)
+    return tuple(issue_texts(prior["prior_findings"])) if "prior_findings" in prior else None

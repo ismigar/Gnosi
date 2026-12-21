@@ -761,7 +761,9 @@ When a passage under review or one of its cited sources reaches a physical PDF p
 
 When the first interpretation needs to be reconstructed, the reviewer can resolve an earlier broad finding by binding the complete original passages in order. The proof must include the primary passage and its supplied continuation. A note title may quote an exact excerpt from the reconstructed body. The repair preserves previously supported excerpts and matches a replacement to the retained note named in its amendment. The final review and the checks for specifically disputed assertions still apply.
 
-If the reviewer still cannot resolve a passage, Gnosi saves its location, the review finding and the reader’s draft, then continues with other passages within the same spending limit. Resuming reuses accepted work. Final synthesis and publication require every outstanding passage to pass review.
+If the reviewer still cannot resolve a passage, Gnosi saves its location, the review finding and the reader’s draft, then continues with other passages within the same spending limit. Resuming reuses accepted work. A complete synthesis requires all passages to pass review. A partial synthesis can cover only verified notes.
+
+Publishing with warnings reuses saved reviews, editorial decisions and synthesis without calling an AI provider. Pending notes retain their reason and source. Unfinished checks and PDF highlights remain pending.
 
 The secondary Brain tools menu lives in the Brain table header, including
 embedded tables. It offers deterministic review with an in-view report and AI
