@@ -127,6 +127,9 @@ def stage(base, edition, ask, *, audit=False, feedback=None):
     """Use a fresh request with no access to the expected answers, or matching stored receipt."""
     prompt, pages = request(base, edition, audit=audit, feedback=feedback)
     response = ask(prompt, schema(audit))
+    field = "issues" if audit else "changes"
+    if not isinstance(response, dict) or set(response) != {field} or not isinstance(response[field], list):
+        raise ValueError("Malformed review response")
     if audit:
         issues = {}
         for row in response["issues"]:
@@ -209,7 +212,7 @@ def replay(out):
                 raw = json.loads((folder / f"{name}.raw").read_bytes())
                 receipt = json.loads((folder / f"{name}.json").read_bytes())
                 if (canonical_hash([raw["model"], prompt, specification]) != receipt["fp"]
-                        or _decode(raw["text"]) != receipt["answer"]):
+                        or canonical_hash(_decode(raw["text"])) != canonical_hash(receipt["answer"])):
                     raise ValueError("Changed request or reply")
                 return receipt["answer"]
             return saved

@@ -44,3 +44,10 @@ def test_repair_cannot_attach_evidence_from_unseen_page():
     base["source"]["segments"].append(dict(locator=dict(page=3), text="Unseen information."))
     with pytest.raises(ValueError, match="outside request"):
         stage(base, base["edition"], lambda *_: dict(changes=[dict(page=2, body="Updated", ids=[2, 3])]))
+
+
+@pytest.mark.parametrize("audit", [True, False])
+def test_malformed_empty_response_cannot_pass(audit):
+    base = sample()
+    with pytest.raises(ValueError, match="Malformed"):
+        stage(base, base["edition"], lambda *_: {"issues" if audit else "changes": {}}, audit=audit)
