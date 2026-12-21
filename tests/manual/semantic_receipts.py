@@ -147,6 +147,29 @@ def stage(base, edition, ask, *, audit=False, feedback=None, focused=False):
     return apply(base, edition, response["changes"], pages)
 
 
+def check_proposal(base, plan, row, edition, proposal):
+    """Reject invalid edits, but never mask a stale source or an invalid prior edition."""
+    rejected = []
+    try:
+        checks = validate(base, proposal, row, plan)
+        if checks["issues"]:
+            for pos, (edit, note) in enumerate(zip(proposal["edits"], checks["notes"], strict=True), 1):
+                if (note.get("review_status") == "pending" or mismatched_fields(note, "ca")
+                        or f"unsupported note {pos}" in checks["issues"]):
+                    rejected.extend(edit["pages"])
+                    proposal["edits"][pos-1] = deepcopy(edition["edits"][pos-1])
+            checks = validate(base, proposal, row, plan)
+        if not checks["issues"]:
+            return proposal, checks, rejected
+    except ValueError:
+        # A proposed citation may be ambiguous even when its evidence ID is valid.
+        if proposal == edition:
+            raise
+    rejected = [e["pages"][0] for e, prior in zip(proposal["edits"], edition["edits"], strict=True)
+                if e != prior] + rejected
+    return edition, validate(base, edition, row, plan), rejected
+
+
 def cycle(base, plan, row, invoke, *, attempts=1):
     """Keep the last locally supported version of each note. Re-audit any changed edition."""
     if base["issues"] or len(base["edition"]["edits"]) != len(plan["notes"]):
@@ -157,20 +180,7 @@ def cycle(base, plan, row, invoke, *, attempts=1):
     for i in range(attempts+1):
         tag = "patch" if not i else f"repair{i}"
         proposal = stage(base, edition, invoke(tag), feedback=feedback)
-        checks = validate(base, proposal, row, plan)
-        rejected = []
-        if checks["issues"]:
-            for pos, (edit, note) in enumerate(zip(proposal["edits"], checks["notes"], strict=True), 1):
-                if (note.get("review_status") == "pending" or mismatched_fields(note, "ca")
-                        or f"unsupported note {pos}" in checks["issues"]):
-                    rejected.extend(edit["pages"])
-                    proposal["edits"][pos-1] = deepcopy(edition["edits"][pos-1])
-            checks = validate(base, proposal, row, plan)
-            if checks["issues"]:
-                rejected = [e["pages"][0] for e, prior in zip(proposal["edits"], edition["edits"], strict=True)
-                            if e != prior] + rejected
-                proposal = edition
-                checks = validate(base, proposal, row, plan)
+        proposal, checks, rejected = check_proposal(base, plan, row, edition, proposal)
         if history and proposal == edition:
             history[-1]["rejected_retry"] = rejected
             break

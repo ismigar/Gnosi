@@ -4,6 +4,8 @@ import pytest
 
 from semantic_receipts import apply, request, stage
 
+pytest_plugins = ("backend.tests.test_reading_edition",)
+
 
 def sample():
     edits = [dict(pages=[p], title="Note", body_md="Original", citations=[],
@@ -71,3 +73,29 @@ def test_rejected_retry_keeps_prior_finding_without_another_call(monkeypatch):
     assert not result["clean"] and result["edition"] == base["edition"]
     assert result["history"][-1]["rejected_retry"] == [2]
     assert result["history"][-1]["findings"] == {2: "Missing condition"}
+
+
+def test_ambiguous_retry_keeps_verified_edition_and_rechecks_source(case):
+    from backend.domains.llm_wiki.reading_identity import canonical_hash
+    from semantic_receipts import cycle, validate
+
+    plan, edition, origin, pdf, digest, language = case
+    plan["notes"] = plan["notes"][:1]
+    plan["notes"][0].pop("review_status")
+    edition["edits"][0].update(pages=[1], replaces=[1], attributions=[])
+    repeated = "Ordinary surrounding prose supplies context for selective reading without highlighting everything. "
+    origin["segments"][0]["text"] += ". " + repeated * 2
+    edition.update(plan_hash=canonical_hash(plan), origin_hash=canonical_hash(origin))
+    base = dict(edition=edition, source=origin, issues=[], running_heads=["Head"])
+    row = dict(pdf=pdf, sha256=digest, language=language)
+    assert not validate(base, edition, row, plan)["issues"]
+    replies = {"patch": dict(changes=[]), "check0": dict(issues=[dict(page=1, reason="Check context")]),
+               "repair1": dict(changes=[dict(page=1, body=edition["edits"][0]["body_md"], ids=[2])])}
+    before = deepcopy(edition)
+    result = cycle(base, plan, row, lambda tag: lambda *_: replies[tag])
+    assert not result["clean"] and result["edition"] == before
+    assert result["history"][-1]["rejected_retry"] == [1]
+    assert result["history"][-1]["findings"] == {1: "Check context"}
+    pdf.write_bytes(b"Changed")
+    with pytest.raises(ValueError, match="Source PDF changed"):
+        cycle(base, plan, row, lambda tag: lambda *_: replies[tag])
