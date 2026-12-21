@@ -78,6 +78,11 @@ def drafts(case, origin, receipts):
         if tag != case and path not in receipts:
             continue
         answers.append(normalize(_decode(receipts[path]["text"]), evidence))
+    return passages_for(origin, answers), answers
+
+
+def passages_for(origin, answers):
+    evidence = [x for s in origin["segments"] for x in _spans(s)]
     pages = [s["locator"]["page"] for s in origin["segments"]]
     if sorted(n["page"] for n in answers[0]["notes"]) != sorted(pages):
         raise ValueError("Expected one primary draft per page")
@@ -88,19 +93,26 @@ def drafts(case, origin, receipts):
         if not quotes:
             raise ValueError("Missing primary evidence")
         passages.append(dict(notes=[dict(title=note["title"], body_md=note["body"], quotes=quotes)]))
-    return dict(passages=passages), answers
+    return dict(passages=passages)
 
 
-def run(case, row, origin, receipts):
+def run(case, row, origin, receipts, *, recover=False):
     extraction, answers = drafts(case, origin, receipts)
-    result = run_receipts(origin, Path(row["pdf"]), row["sha256"], extraction, answers)
+    if recover:
+        from backend.services.reading_receipt_recovery import reconcile, running_heads
+        origin, answers = reconcile(origin, Path(row["pdf"]), row["sha256"], answers)
+        extraction = passages_for(origin, answers)
+    result = run_receipts(origin, Path(row["pdf"]), row["sha256"], extraction, answers, recover=recover)
+    if recover:
+        result["running_heads"] = running_heads(origin, Path(row["pdf"]))
+        result["source"] = origin
     thesis = extract(result["edition"]["answer"]["summary"])
     if not thesis or mismatched_fields({"body_md": " ".join(thesis)}, "en" if row["language"] == "en" else "es"):
         result["issues"].append("Invalid thesis")
     return result
 
 
-def main(out):
+def main(out, *, recover=False):
     sys.addaudithook(offline)
     out.mkdir(mode=0o700)
     receipts = {p.name: load(p) for p in ROOT.glob("*.raw")}
@@ -108,7 +120,7 @@ def main(out):
         raise ValueError("Held-out receipts changed")
     hashes = {}
     for case, row, origin in inputs():
-        result = run(case, row, origin, receipts)
+        result = run(case, row, origin, receipts, recover=recover)
         hashes[case] = canonical_hash(result)
         (out / f"{case}.json").write_text(json.dumps(result, ensure_ascii=False, indent=1))
         print(case, len(result["issues"]), "local issues")
@@ -116,4 +128,4 @@ def main(out):
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    main(Path(sys.argv[1]), recover=sys.argv[2:] == ["--recover"])

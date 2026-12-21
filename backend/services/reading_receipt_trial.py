@@ -117,7 +117,7 @@ def _options(c: Row, pages: set[int]) -> list[Row]:
     return options
 
 
-def _pick(candidates: list[Row], evidence: list[Row], pages: set[int]) -> list[Row]:
+def _pick(candidates: list[Row], evidence: list[Row], pages: set[int], *, recover: bool = False) -> list[Row]:
     options = [item for c in candidates for item in _options(c, pages)]
     themes = set().union(*(words(c["body"]) for c in candidates if str(c["source"]).startswith("summary-")))
     selected: list[Row] = []
@@ -128,7 +128,9 @@ def _pick(candidates: list[Row], evidence: list[Row], pages: set[int]) -> list[R
             hits = tokens & set().union(*(words(c["quote"]) for c in item["citations"]))
             detailed = bool(_ANCHOR.search(item["text"]))
             relevance = len((tokens - covered) & themes) / max(1, len(tokens))
-            return (1 + .6 * detailed + .4 * relevance) * (len(hits - covered) + len(tokens - covered) * .3) / (len(tokens) + 6) ** .65
+            protected = recover and re.search(
+                r"\b(?:però|tanmateix|excepte|rebutja|només si|en canvi|malgrat|tot i|sempre que)\b", item["text"], re.I)
+            return (1 + .7 * bool(protected) + .6 * detailed + .4 * relevance) * (len(hits - covered) + len(tokens - covered) * .3) / (len(tokens) + 6) ** .65
         best = max(options, key=score)
         options.remove(best)
         tokens = words(best["text"])
@@ -204,7 +206,7 @@ def _summary(answers: list[Row], evidence: list[Row], edits: list[Row]) -> tuple
 
 
 def run_receipts(origin: Row, pdf: Path, digest: str, extraction: Row, answers: list[Row], *,
-                 alternate: Row | None = None, archived_summary: str = "") -> Row:
+                 alternate: Row | None = None, archived_summary: str = "", recover: bool = False) -> Row:
     trial_origin(origin, pdf, digest)
     plan, groups = _groups(origin, extraction)
     evidence = [dict(page=x["page"], quote=x["quote"]) for s in origin["segments"] for x in _spans(s)]
@@ -242,7 +244,7 @@ def run_receipts(origin: Row, pdf: Path, digest: str, extraction: Row, answers: 
             for segment in group["segments"]:
                 pool = [x for x in evidence if x["page"] == segment["locator"]["page"]]
                 candidates.append(dict(title="", body=segment["text"], source="original", pool=pool))
-        picks = _pick(candidates, evidence, pages)
+        picks = _pick(candidates, evidence, pages, recover=recover)
         citations = []
         for pick in picks:
             for link in pick["citations"]:
@@ -265,6 +267,10 @@ def run_receipts(origin: Row, pdf: Path, digest: str, extraction: Row, answers: 
                 edit["title"] = title
                 break
     edits = [restore_letter(edit, answers, evidence) for edit in edits]
+    if recover:
+        from backend.services.reading_receipt_recovery import recover_context, voice_transitions
+        recover_context(edits, origin, answers)
+        voice_transitions(edits, origin)
     if not answer["summary"].partition("<resource-thesis>")[0].strip():
         issues.append("Missing summary")
     if language != AUTO and mismatched_fields({"body_md": answer["summary"].partition("<resource-thesis>")[2]}, language):
