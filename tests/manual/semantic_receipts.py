@@ -69,6 +69,8 @@ def apply(base, edition, changes, allowed):
     revised = deepcopy(edition)
     ev = evidence(base)
     remaining = set(allowed)
+    supplied = remaining | {c["page"] for edit in edition["edits"] if edit["pages"][0] in remaining
+                            for c in edit["attributions"]}
     for change in changes:
         page = change["page"]
         if type(page) is not int or page not in remaining:
@@ -79,6 +81,8 @@ def apply(base, edition, changes, allowed):
         if not ids or any(type(i) is not int or not 1 <= i <= len(ev) for i in ids):
             raise ValueError("Invalid evidence")
         links = [ev[i-1] for i in ids]
+        if any(c["page"] not in supplied for c in links):
+            raise ValueError("Evidence outside request")
         if not change["body"].strip() or not any(c["page"] == page for c in links):
             raise ValueError("Missing local support")
         edit.pop("selected", None)

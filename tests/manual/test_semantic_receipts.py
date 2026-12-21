@@ -37,3 +37,10 @@ def test_repeated_repairs_and_unknown_findings_rejected():
         stage(base, base["edition"], lambda *_: dict(changes=[dict(page=2, body="Updated", ids=[2])]*2))
     with pytest.raises(ValueError):
         stage(base, base["edition"], lambda *_: dict(issues=[dict(page=9, reason="bad")]), audit=True)
+
+
+def test_repair_cannot_attach_evidence_from_unseen_page():
+    base = sample()
+    base["source"]["segments"].append(dict(locator=dict(page=3), text="Unseen information."))
+    with pytest.raises(ValueError, match="outside request"):
+        stage(base, base["edition"], lambda *_: dict(changes=[dict(page=2, body="Updated", ids=[2, 3])]))
