@@ -39,7 +39,7 @@ def align(old: list[Row], fresh: list[Row]) -> list[list[int]]:
 
 
 def reconcile(origin: Row, pdf: Path, digest: str, answers: list[Row]) -> tuple[Row, list[Row]]:
-    import pypdfium2 as pdfium
+    import pypdfium2 as pdfium  # type: ignore[import-untyped]  # PDFium ships no type stubs.
 
     if hashlib.sha256(pdf.read_bytes()).hexdigest() != digest:
         raise ValueError("Source PDF changed")

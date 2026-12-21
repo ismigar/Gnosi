@@ -130,7 +130,9 @@ def _pick(candidates: list[Row], evidence: list[Row], pages: set[int], *, recove
             relevance = len((tokens - covered) & themes) / max(1, len(tokens))
             protected = recover and re.search(
                 r"\b(?:però|tanmateix|excepte|rebutja|només si|en canvi|malgrat|tot i|sempre que)\b", item["text"], re.I)
-            return (1 + .7 * bool(protected) + .6 * detailed + .4 * relevance) * (len(hits - covered) + len(tokens - covered) * .3) / (len(tokens) + 6) ** .65
+            weight = 1 + .7 * bool(protected) + .6 * detailed + .4 * relevance
+            gain = len(hits - covered) + len(tokens - covered) * .3
+            return float(weight * gain / (len(tokens) + 6) ** .65)
         best = max(options, key=score)
         options.remove(best)
         tokens = words(best["text"])
@@ -205,6 +207,41 @@ def _summary(answers: list[Row], evidence: list[Row], edits: list[Row]) -> tuple
     return dict(summary="\n".join(lines), support=support), findings
 
 
+def _group_candidates(group: Row, pages: set[int], answers: list[Row], evidence: list[Row],
+                      plan: Row, backup: list[Row], language: str) -> list[Row]:
+    candidates = []
+    for j, answer in enumerate(answers):
+        for note in answer["notes"]:
+            if note["page"] in pages:
+                candidates.append(dict(title=note["title"], body=note["body"], source=f"review-{j}",
+                                       pool=_pool(note["ids"], evidence)))
+        for sentence in answer["summary"]:
+            linked = _pool(sentence["ids"], evidence)
+            if {x["page"] for x in linked} <= pages:
+                candidates.append(dict(title="", body=sentence["text"], source=f"summary-{j}", pool=linked))
+    for label, drafts in (("draft", plan["notes"]), ("alternate", backup)):
+        for pos, draft in enumerate(drafts, 1):
+            pool = [dict(page=s["locator"]["page"], quote=c["quote"]) for s in group["segments"]
+                    for c in draft["citations"] if c["segment_id"] == s["id"] and s["text"].count(c["quote"]) == 1]
+            if pool:
+                candidates.append(dict(title=draft["title"], body=draft["body_md"],
+                                       source=f"{label}-{pos}", pool=pool))
+    if language == "ca":
+        for segment in group["segments"]:
+            pool = [x for x in evidence if x["page"] == segment["locator"]["page"]]
+            candidates.append(dict(title="", body=segment["text"], source="original", pool=pool))
+    return candidates
+
+
+def _prefer_supported_titles(edits: list[Row], answers: list[Row]) -> None:
+    for edit in edits:
+        titles = [n["title"] for a in answers for n in a["notes"] if n["page"] in edit["pages"]]
+        for title in sorted(titles, key=len):
+            if _match(title, edit["citations"]) and grounding.supported_saved(title, [edit]):
+                edit["title"] = title
+                break
+
+
 def run_receipts(origin: Row, pdf: Path, digest: str, extraction: Row, answers: list[Row], *,
                  alternate: Row | None = None, archived_summary: str = "", recover: bool = False) -> Row:
     trial_origin(origin, pdf, digest)
@@ -223,27 +260,7 @@ def run_receipts(origin: Row, pdf: Path, digest: str, extraction: Row, answers: 
     for group in groups:
         pages = {s["locator"]["page"] for s in group["segments"]}
         positions = group["replaces"]
-        candidates = []
-        for j, answer in enumerate(answers):
-            for note in answer["notes"]:
-                if note["page"] in pages:
-                    candidates.append(dict(title=note["title"], body=note["body"], source=f"review-{j}",
-                                           pool=_pool(note["ids"], evidence)))
-            for sentence in answer["summary"]:
-                linked = _pool(sentence["ids"], evidence)
-                if {x["page"] for x in linked} <= pages:
-                    candidates.append(dict(title="", body=sentence["text"], source=f"summary-{j}", pool=linked))
-        for label, drafts in (("draft", plan["notes"]), ("alternate", backup)):
-            for pos, draft in enumerate(drafts, 1):
-                pool = [dict(page=s["locator"]["page"], quote=c["quote"]) for s in group["segments"]
-                        for c in draft["citations"] if c["segment_id"] == s["id"] and s["text"].count(c["quote"]) == 1]
-                if pool:
-                    candidates.append(dict(title=draft["title"], body=draft["body_md"],
-                                           source=f"{label}-{pos}", pool=pool))
-        if language == "ca":
-            for segment in group["segments"]:
-                pool = [x for x in evidence if x["page"] == segment["locator"]["page"]]
-                candidates.append(dict(title="", body=segment["text"], source="original", pool=pool))
+        candidates = _group_candidates(group, pages, answers, evidence, plan, backup, language)
         picks = _pick(candidates, evidence, pages, recover=recover)
         citations = []
         for pick in picks:
@@ -260,12 +277,7 @@ def run_receipts(origin: Row, pdf: Path, digest: str, extraction: Row, answers: 
         edits.append(dict(title=title, body_md=body, citations=citations, replaces=positions,
                           reason="Selection from archived responses", pages=sorted(pages), selected=picks, attributions=excerpts))
     answer, findings = _summary(answers, evidence, edits)
-    for edit in edits:
-        titles = [n["title"] for a in answers for n in a["notes"] if n["page"] in edit["pages"]]
-        for title in sorted(titles, key=len):
-            if _match(title, edit["citations"]) and grounding.supported_saved(title, [edit]):
-                edit["title"] = title
-                break
+    _prefer_supported_titles(edits, answers)
     edits = [restore_letter(edit, answers, evidence) for edit in edits]
     if recover:
         from backend.services.reading_receipt_recovery import recover_context, voice_transitions

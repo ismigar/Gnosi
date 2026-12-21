@@ -24,20 +24,9 @@ def _roots(text: str) -> set[str]:
     return {word[:5] for word in re.findall(r"[a-z]{5,}", value)}
 
 
-def restore_letter(edit: Row, answers: list[Row], evidence: list[Row]) -> Row:
-    """Return the original if either role, the subject or the archived wording is ambiguous."""
-    if len(edit["attributions"]) != 1:
-        return edit
-    source = edit["attributions"][0]
-    match = _LETTER.fullmatch(source["quote"])
-    if not match:
-        return edit
+def _letter_candidates(edit: Row, answers: list[Row], evidence: list[Row], source: Row,
+                       match: re.Match[str], parts: list[Row]) -> tuple[dict[str, Row], dict[str, Row]]:
     writer, reader = match["writer"], match["reader"]
-    if reader in writer.split() or re.search(r"\b(?:no|nunca|ni)\b", match[3], re.I):
-        return edit
-    parts = [dict(page=source["page"], quote=match[i]) for i in (1, 3, 4)]
-    if " ".join(p["quote"] for p in parts) != source["quote"]:
-        return edit
     surname = writer.split()[-1]
     action = _ACTIONS[match["action"]]
     leads: dict[str, Row] = {}
@@ -64,6 +53,24 @@ def restore_letter(edit: Row, answers: list[Row], evidence: list[Row]) -> Row:
                         continue
                     links = [c for c in edit["citations"] if c in pool and _roots(c["quote"]) & _roots(sentence)]
                     replies[sentence] = dict(row, citations=[parts[2], *links])
+    return leads, replies
+
+
+def restore_letter(edit: Row, answers: list[Row], evidence: list[Row]) -> Row:
+    """Return the original if either role, the subject or the archived wording is ambiguous."""
+    if len(edit["attributions"]) != 1:
+        return edit
+    source = edit["attributions"][0]
+    match = _LETTER.fullmatch(source["quote"])
+    if not match:
+        return edit
+    writer, reader = match["writer"], match["reader"]
+    if reader in writer.split() or re.search(r"\b(?:no|nunca|ni)\b", match[3], re.I):
+        return edit
+    parts = [dict(page=source["page"], quote=match[i]) for i in (1, 3, 4)]
+    if " ".join(p["quote"] for p in parts) != source["quote"]:
+        return edit
+    leads, replies = _letter_candidates(edit, answers, evidence, source, match, parts)
     if len(leads) != 1 or len(replies) != 1:
         return edit
     lead, reply = next(iter(leads.values())), next(iter(replies.values()))
