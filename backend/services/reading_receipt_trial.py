@@ -100,7 +100,12 @@ def _options(c: Row, pages: set[int]) -> list[Row]:
             text = " ".join(lines)
             if prose_issues(dict(title=c["title"], body_md=text), c["pool"], "ca"):
                 continue
-            matches = [_match(line, c["pool"]) for line in lines]
+            if c["source"] == "original":
+                matches = [[span for span in c["pool"] if span["quote"].count(line) == 1] for line in lines]
+                if any(len(group) != 1 for group in matches):
+                    continue
+            else:
+                matches = [_match(line, c["pool"]) for line in lines]
             if not all(matches):
                 continue
             links = [link for group in matches for link in group]

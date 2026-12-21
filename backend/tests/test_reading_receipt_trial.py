@@ -68,3 +68,16 @@ def test_missing_speaker_needs_a_primary_source():
     assert not _attributions(candidates, [], {7})
     assert not _attributions(candidates, [dict(text=line)], {4})
     assert not _attributions([dict(body=line, pool=[])], [], {4})
+
+
+def test_original_uses_exact_span_even_when_earlier_clause_reverses_roles():
+    from backend.services.reading_local_trial import _spans
+    inverse = "Els alumnes de música saluden la directora."
+    first = "La directora saluda els alumnes de música."
+    second = "Alhora, els presenta el nou professor."
+    text = " ".join((inverse, first, second))
+    pool = _spans(dict(text=text, locator=dict(page=1)))
+    item = dict(body=text, source="original", pool=pool, title="")
+    picks = _pick([item], pool, {1})
+    assert [c["quote"] for c in picks[0]["citations"]] == [first, second]
+    assert not _pick([dict(item, pool=[pool[0], pool[2]])], pool, {1})
