@@ -31,3 +31,19 @@ def test_split_keeps_receipt_and_source_ids():
 def test_invalid_references_fail_closed():
     with pytest.raises(ValueError):
         clean_markers("Text. [1, 3]", [1, 3], [{}, {}])
+
+
+def test_contrast_preserves_secondary_drafts_and_rejects_cross_page_replacements():
+    from contrast_unseen_reading import contrast
+
+    first = dict(page=5, body="Primary")
+    second = dict(page=5, body="Further detail")
+    drafts = [dict(notes=[first]), dict(notes=[]), dict(notes=[second, dict(page=7)])]
+    old = dict(pages=[5], replaces=[2], body_md="Selected")
+    new = dict(old, body_md="Corrected")
+    row, = contrast(drafts, [old], [new])
+    assert [r["note"]["body"] for r in row["drafts"]] == ["Primary", "Further detail"]
+    assert row["frozen"] == "Selected" and row["reviewed"] == "Corrected"
+    for invalid in [dict(new, pages=[7]), dict(new, replaces=[1])]:
+        with pytest.raises(ValueError):
+            contrast(drafts, [old], [invalid])

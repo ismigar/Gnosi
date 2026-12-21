@@ -70,7 +70,7 @@ def inputs():
         yield case, row, sources[case][1]
 
 
-def run(case, row, origin, receipts):
+def drafts(case, origin, receipts):
     evidence = [x for s in origin["segments"] for x in _spans(s)]
     answers = []
     for tag in (case, "review-" + case, "thesis-" + case):
@@ -88,7 +88,12 @@ def run(case, row, origin, receipts):
         if not quotes:
             raise ValueError("Missing primary evidence")
         passages.append(dict(notes=[dict(title=note["title"], body_md=note["body"], quotes=quotes)]))
-    result = run_receipts(origin, Path(row["pdf"]), row["sha256"], dict(passages=passages), answers)
+    return dict(passages=passages), answers
+
+
+def run(case, row, origin, receipts):
+    extraction, answers = drafts(case, origin, receipts)
+    result = run_receipts(origin, Path(row["pdf"]), row["sha256"], extraction, answers)
     thesis = extract(result["edition"]["answer"]["summary"])
     if not thesis or mismatched_fields({"body_md": " ".join(thesis)}, "en" if row["language"] == "en" else "es"):
         result["issues"].append("Invalid thesis")
