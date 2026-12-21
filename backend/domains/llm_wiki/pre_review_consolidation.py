@@ -119,8 +119,8 @@ def protect_consolidation(notes: list[dict[str, object]], decision: dict[str, An
         anchor = notes[item["into"] - 1]
         blocks = []
         for draft in drafts:
-            title = str(draft["title"]).strip()
-            body = str(draft["body_md"]).strip()
+            title = str(draft["title"])
+            body = str(draft["body_md"])
             blocks.append(body if draft is anchor and draft is drafts[0] else f"{title}\n\n{body}")
         retained.append({**item, "title": anchor["title"], "body_md": "\n\n".join(blocks)})
     decision["merge"] = retained
@@ -136,8 +136,8 @@ def _apply_consolidation(plan: dict[str, Any], notes: list[dict[str, object]], d
         into = int(str(item["into"]))
         absorb = [int(str(raw)) for raw in (item["absorb"] if isinstance(item["absorb"], list) else [])]
         merged = deepcopy(notes[into - 1])
-        merged["title"] = str(item["title"]).strip()
-        merged["body_md"] = str(item["body_md"]).strip()
+        merged["title"] = str(item["title"])
+        merged["body_md"] = str(item["body_md"])
         merged["citations"] = _union_citations(notes, [into, *absorb])
         positioned.append((min(into, *absorb), merged))
     retained_segments = {str(note.get("source_segment_id") or "") for _, note in positioned}
