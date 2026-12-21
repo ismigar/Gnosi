@@ -51,3 +51,23 @@ def test_malformed_empty_response_cannot_pass(audit):
     base = sample()
     with pytest.raises(ValueError, match="Malformed"):
         stage(base, base["edition"], lambda *_: {"issues" if audit else "changes": {}}, audit=audit)
+
+
+def test_rejected_retry_keeps_prior_finding_without_another_call(monkeypatch):
+    import semantic_receipts as trial
+
+    base = dict(sample(), issues=[])
+    replies = {"patch": dict(changes=[]), "check0": dict(issues=[dict(page=2, reason="Missing condition")]),
+               "repair1": dict(changes=[dict(page=2, body="Unsupported", ids=[2])])}
+
+    def check(base, edition, row, plan):
+        bad = edition["edits"][1]["body_md"] == "Unsupported"
+        return dict(issues=["unsupported note 2"] if bad else [],
+                    notes=[{}, dict(review_status="pending" if bad else "ok")])
+
+    monkeypatch.setattr(trial, "validate", check)
+    monkeypatch.setattr(trial, "mismatched_fields", lambda *_: [])
+    result = trial.cycle(base, dict(notes=[{}, {}]), {}, lambda tag: lambda *_: replies[tag])
+    assert not result["clean"] and result["edition"] == base["edition"]
+    assert result["history"][-1]["rejected_retry"] == [2]
+    assert result["history"][-1]["findings"] == {2: "Missing condition"}

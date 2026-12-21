@@ -15,7 +15,7 @@ def evidence(base):
     return [dict(page=x["page"], quote=x["quote"]) for s in base["source"]["segments"] for x in _spans(s)]
 
 
-def request(base, edition, *, audit=False, feedback=None, compact=True):
+def request(base, edition, *, audit=False, feedback=None, compact=True, focused=False):
     heads = base["running_heads"]
     notes = []
     for edit in edition["edits"]:
@@ -51,6 +51,12 @@ attribution to the commentator vs quoted voices, ages, examples and counterexamp
 name the chapter writer when clear from repeated headers. Preserve precise terminology.
 Use concise standalone Catalan prose, no inline markers, metadata or headings. Avoid guesses.
 Do not rewrite already complete notes. Return at most one change per supplied note page.""")
+    if audit and focused:
+        task += """
+This is a final pass on selective reading notes. Report only factual errors or missing
+essential qualifications of a claim, example or quoted voice. Do not propose additional topics,
+context, trivia or exhaustive transcription. Only require naming the commentator where it
+matters for attribution. Return issues=[] if adequate. Each issue must state the exact defect."""
     if compact and not audit:
         task += """
 IMPORTANT: This is a minimal patch, not a rewrite. Copy the existing body literally except
@@ -123,9 +129,9 @@ def schema(audit=False):
     return obj(changes=array(obj(page=number, body=text, ids=array(number))))
 
 
-def stage(base, edition, ask, *, audit=False, feedback=None):
+def stage(base, edition, ask, *, audit=False, feedback=None, focused=False):
     """Use a fresh request with no access to the expected answers, or matching stored receipt."""
-    prompt, pages = request(base, edition, audit=audit, feedback=feedback)
+    prompt, pages = request(base, edition, audit=audit, feedback=feedback, focused=focused)
     response = ask(prompt, schema(audit))
     field = "issues" if audit else "changes"
     if not isinstance(response, dict) or set(response) != {field} or not isinstance(response[field], list):
@@ -141,32 +147,40 @@ def stage(base, edition, ask, *, audit=False, feedback=None):
     return apply(base, edition, response["changes"], pages)
 
 
-def cycle(base, plan, row, invoke, *, attempts=2):
-    """Repair, independently review, retry disputed pages and recheck the final candidate."""
+def cycle(base, plan, row, invoke, *, attempts=1):
+    """Keep the last locally supported version of each note. Re-audit any changed edition."""
     if base["issues"] or len(base["edition"]["edits"]) != len(plan["notes"]):
         raise ValueError("Invalid baseline")
     history = []
     feedback = {}
     edition = base["edition"]
     for i in range(attempts+1):
-        tag = "patch" if not i else f"fix{i}"
-        edition = stage(base, edition, invoke(tag), feedback=feedback)
-        checks = validate(base, edition, row, plan)
-        findings = stage(base, edition, invoke(f"audit{i}"), audit=True)
-        history.append(dict(edition_hash=canonical_hash(edition), issues=checks["issues"], findings=findings))
-        if not findings and not checks["issues"]:
+        tag = "patch" if not i else f"repair{i}"
+        proposal = stage(base, edition, invoke(tag), feedback=feedback)
+        checks = validate(base, proposal, row, plan)
+        rejected = []
+        if checks["issues"]:
+            for pos, (edit, note) in enumerate(zip(proposal["edits"], checks["notes"], strict=True), 1):
+                if (note.get("review_status") == "pending" or mismatched_fields(note, "ca")
+                        or f"unsupported note {pos}" in checks["issues"]):
+                    rejected.extend(edit["pages"])
+                    proposal["edits"][pos-1] = deepcopy(edition["edits"][pos-1])
+            checks = validate(base, proposal, row, plan)
+            if checks["issues"]:
+                rejected = [e["pages"][0] for e, prior in zip(proposal["edits"], edition["edits"], strict=True)
+                            if e != prior] + rejected
+                proposal = edition
+                checks = validate(base, proposal, row, plan)
+        if history and proposal == edition:
+            history[-1]["rejected_retry"] = rejected
+            break
+        edition = proposal
+        findings = stage(base, edition, invoke(f"check{i}"), audit=True, focused=True)
+        history.append(dict(edition_hash=canonical_hash(edition), issues=checks["issues"],
+                            rejected=rejected, findings=findings))
+        if not findings:
             break
         feedback = dict(findings)
-        for pos, (edit, note) in enumerate(zip(edition["edits"], checks["notes"], strict=True), 1):
-            if (note.get("review_status") == "pending" or mismatched_fields(note, "ca")
-                    or f"unsupported note {pos}" in checks["issues"]):
-                page, = edit["pages"]
-                feedback[page] = (feedback.get(page, "") +
-                                  " Local validation failed. Preserve the verified baseline wording. "
-                                  "Make only essential changes directly supported by the original. "
-                                  "Baseline: " + base["edition"]["edits"][pos-1]["body_md"])
-        if not feedback:
-            break
     return dict(edition=edition, checks=checks, history=history, automatic_approval=False,
                 clean=not checks["issues"] and not findings)
 
