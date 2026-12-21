@@ -99,7 +99,7 @@ def _pick(candidates: list[Row], evidence: list[Row], pages: set[int]) -> list[R
         if len(tokens - covered) < 2:
             continue
         trial = selected + [best]
-        probe = dict(title="", body_md=" ".join(x["text"] for x in trial),
+        probe: Row = dict(title="", body_md=" ".join(x["text"] for x in trial),
                      citations=[c for x in trial for c in x["citations"]])
         check_final_notes([probe], [], "ca")
         if probe.get("review_status") or not grounding.supported_saved(probe["body_md"], [probe]):
