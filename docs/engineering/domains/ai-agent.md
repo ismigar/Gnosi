@@ -763,6 +763,8 @@ When the first interpretation needs to be reconstructed, the reviewer can resolv
 
 If the reviewer still cannot resolve a passage, Gnosi saves its location, the review finding and the reader’s draft, then continues with other passages within the same spending limit. Resuming reuses accepted work. A complete synthesis requires all passages to pass review. A partial synthesis can cover only verified notes.
 
+When grouping drafts before review, Gnosi keeps the anchor title, the original texts in source order and their citations. If any draft in a proposed group has a pending review, all drafts in that group stay separate. Manual tests can replay archived responses offline to check attribution and proposed edits. These tests never publish notes.
+
 Publishing with warnings reuses saved reviews, editorial decisions and synthesis without calling an AI provider. Pending notes retain their reason and source. Unfinished checks and PDF highlights remain pending.
 
 The secondary Brain tools menu lives in the Brain table header, including
