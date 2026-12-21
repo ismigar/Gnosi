@@ -15,6 +15,7 @@ from backend.domains.llm_wiki.reading_quality import prose_issues
 from backend.services.reading_edition import revalidate
 from backend.services.reading_local_trial import Row, _groups, _spans
 from backend.services.reading_offline_trial import trial_origin
+from backend.services.reading_receipt_letters import restore_letter
 from backend.services.reading_receipt_sources import _attributions, verify_attributions
 
 
@@ -263,6 +264,7 @@ def run_receipts(origin: Row, pdf: Path, digest: str, extraction: Row, answers: 
             if _match(title, edit["citations"]) and grounding.supported_saved(title, [edit]):
                 edit["title"] = title
                 break
+    edits = [restore_letter(edit, answers, evidence) for edit in edits]
     if not answer["summary"].partition("<resource-thesis>")[0].strip():
         issues.append("Missing summary")
     if language != AUTO and mismatched_fields({"body_md": answer["summary"].partition("<resource-thesis>")[2]}, language):
