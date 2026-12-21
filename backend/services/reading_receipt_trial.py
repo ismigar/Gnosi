@@ -15,6 +15,7 @@ from backend.domains.llm_wiki.reading_quality import prose_issues
 from backend.services.reading_edition import revalidate
 from backend.services.reading_local_trial import Row, _groups, _spans
 from backend.services.reading_offline_trial import trial_origin
+from backend.services.reading_receipt_sources import _attributions, verify_attributions
 
 
 def words(text: str) -> set[str]:
@@ -67,34 +68,65 @@ def _sentences(text: str) -> list[str]:
             if s.endswith((".", "!", "?")) and len(s.split()) >= 5]
 
 
-def _pick(candidates: list[Row], evidence: list[Row], pages: set[int]) -> list[Row]:
+_DEPENDENT = re.compile(
+    r"^(?:Tanmateix|Alhora|Aquests?|Aquesta|Aquestes|Això|Ell[as]?|Li|En canvi|Per això|"
+    r"En aquests|En aquestes|Quan els|Tot i reconèixer|També inicia|El text presenta aquest\w*|El relat presenta aquest\w*)\b"
+)
+_ANCHOR = re.compile(r"\b[A-ZÀ-Þ]\w+ [A-ZÀ-Þ]\w+|[«“]|\b(?:possible|potser|com si|sembla|segons)\b")
+_BOUNDARY = re.compile(r"\b(?:passatge|fragment|pàgina) (?:següent|anterior)\b", re.I)
+
+
+def _similar(left: Row, right: Row) -> bool:
+    a, b = words(left["text"]), words(right["text"])
+    shared = len(a & b) / max(1, min(len(a), len(b)))
+    overlap = any(x["page"] == y["page"] and (x["quote"] in y["quote"] or y["quote"] in x["quote"])
+                  for x in left["citations"] for y in right["citations"])
+    return shared >= .5 or (overlap and shared >= .28)
+
+
+def _options(c: Row, pages: set[int]) -> list[Row]:
     options = []
-    for c in candidates:
-        for i, sentence in enumerate(_sentences(c["body"])):
-            sentence = _aligned(sentence, c["pool"])
-            if re.match(r"^(?:Tanmateix|Alhora|Aquests?|Aquesta|Aquestes|Això|Ell[as]?|Li|En canvi)\b", sentence):
+    # Keep even short intervening sentences as boundaries for dependent clauses.
+    sentences = re.split(r"(?<=[.!?])\s+(?=[A-ZÀ-Þ])", c["body"].strip())
+    for i, sentence in enumerate(sentences):
+        if not _sentences(sentence) or not sentence[0].isupper() or _DEPENDENT.match(sentence) or _BOUNDARY.search(sentence):
+            continue
+        block = [sentence]
+        if (i + 1 < len(sentences) and _sentences(sentences[i+1])
+                and _DEPENDENT.match(sentences[i+1]) and not _BOUNDARY.search(sentences[i+1])):
+            block.append(sentences[i+1])
+        for length in range(len(block), 0, -1):
+            lines = [_aligned(line, c["pool"]) for line in block[:length]]
+            text = " ".join(lines)
+            if prose_issues(dict(title=c["title"], body_md=text), c["pool"], "ca"):
                 continue
-            if prose_issues(dict(title=c["title"], body_md=sentence), c["pool"], "ca"):
+            matches = [_match(line, c["pool"]) for line in lines]
+            if not all(matches):
                 continue
-            links = _match(sentence, c["pool"])
-            if not links or not any(x["page"] in pages for x in links):
+            links = [link for group in matches for link in group]
+            if c["source"] == "original" and length == 1:
                 continue
-            options.append(dict(text=sentence, citations=links, source=c["source"], ordinal=i))
+            if any(x["page"] in pages for x in links):
+                options.append(dict(text=text, citations=links, source=c["source"], ordinal=i))
+    return options
+
+
+def _pick(candidates: list[Row], evidence: list[Row], pages: set[int]) -> list[Row]:
+    options = [item for c in candidates for item in _options(c, pages)]
+    themes = set().union(*(words(c["body"]) for c in candidates if str(c["source"]).startswith("summary-")))
     selected: list[Row] = []
     covered: set[str] = set()
     while options and len(selected) < 5:
         def score(item: Row) -> float:
             tokens = words(item["text"])
             hits = tokens & set().union(*(words(c["quote"]) for c in item["citations"]))
-            detailed = bool(re.search(r"\b[A-ZÀ-Þ]\w+ [A-ZÀ-Þ]\w+|[«“]|\b(?:possible|potser|com si|sembla|segons)\b", item["text"]))
-            return (1 + .6 * detailed) * (len(hits - covered) + len(tokens - covered) * .3) / (len(tokens) + 6) ** .65
+            detailed = bool(_ANCHOR.search(item["text"]))
+            relevance = len((tokens - covered) & themes) / max(1, len(tokens))
+            return (1 + .6 * detailed + .4 * relevance) * (len(hits - covered) + len(tokens - covered) * .3) / (len(tokens) + 6) ** .65
         best = max(options, key=score)
         options.remove(best)
         tokens = words(best["text"])
-        if any(len(tokens & words(x["text"])) >= .55 * min(len(tokens), len(words(x["text"]))) for x in selected):
-            continue
-        if any(set(c["quote"] for c in best["citations"]) <= set(c["quote"] for c in x["citations"])
-               and len(tokens & words(x["text"])) >= .35 * len(tokens) for x in selected):
+        if any(_similar(best, x) for x in selected):
             continue
         if len(tokens - covered) < 2:
             continue
@@ -106,6 +138,11 @@ def _pick(candidates: list[Row], evidence: list[Row], pages: set[int]) -> list[R
             continue
         selected.append(best)
         covered |= tokens
+    # Do not keep a detached aside merely because it was printed on the same page.
+    related = [item for item in selected if any(
+        item is not other and words(item["text"]) & words(other["text"]) for other in selected)]
+    if len(related) >= 2 and pages <= {c["page"] for item in related for c in item["citations"]}:
+        selected = related
     return sorted(selected, key=lambda x: (x["citations"][0]["page"], next(
         (i for i, c in enumerate(evidence) if x["citations"][0]["quote"] in c["quote"]), len(evidence)), x["ordinal"]))
 
@@ -171,6 +208,7 @@ def run_receipts(origin: Row, pdf: Path, digest: str, extraction: Row, answers: 
         answers = [*answers, dict(notes=[], summary=[dict(text=t, ids=ids) for t in _sentences(prose)],
                                  thesis=[dict(text=t, ids=ids) for t in thesis.partition("</resource-thesis>")[0]
                                          .strip().splitlines() if t.strip()])]
+    language = reading_language(AUTO, [origin], {})
     backup = _groups(origin, alternate)[0]["notes"] if alternate else []
     edits = []
     issues = []
@@ -187,22 +225,18 @@ def run_receipts(origin: Row, pdf: Path, digest: str, extraction: Row, answers: 
                 linked = _pool(sentence["ids"], evidence)
                 if {x["page"] for x in linked} <= pages:
                     candidates.append(dict(title="", body=sentence["text"], source=f"summary-{j}", pool=linked))
-        for pos in positions:
-            draft = plan["notes"][pos-1]
-            pool = [dict(page=s["locator"]["page"], quote=c["quote"]) for s in group["segments"]
-                    for c in draft["citations"] if c["segment_id"] == s["id"] and s["text"].count(c["quote"]) == 1]
-            candidates.append(dict(title=draft["title"], body=draft["body_md"], source=f"draft-{pos}", pool=pool))
-        picks = _pick(candidates, evidence, pages)
-        if not picks and backup:
-            fallback = []
-            for pos, draft in enumerate(backup, 1):
+        for label, drafts in (("draft", plan["notes"]), ("alternate", backup)):
+            for pos, draft in enumerate(drafts, 1):
                 pool = [dict(page=s["locator"]["page"], quote=c["quote"]) for s in group["segments"]
                         for c in draft["citations"] if c["segment_id"] == s["id"] and s["text"].count(c["quote"]) == 1]
                 if pool:
-                    fallback.append(dict(title=draft["title"], body=draft["body_md"],
-                                         source=f"alternate-{pos}", pool=pool))
-            picks = _pick(fallback, evidence, pages)
-            candidates.extend(fallback)
+                    candidates.append(dict(title=draft["title"], body=draft["body_md"],
+                                           source=f"{label}-{pos}", pool=pool))
+        if language == "ca":
+            for segment in group["segments"]:
+                pool = [x for x in evidence if x["page"] == segment["locator"]["page"]]
+                candidates.append(dict(title="", body=segment["text"], source="original", pool=pool))
+        picks = _pick(candidates, evidence, pages)
         citations = []
         for pick in picks:
             for link in pick["citations"]:
@@ -210,12 +244,13 @@ def run_receipts(origin: Row, pdf: Path, digest: str, extraction: Row, answers: 
                     citations.append(link)
         if not picks or not pages <= {x["page"] for x in citations}:
             issues.append("Incomplete passage evidence")
+        excerpts = _attributions(candidates, picks, pages)
         body = " ".join(x["text"] for x in picks)
         titles = sorted((c["title"] for c in candidates if c["title"]),
                         key=lambda t: (len(t) > 65, -len(words(t) & words(body))))
         title = next((t for t in titles if _match(t, citations)), titles[0])
         edits.append(dict(title=title, body_md=body, citations=citations, replaces=positions,
-                          reason="Selection from archived responses", pages=sorted(pages), selected=picks))
+                          reason="Selection from archived responses", pages=sorted(pages), selected=picks, attributions=excerpts))
     answer, findings = _summary(answers, evidence, edits)
     for edit in edits:
         titles = [n["title"] for a in answers for n in a["notes"] if n["page"] in edit["pages"]]
@@ -225,7 +260,6 @@ def run_receipts(origin: Row, pdf: Path, digest: str, extraction: Row, answers: 
                 break
     if not answer["summary"].partition("<resource-thesis>")[0].strip():
         issues.append("Missing summary")
-    language = reading_language(AUTO, [origin], {})
     if language != AUTO and mismatched_fields({"body_md": answer["summary"].partition("<resource-thesis>")[2]}, language):
         issues.append("Thesis language")
     if mismatched_fields({"body_md": answer["summary"].partition("<resource-thesis>")[0]}, "ca"):
@@ -237,6 +271,7 @@ def run_receipts(origin: Row, pdf: Path, digest: str, extraction: Row, answers: 
     result = dict(edition=edition, issues=issues, automatic_approval=False,
                   inputs=canonical_hash([origin, digest, extraction, answers, alternate, archived_summary]))
     try:
+        verify_attributions(edits, origin, pdf, digest)
         checks = revalidate(plan, edition, origin, pdf, digest, "ca")
     except ValueError as exc:
         issues.append(str(exc))

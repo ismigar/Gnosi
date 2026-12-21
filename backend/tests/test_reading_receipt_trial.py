@@ -36,3 +36,35 @@ def test_select_intact_evidence_over_an_unsupported_alternative():
     assert [r["text"] for r in result] == [line]
     assert result[0]["citations"] == pool
     assert not _pick(options, pool, {2})
+
+
+def test_dependent_sentence_keeps_its_antecedent():
+    from backend.services.reading_receipt_trial import _options
+    first = "La directora saluda els alumnes de música."
+    second = "Alhora, els presenta el nou professor."
+    pool = [dict(page=1, quote=x) for x in (first, second)]
+    candidate = dict(body=first + " " + second, source="original", pool=pool, title="")
+    options = _options(candidate, {1})
+    assert [o["text"] for o in options] == [candidate["body"]]
+    assert not _options(dict(candidate, body=second), {1})
+    assert not _options(dict(candidate, body=first + " Arriba en Joan. " + second), {1})
+
+
+def test_unrelated_aside_and_repeated_sentences_are_not_selected():
+    first = "El museu conserva instruments de corda del segle passat."
+    second = "Els instruments de vent provenen del conservatori municipal."
+    aside = "Els jardiners han plantat arbres al carrer principal."
+    pool = [dict(page=1, quote=x) for x in (first, second, aside)]
+    candidates = [dict(body=x, title="", source="draft", pool=pool) for x in (first, first, second, aside)]
+    assert {x["text"] for x in _pick(candidates, pool, {1})} == {first, second}
+
+
+def test_missing_speaker_needs_a_primary_source():
+    from backend.services.reading_receipt_sources import _attributions
+    line = 'Marta Serra diu «cal esperar».'
+    pool = [dict(page=4, quote=line)]
+    candidates = [dict(body=line, pool=pool)]
+    assert _attributions(candidates, [], {4}) == pool
+    assert not _attributions(candidates, [], {7})
+    assert not _attributions(candidates, [dict(text=line)], {4})
+    assert not _attributions([dict(body=line, pool=[])], [], {4})
