@@ -80,6 +80,8 @@ def consolidate(result, alerts, candidates, check, final):
     """Keep the highest ranked supported candidate for each issue and revalidate the whole."""
     from copy import deepcopy
 
+    from semantic_retention import retention_issues
+
     edition = deepcopy(result["edition"])
     audit = []
     for alert in alerts:
@@ -91,7 +93,7 @@ def consolidate(result, alerts, candidates, check, final):
                 raise ValueError("Broken draft lineage")
             trial = deepcopy(edition)
             trial["edits"][pos] = edit
-            issues = check(trial)
+            issues = retention_issues(result, trial) or check(trial)
             if issues:
                 record["rejected"].append(dict(tag=trace["tag"], issues=issues))
                 continue
