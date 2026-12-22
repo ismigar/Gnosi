@@ -18,7 +18,7 @@ _RELATION = re.compile(r"\b(?:" + "|".join(f"({action})" for action in _ACTIONS)
 _POPULATIONS = tuple(re.compile(r"\b(?:" + group + r")\b", re.I) for group in (
     r"(?<!older )adults?|adultes?|adult[oa]s?", r"child(?:ren)?|infants?|nens?|nenes|niñ[oa]s?|enfants?",
     r"mice|mouse|ratolins?|ratones|souris", r"humans?|humanos?|humains?",
-    r"adolescents?|adolescentes?|teenagers?", r"women|woman|dones|mujer(?:es)?|femmes?",
+    r"adolescents?|adolescentes?|teenagers?", r"women|woman|dones(?! naturales\b)|mujer(?:es)?|femmes?",
     r"men|man|homes|hombres?|hommes?", r"elderly|older adults?|gent gran|personas mayores|personnes âgées",
 ))
 
@@ -93,6 +93,10 @@ def _changed(source: str, claim: str) -> bool:
         from backend.domains.llm_wiki.parallel_contrast import trial_active
         if trial_active():
             claim = re.sub(r"\bl[’']home\b", "hombre", claim, flags=re.I)
+    # Catalan "dona" can also be the verb "gives". Only map the noun
+    # when the Spanish original actually names a woman.
+    if re.search(r"\bmujer\b", source, re.I):
+        claim = re.sub(r"\bla dona\b", "la mujer", claim, flags=re.I)
     return any(pattern.search(source) and not pattern.search(claim)
                for pattern in _QUALIFIERS)
 

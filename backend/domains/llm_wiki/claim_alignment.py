@@ -67,6 +67,35 @@ def conditional_frames(text: str) -> Counter[tuple[frozenset[str], frozenset[str
     return frames
 
 
+def _alternatives(text: str) -> tuple[str, str] | None:
+    # Preserve both sides of a whether/or question. Never drop a second condition.
+    markers = list(CONDITION.finditer(text))
+    if len(markers) != 1 or markers[0][0].casefold() != "si":
+        return None
+    marker = markers[0]
+    if not re.search(r"\b(?:determinar|investigar|preguntar|esbrinar|averiguar)\s+$",
+                     text[:marker.start()], re.I):
+        return None
+    parts = re.split(r"\s+o\s+", text[marker.end():].casefold())
+    if len(parts) != 2 or re.search(r"\b(?:no|mai|nunca|sin|sense|ni)\b", text, re.I):
+        return None
+    return parts[0], parts[1]
+
+
+def _same_question(source: str, target: str) -> bool:
+    from .parallel_contrast import trial_active
+    if not trial_active():
+        return False
+    original, translated = _alternatives(source), _alternatives(target)
+    if not original or not translated:
+        return False
+    def anchors(part: str) -> set[str]:
+        import unicodedata
+        folded = unicodedata.normalize("NFKD", part).encode("ascii", "ignore").decode()
+        return {word[:5] for word in re.findall(r"[a-z]{6,}", folded)}
+    return all(len(anchors(a) & anchors(b)) >= 2 for a, b in zip(original, translated))
+
+
 def incompatible(claim: str, quotes: list[str]) -> bool:
     """Compare subject before considering value, including short names and row labels."""
     from backend.domains.llm_wiki.claim_predicates import benefit_frame
@@ -111,6 +140,8 @@ def _unmatched(claim: str, clauses: list[str]) -> bool:
             continue
         if CONDITION.search(part) and not conditional_frames(part) <= conditional_frames(claim):
             from backend.domains.llm_wiki.parallel_contrast import preserved_compound, preserves_contrast
+            if not values and not _values(part) and _same_question(part, claim):
+                return False
             if not preserved_compound(part, claim) and not preserves_contrast(part, claim, clauses):
                 continue
         return False

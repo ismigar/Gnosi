@@ -134,8 +134,14 @@ def grounded(answer: dict[str, Any], findings: list[dict[str, object]],
              worker: ContextualReader, reviewer: ReviewRuntime) -> dict[str, Any]:
     """Repair only a disputed sentence. Keep the paid original intact on interruption."""
     answer = relink_exact(answer, findings)
+    problems = disputes(answer, findings, reviewed)
+    if problems and reviewed and "support" not in answer:
+        from .synthesis_locators import compact
+        candidate = {**answer, "summary": compact(answer["summary"], reviewed)}
+        if candidate != answer and not disputes(candidate, findings, reviewed):
+            return candidate
     parts, _ = _pieces(answer["summary"])
-    for _, i, nearby in disputes(answer, findings, reviewed):
+    for _, i, nearby in problems:
         parts[i] = _repair(worker, reviewer, parts[i], nearby)
     return {**answer, "summary": "".join(parts)}
 
