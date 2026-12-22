@@ -492,6 +492,11 @@ def consolidate(notes: list[dict[str, Any]], joins: list[list[Any]],
                         index[key] = flag(index[key], "pair")
                 used.update((first, second))
             continue
+        if recovery and decision[2] == "rewrite" and len(changed) == 1:
+            from .editorial_rollback import rollback_required
+            if rollback_required(pair, changed[0], notes, *recovery):
+                used.update((first, second))
+                continue
         index[first] = changed[0]
         if len(changed) == 1:
             removed.add(second)
