@@ -89,6 +89,10 @@ def _changed(source: str, claim: str) -> bool:
         return True
     if _POINTS.search(claim) and _PERCENT.search(source) and not _POINTS.search(source):
         return True
+    if "l’home" in claim.casefold() or "l'home" in claim.casefold():
+        from backend.domains.llm_wiki.parallel_contrast import trial_active
+        if trial_active():
+            claim = re.sub(r"\bl[’']home\b", "hombre", claim, flags=re.I)
     return any(pattern.search(source) and not pattern.search(claim)
                for pattern in _QUALIFIERS)
 

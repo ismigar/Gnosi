@@ -1,0 +1,56 @@
+"""Cross-language trial must distinguish additive constructions from restrictions."""
+import pytest
+
+from backend.domains.llm_wiki.claim_alignment import incompatible
+from backend.domains.llm_wiki.parallel_contrast import bilingual_trial, preserves_contrast
+
+
+ADDITION = ("En el sector industrial, los sistemas locales no solo se han conservado, "
+            "sino que se han ampliado.")
+TARGET = "El sector industrial va conservar i ampliar els sistemes locals."
+CONCESSION = ("El programa cultural municipal, si bien su objetivo no es sólo la cultura: "
+              "garantiza proyectos sociales regionales.")
+TRANSLATION = ("El programa cultural municipal, però el seu objectiu no es limita a la cultura: "
+               "garanteix projectes socials regionals.")
+RESERVE = ("Si se tienen en cuenta las diferencias entre datos y hechos, no podemos rechazar de plano "
+           "las afirmaciones de la comisión regional (aunque sí la validez general de esas afirmaciones).")
+LIMITED = ("La diferència entre dades i fets impedeix rebutjar del tot les tesis de la comissió regional, "
+           "però en rebutja la validesa general.")
+
+
+@pytest.mark.parametrize("source,target", [(ADDITION, TARGET), (CONCESSION, TRANSLATION), (RESERVE, LIMITED)])
+def test_positive_alignment_is_scoped(source, target):
+    assert not preserves_contrast(source, target)
+    with bilingual_trial():
+        assert preserves_contrast(source, target)
+        assert not incompatible(target, [source])
+    assert not preserves_contrast(source, target)
+
+
+@pytest.mark.parametrize("source,target", [
+    (ADDITION, TARGET.replace("ampliar", "reduir")),
+    (ADDITION, TARGET.replace("conservar i ampliar", "ampliar i conservar")),
+    (ADDITION, TARGET.replace("local", "estatal")),
+    (ADDITION, TARGET.replace("va", "no va")),
+    (ADDITION.replace("no solo", "solo"), TARGET),
+    (ADDITION.replace("ampliado", "ampliado si hay financiación"), TARGET),
+    (ADDITION, TARGET.replace("els", "només els")),
+    (CONCESSION, TRANSLATION.replace("no es limita", "es limita")),
+    (CONCESSION, TRANSLATION.replace("cultura", "indústria")),
+    (RESERVE, LIMITED.replace("impedeix", "permet")),
+    (RESERVE, LIMITED.replace("dades", "projectes")),
+    (RESERVE, LIMITED.replace("general", "regional")),
+    (RESERVE, LIMITED.replace("rebutja", "accepta")),
+    (RESERVE, LIMITED.replace("comissió", "comissió 12")),
+    (RESERVE, LIMITED.replace("fets", "fets si hi ha acord")),
+    ("El contrato es válido solo si hay autorización.", "El contracte és vàlid."),
+])
+def test_changed_or_unproven_relationship(source, target):
+    with bilingual_trial():
+        assert not preserves_contrast(source, target)
+
+
+def test_amounts_and_limits_still_apply():
+    with bilingual_trial():
+        assert incompatible("La garantia dura 60 dies.", ["La garantia dura 30 dies si pagues."])
+        assert incompatible("La garantia dura 30 dies.", ["La garantia dura 30 dies si pagues."])

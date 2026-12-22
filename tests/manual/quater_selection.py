@@ -87,9 +87,15 @@ def splice(body, line):
     return body + " " + line
 
 
-def formulations(line):
+def formulations(line, quotes=()):
     """Expand a trailing nominal relative into a sentence, keeping its entire predicate."""
     yield line
+    # Keep a human subject explicit when a translated adjective stands alone.
+    for source in quotes:
+        for adjective in re.findall(r"\b[Ee]l hombre ([a-zà-ÿ]{3,}nt)e\b", source):
+            target = re.compile(r"\bel " + re.escape(adjective) + r"\b")
+            if target.search(line) and not re.search(r"\bhomes?\b", line):
+                yield target.sub("l’home " + adjective, line, count=1)
     match = re.fullmatch(r"(.{60,}), ([a-zà-ÿ]+tats) que ((?:les|els) .{3,} no (?:tenien|tenen|posseïen|posseeixen))\.", line)
     if match:
         yield f"{match[1]}. {match[3][0].upper() + match[3][1:]} aquestes {match[2]}."
@@ -146,7 +152,7 @@ def options(edit, alert, sources, evidence):
                     c = evidence[i-1]
                     if c in pool and c not in links and len(item["ids"]) <= 4:
                         links.append(c)
-            for form in formulations(line):
+            for form in formulations(line, [c["quote"] for c in links]):
                 ranked.append((score + (.4 if kind == "changes" else 0), tag, line, splice(body, form), links))
     seen = set()
     for score, tag, line, text, links in sorted(ranked, key=lambda x: (-x[0], len(x[3]), x[1])):
