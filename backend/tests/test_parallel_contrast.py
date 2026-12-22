@@ -57,6 +57,9 @@ def test_amounts_and_limits_still_apply():
 
 
 @pytest.mark.parametrize("source,target", [
+    (ADDITION.replace("ampliado.", "ampliado a menos que falle la auditoría."), TARGET),
+    (ADDITION, TARGET.replace("sector industrial", "cap del sector industrial")),
+    (CONCESSION, TRANSLATION.replace("garanteix", "veta")),
     (ADDITION.replace("ampliado.", "ampliado cuando hay financiación."), TARGET),
     (CONCESSION, TRANSLATION.replace("garanteix", "prohibeix")),
     (ADDITION, TARGET.replace("sector industrial", "director del sector industrial")),

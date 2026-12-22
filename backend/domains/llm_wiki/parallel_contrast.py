@@ -35,8 +35,12 @@ _GROUPS = (
     "aprovechar aprofitar", "momento moment", "caso cas", "bien be rectamente rectament",
     "objetivo objectiu", "proyectos projectes", "humanos humans", "ideas idees",
     "criterios criteris", "opiniones opinions", "disparidades discrepancies discrepancia",
+    "hombre home", "prudente prudent", "rey rei", "filosofo filosof", "platon plato", "sabe sap",
+    "eclesiastico eclesiastica", "humanismo humanisme", "elementos elements", "muchos molts",
+    "valores valors", "revoluciones revolucions", "eleccion eleccio", "comision comissio",
+    "sistemas sistemes", "locales locals", "sociales socials", "regionales regionals",
     "heredero hereu", "derechos drets", "justa justicia", "conviene conve",
-    "decision decidir", "garantiza garanteix", "estadounidense nord-americana americana",
+    "decision decidir", "garantiza garanteix", "estadounidense nord-americana",
     "diferencias diferencies diferencia", "hacemos fem", "narramos expliquem narrem",
     "acciones accions actes", "datos dades", "hechos fets", "rechazar descartar rebutjar",
     "validez validesa", "afirmaciones afirmacions tesis",
@@ -44,11 +48,13 @@ _GROUPS = (
 _STEMS = {word: group.split()[0] for group in _GROUPS for word in group.split()}
 
 
+# Ignore only function words. Even short unmatched predicates or actors must block.
+_FUNCTION = frozenset("a amb com de del dels el els en entre ho i l la les no per que seu va".split())
+
+
 def _anchors(text: str) -> list[str]:
-    return [_STEMS.get(w, w[:5]) for w in re.findall("[a-z]+", text)
-            if w in _STEMS or (len(w) >= 5 and w not in {
-                "aunque", "entre", "sobre", "tambien", "cuando", "incluso", "molts", "muchos", "siempre",
-            })]
+    return [_STEMS.get(w, w) for w in re.findall(r"[^\W_]+(?:-[^\W_]+)*", text)
+            if w not in _FUNCTION]
 
 
 def _aligned(source: str, target: str, minimum: int) -> bool:
@@ -80,6 +86,9 @@ def _addition(source: str, target: str, clauses) -> bool:
     # Negative concord in "no solo ... sino que" does not impose exclusivity.
     pair = re.fullmatch(r"(.+?) no solo (?:se )?han (\w+), sino que (?:incluso )?(?:se )?han (\w+)(.*)", source)
     if not pair:
+        return False
+    # Allow a bare coordinated assertion or a comparative continuation.
+    if pair[4].strip(" .") and not pair[4].startswith((" mas que ", " menos que ")):
         return False
     # Compare the actual coordinated verbs in order. Never infer a missing second action.
     first, second = (_STEMS.get(pair[i]) for i in (2, 3))
@@ -147,7 +156,7 @@ def preserves_contrast(source: str, claim: str, clauses=()) -> bool:
         return False
     s, t = _fold(source), _fold(claim)
     if re.search(r"\b(?:cuando|quan|hasta|fins|salvo|segun|unless|sauf|except\w*|condicion|condicio|"
-                 r"siempre|sempre|mentre|mientras|subjecte|sujeto|tret|depen\w*)\b", s + " " + t):
+                 r"a menos que|a no ser que|sempre|siempre|mentre|mientras|subjecte|sujeto|tret|depen\w*)\b", s + " " + t):
         return False
     if len(re.findall(r"\bsi\b", source.casefold())) > 1 or s.count("solo") > 1:
         return False
