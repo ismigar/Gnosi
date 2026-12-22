@@ -13,7 +13,7 @@ from semantic_retention import apply_reviews, verified_snapshot
 
 BASE = Path("Etapa-3.5-bis/Resultats")
 BASE_HASH = "33371dbb7dcd35a07e069ce0ef0be4f3d5013be0c72aed81789128660a31b4bc"
-REVIEW_HASH = "a357ae249946b6666573ee1efa7b694b248b505556a28dac3544f006d66d4e4a"
+REVIEW_HASH = "373b88beab68bbb8b2b540673796f5e1a21cc341cf6a980740f6faa06b6f02e6"
 
 
 def main(out):

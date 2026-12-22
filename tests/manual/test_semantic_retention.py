@@ -43,6 +43,12 @@ def test_reject_stale_or_failed_checks_and_lost_conditions():
 def test_consolidation_cannot_reuse_review_when_condition_or_evidence_is_lost():
     edition, _ = apply_reviews(PRIOR, PACKET, [SPAN])
     reviewed = json.loads(json.dumps(verified_snapshot(PRIOR, PACKET, [SPAN], edition, checked)))
+    first = consolidate(reviewed, [], {}, lambda _: [], checked)
+    reviewed = json.loads(json.dumps(first))
+    stale = deepcopy(reviewed)
+    stale["edition"]["edits"][0]["body_md"] = "It always happens."
+    with pytest.raises(ValueError):
+        consolidate(stale, [], {}, lambda _: [], checked)
     note = edition["edits"][0]
     candidates = {8: [(dict(note, body_md="It always happens."), dict(tag="wrong")),
                       (dict(note, citations=[]), dict(tag="lost"))]}

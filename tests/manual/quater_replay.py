@@ -83,6 +83,8 @@ def consolidate(result, alerts, candidates, check, final):
     from semantic_retention import retention_issues
 
     edition = deepcopy(result["edition"])
+    if "decisions" in result and retention_issues(result, edition):
+        raise ValueError("Stale reviewed edition")
     audit = []
     for alert in alerts:
         page = alert["page"]
@@ -104,9 +106,12 @@ def consolidate(result, alerts, candidates, check, final):
     checks = final(edition)
     if checks["issues"]:
         raise ValueError("Failed complete revalidation")
-    return dict(edition=edition, checks=checks, audit=audit, previous=fingerprint(result),
+    output = dict(edition=edition, checks=checks, audit=audit, previous=fingerprint(result),
                 pending=[r["alert"]["page"] for r in audit if not r["accepted"]],
                 automatic_approval=False)
+    if "decisions" in result:
+        output["decisions"] = deepcopy(result["decisions"])
+    return output
 
 
 def select(out):

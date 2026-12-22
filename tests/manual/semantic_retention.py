@@ -74,12 +74,14 @@ def retention_issues(prior, proposal):
     if old.keys() != new.keys():
         return ["Changed page coverage"]
     issues = []
+    decisions = prior.get("decisions", {})
+    if {str(key) for key in decisions} - {str(page) for page in new}:
+        issues.append("Missing reviewed page")
     for page, before in old.items():
         after = new[page]
         for field in ("citations", "attributions"):
             if any(link not in after.get(field, []) for link in before.get(field, [])):
                 issues.append(f"Lost {field} on page {page}")
-        decisions = prior.get("decisions", {})
         decision = decisions.get(str(page), decisions.get(page))
         if decision and fingerprint(after) != decision["reviewed"]:
             issues.append(f"Changed reviewed note on page {page}")
