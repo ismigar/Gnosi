@@ -83,7 +83,7 @@ def revalidate(plan: Row, edition: Row, origin: Row, pdf: Path, digest: str, lan
                                         for group, note in zip(groups, notes)):
         raise ValueError("Unverified PDF geometry")
     issues = coherence_observations(notes, language)
-    check_final_notes(notes, issues, language)
+    check_final_notes(notes, issues, language, origins=[source])
     for field in ("title", "body_md"):
         if any(n > 1 for n in Counter(note[field].casefold() for note in notes).values()):
             issues.append("duplicate " + field)

@@ -762,6 +762,7 @@ class SemanticReader:
         elif reviewer and self.state.get("unit_joins"):
             from backend.domains.llm_wiki.cross_fragment_units import consolidate
             notes = consolidate(notes, self.state["unit_joins"], self.reader.dimensions,
+                                recovery=(self.reader.origins, self.reader.language),
                                 flag_declined="review_pair_hints" in self.state,
                                 retained_title_links=self.state.get("claim_memory") == 3)
         if self.state.get("document_editorial") and not layout:
@@ -778,7 +779,7 @@ class SemanticReader:
             from backend.domains.llm_wiki.incremental_reading import seal_drafts
             seal_drafts(self.state, self.reader.chunks, self.reader.origins, reviewer.identity, self.reader.granularity)
         from backend.domains.llm_wiki.claim_final import check_final_notes
-        check_final_notes(notes, self.reader.warnings, self.reader.language)
+        check_final_notes(notes, self.reader.warnings, self.reader.language, origins=self.reader.origins)
         from backend.domains.llm_wiki.origins import import_warnings
         source_issues = import_warnings(self.reader.origins)
         self.reader.warnings.extend(w for w in source_issues if w not in self.reader.warnings)

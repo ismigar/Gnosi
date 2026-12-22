@@ -26,19 +26,19 @@ def _fingerprint(text: str) -> str:
     return sha256(text.encode("utf-8")).hexdigest()
 
 
-def check_final_notes(notes: list[dict[str, object]], warnings: list[str], language: str = "en") -> None:
+def check_final_notes(notes: list[dict[str, object]], warnings: list[str], language: str = "en", *, origins=()) -> None:
     """Keep contrast recognition local to Catalan review, including resumed plans."""
     from backend.domains.llm_wiki.note_language import _code
     from backend.domains.llm_wiki.parallel_contrast import bilingual_trial, trial_active
 
     if _code(language) == "ca" and not trial_active():
         with bilingual_trial():
-            _check_notes(notes, warnings, language)
+            _check_notes(notes, warnings, language, origins if _code(language) == "ca" else ())
     else:
-        _check_notes(notes, warnings, language)
+        _check_notes(notes, warnings, language, origins if _code(language) == "ca" else ())
 
 
-def _check_notes(notes: list[dict[str, object]], warnings: list[str], language: str) -> None:
+def _check_notes(notes: list[dict[str, object]], warnings: list[str], language: str, origins) -> None:
     for note in notes:
         if note.get("review_status") == "pending":
             continue
@@ -47,6 +47,15 @@ def _check_notes(notes: list[dict[str, object]], warnings: list[str], language: 
             continue
         checks = {field: issues for field in ("title", "body_md")
                   if (issues := _issues(str(note.get(field, "")).strip(), quotes))}
+        if origins and checks.get("body_md") == ["claim_alignment"]:
+            from .running_head import verified_heading
+            from .parallel_contrast import bilingual_trial
+            if heading := verified_heading(note, origins):
+                with bilingual_trial([heading]):
+                    if remaining := _issues(str(note["body_md"]).strip(), quotes):
+                        checks["body_md"] = remaining
+                    else:
+                        del checks["body_md"]
         if checks:
             note.update(flag(note, "title" if "title" in checks else "context"))
             note["claim_findings"] = {
