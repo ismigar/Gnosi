@@ -54,7 +54,19 @@ def _unbound_claim(note: dict[str, Any], evidence: str) -> bool:
                 if any(c.isnumeric() for c in piece)}
 
     quoted = sentences(evidence)
-    return any(sentences(str(note.get(field, ""))) - quoted for field in ("title", "body_md"))
+    literals = {" ".join(str(c.get("quote", "")).split()) for c in records(note.get("citations"))}
+
+    def unbound(text: str) -> bool:
+        for piece in sentences(text) - quoted:
+            # Only a complete, explicitly quoted sentence can carry its own
+            # punctuation. Keep surrounding assertions and partial quotes strict.
+            if (piece.startswith("“") and piece.endswith((".”", "!”", "?”"))
+                    and piece[1:-1] in literals and "“" not in piece[1:] and "”" not in piece[:-1]):
+                continue
+            return True
+        return False
+
+    return any(unbound(str(note.get(field, ""))) for field in ("title", "body_md"))
 
 
 def _cut_quote(note: dict[str, Any], sources: list[dict[str, object]]) -> bool:

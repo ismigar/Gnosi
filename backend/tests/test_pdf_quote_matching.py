@@ -351,3 +351,25 @@ def test_page_trial_requires_full_agreement_and_unique_spelling():
         source = context = page.value.replace("\ufffe", "\xad")
         assert flagged_hyphen_span(page, source, 0, context, quote, lambda pos: True) is None
     assert inferred_paragraph("a\n\nb", "a b", "a") is None
+
+
+def test_trial_layout_requires_entire_page_unique_and_verified():
+    from backend.domains.llm_wiki.pdf_quote_matching import (
+        PageTextIndex, trial_layout_span, whole_page_trial,
+    )
+
+    def resolve(native, extracted, quote, flag=True):
+        index = PageTextIndex(native, tuple(range(len(native))))
+        return trial_layout_span(index, extracted, extracted, quote, lambda p: flag and p == 3)
+
+    native = "abc\ufffedxyz"
+    text = "abc-d X/y.sc/z.sc"
+    assert resolve(native, text, "abc-d") is None
+    with whole_page_trial():
+        assert resolve(native, text, "abc-d") == (0, 5)
+        assert resolve(native, text, "X/y.sc/z.sc") == (5, 3)
+        assert resolve(native, text, "abc-d", False) is None
+        assert resolve(native, text + "!", "abc-d") is None
+        assert resolve(native + "xyz", text + " xyz", "X/y.sc/z.sc") is None
+        assert resolve(native, text, "X/y.sc/k.sc") is None
+        assert resolve(native + "scz", text + " scz", "sc/z.sc") is None

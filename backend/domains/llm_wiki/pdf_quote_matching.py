@@ -305,3 +305,39 @@ def control_hyphen_span(index: PageTextIndex, quote: str,
         return None
     start = index.indices[first]
     return start, index.indices[end-1] - start + 1
+
+
+def trial_layout_span(index: PageTextIndex, extracted: str, context: str, quote: str,
+                      verified: Callable[[int], bool]) -> tuple[int, int] | None:
+    """Require full independent page agreement for small-cap glyph names and flagged dashes."""
+    import re
+
+    if (not _PAGE_TRIAL.get() or not context or not quote
+            or "".join(context.split()) != "".join(extracted.split())
+            or any(c in extracted + quote for c in ("\ufffe", "\ufffd", "\u00ad"))
+            or len(occurrences(compact(extracted), compact(quote))) != 1):
+        return None
+
+    raw = compact(extracted)
+    start, stop = occurrences(raw, compact(quote))[0]
+    glyph = re.compile(r"/([a-z])\.sc")
+    for match in glyph.finditer(raw):
+        if any(match.start() < edge < match.end() for edge in (start, stop)):
+            return None
+
+    def decoded(text: str) -> str:
+        return glyph.sub(r"\1", text)
+
+    native = "".join("-" if c == "\ufffe" and verified(p) else c
+                     for c, p in zip(index.text, index.indices, strict=True))
+    target = decoded(compact(quote))
+    if native != decoded(raw) or (target == compact(quote) and "-" not in target):
+        return None
+    hits = occurrences(native, target)
+    if len(hits) != 1:
+        return None
+    a, b = hits[0]
+    if a != len(decoded(raw[:start])) or b != len(decoded(raw[:stop])):
+        return None
+    first = index.indices[a]
+    return first, index.indices[b-1] - first + 1
