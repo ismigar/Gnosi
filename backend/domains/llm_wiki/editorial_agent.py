@@ -16,7 +16,7 @@ from .reading_coherence import coherence_observations
 from .reading_identity import canonical_hash
 from .synthesis_grounding import supported_note
 
-REVISION = "shadow-3"
+REVISION = "shadow-4"
 
 
 class Simulation:
@@ -91,8 +91,9 @@ def review(origins: list[Row], drafts: list[Row], notes: list[Row], language: st
            *, simulation: Simulation | None = None, previous: Row | None = None,
            warnings: list[str] | None = None, receipts: tuple[Retention, ...] = ()) -> Row:
     tools = Evidence(origins)
-    identity = canonical_hash([REVISION, tools.digest, language, drafts, notes, warnings or [],
+    sample_key = canonical_hash(["shadow-3", tools.digest, language, drafts, notes, warnings or [],
                                sorted((v.key, v.retained, v.prompt) for v in receipts)])
+    identity = canonical_hash([REVISION, sample_key])
     if (simulation is None and previous and previous.get("identity") == identity
             and previous.get("mode") == "local" and previous.get("seal") == canonical_hash(
                 {k: v for k, v in previous.items() if k != "seal"})):
@@ -123,7 +124,7 @@ def review(origins: list[Row], drafts: list[Row], notes: list[Row], language: st
         code = issue or ("semantic" if note.get("review_status") == "pending" or note.get("claim_findings")
                          else "coverage" if missing else "semantic" if reverse[i]["unsupported"] else "sample")
         # A stable spot check per document, independent of the model's positive verdicts.
-        if code == "sample" and i != int(identity[:8], 16) % len(notes):
+        if code == "sample" and i != int(sample_key[:8], 16) % len(notes):
             continue
         key = canonical_hash([identity, i, code])
         case: Row = dict(note=i, key=key, severity=severity(code), code=code, status="open",

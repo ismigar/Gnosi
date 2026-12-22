@@ -7,6 +7,7 @@ import re
 
 from .claim_alignment import incompatible, terms
 from .editorial_evidence import Evidence, Row
+from .editorial_relation import relation
 from .editorial_inventory import structural_match
 from .synthesis_grounding import supported_note
 
@@ -77,8 +78,10 @@ def trace(tools: Evidence, ideas: list[Row], notes: list[Row], language: str) ->
                 rank = (exact, 2 * overlap / max(1, len(tokens) + len(words)), i in idea["candidates"], -i, -j)
                 if best is None or rank > best:
                     best = rank
+        quotes = [tools.passage(k) for k in idea["sources"]
+                  if k in tools.segments and k not in tools.ambiguous] if len(books) == 1 else []
         if best is None:
-            idea["trace"] = dict(reasons=["no_match"])
+            idea["trace"] = dict(reasons=["no_match"], relation=relation(text, "", quotes))
             continue
         exact, score, linked, neg_i, neg_j = best
         i, j = -neg_i, -neg_j
@@ -88,6 +91,8 @@ def trace(tools: Evidence, ideas: list[Row], notes: list[Row], language: str) ->
             reasons.append("other_passage")
         if not exact and score < 0.3:
             reasons.append("weak_match")
-        idea["trace"] = dict(note=i, sentence=j, score=round(score, 4), reasons=reasons,
+        assessment = (relation(text, aligned, quotes) if linked else
+                      dict(kind="unverified", reason="other_passage", origin="local"))
+        idea["trace"] = dict(relation=assessment, note=i, sentence=j, score=round(score, 4), reasons=reasons,
                              shared=sorted(set(idea["sources"]) & sources[i]))
     return reverse
