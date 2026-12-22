@@ -8,6 +8,7 @@ from backend.domains.llm_wiki.editorial_agent import review
 from backend.services.reading_local_model import offline
 from calibrate_semantic_review import fingerprint, read
 from replay312 import adjudication
+from trace315 import match_claims, remove_sentence
 from retention315 import load_votes, receipts
 
 ROOT = Path("Etapa-3.15")
@@ -32,6 +33,8 @@ def main(out):
     if fingerprint(manifest12) != "63f7d3a37f67f9a8259403549169f44c122db3a41bbf9da2a7fdfb16b31e53d0":
         raise ValueError("Changed historical manifest")
     results, historic = {}, {}
+    findings = []
+    deletions = 0
     counts = Counter()
     for folder, digest in FREEZES.items():
         base = ROOT / folder
@@ -50,9 +53,22 @@ def main(out):
             if fingerprint(plan) != edition["plan_hash"] or fingerprint(origin) != edition["origin_hash"]:
                 raise ValueError("Changed plan or source")
             notes = data["checks"]["notes"]
+            deletions += remove_sentence(notes)
             report = review([origin], plan["notes"], notes, "ca", receipts=receipts(origin, plan, data, votes))
             if report["automatic_approval"] or report["provider_usd"] != "0":
                 raise ValueError("Expected offline inspection")
+            if any(row["unsupported"] for row in report["reverse"]):
+                from backend.domains.llm_wiki.running_head import verified_heading
+                from backend.domains.llm_wiki.parallel_contrast import bilingual_trial
+                from backend.domains.llm_wiki.synthesis_grounding import supported_note
+                source = dict(origin, _annotation_pdf_path=inputs[key]["pdf"], _annotation_pdf_sha256=edition["pdf_sha256"])
+                for row in report["reverse"]:
+                    note = notes[row["note"]]
+                    if row["unsupported"] and (heading := verified_heading(note, [source])):
+                        with bilingual_trial([heading]):
+                            if supported_note(note["body_md"], [note], "ca"):
+                                row["confirmed_heading"] = heading
+                report["seal"] = fingerprint({k: v for k, v in report.items() if k != "seal"})
             counts.update(c["code"] for c in report["cases"])
             results[key] = report["seal"]
             (out / (key + ".json")).write_text(json.dumps(report, ensure_ascii=False))
@@ -65,13 +81,20 @@ def main(out):
                 for i, record in enumerate(prior["revisions"]):
                     if record["pending"]:
                         name = f'{key}-{record["page"]}'
-                        case, _ = targets[name]
+                        case, reference = targets[name]
                         if original[i]["body_md"] != case["draft"]:
                             raise ValueError("Changed earlier draft")
+                        draft, = prior["edition"]["edits"][i]["replaces"]
+                        findings.extend(match_claims(case, reference, baseline, i, draft-1))
                         historic[name] = next((c["code"] for c in baseline["cases"] if c["note"] == i), "miss")
     if len(results) != 42 or set(historic) != set(targets) or set(historic.values()) != {"coverage"}:
         raise ValueError("Incomplete regression")
-    (out / "index.json").write_text(json.dumps(dict(results=results, earlier=historic, counts=counts), indent=2))
+    if sorted(r["id"] for r in findings) != list(range(1, 17)):
+        raise ValueError("Incomplete individual evaluation")
+    (out / "claims.json").write_text(json.dumps(findings, indent=2))
+    if any(not r["flagged"] for r in findings if r["label"] == "missing"):
+        raise ValueError("Missed known omission")
+    (out / "index.json").write_text(json.dumps(dict(results=results, earlier=historic, counts=counts, deletions=deletions), indent=2))
     print(len(results), counts, historic)
 
 

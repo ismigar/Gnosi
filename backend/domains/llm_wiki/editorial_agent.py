@@ -10,12 +10,13 @@ from .editorial_calibration import Retention, calibrate
 from .claim_final import check_final_notes
 from .editorial_evidence import Evidence, Row, inventory, severity
 from .editorial_inventory import missing_sentences
+from .editorial_trace import trace
 from .note_language import mismatched_fields
 from .reading_coherence import coherence_observations
 from .reading_identity import canonical_hash
 from .synthesis_grounding import supported_note
 
-REVISION = "shadow-2"
+REVISION = "shadow-3"
 
 
 class Simulation:
@@ -98,6 +99,7 @@ def review(origins: list[Row], drafts: list[Row], notes: list[Row], language: st
         return deepcopy(previous)
     ideas = inventory(drafts, notes)
     calibrate(tools, drafts, notes, ideas, language, receipts)
+    reverse = trace(tools, ideas, notes, language)
     grouped: list[list[Row]] = [[] for _ in notes]
     for idea in ideas:
         for i in idea["candidates"]:
@@ -107,9 +109,11 @@ def review(origins: list[Row], drafts: list[Row], notes: list[Row], language: st
     def priority(i: int) -> int:
         if notes[i].get("review_status") == "pending" or notes[i].get("claim_findings"):
             return 0
-        if any(a.get("conflict") for a in grouped[i]):
+        if reverse[i]["unsupported"] or any(a.get("conflict") for a in grouped[i]):
             return 1
-        return 2 if any(a["status"] == "unverified" for a in grouped[i]) else 3
+        if any(a["trace"]["reasons"] for a in grouped[i] if a["status"] == "unverified"):
+            return 2
+        return 3 if any(a["status"] == "unverified" for a in grouped[i]) else 4
 
     for i in sorted(range(len(notes)), key=priority):
         note = notes[i]
@@ -117,13 +121,14 @@ def review(origins: list[Row], drafts: list[Row], notes: list[Row], language: st
         related = grouped[i]
         missing = [a for a in related if a["status"] == "unverified"]
         code = issue or ("semantic" if note.get("review_status") == "pending" or note.get("claim_findings")
-                         else "coverage" if missing else "sample")
+                         else "coverage" if missing else "semantic" if reverse[i]["unsupported"] else "sample")
         # A stable spot check per document, independent of the model's positive verdicts.
         if code == "sample" and i != int(identity[:8], 16) % len(notes):
             continue
         key = canonical_hash([identity, i, code])
         case: Row = dict(note=i, key=key, severity=severity(code), code=code, status="open",
                          ideas=[a["id"] for a in missing], before=canonical_hash(note))
+        case["priority"] = 0 if issue else priority(i)
         cases.append(case)
         if issue:
             continue
@@ -169,7 +174,19 @@ def review(origins: list[Row], drafts: list[Row], notes: list[Row], language: st
                     if verdict and verdict.get("approved") is False:
                         case["status"] = "rolled_back"
                 break
-    report: Row = dict(identity=identity, revision=REVISION, automatic_approval=False,
+    # Batches are indices, not approvals. Keep the individual cases and all vetoes.
+    batches = []
+    by_source: dict[tuple[int, ...], list[Row]] = {}
+    for case in cases:
+        if case["code"] == "coverage":
+            books = tuple(sorted({tools.source[k] for k in reverse[case["note"]]["segments"]}))
+            by_source.setdefault(books, []).append(case)
+    for group in by_source.values():
+        for start in range(0, len(group), 4):
+            chunk = group[start:start+4]
+            batches.append(dict(keys=[c["key"] for c in chunk], priority=min(c["priority"] for c in chunk),
+                                ideas=list(dict.fromkeys(uid for c in chunk for uid in c["ideas"]))))
+    report: Row = dict(reverse=reverse, batches=batches, identity=identity, revision=REVISION, automatic_approval=False,
                        mode="simulation" if simulation else "local", provider_usd="0",
                        simulated_usd=str(simulation.used) if simulation else "0",
                        warnings=list(warnings or []), inventory=ideas, cases=cases,
