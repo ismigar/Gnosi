@@ -98,13 +98,15 @@ def prepare(k, row, origin, raw):
     return base, plan, answers
 
 
-def complete(base, answers):
+def complete(base, answers, blocked=()):
     """Offer intact paid note sentences and short original thesis evidence as fallbacks."""
     from semantic_receipts import evidence
     ev = evidence(base)
     edition = base["edition"]
     fallback = dict(notes=[], summary=[], thesis=[])
     for edit in edition["edits"]:
+        if set(edit["pages"]).intersection(blocked):
+            continue
         pool = [ev.index(c)+1 for c in edit["citations"] if c in ev]
         for line in sentences(edit["body_md"]):
             if pool and 9 <= len(line.split()) <= 31 and line.endswith("."):
@@ -189,6 +191,15 @@ def recover(case, row, origin, raw, frozen):
         if fingerprint(prior) != frozen["edition"]:
             raise ValueError("Changed prior edition")
         edition = prior["edition"]
+        old, _, thesis = edition["answer"]["summary"].partition("<resource-thesis>")
+        if len(old.strip().splitlines()) < 4:
+            trial = dict(base, edition=deepcopy(edition))
+            complete(trial, answers, frozen["pending"])
+            proposal = trial["edition"]
+            new, _, revised = proposal["answer"]["summary"].partition("<resource-thesis>")
+            if (thesis == revised and set(old.splitlines()) < set(new.splitlines())
+                    and not validate(base, proposal, row, plan)["issues"]):
+                edition = proposal
     else:
         complete(base, answers)
         edition = base["edition"]
@@ -207,7 +218,9 @@ def recover(case, row, origin, raw, frozen):
     remaining = sorted(set(frozen.get("pending", [])) | {x["page"] for x in changes})
     if "edition" not in frozen:
         remaining = sorted(e["pages"][0] for e in edition["edits"])
+    summary_changed = "edition" not in frozen or prior["edition"]["answer"] != edition["answer"]
     return dict(edition=edition, checks=checks, changes=changes, review_pages=remaining,
+                summary_requires_review=summary_changed,
                 previous=frozen, automatic_approval=False)
 
 
