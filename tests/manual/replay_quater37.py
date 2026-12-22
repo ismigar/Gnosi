@@ -109,7 +109,7 @@ def contributions(before, after, addition, ask):
     return evidence
 
 
-def run(k, row, origin, raw, prior, ask):
+def run(k, row, origin, raw, prior, ask, strategy=None):
     base, plan, answers = prepare(k, row, origin, raw)
     result = deepcopy(prior)
     edition = result["edition"]
@@ -129,7 +129,12 @@ def run(k, row, origin, raw, prior, ask):
             continue
         page = r["page"]
         draft = next(d for d in answers[0]["notes"] if d["page"] == page)
-        ledger = [diagnose(line, n, draft["ids"], ask) for line in r["losses"]]
+        ledger = [
+            strategy.diagnose(line, n, draft["ids"], ask, row["pdf"])
+            if strategy
+            else diagnose(line, n, draft["ids"], ask)
+            for line in r["losses"]
+        ]
         trace = dict(page=page, ledger=ledger, attempts=[])
         changes.append(trace)
         best = r
@@ -139,7 +144,11 @@ def run(k, row, origin, raw, prior, ask):
             remaining = [
                 (d["claim"], d["proposal"]) for d in ledger if d["claim"] in best["losses"]
             ]
-            for candidate, removed, addition in options(old, remaining):
+            choices = []
+            proposals = (
+                strategy.candidates(old, remaining, ledger) if strategy else options(old, remaining)
+            )
+            for candidate, removed, addition in proposals:
                 attempt = dict(candidate=fingerprint(candidate), replaced=removed)
                 trace["attempts"].append(attempt)
                 body = candidate["body_md"]
@@ -173,20 +182,29 @@ def run(k, row, origin, raw, prior, ask):
                 if not attempt["contributions"]:
                     attempt.update(rejected="unsubstantiated recovery")
                     continue
+                if strategy and not strategy.grounded(
+                    old, addition, [x["claim"] for x in attempt["contributions"]], ask
+                ):
+                    attempt.update(rejected="unconfirmed addition")
+                    continue
                 trial = deepcopy(edition)
                 trial["edits"][pos] = candidate
                 issues = check(trial)["issues"]
                 if issues:
                     attempt.update(issues=issues)
                     continue
-                edition["edits"][pos] = candidate
-                if removed:
-                    replaced.append(removed)
-                attempt["accepted"] = True
-                best = record
+                score = strategy.rank(record, body, addition) if strategy else ()
+                choices.append((score, attempt, candidate, removed, record))
+                if not strategy:
+                    break
+                attempt["score"] = list(score)
+            if not choices:
                 break
-            else:
-                break
+            _, attempt, candidate, removed, best = min(choices, key=lambda item: item[0])
+            edition["edits"][pos] = candidate
+            if removed:
+                replaced.append(removed)
+            attempt["accepted"] = True
         print(k, page, len(trace["attempts"]), len(best["losses"]), best["pending"], flush=True)
     reviews = audit(edition, claims, ask)
     summary = review_summary(edition, ask)
@@ -209,13 +227,17 @@ def run(k, row, origin, raw, prior, ask):
     return result
 
 
-def main(out, model=None):
+def main(out, model=None, strategy=None):
     sys.addaudithook(offline)
     rows, origins, raw = sources(CASES)
-    frozen = read(BASE / "freeze.json")
-    if fingerprint(frozen) != FREEZE or fingerprint([origins, raw]) != frozen["inputs"]:
+    base = strategy.BASE if strategy else BASE
+    frozen = read(base / "freeze.json")
+    if (
+        fingerprint(frozen) != (strategy.FREEZE if strategy else FREEZE)
+        or fingerprint([origins, raw]) != frozen["inputs"]
+    ):
         raise ValueError("Changed trial")
-    cache = Path("Etapa-3.7-quater/local")
+    cache = strategy.CACHE if strategy else Path("Etapa-3.7-quater/local")
 
     def missing(query):
         return read(cache / (fingerprint(query) + ".json"))
@@ -228,15 +250,17 @@ def main(out, model=None):
             old = ROOT / "local" / (fingerprint(query) + ".json")
             if not old.exists():
                 old = Path("Etapa-3.7-ter/local") / old.name
+            if strategy and not old.exists():
+                old = Path("Etapa-3.7-quater/local") / old.name
             return read(old) if old.exists() else infer(query)
 
         controls(ask)
         coverage_review.controls(ask)
         for k in CASES:
-            prior = read(BASE / (k + ".json"))
+            prior = read(base / (k + ".json"))
             if fingerprint(prior) != frozen["results"][k]:
                 raise ValueError("Changed prior")
-            value = run(k, rows[k], origins[k], raw, prior, ask)
+            value = run(k, rows[k], origins[k], raw, prior, ask, strategy)
             hashes[k] = fingerprint(value)
             (out / (k + ".json")).write_text(json.dumps(value, ensure_ascii=False))
     (out / "freeze.json").write_text(json.dumps(dict(inputs=frozen["inputs"], results=hashes)))
