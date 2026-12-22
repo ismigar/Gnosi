@@ -5,6 +5,7 @@ from decimal import Decimal
 import re
 import unicodedata
 
+from .editorial_correspondence import correspondence
 from .editorial_evidence import Row
 from .reading_identity import canonical_hash
 
@@ -89,7 +90,8 @@ def _negated_phrase(left: list[str], right: list[str], source: list[list[str]]) 
     return ""
 
 
-def relation(target: str, anchor: str, quotes: list[str], *, coverage: str = "", support: str = "") -> Row:
+def relation(target: str, anchor: str, quotes: list[str], *, coverage: str = "", support: str = "",
+             context: str | None = None) -> Row:
     """Keep uncertainty explicit when a selected excerpt cannot settle the relation."""
     def result(kind: str, reason: str) -> Row:
         return dict(kind=kind, reason=reason, origin="local")
@@ -127,6 +129,10 @@ def relation(target: str, anchor: str, quotes: list[str], *, coverage: str = "",
         return result("reformulation", "equivalent_wording")
     if coverage in {"missing", "partial"}:
         return result("omission", coverage)
+    match = (correspondence(target, anchor, quotes) if context is None else
+             correspondence(target, anchor, [context], quote=quotes[0]))
+    if match:
+        return result(*match)
     if coverage == "present":
         return result("possible_reformulation", "model_coverage")
     # A translated term inside an otherwise unchanged sentence is a
@@ -167,7 +173,7 @@ def adjudicate(target: str, note: str, anchor: str, quote: str, context: str,
     key = canonical_hash([target, note, anchor, quote, context, coverage, support])
     finding = reviewed.get(key)
     if finding is None:
-        return relation(target, anchor, [quote], coverage=coverage, support=support)
+        return relation(target, anchor, [quote], coverage=coverage, support=support, context=context)
     if finding["kind"] not in _REVIEWED or not str(finding["reason"]).strip():
         raise ValueError("Invalid editorial finding")
     return dict(kind=finding["kind"], reason=finding["reason"], origin="reviewed", key=key)

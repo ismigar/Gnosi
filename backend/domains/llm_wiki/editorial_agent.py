@@ -16,7 +16,7 @@ from .reading_coherence import coherence_observations
 from .reading_identity import canonical_hash
 from .synthesis_grounding import supported_note
 
-REVISION = "shadow-4"
+REVISION = "shadow-5"
 
 
 class Simulation:

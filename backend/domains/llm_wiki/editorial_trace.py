@@ -6,6 +6,7 @@ from heapq import nsmallest
 import re
 
 from .claim_alignment import incompatible, terms
+from .editorial_correspondence import correspondence
 from .editorial_evidence import Evidence, Row
 from .editorial_relation import relation
 from .editorial_inventory import structural_match
@@ -80,6 +81,19 @@ def trace(tools: Evidence, ideas: list[Row], notes: list[Row], language: str) ->
                     best = rank
         quotes = [tools.passage(k) for k in idea["sources"]
                   if k in tools.segments and k not in tools.ambiguous] if len(books) == 1 else []
+        # A translated quotation can have almost no lexical overlap with
+        # its paraphrase. Require a unique match within shared segments.
+        if quotes and (best is None or not best[0]):
+            matches = []
+            for pos in idea["candidates"]:
+                shared = sorted(set(idea["sources"]) & sources[pos])
+                passages = [tools.passage(k) for k in shared]
+                for line, (body, words_here) in enumerate(sentences[pos]):
+                    if passages and correspondence(text, body, passages):
+                        score = 2 * len(words_here & words) / max(1, len(words_here) + len(words))
+                        matches.append((False, score, True, -pos, -line))
+            if len(matches) == 1:
+                best = matches[0]
         if best is None:
             idea["trace"] = dict(reasons=["no_match"], relation=relation(text, "", quotes))
             continue
@@ -91,7 +105,8 @@ def trace(tools: Evidence, ideas: list[Row], notes: list[Row], language: str) ->
             reasons.append("other_passage")
         if not exact and score < 0.3:
             reasons.append("weak_match")
-        assessment = (relation(text, aligned, quotes) if linked else
+        passages = [tools.passage(k) for k in sorted(set(idea["sources"]) & sources[i])]
+        assessment = (relation(text, aligned, passages) if linked else
                       dict(kind="unverified", reason="other_passage", origin="local"))
         idea["trace"] = dict(relation=assessment, note=i, sentence=j, score=round(score, 4), reasons=reasons,
                              shared=sorted(set(idea["sources"]) & sources[i]))
