@@ -32,10 +32,21 @@ def test_conditions_and_alternatives_are_not_interchangeable():
 
 def test_dont_import_stale_feedback_or_editorial_instructions():
     quote = "No es el número de casos sino la calidad de la investigación."
-    assert not choices(quote, reasons=["Falta «la calidad de la investigación»: Cal afegir el motiu."])
+    for feedback in ("Cal afegir el motiu.", "El nombre de casos és l'únic criteri rellevant."):
+        rows = choices(quote, reasons=["Falta «la calidad de la investigación»: "+feedback])
+        assert rows == [("source contrast", f"«{quote[:-1]}».", [dict(page=3, quote=quote)])]
     assert not choices(quote, reasons=["Falta «una referència diferent»: La causa és la qualitat."])
 
 
 def test_no_combining_labels_from_different_passages():
     clue = "The result is presumably correct unless a prior step was false."
     assert not choices(clue, "Sample (D) supports claim (C).", "Restriction (R) is qualified (Q).")
+
+
+def test_saved_comparison_needs_joint_evidence_and_unambiguous_owner():
+    pair = ("de ayer; mientras el uno habla, el otro escucha; mientras el uno duda, "
+            "el otro sabe que la causa de su enfado sigue intacta.")
+    context = "Las preguntas sobre la causa del maestro revelan su enfado."
+    other = "La duda sobre la causa del alumno explica el enfado."
+    assert choices(pair, context)[0][0] == "linked contrast"
+    assert all(kind != "linked contrast" for kind, *_ in choices(pair, context, other))

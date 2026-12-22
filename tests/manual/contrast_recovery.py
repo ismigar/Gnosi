@@ -1,7 +1,7 @@
 """Find unrepresented contrasts in original evidence, without reference answers."""
 import re
 
-from quater_selection import declarative, overlap, sentences, terms
+from quater_selection import overlap, sentences, terms
 
 
 def native_spacing(quote, native):
@@ -85,9 +85,21 @@ def candidates(edit, pool, drafts, reasons, native):
         if "correction" in cues:
             for reason in reasons:
                 anchors = re.findall("«([^»]+)»", reason)
-                line = declarative(reason)
-                if line and any(len(a.split()) >= 3 and a in text for a in anchors):
-                    yield "review", line, [c]
+                # Feedback locates an omitted contrast, but is never a source
+                # of new assertions. Quote both halves of the original together.
+                if (any(len(a.split()) >= 3 and a in text for a in anchors)
+                        and len(text.split()) <= 60 and text.endswith(".")
+                        and not re.search(r"\[|\]|https?://", text)):
+                    pair = re.search(
+                        r"\bnot (with|for|by|from) [^,;]+, but \1 ([^,;]+), the [^,;]+", text, re.I)
+                    if pair and pair[0] in original:
+                        # Keep both parallel complements together. The original
+                        # passage remains cited, including its whole apposition.
+                        stop = pair.end(2)
+                        focus = text[pair.start():stop]
+                        yield "paired contrast", "«"+focus+"».", [c, dict(c, quote=focus)]
+                    yield "source contrast", "«"+text[:-1]+"».", [c]
+                    break
             cues.discard("correction")
         if not cues:
             continue
@@ -115,6 +127,18 @@ def candidates(edit, pool, drafts, reasons, native):
                                 and len(overlap(terms(line), terms(parts[0]))) >= 2
                                 and not re.search(r"\b(?:no|mai|sempre|després)\b", line, re.I)):
                             yield kind, line, links + [next_span] + [dict(c, quote=t) for t in parts]
+        # In a parallel list the last comparison may refer to "the other".
+        # Surface an explicit possessor only when the page itself names one,
+        # with both the same head noun and a second shared content word.
+        if kind == "voices" and excerpt != text and text[0].islower():
+            match = re.search(r"\b(el otro|la otra) (?:sabe|dice|cree|considera) que ((?:la|el) (\w+) de su (\w+).+)", excerpt)
+            if match:
+                subject, detail = match[3], match[4]
+                owners = [(m[0], row) for row in pool if detail in terms(row["quote"])
+                          for m in re.finditer(r"\b(?:las|los|la|el) "+re.escape(subject)+r"s? del \w+\b", row["quote"])]
+                if len(owners) == 1:
+                    owner, row = owners[0]
+                    yield "linked contrast", f"«{owner}»: «{match[2].rstrip('.')}».", links + [row]
         if kind == "decision" and i and re.match(r"^(?:Es|It) ", excerpt):
             prev = sentences(pool[i-1]["quote"])[-1]
             if 3 <= len(prev.split()) <= 16:
@@ -131,4 +155,5 @@ def candidates(edit, pool, drafts, reasons, native):
                     if (line not in body and len(overlap(terms(line), terms(previous["quote"]))) >= 2
                             and line.endswith(".") and 8 <= len(line.split()) <= 30):
                         yield kind, line+" «"+excerpt.rstrip(".")+"».", cited
-        yield kind, "«"+excerpt.rstrip(".")+"».", links
+        outer = ("“", "”") if "«" in excerpt else ("«", "»")
+        yield kind, outer[0]+excerpt.rstrip(".")+outer[1]+".", links
