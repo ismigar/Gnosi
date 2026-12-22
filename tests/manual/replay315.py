@@ -8,6 +8,7 @@ from backend.domains.llm_wiki.editorial_agent import review
 from backend.services.reading_local_model import offline
 from calibrate_semantic_review import fingerprint, read
 from replay312 import adjudication
+from retention315 import load_votes, receipts
 
 ROOT = Path("Etapa-3.15")
 FREEZES = {
@@ -24,7 +25,12 @@ def main(out):
     out.mkdir(mode=0o700)
     inputs = {k: v for stage in ("2-ter", "4", "5", "6", "7")
               for k, v in read(Path(f"Etapa-3.{stage}/inputs.json")).items()}
+    votes = load_votes(Path("."))
     targets = adjudication()
+    historic_base = Path("Etapa-3.12/Validated")
+    manifest12 = read(historic_base / "freeze.json")
+    if fingerprint(manifest12) != "63f7d3a37f67f9a8259403549169f44c122db3a41bbf9da2a7fdfb16b31e53d0":
+        raise ValueError("Changed historical manifest")
     results, historic = {}, {}
     counts = Counter()
     for folder, digest in FREEZES.items():
@@ -44,7 +50,7 @@ def main(out):
             if fingerprint(plan) != edition["plan_hash"] or fingerprint(origin) != edition["origin_hash"]:
                 raise ValueError("Changed plan or source")
             notes = data["checks"]["notes"]
-            report = review([origin], plan["notes"], notes, "ca")
+            report = review([origin], plan["notes"], notes, "ca", receipts=receipts(origin, plan, data, votes))
             if report["automatic_approval"] or report["provider_usd"] != "0":
                 raise ValueError("Expected offline inspection")
             counts.update(c["code"] for c in report["cases"])
@@ -52,8 +58,10 @@ def main(out):
             (out / (key + ".json")).write_text(json.dumps(report, ensure_ascii=False))
             if data.get("assisted_editorial"):
                 prior = read(Path("Etapa-3.12/Validated") / (key + ".json"))
+                if fingerprint(prior) != manifest12["results"][key] or prior["edition"]["plan_hash"] != edition["plan_hash"]:
+                    raise ValueError("Changed historical comparison")
                 original = prior["checks"]["notes"]
-                baseline = review([origin], plan["notes"], original, "ca")
+                baseline = review([origin], plan["notes"], original, "ca", receipts=receipts(origin, plan, prior, votes))
                 for i, record in enumerate(prior["revisions"]):
                     if record["pending"]:
                         name = f'{key}-{record["page"]}'
@@ -61,7 +69,7 @@ def main(out):
                         if original[i]["body_md"] != case["draft"]:
                             raise ValueError("Changed earlier draft")
                         historic[name] = next((c["code"] for c in baseline["cases"] if c["note"] == i), "miss")
-    if len(results) != 42 or set(historic) != set(targets):
+    if len(results) != 42 or set(historic) != set(targets) or set(historic.values()) != {"coverage"}:
         raise ValueError("Incomplete regression")
     (out / "index.json").write_text(json.dumps(dict(results=results, earlier=historic, counts=counts), indent=2))
     print(len(results), counts, historic)

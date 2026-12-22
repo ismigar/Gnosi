@@ -6,6 +6,7 @@ from decimal import Decimal
 import re
 
 from .chunking import records
+from .editorial_calibration import Retention, calibrate
 from .claim_final import check_final_notes
 from .editorial_evidence import Evidence, Row, inventory, severity
 from .editorial_inventory import missing_sentences
@@ -14,7 +15,7 @@ from .reading_coherence import coherence_observations
 from .reading_identity import canonical_hash
 from .synthesis_grounding import supported_note
 
-REVISION = "shadow-1"
+REVISION = "shadow-2"
 
 
 class Simulation:
@@ -80,31 +81,41 @@ def investigate(tools: Evidence, note: Row, ideas: list[Row]) -> Row:
     citations = records(note.get("citations"))
     segments = sorted({str(c["segment_id"]) for c in citations})
     context = {key: tools.neighbours(key) for key in segments}
-    query = next((idea["text"] for idea in ideas if idea["status"] != "literal"), "")
+    query = next((idea["text"] for idea in ideas if idea["status"] == "unverified"), "")
     hits = tools.search(segments[0], query[:160]) if query else []
     return dict(context=context, hits=hits, citations=len(citations))
 
 
 def review(origins: list[Row], drafts: list[Row], notes: list[Row], language: str,
            *, simulation: Simulation | None = None, previous: Row | None = None,
-           warnings: list[str] | None = None) -> Row:
+           warnings: list[str] | None = None, receipts: tuple[Retention, ...] = ()) -> Row:
     tools = Evidence(origins)
-    identity = canonical_hash([REVISION, tools.digest, language, drafts, notes, warnings or []])
+    identity = canonical_hash([REVISION, tools.digest, language, drafts, notes, warnings or [],
+                               sorted((v.key, v.retained, v.prompt) for v in receipts)])
     if (simulation is None and previous and previous.get("identity") == identity
             and previous.get("mode") == "local" and previous.get("seal") == canonical_hash(
                 {k: v for k, v in previous.items() if k != "seal"})):
         return deepcopy(previous)
     ideas = inventory(drafts, notes)
+    calibrate(tools, drafts, notes, ideas, language, receipts)
     grouped: list[list[Row]] = [[] for _ in notes]
     for idea in ideas:
         for i in idea["candidates"]:
             grouped[i].append(idea)
     cases: list[Row] = []
     investigations = 0
-    for i, note in enumerate(notes):
+    def priority(i: int) -> int:
+        if notes[i].get("review_status") == "pending" or notes[i].get("claim_findings"):
+            return 0
+        if any(a.get("conflict") for a in grouped[i]):
+            return 1
+        return 2 if any(a["status"] == "unverified" for a in grouped[i]) else 3
+
+    for i in sorted(range(len(notes)), key=priority):
+        note = notes[i]
         issue = tools.issue(note)
         related = grouped[i]
-        missing = [a for a in related if not a["retained"]]
+        missing = [a for a in related if a["status"] == "unverified"]
         code = issue or ("semantic" if note.get("review_status") == "pending" or note.get("claim_findings")
                          else "coverage" if missing else "sample")
         # A stable spot check per document, independent of the model's positive verdicts.
