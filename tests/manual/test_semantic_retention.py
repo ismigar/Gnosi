@@ -55,3 +55,13 @@ def test_consolidation_cannot_reuse_review_when_condition_or_evidence_is_lost():
     result = consolidate(reviewed, [dict(page=8)], candidates, lambda _: [], checked)
     assert result["pending"] == [8] and result["edition"] == edition
     assert len(result["audit"][0]["rejected"]) == 2
+
+
+def test_decision_hash_survives_mixed_width_page_numbers():
+    prior = deepcopy(PRIOR)
+    prior["edition"]["edits"].append(dict(NOTE, pages=[10], replaces=[2]))
+    packet = dict(PACKET, notes=[ROW, dict(ROW, page=10, ids=[2])])
+    spans = [SPAN, dict(SPAN, page=10)]
+    edition, _ = apply_reviews(prior, packet, spans)
+    result = verified_snapshot(prior, packet, spans, edition, checked)
+    assert fingerprint(result) == fingerprint(json.loads(json.dumps(result)))

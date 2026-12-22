@@ -20,7 +20,7 @@ def apply_reviews(prior, packet, spans):
     decisions = {}
     for record in packet["notes"]:
         page = record["page"]
-        if type(page) is not int or page not in pages or page in decisions:
+        if type(page) is not int or page not in pages or str(page) in decisions:
             raise ValueError("Unexpected or duplicate review")
         edit = pages[page]
         text = record["text"]
@@ -40,9 +40,9 @@ def apply_reviews(prior, packet, spans):
             edit.pop("selected", None)
             edit.update(body_md=text, reason=record["why"])
             edit["citations"].extend(c for c in linked if c not in edit["citations"])
-        decisions[page] = dict(changed=changed, reason=record["why"],
+        decisions[str(page)] = dict(changed=changed, reason=record["why"],
                                evidence=fingerprint(linked), reviewed=fingerprint(edit))
-    if not set(prior["review_pages"]) <= decisions.keys():
+    if not set(map(str, prior["review_pages"])) <= decisions.keys():
         raise ValueError("Missing page review")
     lines = edition["answer"]["summary"].splitlines()
     positions = [i for i, t in enumerate(lines) if t not in ("<resource-thesis>", "</resource-thesis>")]
