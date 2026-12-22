@@ -45,3 +45,24 @@ def test_rollback_and_unresolved_review_are_independent():
     assert start["edition"]["edits"][0]["body_md"] == "old"
     with pytest.raises(ValueError, match="complete"):
         consolidate(start, alerts, candidates, lambda e: [], lambda e: dict(issues=["conflict"]))
+
+
+def test_reviewer_request_stays_open_even_with_lexical_overlap():
+    from quater_selection import options
+
+    reason = "Falta context: Afegeix una frase sobre la protesta estudiantil."
+    source = ("review", dict(page=1, reason=reason), "issues")
+    edit = dict(body_md="Una altra qüestió.", pages=[1], citations=[], replaces=[1])
+    alert = dict(page=1, finding=reason, contrasts=[])
+    choices = list(options(edit, alert, [source], [dict(page=1, quote="La protesta estudiantil.")]))
+    assert choices == []
+    result = consolidate(dict(edition=dict(edits=[edit])), [alert], {1: choices},
+                         lambda e: [], lambda e: dict(issues=[]))
+    assert result["pending"] == [1]
+
+
+def test_diagram_support_requires_joint_labels():
+    from quater_selection import label_links
+
+    pool = [dict(quote="Region (XY)."), dict(quote="XY connects with A."), dict(quote="XY and AB.")]
+    assert label_links("El circuit (XY) activa la zona (A).", pool) == [pool[1]]

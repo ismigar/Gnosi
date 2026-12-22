@@ -26,6 +26,13 @@ def declarative(reason):
     if not sep or not re.search(r"omet|explicita|falta|qualificació|distinció|contrast", lead, re.I):
         return ""
     line = sentences(body)[0]
+    # Accept only descriptive reviewer clauses with an explicit noun phrase.
+    # An unmarked command or editing suggestion is not a source statement.
+    if not re.match(r"^(?:[Ee]l |[Ll]a |[Ee]ls |[Ll]es |[Ll][’'])", line):
+        return ""
+    if re.search(r"\b(?:afegeix\w*|afegiu|inclou\w*|inclog\w*|cal|explicita\w*|hauria|"
+                 r"ha de|s’ha|suggereix\w*|revis\w*|correg\w*|incorpor\w*|omet\w*)\b", line, re.I):
+        return ""
     if (re.search(r"\b(?:afegiu|cal afegir|corregeix|nota|text|fragment|pàgina|substitu\w*)\b", line, re.I)
             or not line.endswith(".") or line.startswith(("són ", "no rebutja", "però "))):
         return ""
@@ -88,6 +95,14 @@ def formulations(line):
         yield f"{match[1]}. {match[3][0].upper() + match[3][1:]} aquestes {match[2]}."
 
 
+def label_links(line, pool):
+    """A relation between diagram labels needs source text containing both labels."""
+    labels = set(re.findall(r"\(([A-Z]{1,6})\)", line))
+    if len(labels) < 2:
+        return []
+    return [c for c in pool if labels <= set(re.findall(r"\b[A-Z]{1,6}\b", c["quote"]))]
+
+
 def options(edit, alert, sources, evidence):
     page, = edit["pages"]
     body = edit["body_md"]
@@ -112,6 +127,10 @@ def options(edit, alert, sources, evidence):
             if not score:
                 continue
             links = list(edit["citations"])
+            labels = label_links(line, pool)
+            if len(set(re.findall(r"\(([A-Z]{1,6})\)", line))) >= 2 and not labels:
+                continue
+            links.extend(c for c in labels if c not in links)
             words = terms(line)
             matches = [(len(overlap(words, terms(c["quote"]))), c) for c in pool]
             top = sorted(matches, key=lambda x: -x[0])[:3]
