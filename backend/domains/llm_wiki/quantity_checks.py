@@ -32,6 +32,21 @@ def _values(text: str) -> set[tuple[str, str]]:
     return {(m[1].replace("−", "-"), re.sub(r"\s+", " ", m[2] or "")) for m in _NUMBER.finditer(text)}
 
 
+def _numeric_prose(text: str, literals: set[str]) -> str:
+    """Isolate complete verbatim evidence paragraphs from the author's own figures."""
+    paragraphs = text.split("\n\n")
+    if len(paragraphs) < 2:
+        return text
+    retained: list[str] = []
+    for part in paragraphs:
+        if (retained and retained[-1].endswith((".", "!", "?")) and part.startswith("“")
+                and part.endswith((".”", "!”", "?”")) and part[1:-1] in literals
+                and part[1].isupper() and part.count("“") == part.count("”") == 1):
+            continue
+        retained.append(part)
+    return "\n\n".join(retained)
+
+
 def _structures(claim: str, evidence: str) -> bool:
     # Preserve ordered dates and ranges even when every individual digit is supported.
     digits = set(re.findall(r"\d+", claim))
@@ -111,6 +126,11 @@ def discrepancies(note: dict[str, Any], sources: list[dict[str, object]] | None 
     if not missing:
         if sources is not None and _cut_quote(note, sources):
             return ["Verify the full numeric statement in the original beyond the quoted boundaries."]
+        literals = {str(c.get("quote", "")) for c in records(note.get("citations"))}
+        body = _numeric_prose(str(note.get("body_md", "")), literals)
+        if body != note.get("body_md", ""):
+            note = dict(note, body_md=body)
+            claim = f"{note.get('title', '')} {body}"
         if _structures(claim, evidence):
             return ["Verify the full date or range, including both endpoints."]
         from backend.domains.llm_wiki.quantity_equivalence import equivalent
