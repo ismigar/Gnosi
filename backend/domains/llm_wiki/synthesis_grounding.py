@@ -195,3 +195,14 @@ def _repair(worker: ContextualReader, reviewer: ReviewRuntime, claim: str, quote
     result = bounded_sentence(worker, reviewer.identity, prompt, lambda: worker.ask(
         "synthesis-claim-" + fingerprint(prompt)[:24], "source-synthesis", prompt, validate, MAP_SCHEMA, executor=reviewer))
     return str(result["summary"]).strip()
+
+
+def supported_note(text: str, notes: list[dict[str, object]], language: str) -> bool:
+    """Apply the same scoped language rules as check_final_notes to saved prose."""
+    from .note_language import _code
+    from .parallel_contrast import bilingual_trial, trial_active
+
+    if _code(language) == "ca" and not trial_active():
+        with bilingual_trial():
+            return supported_saved(text, notes)
+    return supported_saved(text, notes)

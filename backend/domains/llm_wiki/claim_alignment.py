@@ -110,8 +110,8 @@ def _unmatched(claim: str, clauses: list[str]) -> bool:
         if any(direction) and any(_direction(part)) and direction != _direction(part):
             continue
         if CONDITION.search(part) and not conditional_frames(part) <= conditional_frames(claim):
-            from backend.domains.llm_wiki.parallel_contrast import preserves_contrast
-            if not preserves_contrast(part, claim, clauses):
+            from backend.domains.llm_wiki.parallel_contrast import preserved_compound, preserves_contrast
+            if not preserved_compound(part, claim) and not preserves_contrast(part, claim, clauses):
                 continue
         return False
     return True

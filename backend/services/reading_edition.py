@@ -89,7 +89,7 @@ def revalidate(plan: Row, edition: Row, origin: Row, pdf: Path, digest: str, lan
             issues.append("duplicate " + field)
     for i, note in enumerate(notes, 1):
         issues.extend(prose_issues(note, segments, language))
-        if not grounding.supported_saved(note["body_md"], [note]):
+        if not grounding.supported_note(note["body_md"], [note], language):
             issues.append(f"unsupported note {i}")
     issues.extend(_summary_issues(edition["answer"], notes, edition["findings"]))
     return dict(notes=notes, issues=issues, edition_hash=canonical_hash(edition),

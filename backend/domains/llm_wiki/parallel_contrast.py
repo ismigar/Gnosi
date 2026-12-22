@@ -5,7 +5,7 @@ import re
 import unicodedata
 
 
-_TRIAL = ContextVar("parallel_contrasts", default=None)
+_TRIAL: ContextVar[tuple[str, ...] | None] = ContextVar("parallel_contrasts", default=None)
 
 
 @contextmanager
@@ -121,7 +121,7 @@ def _concession(source: str, target: str) -> bool:
     if re.search(r"\b(?:mai|sense|ni|tampoc|nunca|jamas)\b", target):
         return False
     topic = dst[1]
-    for heading in _TRIAL.get():
+    for heading in _TRIAL.get() or ():
         if topic.startswith(heading + " presenta "):
             topic = topic[len(heading + " presenta "):]
             break
@@ -166,3 +166,20 @@ def preserves_contrast(source: str, claim: str, clauses=()) -> bool:
         return _concession(s, t)
     return ("aunque sí " in source.casefold() and not re.search(r"\bsolo\b", s)
             and _qualification(s, t))
+
+def preserved_compound(source: str, claim: str) -> bool:
+    """A borrowed English technical noun (e.g. read-only memory) retains its modifier."""
+    from .claim_alignment import CONDITION
+
+    if not trial_active() or len(CONDITION.findall(source)) != 1 or len(CONDITION.findall(claim)) != 1:
+        return False
+    if re.search(r"\b(?:not|no|never|without|sense|unless|except|if|may|might|could|can|cannot)\b|\d", source+" "+claim, re.I):
+        return False
+    if not (re.match(r"^(?:In particular, )?[Ww]e (?:define|deﬁne|formalize) ", source)
+            and re.match(r"^(?:Els autors (?:defineixen|formalitzen)|Definim|Formalitzem) ", claim)):
+        return False
+    # Require the compound plus both head words, in order, not a clause
+    # beginning with only. Restrict this to explicit technical noun phrases.
+    pattern = re.compile(r"\b([a-z]+-only [a-z]+ (?:system|model|interface|protocol|network|device))s?\b")
+    left, right = pattern.findall(source), pattern.findall(claim)
+    return len(left) == 1 and left == right
