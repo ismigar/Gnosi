@@ -81,6 +81,9 @@ def math_conflict(claim: str, quotes: list[str]) -> bool:
     """Check that the value is supported with its own mathematical operators."""
     if not any(c.isnumeric() for c in claim) or claim in quotes:
         return False
+    from backend.domains.llm_wiki.reading_evidence import evidence_conflict
+    if evidence_conflict(claim, quotes):
+        return True
     if not any(_SPECIAL.search(q) or _BOUND.search(q) for q in [claim, *quotes]):
         return False
     required = _signatures(claim)

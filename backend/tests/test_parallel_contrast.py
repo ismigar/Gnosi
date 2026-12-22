@@ -67,3 +67,14 @@ def test_amounts_and_limits_still_apply():
 def test_unmatched_limit_action_or_actor_remains_blocked(source, target):
     with bilingual_trial():
         assert incompatible(target, [source])
+
+
+def test_reader_recognizes_catalan_addition_without_leaking_review_context():
+    from backend.domains.llm_wiki.claim_final import check_final_notes
+    from backend.domains.llm_wiki.parallel_contrast import trial_active
+
+    for source, pending in [(ADDITION, False), (ADDITION.replace("no solo", "solo"), True)]:
+        note = dict(title="Sistemes locals", body_md=TARGET, citations=[dict(quote=source)])
+        check_final_notes([note], [], "Catalan")
+        assert (note.get("review_status") == "pending") == pending
+        assert not trial_active()

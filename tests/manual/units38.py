@@ -2,30 +2,15 @@
 
 from itertools import chain
 import re
-import unicodedata
+from backend.domains.llm_wiki.reading_evidence import search_text as normal
 
 
+from backend.domains.llm_wiki.reading_evidence import age_pairs, symbolic
 from context37 import quantities, relevance
 from claim_recovery37 import keys, overlap
 from draft_recovery import supported
 from editorial_recovery import has_explanation
 from backend.domains.llm_wiki.note_language import mismatched_fields
-
-
-def normal(text):
-    """Search only. Quotes, positions and mathematical exponents stay original."""
-    text = re.sub(
-        r"([A-Z])/([a-z]\.sc/)+(?:[a-z]\.sc)",
-        lambda m: m[1] + "".join(re.findall(r"/([a-z])\.sc", m[0])),
-        text,
-    )
-    text = re.sub(r"(?<=[a-zà-ÿ])(?:\s*-\s+|\xad\s*|\x02|~\s+)(?=[a-zà-ÿ])", "", text)
-    return " ".join(
-        "".join(
-            unicodedata.normalize("NFKC", c) if c in "ﬀﬁﬂﬃﬄ" else c if c != "\0" else " "
-            for c in text
-        ).split()
-    )
 
 
 def split_units(lines, ids):
@@ -149,21 +134,6 @@ def numeric_proof(line, links):
 
     # Do not infer symbolic equivalence, including swapped operands or bounds.
     # Require identical notation and context whenever either span is relational.
-    def symbolic(text):
-        # A tilde can interrupt a scanned word. Require the complete stem
-        # independently in the claim; never transform numerical expressions.
-        if not any(ch.isnumeric() for ch in line + text) and "~" not in line:
-
-            def joined(m):
-                word = m[1] + m[2]
-                if re.search(r"\b" + re.escape(word[:-1]) + r"[a-zà-ÿ]\b", line, re.I):
-                    return word
-                return m[0]
-
-            text = re.sub(r"\b([a-zà-ÿ]{3,})~ +([a-zà-ÿ]{4,})\b", joined, text)
-
-        return any(unicodedata.category(c) == "Sm" for c in unicodedata.normalize("NFKC", text))
-
     def literal(text):
         text = text.strip()
         if text.startswith("“") and text.endswith("”"):
@@ -172,10 +142,10 @@ def numeric_proof(line, links):
             return text[1:-2] + "."
         return text
 
-    if symbolic(line):
+    if symbolic(line, line):
         return [i for i, c in enumerate(links, 1) if literal(line) == literal(c["quote"])]
     if not any(c.isnumeric() for c in line):
-        return [i for i, c in enumerate(links, 1) if not symbolic(c["quote"])]
+        return [i for i, c in enumerate(links, 1) if not symbolic(c["quote"], line)]
 
     def formulas(text):
         return re.findall(r"\d+\s*/\s*\d+(?:\s*\+\s*ε)?|\w+[⁰¹²³⁴⁵⁶⁷⁸⁹]+|\d+\s*%", text)
@@ -186,7 +156,7 @@ def numeric_proof(line, links):
     return [
         i
         for i in context["matches"]
-        if not symbolic(links[i - 1]["quote"])
+        if not symbolic(links[i - 1]["quote"], line)
         and all(v in tokens(links[i - 1]["quote"]) for v in tokens(line))
         and all(pair in age_pairs(links[i - 1]["quote"]) for pair in age_pairs(line))
         and (not re.search(r"[⁰¹²³⁴⁵⁶⁷⁸⁹ε]", line) or line in links[i - 1]["quote"])
@@ -245,20 +215,6 @@ def continuations(edit, lines, segments):
             continue
         addition = "“" + q + " " + tail.rstrip(".") + "”."
         yield edit["body_md"] + " " + addition, dict(page=page + 1, quote=tail), addition, ""
-
-
-def age_pairs(text):
-    """Keep ordered endpoints and the associated percentage together."""
-    pairs = []
-    for hit in re.finditer(r"(?<![\d.,])(\d+(?:[.,]\d+)?)\s*%", text):
-        rest = text[hit.end() :].split("%", 1)[0][:90]
-        group = re.match(
-            r"\s*(?:de (?:les persones|los comprendidos|los que tienen)|dels|de los que tienen)\s+(?:(?:entre|de) (\d+) (?:a|y|i) (\d+)|(?:majors de|más de) (\d+)) (?:anys|años)\b",
-            rest,
-        )
-        if group:
-            pairs.append((hit[1].replace(",", "."), *group.groups()))
-    return pairs
 
 
 def alignment(line, links):

@@ -373,3 +373,32 @@ def test_trial_layout_requires_entire_page_unique_and_verified():
         assert resolve(native + "xyz", text + " xyz", "X/y.sc/z.sc") is None
         assert resolve(native, text, "X/y.sc/k.sc") is None
         assert resolve(native + "scz", text + " scz", "sc/z.sc") is None
+
+
+def test_reader_binds_small_caps_only_with_independent_page_agreement(monkeypatch):
+    from types import SimpleNamespace
+    from pypdfium2 import raw
+    from backend.domains.llm_wiki.pdf_quote_matching import PageTextIndex
+    from backend.services.llm_wiki_pdf_annotations import _page_span
+
+    native = "abc\ufffedxyz"
+    index = PageTextIndex(native, tuple(range(len(native))))
+    source = "abc-d X/y.sc/z.sc"
+    monkeypatch.setattr(raw, "FPDFText_IsHyphen", lambda page, pos: int(pos == 3))
+    def resolve(context):
+        return _page_span(SimpleNamespace(raw=True), index, 0, 0, context, "X/y.sc/z.sc", lambda _: source)
+    assert resolve(source) == (5, 3)
+    assert resolve("X/y.sc/z.sc") is None
+
+
+def test_small_caps_without_discretionary_hyphen():
+    from types import SimpleNamespace
+    from backend.domains.llm_wiki.pdf_quote_matching import PageTextIndex
+    from backend.services.llm_wiki_pdf_annotations import _page_span
+
+    index = PageTextIndex("abcdxyz", tuple(range(7)))
+    source = "abcd X/y.sc/z.sc"
+    def resolve(context):
+        return _page_span(SimpleNamespace(raw=True), index, 0, 0, context, "X/y.sc/z.sc", lambda _: source)
+    assert resolve(source) == (4, 3)
+    assert resolve("X/y.sc/z.sc") is None

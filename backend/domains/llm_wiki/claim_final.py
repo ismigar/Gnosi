@@ -27,6 +27,18 @@ def _fingerprint(text: str) -> str:
 
 
 def check_final_notes(notes: list[dict[str, object]], warnings: list[str], language: str = "en") -> None:
+    """Keep contrast recognition local to Catalan review, including resumed plans."""
+    from backend.domains.llm_wiki.note_language import _code
+    from backend.domains.llm_wiki.parallel_contrast import bilingual_trial, trial_active
+
+    if _code(language) == "ca" and not trial_active():
+        with bilingual_trial():
+            _check_notes(notes, warnings, language)
+    else:
+        _check_notes(notes, warnings, language)
+
+
+def _check_notes(notes: list[dict[str, object]], warnings: list[str], language: str) -> None:
     for note in notes:
         if note.get("review_status") == "pending":
             continue

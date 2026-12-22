@@ -61,7 +61,10 @@ def test_cross_segment_audit_sees_merged_note_only_with_unique_binding(monkeypat
         return
     assert saved["coverage"][1]["unit_anchor"] == ["chunk-0", "s-0", {"page": 1}]
     case = next(c for c in review_passages(engine, [(chunk, saved)]) if c.primary["id"] == "second")
-    assert "Both ideas." in case.retained_context and not case.drafts
+    assert not case.drafts
+    for note in plan["notes"][:2]:
+        assert note["body_md"] in case.retained_context
+    assert "Both ideas." not in case.retained_context
 
 
 def test_unproductive_pilot_keeps_all_drafts(monkeypatch):
@@ -91,3 +94,46 @@ def test_induced_checks_can_reverse_the_saving(monkeypatch, tmp_path):
     assert len(engine.state["plans"]["chunk-5"]["notes"]) == 3
     usage = paid + [dict(phase="source-audit-batch", settled_usd=.06), dict(phase="source-repair", settled_usd=.03)]
     assert consolidation_cost.downstream_cost(usage, sample) == pytest.approx(.09 * 5 / 6)
+
+
+def test_grouping_preserves_qualification_and_attribution_without_accepting_rewrite(monkeypatch):
+    engine = _fake_engine(notes_per_chunk=3)
+    drafts = engine.state["plans"]["chunk-0"]["notes"]
+    drafts[0].update(title="The observer's conjecture", body_md="The gesture might be a question.")
+    drafts[1].update(title="The father's account", body_md="He describes what the animals eat.")
+    original = deepcopy(drafts)
+    _worker(monkeypatch, True)
+    stage.consolidate_overdense_plans(engine, "")
+    history = engine.state["consolidation_history"]["chunk-0"]
+    assert history["proposal"]["merge"][0]["body_md"] == "Both ideas."
+    result = engine.state["plans"]["chunk-0"]["notes"]
+    assert len(result) == 2
+    assert result[0]["body_md"] == history["decision"]["merge"][0]["body_md"]
+    for draft in original[:2]:
+        assert draft["title"] in (result[0]["title"] + "\n" + result[0]["body_md"])
+        assert draft["body_md"] in result[0]["body_md"]
+        assert draft["citations"][0] in result[0]["citations"]
+    assert drafts == original
+
+
+@pytest.mark.parametrize("position", [0, 1])
+def test_pending_review_prevents_absorption(monkeypatch, position):
+    engine = _fake_engine(notes_per_chunk=3)
+    plan = engine.state["plans"]["chunk-0"]
+    plan["notes"][position].update(review_status="pending", review_reason="Check attribution")
+    before = deepcopy(plan)
+    _worker(monkeypatch, True)
+    stage.consolidate_overdense_plans(engine, "")
+    assert engine.state["plans"]["chunk-0"] == before
+    assert not engine.state["consolidation_history"]["chunk-0"]["decision"]["merge"]
+
+
+def test_oversized_lossless_merge_retains_separate_drafts(monkeypatch):
+    engine = _fake_engine(notes_per_chunk=3)
+    plan = engine.state["plans"]["chunk-0"]
+    for draft in plan["notes"][:2]:
+        draft["body_md"] += " Detailed annotations." * 32
+    original = deepcopy(plan["notes"])
+    _worker(monkeypatch, True)
+    stage.consolidate_overdense_plans(engine, "")
+    assert engine.state["plans"]["chunk-0"]["notes"] == original

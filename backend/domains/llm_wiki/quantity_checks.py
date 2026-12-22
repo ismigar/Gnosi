@@ -102,7 +102,7 @@ def discrepancies(note: dict[str, Any], sources: list[dict[str, object]] | None 
             and same_measurement(str(note.get("body_md", "")), evidence)
             and (sources is None or not _cut_quote(note, sources))):
         return []
-    if math_conflict(claim, [evidence]):
+    if math_conflict(f"{note.get('title', '')}\n{note.get('body_md', '')}".strip(), [evidence]):
         return ["Verify the bound, sign, fraction, exponent and units against the original."]
     available = _values(evidence)
     if asserted and not available:

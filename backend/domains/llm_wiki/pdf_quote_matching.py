@@ -309,10 +309,17 @@ def control_hyphen_span(index: PageTextIndex, quote: str,
 
 def trial_layout_span(index: PageTextIndex, extracted: str, context: str, quote: str,
                       verified: Callable[[int], bool]) -> tuple[int, int] | None:
+    if not _PAGE_TRIAL.get():
+        return None
+    return verified_layout_span(index, extracted, context, quote, verified)
+
+
+def verified_layout_span(index: PageTextIndex, extracted: str, context: str, quote: str,
+                         verified: Callable[[int], bool]) -> tuple[int, int] | None:
     """Require full independent page agreement for small-cap glyph names and flagged dashes."""
     import re
 
-    if (not _PAGE_TRIAL.get() or not context or not quote
+    if (not context or not quote
             or "".join(context.split()) != "".join(extracted.split())
             or any(c in extracted + quote for c in ("\ufffe", "\ufffd", "\u00ad"))
             or len(occurrences(compact(extracted), compact(quote))) != 1):
