@@ -1,6 +1,8 @@
 """Full-span PDF matching with explicit ambiguity; never accept a quote prefix."""
 from __future__ import annotations
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from collections.abc import Callable
 from typing import Protocol
@@ -148,11 +150,26 @@ def reconcile_page_layout(page: TextPage, index: PageTextIndex, extracted: str) 
     aligned = reconcile_unknown_characters(native, extracted)
     return index if aligned is native else aligned
 
+_PAGE_TRIAL = ContextVar("page_trial", default=False)
+
+
+@contextmanager
+def whole_page_trial():
+    """Only for offline editions extracted as whole pages, never paragraph guesses."""
+    token = _PAGE_TRIAL.set(True)
+    try:
+        yield
+    finally:
+        _PAGE_TRIAL.reset(token)
+
+
 def inferred_paragraph(extracted: str, context: str, quote: str) -> tuple[int, str] | None:
     """Infer an omitted locator only from a unique normalized source quotation or full paragraph."""
     from backend.domains.llm_wiki.documents import split_paragraphs
     if not context and len(occurrences(compact(extracted), compact(quote))) != 1:
         return None
+    if _PAGE_TRIAL.get() and context and "".join(context.split()) == "".join(extracted.split()):
+        return 0, context
     candidates = [(i, part) for i, part in enumerate(split_paragraphs(extracted), 1)
                   if (not context or part == context) and compact(quote) in compact(part)]
     return candidates[0] if len(candidates) == 1 else None
@@ -251,6 +268,19 @@ def flagged_hyphen_span(page: TextPage, extracted: str, paragraph: int, source: 
         for native, decoded, position in zip(raw.text, original, raw.indices, strict=True)
     ):
         text = original
+    if paragraph == 0 and _PAGE_TRIAL.get() and "".join(source.split()) == "".join(extracted.split()):
+        # Require full-page agreement including every discretionary hyphen.
+        if len(raw.text) != len(original) or any(
+            a != b and not (a == "\ufffe" and b in {"-", "\u00ad"} and is_hyphen(pos))
+            for a, b, pos in zip(raw.text, original, raw.indices, strict=True)
+        ):
+            return None
+        hits = occurrences(original, preserve_hyphens(literal))
+        if len(hits) != 1 or len(occurrences(compact(source), compact(quote))) != 1:
+            return None
+        start, stop = hits[0]
+        first = raw.indices[start]
+        return first, raw.indices[stop-1] - first + 1
     return paragraph_span(PageTextIndex(text, raw.indices), extracted, paragraph,
                           source, literal, normalize=preserve_hyphens)
 

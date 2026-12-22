@@ -317,3 +317,37 @@ def test_plain_citation_requires_a_corresponding_page_position():
     assert plain_span_agrees_with_page_edge(Page(native), original, quote, (position, len(quote)))
     moved = quote + " An unrelated ending. " + prefix
     assert not plain_span_agrees_with_page_edge(Page(moved), original, quote, (0, len(quote)))
+
+
+def test_page_trial_requires_full_agreement_and_unique_spelling():
+    from backend.domains.llm_wiki.pdf_quote_matching import (
+        flagged_hyphen_span, inferred_paragraph, whole_page_trial,
+    )
+
+    class Text:
+        value = "This is a test.\n\nA long prac\ufffetical case."
+        def count_chars(self):
+            return len(self.value)
+        def get_text_range(self, index, count):
+            return self.value[index:index+count]
+
+    page = Text()
+    source = page.value.replace("\ufffe", "\xad")
+    context = " ".join(source.split())
+    quote = "prac\xadtical case."
+    offset = page.value.index("\ufffe")
+
+    def locate():
+        return flagged_hyphen_span(page, source, 0, context, quote, lambda pos: pos == offset)
+
+    assert locate() is None
+    with whole_page_trial():
+        assert inferred_paragraph(source, context, quote) == (0, context)
+        assert locate() == (offset-4, len(quote))
+        assert flagged_hyphen_span(page, source, 0, context, quote, lambda pos: False) is None
+        page.value = page.value.replace("test", "rest")
+        assert locate() is None
+        page.value = "prac\ufffetical case. prac\ufffetical case."
+        source = context = page.value.replace("\ufffe", "\xad")
+        assert flagged_hyphen_span(page, source, 0, context, quote, lambda pos: True) is None
+    assert inferred_paragraph("a\n\nb", "a b", "a") is None
