@@ -5,12 +5,12 @@ import re
 import unicodedata
 
 
-_TRIAL = ContextVar("parallel_contrasts", default=False)
+_TRIAL = ContextVar("parallel_contrasts", default=None)
 
 
 @contextmanager
-def bilingual_trial():
-    token = _TRIAL.set(True)
+def bilingual_trial(headings=()):
+    token = _TRIAL.set(tuple(_fold(h) for h in headings))
     try:
         yield
     finally:
@@ -18,7 +18,7 @@ def bilingual_trial():
 
 
 def trial_active() -> bool:
-    return _TRIAL.get()
+    return _TRIAL.get() is not None
 
 
 def _fold(text: str) -> str:
@@ -33,7 +33,10 @@ _GROUPS = (
     "ampliado ampliaren ampliat ampliar", "mejorado milloraren millorat millorar",
     "juzgar jutjar", "tomar prendre", "hacer fer actuar",
     "aprovechar aprofitar", "momento moment", "caso cas", "bien be rectamente rectament",
-    "objetivo objectiu", "proyectos projectes", "humanos humans", "ideas idees", "criterios criteris", "opiniones opinions", "disparidades discrepancies discrepancia",
+    "objetivo objectiu", "proyectos projectes", "humanos humans", "ideas idees",
+    "criterios criteris", "opiniones opinions", "disparidades discrepancies discrepancia",
+    "heredero hereu", "derechos drets", "justa justicia", "conviene conve",
+    "decision decidir", "garantiza garanteix", "estadounidense nord-americana americana",
     "diferencias diferencies diferencia", "hacemos fem", "narramos expliquem narrem",
     "acciones accions actes", "datos dades", "hechos fets", "rechazar descartar rebutjar",
     "validez validesa", "afirmaciones afirmacions tesis",
@@ -50,13 +53,30 @@ def _anchors(text: str) -> list[str]:
 
 def _aligned(source: str, target: str, minimum: int) -> bool:
     left, right = _anchors(source), _anchors(target)
-    common = set(left) & set(right)
-    def ordered(seq):
-        return list(dict.fromkeys(v for v in seq if v in common))
-    return len(common) >= minimum and ordered(left) == ordered(right)
+    # Every substantive target term must occur in the same order, not merely a
+    # large common subset. Keep duplicates so repeated roles cannot be collapsed.
+    cursor = iter(left)
+    return len(set(right)) >= minimum and all(term in cursor for term in right)
 
 
-def _addition(source: str, target: str) -> bool:
+def _preamble(prefix, clauses):
+    # A preceding contrast separated by a colon requires its own independent evidence.
+    if not prefix:
+        return True
+    lead, sep, rest = prefix.partition(", ")
+    if not sep or not lead.startswith(("acabada ", "acabat ")):
+        return False
+    for clause in clauses:
+        original = _fold(clause)
+        head, boundary, tail = original.partition(" tras el fin ")
+        if (boundary and head.count(" no ") == rest.count(" no ") == 2
+                and _aligned(head, rest.replace(" simplement ", " ").replace(" esdevingue ", " "), 2)
+                and _aligned(tail, lead.split(" ", 1)[1], 2)):
+            return True
+    return False
+
+
+def _addition(source: str, target: str, clauses) -> bool:
     # Negative concord in "no solo ... sino que" does not impose exclusivity.
     pair = re.fullmatch(r"(.+?) no solo (?:se )?han (\w+), sino que (?:incluso )?(?:se )?han (\w+)(.*)", source)
     if not pair:
@@ -71,10 +91,13 @@ def _addition(source: str, target: str) -> bool:
         if (_STEMS.get(match[1]), _STEMS.get(match[2])) != (first, second):
             continue
         lead, tail = target[:match.start()], target[match.end():]
-        if re.search(r"\b(?:no|mai|sense|ni)\b", lead.rsplit(":", 1)[-1] + tail):
+        prefix, _, lead = lead.rpartition(":")
+        if not _preamble(prefix, clauses):
+            continue
+        if re.search(r"\b(?:no|mai|sense|ni)\b", lead + tail):
             continue
         subject, sep, obj = pair[1].partition(", ")
-        if (sep and _aligned(subject, lead.rsplit(":", 1)[-1], 2) and _aligned(obj, tail, 2)
+        if (sep and _aligned(subject, lead, 2) and _aligned(obj + " " + pair[4], tail, 2)
                 and len(re.findall(r"\bno\b", source)) == 1):
             return True
     return False
@@ -88,7 +111,13 @@ def _concession(source: str, target: str) -> bool:
         return False
     if re.search(r"\b(?:mai|sense|ni|tampoc|nunca|jamas)\b", target):
         return False
-    return all(_aligned(src[i], dst[i], count) for i, count in enumerate((3, 1, 1, 3), 1))
+    topic = dst[1]
+    for heading in _TRIAL.get():
+        if topic.startswith(heading + " presenta "):
+            topic = topic[len(heading + " presenta "):]
+            break
+    return (_aligned(src[1], topic, 3) and _aligned(src[2], dst[2], 1)
+            and _aligned(src[3], dst[3], 1) and _aligned(src[4], dst[4], 3))
 
 
 def _qualification(source: str, target: str) -> bool:
@@ -100,13 +129,13 @@ def _qualification(source: str, target: str) -> bool:
         return False
     if not (_STEMS.get(src[2]) == _STEMS.get(dst[2]) == "rechazar" and dst[4] in {"rebutja", "descarta"}):
         return False
-    return (_aligned(src[1], dst[1], 3) and _aligned(src[3], dst[3], 3)
+    return (_aligned(src[1], dst[1].removeprefix("l’autor replica que "), 3) and _aligned(src[3], dst[3], 3)
             and _anchors(src[4])[:2] == _anchors(dst[5]) and len(_anchors(dst[5])) == 2)
 
 
-def preserves_contrast(source: str, claim: str) -> bool:
+def preserves_contrast(source: str, claim: str, clauses=()) -> bool:
     """Only for non-numeric bilingual clauses. Other gates still apply independently."""
-    if not _TRIAL.get() or max(len(source), len(claim)) > 1200:
+    if not trial_active() or max(len(source), len(claim)) > 1200:
         return False
     without_notes = re.sub(r"(?<=[a-z]\.)\d+ (?=[A-Z])", " ", source)
     if re.search(r"\d|[%<>]", claim + without_notes):
@@ -117,10 +146,13 @@ def preserves_contrast(source: str, claim: str) -> bool:
     if re.search(r"\b(?:except\w*|salvo|siempre que|solamente|sin|nunca|ni)\b", _fold(source)):
         return False
     s, t = _fold(source), _fold(claim)
+    if re.search(r"\b(?:cuando|quan|hasta|fins|salvo|segun|unless|sauf|except\w*|condicion|condicio|"
+                 r"siempre|sempre|mentre|mientras|subjecte|sujeto|tret|depen\w*)\b", s + " " + t):
+        return False
     if len(re.findall(r"\bsi\b", source.casefold())) > 1 or s.count("solo") > 1:
         return False
     if "no solo" in s and not re.search(r"\bsi\b", s):
-        return _addition(s, t)
+        return _addition(s, t, clauses)
     if ", si bien " in s:
         return _concession(s, t)
     return ("aunque sí " in source.casefold() and not re.search(r"\bsolo\b", s)

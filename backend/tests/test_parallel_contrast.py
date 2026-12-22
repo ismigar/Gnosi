@@ -54,3 +54,13 @@ def test_amounts_and_limits_still_apply():
     with bilingual_trial():
         assert incompatible("La garantia dura 60 dies.", ["La garantia dura 30 dies si pagues."])
         assert incompatible("La garantia dura 30 dies.", ["La garantia dura 30 dies si pagues."])
+
+
+@pytest.mark.parametrize("source,target", [
+    (ADDITION.replace("ampliado.", "ampliado cuando hay financiación."), TARGET),
+    (CONCESSION, TRANSLATION.replace("garanteix", "prohibeix")),
+    (ADDITION, TARGET.replace("sector industrial", "director del sector industrial")),
+])
+def test_unmatched_limit_action_or_actor_remains_blocked(source, target):
+    with bilingual_trial():
+        assert incompatible(target, [source])

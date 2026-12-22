@@ -109,11 +109,6 @@ def consolidate(result, alerts, candidates, check, final):
 
 def select(out):
     from backend.domains.llm_wiki.parallel_contrast import bilingual_trial
-    with bilingual_trial():
-        _select(out)
-
-
-def _select(out):
     from backend.services.reading_local_model import offline
     from semantic_receipts import samples, validate
 
@@ -135,7 +130,8 @@ def _select(out):
             except ValueError as exc:
                 return [str(exc)]
 
-        revised = consolidate(result, alerts, candidates, probe, full)
+        with bilingual_trial(h["text"] for h in base["running_heads"]):
+            revised = consolidate(result, alerts, candidates, probe, full)
         hashes[case] = fingerprint(revised)
         (out / f"{case}.json").write_text(json.dumps(revised, ensure_ascii=False, indent=1))
         print(case, revised["pending"], flush=True)

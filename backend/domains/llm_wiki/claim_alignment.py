@@ -111,7 +111,7 @@ def _unmatched(claim: str, clauses: list[str]) -> bool:
             continue
         if CONDITION.search(part) and not conditional_frames(part) <= conditional_frames(claim):
             from backend.domains.llm_wiki.parallel_contrast import preserves_contrast
-            if not preserves_contrast(part, claim):
+            if not preserves_contrast(part, claim, clauses):
                 continue
         return False
     return True
