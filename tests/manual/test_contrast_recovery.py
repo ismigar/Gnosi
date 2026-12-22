@@ -43,10 +43,10 @@ def test_no_combining_labels_from_different_passages():
     assert not choices(clue, "Sample (D) supports claim (C).", "Restriction (R) is qualified (Q).")
 
 
-def test_saved_comparison_needs_joint_evidence_and_unambiguous_owner():
+def test_parallel_list_preserves_both_voices_without_guessing_an_owner():
     pair = ("de ayer; mientras el uno habla, el otro escucha; mientras el uno duda, "
             "el otro sabe que la causa de su enfado sigue intacta.")
-    context = "Las preguntas sobre la causa del maestro revelan su enfado."
-    other = "La duda sobre la causa del alumno explica el enfado."
-    assert choices(pair, context)[0][0] == "linked contrast"
-    assert all(kind != "linked contrast" for kind, *_ in choices(pair, context, other))
+    context = "El enfado de Juan no tiene relación con la causa del maestro."
+    kind, line, links = choices(pair, context)[0]
+    assert kind == "voices" and "el uno duda" in line and "el otro sabe" in line
+    assert "maestro" not in line and context not in [c["quote"] for c in links]
