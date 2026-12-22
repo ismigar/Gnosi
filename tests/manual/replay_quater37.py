@@ -252,6 +252,8 @@ def main(out, model=None, strategy=None):
                 old = Path("Etapa-3.7-ter/local") / old.name
             if strategy and not old.exists():
                 old = Path("Etapa-3.7-quater/local") / old.name
+            if hasattr(strategy, "run") and not old.exists():
+                old = Path("Etapa-3.7-quinquies/local") / old.name
             return read(old) if old.exists() else infer(query)
 
         controls(ask)
@@ -260,7 +262,10 @@ def main(out, model=None, strategy=None):
             prior = read(base / (k + ".json"))
             if fingerprint(prior) != frozen["results"][k]:
                 raise ValueError("Changed prior")
-            value = run(k, rows[k], origins[k], raw, prior, ask, strategy)
+            if hasattr(strategy, "run"):
+                value = strategy.run(k, rows[k], origins[k], raw, prior, ask)
+            else:
+                value = run(k, rows[k], origins[k], raw, prior, ask, strategy)
             hashes[k] = fingerprint(value)
             (out / (k + ".json")).write_text(json.dumps(value, ensure_ascii=False))
     (out / "freeze.json").write_text(json.dumps(dict(inputs=frozen["inputs"], results=hashes)))
