@@ -128,6 +128,17 @@ def test_pending_review_prevents_absorption(monkeypatch, position):
     assert not engine.state["consolidation_history"]["chunk-0"]["decision"]["merge"]
 
 
+def test_grouping_keeps_markdown_indentation_in_each_draft(monkeypatch):
+    engine = _fake_engine(notes_per_chunk=3)
+    drafts = engine.state["plans"]["chunk-0"]["notes"]
+    drafts[0]["body_md"] = "    return x + y\n    return z"
+    drafts[1]["body_md"] = "    draw(x)\n    draw(y)"
+    _worker(monkeypatch, True)
+    stage.consolidate_overdense_plans(engine, "")
+    grouped = engine.state["plans"]["chunk-0"]["notes"][0]
+    assert grouped["body_md"] == "    return x + y\n    return z\n\nIdea 2\n\n    draw(x)\n    draw(y)"
+
+
 def test_oversized_lossless_merge_retains_separate_drafts(monkeypatch):
     engine = _fake_engine(notes_per_chunk=3)
     plan = engine.state["plans"]["chunk-0"]
