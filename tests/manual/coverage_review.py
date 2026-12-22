@@ -42,12 +42,16 @@ def review(edition, claims, ask):
         missing = [line for line in lines if line not in plain]
         query = compare(" ".join(lines), body)
         response = ask(query).strip() if missing else "verbatim"
-        extractive = len(re.sub(r"“[^”]*”", "", body).split()) < 6
+        source_only = any(
+            plain.strip() == link["quote"].strip() for link in edit.get("citations", [])
+        )
+        extractive = source_only or len(re.sub(r"“[^”]*”", "", body).split()) < 6
         results.append(
             dict(
                 page=page,
                 missing=missing,
                 response=response,
+                source_only=source_only,
                 extractive=extractive,
                 pending=extractive or (bool(missing) and response != "YES"),
                 prompt=fingerprint(query),

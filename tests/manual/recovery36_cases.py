@@ -51,3 +51,12 @@ def test_quote_alone_does_not_close_review():
     )
     result = review(edition, [dict(page=1, claim="La font estableix la regla.")], lambda _: "YES")
     assert result[0]["pending"] and result[0]["extractive"]
+
+
+@pytest.mark.parametrize("same", [True, False])
+def test_unmarked_source_only_numeric_body_never_clears_review(same):
+    quote = "El 25% de les llars tenia una bicicleta durant el període estudiat."
+    edition = dict(edits=[dict(pages=[1], body_md=quote, citations=[dict(page=1, quote=quote)])])
+    claim = quote if same else "Una quarta part de les llars tenia bicicleta."
+    (result,) = review(edition, [dict(page=1, claim=claim)], lambda _: "YES")
+    assert result["source_only"] and result["extractive"] and result["pending"]
