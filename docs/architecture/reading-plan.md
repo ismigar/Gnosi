@@ -129,7 +129,9 @@ coverage check. Testing each of 262 within-note sentence and citation pairs
 also cleared none. Neither citation presence nor low entailment establishes
 whether an idea is missing.
 
-The proposed experiment uses local resources and leaves approval rules intact.
+### Offline semantic comparison
+
+The shadow experiment uses local resources and leaves approval rules intact.
 
 1. Retrieve adjacent evidence only within the authorized source and window.
    Preserve both page locators. Separate an incomplete fragment from a claim
@@ -141,15 +143,64 @@ The proposed experiment uses local resources and leaves approval rules intact.
 3. Prioritize a lost thesis, necessary reason, qualification or indispensable
    example. A useful refinement can fit an existing note. Retain incidental
    context at the source. Never demote a finding on wording or confidence alone.
-4. Reuse a supported clause or propose a minimal local edit from the source.
-   Do not copy a reviewer’s rationale into the note. Require independent
-   verification of meaning, retained clauses, coverage, citations and synthesis.
-   Abstain on unresolved evidence after the existing bounded repair process.
+4. Reuse a supported clause or propose a single insertion or replacement in
+   an existing note. Never use review prose as replacement text. Keep useful
+   refinements as suggestions in this first experiment.
+5. Reclassify without the proposed verdict or wording. Independently check
+   each candidate note against its citations, including previously unflagged
+   claims, titles and synthesis. Apply the existing edition checks. Revert
+   the entire copy if any check fails. No shadow result can approve a reading.
 
-Run in shadow mode first. Include unflagged claims and negative controls for
-swapped roles, ungrounded implications and unrelated page neighbors. Report
-false approvals, missed essentials, unnecessary edits, supported rejections
-and abstentions. Keep the generalization gate and original scores unchanged.
+Run `PYTHONPATH=. python tests/manual/reading_shadow_run.py PYTHON EDITOR VERIFIER MANIFEST NEW_DIRECTORY --binding HASH`
+from the repository root, using an isolated MLX interpreter and two distinct
+trusted local sets of weights, loaded sequentially. Protect the private
+directory, which contains model replies and proposed text. Use the canonical
+hash of a list of records with `pdf`, `run` (archived trial directory),
+`legacy` (whether the old review wire needs re-encoding) and `binding`
+(canonical hash of the array of result seal, trace and legacy flag). Freeze
+the list before inference. Only the original reader and reviewer responses
+are replayed. Send the locations of flagged checks, never earlier judgments.
+Pin the resulting `shadow.json` seal outside the output directory before
+scoring. The runner's `replay(specs, directory, expected_seal)` verifies
+requests, replies and decisions without loading models.
+
+Keep the generalization gate and original scores unchanged. Score a sealed
+run separately for missed essentials, unsupported claims passing each layer,
+unnecessary edits, supported rejections and abstentions. Include negative
+controls for swapped roles, ungrounded implications and unrelated neighbors.
+
+#### Outcome on four retired drafts
+
+The local editor and verifier used different Qwen3 weights (8B and 4B)
+from the same family. This tests a diagnostic path, not independence of
+model errors. Neither model received earlier reasons, reference ideas or
+editorial judgments. The first run rejected five proposed classifications.
+The verifier copied a class placeholder in 15 of 16 decisions and returned
+no usable note proof maps. All four copies reverted.
+
+One change to the local interface removed example answers and enumerated the
+available source and sentence keys separately. After a synthetic control,
+the same inputs ran again with fresh local replies. Both authorized internal
+continuations were retrieved. Both outer dependencies remained unresolved.
+All 16 flags were retained in 15 groups. The verifier returned 12 valid
+group decisions and 16 complete note maps. Both runs replayed exactly.
+
+The editor identified all three central gaps. The verifier agreed on two.
+None of the four priority problems received a faithful correction. The
+editor proposed changes for two contextual details and three refinements.
+Two exact duplicates were rejected, leaving ten changes in disposable copies.
+Seven notes passed their individual checks, including five containing a
+previously rejected sentence. None of the six such sentences was directly
+vetoed. Of 26 supported sentences, nine were directly blocked, fifteen
+escaped a direct veto and two were replaced. All four editions failed and
+all changes reverted. No reading was approved. This abstention rate cannot
+establish a low false approval rate on new books.
+
+Keep the path diagnostic. Before any new pilot, test whether the verifier
+distinguishes faithful paraphrases from minimally changed claims about scope,
+attribution and inference, and whether it preserves supported text. Require
+evidence on both positive and negative controls before considering another
+generation experiment. Do not tune against these works.
 
 ### Offline source path
 
@@ -260,12 +311,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21 offline semantic design review |
+| Measure | 3.21 offline semantic comparison |
 | --- | --- |
 | Plan progress | 3.20 passed. 3.21 failed. 3.22 implemented, live execution blocked |
-| General improvement demonstrated | Neighbor retrieval found both internal continuations. Autonomous semantic repair unverified |
-| Case dependencies | All 16 findings reviewed offline. No source-specific rules or evaluator input in generation |
+| General improvement demonstrated | Two internal continuations retrieved, one overlap grouped, 16 note proof maps parsed. No faithful priority repairs |
+| Case dependencies | Four retired drafts, separate scoring, no source-specific rules. No new blind evidence |
 | Actual autonomy | 0/4 accepted. Four drafts withheld. 0/16 essential ideas delivered |
 | Cumulative provider cost | Estimated 3.98192135 USD, 3.21 total 0.04168556 USD, offline delta 0 USD |
-| Deviations | Diagnostic evidence only. Additional context excluded from pilot scores and inference |
-| Next planned action | Evaluate local retrieval and prioritization in shadow mode. Keep the eight held-out books sealed |
+| Deviations | One local interface correction. Same-family models. Four rollbacks, no live approvals or score changes |
+| Next planned action | Test the verifier separately on paired true and false claims. Keep the eight held-out books sealed |

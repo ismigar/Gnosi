@@ -78,6 +78,10 @@ def _notes(raw: Row, pages: dict[int, str]) -> list[Row]:
     return notes
 
 
+class UncertainReview(ValueError):
+    """A complete, structurally valid review that cannot approve a reading."""
+
+
 def _audit(raw: Row, pages: dict[int, str], notes: list[Row]) -> list[Row]:
     checks = raw["checks"]
     if set(raw) != {"checks"} or not isinstance(checks, list):
@@ -115,7 +119,7 @@ def _audit(raw: Row, pages: dict[int, str], notes: list[Row]) -> list[Row]:
     if covered != pages.keys() or seen != set(range(1, len(notes) + 1)):
         raise ValueError("Incomplete review")
     if uncertain:
-        raise ValueError("Uncertain review")
+        raise UncertainReview("Uncertain review")
     return repairs
 
 
@@ -150,6 +154,17 @@ def _check(pdf: Path, origin: Row, digest: str, language: str, initial: list[Row
     return edition
 
 
+def source_window(data: bytes, first: int, last: int) -> Row:
+    book = PdfReader(BytesIO(data))
+    if not 1 <= first <= last <= len(book.pages):
+        raise ValueError("Outside PDF")
+    segments = [dict(text=book.pages[p-1].extract_text(), locator=dict(page=p))
+                for p in range(first, last+1)]
+    if not all(_text(s["text"]) for s in segments):
+        raise ValueError("Missing text layer")
+    return finalize_origin(dict(kind="pdf", input_order=0, label="Book", segments=segments))
+
+
 def _run(pdf: Path, first: int, last: int, language: str, ask: Ask, verify: Ask,
          *, expected_pdf: str | None = None) -> Row:
     """Transport seam for offline tests. Only the CLI supplies inference workers."""
@@ -173,14 +188,7 @@ def _run(pdf: Path, first: int, last: int, language: str, ask: Ask, verify: Ask,
         return _decode(raw)
 
     try:
-        book = PdfReader(BytesIO(data))
-        if last > len(book.pages):
-            raise ValueError("Outside PDF")
-        segments = [dict(text=book.pages[p-1].extract_text(), locator=dict(page=p))
-                    for p in range(first, last+1)]
-        if not all(_text(s["text"]) for s in segments):
-            raise ValueError("Missing text layer")
-        origin = finalize_origin(dict(kind="pdf", input_order=0, label="Book", segments=segments))
+        origin = source_window(data, first, last)
         pages = {s["locator"]["page"]: s["text"] for s in origin["segments"]}
         source = [dict(page=p, text=t) for p, t in pages.items()]
         result["source_hash"] = canonical_hash(source)
