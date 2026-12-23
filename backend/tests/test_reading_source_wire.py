@@ -194,7 +194,17 @@ def test_compact_repair_schema_limits_edit_to_disputed_line(tmp_path):
     assert result["status"] == "candidate", result.get("issue")
 
 
-def test_planned_path_recovers_after_final_veto_without_leaking_judgments(tmp_path):
+def test_planned_path_recovers_after_final_veto_without_leaking_judgments(tmp_path, monkeypatch):
+    from backend.services import reading_source_trial as trial
+
+    observed = []
+    classify = trial.classify
+
+    def trace(*args, **kwargs):
+        observed.append((set(kwargs["disputed"]), set(kwargs["flagged"])))
+        return classify(*args, **kwargs)
+
+    monkeypatch.setattr(trial, "classify", trace)
     pdf = _demo_pdf(tmp_path, context_repetitions=0)
     roles = []
 
@@ -218,10 +228,15 @@ def test_planned_path_recovers_after_final_veto_without_leaking_judgments(tmp_pa
         return json.dumps(dict(checks=[
             dict(sentence=key, source="S1", reason="Compared with the source",
                  status="contradiction" if key == "N1T" and role == "verify" and roles.count("verify") == 1
+                 else "faithful_recheck" if role == "review" and roles.count("review") == 1
                  else "faithful") for key in data["notes"][0]["sentences"]]))
 
     ask = compact(transport)
     result = _run(pdf, 1, 1, "en", ask, ask, planned=True)
+    assert observed[0][0] == set() and "N1T" in observed[0][1]
+    assert observed[1] == ({1}, observed[0][1])
+    assert len(result["risk_audits"]) == 2
+    assert "N1T" in result["risk_shadow"]["mandatory"]
     assert roles == ["inventory", "read", "review", "verify", "edit", "review", "verify"]
     assert result["status"] == "candidate" and result["anchors"] == [[1]]
     assert result["repairs"] == 1 and "quarantine" not in result
@@ -240,3 +255,14 @@ def test_inventory_must_bind_to_current_source_and_one_note():
         idea["spans"] = ids
         with pytest.raises(ValueError):
             ask(INVENTORY, dict(source=source))
+
+
+def test_screening_accounts_for_link_checks_and_long_claims():
+    from backend.services.reading_source_wire import _panels
+
+    fields = {f"N1S{i}": (1, "short") for i in range(13)}
+    fields["N1S0"] = (1, "x" * 241)
+    panels = list(_panels(fields, screening=True, links=[dict(note=1), dict(note=1)]))
+    assert [len(p) for p in panels] == [9, 4]
+    assert [key for p in panels for key in p] == list(fields)
+    assert [len(p) for p in _panels(fields)] == [8, 5]

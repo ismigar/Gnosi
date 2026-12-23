@@ -23,12 +23,15 @@ def _array(item: Row) -> Row:
     return dict(type="array", items=item)
 
 
-def _review_schema(notes, pairs, catalog) -> Row:
+def _review_schema(notes, pairs, catalog, *, screening=False) -> Row:
     # One atomic verdict avoids a second, sometimes meaningless, note number.
+    statuses = list(verdicts(notes))
+    if screening:
+        statuses.append("faithful_recheck")
     return _object(checks=_array(_object(
         sentence=dict(type="string", enum=list(pairs)),
         source=dict(type="string", enum=list(catalog)),
-        status=dict(type="string", enum=list(verdicts(notes))),
+        status=dict(type="string", enum=statuses),
         reason=_STR,
     )))
 
@@ -81,22 +84,43 @@ def _split(text: str) -> list[str]:
 _PANEL_UNITS = 8
 
 
-def _panels(pairs):
-    """Keep neighbouring fields together. Split large notes without dropping keys."""
-    keys = sorted(pairs, key=lambda key: pairs[key][0])
-    for start in range(0, len(keys), _PANEL_UNITS):
-        yield {key: pairs[key] for key in keys[start:start + _PANEL_UNITS]}
+def _panels(pairs, *, screening=False, links=()):
+    """Bound required output, accounting for extra checks on provisional spans."""
+    limit = 12 if screening else _PANEL_UNITS
+    panel = {}
+    seen = set()
+    load = 0
+    for key in sorted(pairs, key=lambda k: pairs[k][0]):
+        i, text = pairs[key]
+        cost = 1 + int(screening and len(text) > 240)
+        extra = sum(link["note"] == i for link in links) if screening else 0
+        if panel and load + cost + (0 if i in seen else extra) > limit:
+            yield panel
+            panel, seen, load = {}, set(), 0
+        if cost + extra > limit:
+            raise ValueError("Too many provisional checks for one panel")
+        load += cost + (0 if i in seen else extra)
+        seen.add(i)
+        panel[key] = pairs[key]
+    if panel:
+        yield panel
 
 
 def _review_parts(transport, role, payload, notes, pairs, catalog, links):
-    checks = []
-    for panel in _panels(pairs):
+    checks, flagged = [], []
+    screening = role == "review" and "inventory" in payload
+    for panel in _panels(pairs, screening=screening, links=links):
         request = dict(payload, check_units=list(panel))
         request["instruction"] += (
             " Return checks only for check_units. All other fields are context. Check each target"
             " against the full source. Add essential omissions only at the closest target."
             " Use concise reasons and never omit a target."
         )
+        if screening:
+            request["instruction"] += (
+                " Give the decisive cue in one short phrase per check, expanding only for defects."
+                " For supported but sensitive claims use faithful_recheck. Never use it for uncertainty."
+            )
         proposed = [link for link in links if any(i == link["note"] for i, _ in panel.values())]
         if proposed:
             request["proposed_links"] = proposed
@@ -105,10 +129,17 @@ def _review_parts(transport, role, payload, notes, pairs, catalog, links):
                 " note, include a separate faithful check. Never confirm by proximity alone."
             )
         prompt = json.dumps(request, ensure_ascii=False, separators=(",", ":"))
-        raw = json.loads(transport(prompt, _review_schema(notes, panel, catalog), role))
+        schema = _review_schema(notes, panel, catalog, screening=screening)
+        raw = json.loads(transport(prompt, schema, role))
+        if screening:
+            for check in raw["checks"]:
+                if check["status"] == "faithful_recheck":
+                    flagged.append(check["sentence"])
+                    check["status"] = "faithful"
         part = expand(raw, notes, catalog, panel, scoped=True)
         checks.extend(part["checks"])
-    return json.dumps(dict(checks=checks), ensure_ascii=False)
+    return json.dumps(dict(checks=checks, flagged=flagged) if flagged else dict(checks=checks),
+                      ensure_ascii=False)
 
 
 def compact(transport: Transport):

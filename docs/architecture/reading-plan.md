@@ -5,6 +5,32 @@ The 42 known readings measure regression. Their score cannot establish generaliz
 This is the durable stage record for [project instructions](../../AGENTS.md).
 Keep source excerpts, labels, prompts and per-book records private.
 
+## Semantic risk in shadow after 3.27
+
+First review still covers every field with a source ID and a reason. Planned panels
+budget twelve checks, charging extra for long claims and provisional links.
+Sol can request another look at supported claims. Uncertainty still blocks.
+The independent pass keeps its eight-field panels and receives no risk labels.
+
+Only unchanged body statements with one direct, near-verbatim, unqualified
+citation and one clean vote qualify for sampling. Edits, disputes, proposed
+links and reviewer flags force another look. Rank by source hash and field ID,
+round 10% up per window and escalate the entire pool on a material miss.
+This is a counterfactual audit. Always execute the full second review.
+
+With simulated positive first votes, all 144 historical controls required
+rechecking, including 74 negatives. All 91 fields of the four recovered drafts
+also required review (41 titles or theses, 10 bodies with recovered links and
+40 with indirect evidence). Only synthetic tests exercised deferral.
+Do not promote selection without independent unseen evidence of useful savings,
+no missed material errors and preserved editorial quality.
+
+Offline estimates for the same four excerpts use 144,784 input tokens and
+41,600 assumed total output tokens. At unchanged local rates, budget 0.778 USD
+without cache or 0.673 with half the eligible prefix reused. Maximum summed
+reservations are 1.855 USD. These exclude repairs and repeat reviews.
+No new spending authorized. The earlier baseline follows.
+
 ## Offline verification cost review after 3.27
 
 Retain two independent contexts, eight units per panel, the complete
@@ -1190,12 +1216,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.27 offline verification cost |
+| Measure | 3.27 offline screening |
 | --- | --- |
 | Plan progress | Four archived drafts reached review. Live result remains 0/4. Extension blocked |
-| General improvement demonstrated | 6.7% fewer estimated input tokens. Same 26 panels, 91/91 units per pass and strict schemas |
+| General improvement demonstrated | 8.4% fewer estimated input tokens versus 26 panels. 11 first and 13 independent panels, 91/91 units each pass |
 | Case dependencies | Four retired works. No title, author or example rules. No expected answers used in recovery |
 | Actual autonomy | Unverified. No complete semantic review available. Prior delivered essentials 0/16 |
 | Cumulative provider cost | Estimated 4.56531686 USD overall. Joint trials 0.56298907 USD. No additional spend |
-| Deviations | Panel responses simulated only. No measured reduction in output failures or cost |
+| Deviations | Simulated responses. No demonstrated selectivity or live cost reduction |
 | Next planned action | Stop before any live testing. Do not infer semantic equivalence or budget sufficiency from a transport benchmark |

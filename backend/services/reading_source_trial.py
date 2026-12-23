@@ -17,6 +17,7 @@ from backend.services.reading_edition import revalidate
 from backend.services.reading_local_trial import Ask, _assemble, _decode
 from backend.services.reading_source_evidence import DIRECT_VERDICTS
 from backend.services.reading_source_fields import GUIDE, PATCH, units
+from backend.services.reading_source_risk import audit_selection, classify
 from backend.services.reading_source_recovery import INVENTORY, PendingReview, anchors, recover, restore_links
 
 Row = dict[str, Any]
@@ -216,11 +217,30 @@ def _run(pdf: Path, first: int, last: int, language: str, ask: Ask, verify: Ask,
             result["proposed_links"] = links
             result["anchors"] = anchors(ideas, working)
 
+        disputed: set[int] = set()
+        sensitive: set[str] = set()
+
         def inspect_fields(role, prompt, notes, **extra):
             if links:
                 extra["proposed_links"] = links
             raw = call(role, prompt, notes=notes, **extra)
+            flagged = raw.pop("flagged", []) if planned and role == "review" else []
             issues = _audit(raw, pages, notes)
+            if planned:
+                disputed.update(c["note"] for c in issues)
+            if planned and role == "review":
+                sensitive.update(flagged)
+                result["risk_shadow"] = classify(notes, initial, links, raw["checks"],
+                                                 seed=result["source_hash"], flagged=sensitive,
+                                                 disputed=disputed)
+            if planned and role == "verify":
+                # Observe what a selective run would miss. Never skip or alter a real check.
+                plan = result["risk_shadow"]
+                errors = {c["unit"] for c in issues}
+                selected = audit_selection(plan, errors)
+                result.setdefault("risk_audits", []).append(dict(
+                    selected=sorted(selected), misses=sorted(errors.intersection(plan["deferred"])),
+                    sample_errors=sorted(errors.intersection(plan["sample"]))))
             if not issues:
                 confirmed = {(c["note"], c["page"], c["quote"]) for c in raw["checks"]
                              if c["status"] == "faithful"}
@@ -233,6 +253,7 @@ def _run(pdf: Path, first: int, last: int, language: str, ask: Ask, verify: Ask,
             try:
                 return _check(pdf, origin, digest, language, initial, notes), []
             except _AlignmentPending as exc:
+                disputed.update(c["note"] for c in exc.targets)
                 return None, exc.targets
 
         def final(notes):
