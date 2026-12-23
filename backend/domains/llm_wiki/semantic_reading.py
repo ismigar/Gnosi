@@ -779,7 +779,7 @@ class SemanticReader:
             from backend.domains.llm_wiki.incremental_reading import seal_drafts
             seal_drafts(self.state, self.reader.chunks, self.reader.origins, reviewer.identity, self.reader.granularity)
         from backend.domains.llm_wiki.claim_final import check_final_notes
-        check_final_notes(notes, self.reader.warnings, self.reader.language, origins=self.reader.origins)
+        check_final_notes(notes, self.reader.warnings, self.reader.language)
         from backend.domains.llm_wiki.origins import import_warnings
         source_issues = import_warnings(self.reader.origins)
         self.reader.warnings.extend(w for w in source_issues if w not in self.reader.warnings)

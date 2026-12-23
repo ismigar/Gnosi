@@ -8,7 +8,7 @@ from .reading_coherence import coherence_observations
 from .reading_quality import prose_issues
 from .running_head import cited_segment
 from .semantic_context import terms
-from .synthesis_grounding import supported_note
+from .synthesis_grounding import supported_saved
 
 
 Row = dict[str, Any]
@@ -41,10 +41,10 @@ def rollback_required(pair: list[Row], merged: Row, notes: list[Row],
             return False
         if (not original["body_md"].strip() or mismatched_fields(original, language)
                 or prose_issues(original, [segment], language)
-                or not supported_note(original["body_md"], [dict(original, body_md="")], language)):
+                or not supported_saved(original["body_md"], [dict(original, body_md="")])):
             return False
     warnings: list[str] = []
-    check_final_notes([dict(n) for n in pair], warnings, language, origins=origins)
+    check_final_notes([dict(n) for n in pair], warnings, language)
     if warnings or coherence_observations(notes, language):
         return False
     for original in pair:

@@ -765,7 +765,7 @@ If the reviewer still cannot resolve a passage, Gnosi saves its location, the re
 
 When grouping drafts before review, Gnosi keeps the anchor title, the original texts in source order and their citations. Drafts stay separate if any review is pending or the combined Markdown would exceed 1,250 characters. The limit includes internal titles, separators and indentation.
 
-During cross-fragment consolidation, the reader can retain two distinct, source-bound notes when a rewrite would lose a cited idea. This check uses the original drafts and their citations. It makes no model request. A shared technical term alone cannot establish that the surrounding qualifications survived translation. The reader keeps unresolved changes of meaning pending.
+During cross-fragment consolidation, the reader can retain two distinct, source-bound notes when a rewrite would lose a cited idea. This check uses the original drafts and their citations. It makes no model request. The live reader keeps its existing checks for disputed claims. Bilingual comparisons run only in offline trials. Matching a technical term alone cannot establish that the surrounding qualifications survived translation.
 
 The offline editorial inventory and simulated review decisions are separate from the live reading checkpoint. Manual tests can replay archived responses offline to check attribution and proposed edits. These tests never publish notes.
 
