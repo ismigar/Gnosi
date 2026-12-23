@@ -5,13 +5,40 @@ The 42 known readings measure regression. Their score cannot establish generaliz
 This is the durable stage record for [project instructions](../../AGENTS.md).
 Keep source excerpts, labels, prompts and per-book records private.
 
-## Decision before 3.19
+## Decision at 3.19
 
 3.18 bis is closed as a diagnostic. The [dependency audit](reading-audit.md)
 records the baseline. Keep the 35 unresolved ideas as regression evidence.
 Do not optimize their count, add exceptions or build a dictionary from misses.
-3.19 has not started. The next decision is whether to authorize the offline
-integration work after the audit review. No new provider spend is authorized.
+The private offline source path is implemented. No new provider spend is
+authorized. The next decision after independent review is whether to start
+3.20 on an integrated, frozen checkout. Do not treat earlier replay results
+as validation of this candidate.
+
+### Offline source path
+
+Run `python -m backend.services.reading_source_run PYTHON MODEL PDF NEW_JSON FIRST LAST --language ca`
+with an isolated local MLX interpreter, trusted local weights, an original PDF
+and an inclusive page range. Use private storage for the new file. No reference,
+prepared edit, previous extraction or assessment file is accepted. Text layers
+are required. The CLI starts one fresh local worker per request, including the
+separate verifier, using the same model. It has no provider fallback. Use
+small excerpts within the existing local context and generation limits.
+
+The private receipt binds the PDF, normalized source, requests and responses,
+draft, candidate and outcome by digest. Keep the seal outside the evaluator.
+The path hash identifies the configured location only. Freeze the actual
+model weights, runtime and code separately before any benchmark. A candidate
+is never publication approval. Abstention retains any initial draft for
+diagnosis and releases no edited edition. Transport or filesystem failures
+without a sealed receipt count as incomplete.
+
+The stage test uses a synthetic PDF and scripted model replies through real
+extraction, editorial and geometry checks. From the repository root run
+`python -m pytest backend/tests/test_reading_source_trial.py`. The control
+changes withheld labels outside the source and compares all requests and
+sealed outputs. An original PDF must not contain reviewer annotations or
+embedded answers in its text. Input isolation cannot prove model quality.
 
 ## Architecture and boundaries
 
@@ -97,12 +124,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | Before 3.19 |
+| Measure | 3.19 |
 | --- | --- |
-| Plan progress | Diagnostic baseline audited, integration pending |
+| Plan progress | Offline circuit exercised with synthetic responses |
 | General improvement demonstrated | None measured on unseen books |
-| Case dependencies | Curated edits and references in historical replay |
-| Actual autonomy | Unverified end to end |
-| Cumulative provider cost | 3.94023579 USD, audit delta zero |
-| Deviations | Assisted replay had been used as a progress signal |
-| Next planned action | Establish a source-only path once authorized |
+| Case dependencies | No curated input to the new path. Historical replay remains assisted |
+| Actual autonomy | Control flow tested. Live model autonomy unverified |
+| Cumulative provider cost | 3.94023579 USD, stage delta zero |
+| Deviations | No change to the agreed stage scope |
+| Next planned action | 3.20 offline regression after review and authorization |
