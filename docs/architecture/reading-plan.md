@@ -431,9 +431,30 @@ suggest a separate authorization requirement. Preserve the frozen score.
 Nineteen items required rechecking, including five warned approvals
 and one sampled approval. After 0.00248620 USD estimated spend the
 second quote of 0.007556945 USD exceeded the remaining 0.00751380 USD.
-No second request was sent. The pilot failed. First-pass results do
+At this stop no second request was sent. The pilot failed. First-pass results do
 not represent end-to-end decisions. Do not expand, open reserved books,
 rerun the 384 historical pairs with the provider or promote the verifier.
+
+#### Completion of the 19 pending checks
+
+The user subsequently authorized completion under the combined 0.07 USD
+ceiling. Replay verified the original first reply and the pending prompt
+and schema fingerprints before the only additional call. The same model
+and snapshot returned all 19 IDs for an estimated 0.00198524 USD. Total
+pilot spend was 0.00447144 USD, including the first call.
+
+The frozen verifier rejected the batch. The offline inspector in
+`tests/manual/reading_hybrid_replay.py` reproduces both requests and
+reports individual defects without relaxing the gate or repairing quotes.
+All 19 second relations matched the key. Seventeen excerpts were literal.
+One lost a diacritic and one changed language. The disputed paraphrase
+passed the second vote but failed the first. Sixteen checks had both
+literal evidence and agreement. These counts are diagnostic only.
+
+Editorial decision: express general permission directly and reserve
+a requirement for prior individual authorization for sources that say so.
+Keep the original ambiguous item, key and failure in the pilot history.
+Do not score a revised sentence as blind evidence. No expansion.
 
 ### Offline source path
 
@@ -547,9 +568,9 @@ stage alignment and costs. Block advancement on missing evidence or a failed gat
 | Measure | 3.21 bis hybrid semantic pilot |
 | --- | --- |
 | Plan progress | 3.20 passed. 3.21 failed. 3.22 implemented, live execution blocked |
-| General improvement demonstrated | First pass 23/24, no false approvals among 12 negatives. Second pass blocked. No completed hybrid assessment |
+| General improvement demonstrated | 19/19 second relations matched the key. Two nonliteral quotes and one disagreement. Batch rejected |
 | Case dependencies | 24 fresh synthetic controls, isolated scoring key. Historical pairs remain regression only |
 | Actual autonomy | 0/4 accepted. Four drafts withheld. 0/16 essential ideas delivered |
-| Cumulative provider cost | Estimated 3.98440755 USD, prior reading pilots 0.04168556 USD and hybrid pilot 0.00248620 USD |
-| Deviations | 19 mandatory checks pending. No expansion or editorial changes |
-| Next planned action | Keep approval disabled. Review joint reservation for both calls and ambiguity of controls before any new authorization |
+| Cumulative provider cost | Estimated 3.98639279 USD, prior reading pilots 0.04168556 USD and hybrid pilot 0.00447144 USD |
+| Deviations | 19 rechecks completed under the revised ceiling. No expansion, pilot key unchanged |
+| Next planned action | Keep approval disabled. Consider source span selection without retyping quotes and screen ambiguous controls before another blind test |

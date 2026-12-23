@@ -19,3 +19,17 @@ def test_gate_rejects_any_wrong_or_unverified_answer():
         score(data, "changed", labels, key)
     with pytest.raises(ValueError):
         score(data, canonical_hash(data), labels[::-1], key)
+
+
+def test_inspection_tracks_nonliteral_evidence_and_disallows_duplicate_votes():
+    import json
+    from reading_hybrid_replay import inspect_votes
+
+    items = [dict(id=1, source="La reunió és oberta."), dict(id=2, source="Però no al matí.")]
+    rows = [dict(id=2, quote="Pero no", contrast="Canvi", relation="insufficient"),
+            dict(id=1, quote="La reunió", contrast="Coincideix", relation="supported")]
+    result = inspect_votes(items, json.dumps(dict(results=rows)))
+    assert result[1]["literal"] and not result[2]["literal"]
+    for invalid in [rows[:1], rows[:1] * 2, [rows[0], dict(rows[1], quote="")]]:
+        with pytest.raises(ValueError):
+            inspect_votes(items, json.dumps(dict(results=invalid)))
