@@ -878,6 +878,30 @@ continuation claims, 47 matched binary keys and none was falsely approved.
 The continuation cost an estimated 0.074034 USD. Keep the 24 prospective
 controls separate from historical totals.
 
+#### Offline review of mixed support
+
+Replaying the six evaluated blocks reproduced 144 distinct claim and
+source pairs, 239 votes and 258 literal intervals. Exclude the separate
+prospective panel and superseded blocks. The verifier accepted 69 of 70
+faithful claims and rejected all 74 unsupported claims. One faithful
+reference remained unresolved. Of 95 repeated decisions, 94 agreed on
+support. Five of the 74 joint rejections still lack an agreed reason.
+
+Group only identical claims with the same scenario, cohort and binary
+key observed in both source languages. Of 44 such pairs, 43 had matching
+binary outcomes. The remaining pair had one acceptance on a single
+vote and one split on two votes. An earlier blind review had already
+flagged the stronger reading of the paraphrase. A brief lookup can occur
+without close examination. The source does not establish that degree of
+attention, but the weaker reading is defensible. This is a question of
+support, not a conflict between two rejection reasons. The observations
+cannot isolate language effects from context, order or repeated sampling.
+
+Keep the reference and the mixed-support stop intact. Even changing the
+reference would leave two incompatible votes. Record the degree of
+commitment explicitly in future controls and keep evaluative judgments
+outside the verifier. No new inference, policy change or release.
+
 ### Offline source path
 
 Run `python -m backend.services.reading_source_run PYTHON MODEL PDF NEW_JSON FIRST LAST --language ca`
@@ -987,12 +1011,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21.3 prospective collection rule and continuation |
+| Measure | 3.21.3 offline mixed support review |
 | --- | --- |
 | Plan progress | Binary collection rule active. Block six stopped on mixed support. Reader trials and live 3.22 blocked |
 | General improvement demonstrated | 143/144 binary matches, one unresolved decision, five unresolved rejection reasons |
-| Case dependencies | Separate synthetic panel and simulated faults. No new book evidence |
+| Case dependencies | Six archived blocks. Cross-language comparison of 44 pairs. No new book evidence |
 | Actual autonomy | No new books. Prior result 0/4 accepted and 0/16 essential ideas delivered |
 | Cumulative provider cost | Estimated 4.48064329 USD overall. Joint trials 0.47831550 USD of 1.50 USD. No holds |
 | Deviations | One local scoring recovery without new inference. 216 historical checks remain |
-| Next planned action | Assess mixed support offline before any further dispatch. Keep books sealed |
+| Next planned action | Keep 216 checks on hold. Separate weak and strong readings in future independent controls |
