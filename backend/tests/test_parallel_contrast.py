@@ -150,3 +150,17 @@ def test_review_does_not_ignore_relationship_symbols(source, target):
     assert note.get("review_status") == "pending"
     with bilingual_trial():
         assert incompatible(target, [source])
+
+
+@pytest.mark.parametrize("source,target", [
+    ("La mujer dona la beca municipal a Marta.", "La beca municipal la dona Joan a Marta."),
+    ("La mujer da la beca a la candidata regional.", "El consell la dona a la candidata regional."),
+])
+def test_ambiguous_clitic_does_not_establish_a_source_actor(source, target):
+    from backend.domains.llm_wiki.claim_final import check_final_notes
+    from backend.domains.llm_wiki.synthesis_grounding import supported_saved
+
+    note = dict(title="Dictamen", body_md=target, citations=[dict(quote=source)])
+    check_final_notes([note], [], "ca")
+    assert note.get("review_status") == "pending"
+    assert not supported_saved(target, [note])
