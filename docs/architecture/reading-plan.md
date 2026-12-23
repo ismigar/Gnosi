@@ -1279,7 +1279,7 @@ a mechanism. Never count manual intervention as autonomous success.
 | 3.30 | Independent generalization, cost and uncertainty audit before a phase 4 decision | 0 |
 
 The 3.27 pilot and its capped double review are closed. Future amounts are proposals.
-Estimated phase 3 spend is 5.45689086 USD with no holds, including the separate 0.056612 USD pilot. Earlier joint trials used
+Estimated phase 3 spend is 5.50334986 USD with no holds, including 0.103071 USD for both selective pilot attempts. Earlier joint trials used
 1.39795107 of 1.50 USD, leaving 0.10204893 USD of that ceiling. Recheck balances, authorization and worst-case request
 costs before any future dispatch. Keep any tighter existing cap. The pilot used
 0.02378382 USD for planning and drafting and 0.055211 USD for one incomplete review. For whole books
@@ -1312,12 +1312,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.28 offline output sizing |
+| Measure | 3.28 resized selective pilot |
 | --- | --- |
-| Plan progress | Four archived drafts reviewed twice. 0/4 passed. Extension blocked |
-| General improvement demonstrated | Lower projected peak with 28 panels. No prospective validation |
-| Case dependencies | Retired windows, no expected labels or book rules. No generalization claim |
-| Actual autonomy | Diagnostic only. No autonomous release. Prior delivered essentials 0/16 |
-| Cumulative provider cost | Estimated 5.45689086 USD overall. Earlier joint trials 1.39795107 USD. No reservations outstanding |
-| Deviations | Offline regrouping only. No new provider spend |
-| Next planned action | Require independent prospective evidence before promotion. No live authorization |
+| Plan progress | [Pilot stopped](reading-plan-3.28.md) after one of two panels. Extension blocked |
+| General improvement demonstrated | Eight targets returned complete in one panel. Two of three cross-note links confirmed |
+| Case dependencies | Retired windows. No expected judgments in prompts. No generalization claim |
+| Actual autonomy | Mixed replay reconstructed 22/28 panels. No window approved |
+| Cumulative provider cost | Estimated 5.50334986 USD overall. Earlier joint trials 1.39795107 USD. No reservations outstanding |
+| Deviations | One live review panel combined with archived responses. No new reader calls |
+| Next planned action | Investigate exact-span disagreements offline without relaxing the direct support requirement |
