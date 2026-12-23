@@ -5,7 +5,7 @@ The 42 known readings measure regression. Their score cannot establish generaliz
 This is the durable stage record for [project instructions](../../AGENTS.md).
 Keep source excerpts, labels, prompts and per-book records private.
 
-## Decision at 3.20
+## Decision at 3.21
 
 3.18 bis is closed as a diagnostic. The [dependency audit](reading-audit.md)
 records the baseline. Keep the 35 unresolved ideas as regression evidence.
@@ -18,10 +18,29 @@ abstained before it on one missing text layer. No compatible autonomous
 responses were available. Keep all 42 in the denominator. The offline checks
 and tests/manual/reading_source_regression.py cannot award autonomous credit.
 
-The current request covers the four-book pilot with a 0.05 USD ceiling and
-eight additional books up to 0.15 USD only after the pilot gate. No standing
-permission for other paid work. Operational goal per complete book is
-1–3 EUR, maximum 5 EUR. Track measured costs separately from projections.
+### Blind pilot and stop decision
+
+The first 3.21 run used integration tree 242fcb9d816e38806b950eb94881339f0a8ac98c
+with a four-work holdout, four physical pages each, and 16 separately frozen
+essential references. The eight other works remain reserved. No results were
+used to change generation during the run. The pilot failed the 3/4 threshold.
+All four abstained before the verifier. Two reviews lacked exact note evidence.
+Two referenced pages outside the cited notes. Offline draft checks also
+flagged claim alignment in all four. Retire these four works from blind use.
+
+No accepted output means citation accuracy and cost per completed book are
+undefined. Eight requests consumed 0.02069002 USD of the 0.05 USD ceiling.
+The 0.15 USD extension is blocked. Do not retry this cohort or treat the
+diagnostic as permission for another paid pilot. Target 1–3 EUR per complete
+book, maximum 5 EUR. Planning scenarios must include failed attempts and
+state the conversion assumption separately from actual charges.
+
+tests/manual/reading_blind_run.py uses a single transmission per request,
+a scoped ceiling on the existing ledger and an exclusive output directory.
+Use only with a frozen authorized runtime and a prechecked cumulative limit.
+tests/manual/reading_blind_gate.py scores separately sealed results against
+the full assigned cohort. Supported claims lost to abstention count as
+rejections. Empty denominators do not demonstrate accuracy.
 
 ### Offline source path
 
@@ -132,12 +151,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.20 |
+| Measure | 3.21 first pilot |
 | --- | --- |
-| Plan progress | 42/42 assisted checks identical, no new inference |
-| General improvement demonstrated | None measured on unseen books |
-| Case dependencies | No curated input to the new path. Historical replay remains assisted |
-| Actual autonomy | 0/42 verified autonomously. 41 request-only probes and one missing text layer |
-| Cumulative provider cost | 3.94023579 USD, stage delta zero |
+| Plan progress | 3.20 passed. 3.21 failed. 3.22 execution blocked |
+| General improvement demonstrated | None demonstrated on four unseen works |
+| Case dependencies | No answer key supplied. Failures concern evidence binding and claim checks |
+| Actual autonomy | 0/4 accepted. Four drafts, all withheld |
+| Cumulative provider cost | 3.96092581 USD, stage delta 0.02069002 USD |
 | Deviations | No change to the agreed stage scope |
-| Next planned action | 3.21 freeze and blind pilot after review |
+| Next planned action | Design review before any new candidate. Keep the eight held-out books sealed |

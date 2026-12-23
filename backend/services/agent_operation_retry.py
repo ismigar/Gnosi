@@ -11,6 +11,8 @@ from backend.services.agent_execution_models import AgentOperation, ExecutionSco
 
 def provider_attempt_limit(request: AgentOperation) -> int:
     if request.operation == "knowledge.process-source.phase" and request.tool_mode == "none":
+        if request.options.get("reading_single_attempt") is True:
+            return 1
         # A single-call grouped audit has no format repair. A socket failure
         # can still use one independently reserved transmission.
         return max(2, request.max_model_calls)
