@@ -4,7 +4,7 @@ from copy import deepcopy
 from backend.domains.llm_wiki.synthesis_grounding import _pieces
 from backend.services.reading_source_evidence import locations
 
-PROTOCOL = "source-evidence-links-v6"
+PROTOCOL = "source-joint-evidence-v7"
 GUIDE = (
     " Judge every key independently against its cited source. T is the title, S a body sentence,"
     " Y a synthesis line. Check all clauses. Support in a different field cannot excuse distortion,"

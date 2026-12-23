@@ -14,6 +14,7 @@ from backend.domains.llm_wiki.reading_strength import STRENGTH
 from backend.domains.llm_wiki.origins import finalize_origin
 from backend.domains.llm_wiki.reading_identity import canonical_hash
 from backend.services.reading_edition import revalidate
+from backend.services.reading_joint_evidence import binding, conflicts, witnesses
 from backend.services.reading_local_trial import Ask, _assemble, _decode
 from backend.services.reading_source_evidence import DIRECT_VERDICTS
 from backend.services.reading_source_fields import GUIDE, PATCH, units
@@ -90,7 +91,7 @@ def _audit(raw: Row, pages: dict[int, str], notes: list[Row], *, archived: bool 
     pending = {} if archived else units(notes)
     outstanding = set(pending)
     direct, cross = set(), set()
-    uncertain = False
+    uncertain = joint_conflict = False
     for check in checks:
         _quote(check, pages)
         i, evidence, status = check["note"], check["evidence"], check["status"]
@@ -101,14 +102,21 @@ def _audit(raw: Row, pages: dict[int, str], notes: list[Row], *, archived: bool 
             if (not isinstance(key, str) or key not in pending or pending[key][0] != i
                     or (evidence != pending[key][1] and not (evidence == "" and status in {"optional", "omission"}))):
                 raise ValueError("Unbound note evidence")
+            bound = binding(check, notes[pending[key][0] - 1])
+            if "joint" in check:
+                fields.add("joint")
+                for witness in witnesses(check):
+                    _quote(witness, pages)
+                    covered.add(witness["page"])
+                joint_conflict |= conflicts(check)
             if status == "faithful":
-                direct.add((key, check["page"], check["quote"]))
+                direct.add(bound)
             if status == "elsewhere":
                 fields.add("target")
                 target = check.get("target")
                 if not isinstance(target, str) or target not in pending or pending[target][0] != check.get("from_note"):
                     raise ValueError("Invalid cross-note target")
-                cross.add((key, check["page"], check["quote"]))
+                cross.add(bound)
             elif status not in {"optional", "omission"}:
                 outstanding.discard(key)
         if status == "elsewhere":
@@ -139,6 +147,8 @@ def _audit(raw: Row, pages: dict[int, str], notes: list[Row], *, archived: bool 
         raise ValueError("Incomplete review")
     if not cross <= direct:
         raise UncertainReview("Unconfirmed cross-note evidence")
+    if joint_conflict:
+        raise UncertainReview("Joint evidence conflict")
     if uncertain:
         raise UncertainReview("Uncertain review")
     return repairs
@@ -242,6 +252,9 @@ def _run(pdf: Path, first: int, last: int, language: str, ask: Ask, verify: Ask,
             issues = _audit(raw, pages, notes)
             if planned:
                 disputed.update(c["note"] for c in issues)
+            joint = [c for c in raw["checks"] if "joint" in c]
+            if joint:
+                result.setdefault("joint_reviews", []).append(dict(role=role, checks=joint))
             if planned and role == "review":
                 sensitive.update(flagged)
                 result["risk_shadow"] = classify(notes, initial, links, raw["checks"],
@@ -256,8 +269,8 @@ def _run(pdf: Path, first: int, last: int, language: str, ask: Ask, verify: Ask,
                     selected=sorted(selected), misses=sorted(errors.intersection(plan["deferred"])),
                     sample_errors=sorted(errors.intersection(plan["sample"]))))
             if not issues:
-                confirmed = {(c["note"], c["page"], c["quote"]) for c in raw["checks"]
-                             if c["status"] == "faithful"}
+                confirmed = {(c["note"], w["page"], w["quote"]) for c in raw["checks"]
+                             if c["status"] == "faithful" for w in witnesses(c)}
                 if any((c["note"], c["page"], c["quote"]) not in confirmed for c in links):
                     raise UncertainReview("Unconfirmed evidence link")
             return issues

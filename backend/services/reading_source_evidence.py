@@ -1,5 +1,6 @@
 """Model-selected locations, with text restored only from the current source and notes."""
 from backend.domains.llm_wiki.synthesis_grounding import _pieces
+from backend.services.reading_joint_evidence import binding, restore
 
 DIRECT_VERDICTS = ("faithful", "optional", "omission", "contradiction", "uncertain")
 
@@ -69,6 +70,9 @@ def expand_panel(raw, notes, catalog, panel, fields, *, screening=False):
         if not isinstance(item, dict) or set(item) != {"target", "cover", "source", "status", "reason"}:
             raise ValueError("Invalid review fields")
         target, cover, span = item["target"], item["cover"], item["source"]
+        joint = restore(span, catalog) if isinstance(span, list) else None
+        if joint:
+            span = item["source"][0]["spans"][0]
         if (not all(isinstance(v, str) for v in (target, cover, span, item["reason"]))
                 or target not in panel or span not in catalog or not item["reason"].strip()):
             raise ValueError("Unknown note or source pointer")
@@ -94,6 +98,9 @@ def expand_panel(raw, notes, catalog, panel, fields, *, screening=False):
         if status == "proposed" and cited:
             raise ValueError("Already cited evidence")
         check = dict(source, note=pos, unit=key, evidence=evidence, status=status, reason=item["reason"])
+        if joint:
+            check["joint"] = joint
+            binding(check, notes[pos - 1])
         if status == "elsewhere":
             check.update(target=target, from_note=panel[target][0])
         checks.append(check)

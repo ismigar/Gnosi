@@ -29,10 +29,11 @@ def _review_schema(notes, pairs, catalog, *, screening=False) -> Row:
         statuses.append("elsewhere")
     if screening:
         statuses.append("faithful_recheck")
+    span = dict(type="string", enum=list(catalog))
     return _object(checks=_array(_object(
         target=dict(type="string", enum=list(pairs)),
         cover=dict(type="string", enum=["direct", *units(notes)]),
-        source=dict(type="string", enum=list(catalog)),
+        source=dict(anyOf=[span, _array(_object(part=_STR, spans=_array(span)))]),
         status=dict(type="string", enum=statuses),
         reason=_STR,
     )))
@@ -61,6 +62,12 @@ For relevant uncited support use proposed with cover=direct. This blocks approva
 Only for extra elsewhere checks, set cover to the exact field in a DIFFERENT note anywhere in
 the draft, even outside check_units. Use a source ID cited by that note and directly verified
 for that field. Never use elsewhere to approve the target.
+Use one source ID for standalone evidence. When only multiple cited spans jointly support
+a field, give ONE faithful or elsewhere check with source=[{"part":"...","spans":["S1","S2"]}].
+Split the supported field into ordered clauses whose parts concatenate exactly, including spaces.
+For an inseparable claim use one part. Map every part to its necessary IDs. Verify every clause
+and their combination, preserving conditions and polarity. Use uncertain if incomplete or conflicting.
+For elsewhere repeat the covering field's full mapping. Never endorse an individual span by association.
 For omission pair the missing source ID with the nearest sentence. Mark distortions contradiction,
 unresolved claims uncertain, minor details optional. Brief reasons, no quotes.""" + GUIDE
 _ROLE = {
@@ -138,7 +145,7 @@ def _review_parts(transport, role, payload, notes, pairs, catalog, links):
             request["proposed_links"] = proposed
             request["instruction"] += (
                 " Proposed links are unverified. For each span supporting a target in the named"
-                " note, include a separate faithful check. Never confirm by proximity alone."
+                " note, include it in a faithful check, jointly if needed. Never confirm by proximity alone."
             )
         prompt = json.dumps(request, ensure_ascii=False, separators=(",", ":"))
         schema = _review_schema(notes, panel, catalog, screening=screening)

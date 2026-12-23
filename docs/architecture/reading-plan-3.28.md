@@ -1,5 +1,27 @@
 # Reading plan · 3.28 selective verification
 
+## Joint evidence contract
+
+Version 7 accepts a single literal source ID or an explicit mapping of ordered
+claim parts to cited source IDs. Parts must reproduce the whole supported field,
+including qualifications. An inseparable part can require multiple spans.
+The reviewer judges the parts and their combination. Local checks reconstruct
+each literal, verify unique occurrence on the cited page, and veto detected
+conflicts. The checks cannot establish meaning without a reviewer judgment.
+
+A cross-note link requires the same covering field and direct joint mapping
+in that pass. Source order within a part is immaterial. Subsets, adjacency,
+and multiple separate endorsements cannot create a joint endorsement.
+The independent pass does not receive the first mapping.
+
+Offline replay of 482 mixed judgments reproduced the same 22/28 reconstructible
+panels and four abstentions. There were no explicit joint votes in those
+archives. In a separate assisted probe, two identical mappings for the disputed
+footnote matched structurally. The existing condition guard still vetoed the
+claim because one fragment qualified its scope. The probe did not change the
+archived judgments. Semantic validity on new books and the cost of the new
+response format remain unmeasured.
+
 ## Offline audit of exact evidence matching
 
 The gate compares a supplementary cross-note link with direct support for

@@ -1312,12 +1312,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.28 offline exact evidence audit |
+| Measure | 3.28 offline joint evidence |
 | --- | --- |
 | Plan progress | [Pilot stopped](reading-plan-3.28.md) after one of two panels. Extension blocked |
-| General improvement demonstrated | Two exact links, one contextual discrepancy. Simpler rules admitted a synthetic false positive |
+| General improvement demonstrated | Joint clause bindings tested with simulated reviewer judgments. Existing vetoes retained |
 | Case dependencies | Retired windows. No expected judgments in prompts. No generalization claim |
 | Actual autonomy | Mixed replay reconstructed 22/28 panels. No window approved |
 | Cumulative provider cost | Estimated 5.50334986 USD overall. Earlier joint trials 1.39795107 USD. No reservations outstanding |
-| Deviations | Offline audit and isolated counterfactual only. No new spend |
-| Next planned action | Test joint evidence for distinct clauses offline. Preserve the exact check |
+| Deviations | Mixed archive replay and separate assisted probe only. No new spend |
+| Next planned action | Evaluate condition scope on independent controls before promotion. No live authorization |
