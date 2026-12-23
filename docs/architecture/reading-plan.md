@@ -402,6 +402,39 @@ up from four. Four passing notes still contain a disputed statement.
 None of the prespecified quality targets was reached. Keep this experiment
 in the isolated shadow path. Do not promote it or tune on these sets.
 
+#### 3.21 bis hybrid semantic pilot
+
+After the logical experiment, separate citation integrity from interpretation.
+The isolated hybrid reviewer accepts already bound passages. It checks the
+citation key, page, nonempty text and literal evidence within the cited span.
+It relies on upstream binding for the original document and page identity.
+These checks cannot establish whether the quote justifies the claim.
+
+Send only claims with their respective passages and transient identifiers.
+The reviewer must return a verbatim excerpt, a contrast in Catalan and one
+of three relations. Structural warnings route an item to another judgment.
+They cannot independently decide it. Recheck all warnings, contradictions,
+insufficient evidence and a seeded sample of clean approvals rounded up
+to 10 percent. Reshuffle and renumber without earlier votes or labels.
+Disagreement stays unresolved. A missing batch yields no final decision.
+The two contexts can share a model. This diagnostic cannot publish notes.
+
+Freeze 24 new synthetic controls across four notes, including 12 faithful
+claims, six contradictions and six unsupported additions. Score only after
+sealing. Require correct relations, valid evidence and complete rechecks.
+One lost faithful claim already exceeds 5 percent. No expansion of the
+0.01 USD pilot within the 0.07 USD authorization unless all checks pass.
+
+The first Luna batch identified all 12 negatives and retained 11/12
+faithful claims. All quotes matched. One reference paraphrase could
+suggest a separate authorization requirement. Preserve the frozen score.
+Nineteen items required rechecking, including five warned approvals
+and one sampled approval. After 0.00248620 USD estimated spend the
+second quote of 0.007556945 USD exceeded the remaining 0.00751380 USD.
+No second request was sent. The pilot failed. First-pass results do
+not represent end-to-end decisions. Do not expand, open reserved books,
+rerun the 384 historical pairs with the provider or promote the verifier.
+
 ### Offline source path
 
 Run `python -m backend.services.reading_source_run PYTHON MODEL PDF NEW_JSON FIRST LAST --language ca`
@@ -511,12 +544,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21 logical verification diagnostic |
+| Measure | 3.21 bis hybrid semantic pilot |
 | --- | --- |
 | Plan progress | 3.20 passed. 3.21 failed. 3.22 implemented, live execution blocked |
-| General improvement demonstrated | Fewer false approvals, more faithful rejections. 32/96 new pairs distinguished, 5 false approvals and 59 faithful notes rejected |
-| Case dependencies | 288 regression pairs, 96 new pairs and 16 retired notes. Labels isolated from inference |
+| General improvement demonstrated | First pass 23/24, no false approvals among 12 negatives. Second pass blocked. No completed hybrid assessment |
+| Case dependencies | 24 fresh synthetic controls, isolated scoring key. Historical pairs remain regression only |
 | Actual autonomy | 0/4 accepted. Four drafts withheld. 0/16 essential ideas delivered |
-| Cumulative provider cost | Estimated 3.98192135 USD, 3.21 total 0.04168556 USD, offline delta 0 USD |
-| Deviations | Shadow decisions changed. No editorial corrections or pilot score changes. Shared model for both checks |
-| Next planned action | Keep approval disabled. Review whether separate source alignment can resolve unrecognized paraphrases before further corrections. Preserve all eight reserved books |
+| Cumulative provider cost | Estimated 3.98440755 USD, prior reading pilots 0.04168556 USD and hybrid pilot 0.00248620 USD |
+| Deviations | 19 mandatory checks pending. No expansion or editorial changes |
+| Next planned action | Keep approval disabled. Review joint reservation for both calls and ambiguity of controls before any new authorization |
