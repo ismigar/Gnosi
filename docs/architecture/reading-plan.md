@@ -669,6 +669,22 @@ Alternative readings change the class balance. These are retrospective
 diagnostics only. The frozen result remains 23/24 with 43/43 exact
 evidence selections. No new inference or change to qualification.
 
+#### Revised regression pilot preparation
+
+The second regression panel version replaces only the two ambiguous
+source and claim pairs. The transfer still tests a Spanish source and
+a Catalan recipient paraphrase with an explicit sender. The negation
+still tests a Catalan paraphrase limited to the effect of an event.
+Both controls require support. The remaining 22 pairs, page assignments,
+seed, fragment positions, class balance, verifier protocol and acceptance
+criteria are unchanged. This is a revised regression set, not blind evidence.
+
+Keep the private input packet separate from the key. Pin the new input,
+label binding and first request. The independent panel retains its original
+pin and remains withheld. The earlier failed result belongs to its original
+packet. Never splice old votes into a new run. Only a separately authorized
+complete pilot can unlock the independent panel after exact verification.
+
 ### Offline source path
 
 Run `python -m backend.services.reading_source_run PYTHON MODEL PDF NEW_JSON FIRST LAST --language ca`
@@ -778,12 +794,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21.2 semantic reference audit |
+| Measure | 3.21.2 revised regression pilot prepared |
 | --- | --- |
-| Plan progress | Pilot failed. Independent panel withheld. 3.21.3 to 3.21.5 and live 3.22 blocked |
+| Plan progress | Previous pilot failed. Replacement pilot unrun. Independent panel withheld. 3.21.3 to 3.21.5 and live 3.22 blocked |
 | General improvement demonstrated | 23/24 regression verdicts matched. Zero false approvals against the original key. No new blind evidence |
-| Case dependencies | Retrospective replay only. Two ambiguous references. Frozen keys unchanged |
+| Case dependencies | Two replacements in a separate version. Original archive unchanged. No engine changes |
 | Actual autonomy | No new books. Prior result 0/4 accepted and 0/16 essential ideas delivered |
 | Cumulative provider cost | Estimated 4.09460379 USD overall. Joint trials 0.092276 USD of 1.50 USD. No holds |
 | Deviations | No qualification installed. Both profiles pending. 336 untouched and 24 incomplete historical checks |
-| Next planned action | Before a new pilot freeze unambiguous, balanced controls independently. Keep the holdout and books sealed |
+| Next planned action | Await authorization for the revised pilot. Keep the holdout and books sealed |
