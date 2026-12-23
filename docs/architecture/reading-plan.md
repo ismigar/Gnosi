@@ -5,15 +5,23 @@ The 42 known readings measure regression. Their score cannot establish generaliz
 This is the durable stage record for [project instructions](../../AGENTS.md).
 Keep source excerpts, labels, prompts and per-book records private.
 
-## Decision at 3.19
+## Decision at 3.20
 
 3.18 bis is closed as a diagnostic. The [dependency audit](reading-audit.md)
 records the baseline. Keep the 35 unresolved ideas as regression evidence.
 Do not optimize their count, add exceptions or build a dictionary from misses.
-The private offline source path is implemented. No new provider spend is
-authorized. The next decision after independent review is whether to start
-3.20 on an integrated, frozen checkout. Do not treat earlier replay results
-as validation of this candidate.
+The 3.20 replay on the integration tree eabd1063887a0f28a59430bb6f1e0d65e484db7f
+(e75c3674e combined with 5b4139fc7 in isolation) reproduced all 42 assisted
+validation hashes and 164 notes. This does not certify either branch alone.
+The separate PDF probes reached the first model request on 41 readings and
+abstained before it on one missing text layer. No compatible autonomous
+responses were available. Keep all 42 in the denominator. The offline checks
+and tests/manual/reading_source_regression.py cannot award autonomous credit.
+
+The current request covers the four-book pilot with a 0.05 USD ceiling and
+eight additional books up to 0.15 USD only after the pilot gate. No standing
+permission for other paid work. Operational goal per complete book is
+1–3 EUR, maximum 5 EUR. Track measured costs separately from projections.
 
 ### Offline source path
 
@@ -124,12 +132,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.19 |
+| Measure | 3.20 |
 | --- | --- |
-| Plan progress | Offline circuit exercised with synthetic responses |
+| Plan progress | 42/42 assisted checks identical, no new inference |
 | General improvement demonstrated | None measured on unseen books |
 | Case dependencies | No curated input to the new path. Historical replay remains assisted |
-| Actual autonomy | Control flow tested. Live model autonomy unverified |
+| Actual autonomy | 0/42 verified autonomously. 41 request-only probes and one missing text layer |
 | Cumulative provider cost | 3.94023579 USD, stage delta zero |
 | Deviations | No change to the agreed stage scope |
-| Next planned action | 3.20 offline regression after review and authorization |
+| Next planned action | 3.21 freeze and blind pilot after review |
