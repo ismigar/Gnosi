@@ -12,7 +12,13 @@ from backend.services.reading_claim_logic import challenge
 from backend.services.reading_shadow_plan import RULE, answer, subset
 
 RELATIONS = ("supported", "contradicted", "insufficient")
-TASK = RULE + """
+EVIDENCE = """
+Read the selected fragments alone, even for insufficient support. Never supply
+a referent from the claim. Include the source antecedent when a pronoun,
+omitted subject or quantifier needs it. If the source leaves it ambiguous,
+do not guess. Remove each fragment whose absence changes neither the
+referent nor the evidence. Adjacency alone is irrelevant."""
+TASK = RULE + EVIDENCE + """
 For each independent item compare its claim against ONLY its source. Other items
 are irrelevant. Do not repair the claim. A necessary condition need not be sufficient.
 Match meaning across languages, including limits, agency and reported opinions.

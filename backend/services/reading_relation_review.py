@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import json
 
-from backend.services.reading_hybrid_review import Claim, assess
+from backend.services.reading_hybrid_review import Claim, EVIDENCE, assess
 from backend.services.reading_shadow_plan import RULE, answer
 
-TASK = RULE + """
+TASK = RULE + EVIDENCE + """
 Evaluate each claim against ONLY its source. Preserve agency, attribution, time,
 scope and strength across languages. Never transfer evidence between items.
 Ask in order:

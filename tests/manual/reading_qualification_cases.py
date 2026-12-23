@@ -41,6 +41,7 @@ def panels(runtime, *, fail=False, contract="fragments"):
         records = []
 
         def fake(prompt, schema):
+            assert q.fragments.EVIDENCE in prompt
             results = []
             for item in json.loads(prompt.splitlines()[-1]):
                 i = int(item["claim"].split()[-1])
@@ -216,3 +217,21 @@ def test_blind_pair_pins_models_scope_and_routes_only_final_verification(model, 
                                tmp_path / "stop", reviewer=reviewer, expected_engine=frozen)
     assert seen == ["author", "author", "author", "judge"]
     assert not result["shared_model"] and result["verifier_key"] == q.profile(reviewer).key
+
+
+@pytest.mark.parametrize("contract", ["fragments", "relations"])
+def test_prompt_revision_invalidates_only_matching_verifier(model, monkeypatch, contract):
+    judge = q.fragments if contract == "fragments" else q.relations
+    runtime = model()
+    reader = model(role=SKILL_ID)
+    other = "relations" if contract == "fragments" else "fragments"
+    reader_key, other_key = q.profile(reader).key, q.profile(runtime, other).key
+    evidence = panels(runtime, contract=contract)
+    assert q.register(runtime, evidence, digest(evidence), contract=contract)["status"] == "qualified"
+    for field in ("TASK", "CHECK"):
+        with monkeypatch.context() as patch:
+            patch.setattr(judge, field, getattr(judge, field) + " Different instructions.")
+            assert runtime.qualification(contract)["status"] == "pending"
+            assert q.profile(reader).key == reader_key and q.profile(runtime, other).key == other_key
+            with pytest.raises(ValueError):
+                q.register(runtime, evidence, digest(evidence), contract=contract)

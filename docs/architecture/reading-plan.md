@@ -609,6 +609,26 @@ exposed one previously missed antecedent. The pilot remained at 42/42.
 The second panel changed from 39/42 to 41/42 exact selections. All 48
 relations matched. Both measurements fail the complete evidence criterion.
 
+#### Preparing the next verifier test
+
+Both fragment and compact instructions now require the referent to be
+recoverable from the selected source alone. Apply the same deletion test
+on the initial and independent votes. Retain the smallest sufficient set.
+The verifier profile binds both instructions and the output schema. A
+changed prompt requires new inference for both panels. Replaying a prior
+request against its original code remains a historical check only.
+
+For the next fragment test keep the existing 24 regression inputs and
+a separate, previously unused panel of 24 three-sentence sources. Half
+require an antecedent and half require just one fragment. Each half
+has six supported claims, three contradictions and three with insufficient
+support. Include intervening distractors and both same-language and
+cross-language claims. Keep the references and exact sets outside the
+worker. Pin the shuffled inputs, first requests and scoring keys before
+inference. Stop at a failed regression panel. Both panels require exact
+evidence and correct relations for every vote under the same profile.
+Preparation does not authorize dispatch or qualify a verifier.
+
 ### Offline source path
 
 Run `python -m backend.services.reading_source_run PYTHON MODEL PDF NEW_JSON FIRST LAST --language ca`
@@ -718,12 +738,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21.2 retrospective evidence audit |
+| Measure | 3.21.2 cross-sentence prompt and independent test preparation |
 | --- | --- |
-| Plan progress | 3.21.1 tested offline. 3.21.2 pilot passed, holdout failed. 3.21.3 to 3.21.5 and live 3.22 blocked |
+| Plan progress | Previous prompt failed the holdout. Revised verifier untested live. 3.21.3 to 3.21.5 and live 3.22 blocked |
 | General improvement demonstrated | 48/48 correct synthetic relations. Original exact evidence 81/84. Retrospective exact evidence 83/84 |
-| Case dependencies | Manual antecedent annotation after exposure. Original keys preserved. No new blind evidence |
+| Case dependencies | New synthetic panel frozen separately from regression. Previous scores apply only to prior instructions |
 | Actual autonomy | No new books. Prior result 0/4 accepted and 0/16 essential ideas delivered |
-| Cumulative provider cost | Estimated 4.06327179 USD including prior trials. Offline audit 0 USD. No holds |
+| Cumulative provider cost | Estimated 4.06327179 USD including prior trials. Offline preparation 0 USD. No holds |
 | Deviations | No qualification installed. Both profiles pending. 336 untouched and 24 incomplete historical checks |
-| Next planned action | Freeze independently checked minimal sets before a fresh holdout. Keep reserved books sealed |
+| Next planned action | Await explicit budget for a new pilot before opening the holdout. Keep reserved books sealed |

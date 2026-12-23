@@ -44,10 +44,15 @@ def profile(runtime, contract=None):
     if contract not in ({"book"} if role == "reader" else {"fragments", "relations"}):
         raise ValueError("Wrong contract for role")
     rates = _rates(runtime)
+    protocol = "qualification-v1"
+    if role == "verifier":
+        judge = fragments if contract == "fragments" else relations
+        protocol = canonical_hash([contract, judge.TASK, judge.CHECK, judge.SCHEMA,
+                                   2560 if contract == "fragments" else None])
     revision = canonical_hash([runtime.identity, runtime.provider_base_url, runtime.performance_options,
                                runtime.skill_id, runtime.snapshot.revision, runtime.snapshot.skill_versions,
                                runtime.snapshot.behavior_resources, runtime.instructions, runtime.synthesis_only,
-                               runtime.snapshot.catalog_revision, "fragments-2560-v2" if contract == "fragments" else "qualification-v1"])
+                               runtime.snapshot.catalog_revision, protocol])
     return Profile(runtime.provider, runtime.model, role, contract, revision, runtime.input_budget,
                    canonical_hash(rates) if rates else "")
 
