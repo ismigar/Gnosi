@@ -1,5 +1,33 @@
 # Reading plan · 3.28 selective verification
 
+## Offline audit of exact evidence matching
+
+The gate compares a supplementary cross-note link with direct support for
+the covering field in the same pass. It checks field, page and literal text.
+It does not require the two independent passes to select identical spans.
+
+Among 482 mixed judgments, three links had both field identifiers. Two
+matched exactly. The unmatched link and the direct citation were adjacent
+sentences in one footnote. One restricts the scope of the argument, the
+other gives examples beyond that scope. Together they support the idea.
+The first alone is insufficient to confirm the full claim. This is a
+possible missed contextual link, with no established false rejection of
+a standalone span. Five legacy links lacked sufficient identifiers.
+
+Of 65 fields with direct cited support in both passes, ten had disjoint
+span selections. These differences did not trigger the cross-note gate.
+The sample is too small to estimate a semantic false-rejection rate.
+
+A field-only or adjacency rule would accept all three links. Both also
+accepted a synthetic substitution where the adjacent citation lacked the
+examples the field asserted. An isolated field-only replay left all four
+outcomes unchanged. Other vetoes still applied, including missing legacy
+identifiers before the exact-match test.
+
+Keep the exact check. Evaluate explicitly linked multi-span evidence
+offline, with clause-level coverage and negative controls, before any
+change to acceptance. No provider calls, engine changes or releases.
+
 ## Resized pilot decision
 
 Stop after the first resized panel at revision `6957abf5a`. The reviewer
