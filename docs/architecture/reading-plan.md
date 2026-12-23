@@ -916,6 +916,23 @@ minimal pairs exercise this safeguard. It cannot resolve lexical substitutions
 or translation ambiguity. The unchanged replay of 144 checks tests verifier
 stability only. Measuring generation quality requires new independent inputs.
 
+### Independent reader strength trial
+
+Six single-attempt calls compared the compact reader with and without the
+strength instruction on the same twelve unseen synthetic passages. Each
+version saw three groups of four. Call order alternated. A separate reviewer
+graded anonymized outputs against the originals before receiving any arm
+identities. All 24 references resolved. The predeclared gate required all
+twelve revised outputs to be faithful across fields and fewer strength errors.
+
+Two outputs improved and one introduced an unsupported inference in a title.
+Both versions lost an explicit degree in one thesis while retaining it in the
+body. That judgment had moderate confidence. Excluding it would still leave
+two revised outputs failing. This single paired sample does not establish a
+gain in strength preservation or measure optional merging or book autonomy.
+Stop before the independent verifier panel or historical resumption. The
+six reader calls cost an estimated 0.00567875 USD. No controls were relabeled.
+
 ### Offline source path
 
 Run `python -m backend.services.reading_source_run PYTHON MODEL PDF NEW_JSON FIRST LAST --language ca`
@@ -1025,12 +1042,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21.3 offline strength preservation |
+| Measure | 3.21.3 independent strength trial |
 | --- | --- |
-| Plan progress | Binary collection rule active. Block six stopped on mixed support. Reader trials and live 3.22 blocked |
-| General improvement demonstrated | Synthetic rewrite safeguards. Replay unchanged at 143/144 binary matches, one unresolved decision, five unresolved rejection reasons |
-| Case dependencies | Six archived blocks. Cross-language comparison of 44 pairs. No new book evidence |
+| Plan progress | Reader comparison failed. No new verifier calls. Block six remains unresolved |
+| General improvement demonstrated | 8/12 prior and 9/12 revised. Two gains and one regression. One shared degree omission |
+| Case dependencies | New synthetic passages in three groups, two source languages, blind grading. No retuning |
 | Actual autonomy | No new books. Prior result 0/4 accepted and 0/16 essential ideas delivered |
-| Cumulative provider cost | Estimated 4.48064329 USD overall. Joint trials 0.47831550 USD of 1.50 USD. No holds |
-| Deviations | One local scoring recovery without new inference. 216 historical checks remain |
-| Next planned action | Keep 216 checks on hold. Separate weak and strong readings in future independent controls |
+| Cumulative provider cost | Estimated 4.48632204 USD overall. Joint trials 0.48399425 USD of 1.50 USD. No holds |
+| Deviations | None this trial. The first gate stopped the verifier panel and 216 historical checks |
+| Next planned action | Assess source support separately across titles, bodies and thesis offline before further trials |
