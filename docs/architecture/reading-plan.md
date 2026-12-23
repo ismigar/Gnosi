@@ -411,7 +411,7 @@ It relies on upstream binding for the original document and page identity.
 These checks cannot establish whether the quote justifies the claim.
 
 Send only claims with their respective passages and transient identifiers.
-The reviewer must return a verbatim excerpt, a contrast in Catalan and one
+The original reviewer had to return a verbatim excerpt, a contrast in Catalan and one
 of three relations. Structural warnings route an item to another judgment.
 They cannot independently decide it. Recheck all warnings, contradictions,
 insufficient evidence and a seeded sample of clean approvals rounded up
@@ -455,6 +455,40 @@ Editorial decision: express general permission directly and reserve
 a requirement for prior individual authorization for sources that say so.
 Keep the original ambiguous item, key and failure in the pilot history.
 Do not score a revised sentence as blind evidence. No expansion.
+
+#### Source fragment IDs and literal recovery
+
+The active hybrid diagnostic replaces generated excerpts with an array of
+fragment IDs. Each context enumerates sentence intervals inside the original
+bound citation, using a distinct namespace per item. Luna selects IDs only.
+Gnosi takes the exact slices from a snapshot of the source and retains the
+citation, page and half-open character offsets within it. Identical sentences
+at different offsets remain distinct. Empty, duplicate or unbound IDs,
+cross-item references and free-form quote fields fail the batch. The older
+wire format is retained only for offline replay of historical replies.
+
+Literal recovery cannot guarantee relevance. After replay, compare the
+intervals selected by each vote with a separate frozen location key. Keep
+the key out of both model contexts. The original relation and agreement
+requirements still apply.
+
+The repeated 24-item pilot used the editorial clarification above.
+All 24 claims and 42 votes passed. This is regression evidence. A new
+24-item synthetic set required choosing among multiple sentences in each
+passage. All 24 claims and 41 votes passed both semantic and location checks.
+The two contexts share one model. Neither set establishes book-level quality.
+
+The historical regression deduplicates identical claim and source pairs
+across note histories and isolates opposite variants in separate batches.
+Only the first 24 of 384 distinct target claims ran. All 15 supported claims
+passed and none of nine unsupported variants was approved. Two negative
+judgments disagreed on insufficient evidence versus contradiction. This
+failed the agreement gate and stopped expansion. The 39 votes recovered
+45 literal spans. There was no independent location key for that batch.
+Do not count those results as completed note pairs or release authority.
+
+Six new requests cost an estimated 0.01177450 USD. Including the earlier
+pilot, the joint spend is 0.01624594 USD of 0.07. No reserved books used.
 
 ### Offline source path
 
@@ -565,12 +599,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21 bis hybrid semantic pilot |
+| Measure | 3.21 bis fragment ID diagnostic |
 | --- | --- |
 | Plan progress | 3.20 passed. 3.21 failed. 3.22 implemented, live execution blocked |
-| General improvement demonstrated | 19/19 second relations matched the key. Two nonliteral quotes and one disagreement. Batch rejected |
-| Case dependencies | 24 fresh synthetic controls, isolated scoring key. Historical pairs remain regression only |
+| General improvement demonstrated | 24/24 repeat and 24/24 new synthetic controls passed. Two disagreements in the first historical batch |
+| Case dependencies | Clarified regression claim, independent multi-fragment set and 24 historical targets. Scoring keys isolated |
 | Actual autonomy | 0/4 accepted. Four drafts withheld. 0/16 essential ideas delivered |
-| Cumulative provider cost | Estimated 3.98639279 USD, prior reading pilots 0.04168556 USD and hybrid pilot 0.00447144 USD |
-| Deviations | 19 rechecks completed under the revised ceiling. No expansion, pilot key unchanged |
-| Next planned action | Keep approval disabled. Consider source span selection without retyping quotes and screen ambiguous controls before another blind test |
+| Cumulative provider cost | Estimated 3.99816729 USD, prior reading pilots 0.04168556 USD and hybrid trials 0.01624594 USD |
+| Deviations | Historical regression stopped after 24 targets. No book-level approval |
+| Next planned action | Review the distinction between absent evidence and explicit contradiction before any new run. Keep eight reserved books sealed |

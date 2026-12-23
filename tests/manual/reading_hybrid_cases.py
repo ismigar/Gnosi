@@ -33,3 +33,26 @@ def test_inspection_tracks_nonliteral_evidence_and_disallows_duplicate_votes():
     for invalid in [rows[:1], rows[:1] * 2, [rows[0], dict(rows[1], quote="")]]:
         with pytest.raises(ValueError):
             inspect_votes(items, json.dumps(dict(results=invalid)))
+
+
+def test_literal_but_irrelevant_fragment_blocks_the_pilot():
+    from reading_hybrid_gate import score_fragments
+
+    labels = ["supported", "contradicted", "insufficient", "supported"] * 6
+    batch = [dict(source="First. Second.", note=1) for _ in labels]
+    rows = []
+    for i, relation in enumerate(labels):
+        vote = dict(relation=relation, citation=str(i), page=1, fragments=["a"],
+                    spans=[dict(fragment="a", start=7, end=14, quote="Second.")])
+        rows.append(dict(first=vote, second=deepcopy(vote), verdict=relation, warning=""))
+    report = dict(input=canonical_hash(batch), results=rows)
+    locations = [[1] for _ in rows]
+
+    def evaluate():
+        return score_fragments(batch, report, canonical_hash(report), labels,
+                               canonical_hash([report["input"], labels]), locations, canonical_hash(locations))
+
+    assert evaluate()["passed"]
+    rows[3]["second"]["spans"][0].update(start=0, end=6, quote="First.")
+    assert evaluate()["location_errors"] == [[3, "second"]]
+    assert not evaluate()["passed"]

@@ -6,8 +6,64 @@ scorer remain the only path to a pilot result.
 import json
 
 from backend.domains.llm_wiki.reading_identity import canonical_hash
-from backend.services.reading_hybrid_review import Claim, FIELDS, RELATIONS, assess
-from backend.services.reading_shadow_plan import answer
+from backend.services.reading_hybrid_review import Claim, RELATIONS, _assess
+from backend.services.reading_shadow_plan import RULE, answer
+
+
+# Original wire format retained solely for offline replay of archived replies.
+TASK = RULE + """
+For each independent item compare its claim against ONLY its source. Other items
+are irrelevant. Do not repair the claim. A necessary condition need not be sufficient.
+Match meaning across languages, including limits, agency and reported opinions.
+supported = the entire claim follows. contradicted = source rules it out.
+insufficient = adds information, reverses a one-way implication without proof,
+or cannot be decided. A plausible inference alone is insufficient.
+Return each id exactly once. Give the shortest decisive verbatim source substring
+as quote, and in Catalan a concrete contrast explaining what the source establishes
+and how the claim agrees, conflicts or goes beyond it (max 22 words)."""
+CHECK = """
+Independently try to find a situation where the source holds but the claim fails.
+Check each modifier. If no such situation exists, accept a faithful paraphrase."""
+FIELDS = {"id": {"type": "integer"}, "quote": {"type": "string"},
+          "contrast": {"type": "string"}, "relation": {"type": "string", "enum": list(RELATIONS)}}
+SCHEMA = {"type": "object", "additionalProperties": False, "required": ["results"],
+          "properties": {"results": {"type": "array", "items": {
+              "type": "object", "additionalProperties": False, "properties": FIELDS, "required": list(FIELDS)}}}}
+
+
+def packet(claims, citations, ids, *, review=False):
+    items = []
+    for i in ids:
+        claim = claims[i]
+        source = citations.get(claim.citation)
+        if (not source or not all(isinstance(s, str) and s.strip()
+                                 for s in (claim.text, claim.citation, source.get("quote")))
+                or type(source.get("page")) is not int or source["page"] < 1):
+            raise ValueError("Missing or unbound citation")
+        items.append(dict(id=len(items)+1, source=source["quote"], claim=claim.text))
+    if not items:
+        raise ValueError("No claims")
+    return TASK + (CHECK if review else "") + "\n" + json.dumps(items, ensure_ascii=False)
+
+
+def _judge(claims, citations, ids, ask, review=False):
+    prompt = packet(claims, citations, ids, review=review)
+    rows = answer(ask, prompt, SCHEMA, {"results"})["results"]
+    if not isinstance(rows, list) or len(rows) != len(ids):
+        raise ValueError("Incomplete review")
+    votes = {}
+    for row in rows:
+        if (not isinstance(row, dict) or set(row) != set(FIELDS) or type(row["id"]) is not int
+                or not 1 <= row["id"] <= len(ids) or row["relation"] not in RELATIONS
+                or not all(isinstance(row[k], str) and row[k].strip() for k in ("quote", "contrast"))):
+            raise ValueError("Malformed review")
+        key = ids[row["id"] - 1]
+        source = citations[claims[key].citation]
+        offset = source["quote"].find(row["quote"])
+        if key in votes or offset < 0:
+            raise ValueError("Repeated vote or invented evidence")
+        votes[key] = dict(row, citation=claims[key].citation, page=source["page"], offset=offset)
+    return votes
 
 
 def inspect_votes(items, raw):
@@ -50,7 +106,7 @@ def inspect_recheck(batch, lock, exchanges, partial, partial_seal, second_seal):
     citations = {str(i): dict(page=row["note"], quote=row["source"]) for i, row in enumerate(batch)}
     failure = None
     try:
-        assess(claims, citations, ask, seed=lock["seed"])
+        _assess(claims, citations, ask, lock["seed"], _judge)
     except ValueError as exc:
         if len(seen) != 2:
             raise
