@@ -33,8 +33,8 @@ undefined. Delivered coverage was 0/16, with no final citations to grade. Explor
 source comparison marked 41 of 45 draft sentences supported. All 41 were
 withheld. Eight requests accounted for an estimated 0.02069002 USD of
 the 0.05 USD ceiling, based on metered use, not a supplier invoice.
-The 0.15 USD extension is blocked. Do not retry this cohort or treat the
-diagnostic as permission for another paid pilot. Target 1–3 EUR per complete
+That result blocked the extension. The second pilot required separate
+authorization and fresh works. Target 1–3 EUR per complete
 book, maximum 5 EUR. Planning scenarios must include failed attempts and
 state the conversion assumption separately from actual charges.
 
@@ -65,6 +65,32 @@ For planning, book_envelope in tests/manual/reading_blind_gate.py allocates
 1, 3 and 5 EUR across pages and final checks, with an explicit all-in EUR
 per USD assumption and 20% set aside for final work by default. This is a
 cost target, not a measured whole-book price or a change to existing grants.
+
+### Second blind pilot on the corrected engine
+
+On 2026-12-23 the separately authorized repeat used the isolated integration
+tree fb3363b4df7effb512462587afb38fc207f9b52f (8e95370a4 with 5b4139fc7).
+Four fresh works contributed four consecutive Spanish pages each, read in
+Catalan. Selection favored shorter text windows across genres. This limits
+generalization to dense texts and other languages. The evaluator held 16
+essential references separately. The four previous works were excluded and
+the eight extension works stayed sealed.
+
+All four reads produced drafts. All four reviews failed before verification.
+All four reviews supplied nonzero cross-references where zero was required
+(29 of 57 checks). This stopped three readings. The fourth stopped earlier
+because all 14 checks returned sentence text instead of keys. Offline replay
+of the same responses reproduced all four sealed results. Delivered
+coverage was 0/16. The source check found support for 26 of 32 draft
+sentences under a conservative rubric.
+All 26 were withheld. No final citations or completed pages were available
+to measure accuracy or project cost per book.
+
+Eight requests cost an estimated 0.02099554 USD against 0.02930998 USD
+available. Together the pilots used 0.04168556 of 0.05 USD. No reservations
+remain. The 3/4 condition failed. No 3.22 calls were made. Retire the four
+exposed works. Review the general evidence protocol offline before any
+further correction. No further paid attempt is authorized.
 
 ### Offline source path
 
@@ -175,12 +201,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21 first pilot |
+| Measure | 3.21 second pilot |
 | --- | --- |
 | Plan progress | 3.20 passed. 3.21 failed. 3.22 implemented, live execution blocked |
-| General improvement demonstrated | None demonstrated on four unseen works |
-| Case dependencies | No answer key supplied. Failures concern evidence binding and claim checks |
-| Actual autonomy | 0/4 accepted. Four drafts, all withheld |
-| Cumulative provider cost | 3.96092581 USD, stage delta 0.02069002 USD |
-| Deviations | No change to the agreed stage scope |
-| Next planned action | Design review before any new candidate. Keep the eight held-out books sealed |
+| General improvement demonstrated | Neither pilot demonstrated autonomous completion. Cohorts differ |
+| Case dependencies | No evaluation labels in generation. Review identifiers failed validation |
+| Actual autonomy | 0/4 accepted. Four drafts withheld. 0/16 essential ideas delivered |
+| Cumulative provider cost | Estimated 3.98192135 USD, repeat 0.02099554 USD, 3.21 total 0.04168556 USD |
+| Deviations | One language pair and economical excerpts. Thresholds and evaluation rules unchanged |
+| Next planned action | Offline design review. Keep the eight held-out books sealed |
