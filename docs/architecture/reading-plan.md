@@ -685,6 +685,22 @@ pin and remains withheld. The earlier failed result belongs to its original
 packet. Never splice old votes into a new run. Only a separately authorized
 complete pilot can unlock the independent panel after exact verification.
 
+#### Revised regression and independent panel results
+
+The second regression version passed all 24 controls and 43 votes for
+an estimated 0.02861950 USD within the 0.08 USD pilot limit. Only then
+did the same verifier profile process the 24 withheld three-sentence
+controls. All 40 votes matched for an estimated 0.03430700 USD.
+Every selection matched the exact source intervals, including the 12
+new controls requiring two fragments and the 12 requiring one. No false
+approval, lost support or disagreement occurred on either panel.
+
+The offline qualification evaluator accepted the paired evidence for
+the tested fragment profile. No qualification was installed. This
+result covers synthetic claims only. It does not certify the reader,
+the compact protocol or autonomous handling of complete books. The
+historical regression blocks were not dispatched.
+
 ### Offline source path
 
 Run `python -m backend.services.reading_source_run PYTHON MODEL PDF NEW_JSON FIRST LAST --language ca`
@@ -794,12 +810,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21.2 revised regression pilot prepared |
+| Measure | 3.21.2 revised regression and independent controls |
 | --- | --- |
-| Plan progress | Previous pilot failed. Replacement pilot unrun. Independent panel withheld. 3.21.3 to 3.21.5 and live 3.22 blocked |
-| General improvement demonstrated | 23/24 regression verdicts matched. Zero false approvals against the original key. No new blind evidence |
-| Case dependencies | Two replacements in a separate version. Original archive unchanged. No engine changes |
+| Plan progress | Both verifier panels passed. 3.21.3 pending. Reader trials and live 3.22 remain blocked |
+| General improvement demonstrated | 24/24 regression and 24/24 new synthetic controls. 83/83 votes and exact evidence selections |
+| Case dependencies | Frozen second regression version and disjoint independent panel. Earlier failure preserved |
 | Actual autonomy | No new books. Prior result 0/4 accepted and 0/16 essential ideas delivered |
-| Cumulative provider cost | Estimated 4.09460379 USD overall. Joint trials 0.092276 USD of 1.50 USD. No holds |
-| Deviations | No qualification installed. Both profiles pending. 336 untouched and 24 incomplete historical checks |
-| Next planned action | Await authorization for the revised pilot. Keep the holdout and books sealed |
+| Cumulative provider cost | Estimated 4.15753029 USD overall. Joint trials 0.15520250 USD of 1.50 USD. No holds |
+| Deviations | No installation. Both runtime profiles pending. 336 untouched and 24 incomplete historical checks |
+| Next planned action | Recheck profile and evidence before activation and separately authorized historical regression. Keep books sealed |
