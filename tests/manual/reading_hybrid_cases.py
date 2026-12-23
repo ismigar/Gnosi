@@ -102,3 +102,37 @@ def test_antecedents_are_required_and_unrelated_neighbors_stay_excluded():
     ref["antecedents"].pop()
     with pytest.raises(ValueError):
         evaluate(canonical_hash(ref))
+
+
+def test_binary_agreement_does_not_certify_reasons_or_hide_mixed_votes():
+    from reading_agreement_audit import audit_agreement
+
+    def audit(a, b, faithful, *, spans=True, warning="", verdict=None):
+        def vote(relation):
+            return dict(relation=relation, spans=[{"quote": "Example."}] if spans else [])
+        row = dict(first=vote(a), second=vote(b) if b else None, warning=warning,
+                   verdict=verdict or (a if not b or a == b else "unresolved"))
+        report = dict(input="test", results=[row])
+        labels = [dict(faithful=faithful)]
+        return audit_agreement(report, canonical_hash(report), labels, canonical_hash(["test", labels]))
+
+    s, c, u = "supported", "contradicted", "insufficient"
+    for a, b in ((c, u), (u, c)):
+        result = audit(a, b, False)
+        assert result["binary_correct"] == 1 and result["reason_splits"] == [0]
+        assert result["paired_rejections"] == 1 and "passed" not in result
+        assert audit(a, b, True)["lost"] == [0]
+    for a, b in ((s, c), (u, s)):
+        result = audit(a, b, False)
+        assert result["support_splits"] == [0] and result["binary_correct"] == 0
+    assert audit(s, None, True)["repeated"] == 0
+    assert audit(s, s, False)["false_approvals"] == [0]
+    assert audit(u, u, False)["reason_splits"] == []
+    with pytest.raises(ValueError):
+        audit(c, None, False)
+    with pytest.raises(ValueError):
+        audit(s, None, True, warning="structure")
+    with pytest.raises(ValueError):
+        audit(c, u, False, verdict=c)
+    with pytest.raises(ValueError):
+        audit(c, u, False, spans=False)

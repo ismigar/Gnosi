@@ -1,0 +1,43 @@
+"""Diagnostic only, after sealed request replay and literal citation checks."""
+from backend.domains.llm_wiki.reading_identity import canonical_hash
+from backend.services.reading_hybrid_review import RELATIONS
+
+
+def audit_agreement(report, seal, labels, binding):
+    """Measure correctness against binary keys separately from repeatability."""
+    if (canonical_hash(report) != seal or canonical_hash([report["input"], labels]) != binding
+            or not labels or len(report["results"]) != len(labels)):
+        raise ValueError("Unbound or incomplete replay")
+    support_splits, reason_splits, false_approvals, lost = [], [], [], []
+    repeated = rejections = correct = 0
+    for i, (row, label) in enumerate(zip(report["results"], labels, strict=True)):
+        faithful = label["faithful"]
+        votes = [row["first"]]
+        if row["second"] is not None:
+            votes.append(row["second"])
+            repeated += 1
+        elif row["warning"] or votes[0]["relation"] != "supported":
+            raise ValueError("Missing mandatory recheck")
+        if type(faithful) is not bool or any(v["relation"] not in RELATIONS or not v["spans"] for v in votes):
+            raise ValueError("Invalid reference or vote")
+        relations = {v["relation"] for v in votes}
+        expected = votes[0]["relation"] if len(relations) == 1 else "unresolved"
+        if row["verdict"] != expected:
+            raise ValueError("Inconsistent original verdict")
+        if "supported" in relations and len(relations) > 1:
+            support_splits.append(i)
+            continue
+        supported = "supported" in relations
+        if not supported:
+            rejections += 1
+            if len(relations) > 1:
+                reason_splits.append(i)
+        if supported == faithful:
+            correct += 1
+        elif supported:
+            false_approvals.append(i)
+        else:
+            lost.append(i)
+    return dict(diagnostic_only=True, items=len(labels), binary_correct=correct,
+                repeated=repeated, paired_rejections=rejections, support_splits=support_splits,
+                reason_splits=reason_splits, false_approvals=false_approvals, lost=lost)

@@ -724,6 +724,28 @@ estimated 0.072304 USD. No retry or further block was authorized by the
 agreement gate. Preserve the two completed response pairs for offline
 analysis before any new run.
 
+#### Offline agreement audit for binary references
+
+Run `tests/manual/reading_agreement_audit.py` on sealed reports only after
+replaying the original requests and checking literal evidence. Compare
+the support decision with the binary reference. Count a supported versus
+unsupported split as unresolved, never as a correct rejection. When both
+votes reject, retain that decision for binary scoring. If they differ on
+the reason, record the category as unresolved. Do not claim contradiction
+or trigger a reason-specific correction on the strength of the split.
+A double rejection of a faithful claim remains a loss.
+
+Measure repeatability only on claims with two votes. The two archived
+blocks matched 48/48 binary references. All 29 repeated decisions agreed
+on support. Exact categories agreed on 28/29 repeats, including 24/25
+paired rejections. The other 19 claims had a single vote. Agreement on
+a reason does not establish its accuracy against a binary reference.
+
+This retrospective diagnostic cannot release a block. Keep the original
+exact agreement stop and the three-way qualification checks. Any change
+to release policy needs prospective validation on independent references
+that distinguish insufficient support from contradiction.
+
 ### Offline source path
 
 Run `python -m backend.services.reading_source_run PYTHON MODEL PDF NEW_JSON FIRST LAST --language ca`
@@ -833,12 +855,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21.3 qualified verifier historical regression |
+| Measure | 3.21.3 offline rejection agreement audit |
 | --- | --- |
 | Plan progress | Sol fragment profile active. One block passed, second failed agreement. Reader trials and live 3.22 blocked |
-| General improvement demonstrated | 48 of 360 assessed. No false approvals or lost faithful claims. One unresolved rejection category |
+| General improvement demonstrated | 48/48 binary matches in replay. 24/25 repeated rejection reasons agreed. One unresolved category |
 | Case dependencies | Frozen historical regression only. No new blind evidence or case-specific corrections |
 | Actual autonomy | No new books. Prior result 0/4 accepted and 0/16 essential ideas delivered |
 | Cumulative provider cost | Estimated 4.22983429 USD overall. Joint trials 0.22750650 USD of 1.50 USD. No holds |
 | Deviations | Stopped at the first failed block. 312 checks not attempted in this run. Default context and reader still pending |
-| Next planned action | Review category agreement offline. Keep the remaining blocks and books sealed |
+| Next planned action | Validate rejection reasons independently before changing the gate. Keep remaining blocks and books sealed |
