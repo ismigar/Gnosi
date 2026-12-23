@@ -17,7 +17,7 @@ DEFAULT_LIMIT_USD = 0.50  # Separate limit for note migration.
 _trial_cap: ContextVar[tuple[str, Decimal] | None] = ContextVar("reading_trial_cap", default=None)
 _owner: ContextVar[str] = ContextVar("reading_queue_owner", default="")
 _current: ContextVar[str] = ContextVar("reading_budget", default="")
-_attempts: ContextVar[tuple[list[str], ...]] = ContextVar("reading_request_attempts", default=())
+_attempts: ContextVar[tuple[tuple[list[str], bool], ...]] = ContextVar("reading_request_attempts", default=())
 
 
 class ReadingBudgetError(RuntimeError):
@@ -269,10 +269,10 @@ def active() -> bool:
 
 
 @contextmanager
-def attempted_requests() -> Iterator[list[str]]:
-    """Keep possible paid requests visible to nested and copied retry contexts."""
+def attempted_requests(*, include_free: bool = False) -> Iterator[list[str]]:
+    """Observe paid requests by default. Qualification also needs zero-cost transport IDs."""
     requests: list[str] = []
-    token = _attempts.set((*_attempts.get(), requests))
+    token = _attempts.set((*_attempts.get(), (requests, include_free)))
     try:
         yield requests
     finally:
@@ -280,8 +280,8 @@ def attempted_requests() -> Iterator[list[str]]:
 
 
 def _record_attempt(call_id: str, amount: Decimal) -> None:
-    if amount > 0:
-        for requests in _attempts.get():
+    for requests, include_free in _attempts.get():
+        if amount > 0 or include_free:
             requests.append(call_id)
 
 

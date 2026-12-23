@@ -517,6 +517,50 @@ any of these as completed checks. No further paid calls or new books.
 The request cost an estimated 0.00416050 USD. The joint estimate is now
 0.02040644 USD of 0.07.
 
+#### Automatic qualification by reading role
+
+The reading runtime resolves a local qualification when it emits execution
+metadata. It also checks eligibility before a governed claim review.
+The lookup never sends a model request. The provider, model, base URL,
+role, skill, context, effective snapshot, settings, prices and protocol
+contribute to the lookup key. Changing any component requires matching
+evidence. The reader and verifier have separate keys even when they use
+the same underlying model. Unknown prices and insufficient context prevent
+qualification. A new combination starts pending. An invalid archive is
+unverified, while a complete evaluation below threshold fails.
+
+Use `runtime.qualification()` for the default role contract and
+`runtime.qualification("relations")` for the compact verifier. An
+application-owned evaluator may install a trusted, independently sealed
+bundle with `reading_model_qualification.register(runtime, evidence, pin)`.
+The evidence store is local to the application data directory. Its hashes
+detect changes and bind the evaluator's inputs. They do not authenticate
+untrusted files. Never import model-authored assessments or credentials.
+An absent archive does not trigger a paid calibration.
+
+The verifier uses the runtime transport with the chosen profile. Both
+fragment and compact protocols keep the same source, coverage and
+agreement checks. The evaluator replays two disjoint panels of 24
+controls each, including a multi-fragment holdout. The key must remain
+outside both model contexts. Require all votes, source intervals,
+expected relations and second checks to match. Replay checks request
+hashes, call identities and the effective model. A switch of protocol
+cannot inherit another result. For a reader, use a sealed 12-work cohort
+with the original pilot record and independent editorial assessments.
+The four-work pilot alone cannot grant qualification.
+
+Only a qualified verifier with an active reading grant may use
+`runtime.verify_claims`. Calibration capture is a separate, explicitly
+budgeted path for unlabeled controls. Manual reading, historical replay
+and existing publication checks retain their prior scope. No qualification
+overrides the phase gate or publishes notes. Provider neutrality does not
+imply support for a provider missing from the governed runtime.
+
+Offline checks used simulated profiles, prior sealed diagnostic replies
+and read-only inspection of the configured profiles. Neither configured
+role has qualifying evidence under this contract. No new provider use,
+new books, or improvement in semantic accuracy is claimed.
+
 ### Offline source path
 
 Run `python -m backend.services.reading_source_run PYTHON MODEL PDF NEW_JSON FIRST LAST --language ca`
@@ -626,12 +670,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21 bis negative relation diagnostic |
+| Measure | 3.21 bis automatic role qualification |
 | --- | --- |
 | Plan progress | 3.20 passed. 3.21 failed. 3.22 implemented, live execution blocked |
-| General improvement demonstrated | Insufficient evidence of improvement. First batch rejected for an unbound fragment |
-| Case dependencies | 24 historical claims and eight controls, with labels outside inference. No new complete verdicts |
+| General improvement demonstrated | Offline role and model switching tested. No new semantic accuracy evidence |
+| Case dependencies | Sealed regression replay and simulated providers. No transfer of scores across profiles |
 | Actual autonomy | 0/4 accepted. Four drafts withheld. 0/16 essential ideas delivered |
 | Cumulative provider cost | Estimated 4.00232779 USD, prior reading pilots 0.04168556 USD and hybrid trials 0.02040644 USD |
-| Deviations | One failed first pass, 336 untouched and 24 incomplete. No promotion |
-| Next planned action | Review fragment binding and semantic evidence independently. Keep reserved books sealed |
+| Deviations | No provider calls. Both configured profiles pending, 336 untouched and 24 incomplete |
+| Next planned action | Validate a frozen profile on independent controls before any autonomous use. Keep reserved books sealed |

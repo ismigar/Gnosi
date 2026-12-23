@@ -66,7 +66,7 @@ def run_sample(runtime, identifier: str, ceiling: Decimal, pdf: Path, first: int
         base = output / f"{len(records):02}"
         saved = base.with_suffix(".json")
         _write(base.with_suffix(".started"), dict(request=request, role=role))
-        with operation_session(runtime.snapshot), budget.attempted_requests() as calls:
+        with operation_session(runtime.snapshot), budget.attempted_requests(include_free=True) as calls:
             result = run_sync(op, snapshot=runtime.snapshot)
         if len(calls) != 1 or result.model != runtime.model:
             raise RuntimeError("Unaccounted model response")
@@ -81,6 +81,7 @@ def run_sample(runtime, identifier: str, ceiling: Decimal, pdf: Path, first: int
                       expected_pdf=expected_pdf)
     result.pop("seal")
     result["engine"] = identity
+    result["qualification_key"] = runtime.qualification().get("key")
     result["seal"] = canonical_hash(result)
     _write(output / "trace.json", records)
     _write(output / "result.json", result)

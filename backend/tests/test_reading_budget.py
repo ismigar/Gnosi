@@ -616,3 +616,17 @@ def test_trial_limit_cannot_enlarge_or_reset_an_account():
     assert budget.status(identifier)["limit_usd"] == 1
     with budget.session(identifier), budget.trial_limit(identifier, Decimal("0.03")):
         assert not budget.fits_remaining(Decimal("0.02"))
+
+
+def test_qualification_observes_free_attempts_without_changing_retry_accounting():
+    from decimal import Decimal
+    from backend.services import reading_budget
+
+    with reading_budget.attempted_requests() as paid:
+        with reading_budget.attempted_requests(include_free=True) as calls:
+            reading_budget._record_attempt("free", Decimal(0))
+            reading_budget._record_attempt("retry", Decimal(0))
+            reading_budget._record_attempt("metered", Decimal("0.001"))
+        reading_budget._record_attempt("other", Decimal(0))
+    assert calls == ["free", "retry", "metered"]
+    assert paid == ["metered"]
