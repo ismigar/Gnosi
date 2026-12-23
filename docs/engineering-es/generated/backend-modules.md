@@ -16,7 +16,7 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | `application root` | 2 | 68 |
 | `config` | 14 | 1454 |
 | `data` | 2 | 221 |
-| `domains` | 807 | 157601 |
+| `domains` | 807 | 157625 |
 | `mcp` | 3 | 429 |
 | `migrations` | 44 | 2541 |
 | `models` | 14 | 1360 |
@@ -24,11 +24,11 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | `scheduler` | 9 | 1600 |
 | `scripts` | 2 | 69 |
 | `security` | 6 | 948 |
-| `services` | 343 | 68314 |
+| `services` | 347 | 68971 |
 | `sync` | 1 | 1 |
 | `utils` | 8 | 1318 |
 
-Total: **1381 modules** and **263687 source lines**.
+Total: **1385 modules** and **264368 source lines**.
 
 ## agent
 
@@ -510,7 +510,7 @@ Total: **1381 modules** and **263687 source lines**.
 | [`backend/domains/llm_wiki/pdf_visual_pages.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/pdf_visual_pages.py) | 433 | 0 | 17 | 0 | 6 | Detect and render PDF pages with tables, charts, diagrams, infographics, or content images. |
 | [`backend/domains/llm_wiki/pdfium_access.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/pdfium_access.py) | 5 | 0 | 0 | 0 | 0 | PDFium requires process-wide serialization, even for different documents. |
 | [`backend/domains/llm_wiki/planning.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/planning.py) | 262 | 0 | 9 | 0 | 5 | Typed planning and grounding rules for LLM Wiki ingestion. |
-| [`backend/domains/llm_wiki/pre_review_consolidation.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/pre_review_consolidation.py) | 236 | 0 | 7 | 0 | 0 | Cheap reader-side consolidation of over-dense extracted notes before specialist review. |
+| [`backend/domains/llm_wiki/pre_review_consolidation.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/pre_review_consolidation.py) | 260 | 0 | 8 | 0 | 1 | Cheap reader-side consolidation of over-dense extracted notes before specialist review. |
 | [`backend/domains/llm_wiki/proposal_dispositions.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/proposal_dispositions.py) | 172 | 0 | 12 | 0 | 0 | Bind a proposed omission or replacement to the earlier reconstructed claim. |
 | [`backend/domains/llm_wiki/quantity_checks.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/quantity_checks.py) | 125 | 0 | 6 | 0 | 1 | Flag unsupported numeric claims for verification. Never rewrite a value locally. |
 | [`backend/domains/llm_wiki/quantity_equivalence.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/llm_wiki/quantity_equivalence.py) | 52 | 0 | 2 | 0 | 0 | Recognize narrow, reversible restatements of a single measurement. |
@@ -1421,6 +1421,10 @@ Total: **1381 modules** and **263687 source lines**.
 | [`backend/services/reading_performance.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_performance.py) | 150 | 0 | 7 | 0 | 2 | Native Flex eligibility and explicit cache transport for source reading. |
 | [`backend/services/reading_progress.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_progress.py) | 167 | 0 | 7 | 0 | 0 | Read-only cost projections. Never grant, reserve or settle money here. |
 | [`backend/services/reading_queue.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_queue.py) | 247 | 0 | 16 | 0 | 1 | Persistent FIFO for one authenticated reader and vault. Never replay a paid run on boot. |
+| [`backend/services/reading_receipt_letters.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_receipt_letters.py) | 103 | 0 | 3 | 0 | 1 | Reunite a letter and its response in a private Spanish-to-Catalan replay. |
+| [`backend/services/reading_receipt_recovery.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_receipt_recovery.py) | 195 | 0 | 6 | 0 | 4 | Offline recovery for archived reading trials. No translation or provider calls. |
+| [`backend/services/reading_receipt_sources.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_receipt_sources.py) | 51 | 0 | 2 | 0 | 2 | Retain omitted attributed quotations separately from the reader's own prose. |
+| [`backend/services/reading_receipt_trial.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_receipt_trial.py) | 308 | 0 | 12 | 0 | 2 | Private offline experiment. Select intact sentences, never publish or generate new claims. |
 | [`backend/services/reading_reference_score.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_reference_score.py) | 26 | 0 | 1 | 0 | 1 | Score a blinded human assessment per book. Multiple ideas may share one note. |
 | [`backend/services/reading_repair_proposals.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_repair_proposals.py) | 148 | 0 | 6 | 0 | 1 | Use a previously paid, rejected response only as input to a fresh source assessment. |
 | [`backend/services/reading_replacement.py`](https://github.com/ismigar/Gnosi/blob/main/backend/services/reading_replacement.py) | 129 | 2 | 5 | 0 | 2 | Confirm the same physical notes at estimate, dispatch, publication and retirement. |

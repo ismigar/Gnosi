@@ -12,7 +12,7 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | --- | ---: | ---: |
 | Playwright | 41 | 132 |
 | Vitest | 824 | 3814 |
-| pytest | 991 | 7701 |
+| pytest | 1003 | 7729 |
 
 ## Archivos
 
@@ -1095,7 +1095,7 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | pytest | [`backend/tests/test_configuration_plugins_route_contract.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_configuration_plugins_route_contract.py) | 6 | Python AST |
 | pytest | [`backend/tests/test_connection_proposals.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_connection_proposals.py) | 29 | Python AST |
 | pytest | [`backend/tests/test_connection_scheduler_alignment.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_connection_scheduler_alignment.py) | 4 | Python AST |
-| pytest | [`backend/tests/test_consolidation_sources.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_consolidation_sources.py) | 4 | Python AST |
+| pytest | [`backend/tests/test_consolidation_sources.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_consolidation_sources.py) | 7 | Python AST |
 | pytest | [`backend/tests/test_contact_photo_refresh.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_contact_photo_refresh.py) | 1 | Python AST |
 | pytest | [`backend/tests/test_contacts_api_contract.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_contacts_api_contract.py) | 3 | Python AST |
 | pytest | [`backend/tests/test_contacts_sync_merge.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_contacts_sync_merge.py) | 5 | Python AST |
@@ -1534,6 +1534,9 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | pytest | [`backend/tests/test_reading_quality.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reading_quality.py) | 27 | Python AST |
 | pytest | [`backend/tests/test_reading_quality_cost.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reading_quality_cost.py) | 4 | Python AST |
 | pytest | [`backend/tests/test_reading_queue.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reading_queue.py) | 6 | Python AST |
+| pytest | [`backend/tests/test_reading_receipt_letters.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reading_receipt_letters.py) | 3 | Python AST |
+| pytest | [`backend/tests/test_reading_receipt_recovery.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reading_receipt_recovery.py) | 4 | Python AST |
+| pytest | [`backend/tests/test_reading_receipt_trial.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reading_receipt_trial.py) | 7 | Python AST |
 | pytest | [`backend/tests/test_reading_restated_claim_selection.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reading_restated_claim_selection.py) | 12 | Python AST |
 | pytest | [`backend/tests/test_reading_result_cache.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reading_result_cache.py) | 13 | Python AST |
 | pytest | [`backend/tests/test_reading_retrospective.py`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_reading_retrospective.py) | 2 | Python AST |
@@ -1871,6 +1874,15 @@ Regenera con `python pipeline/skills/technical_documentation/scripts/generate.py
 | pytest | [`pipeline/tests/test_system_date_structure.py`](https://github.com/ismigar/Gnosi/blob/main/pipeline/tests/test_system_date_structure.py) | 1 | Python AST |
 | pytest | [`pipeline/tests/test_zotero_constants.py`](https://github.com/ismigar/Gnosi/blob/main/pipeline/tests/test_zotero_constants.py) | 7 | Python AST |
 | pytest | [`tests/e2e/support/publication-snapshot.py`](https://github.com/ismigar/Gnosi/blob/main/tests/e2e/support/publication-snapshot.py) | 0 | Python AST |
+| pytest | [`tests/manual/contrast_unseen_reading.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/contrast_unseen_reading.py) | 0 | Python AST |
 | pytest | [`tests/manual/ingest-feeds.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/ingest-feeds.py) | 0 | Python AST |
+| pytest | [`tests/manual/replay_consolidation.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/replay_consolidation.py) | 0 | Python AST |
+| pytest | [`tests/manual/replay_hybrid_reading.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/replay_hybrid_reading.py) | 0 | Python AST |
 | pytest | [`tests/manual/replay_local_reading.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/replay_local_reading.py) | 0 | Python AST |
+| pytest | [`tests/manual/replay_paid_receipts.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/replay_paid_receipts.py) | 0 | Python AST |
+| pytest | [`tests/manual/replay_resolved_reading.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/replay_resolved_reading.py) | 0 | Python AST |
+| pytest | [`tests/manual/replay_unseen_reading.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/replay_unseen_reading.py) | 0 | Python AST |
+| pytest | [`tests/manual/semantic_receipts.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/semantic_receipts.py) | 0 | Python AST |
+| pytest | [`tests/manual/test_replay_unseen_reading.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/test_replay_unseen_reading.py) | 4 | Python AST |
+| pytest | [`tests/manual/test_semantic_receipts.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/test_semantic_receipts.py) | 7 | Python AST |
 | pytest | [`tests/smoke/python-packages.py`](https://github.com/ismigar/Gnosi/blob/main/tests/smoke/python-packages.py) | 0 | Python AST |

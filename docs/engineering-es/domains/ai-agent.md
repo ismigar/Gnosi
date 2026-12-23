@@ -866,6 +866,8 @@ Cuando hay que rehacer una primera interpretación, el revisor puede resolver un
 
 Si el revisor deja un pasaje pendiente, Gnosi guarda su ubicación, el motivo y el borrador del lector. La lectura continúa con otros pasajes dentro del mismo límite de gasto. Al reanudarla, Gnosi aprovecha el trabajo ya validado. La síntesis completa requiere que todos los pasajes superen la revisión. Una síntesis parcial puede cubrir solo las notas verificadas.
 
+Al agrupar borradores antes de la revisión, Gnosi conserva el título de la nota principal, los textos originales en el orden de la fuente y las citas. Si algún borrador del grupo propuesto tiene una revisión pendiente, todos los borradores del grupo se mantienen separados. Las pruebas manuales permiten volver a procesar respuestas archivadas sin conexión para comprobar las atribuciones y las correcciones propuestas. Estas pruebas no publican notas.
+
 Publicar con avisos aprovecha las revisiones, las decisiones editoriales y la síntesis guardadas sin llamar al proveedor de IA. Las notas pendientes conservan el motivo y la fuente. Las comprobaciones inacabadas y los resaltados del PDF quedan pendientes.
 
 El menú secundario Herramientas del Cerebro está en la cabecera de su tabla,
