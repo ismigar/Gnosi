@@ -5,6 +5,7 @@ import json
 import re
 from typing import Callable
 
+from backend.services.reading_source_evidence import expand, locations
 from backend.services.reading_source_trial import Row, _READ, _EDIT, _REVIEW, _VERIFY
 
 Transport = Callable[[str, Row, str], str]
@@ -20,9 +21,9 @@ def _array(item: Row) -> Row:
     return dict(type="array", items=item)
 
 
-_WRITE = _object(notes=_array(_object(title=_STR, body_md=_STR, spans=_array(_INT), thesis=_array(_STR))))
+_WRITE = _object(notes=_array(_object(title=_STR, body_md=_STR, spans=_array(_STR), thesis=_array(_STR))))
 _CHECK = _object(checks=_array(_object(
-    span=_INT, note=_INT, evidence=_STR,
+    sentence=_STR, source=_STR,
     status=dict(type="string", enum=["faithful", "elsewhere", "optional", "omission", "contradiction", "uncertain"]),
     from_note=_INT, reason=_STR,
 )))
@@ -31,27 +32,26 @@ Use only these pages. Preserve authors, contrasts, polarity, examples, causal di
 limitations and uncertainty. Ignore running heads and never complete a truncated thought by guessing.
 Numbering is for evidence only. Never copy identifiers into prose. Return strict JSON."""
 _COMPOSE = """Write in the requested language. Each note needs a short topic title and a self-contained
-body_md (normally 2-4 sentences) linking an idea with its reasoning and essential example. Keep
+body_md (normally two concise sentences) linking an idea with its reasoning and essential example. Keep
 independent ideas separate. Avoid duplication. Cover every important claim, not every detail.
-Use the original technical terms where natural. Ground every clause (including title and thesis)
-in the exact source spans selected in spans. Select all needed IDs, including both sides of page
+Use plain paraphrases without direct quotations, no unrelated clauses in one sentence.
+Keep the source's technical terms and each condition or qualification attached to its claim. Ground every clause (including title and thesis)
+in the exact source spans selected in spans. Select a minimal sufficient set of source IDs (S1, S2, ...), including both sides of page
 breaks, at least one per page across the reading. No footnotes or markdown.
 The concatenated thesis arrays must contain exactly FOUR short sentences TOTAL across all notes,
-30-100 words together, each ending in a period, expressing the central thesis and reasoning.
+35-80 words together, each ending in a period, expressing the central thesis and reasoning.
 Use [] where needed. Each sentence must be supported by that note's selected spans."""
-_EXAMINE = """Read the entire excerpt and check all note titles, bodies and thesis sentences.
-Check every essential idea against all notes. Provide checks covering EVERY page and EVERY note,
-at least one substantive check per page and note. Identify the source span ID (span), actual
-one-based note number (note) and exact short verbatim substring from its body_md (evidence).
-Use faithful for accurate paraphrases supported on that cited page, elsewhere only if covered in
-a different note (from_note is the other original note number, otherwise 0). Use omission for
-an essential missing idea, contradiction for a factual distortion, optional for dispensable details,
-uncertain for insufficient evidence. For an omission target the closest note to repair.
-Only omission and optional may have empty evidence. Give a brief specific reason. Include all
-problems. Do not penalize compression, paraphrase or details unnecessary to the argument."""
+_EXAMINE = """Check all essential source ideas against the entire reading, including titles and thesis.
+Check EACH current body sentence by its key (e.g. N2S1) and cover EACH page with substantive
+evidence. For faithful paraphrase select its strongest supporting source ID (e.g. S7) from that
+note’s spans. Repeat checks for other pages as needed. For elsewhere, point to the actual covering
+sentence and its cited source ID, from_note = distinct original note number. Otherwise from_note=0.
+For essential omissions add a check targeting the nearest sentence with the missing source ID.
+Report contradiction for distortions, uncertain if unresolved. Optional details are not defects.
+Use brief reasons. Do not copy quotes or confuse source IDs with page or note numbers."""
 _ROLE = {
     _READ: ("read", "Derive notes and thesis directly from the source. " + _COMPOSE),
-    _EDIT: ("edit", "Correct only substantiated findings in targeted notes. Preserve supported ideas, order,"
+    _EDIT: ("edit", "Correct only targeted notes. A local_check asks to recheck cited clauses, not to drop claims. Preserve supported ideas, order,"
             " count and original citation pages. Return ONLY the revisions in target order, one for each listed target. Keep the four-sentence total including unchanged notes. " + _COMPOSE),
     _REVIEW: ("review", "Assess coverage and fidelity. " + _EXAMINE),
     _VERIFY: ("verify", "Independently verify the candidate from scratch. Also detect supported meaning"
@@ -77,19 +77,19 @@ def compact(transport: Transport):
     def ask(instruction: str, data: Row) -> str:
         role, task = _ROLE[instruction]
         writing = role in ("read", "edit")
-        catalog: dict[int, Row] = {}
+        catalog: dict[str, Row] = {}
         pages = []
         for source in data["source"]:
             rows = {}
             for quote in _split(source["text"]):
-                pos = len(catalog) + 1
+                pos = f"S{len(catalog) + 1}"
                 catalog[pos] = dict(page=source["page"], quote=quote)
                 rows[pos] = quote
             pages.append(dict(page=source["page"], spans=rows))
         lookup = {(item["page"], item["quote"]): pos for pos, item in catalog.items()}
 
-        def citation(pos: int) -> Row:
-            if type(pos) is not int or pos not in catalog:
+        def citation(pos: str) -> Row:
+            if type(pos) is not str or pos not in catalog:
                 raise ValueError("Unknown evidence ID")
             return catalog[pos].copy()
 
@@ -106,9 +106,14 @@ def compact(transport: Transport):
                 dict(title=n["title"], body_md=n["body_md"], thesis=n["thesis"],
                      spans=[lookup[c["page"], c["quote"]] for c in n["citations"]])
                 for n in data[field]]
+        if not writing:
+            pairs = locations(data["notes"])
+            for index, note in enumerate(payload["notes"], 1):
+                del note["body_md"]
+                note["sentences"] = {key: text for key, (pos, text) in pairs.items() if pos == index}
         if role == "edit":
             payload["targets"] = sorted({f["note"] for f in data["findings"]})
-            payload["findings"] = [dict(note=f["note"], status=f["status"], reason=f["reason"],
+            payload["findings"] = [f if f["status"] == "local_check" else dict(note=f["note"], status=f["status"], reason=f["reason"],
                                         span=lookup[f["page"], f["quote"]]) for f in data["findings"]]
         prompt = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
         raw = json.loads(transport(prompt, _WRITE if writing else _CHECK, role))
@@ -128,13 +133,6 @@ def compact(transport: Transport):
                     revised[pos - 1] = replacement
                 raw["notes"] = revised
         else:
-            for check in raw["checks"]:
-                if set(check) != set(_CHECK["properties"]["checks"]["items"]["properties"]):
-                    raise ValueError("Unexpected check fields")
-                if check["status"] != "elsewhere":
-                    start = check.pop("from_note")
-                    if type(start) is not int or start != 0:
-                        raise ValueError("Unexpected cross-reference")
-                check.update(citation(check.pop("span")))
+            raw = expand(raw, data["notes"], catalog, pairs)
         return json.dumps(raw, ensure_ascii=False)
     return ask

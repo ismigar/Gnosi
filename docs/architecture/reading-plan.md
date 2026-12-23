@@ -29,7 +29,10 @@ Two referenced pages outside the cited notes. Offline draft checks also
 flagged claim alignment in all four. Retire these four works from blind use.
 
 No accepted output means citation accuracy and cost per completed book are
-undefined. Eight requests consumed 0.02069002 USD of the 0.05 USD ceiling.
+undefined. Delivered coverage was 0/16, with no final citations to grade. Exploratory
+source comparison marked 41 of 45 draft sentences supported. All 41 were
+withheld. Eight requests accounted for an estimated 0.02069002 USD of
+the 0.05 USD ceiling, based on metered use, not a supplier invoice.
 The 0.15 USD extension is blocked. Do not retry this cohort or treat the
 diagnostic as permission for another paid pilot. Target 1–3 EUR per complete
 book, maximum 5 EUR. Planning scenarios must include failed attempts and
@@ -41,6 +44,27 @@ Use only with a frozen authorized runtime and a prechecked cumulative limit.
 tests/manual/reading_blind_gate.py scores separately sealed results against
 the full assigned cohort. Supported claims lost to abstention count as
 rejections. Empty denominators do not demonstrate accuracy.
+
+### Offline correction after the first pilot
+
+The next candidate uses separate source and sentence identifiers. The model
+selects evidence, and the engine restores the literal text. Missing sentence
+checks or foreign references block acceptance. Local claim findings return
+to the existing bounded editor and full validation, never to an exception
+list. No paid result transfers to the changed candidate.
+
+The 3.22 runner requires a successful pilot on the same engine, an unchanged
+work split and a pinned release hash. The evaluator exports only eight PDF
+digests and page selectors plus the engine digest. Retain the second return
+value of release_extension in the evaluator only. Supply it as pilot_record
+to assess with all twelve readings. Preserve the original four seals and
+judgments, including their pilot freeze. Recheck the authorized
+ledger before use. The release grants no permission by itself.
+
+For planning, book_envelope in tests/manual/reading_blind_gate.py allocates
+1, 3 and 5 EUR across pages and final checks, with an explicit all-in EUR
+per USD assumption and 20% set aside for final work by default. This is a
+cost target, not a measured whole-book price or a change to existing grants.
 
 ### Offline source path
 
@@ -153,7 +177,7 @@ stage alignment and costs. Block advancement on missing evidence or a failed gat
 
 | Measure | 3.21 first pilot |
 | --- | --- |
-| Plan progress | 3.20 passed. 3.21 failed. 3.22 execution blocked |
+| Plan progress | 3.20 passed. 3.21 failed. 3.22 implemented, live execution blocked |
 | General improvement demonstrated | None demonstrated on four unseen works |
 | Case dependencies | No answer key supplied. Failures concern evidence binding and claim checks |
 | Actual autonomy | 0/4 accepted. Four drafts, all withheld |

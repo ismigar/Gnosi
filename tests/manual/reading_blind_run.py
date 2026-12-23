@@ -14,10 +14,43 @@ def _write(path, value):
         json.dump(value, file, ensure_ascii=False)
 
 
-def run_sample(runtime, identifier: str, ceiling: Decimal, pdf: Path, first: int, output: Path, stop: Path):
+def _operation(runtime, prompt, schema):
+    options = dict(reading_review_notes=4, reading_result_cache=False, reading_single_attempt=True)
+    return runtime._structured_operation(prompt, schema, 240, 1, options)
+
+
+def _settings(runtime):
+    if runtime.correction_crop is not None:
+        raise ValueError("Unexpected external context")
+    operation = _operation(runtime, "{}", {"type": "object"}).model_dump(mode="json")
+    return canonical_hash([runtime.provider, runtime.model, runtime.agent_id, runtime.skill_id,
+                           runtime.input_budget, runtime.instructions, runtime.performance_options,
+                           runtime.provider_base_url, runtime.cost_optimization, runtime.reuse_results,
+                           runtime.snapshot.model_dump(mode="json"), operation])
+
+
+def engine_id(runtime):
+    """Fingerprint the executing reading package and the governed provider snapshot."""
+    from hashlib import sha256
+    from backend.services import reading_source_trial
+
+    backend = Path(reading_source_trial.__file__).resolve().parents[1]
+    modules = [path for path in backend.rglob("*.py")
+               if "tests" not in path.relative_to(backend).parts and "__pycache__" not in path.parts]
+    code = {str(path.relative_to(backend)): sha256(path.read_bytes()).hexdigest() for path in modules}
+    code["transport"] = sha256(Path(__file__).read_bytes()).hexdigest()
+    return canonical_hash([code, _settings(runtime)])
+
+
+def run_sample(runtime, identifier: str, ceiling: Decimal, pdf: Path, first: int, output: Path, stop: Path,
+               *, expected_pdf: str | None = None, expected_engine: str | None = None):
     """Stop on uncertain writes. Never replay a different prompt or rely on a response cache."""
     from backend.services.agent_execution import operation_session, run_sync
 
+    identity = engine_id(runtime)
+    settings = _settings(runtime)
+    if expected_engine is not None and expected_engine != identity:
+        raise ValueError("Changed engine")
     output.mkdir(mode=0o700, exist_ok=False)
     records = []
 
@@ -26,8 +59,9 @@ def run_sample(runtime, identifier: str, ceiling: Decimal, pdf: Path, first: int
             raise RuntimeError("Stopped before dispatch")
         if runtime.count_tokens(prompt, output_schema=schema) >= runtime.input_budget:
             raise ValueError("Request outside input budget")
-        options = dict(reading_review_notes=4, reading_result_cache=False, reading_single_attempt=True)
-        op = runtime._structured_operation(prompt, schema, 240, 1, options)
+        if _settings(runtime) != settings:
+            raise RuntimeError("Runtime changed during sample")
+        op = _operation(runtime, prompt, schema)
         request = canonical_hash([runtime.provider, runtime.model, runtime.snapshot.revision, op.model_dump(mode="json")])
         base = output / f"{len(records):02}"
         saved = base.with_suffix(".json")
@@ -43,7 +77,41 @@ def run_sample(runtime, identifier: str, ceiling: Decimal, pdf: Path, first: int
         return receipt["text"]
 
     with budget.session(identifier), budget.trial_limit(identifier, ceiling):
-        result = _run(pdf, first, first + 3, "ca", compact(transport), compact(transport))
+        result = _run(pdf, first, first + 3, "ca", compact(transport), compact(transport),
+                      expected_pdf=expected_pdf)
+    result.pop("seal")
+    result["engine"] = identity
+    result["seal"] = canonical_hash(result)
     _write(output / "trace.json", records)
     _write(output / "result.json", result)
     return result
+
+
+def run_extension(runtime, identifier: str, start: Decimal, release: dict, expected_hash: str,
+                  engine: str, sources: dict, output: Path, stop: Path):
+    """Execute a reviewed release once, with a single shared ceiling. Never read assessments."""
+    from hashlib import sha256
+
+    if (canonical_hash(release) != expected_hash or set(release) != {"engine", "samples"}
+            or not engine or release["engine"] != engine or engine_id(runtime) != engine or len(release["samples"]) != 8
+            or len(sources) != 8 or {item["pdf"] for item in release["samples"]} != sources.keys()
+            or any(set(item) != {"first", "pdf"} or type(item["first"]) is not int or item["first"] < 1
+                   for item in release["samples"])):
+        raise ValueError("Invalid or changed release")
+    for digest, path in sources.items():
+        if sha256(path.read_bytes()).hexdigest() != digest:
+            raise ValueError("Changed PDF")
+    state = budget.status(identifier)
+    if (not start.is_finite() or start < 0 or start != Decimal(str(state["spent_usd"]))
+            or state["reserved_usd"] or stop.exists()):
+        raise ValueError("Stale baseline or unsettled reservation")
+    output.mkdir(mode=0o700, exist_ok=False)
+    ceiling = start + Decimal("0.15")
+    for index, item in enumerate(release["samples"]):
+        if stop.exists():
+            raise RuntimeError("Stopped before dispatch")
+        run_sample(runtime, identifier, ceiling, sources[item["pdf"]], item["first"],
+                   output / str(index), stop, expected_pdf=item["pdf"], expected_engine=engine)
+        balance = budget.status(identifier)
+        if balance["reserved_usd"] or Decimal(str(balance["spent_usd"])) > ceiling:
+            raise RuntimeError("Unsettled extension")

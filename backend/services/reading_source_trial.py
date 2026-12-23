@@ -24,7 +24,9 @@ Cite each page. Ground both prose and thesis in those quotes. Use the requested 
 Keep principle, reasoning and necessary example together. Separate independent ideas.
 Preserve attribution, polarity, uncertainty, numbers, contrasts and scope. No invented facts."""
 _READ = _RULE + "Read the entire excerpt and derive its essential ideas." + _FORMAT
-_EDIT = _RULE + """Repair only evidenced omissions or contradictions in existing notes.
+_EDIT = _RULE + """Repair only evidenced omissions or contradictions and flagged local checks in existing notes.
+A local check is a request to check the cited meaning, not proof of error. Preserve valid content,
+split complicated assertions, and clarify subjects, conditions or amounts without losing qualifications.
 Keep note order and count, retain earlier supported material and at least one original page per note.
 Return the complete revised reading.""" + _FORMAT
 _AUDIT = """
@@ -111,6 +113,14 @@ def _audit(raw: Row, pages: dict[int, str], notes: list[Row]) -> list[Row]:
     return repairs
 
 
+class _AlignmentPending(ValueError):
+    """Route field-level feedback through the same bounded editor as semantic issues."""
+
+    def __init__(self, targets: list[Row]):
+        super().__init__("Local claim check pending")
+        self.targets = targets
+
+
 def _check(pdf: Path, origin: Row, digest: str, language: str, initial: list[Row], notes: list[Row]) -> Row:
     segments = origin["segments"]
     ids = {s["locator"]["page"]: s["id"] for s in segments}
@@ -122,18 +132,28 @@ def _check(pdf: Path, origin: Row, digest: str, language: str, initial: list[Row
                    edits=edits, answer=answer, findings=findings,
                    coverage=[dict(segment_id=s["id"], reason="Cited in reading") for s in segments])
     checks = revalidate(plan, edition, origin, pdf, digest, language)
+    targets = [
+        dict(note=i, status="local_check", reason=f"Recheck {field}: {', '.join(detail['issues'])}")
+        for i, note in enumerate(checks["notes"], 1)
+        for field, detail in note.get("claim_findings", {}).items()
+    ]
+    if targets:
+        raise _AlignmentPending(targets)
     if checks["issues"]:
         raise ValueError("Edition failed: " + str(checks["issues"][:2]))
     return edition
 
 
-def _run(pdf: Path, first: int, last: int, language: str, ask: Ask, verify: Ask) -> Row:
+def _run(pdf: Path, first: int, last: int, language: str, ask: Ask, verify: Ask,
+         *, expected_pdf: str | None = None) -> Row:
     """Transport seam for offline tests. Only the CLI supplies inference workers."""
     if (type(first) is not int or type(last) is not int or not 1 <= first <= last
             or language not in {"ca", "es", "en", "fr"}):
         raise ValueError("Invalid source selection")
     data = pdf.read_bytes()
     digest = sha256(data).hexdigest()
+    if expected_pdf is not None and digest != expected_pdf:
+        raise ValueError("Source outside selection")
     trace: list[Row] = []
     result = dict(pdf_sha256=digest, first=first, last=last, language=language, trace=trace,
                   status="abstained", automatic_approval=False, repairs=0, shared_model=True)
@@ -164,7 +184,12 @@ def _run(pdf: Path, first: int, last: int, language: str, ask: Ask, verify: Ask)
         while True:
             issues = _audit(call("review", _REVIEW, notes=notes), pages, notes)
             if not issues:
-                break
+                try:
+                    edition = _check(pdf, origin, digest, language, initial, notes)
+                except _AlignmentPending as exc:
+                    issues = exc.targets
+                else:
+                    break
             if result["repairs"] == 2:
                 raise ValueError("Repair limit reached")
             result["repairs"] += 1
@@ -174,7 +199,6 @@ def _run(pdf: Path, first: int, last: int, language: str, ask: Ask, verify: Ask)
                                        for i, (a, b) in enumerate(zip(notes, changed, strict=True), 1)):
                 raise ValueError("Unscoped or ineffective edit")
             notes = changed
-        edition = _check(pdf, origin, digest, language, initial, notes)
         if _audit(call("verify", _VERIFY, notes=notes, original=initial), pages, notes):
             raise ValueError("Independent verification failed")
         if sha256(pdf.read_bytes()).hexdigest() != digest:

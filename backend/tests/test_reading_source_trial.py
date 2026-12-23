@@ -170,3 +170,24 @@ def test_cross_note_evidence_binds_to_the_actual_target():
     data["checks"][1]["evidence"] = notes[0]["body_md"]
     with pytest.raises(ValueError, match="Unbound"):
         _audit(data, {1: _TEST_QUOTE}, notes)
+
+
+def test_local_conflict_reaches_editor_but_never_skips_revalidation(pdf):
+    check = dict(checks=[dict(review()["checks"][0], evidence="Persistent citation highlights")])
+    initial = draft()
+    initial["notes"][0]["body_md"] = "Persistent citation highlights span 700 lines in this portable PDF fixture."
+    result, calls = simulate(pdf, [initial, check, draft(), check])
+    assert calls[2]["findings"][0]["status"] == "local_check"
+    assert result["status"] == "candidate" and result["repairs"] == 1
+    assert [t["role"] for t in result["trace"]] == ["read", "review", "edit", "review", "verify"]
+    bad = draft()
+    bad["notes"][0]["body_md"] = "Persistent citation highlights span 900 lines in this portable PDF fixture."
+    result, _ = simulate(pdf, [initial, check, bad, check, initial, check])
+    assert result["rolled_back"] and "edition" not in result
+
+
+def test_changed_selection_never_reaches_transport(pdf):
+    def no_call(*args):
+        pytest.fail("No source may be sent")
+    with pytest.raises(ValueError, match="outside selection"):
+        _run(pdf, 1, 1, "ca", no_call, no_call, expected_pdf="different")
