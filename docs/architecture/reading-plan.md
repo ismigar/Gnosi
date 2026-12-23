@@ -609,7 +609,7 @@ exposed one previously missed antecedent. The pilot remained at 42/42.
 The second panel changed from 39/42 to 41/42 exact selections. All 48
 relations matched. Both measurements fail the complete evidence criterion.
 
-#### Preparing the next verifier test
+#### Cross-sentence verifier test
 
 Both fragment and compact instructions now require the referent to be
 recoverable from the selected source alone. Apply the same deletion test
@@ -618,7 +618,7 @@ The verifier profile binds both instructions and the output schema. A
 changed prompt requires new inference for both panels. Replaying a prior
 request against its original code remains a historical check only.
 
-For the next fragment test keep the existing 24 regression inputs and
+The frozen fragment tests use the existing 24 regression inputs and
 a separate, previously unused panel of 24 three-sentence sources. Half
 require an antecedent and half require just one fragment. Each half
 has six supported claims, three contradictions and three with insufficient
@@ -628,6 +628,18 @@ worker. Pin the shuffled inputs, first requests and scoring keys before
 inference. Stop at a failed regression panel. Both panels require exact
 evidence and correct relations for every vote under the same profile.
 Preparation does not authorize dispatch or qualify a verifier.
+
+The revised verifier ran only the 24-item regression pilot. It matched
+all 43 evidence selections and 41 of 43 relation votes. Both passes
+classified one expected paraphrase as insufficient. The source excluded
+an effect of an intervention, while the claim could also imply an absolute
+state. The prior vote interpreted the state relative to the intervention.
+The frozen key stands. The instructions and shuffle seed both changed,
+so the difference cannot be attributed to the prompt alone. One rejected
+reference out of 12 supported claims exceeds the 5% ceiling. The two
+calls cost an estimated 0.031332 USD of the 0.08 USD pilot limit.
+The release check blocked the 24 new controls. Single-fragment regression
+cannot establish cross-sentence performance.
 
 ### Offline source path
 
@@ -738,12 +750,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21.2 cross-sentence prompt and independent test preparation |
+| Measure | 3.21.2 revised verifier regression |
 | --- | --- |
-| Plan progress | Previous prompt failed the holdout. Revised verifier untested live. 3.21.3 to 3.21.5 and live 3.22 blocked |
-| General improvement demonstrated | 48/48 correct synthetic relations. Original exact evidence 81/84. Retrospective exact evidence 83/84 |
-| Case dependencies | New synthetic panel frozen separately from regression. Previous scores apply only to prior instructions |
+| Plan progress | Pilot failed. Independent panel withheld. 3.21.3 to 3.21.5 and live 3.22 blocked |
+| General improvement demonstrated | 23/24 regression verdicts matched. Zero false approvals against the key. No new blind evidence |
+| Case dependencies | Frozen regression references unchanged. One disputed reference. No retries or exceptions |
 | Actual autonomy | No new books. Prior result 0/4 accepted and 0/16 essential ideas delivered |
-| Cumulative provider cost | Estimated 4.06327179 USD including prior trials. Offline preparation 0 USD. No holds |
+| Cumulative provider cost | Estimated 4.09460379 USD overall. Joint trials 0.092276 USD of 1.50 USD. No holds |
 | Deviations | No qualification installed. Both profiles pending. 336 untouched and 24 incomplete historical checks |
-| Next planned action | Await explicit budget for a new pilot before opening the holdout. Keep reserved books sealed |
+| Next planned action | Independently audit reference ambiguity offline before another trial. Keep the new panel and books sealed |
