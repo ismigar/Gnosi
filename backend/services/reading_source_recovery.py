@@ -75,3 +75,33 @@ def recover(initial, progress, review, validate, edit, verify):
             raise PendingReview("Repeated draft")
         seen.add(digest)
         notes = updated
+
+
+def restore_links(ideas, draft):
+    """Propose exact inventory spans only on unique reciprocal majority overlap.
+
+    Score against the immutable draft. A proposal must never seed another.
+    The reviewer and final verifier still have to support every new link.
+    """
+    def evidence(row):
+        return {(c["page"], c["quote"]) for c in row["citations"]}
+
+    notes = deepcopy(draft)
+    originals = [evidence(note) for note in draft]
+    additions = []
+    for idea in ideas:
+        refs = evidence(idea)
+        overlaps = [len(refs & source) for source in originals]
+        best = max(overlaps)
+        if best == len(refs):
+            continue
+        if overlaps.count(best) != 1 or best * 2 <= len(refs):
+            raise ValueError("Ambiguous idea evidence")
+        i = overlaps.index(best)
+        if best * 2 <= len(originals[i]):
+            raise ValueError("Insufficient note overlap")
+        for citation in idea["citations"]:
+            if citation not in notes[i]["citations"]:
+                notes[i]["citations"].append(deepcopy(citation))
+                additions.append(dict(note=i+1, **citation))
+    return notes, additions

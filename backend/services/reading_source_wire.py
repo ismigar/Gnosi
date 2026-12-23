@@ -48,8 +48,8 @@ breaks, at least one per page across the reading. No footnotes or markdown.
 The concatenated thesis arrays must contain exactly FOUR short sentences TOTAL across all notes,
 35-80 words together, each ending in a period, expressing the central thesis and reasoning.
 Use [] where needed. Each sentence must be supported by that note's selected spans."""
-_EXAMINE = """Check all essential ideas across notes, titles and thesis. Check EVERY current field
-unit by key, never text. Cover EVERY page with substantive evidence, adding checks as needed.
+_EXAMINE = """Check all essential ideas across notes, titles and thesis. Check every target unit by key,
+never text. Check page coverage across the reading, adding checks as needed.
 For faithful and elsewhere select the covering sentence and its strongest cited source ID.
 In elsewhere:Nk, k is the note first inspected. The covering note MUST differ.
 For omission pair the missing source ID with the nearest sentence. Mark distortions contradiction,
@@ -75,6 +75,40 @@ def _split(text: str) -> list[str]:
     if " ".join(spans) != text:
         raise ValueError("Source segmentation changed text")
     return spans
+
+
+# Bound requested output independently of the size of the source window.
+_PANEL_UNITS = 8
+
+
+def _panels(pairs):
+    """Keep neighbouring fields together. Split large notes without dropping keys."""
+    keys = sorted(pairs, key=lambda key: pairs[key][0])
+    for start in range(0, len(keys), _PANEL_UNITS):
+        yield {key: pairs[key] for key in keys[start:start + _PANEL_UNITS]}
+
+
+def _review_parts(transport, role, payload, notes, pairs, catalog, links):
+    checks = []
+    for panel in _panels(pairs):
+        request = dict(payload, check_units=list(panel))
+        request["instruction"] += (
+            " Return checks only for check_units. All other fields are context. Check each target"
+            " against the full source. Add essential omissions only at the closest target."
+            " Use concise reasons and never omit a target."
+        )
+        proposed = [link for link in links if any(i == link["note"] for i, _ in panel.values())]
+        if proposed:
+            request["proposed_links"] = proposed
+            request["instruction"] += (
+                " Proposed links are unverified. For each span supporting a target in the named"
+                " note, include a separate faithful check. Never confirm by proximity alone."
+            )
+        prompt = json.dumps(request, ensure_ascii=False, separators=(",", ":"))
+        raw = json.loads(transport(prompt, _review_schema(notes, panel, catalog), role))
+        part = expand(raw, notes, catalog, panel, scoped=True)
+        checks.extend(part["checks"])
+    return json.dumps(dict(checks=checks), ensure_ascii=False)
 
 
 def compact(transport: Transport):
@@ -130,6 +164,9 @@ def compact(transport: Transport):
             for index, note in enumerate(payload["notes"], 1):
                 del note["body_md"], note["title"], note["thesis"]
                 note["sentences"] = {key: text for key, (pos, text) in pairs.items() if pos == index}
+            links = [dict(note=c["note"], span=lookup[c["page"], c["quote"]])
+                     for c in data.get("proposed_links", [])]
+            return _review_parts(transport, role, payload, data["notes"], pairs, catalog, links)
         if role == "edit":
             payload["targets"] = targets(data["notes"], data["findings"])
             pairs = units(data["notes"])
@@ -137,22 +174,19 @@ def compact(transport: Transport):
             payload["findings"] = [f if f["status"] == "local_check" else dict(unit=f["unit"], note=f["note"], status=f["status"], reason=f["reason"],
                                         span=lookup[f["page"], f["quote"]]) for f in data["findings"]]
         prompt = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
-        schema = _WRITE if writing else _review_schema(data["notes"], pairs, catalog)
+        schema = _WRITE
         if role == "edit":
             schema = _object(patches=_array(_object(unit=dict(type="string", enum=payload["targets"]), text=_STR)))
             return transport(prompt, schema, role)
         raw = json.loads(transport(prompt, schema, role))
-        if writing:
-            if set(raw) != {"notes"} or not isinstance(raw["notes"], list):
-                raise ValueError("Invalid writing response")
-            for note in raw["notes"]:
-                if set(note) != set(_WRITE["properties"]["notes"]["items"]["properties"]):
-                    raise ValueError("Unexpected note fields")
-                spans = note.pop("spans")
-                if not isinstance(spans, list) or len(set(spans)) != len(spans):
-                    raise ValueError("Repeated or invalid citation IDs")
-                note["citations"] = [citation(pos) for pos in spans]
-        else:
-            raw = expand(raw, data["notes"], catalog, pairs, scoped=True)
+        if set(raw) != {"notes"} or not isinstance(raw["notes"], list):
+            raise ValueError("Invalid writing response")
+        for note in raw["notes"]:
+            if set(note) != set(_WRITE["properties"]["notes"]["items"]["properties"]):
+                raise ValueError("Unexpected note fields")
+            spans = note.pop("spans")
+            if not isinstance(spans, list) or len(set(spans)) != len(spans):
+                raise ValueError("Repeated or invalid citation IDs")
+            note["citations"] = [citation(pos) for pos in spans]
         return json.dumps(raw, ensure_ascii=False)
     return ask

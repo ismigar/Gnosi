@@ -5,7 +5,33 @@ The 42 known readings measure regression. Their score cannot establish generaliz
 This is the durable stage record for [project instructions](../../AGENTS.md).
 Keep source excerpts, labels, prompts and per-book records private.
 
-## Current decision at 3.27
+## Offline recovery after 3.27
+
+The structural stop prevented evidence review. Recover a proposed link only
+when a single draft has the greatest exact overlap and shares a strict
+majority of both citation sets with the inventory item. Compute matches
+against the unchanged draft, never earlier additions. Retain the original
+for final comparison. A restored link requires an explicit faithful check
+in the corresponding note at both review and final verification. A tie,
+ambiguous quotation or missing confirmation prevents approval.
+
+The compact review and verification transports split the current fields
+into disjoint panels of at most eight units with stable IDs. Each panel sees
+the complete source and note context. Validate every panel before combining
+evidence for the existing global checks. Missing, truncated or out-of-panel
+answers cannot produce a partial pass. The bound limits requested units,
+not generated tokens. Repeated context may increase future cost. Reprice
+the whole flow before any new authorization.
+
+Offline replay matched all eight original planning and drafting requests.
+All four drafts now reach the review boundary. Six provisional links restore
+the structural mapping for five inventory items. Coverage of the 91 units
+was exercised with scripted uncertain responses in 13 panels per pass.
+The final panel layout was simulated separately. No complete reviewer output
+was available, so neither semantic support nor completion improved on record.
+Do not start 3.28 or release the historical reserve.
+
+## Original decision at 3.27
 
 Stop. None of the four unseen works yielded a final edition. Do not start
 3.28 or use the remaining funds without authorization. Retire all four works
@@ -1137,12 +1163,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.27 blind pilot |
+| Measure | 3.27 offline recovery |
 | --- | --- |
-| Plan progress | Failed 0/4 against 3/4 required. Stop before 3.28 |
-| General improvement demonstrated | None. Three inventory stops and one incomplete review. No attempted repairs |
-| Case dependencies | Four previously unseen works now retired. No exceptions or retuning |
-| Actual autonomy | No final editions. 0/16 essential ideas delivered. 50 supported draft sentences withheld |
-| Cumulative provider cost | Estimated 4.56531686 USD overall. Joint trials 0.56298907 USD. Pilot 0.07899482 of 0.15 USD. No holds |
-| Deviations | Pre-dispatch accounting check corrected at zero spend. All four assignments retained |
-| Next planned action | Stop. Assess recovery from incomplete evidence links and bounded reviewer output offline before any new trial |
+| Plan progress | Four archived drafts reached review. Live result remains 0/4. Extension blocked |
+| General improvement demonstrated | 27/27 inventory items structurally linked, previously 22/27. Both panel layouts cover 91/91 units |
+| Case dependencies | Four retired works. No title, author or example rules. No expected answers used in recovery |
+| Actual autonomy | Unverified. No complete semantic review available. Prior delivered essentials 0/16 |
+| Cumulative provider cost | Estimated 4.56531686 USD overall. Joint trials 0.56298907 USD. No additional spend |
+| Deviations | Panel responses simulated only. No measured reduction in output failures or cost |
+| Next planned action | Stop before any live testing. Reassess total review cost and prospective quality independently |
