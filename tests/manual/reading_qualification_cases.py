@@ -235,3 +235,11 @@ def test_prompt_revision_invalidates_only_matching_verifier(model, monkeypatch, 
             assert q.profile(reader).key == reader_key and q.profile(runtime, other).key == other_key
             with pytest.raises(ValueError):
                 q.register(runtime, evidence, digest(evidence), contract=contract)
+
+
+def test_strength_guidance_changes_only_reader_identity(model, monkeypatch):
+    reader, judge = model(role=SKILL_ID), model()
+    before = q.profile(reader).key, q.profile(judge).key
+    monkeypatch.setattr(q, "STRENGTH", "")
+    assert q.profile(reader).key != before[0]
+    assert q.profile(judge).key == before[1]

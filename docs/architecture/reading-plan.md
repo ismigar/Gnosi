@@ -902,6 +902,20 @@ reference would leave two incompatible votes. Record the degree of
 commitment explicitly in future controls and keep evaluative judgments
 outside the verifier. No new inference, policy change or release.
 
+### Preserving strength during rewriting
+
+Reader and editorial instructions ask whether the source could hold under a
+weaker interpretation of the proposed verb. Preserve explicit degrees in both
+directions. The reader qualification identity includes this guidance. Fragment
+verifier instructions, frozen labels and stopping rules remain unchanged.
+
+Optional consolidations and editorial edits compare explicit modifiers and
+their positions in otherwise identical clauses with at least two other words.
+A mismatch retains the drafts and their citations without a retry. Synthetic
+minimal pairs exercise this safeguard. It cannot resolve lexical substitutions
+or translation ambiguity. The unchanged replay of 144 checks tests verifier
+stability only. Measuring generation quality requires new independent inputs.
+
 ### Offline source path
 
 Run `python -m backend.services.reading_source_run PYTHON MODEL PDF NEW_JSON FIRST LAST --language ca`
@@ -1011,10 +1025,10 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21.3 offline mixed support review |
+| Measure | 3.21.3 offline strength preservation |
 | --- | --- |
 | Plan progress | Binary collection rule active. Block six stopped on mixed support. Reader trials and live 3.22 blocked |
-| General improvement demonstrated | 143/144 binary matches, one unresolved decision, five unresolved rejection reasons |
+| General improvement demonstrated | Synthetic rewrite safeguards. Replay unchanged at 143/144 binary matches, one unresolved decision, five unresolved rejection reasons |
 | Case dependencies | Six archived blocks. Cross-language comparison of 44 pairs. No new book evidence |
 | Actual autonomy | No new books. Prior result 0/4 accepted and 0/16 essential ideas delivered |
 | Cumulative provider cost | Estimated 4.48064329 USD overall. Joint trials 0.47831550 USD of 1.50 USD. No holds |
