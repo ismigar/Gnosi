@@ -13,6 +13,9 @@ def cohort(n):
         edition = dict(edits=[dict(citations=[{}])])
         value = dict(engine="candidate", draft=[dict(body_md="Claim.")], status="candidate", pdf_sha256=k, first=1, last=4, automatic_approval=False,
                      edition=edition, edition_hash=canonical_hash(edition), trace=[dict(role="verify")])
+        value.update(mode="metered", shared_model=False, qualification_key="reader", verifier_key="checker",
+                     inventory=[{"claim": "idea"}], anchors=[[1]], repairs=0,
+                     trace=[dict(role=r, response="bound") for r in ("inventory", "read", "review", "verify")])
         value["seal"] = canonical_hash(value)
         results[k] = value
         rows[k] = dict(reviewed=True, seal=value["seal"], coverage={"x": 1}, integrity=True, checked=1,
@@ -42,7 +45,8 @@ def combined():
     schedule, results, rows, freeze = cohort(12)
     _, pilot_results, pilot_rows, pilot_freeze = cohort(4)
     _, record = release_extension(schedule, pilot_results, pilot_rows, freeze=freeze,
-                                  pilot_freeze=pilot_freeze, engine="candidate", pilot_engine="candidate")
+                                  pilot_freeze=pilot_freeze, engine="candidate", pilot_engine="candidate",
+                                  retired_works=[], retired_pdfs=[], prior_failures=0)
     results.update(pilot_results)
     rows.update(pilot_rows)
     return (schedule, results, rows, freeze), record
@@ -99,7 +103,8 @@ def test_release_requires_unchanged_pilot_and_strips_assessment_data():
 
     schedule, _, _, freeze = cohort(12)
     _, results, rows, pilot = cohort(4)
-    params = dict(freeze=freeze, pilot_freeze=pilot, engine="candidate", pilot_engine="candidate")
+    params = dict(freeze=freeze, pilot_freeze=pilot, engine="candidate", pilot_engine="candidate",
+                                  retired_works=[], retired_pdfs=[], prior_failures=0)
     release, _ = release_extension(schedule, results, rows, **params)
     assert len(release["samples"]) == 8
     assert all(set(sample) == {"pdf", "first"} for sample in release["samples"])
@@ -163,3 +168,93 @@ def test_whole_book_includes_final_review_and_rounds_down():
             assert row["total_usd"] * rate <= euros
     with pytest.raises(ValueError):
         book_envelope(0, Decimal("1.25"))
+
+
+def test_strategy_excludes_assisted_retired_and_repeated_failures():
+    from reading_blind_gate import strategy_gate
+
+    args = cohort(4)
+    params = dict(engine="candidate", retired_works=set(), retired_pdfs=set(), prior_failures=0)
+    args[1]["0"]["mode"] = "assisted"
+    with pytest.raises(ValueError, match="live evidence"):
+        strategy_gate(*args, **params)
+    args = cohort(4)
+    with pytest.raises(ValueError, match="Reused"):
+        strategy_gate(*args, **dict(params, retired_works={"0"}))
+    assert strategy_gate(*args, **params)["decision"] == "advance"
+    args[2]["0"]["wrong"] = 1
+    assert strategy_gate(*args, **params)["decision"] == "stop"
+    assert strategy_gate(*args, **dict(params, prior_failures=1))["decision"] == "design_review"
+    assert strategy_gate(*args, **dict(params, prior_failures=2))["decision"] == "design_review"
+
+
+@pytest.mark.parametrize("technical", [True, False])
+def test_window_retention_never_spends_final_reserve_or_approves(tmp_path, monkeypatch, technical):
+    import reading_blind_run as runner
+    from hashlib import sha256
+    from pypdf import PdfWriter
+
+    pdf = tmp_path / "source.pdf"
+    writer = PdfWriter()
+    for _ in range(5):
+        writer.add_blank_page(80, 90)
+    writer.write(pdf)
+    digest = sha256(pdf.read_bytes()).hexdigest()
+    calls = []
+    monkeypatch.setattr(runner, "engine_id", lambda *_: "engine")
+    monkeypatch.setattr(runner.budget, "status", lambda _: {"spent_usd": 1, "reserved_usd": 0})
+
+    def sample(rt, bid, limit, path, first, *args, **kwargs):
+        calls.append((first, kwargs["last"], limit))
+        row = dict(first=first, last=kwargs["last"], engine="engine", pdf_sha256=digest,
+                   status="abstained" if first == 1 else "candidate", pending_review=not technical)
+        return dict(row, seal=canonical_hash(row))
+
+    monkeypatch.setattr(runner, "run_sample", sample)
+    def run():
+        return runner.run_windows(None, object(), "id", Decimal(9), pdf, tmp_path / "run", tmp_path / "stop",
+                                  expected_pdf=digest, expected_engine="engine", eur_per_usd=Decimal("1.25"),
+                                  baseline=Decimal(1))
+    if technical:
+        with pytest.raises(RuntimeError, match="Technical stop"):
+            run()
+        assert len(calls) == 1
+    else:
+        result = run()
+        assert calls == [(1, 4, Decimal("4.2")), (5, 5, Decimal("4.2"))]
+        assert result["pending"] == [1] and result["synthesis_pending"] and not result["automatic_approval"]
+
+
+@pytest.mark.parametrize("role", ["work", "pdf"])
+@pytest.mark.parametrize("value", ["", "  ", None])
+def test_release_blocks_unidentified_extension_work(role, value):
+    from reading_blind_gate import release_extension
+
+    schedule, _, _, _ = cohort(12)
+    _, results, rows, pilot = cohort(4)
+    schedule["8"][role] = value
+    with pytest.raises(ValueError, match="unidentified"):
+        release_extension(schedule, results, rows, freeze=canonical_hash(schedule), pilot_freeze=pilot,
+                          engine="candidate", pilot_engine="candidate", retired_works=[], retired_pdfs=[],
+                          prior_failures=0)
+
+
+@pytest.mark.parametrize("middle", [("edit",), ("verify", "edit"), ("edit", "review", "edit")])
+def test_every_patch_needs_review_before_final_verification(middle):
+    from reading_blind_gate import strategy_gate
+
+    args = cohort(4)
+    row = args[1]["1"]
+    row.pop("seal")
+    row["trace"][3:3] = [dict(role=role, response="bound") for role in middle]
+    row["repairs"] = middle.count("edit")
+
+    def decide():
+        args[2]["1"]["seal"] = row["seal"] = canonical_hash(row)
+        return strategy_gate(*args, engine="candidate", retired_works=[], retired_pdfs=[], prior_failures=0)
+
+    with pytest.raises(ValueError, match="Incomplete autonomous path"):
+        decide()
+    row.pop("seal")
+    row["trace"].insert(-1, dict(role="review", response="bound"))
+    assert decide()["decision"] == "advance"

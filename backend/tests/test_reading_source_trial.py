@@ -197,7 +197,9 @@ def test_local_conflict_reaches_editor_but_never_skips_revalidation(pdf):
     bad = draft()
     bad["notes"][0]["body_md"] = "Persistent citation highlights span 900 lines in this portable PDF fixture."
     result, _ = simulate(pdf, [initial, review(notes=initial["notes"]), body(bad),
-                               review(notes=bad["notes"]), body(initial), review(notes=initial["notes"])])
+                               review(notes=bad["notes"]), body(initial)])
+    assert result["issue"] == "Repeated draft" and result["repairs"] == 2
+    assert result["quarantine"]["pending"] == [1]
     assert result["rolled_back"] and "edition" not in result
 
 

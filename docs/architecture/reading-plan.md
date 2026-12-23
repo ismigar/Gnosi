@@ -5,7 +5,45 @@ The 42 known readings measure regression. Their score cannot establish generaliz
 This is the durable stage record for [project instructions](../../AGENTS.md).
 Keep source excerpts, labels, prompts and per-book records private.
 
-## Decision at 3.21
+## Current decision at 3.25 and 3.26
+
+Measure autonomous delivery on unseen works. The current roadmap below
+supersedes prior sequencing, including the historical requirement to finish
+the diagnostic blocks first. Preserve the mixed decision, all old failures
+and the 216 unused checks as a regression reserve. No historical retry,
+provider dispatch, publication or installation is authorized by this plan.
+
+### Integrated experimental path
+
+The audit identified three gaps. Reading started without an explicit idea
+inventory, the reader performed its own first review and a failed window
+could lose the latest repair state. The paired experimental runner now uses
+the following sequence.
+
+1. Bind the PDF, page range, model profiles and engine. Missing text requires
+   OCR before a new trial. Stop before inference on an unreadable window.
+2. The reader records essential claims, context and supporting source IDs
+   before drafting. Restore exact spans locally. Each idea must retain its
+   supporting spans together in a note. Anchors record provenance only.
+3. The separate reviewer checks the source, draft and untrusted inventory.
+   The reader edits only disputed units. Local checks and the source review
+   run again. The final verifier receives the source, original and revised
+   notes without the inventory, prior judgments or expected answers. The
+   same reviewer model checks both passes, so errors can be correlated.
+4. A repeated draft or two unsuccessful edits stop recovery. Keep the
+   latest working notes and pending state in quarantine without credit.
+   The window runner continues after explicit editorial abstention, stops
+   on technical faults, unsettled balances or exhaustion and never publishes.
+   A candidate includes a checked window synthesis. Cross-window synthesis
+   and continuity still need a separate chapter trial before a book decision.
+5. The trusted evaluator freezes retired works and PDFs, prior failed attempts,
+   assessment keys and the sampling plan outside generation. Use strategy_gate
+   for the paired cohort. It rejects mixed profiles, assisted runs and known
+   works. Stop on failure. Two failed iterations on the same mechanism require
+   a design review before another attempt. The evaluator must carry forward
+   that history across runs. A new stage name cannot clear it.
+
+### Historical decisions at 3.21
 
 3.18 bis is closed as a diagnostic. The [dependency audit](reading-audit.md)
 records the baseline. Keep the 35 unresolved ideas as regression evidence.
@@ -1027,17 +1065,22 @@ a mechanism. Never count manual intervention as autonomous success.
 
 | Stage | Required evidence before advancing | Additional USD |
 | --- | --- | ---: |
-| 3.19 | One integrated source-only path with traceable inputs, rollback, abstention and leakage tests using synthetic controls | 0 |
-| 3.20 | Replay all 42, separate assisted baselines, show no regressions and report unavailable autonomous paths as unverified | 0 |
-| 3.21 | Four unseen books, one four-page excerpt each, at least 3/4 autonomous passes and no critical errors | 0.05 |
-| 3.22 | Eight more unseen books, twelve total on the same frozen candidate, meeting the metrics below | 0.15 |
-| 3.23 | Three complete chapters from held-out works, evaluate cross-section continuity and synthesis against the same metrics | 0.30 |
-| 3.24 | Independent audit of generalization, cost, uncertainty and remaining failures before a phase 4 decision | 0 |
+| 3.25 | Audit and integrate the paired source path, scoped repair and retained pending work | 0 |
+| 3.26 | Offline recovery, verification, budget and stop tests with archived and scripted inputs | 0 |
+| 3.27 | Four unseen works, one four-page excerpt each. At least 3/4 autonomous passes and no critical errors | 0.15 |
+| 3.28 | Eight more unseen works on the frozen candidate. At least 11/12 overall and all quality thresholds | 0.30 |
+| 3.29 | Three complete chapters from new works. Cross-window synthesis, continuity and the same thresholds | 0.55 |
+| 3.30 | Independent generalization, cost and uncertainty audit before a phase 4 decision | 0 |
 
-Recorded phase 3 spend at the audit was 3.94023579 USD with zero reserved.
-The proposed additional ceiling is 0.50 USD, giving 4.44023579 USD cumulative.
-These are planning figures. Check actual spend and reservations before any
-authorized operation. Stop before a request could exceed a stage or joint cap.
+Only 3.25 and 3.26 are in scope. Future amounts are proposed ceilings.
+Estimated phase 3 spend is 4.48632204 USD with no holds. Joint trials used
+0.48399425 of 1.50 USD. The proposed 1.00 USD fits the remaining 1.01600575
+at this snapshot. Recheck balances, authorization and worst-case request
+costs before any future dispatch. Keep any tighter existing cap. The extra
+inventory call and separate review have unmeasured cost. For whole books
+target 1–3 EUR, cap at 5 EUR including failed attempts, use an explicit
+conversion assumption and reserve 20% for synthesis and final controls.
+Measure full books separately before claiming cost or autonomous readiness.
 
 Freeze code, prompts, model, scoring rubric, sampling rules, references and
 input hashes before testing. Split by work, including translations and editions.
@@ -1050,7 +1093,7 @@ fresh holdout. Never discard failed or abstained readings from the denominator.
 A pass requires autonomous completion, all integrity checks, faithful citations,
 no accepted material contradiction and at least 95% of independently identified
 essential ideas covered. A critical citation error or accepted material
-contradiction stops the pilot. For 3.22 and 3.23 require at least 90% of all
+contradiction stops the pilot. For 3.28 and 3.29 require at least 90% of all
 assigned readings to pass, 100% faithful citations, zero accepted material
 contradictions, at least 95% essential coverage overall and at most 5% of
 independently supported claims wrongly rejected. Report counts and denominators.
@@ -1064,12 +1107,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21.3 offline field verification |
+| Measure | 3.25 integration and 3.26 offline trials |
 | --- | --- |
-| Plan progress | Selective patch isolation tested. Independent field grading failed the full quality gate |
-| General improvement demonstrated | Assisted only. Same field rubric, retrospective 4/12 before and blind 7/12 after. Titles 6 to 8, bodies 12 to 12, synthesis 9 to 10 |
-| Case dependencies | Twelve previously seen synthetic passages. Four externally supplied patches. No tuning or new inference |
-| Actual autonomy | Unmeasured for the new contract. Prior book result 0/4 accepted and 0/16 essential ideas delivered |
-| Cumulative provider cost | Estimated 4.48632204 USD overall. Joint trials 0.48399425 USD of 1.50 USD. No holds |
-| Deviations | No new provider spend. Earlier joint-field 9/12 remains a separate result |
-| Next planned action | Stop here. No autonomous gain established. Keep 216 checks on hold pending a design decision |
+| Plan progress | Integrated paired trial and window staging. Local tests only. No live gate passed |
+| General improvement demonstrated | Scripted final veto recovered and rechecked. Repeated drafts, overspend and unsupported release blocked |
+| Case dependencies | Archive consistency for 42 readings and 164 notes. Six archived requests. Four assisted changes across 12 notes, with simulated checks |
+| Actual autonomy | Unverified on this version. Previous book pilot 0/4. Assisted field result remains 7/12 |
+| Cumulative provider cost | Estimated 4.48632204 USD overall. Joint trials 0.48399425 USD of 1.50 USD. Zero additional spend |
+| Deviations | Historical blocks reserved. No semantic credit from archived grades, synthetic controls or structural matches |
+| Next planned action | Stop before any new inference. A future 3.27 needs independent unseen inputs, frozen evidence and explicit budget authorization |

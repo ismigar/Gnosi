@@ -2,7 +2,7 @@
 from decimal import Decimal
 
 from backend.domains.llm_wiki.reading_identity import canonical_hash
-from backend.services.reading_cohort_score import assess
+from backend.services.reading_cohort_score import assess, check_holdout, strategy_gate
 
 
 def project(*, spent_usd: Decimal, completed_pages: int, pages: int, eur_per_usd: Decimal):
@@ -14,7 +14,8 @@ def project(*, spent_usd: Decimal, completed_pages: int, pages: int, eur_per_usd
     return dict(estimate_eur=estimate, within_target=estimate <= 3, exceeds_ceiling=estimate > 5)
 
 
-def release_extension(schedule, results, assessments, *, freeze, pilot_freeze, engine, pilot_engine):
+def release_extension(schedule, results, assessments, *, freeze, pilot_freeze, engine, pilot_engine,
+                      retired_works, retired_pdfs, prior_failures):
     """Evaluator-side only. Export eight PDF selectors without answer keys after a verified pilot."""
     if (canonical_hash(schedule) != freeze or len(schedule) != 12 or not engine or engine != pilot_engine
             or len({v["work"] for v in schedule.values()}) != 12
@@ -24,7 +25,11 @@ def release_extension(schedule, results, assessments, *, freeze, pilot_freeze, e
     pilot = {k: v for k, v in schedule.items() if v["pilot"]}
     if any(result.get("engine") != engine for result in results.values()):
         raise ValueError("Pilot used another engine")
-    if len(pilot) != 4 or not assess(pilot, results, assessments, pilot_freeze)["eligible"]:
+    check_holdout(schedule, retired_works, retired_pdfs)
+    decision = strategy_gate(pilot, results, assessments, pilot_freeze, engine=engine,
+                             retired_works=retired_works, retired_pdfs=retired_pdfs,
+                             prior_failures=prior_failures)
+    if len(pilot) != 4 or decision["decision"] != "advance":
         raise ValueError("Pilot failed")
     release = dict(engine=engine, samples=[dict(pdf=v["pdf"], first=v["first"])
                                        for v in schedule.values() if not v["pilot"]])

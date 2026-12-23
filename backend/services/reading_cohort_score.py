@@ -75,3 +75,55 @@ def assess(schedule, results, assessments, freeze, *, pilot_record=None):
               and supported > 0 and 100 * rejected <= 5 * supported)
     return dict(passed=passed, assigned=n, eligible=ok, essential=essential, covered=covered, citations=citations,
                 incorrect=wrong, contradictions=contradictions, supported=supported, rejected=rejected)
+
+
+def check_holdout(schedule, retired_works, retired_pdfs):
+    for entry in schedule.values():
+        for key, retired in (("work", retired_works), ("pdf", retired_pdfs)):
+            value = entry.get(key)
+            if not isinstance(value, str) or not value or value.strip() != value or value in retired:
+                raise ValueError("Reused or unidentified work")
+
+
+def _complete_trace(roles, repairs):
+    if type(repairs) is not int or not 0 <= repairs <= 2 or roles[:3] != ["inventory", "read", "review"]:
+        return False
+    remaining = roles[3:]
+    for _ in range(repairs):
+        # A veto may come from the reviewer, local validation or the final verifier.
+        if remaining[:1] == ["verify"]:
+            remaining = remaining[1:]
+        if remaining[:2] != ["edit", "review"]:
+            return False
+        remaining = remaining[2:]
+    return remaining == ["verify"]
+
+
+def strategy_gate(schedule, results, assessments, freeze, *, engine, retired_works, retired_pdfs,
+                  prior_failures, pilot_record=None):
+    """Evaluator only. Never include these inputs in any model request or authorize spending."""
+    if type(prior_failures) is not int or prior_failures < 0:
+        raise ValueError("Missing attempt history")
+    if prior_failures >= 2:
+        return {"decision": "design_review"}
+    if not engine:
+        raise ValueError("Missing engine")
+    check_holdout(schedule, retired_works, retired_pdfs)
+    for field in ("qualification_key", "verifier_key"):
+        if len({r.get(field) for r in results.values()}) != 1:
+            raise ValueError("Mixed model profiles")
+    for result in results.values():
+        if (result.get("engine") != engine or result.get("shared_model") is not False
+                or not result.get("verifier_key") or not result.get("qualification_key")
+                or result.get("mode") != "metered"):
+            raise ValueError("Missing independent live evidence")
+        if result["status"] == "candidate":
+            trace = result["trace"]
+            roles = [event["role"] for event in trace]
+            if (not result.get("inventory") or not result.get("anchors") or "quarantine" in result
+                    or not _complete_trace(roles, result.get("repairs"))
+                    or any(not event.get("response") for event in trace)):
+                raise ValueError("Incomplete autonomous path")
+    score = assess(schedule, results, assessments, freeze, pilot_record=pilot_record)
+    decision = "advance" if score["eligible"] else "design_review" if prior_failures else "stop"
+    return dict(decision=decision, score=score)

@@ -192,3 +192,51 @@ def test_compact_repair_schema_limits_edit_to_disputed_line(tmp_path):
     result = _run(pdf, 1, 1, "en", ask, ask)
     assert roles == ["read", "review", "edit", "review", "verify"]
     assert result["status"] == "candidate", result.get("issue")
+
+
+def test_planned_path_recovers_after_final_veto_without_leaking_judgments(tmp_path):
+    pdf = _demo_pdf(tmp_path, context_repetitions=0)
+    roles = []
+
+    def transport(prompt, schema, role):
+        roles.append(role)
+        data = json.loads(prompt)
+        if role == "inventory":
+            assert "notes" not in data and "inventory" not in data
+            return json.dumps(dict(ideas=[dict(claim="A citation", context="Across lines", spans=["S1"])]))
+        if role == "read":
+            assert data["inventory"][0]["spans"] == ["S1"]
+            note = draft()["notes"][0]
+            del note["citations"]
+            note.update(spans=["S1"], title="Citation highlights")
+            return json.dumps(dict(notes=[note]))
+        if role == "edit":
+            assert data["targets"] == ["N1T"]
+            return json.dumps(dict(patches=[dict(unit="N1T", text="Persistent citation highlights")]))
+        if role == "verify":
+            assert not {"inventory", "findings", "targets"} & data.keys()
+        return json.dumps(dict(checks=[
+            dict(sentence=key, source="S1", reason="Compared with the source",
+                 status="contradiction" if key == "N1T" and role == "verify" and roles.count("verify") == 1
+                 else "faithful") for key in data["notes"][0]["sentences"]]))
+
+    ask = compact(transport)
+    result = _run(pdf, 1, 1, "en", ask, ask, planned=True)
+    assert roles == ["inventory", "read", "review", "verify", "edit", "review", "verify"]
+    assert result["status"] == "candidate" and result["anchors"] == [[1]]
+    assert result["repairs"] == 1 and "quarantine" not in result
+
+
+def test_inventory_must_bind_to_current_source_and_one_note():
+    from backend.services.reading_source_recovery import INVENTORY, anchors
+
+    source = [dict(page=1, text="Evidence."), dict(page=2, text="Further detail.")]
+    idea = dict(claim="Change", context="Limited", spans=["S1", "S2"])
+    ask = compact(lambda *_: json.dumps(dict(ideas=[idea])))
+    ideas = json.loads(ask(INVENTORY, dict(source=source)))["ideas"]
+    with pytest.raises(ValueError, match="Missing idea evidence"):
+        anchors(ideas, [dict(citations=[c]) for c in ideas[0]["citations"]])
+    for ids in ([], ["S3"], ["S1", "S1"]):
+        idea["spans"] = ids
+        with pytest.raises(ValueError):
+            ask(INVENTORY, dict(source=source))

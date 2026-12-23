@@ -11,7 +11,7 @@ from backend.domains.llm_wiki.reading_identity import canonical_hash
 from backend.services.reading_source_fields import GUIDE, PATCH, PROTOCOL
 from backend.services import reading_hybrid_review as fragments
 from backend.services import reading_relation_review as relations
-from backend.services.reading_cohort_score import assess as score_books
+from backend.services.reading_cohort_score import strategy_gate
 from backend.services.reading_verifier_score import score_fragments
 
 
@@ -104,8 +104,11 @@ def _reader(identity, cohort):
     results = cohort["results"]
     if len(results) != 12 or any(row["qualification_key"] != identity.key for row in results.values()):
         raise ValueError("Reader evidence requires a complete bound cohort")
-    return score_books(cohort["schedule"], results, cohort["assessments"], cohort["freeze"],
-                       pilot_record=cohort["pilot_record"])["eligible"]
+    decision = strategy_gate(cohort["schedule"], results, cohort["assessments"], cohort["freeze"],
+                             pilot_record=cohort["pilot_record"], engine=cohort["engine"],
+                             retired_works=cohort["retired_works"], retired_pdfs=cohort["retired_pdfs"],
+                             prior_failures=cohort["prior_failures"])
+    return decision["decision"] == "advance"
 
 
 def evaluate(runtime, identity, evidence, pin):

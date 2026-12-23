@@ -56,7 +56,7 @@ def engine_id(runtime, reviewer=None):
 
 
 def run_sample(runtime, identifier: str, ceiling: Decimal, pdf: Path, first: int, output: Path, stop: Path,
-               *, reviewer=None, expected_pdf: str | None = None, expected_engine: str | None = None):
+               *, reviewer=None, last: int | None = None, expected_pdf: str | None = None, expected_engine: str | None = None):
     """Stop on uncertain writes. Never replay a different prompt or rely on a response cache."""
     from backend.services.agent_execution import operation_session, run_sync
 
@@ -77,7 +77,7 @@ def run_sample(runtime, identifier: str, ceiling: Decimal, pdf: Path, first: int
         if stop.exists() or not budget.active():
             raise RuntimeError("Stopped before dispatch")
         check()
-        target = reviewer if reviewer is not None and role == "verify" else runtime
+        target = reviewer if reviewer is not None and role in {"review", "verify"} else runtime
         if target.count_tokens(prompt, output_schema=schema) >= target.input_budget:
             raise ValueError("Request outside input budget")
         op = _operation(target, prompt, schema)
@@ -97,12 +97,13 @@ def run_sample(runtime, identifier: str, ceiling: Decimal, pdf: Path, first: int
         return receipt["text"]
 
     with budget.session(identifier), budget.trial_limit(identifier, ceiling):
-        result = _run(pdf, first, first + 3, "ca", compact(transport), compact(transport),
-                      expected_pdf=expected_pdf)
+        result = _run(pdf, first, first + 3 if last is None else last, "ca", compact(transport), compact(transport),
+                      expected_pdf=expected_pdf, planned=True)
     check()
     if reviewer is not None:
         result.update(shared_model=False, verifier_key=settings[3])
     result.pop("seal")
+    result["mode"] = "metered"
     result["engine"] = identity
     result["qualification_key"] = runtime.qualification().get("key")
     result["seal"] = canonical_hash(result)
@@ -139,3 +140,55 @@ def run_extension(runtime, identifier: str, start: Decimal, release: dict, expec
         balance = budget.status(identifier)
         if balance["reserved_usd"] or Decimal(str(balance["spent_usd"])) > ceiling:
             raise RuntimeError("Unsettled extension")
+
+
+def run_windows(runtime, reviewer, identifier, ceiling, pdf, output, stop, *,
+                expected_pdf, expected_engine, eur_per_usd, baseline):
+    """Private staged reading only. Reserve the final share for cross-window synthesis."""
+    from hashlib import sha256
+    from io import BytesIO
+
+    from pypdf import PdfReader
+    from reading_blind_gate import book_envelope
+
+    data = pdf.read_bytes()
+    if (reviewer is None or sha256(data).hexdigest() != expected_pdf
+            or engine_id(runtime, reviewer) != expected_engine):
+        raise ValueError("Unbound book or verifier")
+    pages = len(PdfReader(BytesIO(data)).pages)
+    envelope = book_envelope(pages, eur_per_usd)[5]
+    if (not baseline.is_finite() or baseline < 0 or not ceiling.is_finite() or ceiling <= baseline):
+        raise ValueError("Invalid book budget")
+    limit = min(ceiling, baseline + envelope["page_usd"] * pages)
+
+    def settled():
+        state = budget.status(identifier)
+        cost = Decimal(str(state["spent_usd"]))
+        if state["reserved_usd"] or not baseline <= cost <= limit:
+            raise RuntimeError("Unsettled book balance")
+        return cost
+
+    if settled() != baseline or stop.exists():
+        raise RuntimeError("Stale baseline or stopped book")
+    output.mkdir(mode=0o700, exist_ok=False)
+    windows = []
+    for first in range(1, pages + 1, 4):
+        if stop.exists() or settled() >= limit:
+            raise RuntimeError("Stopped before window")
+        last = min(pages, first + 3)
+        row = run_sample(runtime, identifier, limit, pdf, first, output / str(first), stop,
+                         reviewer=reviewer, last=last, expected_pdf=expected_pdf, expected_engine=expected_engine)
+        settled()
+        if (row["seal"] != canonical_hash({k: v for k, v in row.items() if k != "seal"})
+                or row["engine"] != expected_engine or row["pdf_sha256"] != expected_pdf
+                or (row["first"], row["last"]) != (first, last)):
+            raise ValueError("Unbound window")
+        if row["status"] != "candidate" and not row.get("pending_review"):
+            raise RuntimeError("Technical stop during reading")
+        windows.append(dict(first=first, last=last, seal=row["seal"], status=row["status"]))
+    if sha256(pdf.read_bytes()).hexdigest() != expected_pdf:
+        raise ValueError("Book changed")
+    result = dict(windows=windows, pending=[w["first"] for w in windows if w["status"] != "candidate"],
+                  spent_usd=str(settled() - baseline), automatic_approval=False, synthesis_pending=True)
+    _write(output / "windows.json", result)
+    return result

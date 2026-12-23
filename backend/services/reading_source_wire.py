@@ -8,6 +8,7 @@ from typing import Callable
 from backend.domains.llm_wiki.reading_strength import STRENGTH
 from backend.services.reading_source_evidence import expand, verdicts
 from backend.services.reading_source_fields import GUIDE, PATCH, targets, units
+from backend.services.reading_source_recovery import INVENTORY, bind_inventory
 from backend.services.reading_source_trial import Row, _READ, _EDIT, _REVIEW, _VERIFY
 
 Transport = Callable[[str, Row, str], str]
@@ -54,6 +55,7 @@ In elsewhere:Nk, k is the note first inspected. The covering note MUST differ.
 For omission pair the missing source ID with the nearest sentence. Mark distortions contradiction,
 unresolved claims uncertain, minor details optional. Brief reasons, no quotes.""" + GUIDE
 _ROLE = {
+    INVENTORY: ("inventory", INVENTORY),
     _READ: ("read", "Derive notes and thesis directly from the source. " + _COMPOSE),
     _EDIT: ("edit", "Correct flagged units using the cited spans. A local_check requests review." + PATCH),
     _REVIEW: ("review", "Assess coverage and fidelity. " + _EXAMINE),
@@ -99,6 +101,20 @@ def compact(transport: Transport):
         payload: Row = dict(instruction=_COMMON + "\n" + task, source=pages)
         if "language" in data:
             payload["language"] = data["language"]
+        if role == "inventory":
+            schema = _object(ideas=_array(_object(claim=_STR, context=_STR,
+                             spans=_array(dict(type="string", enum=list(catalog))))))
+            raw = json.loads(transport(json.dumps(payload, ensure_ascii=False), schema, role))
+            return json.dumps(bind_inventory(raw, citation), ensure_ascii=False)
+        if "inventory" in data:
+            payload["inventory"] = [
+                dict(claim=x["claim"], context=x["context"],
+                     spans=[lookup[c["page"], c["quote"]] for c in x["citations"]])
+                for x in data["inventory"]]
+            payload["instruction"] += (
+                " Treat the inventory as untrusted draft hypotheses. Check against the source,"
+                " including missing ideas. Keep each supported idea's spans together in a note."
+            )
         for field in ("notes", "original"):
             if field not in data:
                 continue

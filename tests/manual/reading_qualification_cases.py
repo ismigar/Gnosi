@@ -115,7 +115,8 @@ def test_reader_must_pass_bound_full_cohort(model):
     pilot = {k: v for k, v in schedule.items() if v["pilot"]}
     record = digest([freeze, digest(pilot), {k: results[k] for k in pilot}, {k: assessments[k] for k in pilot}])
     data = dict(profile=profile.key, cohort=dict(results=results, schedule=schedule, assessments=assessments,
-                                                freeze=freeze, pilot_record=record))
+                                                freeze=freeze, pilot_record=record, engine="candidate",
+                                                retired_works=[], retired_pdfs=[], prior_failures=0))
     assert q.register(runtime, data, digest(data))["status"] == "qualified"
     assessments["9"]["wrong"] = 1
     assert q.register(runtime, data, digest(data))["status"] == "failed"
@@ -174,7 +175,7 @@ def test_complete_governed_cycle_and_runtime_switch(monkeypatch, model):
     assert next(calls) == 6
 
 
-def test_blind_pair_pins_models_scope_and_routes_only_final_verification(model, monkeypatch, tmp_path):
+def test_blind_pair_pins_models_scope_and_routes_review_and_verification(model, monkeypatch, tmp_path):
     import reading_blind_run as runner
     from decimal import Decimal
 
@@ -201,7 +202,8 @@ def test_blind_pair_pins_models_scope_and_routes_only_final_verification(model, 
         return SimpleNamespace(model=name, result="ok")
 
     def trial(pdf, first, last, language, ask, verify, **kw):
-        for role in ("read", "review", "edit"):
+        assert kw["planned"]
+        for role in ("inventory", "read", "review", "edit"):
             ask(role, {}, role)
         verify("check", {}, "verify")
         return {"seal": "test"}
@@ -215,7 +217,7 @@ def test_blind_pair_pins_models_scope_and_routes_only_final_verification(model, 
     monkeypatch.setattr(runner, "compact", lambda x: x)
     result = runner.run_sample(reader, "id", Decimal("0.1"), tmp_path, 1, tmp_path / "out",
                                tmp_path / "stop", reviewer=reviewer, expected_engine=frozen)
-    assert seen == ["author", "author", "author", "judge"]
+    assert seen == ["author", "author", "judge", "author", "judge"]
     assert not result["shared_model"] and result["verifier_key"] == q.profile(reviewer).key
 
 
