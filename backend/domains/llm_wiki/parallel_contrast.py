@@ -49,13 +49,15 @@ _GROUPS = (
 _STEMS = {word: group.split()[0] for group in _GROUPS for word in group.split()}
 
 
-# Ignore only function words. Even short unmatched predicates or actors must block.
-_FUNCTION = frozenset("a amb com de del dels el els en entre ho i l la les los las no per que seu su va y".split())
+# Articles can vary across languages. Keep case markers, conjunctions and
+# possessives so the same nouns cannot be attached to a different predicate.
+_ARTICLES = frozenset("el els l la les los las".split())
+_CONNECTORS = {"y": "i", "su": "seu", "del": "de", "dels": "de"}
 
 
 def _anchors(text: str) -> list[str]:
-    return [_STEMS.get(w, w) for w in re.findall(r"[^\W_]+(?:-[^\W_]+)*", text)
-            if w not in _FUNCTION]
+    return [_CONNECTORS.get(w, _STEMS.get(w, w)) for w in re.findall(r"[^\W_]+(?:-[^\W_]+)*", text)
+            if w not in _ARTICLES]
 
 
 def _aligned(source: str, target: str, minimum: int) -> bool:
@@ -105,7 +107,9 @@ def _addition(source: str, target: str, clauses: Sequence[str]) -> bool:
         if re.search(r"\b(?:no|mai|sense|ni)\b", lead + tail):
             continue
         subject, sep, obj = pair[1].partition(", ")
-        if (sep and _aligned(subject, lead, 2) and _aligned(obj + " " + pair[4], tail, 2)
+        # Spanish can introduce the topic with "en". Catalan uses the
+        # periphrastic past immediately before the two coordinated verbs.
+        if (sep and _aligned(subject.removeprefix("en "), lead.rstrip().removesuffix(" va"), 2) and _aligned(obj + " " + pair[4], tail, 2)
                 and len(re.findall(r"\bno\b", source)) == 1):
             return True
     return False
@@ -143,7 +147,7 @@ def _qualification(source: str, target: str) -> bool:
     subject = _anchors(src[3])
     if len(translated) != 2 or not subject:
         return False
-    if scope != translated and scope != [*translated, "esas", subject[0]]:
+    if scope != translated and scope != [*translated, "de", "esas", subject[0]]:
         return False
     return _aligned(src[1], dst[1], 3) and _aligned(src[3], dst[3], 3)
 

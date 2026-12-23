@@ -109,3 +109,19 @@ def test_review_cannot_discard_obligations_or_source_qualifiers(source, target):
     check_final_notes([note], [], "ca")
     assert note.get("review_status") == "pending"
     assert note["claim_findings"]["body_md"]["issues"] == ["claim_alignment"]
+
+
+@pytest.mark.parametrize("source,target", [
+    (ADDITION.replace("locales", "locales de la comisión regional"),
+     TARGET.replace("locals", "locals i la comissió regional")),
+    (CONCESSION[:-1] + " de abril a octubre.", TRANSLATION[:-1] + " a l’abril i a l’octubre."),
+    (CONCESSION[:-1] + " entre abril y octubre.", TRANSLATION[:-1] + " a l’abril i a l’octubre."),
+    (RESERVE, LIMITED.replace("tesis de la comissió", "tesis i la comissió")),
+])
+def test_review_distinguishes_ranges_and_coordinated_objects(source, target):
+    from backend.domains.llm_wiki.claim_final import check_final_notes
+
+    note = dict(title="Dictamen", body_md=target, citations=[dict(quote=source)])
+    check_final_notes([note], [], "ca")
+    assert note.get("review_status") == "pending"
+    assert note["claim_findings"]["body_md"]["issues"] == ["claim_alignment"]
