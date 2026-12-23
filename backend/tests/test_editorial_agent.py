@@ -19,13 +19,12 @@ def sample():
     return origins, [draft], [note]
 
 
-def test_shadow_checkpoint_keeps_live_result_separate():
+def test_offline_review_does_not_extend_live_checkpoints():
     reader, _, checkpoints = setup(count=4)
     attach_reviewer(reader, _audit)
     result, _ = reader.run()
-    report = checkpoints["new", "semantic-state"]["editorial_shadow"]
-    assert report["inventory"] and not report["automatic_approval"]
-    assert report["mode"] == "local" and "editorial_shadow" not in result
+    assert "editorial_shadow" not in checkpoints["new", "semantic-state"]
+    assert "editorial_shadow" not in result
 
 
 def test_local_restore_and_changed_source():

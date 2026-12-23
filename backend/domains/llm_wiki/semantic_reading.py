@@ -753,8 +753,6 @@ class SemanticReader:
             global_map = review_reading(self, reviewed, global_map, notes_map)
         if pending := self.pending_count():
             raise PendingPassagesRemaining(pending)
-        # Retain the pre-reduction wording even when the reducer mutates its inputs.
-        editorial_drafts = deepcopy([note for _, plan in reviewed for note in records(plan.get("notes"))]) if reviewer else []
         notes, warnings = self.deps.reduce_plans(grounded_plans(reviewed), self.reader.origins, self.reader.dimensions)
         layout = bool(reviewer and self.state.get("editorial_layout_phase"))
         if layout:
@@ -788,12 +786,6 @@ class SemanticReader:
         from backend.domains.llm_wiki.reading_units import missing_claims
         coverage = [{**row, "chunk_id": c["id"]} for c, p in reviewed for row in records(p["coverage"])]
         self.reader.warnings.extend(missing_claims(coverage, notes, self.reader.chunks, self.state if reviewer else None))
-        if reviewer and self.reader.job_id:
-            from backend.domains.llm_wiki.editorial_agent import review as shadow_review
-            self.state["editorial_shadow"] = shadow_review(
-                self.reader.origins, editorial_drafts, notes, self.reader.language,
-                previous=self.state.get("editorial_shadow"), warnings=self.reader.warnings,
-            )
         self.state["final_note_count"] = len(notes)
         self.state["completed"] = not self.pending_count()
         self.save()
