@@ -796,6 +796,32 @@ Retain the original agreement gate for progression. Stop on failure.
 A simulation with deliberately incorrect votes exercises the scoring path
 only. Neither preparation nor simulation releases the next block.
 
+#### Revised agreement results and historical continuation
+
+The qualified fragment verifier passed both complete revised blocks
+before the first continuation request. All 77 votes matched the three-way
+references. All 25 rejections had a correct, agreed reason. There were
+no wrong votes on either pass, support splits or withheld reasons.
+
+| Revised block | Stratum | Binary matches | Rechecks | Correct reasons / rejections |
+| --- | --- | --- | --- | --- |
+| 1 | Replaced | 4/4 | 3 | 3/3 |
+| 1 | Unchanged | 20/20 | 12 | 11/11 |
+| 2 | Replaced | 3/3 | 3 | 3/3 |
+| 2 | Unchanged | 21/21 | 11 | 8/8 |
+
+The next historical block passed. Block four stopped expansion after
+three splits between contradiction and insufficient support. Both votes
+rejected each disputed claim. The historical binary keys cannot resolve
+their reasons. These two historical blocks matched all 48 binary decisions.
+No disagreement occurred in the revised set, so its score alone does
+not validate changing the release rule for split reasons.
+
+The eight calls covered 96 synthetic claims, 158 votes and 171 literal
+source intervals. Interval alignment does not establish minimality.
+Estimated new cost was 0.06921900 USD for the revised set and 0.07699900
+USD for continuation. No retry, activation change or book processing.
+
 ### Offline source path
 
 Run `python -m backend.services.reading_source_run PYTHON MODEL PDF NEW_JSON FIRST LAST --language ca`
@@ -905,12 +931,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21.3 revised agreement regression prepared |
+| Measure | 3.21.3 revised agreement and continuation |
 | --- | --- |
-| Plan progress | Sol fragment profile active. One block passed, second failed agreement. Reader trials and live 3.22 blocked |
-| General improvement demonstrated | No new accuracy result. Revised packets checked offline only |
-| Case dependencies | Seven replacement pairs and 41 unchanged pairs. Original results preserved |
+| Plan progress | Three blocks passed. Fourth blocked on reason agreement. Reader trials and live 3.22 blocked |
+| General improvement demonstrated | 96/96 binary matches. No false approvals or lost faithful claims. Three unresolved reasons |
+| Case dependencies | Revised regression and historical binary controls. No new blind books |
 | Actual autonomy | No new books. Prior result 0/4 accepted and 0/16 essential ideas delivered |
-| Cumulative provider cost | Estimated 4.22983429 USD overall. Joint trials 0.22750650 USD of 1.50 USD. No holds |
-| Deviations | Stopped at the first failed block. 312 checks not attempted in this run. Default context and reader still pending |
-| Next planned action | Await separate authorization for the revised regression. Keep 312 remaining checks and books withheld |
+| Cumulative provider cost | Estimated 4.37605229 USD overall. Joint trials 0.37372450 USD of 1.50 USD. No holds |
+| Deviations | Stopped on first failed block. 264 claims untouched in this run |
+| Next planned action | Review category reliability offline before resuming. Keep the remaining blocks and books sealed |
