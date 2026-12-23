@@ -108,6 +108,49 @@ edit three omissions, with no paid edit available. The 42 assisted results
 were unchanged. These diagnostic results cannot earn autonomous credit or
 validate fresh model behavior.
 
+### Offline design review of the remaining judgments
+
+The five uncertainties and eleven omission flags are separate from the
+sixteen frozen reference ideas. A source comparison against all draft notes
+found three central gaps, four useful refinements and four contextual details
+among the omissions. Nine of the eleven pointed to spans the target note
+already cited. The uncertainties comprised two open window boundaries, one
+overlap with a central gap, one covered statement and one unsupported inference.
+Prioritize the three gaps and the excess claim. These are editorial judgments
+for diagnosis only. Keep the four works retired and the individual evidence
+private.
+
+An offline probe using the existing PDF page-context functions on numbered
+spans retrieved both internal continuations and left the outer edges open.
+Adjacent pages outside the assigned windows were inspected only for diagnosis.
+The pinned local entailment check deferred all 32 body sentences, including
+26 previously judged supported, and all 16 flagged spans in the reverse
+coverage check. Testing each of 262 within-note sentence and citation pairs
+also cleared none. Neither citation presence nor low entailment establishes
+whether an idea is missing.
+
+The proposed experiment uses local resources and leaves approval rules intact.
+
+1. Retrieve adjacent evidence only within the authorized source and window.
+   Preserve both page locators. Separate an incomplete fragment from a claim
+   genuinely dependent on it. Keep ambiguous layouts and missing context open.
+2. Compare atomic claims across the whole draft, including titles and synthesis.
+   Verify the cited span supports the alleged gap. Check actor, attribution,
+   polarity, modality and causal direction. Combine findings only for the same
+   proposition and evidence, retaining every flag.
+3. Prioritize a lost thesis, necessary reason, qualification or indispensable
+   example. A useful refinement can fit an existing note. Retain incidental
+   context at the source. Never demote a finding on wording or confidence alone.
+4. Reuse a supported clause or propose a minimal local edit from the source.
+   Do not copy a reviewer’s rationale into the note. Require independent
+   verification of meaning, retained clauses, coverage, citations and synthesis.
+   Abstain on unresolved evidence after the existing bounded repair process.
+
+Run in shadow mode first. Include unflagged claims and negative controls for
+swapped roles, ungrounded implications and unrelated page neighbors. Report
+false approvals, missed essentials, unnecessary edits, supported rejections
+and abstentions. Keep the generalization gate and original scores unchanged.
+
 ### Offline source path
 
 Run `python -m backend.services.reading_source_run PYTHON MODEL PDF NEW_JSON FIRST LAST --language ca`
@@ -217,12 +260,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21 offline contract check |
+| Measure | 3.21 offline semantic design review |
 | --- | --- |
 | Plan progress | 3.20 passed. 3.21 failed. 3.22 implemented, live execution blocked |
-| General improvement demonstrated | 57/57 checks structurally valid after offline re-encoding. Fresh inference unverified |
-| Case dependencies | Request-local identifiers only. No archived answers or evaluation labels in generation |
+| General improvement demonstrated | Neighbor retrieval found both internal continuations. Autonomous semantic repair unverified |
+| Case dependencies | All 16 findings reviewed offline. No source-specific rules or evaluator input in generation |
 | Actual autonomy | 0/4 accepted. Four drafts withheld. 0/16 essential ideas delivered |
 | Cumulative provider cost | Estimated 3.98192135 USD, 3.21 total 0.04168556 USD, offline delta 0 USD |
-| Deviations | Offline format check only. No change to thresholds or original judgments |
-| Next planned action | Design review before a third correction. Keep the eight held-out books sealed |
+| Deviations | Diagnostic evidence only. Additional context excluded from pilot scores and inference |
+| Next planned action | Evaluate local retrieval and prioritization in shadow mode. Keep the eight held-out books sealed |
