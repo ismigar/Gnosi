@@ -1,6 +1,8 @@
 """Reconcile final note fields with their cited evidence after editorial changes."""
 from __future__ import annotations
 
+from collections.abc import Sequence
+from typing import Any
 from hashlib import sha256
 
 from backend.domains.llm_wiki.chunking import records
@@ -26,7 +28,8 @@ def _fingerprint(text: str) -> str:
     return sha256(text.encode("utf-8")).hexdigest()
 
 
-def check_final_notes(notes: list[dict[str, object]], warnings: list[str], language: str = "en", *, origins=()) -> None:
+def check_final_notes(notes: list[dict[str, object]], warnings: list[str], language: str = "en", *,
+                      origins: Sequence[dict[str, Any]] = ()) -> None:
     """Keep contrast recognition local to Catalan review, including resumed plans."""
     from backend.domains.llm_wiki.note_language import _code
     from backend.domains.llm_wiki.parallel_contrast import bilingual_trial, trial_active
@@ -38,7 +41,8 @@ def check_final_notes(notes: list[dict[str, object]], warnings: list[str], langu
         _check_notes(notes, warnings, language, origins if _code(language) == "ca" else ())
 
 
-def _check_notes(notes: list[dict[str, object]], warnings: list[str], language: str, origins) -> None:
+def _check_notes(notes: list[dict[str, object]], warnings: list[str], language: str,
+                 origins: Sequence[dict[str, Any]]) -> None:
     for note in notes:
         if note.get("review_status") == "pending":
             continue

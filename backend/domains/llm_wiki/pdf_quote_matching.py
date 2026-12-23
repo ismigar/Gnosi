@@ -4,7 +4,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Protocol
 
 
@@ -154,7 +154,7 @@ _PAGE_TRIAL = ContextVar("page_trial", default=False)
 
 
 @contextmanager
-def whole_page_trial():
+def whole_page_trial() -> Iterator[None]:
     """Only for offline editions extracted as whole pages, never paragraph guesses."""
     token = _PAGE_TRIAL.set(True)
     try:

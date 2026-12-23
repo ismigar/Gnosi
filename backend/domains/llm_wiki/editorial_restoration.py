@@ -45,6 +45,13 @@ def propose(notes: list[Row], pos: int, text: str, quote: str, tools: Evidence,
     updated = dict(note, body_md=body + " " + text, citations=cites)
     if len(updated["body_md"]) > 1250:
         return None, "length"
+    return _validate_proposal(notes, pos, updated, text, citation, segment, tools, language)
+
+
+def _validate_proposal(notes: list[Row], pos: int, updated: Row, text: str, citation: Row,
+                       segment: Row, tools: Evidence, language: str) -> tuple[Row | None, str]:
+    note = notes[pos]
+    cites = updated["citations"]
     # Isolate the sentence and its own quotation before checking the whole note.
     isolated = dict(note, body_md=text, citations=[citation], source_segment_id=segment["id"])
     if not supported_note(text, [isolated], language):

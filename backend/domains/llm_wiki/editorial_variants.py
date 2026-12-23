@@ -1,4 +1,6 @@
 """Bounded candidate search. No candidate here constitutes an editorial verdict."""
+from collections.abc import Iterator, Sequence
+from typing import Any
 from itertools import product
 import re
 
@@ -9,7 +11,7 @@ from .reading_quality import prose_issues
 from .synthesis_grounding import supported_saved
 
 
-def _bases(body):
+def _bases(body: str) -> Iterator[str]:
     yield body
     for hit in re.finditer(r'(?:^|(?<=\. ))“[^“”]+[.!?]”(?= |$)', body):
         yield (body[:hit.start()]+body[hit.end():]).strip()
@@ -31,13 +33,14 @@ def _bases(body):
         yield body.strip()
 
 
-def candidates(note, alternatives, segments, *, preserve=False):
+def candidates(note: dict[str, Any], alternatives: Sequence[Sequence[str]], segments: list[dict[str, object]],
+               *, preserve: bool = False) -> Iterator[str]:
     """Keep provenance immutable, check each possible addition and the final note."""
     quotes = [c["quote"] for c in note["citations"]]
     if not alternatives or len(alternatives) > 6 or not quotes:
         return
 
-    def safe(text, *, addition=False):
+    def safe(text: str, *, addition: bool = False) -> bool:
         if not text or len(text) > 1250 or any(s in text for s in ("\0", "[[", "]]", "://")):
             return False
         if not preserve and addition and text.startswith("“") and text.endswith("”") and text[1:-1] in quotes:
@@ -79,7 +82,7 @@ def candidates(note, alternatives, segments, *, preserve=False):
                 yield text
 
 
-def alternatives(line, quotes):
+def alternatives(line: str, quotes: Sequence[str]) -> Iterator[str]:
     """Offer full source sentences only, never abbreviate a formula or a contrast."""
     yield line
     # Candidate paraphrases only. The caller must independently verify both

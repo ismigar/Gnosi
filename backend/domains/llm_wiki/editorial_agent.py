@@ -87,6 +87,64 @@ def investigate(tools: Evidence, note: Row, ideas: list[Row]) -> Row:
     return dict(context=context, hits=hits, citations=len(citations))
 
 
+def _review_case(case: Row, missing: list[Row], drafts: list[Row], notes: list[Row],
+                 tools: Evidence, language: str, simulation: Simulation | None) -> None:
+    i = case["note"]
+    note = notes[i]
+    key = case["key"]
+    body = note["body_md"]
+    candidates = []
+    for pos in sorted({a["draft"] for a in missing}):
+        draft = drafts[pos]
+        text = draft["body_md"]
+        if (draft.get("citations") and not tools.issue(draft)
+                and all(c in note["citations"] for c in draft["citations"])
+                and missing_sentences(text, body)):
+            candidates.append(text)
+    if len(set(candidates)) == 1:
+        candidate = candidates[0]
+        failure = verify(notes, i, candidate, tools, language)
+        case.update(candidate=candidate, veto=failure, status="rolled_back" if failure else "needs_audit")
+    if simulation and case["status"] != "needs_audit":
+        for tier in ("economy", "expert"):
+            request = canonical_hash([key, tier, case.get("candidate"), case.get("veto")])
+            case.setdefault("requests", []).append(request)
+            response = simulation.lookup(request)
+            if not response:
+                break
+            if response.get("action") == "escalate" and response.get("reason") and tier == "economy":
+                case["reason"] = response["reason"]
+                continue
+            proposal = response.get("proposal")
+            if isinstance(proposal, str):
+                failure = verify(notes, i, proposal, tools, language)
+                audit = canonical_hash([request, "independent", proposal])
+                case["audit"] = audit
+                verdict = simulation.lookup(audit) if not failure else None
+                case.update(candidate=proposal, veto=failure, status="rolled_back" if failure else
+                            "simulated" if verdict and verdict.get("approved") is True else "needs_audit")
+                if verdict and verdict.get("approved") is False:
+                    case["status"] = "rolled_back"
+            break
+
+
+
+def _coverage_batches(cases: list[Row], tools: Evidence, reverse: list[Row]) -> list[Row]:
+    # Batches are indices, not approvals. Keep the individual cases and all vetoes.
+    batches = []
+    by_source: dict[tuple[int, ...], list[Row]] = {}
+    for case in cases:
+        if case["code"] == "coverage":
+            books = tuple(sorted({tools.source[k] for k in reverse[case["note"]]["segments"]}))
+            by_source.setdefault(books, []).append(case)
+    for group in by_source.values():
+        for start in range(0, len(group), 4):
+            chunk = group[start:start+4]
+            batches.append(dict(keys=[c["key"] for c in chunk], priority=min(c["priority"] for c in chunk),
+                                ideas=list(dict.fromkeys(uid for c in chunk for uid in c["ideas"]))))
+    return batches
+
+
 def review(origins: list[Row], drafts: list[Row], notes: list[Row], language: str,
            *, simulation: Simulation | None = None, previous: Row | None = None,
            warnings: list[str] | None = None, receipts: tuple[Retention, ...] = ()) -> Row:
@@ -141,52 +199,8 @@ def review(origins: list[Row], drafts: list[Row], notes: list[Row], language: st
         if code == "sample":
             case["status"] = "spot_check_requested"
             continue
-        body = note["body_md"]
-        candidates = []
-        for pos in sorted({a["draft"] for a in missing}):
-            draft = drafts[pos]
-            text = draft["body_md"]
-            if (draft.get("citations") and not tools.issue(draft)
-                    and all(c in note["citations"] for c in draft["citations"])
-                    and missing_sentences(text, body)):
-                candidates.append(text)
-        if len(set(candidates)) == 1:
-            candidate = candidates[0]
-            failure = verify(notes, i, candidate, tools, language)
-            case.update(candidate=candidate, veto=failure, status="rolled_back" if failure else "needs_audit")
-        if simulation and case["status"] != "needs_audit":
-            for tier in ("economy", "expert"):
-                request = canonical_hash([key, tier, case.get("candidate"), case.get("veto")])
-                case.setdefault("requests", []).append(request)
-                response = simulation.lookup(request)
-                if not response:
-                    break
-                if response.get("action") == "escalate" and response.get("reason") and tier == "economy":
-                    case["reason"] = response["reason"]
-                    continue
-                proposal = response.get("proposal")
-                if isinstance(proposal, str):
-                    failure = verify(notes, i, proposal, tools, language)
-                    audit = canonical_hash([request, "independent", proposal])
-                    case["audit"] = audit
-                    verdict = simulation.lookup(audit) if not failure else None
-                    case.update(candidate=proposal, veto=failure, status="rolled_back" if failure else
-                                "simulated" if verdict and verdict.get("approved") is True else "needs_audit")
-                    if verdict and verdict.get("approved") is False:
-                        case["status"] = "rolled_back"
-                break
-    # Batches are indices, not approvals. Keep the individual cases and all vetoes.
-    batches = []
-    by_source: dict[tuple[int, ...], list[Row]] = {}
-    for case in cases:
-        if case["code"] == "coverage":
-            books = tuple(sorted({tools.source[k] for k in reverse[case["note"]]["segments"]}))
-            by_source.setdefault(books, []).append(case)
-    for group in by_source.values():
-        for start in range(0, len(group), 4):
-            chunk = group[start:start+4]
-            batches.append(dict(keys=[c["key"] for c in chunk], priority=min(c["priority"] for c in chunk),
-                                ideas=list(dict.fromkeys(uid for c in chunk for uid in c["ideas"]))))
+        _review_case(case, missing, drafts, notes, tools, language, simulation)
+    batches = _coverage_batches(cases, tools, reverse)
     report: Row = dict(reverse=reverse, batches=batches, identity=identity, revision=REVISION, automatic_approval=False,
                        mode="simulation" if simulation else "local", provider_usd="0",
                        simulated_usd=str(simulation.used) if simulation else "0",

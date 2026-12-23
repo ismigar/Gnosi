@@ -1,4 +1,6 @@
 """Refuse lossy rewrites before the two original managed notes are discarded."""
+from typing import Any
+
 from .chunking import records
 from .claim_final import check_final_notes
 from .note_language import mismatched_fields
@@ -9,12 +11,16 @@ from .semantic_context import terms
 from .synthesis_grounding import supported_note
 
 
-def _anchors(note):
+Row = dict[str, Any]
+
+
+def _anchors(note: Row) -> set[tuple[object, str]]:
     return {(c.get("segment_id"), " ".join(str(c.get("quote", "")).split()))
             for c in records(note.get("citations"))}
 
 
-def rollback_required(pair, merged, notes, origins, language):
+def rollback_required(pair: list[Row], merged: Row, notes: list[Row],
+                      origins: list[Row], language: str) -> bool:
     """Retain the original pair only for an independently evidenced missing idea."""
     left, right = pair
     keys = [n.get("managed_key") for n in pair]
@@ -37,7 +43,7 @@ def rollback_required(pair, merged, notes, origins, language):
                 or prose_issues(original, [segment], language)
                 or not supported_note(original["body_md"], [dict(original, body_md="")], language)):
             return False
-    warnings = []
+    warnings: list[str] = []
     check_final_notes([dict(n) for n in pair], warnings, language, origins=origins)
     if warnings or coherence_observations(notes, language):
         return False

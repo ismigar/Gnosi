@@ -90,51 +90,22 @@ def _negated_phrase(left: list[str], right: list[str], source: list[list[str]]) 
     return ""
 
 
-def relation(target: str, anchor: str, quotes: list[str], *, coverage: str = "", support: str = "",
-             context: str | None = None) -> Row:
-    """Keep uncertainty explicit when a selected excerpt cannot settle the relation."""
-    def result(kind: str, reason: str) -> Row:
-        return dict(kind=kind, reason=reason, origin="local")
+def _result(kind: str, reason: str) -> Row:
+    return dict(kind=kind, reason=reason, origin="local")
 
-    if _MARKER.fullmatch(target.strip()):
-        return result("marker", "standalone_index")
-    if support and support != "supported":
-        return result("unverified", "source_" + support)
-    left, right = _tokens(target), _tokens(anchor)
-    if not left or not quotes:
-        return result("unverified", "no_source")
-    if not right:
-        return result("omission" if coverage == "missing" else "unverified", "no_excerpt")
-    source = [_tokens(s) for q in quotes for s in re.split(r"(?<=[.!?])\s+", q)]
-    if target.strip() == anchor.strip():
-        return result("literal", "exact")
-    if re.search(r"[?¿≤≥≠≈<>±=−/]|\b(?:at least|at most|com a mínim|com a màxim)\b",
-                 target + " " + anchor, re.I):
-        # A partial excerpt remains incomplete even when it contains a
-        # fraction, bound or question. It cannot prove opposition.
-        if coverage in {"missing", "partial"} and support == "supported":
-            return result("omission", coverage)
-        return result("ambiguous", "question_or_bound")
-    if side := _negated_phrase(left, right, source):
-        return result(side, "source_polarity")
-    opposed = _opposition(left, right)
-    if opposed:
-        if (left in source) != (right in source):
-            return result("contradiction" if left in source else "draft_error", opposed)
-        if (support == "supported" and coverage == "contradiction"
-                and left not in source and right not in source):
-            return result("contradiction", "source_checked_" + opposed)
-        return result("ambiguous", "unresolved_" + opposed)
+
+def _coverage_relation(target: str, anchor: str, quotes: list[str], left: list[str], right: list[str],
+                       coverage: str, context: str | None) -> Row:
     if _canonical(left) == _canonical(right) and min(len(left), len(right)) >= 2:
-        return result("reformulation", "equivalent_wording")
+        return _result("reformulation", "equivalent_wording")
     if coverage in {"missing", "partial"}:
-        return result("omission", coverage)
+        return _result("omission", coverage)
     match = (correspondence(target, anchor, quotes) if context is None else
              correspondence(target, anchor, [context], quote=quotes[0]))
     if match:
-        return result(*match)
+        return _result(*match)
     if coverage == "present":
-        return result("possible_reformulation", "model_coverage")
+        return _result("possible_reformulation", "model_coverage")
     # A translated term inside an otherwise unchanged sentence is a
     # reformulation candidate only. Do not waive numerical or modal changes.
     if len(left) >= 10 and len(right) >= 10:
@@ -150,19 +121,54 @@ def relation(target: str, anchor: str, quotes: list[str], *, coverage: str = "",
                 and not (_NEG | {"pot", "podria", "sempre", "només", "sense", "may", "might", "always"}
                          ).intersection(changed)
                 and re.search(r'[“«"][^”»"]+[”»"]', target)):
-            return result("possible_reformulation", "term_in_context")
+            return _result("possible_reformulation", "term_in_context")
     if len(right) >= 2 and left[:len(right)] == right and len(left) > len(right):
-        return result("possible_omission", "shorter_excerpt")
+        return _result("possible_omission", "shorter_excerpt")
     # A model's opposition label without even one shared content stem
     # warrants a search for missing evidence, never automatic clearance.
     if coverage == "contradiction":
         def stems(words: list[str]) -> set[str]:
             return {w[:5] for w in _alignment(words) if len(w) >= 5}
         if len(stems(left)) >= 3 and not stems(left).intersection(stems(right)):
-            return result("possible_omission", "different_subject")
+            return _result("possible_omission", "different_subject")
     if not set(left).intersection(right):
-        return result("possible_omission", "unrelated_excerpt")
-    return result("ambiguous", "no_demonstrated_opposition")
+        return _result("possible_omission", "unrelated_excerpt")
+    return _result("ambiguous", "no_demonstrated_opposition")
+
+
+def relation(target: str, anchor: str, quotes: list[str], *, coverage: str = "", support: str = "",
+             context: str | None = None) -> Row:
+    """Keep uncertainty explicit when a selected excerpt cannot settle the relation."""
+    if _MARKER.fullmatch(target.strip()):
+        return _result("marker", "standalone_index")
+    if support and support != "supported":
+        return _result("unverified", "source_" + support)
+    left, right = _tokens(target), _tokens(anchor)
+    if not left or not quotes:
+        return _result("unverified", "no_source")
+    if not right:
+        return _result("omission" if coverage == "missing" else "unverified", "no_excerpt")
+    source = [_tokens(s) for q in quotes for s in re.split(r"(?<=[.!?])\s+", q)]
+    if target.strip() == anchor.strip():
+        return _result("literal", "exact")
+    if re.search(r"[?¿≤≥≠≈<>±=−/]|\b(?:at least|at most|com a mínim|com a màxim)\b",
+                 target + " " + anchor, re.I):
+        # A partial excerpt remains incomplete even when it contains a
+        # fraction, bound or question. It cannot prove opposition.
+        if coverage in {"missing", "partial"} and support == "supported":
+            return _result("omission", coverage)
+        return _result("ambiguous", "question_or_bound")
+    if side := _negated_phrase(left, right, source):
+        return _result(side, "source_polarity")
+    opposed = _opposition(left, right)
+    if opposed:
+        if (left in source) != (right in source):
+            return _result("contradiction" if left in source else "draft_error", opposed)
+        if (support == "supported" and coverage == "contradiction"
+                and left not in source and right not in source):
+            return _result("contradiction", "source_checked_" + opposed)
+        return _result("ambiguous", "unresolved_" + opposed)
+    return _coverage_relation(target, anchor, quotes, left, right, coverage, context)
 
 
 def adjudicate(target: str, note: str, anchor: str, quote: str, context: str,

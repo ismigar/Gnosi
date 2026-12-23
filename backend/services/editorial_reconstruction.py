@@ -1,4 +1,6 @@
 """Private, source-bound candidate generation. Caller supplies an offline judge."""
+from collections.abc import Iterator, Sequence
+from typing import Any
 import json
 import re
 from pathlib import Path
@@ -9,7 +11,10 @@ from backend.domains.llm_wiki.editorial_inventory import (
 from backend.domains.llm_wiki.reading_identity import canonical_hash
 
 
-def evidence_for(edition, reviews, segments, row):
+Row = dict[str, Any]
+
+
+def evidence_for(edition: Row, reviews: list[Row], segments: list[Row], row: Row) -> Iterator[tuple[int, Row]]:
     pages = {r["page"] for r in reviews if r["pending"]}
     damaged = {s["locator"]["page"] for s in segments if s["locator"]["page"] in pages
                and re.search(r"\x00|\.sc/|[ﬁﬂ]", s["text"])}
@@ -27,7 +32,7 @@ def evidence_for(edition, reviews, segments, row):
                          terms=corroborated_terms(" ".join(review["losses"]), quotes, visual))
 
 
-def draft_query(edit, claims, missing, source):
+def draft_query(edit: Row, claims: Sequence[str], missing: Sequence[str], source: Row) -> list[dict[str, str]]:
     data = dict(title=edit["title"], draft=edit["body_md"].replace("\x00", ""),
                 original=claims, missing=missing, cited=source["evidence"],
                 neighbouring_context=source["context"], optical_matches=source["terms"])
@@ -43,7 +48,7 @@ def draft_query(edit, claims, missing, source):
     ]
 
 
-def inventory(units, source, body):
+def inventory(units: Sequence[str], source: Row, body: str) -> list[Row]:
     return [dict(unit=canonical_hash(line), literal=line in body,
                  structure=structural_match(line, body),
                  evidence=canonical_hash(source["evidence"])) for line in units]

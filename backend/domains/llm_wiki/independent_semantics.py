@@ -31,7 +31,7 @@ class LocalNLI:
     """Optional CPU runtime. No downloader, remote fallback or truncation."""
 
     def __init__(self, folder: Path):
-        import onnxruntime as ort
+        import onnxruntime as ort  # type: ignore[import-untyped]
         from tokenizers import Tokenizer
 
         self.tokenizer = Tokenizer.from_file(str(_verified(folder / "tokenizer.json", TOKENIZER)))
@@ -84,10 +84,10 @@ def check(model: LocalNLI, evidence: list[str], claim: str) -> Row:
     if not words or not claim.strip():
         return dict(status="review", reason="fragment", witnesses=[])
     ranked = sorted((i for i, s in enumerate(evidence) if s.strip()), key=relevance, reverse=True)
-    windows = [(i,) for i in ranked[:2]]
+    windows: list[tuple[int, ...]] = [(i,) for i in ranked[:2]]
     if len(ranked) >= 2:
         windows.append(tuple(sorted(ranked[:2])))
-    witnesses = []
+    witnesses: list[Row] = []
     for window in windows:
         premise = " ".join(evidence[i] for i in window)
         scores = model.score(premise, claim)

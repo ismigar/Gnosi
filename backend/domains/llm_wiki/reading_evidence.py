@@ -9,7 +9,7 @@ def symbolic(text: str, line: str) -> bool:
     # independently in the claim; never transform numerical expressions.
     if not any(ch.isnumeric() for ch in line + text) and "~" not in line:
 
-        def joined(m):
+        def joined(m: re.Match[str]) -> str:
             word = m[1] + m[2]
             if re.search(r"\b" + re.escape(word[:-1]) + r"[a-zà-ÿ]\b", line, re.I):
                 return word
@@ -20,7 +20,7 @@ def symbolic(text: str, line: str) -> bool:
     return any(unicodedata.category(c) == "Sm" for c in unicodedata.normalize("NFKC", text))
 
 
-def age_pairs(text):
+def age_pairs(text: str) -> list[tuple[str | None, ...]]:
     """Keep ordered endpoints and the associated percentage together."""
     pairs = []
     for hit in re.finditer(r"(?<![\d.,])(\d+(?:[.,]\d+)?)\s*%", text):

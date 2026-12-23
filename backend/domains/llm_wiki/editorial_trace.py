@@ -36,6 +36,40 @@ def signals(text: str, candidate: str) -> list[str]:
     return reasons
 
 
+def _best_match(tools: Evidence, idea: Row, books: set[int], candidates: set[int],
+                sources: list[set[str]], sentences: list[list[tuple[str, set[str]]]],
+                words: set[str]) -> tuple[tuple[bool, float, bool, int, int] | None, list[str]]:
+    text = idea["text"]
+    best = None
+    for i in sorted(candidates):
+        if not sources[i] or len(books) != 1 or {tools.source[k] for k in sources[i]} != books:
+            continue
+        for j, (sentence, tokens) in enumerate(sentences[i]):
+            overlap = len(tokens & words)
+            exact = text == sentence
+            if not exact and not overlap:
+                continue
+            rank = (exact, 2 * overlap / max(1, len(tokens) + len(words)), i in idea["candidates"], -i, -j)
+            if best is None or rank > best:
+                best = rank
+    quotes = [tools.passage(k) for k in idea["sources"]
+              if k in tools.segments and k not in tools.ambiguous] if len(books) == 1 else []
+    # A translated quotation can have almost no lexical overlap with
+    # its paraphrase. Require a unique match within shared segments.
+    if quotes and (best is None or not best[0]):
+        matches = []
+        for pos in idea["candidates"]:
+            shared = sorted(set(idea["sources"]) & sources[pos])
+            passages = [tools.passage(k) for k in shared]
+            for line, (body, words_here) in enumerate(sentences[pos]):
+                if passages and correspondence(text, body, passages):
+                    score = 2 * len(words_here & words) / max(1, len(words_here) + len(words))
+                    matches.append((False, score, True, -pos, -line))
+        if len(matches) == 1:
+            best = matches[0]
+    return best, quotes
+
+
 def trace(tools: Evidence, ideas: list[Row], notes: list[Row], language: str) -> list[Row]:
     """Look beyond the assigned note within a source, keeping citation identities separate."""
     index: dict[tuple[int, str], set[int]] = defaultdict(set)
@@ -64,36 +98,10 @@ def trace(tools: Evidence, ideas: list[Row], notes: list[Row], language: str) ->
             # Limit cross-passage retrieval work, not the original citation links.
             rare = nsmallest(6, words, key=lambda w: (len(index.get((book, w), ())), w))
             for word in rare:
-                matches = index.get((book, word), set())
-                if len(matches) <= 24:
-                    candidates.update(matches)
-        best = None
-        for i in sorted(candidates):
-            if not sources[i] or len(books) != 1 or {tools.source[k] for k in sources[i]} != books:
-                continue
-            for j, (sentence, tokens) in enumerate(sentences[i]):
-                overlap = len(tokens & words)
-                exact = text == sentence
-                if not exact and not overlap:
-                    continue
-                rank = (exact, 2 * overlap / max(1, len(tokens) + len(words)), i in idea["candidates"], -i, -j)
-                if best is None or rank > best:
-                    best = rank
-        quotes = [tools.passage(k) for k in idea["sources"]
-                  if k in tools.segments and k not in tools.ambiguous] if len(books) == 1 else []
-        # A translated quotation can have almost no lexical overlap with
-        # its paraphrase. Require a unique match within shared segments.
-        if quotes and (best is None or not best[0]):
-            matches = []
-            for pos in idea["candidates"]:
-                shared = sorted(set(idea["sources"]) & sources[pos])
-                passages = [tools.passage(k) for k in shared]
-                for line, (body, words_here) in enumerate(sentences[pos]):
-                    if passages and correspondence(text, body, passages):
-                        score = 2 * len(words_here & words) / max(1, len(words_here) + len(words))
-                        matches.append((False, score, True, -pos, -line))
-            if len(matches) == 1:
-                best = matches[0]
+                postings = index.get((book, word), set())
+                if len(postings) <= 24:
+                    candidates.update(postings)
+        best, quotes = _best_match(tools, idea, books, candidates, sources, sentences, words)
         if best is None:
             idea["trace"] = dict(reasons=["no_match"], relation=relation(text, "", quotes))
             continue

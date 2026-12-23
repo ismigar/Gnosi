@@ -1,4 +1,5 @@
 """Recognize narrow Spanish/Catalan discourse correspondences, with ordered arguments."""
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 import re
@@ -9,7 +10,7 @@ _TRIAL: ContextVar[tuple[str, ...] | None] = ContextVar("parallel_contrasts", de
 
 
 @contextmanager
-def bilingual_trial(headings=()):
+def bilingual_trial(headings: Sequence[str] = ()) -> Iterator[None]:
     token = _TRIAL.set(tuple(_fold(h) for h in headings))
     try:
         yield
@@ -65,7 +66,7 @@ def _aligned(source: str, target: str, minimum: int) -> bool:
     return len(set(right)) >= minimum and all(term in cursor for term in right)
 
 
-def _preamble(prefix, clauses):
+def _preamble(prefix: str, clauses: Sequence[str]) -> bool:
     # A preceding contrast separated by a colon requires its own independent evidence.
     if not prefix:
         return True
@@ -82,7 +83,7 @@ def _preamble(prefix, clauses):
     return False
 
 
-def _addition(source: str, target: str, clauses) -> bool:
+def _addition(source: str, target: str, clauses: Sequence[str]) -> bool:
     # Negative concord in "no solo ... sino que" does not impose exclusivity.
     pair = re.fullmatch(r"(.+?) no solo (?:se )?han (\w+), sino que (?:incluso )?(?:se )?han (\w+)(.*)", source)
     if not pair:
@@ -142,7 +143,7 @@ def _qualification(source: str, target: str) -> bool:
             and _anchors(src[4])[:2] == _anchors(dst[5]) and len(_anchors(dst[5])) == 2)
 
 
-def preserves_contrast(source: str, claim: str, clauses=()) -> bool:
+def preserves_contrast(source: str, claim: str, clauses: Sequence[str] = ()) -> bool:
     """Only for non-numeric bilingual clauses. Other gates still apply independently."""
     if not trial_active() or max(len(source), len(claim)) > 1200:
         return False
