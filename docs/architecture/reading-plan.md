@@ -89,8 +89,24 @@ to measure accuracy or project cost per book.
 Eight requests cost an estimated 0.02099554 USD against 0.02930998 USD
 available. Together the pilots used 0.04168556 of 0.05 USD. No reservations
 remain. The 3/4 condition failed. No 3.22 calls were made. Retire the four
-exposed works. Review the general evidence protocol offline before any
-further correction. No further paid attempt is authorized.
+exposed works. No further paid attempt is authorized.
+
+### Offline review contract after the second pilot
+
+The second correction replaces free sentence and source strings with choices
+from the current request. A single verdict encodes the origin only for
+coverage elsewhere. Local checks still reject self-links, uncited support
+and unchecked sentences. Uncertainty blocks acceptance after validation.
+Both review and verification use this contract. The reader is unchanged.
+
+The [offline adapter](../../tests/manual/reading_review_replay.py) accepts
+only unambiguous keys or exact unique sentence text, and rejects conflicting
+origins. It runs outside generation. Re-encoding the four archived reviews
+preserved all 57 checks, including sources, verdicts and reasons. Five
+uncertain judgments blocked three readings. One reached the request to
+edit three omissions, with no paid edit available. The 42 assisted results
+were unchanged. These diagnostic results cannot earn autonomous credit or
+validate fresh model behavior.
 
 ### Offline source path
 
@@ -201,12 +217,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21 second pilot |
+| Measure | 3.21 offline contract check |
 | --- | --- |
 | Plan progress | 3.20 passed. 3.21 failed. 3.22 implemented, live execution blocked |
-| General improvement demonstrated | Neither pilot demonstrated autonomous completion. Cohorts differ |
-| Case dependencies | No evaluation labels in generation. Review identifiers failed validation |
+| General improvement demonstrated | 57/57 checks structurally valid after offline re-encoding. Fresh inference unverified |
+| Case dependencies | Request-local identifiers only. No archived answers or evaluation labels in generation |
 | Actual autonomy | 0/4 accepted. Four drafts withheld. 0/16 essential ideas delivered |
-| Cumulative provider cost | Estimated 3.98192135 USD, repeat 0.02099554 USD, 3.21 total 0.04168556 USD |
-| Deviations | One language pair and economical excerpts. Thresholds and evaluation rules unchanged |
-| Next planned action | Offline design review. Keep the eight held-out books sealed |
+| Cumulative provider cost | Estimated 3.98192135 USD, 3.21 total 0.04168556 USD, offline delta 0 USD |
+| Deviations | Offline format check only. No change to thresholds or original judgments |
+| Next planned action | Design review before a third correction. Keep the eight held-out books sealed |

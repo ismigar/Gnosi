@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from backend.services.reading_source_trial import _EDIT, _READ, _run
+from backend.services.reading_source_trial import _EDIT, _READ, _REVIEW, _VERIFY, _audit, _run
 from backend.services.reading_source_wire import compact, _split
 from backend.tests.test_llm_wiki_pdf_annotations import _demo_pdf, _TEST_QUOTE
 from backend.tests.test_reading_source_trial import draft
@@ -26,7 +26,7 @@ def test_compact_trial_seals_expanded_citations(tmp_path):
         assert data["notes"][0]["spans"] == ["S1"] and "findings" not in data
         assert "citations" not in data["notes"][0]
         return json.dumps(dict(checks=[dict(source="S1", sentence="N1S1", status="faithful",
-                                            from_note=0, reason="Source supports this claim")]))
+                                            reason="Source supports this claim")]))
 
     ask = compact(transport)
     result = _run(pdf, 1, 1, "en", ask, ask)
@@ -62,8 +62,6 @@ def test_span_round_trip_keeps_punctuation_and_headings():
 
 
 def test_verdict_needs_actual_citations_and_all_current_claims():
-    from backend.services.reading_source_trial import _REVIEW, _audit
-
     a = "The road may close in winter when it snows."
     b = "There is no scheduled service in the afternoon."
     source = [dict(page=91, text=a), dict(page=92, text=b)]
@@ -71,7 +69,7 @@ def test_verdict_needs_actual_citations_and_all_current_claims():
                   citations=[dict(page=91, quote=a)]),
              dict(title="Hours", body_md="Sense servei a la tarda.", thesis=[],
                   citations=[dict(page=92, quote=b)])]
-    checks = [dict(sentence=key, source=ref, status="faithful", from_note=0, reason="Matches")
+    checks = [dict(sentence=key, source=ref, status="faithful", reason="Matches")
               for key, ref in [("N1S1", "S1"), ("N1S2", "S1"), ("N2S1", "S2")]]
     ask = compact(lambda *_: json.dumps(dict(checks=checks)))
     data = dict(source=source, notes=notes)
@@ -85,3 +83,78 @@ def test_verdict_needs_actual_citations_and_all_current_claims():
     checks.pop(0)
     with pytest.raises(ValueError, match="Unchecked"):
         ask(_REVIEW, data)
+
+
+@pytest.mark.parametrize("role", [_REVIEW, _VERIFY], ids=["review", "verify"])
+def test_native_and_local_contracts_bind_to_current_reading(role):
+    from jsonschema import Draft202012Validator
+    from unittest.mock import Mock
+
+    from backend.domains.agent.structured_output import constrain_output
+
+    pages = {9: "Una planta creix.", 10: "Necessita llum."}
+    notes = [dict(title="Context", body_md=text, thesis=[], citations=[dict(page=p, quote=text)])
+             for p, text in pages.items()]
+    data = dict(source=[dict(page=p, text=t) for p, t in pages.items()], notes=notes)
+    if role == _VERIFY:
+        data["original"] = [dict(notes[0], body_md="Primer. Segon. Tercer.")]
+    first = dict(sentence="N1S1", source="S1", status="faithful", reason="Coincideix")
+    second = dict(sentence="N2S1", source="S2", status="elsewhere:N1", reason="A l'altra nota")
+    answer = dict(checks=[first, second])
+    schemas = []
+
+    def transport(prompt, schema, _role):
+        bound = Mock()
+        constrain_output(bound, "openai", schema)
+        wire = bound.bind.call_args.kwargs["response_format"]
+        assert wire["type"] == "json_schema" and wire["json_schema"]["strict"]
+        schemas.append(Draft202012Validator(wire["json_schema"]["schema"]))
+        return json.dumps(answer)
+
+    ask = compact(transport)
+    result = json.loads(ask(role, data))
+    assert _audit(result, pages, notes) == []
+    assert "from_note" not in result["checks"][0]
+    cross = result["checks"][1]
+    assert (cross["status"], cross["from_note"], cross["note"]) == ("elsewhere", 1, 2)
+    schema = schemas[0]
+    schema.validate(answer)
+    for invalid in [dict(sentence=pages[10]), dict(sentence="N1S2"), dict(source="S3"),
+                    dict(status="elsewhere"), dict(status="elsewhere:N3"), dict(from_note=2)]:
+        answer["checks"][1] = {**second, **invalid}
+        assert not schema.is_valid(answer)
+        with pytest.raises(ValueError):
+            ask(role, data)
+    # These use valid IDs but make an invalid claim about how they relate.
+    for invalid in [dict(source="S1"), dict(status="elsewhere:N2")]:
+        answer["checks"][1] = {**second, **invalid}
+        schema.validate(answer)
+        with pytest.raises(ValueError):
+            ask(role, data)
+    # Rebuild the contract on every call, even when reusing one transport.
+    data["notes"] = notes[:1]
+    data["source"] = data["source"][:1]
+    answer["checks"] = [first]
+    ask(role, data)
+    assert not schemas[-1].is_valid(dict(checks=[second]))
+    assert not schemas[-1].is_valid(dict(checks=[dict(first, status="elsewhere:N1")]))
+
+
+@pytest.mark.parametrize("status", ["uncertain", "contradiction", "omission", "optional"])
+def test_format_cannot_upgrade_a_semantic_finding(status):
+    notes = draft()["notes"]
+    source = [dict(page=1, text=_TEST_QUOTE)]
+    check = dict(sentence="N1S1", source="S1", status="faithful", reason="Supported")
+    finding = dict(check, status=status, reason="Additional finding")
+    ask = compact(lambda *_: json.dumps(dict(checks=[check, finding])))
+    result = json.loads(ask(_REVIEW, dict(source=source, notes=notes)))
+    assert result["checks"][1]["status"] == status
+    if status == "uncertain":
+        with pytest.raises(ValueError, match="^Uncertain review$"):
+            _audit(result, {1: _TEST_QUOTE}, notes)
+        result["checks"].append(dict(result["checks"][0], quote="Absent from this page"))
+        with pytest.raises(ValueError, match="Unbound or ambiguous source span"):
+            _audit(result, {1: _TEST_QUOTE}, notes)
+    else:
+        repairs = _audit(result, {1: _TEST_QUOTE}, notes)
+        assert [row["status"] for row in repairs] == ([] if status == "optional" else [status])
