@@ -770,6 +770,32 @@ including unanimous wrong reasons and conflicting support. This validates
 the diagnostic on the archived set only. The original stop remains in
 force pending a prospective test with independent, unambiguous keys.
 
+#### Preparing the revised agreement regression
+
+Version two replaces the seven flagged source and claim pairs in their
+original slots across two 24-item blocks. The other 41 pairs, languages,
+page grouping, order seeds and intended categories remain unchanged.
+The new controls test possibility, attribution with an explicit schedule,
+permission versus obligation, limited observations versus universal
+claims, temporal order of cause and effect, and possibility versus
+guarantee. Keep the two translations of the attribution test apart.
+The reference totals are 23 supported, 18 contradicted and seven
+insufficient. This is a revised regression set with prior exposure.
+
+Before inference, pin the unlabeled packets, first requests, profile,
+instructions, protocol and separate three-way keys. Both request hashes
+changed. Do not mix earlier replies into either new block. After an
+authorized run, verify the original replay and literal intervals, then
+score the sealed results with `audit_categories`. Report changed and
+unchanged items separately, including wrong votes, binary errors,
+support splits, withheld reasons and correctness of stated reasons.
+Require valid evidence and rechecks, no support split, no binary error
+and no incorrect stated reason for the diagnostic. Report abstentions
+separately. Do not infer reason accuracy without stated reasons.
+Retain the original agreement gate for progression. Stop on failure.
+A simulation with deliberately incorrect votes exercises the scoring path
+only. Neither preparation nor simulation releases the next block.
+
 ### Offline source path
 
 Run `python -m backend.services.reading_source_run PYTHON MODEL PDF NEW_JSON FIRST LAST --language ca`
@@ -879,12 +905,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21.3 independent rejection agreement audit |
+| Measure | 3.21.3 revised agreement regression prepared |
 | --- | --- |
 | Plan progress | Sol fragment profile active. One block passed, second failed agreement. Reader trials and live 3.22 blocked |
-| General improvement demonstrated | 48/48 binary matches against primary judgments. 24/25 reasons stated, 24 matched |
-| Case dependencies | Blind regrading of archived inputs. Seven interpretation flags. No new inference |
+| General improvement demonstrated | No new accuracy result. Revised packets checked offline only |
+| Case dependencies | Seven replacement pairs and 41 unchanged pairs. Original results preserved |
 | Actual autonomy | No new books. Prior result 0/4 accepted and 0/16 essential ideas delivered |
 | Cumulative provider cost | Estimated 4.22983429 USD overall. Joint trials 0.22750650 USD of 1.50 USD. No holds |
 | Deviations | Stopped at the first failed block. 312 checks not attempted in this run. Default context and reader still pending |
-| Next planned action | Keep the gate unchanged until prospective validation. Remaining blocks and books withheld |
+| Next planned action | Await separate authorization for the revised regression. Keep 312 remaining checks and books withheld |
