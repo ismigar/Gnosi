@@ -50,7 +50,7 @@ _STEMS = {word: group.split()[0] for group in _GROUPS for word in group.split()}
 
 
 # Ignore only function words. Even short unmatched predicates or actors must block.
-_FUNCTION = frozenset("a amb com de del dels el els en entre ho i l la les no per que seu va".split())
+_FUNCTION = frozenset("a amb com de del dels el els en entre ho i l la les los las no per que seu su va y".split())
 
 
 def _anchors(text: str) -> list[str]:
@@ -60,10 +60,8 @@ def _anchors(text: str) -> list[str]:
 
 def _aligned(source: str, target: str, minimum: int) -> bool:
     left, right = _anchors(source), _anchors(target)
-    # Every substantive target term must occur in the same order, not merely a
-    # large common subset. Keep duplicates so repeated roles cannot be collapsed.
-    cursor = iter(left)
-    return len(set(right)) >= minimum and all(term in cursor for term in right)
+    # Matching only a subsequence could drop a restriction from either side.
+    return len(set(right)) >= minimum and left == right
 
 
 def _preamble(prefix: str, clauses: Sequence[str]) -> bool:
@@ -139,8 +137,15 @@ def _qualification(source: str, target: str) -> bool:
         return False
     if not (_STEMS.get(src[2]) == _STEMS.get(dst[2]) == "rechazar" and dst[4] in {"rebutja", "descarta"}):
         return False
-    return (_aligned(src[1], dst[1].removeprefix("l’autor replica que "), 3) and _aligned(src[3], dst[3], 3)
-            and _anchors(src[4])[:2] == _anchors(dst[5]) and len(_anchors(dst[5])) == 2)
+    # The Spanish tail may point back to the same noun with a demonstrative.
+    scope = _anchors(src[4])
+    translated = _anchors(dst[5])
+    subject = _anchors(src[3])
+    if len(translated) != 2 or not subject:
+        return False
+    if scope != translated and scope != [*translated, "esas", subject[0]]:
+        return False
+    return _aligned(src[1], dst[1], 3) and _aligned(src[3], dst[3], 3)
 
 
 def preserves_contrast(source: str, claim: str, clauses: Sequence[str] = ()) -> bool:

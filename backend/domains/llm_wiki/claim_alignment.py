@@ -73,8 +73,8 @@ def _alternatives(text: str) -> tuple[str, str] | None:
     if len(markers) != 1 or markers[0][0].casefold() != "si":
         return None
     marker = markers[0]
-    if not re.search(r"\b(?:determinar|investigar|preguntar|esbrinar|averiguar)\s+$",
-                     text[:marker.start()], re.I):
+    if not re.fullmatch(r"(?:determinar|investigar|preguntar|esbrinar|averiguar)\s+",
+                        text[:marker.start()].lstrip(), re.I):
         return None
     parts = re.split(r"\s+o\s+", text[marker.end():].casefold())
     if len(parts) != 2 or re.search(r"\b(?:no|mai|nunca|sin|sense|ni)\b", text, re.I):

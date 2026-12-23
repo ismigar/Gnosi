@@ -93,3 +93,19 @@ def test_shared_terms_do_not_clear_changed_predicates_or_qualifiers(source, targ
     check_final_notes([note], [], "ca")
     assert note.get("review_status") == "pending"
     assert note["claim_findings"]["body_md"]["issues"] == ["claim_alignment"]
+
+
+@pytest.mark.parametrize("source,target", [
+    ("Debemos determinar si el comité regional confirma el programa cultural o el comité regional modifica el programa cultural.",
+     "Està prohibit determinar si el comitè regional confirma el programa cultural o el comitè regional modifica el programa cultural."),
+    (CONCESSION.rstrip(".") + " bajo autorización.", TRANSLATION),
+    (ADDITION.replace("locales", "locales certificados"), TARGET),
+    (RESERVE.replace("comisión regional", "comisión regional de expertos"), LIMITED),
+])
+def test_review_cannot_discard_obligations_or_source_qualifiers(source, target):
+    from backend.domains.llm_wiki.claim_final import check_final_notes
+
+    note = dict(title="Dictamen", body_md=target, citations=[dict(quote=source)])
+    check_final_notes([note], [], "ca")
+    assert note.get("review_status") == "pending"
+    assert note["claim_findings"]["body_md"]["issues"] == ["claim_alignment"]
