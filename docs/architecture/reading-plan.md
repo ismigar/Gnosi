@@ -933,6 +933,28 @@ gain in strength preservation or measure optional merging or book autonomy.
 Stop before the independent verifier panel or historical resumption. The
 six reader calls cost an estimated 0.00567875 USD. No controls were relabeled.
 
+### Source trial with independently addressed fields
+
+The native and compact source trials now require an evidence decision on
+each title, body sentence and synthesis entry in review and final verification.
+Identical text in different fields has distinct keys. A positive judgment
+requires a current citation. Optional details and omissions do not certify a
+field. Uncertainty stops the trial. Legacy body-only checks remain limited to
+archive reconstruction. The reader qualification identity changes.
+
+The editor returns keyed replacements. Gnosi retains citations and every
+untargeted unit, rejects malformed or incomplete semantic patches and rebuilds
+the field map before checking again. Local alignment flags authorize review
+only within the named field. Two repair rounds remain the limit. The final
+verifier receives no editor rationale. No extra inference stage is added.
+
+Offline replay reproduced six reader requests. For the revised arm, a private
+assisted exercise supplied editorial findings and replacement text to test
+patch isolation. Four of 47 units changed and all 12 citation bindings survived.
+Independent field grading of the resulting notes is separate from the earlier
+joint title/body assessment. No archived field-level model verdicts exist.
+Do not count assisted edits as autonomous repairs or resume the 216 controls.
+
 ### Offline source path
 
 Run `python -m backend.services.reading_source_run PYTHON MODEL PDF NEW_JSON FIRST LAST --language ca`
@@ -1042,12 +1064,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21.3 independent strength trial |
+| Measure | 3.21.3 offline field verification |
 | --- | --- |
-| Plan progress | Reader comparison failed. No new verifier calls. Block six remains unresolved |
-| General improvement demonstrated | 8/12 prior and 9/12 revised. Two gains and one regression. One shared degree omission |
-| Case dependencies | New synthetic passages in three groups, two source languages, blind grading. No retuning |
-| Actual autonomy | No new books. Prior result 0/4 accepted and 0/16 essential ideas delivered |
+| Plan progress | Selective patch isolation tested. Independent field grading failed the full quality gate |
+| General improvement demonstrated | Assisted only. Same field rubric, retrospective 4/12 before and blind 7/12 after. Titles 6 to 8, bodies 12 to 12, synthesis 9 to 10 |
+| Case dependencies | Twelve previously seen synthetic passages. Four externally supplied patches. No tuning or new inference |
+| Actual autonomy | Unmeasured for the new contract. Prior book result 0/4 accepted and 0/16 essential ideas delivered |
 | Cumulative provider cost | Estimated 4.48632204 USD overall. Joint trials 0.48399425 USD of 1.50 USD. No holds |
-| Deviations | None this trial. The first gate stopped the verifier panel and 216 historical checks |
-| Next planned action | Assess source support separately across titles, bodies and thesis offline before further trials |
+| Deviations | No new provider spend. Earlier joint-field 9/12 remains a separate result |
+| Next planned action | Stop here. No autonomous gain established. Keep 216 checks on hold pending a design decision |

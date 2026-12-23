@@ -23,7 +23,7 @@ def locations(notes):
     return result
 
 
-def expand(raw, notes, catalog, pairs):
+def expand(raw, notes, catalog, pairs, *, scoped=False):
     """Reject absent or unrelated pointers before any verdict can be acted on."""
     if not isinstance(raw, dict) or set(raw) != {"checks"} or not isinstance(raw["checks"], list):
         raise ValueError("Invalid review structure")
@@ -48,6 +48,8 @@ def expand(raw, notes, catalog, pairs):
         if status in {"faithful", "elsewhere"} and source not in notes[pos-1]["citations"]:
             raise ValueError("Evidence outside selected citations")
         check = dict(source, note=pos, evidence=evidence, status=status, reason=item["reason"])
+        if scoped:
+            check["unit"] = key
         if start is not None:
             check["from_note"] = start
         checks.append(check)

@@ -6,7 +6,8 @@ import re
 from typing import Callable
 
 from backend.domains.llm_wiki.reading_strength import STRENGTH
-from backend.services.reading_source_evidence import expand, locations, verdicts
+from backend.services.reading_source_evidence import expand, verdicts
+from backend.services.reading_source_fields import GUIDE, PATCH, targets, units
 from backend.services.reading_source_trial import Row, _READ, _EDIT, _REVIEW, _VERIFY
 
 Transport = Callable[[str, Row, str], str]
@@ -46,16 +47,15 @@ breaks, at least one per page across the reading. No footnotes or markdown.
 The concatenated thesis arrays must contain exactly FOUR short sentences TOTAL across all notes,
 35-80 words together, each ending in a period, expressing the central thesis and reasoning.
 Use [] where needed. Each sentence must be supported by that note's selected spans."""
-_EXAMINE = """Check all essential ideas across notes, titles and thesis. Check EVERY current body
-sentence by key, never text. Cover EVERY page with substantive evidence, adding checks as needed.
+_EXAMINE = """Check all essential ideas across notes, titles and thesis. Check EVERY current field
+unit by key, never text. Cover EVERY page with substantive evidence, adding checks as needed.
 For faithful and elsewhere select the covering sentence and its strongest cited source ID.
 In elsewhere:Nk, k is the note first inspected. The covering note MUST differ.
 For omission pair the missing source ID with the nearest sentence. Mark distortions contradiction,
-unresolved claims uncertain, minor details optional. Brief reasons, no quotes."""
+unresolved claims uncertain, minor details optional. Brief reasons, no quotes.""" + GUIDE
 _ROLE = {
     _READ: ("read", "Derive notes and thesis directly from the source. " + _COMPOSE),
-    _EDIT: ("edit", "Correct only targeted notes. A local_check asks to recheck cited clauses, not to drop claims. Preserve supported ideas, order,"
-            " count and original citation pages. Return ONLY the revisions in target order, one for each listed target. Keep the four-sentence total including unchanged notes. " + _COMPOSE),
+    _EDIT: ("edit", "Correct flagged units using the cited spans. A local_check requests review." + PATCH),
     _REVIEW: ("review", "Assess coverage and fidelity. " + _EXAMINE),
     _VERIFY: ("verify", "Independently verify the candidate from scratch. Also detect supported meaning"
               " lost from the original draft. " + _EXAMINE),
@@ -110,16 +110,21 @@ def compact(transport: Transport):
                      spans=[lookup[c["page"], c["quote"]] for c in n["citations"]])
                 for n in data[field]]
         if not writing:
-            pairs = locations(data["notes"])
+            pairs = units(data["notes"])
             for index, note in enumerate(payload["notes"], 1):
-                del note["body_md"]
+                del note["body_md"], note["title"], note["thesis"]
                 note["sentences"] = {key: text for key, (pos, text) in pairs.items() if pos == index}
         if role == "edit":
-            payload["targets"] = sorted({f["note"] for f in data["findings"]})
-            payload["findings"] = [f if f["status"] == "local_check" else dict(note=f["note"], status=f["status"], reason=f["reason"],
+            payload["targets"] = targets(data["notes"], data["findings"])
+            pairs = units(data["notes"])
+            payload["units"] = {k: pairs[k][1] for k in payload["targets"]}
+            payload["findings"] = [f if f["status"] == "local_check" else dict(unit=f["unit"], note=f["note"], status=f["status"], reason=f["reason"],
                                         span=lookup[f["page"], f["quote"]]) for f in data["findings"]]
         prompt = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
         schema = _WRITE if writing else _review_schema(data["notes"], pairs, catalog)
+        if role == "edit":
+            schema = _object(patches=_array(_object(unit=dict(type="string", enum=payload["targets"]), text=_STR)))
+            return transport(prompt, schema, role)
         raw = json.loads(transport(prompt, schema, role))
         if writing:
             if set(raw) != {"notes"} or not isinstance(raw["notes"], list):
@@ -131,12 +136,7 @@ def compact(transport: Transport):
                 if not isinstance(spans, list) or len(set(spans)) != len(spans):
                     raise ValueError("Repeated or invalid citation IDs")
                 note["citations"] = [citation(pos) for pos in spans]
-            if role == "edit":
-                revised = list(data["notes"])
-                for pos, replacement in zip(payload["targets"], raw["notes"], strict=True):
-                    revised[pos - 1] = replacement
-                raw["notes"] = revised
         else:
-            raw = expand(raw, data["notes"], catalog, pairs)
+            raw = expand(raw, data["notes"], catalog, pairs, scoped=True)
         return json.dumps(raw, ensure_ascii=False)
     return ask

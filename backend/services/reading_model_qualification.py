@@ -8,6 +8,7 @@ from typing import Any
 
 from backend.domains.llm_wiki.reading_strength import STRENGTH
 from backend.domains.llm_wiki.reading_identity import canonical_hash
+from backend.services.reading_source_fields import GUIDE, PATCH, PROTOCOL
 from backend.services import reading_hybrid_review as fragments
 from backend.services import reading_relation_review as relations
 from backend.services.reading_cohort_score import assess as score_books
@@ -45,7 +46,7 @@ def profile(runtime, contract=None):
     if contract not in ({"book"} if role == "reader" else {"fragments", "relations"}):
         raise ValueError("Wrong contract for role")
     rates = _rates(runtime)
-    protocol = canonical_hash(["qualification-v1", STRENGTH])
+    protocol = canonical_hash(["qualification-v1", STRENGTH, PROTOCOL, GUIDE, PATCH])
     if role == "verifier":
         judge = fragments if contract == "fragments" else relations
         protocol = canonical_hash([contract, judge.TASK, judge.CHECK, judge.SCHEMA,

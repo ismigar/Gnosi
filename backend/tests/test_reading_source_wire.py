@@ -25,8 +25,8 @@ def test_compact_trial_seals_expanded_citations(tmp_path):
             return json.dumps(result)
         assert data["notes"][0]["spans"] == ["S1"] and "findings" not in data
         assert "citations" not in data["notes"][0]
-        return json.dumps(dict(checks=[dict(source="S1", sentence="N1S1", status="faithful",
-                                            reason="Source supports this claim")]))
+        return json.dumps(dict(checks=[dict(source="S1", sentence=key, status="faithful",
+                                            reason="Source supports this claim") for key in data["notes"][0]["sentences"]]))
 
     ask = compact(transport)
     result = _run(pdf, 1, 1, "en", ask, ask)
@@ -47,13 +47,15 @@ def test_targeted_patch_never_rewrites_untouched_notes():
     text = "Primary evidence."
     before = dict(title="Title", body_md="Claim", citations=[dict(page=7, quote=text)], thesis=[])
     data = dict(source=[dict(page=7, text=text)], notes=[before, before],
-                findings=[dict(note=2, reason="Missing", page=7, quote=text, status="omission")])
-    after = dict(title="New title", body_md="Supported claim", spans=["S1"], thesis=[])
-    ask = compact(lambda *_: json.dumps(dict(notes=[after])))
-    result = json.loads(ask(_EDIT, data))
-    assert result["notes"][0] == before and result["notes"][1]["title"] == "New title"
+                findings=[dict(note=2, unit="N2T", reason="Missing", page=7, quote=text, status="omission")])
+    from backend.services.reading_source_fields import apply_patches
+    after = dict(unit="N2T", text="New title")
+    def repair(patches):
+        ask = compact(lambda *_: json.dumps(dict(patches=patches)))
+        return apply_patches(data["notes"], data["findings"], json.loads(ask(_EDIT, data)))
+    assert repair([after]) == [before, dict(before, title="New title")]
     with pytest.raises(ValueError):
-        compact(lambda *_: json.dumps(dict(notes=[after, after])))(_EDIT, data)
+        repair([after, after])
 
 
 def test_span_round_trip_keeps_punctuation_and_headings():
@@ -70,7 +72,7 @@ def test_verdict_needs_actual_citations_and_all_current_claims():
              dict(title="Hours", body_md="Sense servei a la tarda.", thesis=[],
                   citations=[dict(page=92, quote=b)])]
     checks = [dict(sentence=key, source=ref, status="faithful", reason="Matches")
-              for key, ref in [("N1S1", "S1"), ("N1S2", "S1"), ("N2S1", "S2")]]
+              for key, ref in [("N1S1", "S1"), ("N1S2", "S1"), ("N2S1", "S2"), ("N1T", "S1"), ("N2T", "S2")]]
     ask = compact(lambda *_: json.dumps(dict(checks=checks)))
     data = dict(source=source, notes=notes)
     result = json.loads(ask(_REVIEW, data))
@@ -100,7 +102,7 @@ def test_native_and_local_contracts_bind_to_current_reading(role):
         data["original"] = [dict(notes[0], body_md="Primer. Segon. Tercer.")]
     first = dict(sentence="N1S1", source="S1", status="faithful", reason="Coincideix")
     second = dict(sentence="N2S1", source="S2", status="elsewhere:N1", reason="A l'altra nota")
-    answer = dict(checks=[first, second])
+    answer = dict(checks=[first, second, dict(first, sentence="N1T"), dict(second, sentence="N2T", status="faithful")])
     schemas = []
 
     def transport(prompt, schema, _role):
@@ -134,7 +136,7 @@ def test_native_and_local_contracts_bind_to_current_reading(role):
     # Rebuild the contract on every call, even when reusing one transport.
     data["notes"] = notes[:1]
     data["source"] = data["source"][:1]
-    answer["checks"] = [first]
+    answer["checks"] = [first, dict(first, sentence="N1T")]
     ask(role, data)
     assert not schemas[-1].is_valid(dict(checks=[second]))
     assert not schemas[-1].is_valid(dict(checks=[dict(first, status="elsewhere:N1")]))
@@ -146,7 +148,8 @@ def test_format_cannot_upgrade_a_semantic_finding(status):
     source = [dict(page=1, text=_TEST_QUOTE)]
     check = dict(sentence="N1S1", source="S1", status="faithful", reason="Supported")
     finding = dict(check, status=status, reason="Additional finding")
-    ask = compact(lambda *_: json.dumps(dict(checks=[check, finding])))
+    extra = [dict(check, sentence=k) for k in ("N1T", "N1Y1", "N1Y2", "N1Y3", "N1Y4")]
+    ask = compact(lambda *_: json.dumps(dict(checks=[check, finding, *extra])))
     result = json.loads(ask(_REVIEW, dict(source=source, notes=notes)))
     assert result["checks"][1]["status"] == status
     if status == "uncertain":
@@ -158,3 +161,34 @@ def test_format_cannot_upgrade_a_semantic_finding(status):
     else:
         repairs = _audit(result, {1: _TEST_QUOTE}, notes)
         assert [row["status"] for row in repairs] == ([] if status == "optional" else [status])
+
+
+def test_compact_repair_schema_limits_edit_to_disputed_line(tmp_path):
+    pdf = _demo_pdf(tmp_path, context_repetitions=0)
+    roles = []
+    original = draft()["notes"][0]["thesis"][0]
+
+    def transport(prompt, schema, role):
+        data = json.loads(prompt)
+        roles.append(role)
+        if role == "read":
+            note = draft()["notes"][0]
+            del note["citations"]
+            note.update(spans=["S1"])
+            note["thesis"][0] = "This was never highlighted."
+            return json.dumps(dict(notes=[note]))
+        if role == "edit":
+            assert data["targets"] == ["N1Y1"]
+            assert schema["properties"]["patches"]["items"]["properties"]["unit"]["enum"] == ["N1Y1"]
+            return json.dumps(dict(patches=[dict(unit="N1Y1", text=original)]))
+        pairs = data["notes"][0]["sentences"]
+        assert "findings" not in data and "N1T" in pairs
+        return json.dumps(dict(checks=[
+            dict(sentence=key, source="S1", reason="Compared with the source",
+                 status="contradiction" if key == "N1Y1" and text != original else "faithful")
+            for key, text in pairs.items()]))
+
+    ask = compact(transport)
+    result = _run(pdf, 1, 1, "en", ask, ask)
+    assert roles == ["read", "review", "edit", "review", "verify"]
+    assert result["status"] == "candidate", result.get("issue")

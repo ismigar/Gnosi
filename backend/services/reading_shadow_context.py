@@ -104,7 +104,7 @@ def prepare(pdf: Path, receipt: Row, reader: str, review: Row) -> Window:
     catalog = spans(pages)
     checked = expand(review, draft, catalog, locations(draft))
     try:
-        _audit(checked, pages, draft)
+        _audit(checked, pages, draft, archived=True)
     except UncertainReview:
         pass  # The shadow investigates uncertainty. It never approves a reading.
     flags = [dict(id=i, sentence=r["sentence"], source=r["source"])
