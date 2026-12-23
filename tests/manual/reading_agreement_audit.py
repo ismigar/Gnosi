@@ -41,3 +41,29 @@ def audit_agreement(report, seal, labels, binding):
     return dict(diagnostic_only=True, items=len(labels), binary_correct=correct,
                 repeated=repeated, paired_rejections=rejections, support_splits=support_splits,
                 reason_splits=reason_splits, false_approvals=false_approvals, lost=lost)
+
+
+def audit_categories(report, seal, references, pin):
+    """Compare replayed votes with independently pinned three-way judgments."""
+    if (canonical_hash([report["input"], references]) != pin
+            or any(ref not in RELATIONS for ref in references)):
+        raise ValueError("Invalid independent reference")
+    labels = [dict(faithful=ref == "supported") for ref in references]
+    result = audit_agreement(report, seal, labels, canonical_hash([report["input"], labels]))
+    wrong_votes, wrong_categories, withheld = [], [], []
+    votes = stated_reasons = 0
+    for i, (row, ref) in enumerate(zip(report["results"], references, strict=True)):
+        for phase in ("first", "second"):
+            if row[phase] is not None:
+                votes += 1
+                if row[phase]["relation"] != ref:
+                    wrong_votes.append((i, phase))
+        verdict = row["verdict"]
+        if verdict == "unresolved":
+            withheld.append(i)
+        else:
+            stated_reasons += int(verdict != "supported")
+            if verdict != ref:
+                wrong_categories.append(i)
+    return dict(result, votes=votes, wrong_votes=wrong_votes, withheld=withheld,
+                stated_reasons=stated_reasons, wrong_categories=wrong_categories)

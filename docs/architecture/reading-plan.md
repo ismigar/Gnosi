@@ -746,6 +746,30 @@ exact agreement stop and the three-way qualification checks. Any change
 to release policy needs prospective validation on independent references
 that distinguish insufficient support from contradiction.
 
+#### Independent three-way audit of rejection agreement
+
+An independent reviewer classified the 48 shuffled source and claim pairs
+without the earlier keys or votes. The classifications and alternative
+readings were pinned before replay. The primary classifications were
+23 supported, 18 contradicted and seven insufficient. These are editorial
+judgments, not new model results or a human reference standard.
+
+The diagnostic separates a joint rejection from its explanation.
+All 48 binary decisions matched the primary judgments. Of 25 joint
+rejections, 24 had an agreed reason and all 24 matched the reviewer.
+The remaining reason was withheld. The primary judgment matched one
+of its two votes, giving 76/77 matching votes overall. Never count the
+withheld category as correct or use it to authorize a specific repair.
+
+The reviewer flagged seven possible alternative readings, including
+the split and five agreed reasons. One alternative also changes support.
+Outside those flags all 41 decisions and all 19 stated rejection reasons
+matched. Agreement cannot by itself rule out a shared interpretation
+error. The offline checks cover all 27 ordered vote and reference triples,
+including unanimous wrong reasons and conflicting support. This validates
+the diagnostic on the archived set only. The original stop remains in
+force pending a prospective test with independent, unambiguous keys.
+
 ### Offline source path
 
 Run `python -m backend.services.reading_source_run PYTHON MODEL PDF NEW_JSON FIRST LAST --language ca`
@@ -855,12 +879,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21.3 offline rejection agreement audit |
+| Measure | 3.21.3 independent rejection agreement audit |
 | --- | --- |
 | Plan progress | Sol fragment profile active. One block passed, second failed agreement. Reader trials and live 3.22 blocked |
-| General improvement demonstrated | 48/48 binary matches in replay. 24/25 repeated rejection reasons agreed. One unresolved category |
-| Case dependencies | Frozen historical regression only. No new blind evidence or case-specific corrections |
+| General improvement demonstrated | 48/48 binary matches against primary judgments. 24/25 reasons stated, 24 matched |
+| Case dependencies | Blind regrading of archived inputs. Seven interpretation flags. No new inference |
 | Actual autonomy | No new books. Prior result 0/4 accepted and 0/16 essential ideas delivered |
 | Cumulative provider cost | Estimated 4.22983429 USD overall. Joint trials 0.22750650 USD of 1.50 USD. No holds |
 | Deviations | Stopped at the first failed block. 312 checks not attempted in this run. Default context and reader still pending |
-| Next planned action | Validate rejection reasons independently before changing the gate. Keep remaining blocks and books sealed |
+| Next planned action | Keep the gate unchanged until prospective validation. Remaining blocks and books withheld |

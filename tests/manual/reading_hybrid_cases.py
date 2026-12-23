@@ -136,3 +136,28 @@ def test_binary_agreement_does_not_certify_reasons_or_hide_mixed_votes():
         audit(c, u, False, verdict=c)
     with pytest.raises(ValueError):
         audit(c, u, False, spans=False)
+
+
+def test_independent_categories_cover_every_vote_pair_and_reference():
+    from itertools import product
+    from reading_agreement_audit import audit_categories
+
+    s, c, u = "supported", "contradicted", "insufficient"
+    for first, second, ref in product((s, c, u), repeat=3):
+        row = dict(first=dict(relation=first, spans=[1]), second=dict(relation=second, spans=[1]),
+                   verdict=first if first == second else "unresolved")
+        report = dict(input="source", results=[row])
+        pin = canonical_hash(["source", [ref]])
+        r = audit_categories(report, canonical_hash(report), [ref], pin)
+        assert r["votes"] == 2 and len(r["wrong_votes"]) == (first != ref) + (second != ref)
+        assert bool(r["withheld"]) == (first != second)
+        assert bool(r["wrong_categories"]) == (first == second != ref)
+        assert r["stated_reasons"] == int(first == second and first in (c, u))
+        assert r["binary_correct"] == int((first == s) == (second == s) == (ref == s))
+        assert bool(r["reason_splits"]) == ({first, second} == {c, u})
+        assert bool(r["support_splits"]) == ((first == s) != (second == s))
+        assert "passed" not in r
+    with pytest.raises(ValueError):
+        audit_categories(report, canonical_hash(report), [s], pin)
+    with pytest.raises(ValueError):
+        audit_categories(report, "bad seal", [ref], pin)
