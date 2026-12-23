@@ -276,6 +276,81 @@ judgments, and measure losses on equivalent paraphrases with conditions
 and negation. Use fresh controls for changed candidates. The current set
 is now regression material only.
 
+### Source evidence for individual claims
+
+The shadow verifier now checks each title, body clause and synthesis
+statement before the whole-note vote. It indexes sentence boundaries
+inside already bound citations. Each witness maps to the original span
+and an exact character interval. The local model sees one assertion,
+its form and the numbered passages. It cannot see the earlier wording,
+proposed fix, other votes or expected answer. It must distinguish full
+support, contradiction and insufficient information. Missing, malformed
+or unbound judgments block the note.
+
+The rule check uses the selected witnesses. It checks the direction of
+explicit implications, distinguishes a requirement from a sufficient
+condition and checks negation against the affected predicate. A topical
+heading need not restate a restriction. An affirmative paraphrase can
+express the same meaning as a negative one. Neither a shared term nor
+the absence of a structural conflict can establish support.
+
+The independent whole-note request still checks faithful coverage and
+retention. Its evidence must include the references selected for the
+individual assertion. If two positive judgments overlap only in part,
+one further claim check may use only their common passages. A negative
+decision, a veto or disjoint evidence cannot trigger that retry.
+Only the confirmed references count for page
+coverage and repair checks. Disagreement or uncertainty reverts the
+shadow edit. Existing edition and publication checks are unchanged.
+
+The isolated diagnostic command above uses the same path. It memoizes
+identical requests within one frozen local worker, including the full
+instruction and data in the key. Replay requires the new trace, with
+both claim and note requests. Preserve earlier runs with the matching
+code for comparisons. Score the two judgments separately and together.
+A direct failure on an unrelated field never counts as locating the
+altered claim. Use a separate frozen key and new contrasts for each
+changed candidate.
+
+#### Paired evaluation and design decision
+
+Freeze the implementation before each new set. Compare the earlier
+verifier on the same whole-note replies, checking request hashes before
+replay. This isolates the change but provides no independent model vote.
+The first candidate distinguished 43/96 pairs on its new set, up from
+16. The second corrected factual headings, modal scope and evidence
+disagreement. Its rescoring of known sets used the same requests and
+replies. Only the last set was new to the second candidate.
+
+| Set | Distinguished pairs | Unsupported accepted | Faithful accepted |
+| --- | ---: | ---: | ---: |
+| Original regression | 25 → 58 | 49 → 15 | 71 → 73 |
+| First set, now regression | 16 → 47 | 55 → 33 | 67 → 79 |
+| Final synthetic set | 24 → 46 | 45 → 24 | 64 → 68 |
+
+Each row covers 24 scenarios in four configurations. All 192 judgments
+per row were usable. In the final set, 44 of 46 successful pairs blocked
+the altered claim itself. Negation improved from 2/12 to 10/12. Conditions
+fell from 2/12 to 0/12. Both model checks together distinguished 11/12
+conditional pairs before vetoes. Rules then rejected all 12 faithful
+conditional variants and six faithful scope variants, preventing two
+additional false acceptances overall. Different grammatical forms can
+express the same restriction. A cue mismatch alone is unreliable.
+
+On the 16 retired notes, direct rejection of supported sentences fell
+from 9/26 to 4/26. None of the six disputed sentences was directly
+blocked. Five occurred in passing notes, up from four. All 25 overlap
+rechecks returned support, including on disputed material. Agreement
+on the location of evidence does not establish entailment.
+
+Stop after these two corrections. Keep the verifier diagnostic and
+automatic approval disabled. Removing all vetoes would let additional
+errors through. Adding more phrase exceptions risks fitting known texts.
+The next design should separate definite reversals from unresolved
+scope, test necessity and sufficiency in both directions, and challenge
+unsupported inferences independently of evidence selection. Require new
+controls before reconsidering the gate. Preserve the eight reserved books.
+
 ### Offline source path
 
 Run `python -m backend.services.reading_source_run PYTHON MODEL PDF NEW_JSON FIRST LAST --language ca`
@@ -385,12 +460,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21 isolated verifier diagnostic |
+| Measure | 3.21 claim evidence diagnostic |
 | --- | --- |
 | Plan progress | 3.20 passed. 3.21 failed. 3.22 implemented, live execution blocked |
-| General improvement demonstrated | Verifier isolated. 25/96 pairs distinguished, 49/96 unsupported accepted, 25/96 faithful rejected |
-| Case dependencies | 24 new synthetic scenarios and four retired drafts scored separately. No reference or prior verdict in requests |
+| General improvement demonstrated | 46/96 pairs distinguished, 24/96 unsupported accepted, 28/96 faithful rejected. No evidence of reliable book-level approval |
+| Case dependencies | Two regression sets, 24 new synthetic scenarios and four retired drafts scored separately. No reference labels or prior verdicts in requests |
 | Actual autonomy | 0/4 accepted. Four drafts withheld. 0/16 essential ideas delivered |
 | Cumulative provider cost | Estimated 3.98192135 USD, 3.21 total 0.04168556 USD, offline delta 0 USD |
-| Deviations | Diagnostic only, unchanged verifier decisions. No editorial corrections or pilot score changes |
-| Next planned action | Separate claim evidence from global votes, test on new contrasts and retain the eight held-out books |
+| Deviations | Shadow decisions changed. No editorial corrections or pilot score changes. Shared model for both checks |
+| Next planned action | Redesign scope and inference checks after two corrections. Keep the eight held-out books sealed |

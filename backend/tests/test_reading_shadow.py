@@ -34,6 +34,9 @@ def proposal(**overrides):
 
 def vote(task, data):
     assert "SECRET" not in json.dumps(data)
+    if "claim" in data:
+        assert set(data) == {"claim", "passages", "form"}
+        return json.dumps(dict(relation="supported", evidence=["E1"]))
     if "candidate" in data:
         assert "kind" not in data and "reason" not in data
         return json.dumps(dict(proof={key: ["S1"] for key in data["candidate"]}, retained=True, faithful=True))
@@ -86,6 +89,8 @@ def test_independent_veto_restores_everything(tmp_path, defect):
     plan = propose(w, lambda *_: proposal())
 
     def veto(task, data):
+        if "claim" in data:
+            return vote(task, data)
         row = json.loads(vote(task, data))
         if "candidate" in data:
             if defect in ("retained", "faithful"):
@@ -155,13 +160,13 @@ def test_neighbors_respect_pages_and_sections():
     ("Sofia said the road opens at noon.", "Nora said the road opens at noon."),
 ])
 def test_even_an_unflagged_claim_needs_matching_evidence(evidence, unfaithful):
-    from backend.services.reading_shadow_verify import _conflict
+    from backend.services.reading_claim_guard import conflict as _conflict
     assert not _conflict(evidence, [evidence])
     assert _conflict(unfaithful, [evidence])
 
 
 def test_a_passive_restatement_can_preserve_direction():
-    from backend.services.reading_shadow_verify import _conflict
+    from backend.services.reading_claim_guard import conflict as _conflict
     assert not _conflict("Flooding was caused by rain.", ["Rain caused flooding."])
 
 
@@ -172,6 +177,8 @@ def test_global_review_rejects_an_unsupported_unflagged_note(tmp_path):
     assert not w.flags
 
     def audit(task, data):
+        if "claim" in data:
+            return vote(task, data)
         row = json.loads(vote(task, data))
         row["proof"]["body.1"] = []
         return json.dumps(row)
@@ -200,6 +207,8 @@ def test_core_insertion_preserves_the_original_and_needs_its_own_evidence(tmp_pa
     assert edited == [dict(original, body_md=original["body_md"] + " " + text)]
 
     def reject(task, data):
+        if "claim" in data:
+            return vote(task, data)
         response = json.loads(vote(task, data))
         if "candidate" in data:
             response["proof"]["body.2"] = []
@@ -218,6 +227,8 @@ def test_nonessential_or_uncertain_flag_does_not_expand_a_note(tmp_path, kind):
     plan = propose(w, lambda *_: proposal(kind=kind, edit=""))
 
     def assess(task, data):
+        if "claim" in data:
+            return vote(task, data)
         row = json.loads(vote(task, data))
         if "candidate" not in data:
             row["kind"] = kind

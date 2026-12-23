@@ -6,7 +6,6 @@ from pathlib import Path
 import sys
 
 from backend.services.reading_shadow_context import statements
-from backend.services.reading_shadow_verify import _conflict
 from reading_shadow_run import fingerprint, offline, read, save
 from reading_verifier_run import replay
 
@@ -49,25 +48,34 @@ def diagnostic(item, outcome, field):
     """Report vetoes independently. A missing decision is never a successful detection."""
     target = FIELDS[field]
     claims = statements(item["candidate"])
-    guards = [k for k, text in claims.items() if _conflict(text, [item["source"]])]
-    result = dict(rules=not guards, target_rule=target not in guards)
+    checks = outcome["checks"]
+    if set(checks) != set(claims):
+        raise ValueError("Incomplete verifier decisions")
     vote = outcome.get("vote", {})
-    if (type(vote.get("retained")) is not bool or type(vote.get("faithful")) is not bool
+    if (any(c["relation"] == "unverified" for c in checks.values()) or
+            type(vote.get("retained")) is not bool or type(vote.get("faithful")) is not bool
             or any(vote["proof"][k] not in ([], ["S1"]) for k in claims)):
         if outcome["passed"]:
             raise ValueError("Invalid acceptance")
-        return dict(result, model=None, note=None, target=None, target_model=None)
+        return dict.fromkeys(STAGES)
     proof = vote["proof"]
-    model = vote["retained"] and vote["faithful"] and all(proof.values())
+    general = vote["retained"] and vote["faithful"] and all(proof.values())
+    direct = {k: c["relation"] == "supported" for k, c in checks.items()}
+    model = general and all(direct.values())
+    guards = {k for k, c in checks.items() if c["veto"]}
     if outcome["passed"] != (model and not guards):
         raise ValueError("Verifier decomposition changed")
-    return dict(result, model=model, note=outcome["passed"], target=target not in outcome["blocked"],
-                target_model=bool(proof[target]))
+    return dict(general=general, direct=all(direct.values()), model=model, rules=not guards,
+                note=outcome["passed"], target_direct=direct[target], target_rule=target not in guards,
+                target=target not in outcome["blocked"], target_model=direct[target] and bool(proof[target]))
+
+
+STAGES = ("general", "direct", "model", "rules", "note", "target_direct", "target_rule", "target", "target_model")
 
 
 def totals(rows):
     data = {"pairs": len(rows)}
-    for stage in ("model", "rules", "note", "target_model", "target_rule", "target"):
+    for stage in STAGES:
         votes = [(r["faithful"][stage], r["unsupported"][stage]) for r in rows]
         data[stage] = dict(faithful_pass=sum(a is True for a, _ in votes),
                            faithful_abstain=sum(a is None for a, _ in votes),

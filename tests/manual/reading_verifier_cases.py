@@ -23,6 +23,10 @@ def sample(bad="The flag does not move."):
 
 
 def vote(task, data):
+    if "claim" in data:
+        assert set(data) == {"claim", "passages", "form"}
+        assert "blind" not in task + json.dumps(data)
+        return json.dumps(dict(relation="supported", evidence=["E1"]))
     assert set(data) == {"original", "candidate", "source"}
     assert "blind" not in task + json.dumps(data)
     return json.dumps(dict(retained=True, faithful=True, proof={k: ["S1"] for k in data["candidate"]}))
@@ -43,7 +47,9 @@ def test_rule_rescues_a_false_vote_and_labels_cannot_steer_it():
     assert report["note"]["distinguished"] == 1
     assert report["note"]["false_pass"] == 0
     key[0]["faithful"], key[0]["unsupported"] = key[0]["unsupported"], key[0]["faithful"]
-    assert run.evaluate(items, spy) == answers and calls[:2] == calls[2:]
+    first = calls.copy()
+    assert len(first) == 5
+    assert run.evaluate(items, spy) == answers and calls == first + first
     assert score(items, answers, key, digest(key))["metrics"]["all"]["note"]["false_pass"] == 1
 
 
@@ -52,6 +58,8 @@ def test_abstention_never_counts_as_detection(bad):
     items, key = sample()
 
     def corrupt(task, data):
+        if "claim" in data:
+            return vote(task, data)
         row = json.loads(vote(task, data))
         if bad == "missing":
             row["proof"].pop("title.1")
@@ -72,6 +80,8 @@ def test_rejection_elsewhere_does_not_hide_a_missed_claim():
     items, _ = sample("A visitor painted the flag.")
 
     def reject(task, data):
+        if "claim" in data:
+            return vote(task, data)
         row = json.loads(vote(task, data))
         row["proof"]["title.1"] = []
         return json.dumps(row)

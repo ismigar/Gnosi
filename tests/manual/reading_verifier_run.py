@@ -31,8 +31,17 @@ def validate(inputs, binding):
 
 
 def evaluate(inputs, ask):
-    # All identifiers and locators are constant. No other example enters the context.
-    return [assess_note(x["original"], x["candidate"], {"S1": dict(page=1, quote=x["source"])}, ask)
+    # One worker and no persistent cache. Identical source-only requests recur across
+    # the two histories. No label, prior note or other example enters their context.
+    cache = {}
+
+    def once(task, data):
+        key = fingerprint([task, data])
+        if key not in cache:
+            cache[key] = ask(task, data)
+        return cache[key]
+
+    return [assess_note(x["original"], x["candidate"], {"S1": dict(page=1, quote=x["source"])}, once)
             for x in inputs]
 
 
@@ -41,7 +50,7 @@ def replay(inputs, folder, seal):
     if report.pop("seal") != seal or fingerprint(report) != seal:
         raise ValueError("Changed audit")
     validate(inputs, report["binding"])
-    if len(report["trace"]) != len(inputs):
+    if len(report["results"]) != len(inputs):
         raise ValueError("Incomplete audit")
     with playback(folder / "responses", report["trace"]) as ask:
         results = evaluate(inputs, ask)
@@ -67,7 +76,8 @@ def main():
     args.output.mkdir(mode=0o700)
     with worker(args.python, args.model, args.output / "responses") as (ask, trace):
         results = evaluate(inputs, ask)
-    if len(trace) != len(inputs):
+    if len(trace) < len(inputs) or any(row.get("issue") == "RuntimeError" or any(
+            c.get("issue") == "RuntimeError" for c in row["checks"].values()) for row in results):
         raise ValueError("Missing local response")
     report = dict(binding=args.binding, model=model, trace=trace, results=results)
     seal = fingerprint(report)

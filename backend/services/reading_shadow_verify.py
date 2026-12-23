@@ -4,12 +4,10 @@ from __future__ import annotations
 from copy import deepcopy
 from hashlib import sha256
 import json
-import re
 
-from backend.domains.llm_wiki.claim_alignment import clauses, incompatible, terms
-from backend.domains.llm_wiki.claim_predicates import _NEG
-from backend.domains.llm_wiki.claim_roles import _CAUSE
+from backend.domains.llm_wiki.claim_alignment import clauses
 from backend.domains.llm_wiki.reading_identity import canonical_hash
+from backend.services.reading_claim_evidence import assess_claim, confirm_overlap, witnesses
 from backend.services.reading_local_trial import Ask
 from backend.services.reading_shadow_context import Row, Window, locations, statements
 from backend.services.reading_shadow_plan import KINDS, LEVELS, RULE, answer, apply_one, choices, packet, subset
@@ -54,32 +52,6 @@ def _review(window: Window, group: Row, ask: Ask) -> Row:
         return dict(flags=group["flags"], agrees=False, issue=type(exc).__name__)
 
 
-def _causes(text: str):
-    """Only compare explicit, single causal links with identifiable endpoints."""
-    for part in clauses(text):
-        links = list(_CAUSE.finditer(part))
-        if len(links) != 1:
-            continue
-        verb = links[0]
-        left, right = part[:verb.start()], part[verb.end():]
-        if re.match(r"\s+(?:by|per|por|par)\b", right, re.I):
-            left, right = right, left
-        yield terms(left), terms(right)
-
-
-def _conflict(text: str, quotes: list[str]) -> bool:
-    if incompatible(text, quotes):
-        return True
-    for cause, effect in _causes(text):
-        for quote in quotes:
-            for first, last in _causes(quote):
-                if cause & (last - first) and effect & (first - last) and not (cause & first and effect & last):
-                    return True
-    # Short claims can share too few terms to trigger the normal role check.
-    polarities = {bool(_NEG.search(part)) for q in quotes for part in clauses(q)}
-    return bool(_NEG.search(text)) not in polarities
-
-
 def _verify_note(window: Window, pos: int, note: Row, ask: Ask) -> Row:
     evidence = window.evidence(window.citations(note))
     return assess_note(window.draft[pos], note, evidence, ask, number=pos + 1)
@@ -88,6 +60,8 @@ def _verify_note(window: Window, pos: int, note: Row, ask: Ask) -> Row:
 def assess_note(original: Row, note: Row, evidence: Row, ask: Ask, *, number: int = 1) -> Row:
     """Audit one note against already bound citations. No editor or publication decision."""
     claims = statements(note)
+    units = witnesses(evidence)
+    checks = {k: assess_claim(k, text, units, ask) for k, text in claims.items()}
     original_claims = statements(original)
     data = dict(original=original_claims, candidate=claims, source=evidence)
     try:
@@ -95,19 +69,26 @@ def assess_note(original: Row, note: Row, evidence: Row, ask: Ask, *, number: in
                 f'\nEach value must be [] or an array of IDs from {json.dumps(list(evidence))}.')
         vote = answer(ask, task, data, {"proof", "retained", "faithful"})
         proof = vote["proof"]
-        if not isinstance(proof, dict) or set(proof) != set(claims):
+        if (not isinstance(proof, dict) or set(proof) != set(claims)
+                or type(vote["retained"]) is not bool or type(vote["faithful"]) is not bool):
             raise ValueError("Incomplete statement audit")
         blocked, pages = [], set()
-        for key, text in claims.items():
-            refs = proof[key]
-            if not subset(refs, evidence) or _conflict(text, [evidence[k]["quote"] for k in refs]):
+        for key, check in checks.items():
+            if vote["faithful"] and vote["retained"] and subset(proof[key], evidence):
+                check = confirm_overlap(key, claims[key], check, units, proof[key], ask)
+                checks[key] = check
+            refs = check["refs"]
+            if (check["relation"] != "supported" or check["veto"]
+                    or not subset(proof[key], evidence) or not set(refs) <= set(proof[key])):
                 blocked.append(key)
             else:
                 pages.update(evidence[k]["page"] for k in refs)
         ok = not blocked and vote["faithful"] is True and vote["retained"] is True
-        return dict(note=number, passed=ok, blocked=blocked, pages=sorted(pages), vote=vote)
+        return dict(note=number, passed=ok, blocked=blocked, pages=sorted(pages), vote=vote,
+                    checks=checks, witnesses=units)
     except FAILURES as exc:
-        return dict(note=number, passed=False, blocked=list(claims), pages=[], issue=type(exc).__name__)
+        return dict(note=number, passed=False, blocked=list(claims), pages=[], issue=type(exc).__name__,
+                    checks=checks, witnesses=units)
 
 
 def _grounded(window: Window, group: Row, candidate: list[Row], notes: list[Row]) -> bool:
@@ -122,8 +103,7 @@ def _grounded(window: Window, group: Row, candidate: list[Row], notes: list[Row]
         return False
     if not bound or set(bound).intersection(audit["blocked"]):
         return False
-    proof = audit["vote"]["proof"]
-    return set(group["focus"]) <= {ref for key in bound for ref in proof[key]}
+    return set(group["focus"]) <= {ref for key in bound for ref in audit["checks"][key]["refs"]}
 
 
 def compare(window: Window, plan: list[Row], ask: Ask) -> Row:
