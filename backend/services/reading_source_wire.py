@@ -112,7 +112,7 @@ def _review_parts(transport, role, payload, notes, pairs, catalog, links):
 
 
 def compact(transport: Transport):
-    """Provide one stateless request per role. Validate IDs against this request only."""
+    """Use stateless requests and restrict evidence to the current source window."""
     def ask(instruction: str, data: Row) -> str:
         role, task = _ROLE[instruction]
         writing = role in ("read", "edit")
@@ -159,6 +159,16 @@ def compact(transport: Transport):
                 dict(title=n["title"], body_md=n["body_md"], thesis=n["thesis"],
                      spans=[lookup[c["page"], c["quote"]] for c in n["citations"]])
                 for n in data[field]]
+        if role == "verify" and "original" in payload and len(payload["original"]) == len(payload["notes"]):
+            # Preserve the complete before-image by position, including changed citations.
+            # Compare before splitting body text so even punctuation changes survive.
+            delta = [{k: v for k, v in old.items() if v != current[k]}
+                     for old, current in zip(payload["original"], payload["notes"], strict=True)]
+            hint = (" Original entries are overrides in note order. Omitted fields match the current"
+                    " note exactly (T title, S body, Y thesis). Compare every changed field and span.")
+            if len(json.dumps(delta)) + len(hint) < len(json.dumps(payload["original"])):
+                payload["original"] = delta
+                payload["instruction"] += hint
         if not writing:
             pairs = units(data["notes"])
             for index, note in enumerate(payload["notes"], 1):

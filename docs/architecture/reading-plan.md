@@ -5,6 +5,33 @@ The 42 known readings measure regression. Their score cannot establish generaliz
 This is the durable stage record for [project instructions](../../AGENTS.md).
 Keep source excerpts, labels, prompts and per-book records private.
 
+## Offline verification cost review after 3.27
+
+Retain two independent contexts, eight units per panel, the complete
+source and current notes, explicit checks for proposed links, strict
+target enums, rationale and the 4096 output allowance. Only unchanged
+original fields can be represented by reference to the same current note.
+Use positional overrides when smaller, including changed citations and
+empty fields. Keep the variable native schema after the common source
+prefix on eligible requests. Cache routing never reuses a model verdict.
+
+Reconstructed 26 requests on the same four archived drafts, using the
+local o200k_base tokenizer as a proxy on serialized SDK input items.
+Input fell from 169377 to 157996 estimated tokens. Actual billing, cache
+hits and editorial quality remain unmeasured. At 1600 output tokens per
+request, 2 USD per million input tokens, 10 USD per million output tokens
+and a conservative 25% input write premium, the no-hit estimate is
+0.811 USD versus 0.839 USD before. Reusing half of 100480 common prefix
+tokens at the configured 5% read rate would give 0.690 USD. This model
+counts same-pass prefixes within each work, rounded down to 128 tokens
+after a 1024-token minimum. It assumes no reuse between passes.
+
+The no-hit range at 1000 to 2400 output tokens is 0.655 to 1.019 USD.
+Exclude edits, retries and additional review rounds. The summed maximum
+reservations are 2.012241 USD, not an invoice. A 0.90 USD cap would
+not guarantee completion. Maintain per-request authorization checks and
+the existing stop. No money or live trial is authorized by this forecast.
+
 ## Offline recovery after 3.27
 
 The structural stop prevented evidence review. Recover a proposed link only
@@ -1163,12 +1190,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.27 offline recovery |
+| Measure | 3.27 offline verification cost |
 | --- | --- |
 | Plan progress | Four archived drafts reached review. Live result remains 0/4. Extension blocked |
-| General improvement demonstrated | 27/27 inventory items structurally linked, previously 22/27. Both panel layouts cover 91/91 units |
+| General improvement demonstrated | 6.7% fewer estimated input tokens. Same 26 panels, 91/91 units per pass and strict schemas |
 | Case dependencies | Four retired works. No title, author or example rules. No expected answers used in recovery |
 | Actual autonomy | Unverified. No complete semantic review available. Prior delivered essentials 0/16 |
 | Cumulative provider cost | Estimated 4.56531686 USD overall. Joint trials 0.56298907 USD. No additional spend |
 | Deviations | Panel responses simulated only. No measured reduction in output failures or cost |
-| Next planned action | Stop before any live testing. Reassess total review cost and prospective quality independently |
+| Next planned action | Stop before any live testing. Do not infer semantic equivalence or budget sufficiency from a transport benchmark |
