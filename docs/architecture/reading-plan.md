@@ -5,7 +5,38 @@ The 42 known readings measure regression. Their score cannot establish generaliz
 This is the durable stage record for [project instructions](../../AGENTS.md).
 Keep source excerpts, labels, prompts and per-book records private.
 
-## Current decision at 3.25 and 3.26
+## Current decision at 3.27
+
+Stop. None of the four unseen works yielded a final edition. Do not start
+3.28 or use the remaining funds without authorization. Retire all four works
+including other editions and translations. The eight extension works remain
+unused. This is the first failed trial of the integrated inventory path.
+Revisit the design before any further live trial. Do not adjust the rubric
+or add exceptions from these examples.
+
+The frozen reader and verifier ran on 16 pages from four works in two
+languages. An independent evaluator prepared 16 hidden essential ideas before
+dispatch. Eight reader calls produced 27 inventory items and 25 draft notes.
+In three windows the evidence for five items was incomplete in the drafts.
+The structural check stopped those windows before semantic review. This
+does not establish that the five ideas were semantically absent. In the
+remaining window the verifier reached its 4096 output token limit without
+returning a complete review. No window reached editing or final verification.
+
+Post-seal editorial assessment found support for 50 draft body sentences.
+All 50 were withheld. This exploratory judgment covers neither titles nor
+synthesis and cannot count as delivered coverage. Delivered essentials were
+0/16. Final citation accuracy, repair success and cost per completed book
+are unmeasured. No complete editions were available for critical error tests.
+
+The accounting preflight initially compared the active trial ceiling with
+the parent ceiling. After confirming zero dispatches and no reservations,
+the wrapper was corrected and sealed again before the first transmission.
+The engine, requests, inputs, references and limits were unchanged. Replaying
+the eight complete replies reproduced the sealed outcomes with the recorded
+incomplete response treated as a failure. No paid request was repeated.
+
+## Integration at 3.25 and 3.26
 
 Measure autonomous delivery on unseen works. The current roadmap below
 supersedes prior sequencing, including the historical requirement to finish
@@ -1072,12 +1103,11 @@ a mechanism. Never count manual intervention as autonomous success.
 | 3.29 | Three complete chapters from new works. Cross-window synthesis, continuity and the same thresholds | 0.55 |
 | 3.30 | Independent generalization, cost and uncertainty audit before a phase 4 decision | 0 |
 
-Only 3.25 and 3.26 are in scope. Future amounts are proposed ceilings.
-Estimated phase 3 spend is 4.48632204 USD with no holds. Joint trials used
-0.48399425 of 1.50 USD. The proposed 1.00 USD fits the remaining 1.01600575
-at this snapshot. Recheck balances, authorization and worst-case request
-costs before any future dispatch. Keep any tighter existing cap. The extra
-inventory call and separate review have unmeasured cost. For whole books
+Only 3.27 was authorized for the current pilot. Future amounts are proposals.
+Estimated phase 3 spend is 4.56531686 USD with no holds. Joint trials used
+0.56298907 of 1.50 USD, leaving 0.93701093 USD of that ceiling. Recheck balances, authorization and worst-case request
+costs before any future dispatch. Keep any tighter existing cap. The pilot used
+0.02378382 USD for planning and drafting and 0.055211 USD for one incomplete review. For whole books
 target 1–3 EUR, cap at 5 EUR including failed attempts, use an explicit
 conversion assumption and reserve 20% for synthesis and final controls.
 Measure full books separately before claiming cost or autonomous readiness.
@@ -1107,12 +1137,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.25 integration and 3.26 offline trials |
+| Measure | 3.27 blind pilot |
 | --- | --- |
-| Plan progress | Integrated paired trial and window staging. Local tests only. No live gate passed |
-| General improvement demonstrated | Scripted final veto recovered and rechecked. Repeated drafts, overspend and unsupported release blocked |
-| Case dependencies | Archive consistency for 42 readings and 164 notes. Six archived requests. Four assisted changes across 12 notes, with simulated checks |
-| Actual autonomy | Unverified on this version. Previous book pilot 0/4. Assisted field result remains 7/12 |
-| Cumulative provider cost | Estimated 4.48632204 USD overall. Joint trials 0.48399425 USD of 1.50 USD. Zero additional spend |
-| Deviations | Historical blocks reserved. No semantic credit from archived grades, synthetic controls or structural matches |
-| Next planned action | Stop before any new inference. A future 3.27 needs independent unseen inputs, frozen evidence and explicit budget authorization |
+| Plan progress | Failed 0/4 against 3/4 required. Stop before 3.28 |
+| General improvement demonstrated | None. Three inventory stops and one incomplete review. No attempted repairs |
+| Case dependencies | Four previously unseen works now retired. No exceptions or retuning |
+| Actual autonomy | No final editions. 0/16 essential ideas delivered. 50 supported draft sentences withheld |
+| Cumulative provider cost | Estimated 4.56531686 USD overall. Joint trials 0.56298907 USD. Pilot 0.07899482 of 0.15 USD. No holds |
+| Deviations | Pre-dispatch accounting check corrected at zero spend. All four assignments retained |
+| Next planned action | Stop. Assess recovery from incomplete evidence links and bounded reviewer output offline before any new trial |
