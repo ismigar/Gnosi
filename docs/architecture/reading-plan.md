@@ -641,6 +641,34 @@ calls cost an estimated 0.031332 USD of the 0.08 USD pilot limit.
 The release check blocked the 24 new controls. Single-fragment regression
 cannot establish cross-sentence performance.
 
+#### Offline semantic reference audit
+
+Read each source and claim together before consulting the key. Mark a
+reference ambiguous only when two natural readings change the relation.
+Distinguish a claim about a change caused by an event from a claim about
+the entire resulting state. Leave unsupported background assumptions out
+of both readings. Keep any disputed item in the original score and
+report sensitivity to its interpretation separately.
+
+The audit covered all 24 regression controls after the failed item was
+known. Independent grading without the key flagged two ambiguities.
+A transfer can identify the sender without establishing authorship.
+Lack of an intervention effect need not establish an absolute state.
+None of the original labels was incompatible with every reading.
+The remaining 22 controls matched all 40 votes across ten supported
+claims, six contradictions and six insufficient claims.
+
+| Transfer reading | State reading | Matching verdicts | Matching votes | False approvals | False rejections |
+| --- | --- | --- | --- | --- | --- |
+| Sender | Relative (original key) | 23/24 | 41/43 | 0 | 1 |
+| Sender | Absolute | 24/24 | 43/43 | 0 | 0 |
+| Authorship | Relative | 22/24 | 40/43 | 1 | 1 |
+| Authorship | Absolute | 23/24 | 42/43 | 1 | 0 |
+
+Alternative readings change the class balance. These are retrospective
+diagnostics only. The frozen result remains 23/24 with 43/43 exact
+evidence selections. No new inference or change to qualification.
+
 ### Offline source path
 
 Run `python -m backend.services.reading_source_run PYTHON MODEL PDF NEW_JSON FIRST LAST --language ca`
@@ -750,12 +778,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21.2 revised verifier regression |
+| Measure | 3.21.2 semantic reference audit |
 | --- | --- |
 | Plan progress | Pilot failed. Independent panel withheld. 3.21.3 to 3.21.5 and live 3.22 blocked |
-| General improvement demonstrated | 23/24 regression verdicts matched. Zero false approvals against the key. No new blind evidence |
-| Case dependencies | Frozen regression references unchanged. One disputed reference. No retries or exceptions |
+| General improvement demonstrated | 23/24 regression verdicts matched. Zero false approvals against the original key. No new blind evidence |
+| Case dependencies | Retrospective replay only. Two ambiguous references. Frozen keys unchanged |
 | Actual autonomy | No new books. Prior result 0/4 accepted and 0/16 essential ideas delivered |
 | Cumulative provider cost | Estimated 4.09460379 USD overall. Joint trials 0.092276 USD of 1.50 USD. No holds |
 | Deviations | No qualification installed. Both profiles pending. 336 untouched and 24 incomplete historical checks |
-| Next planned action | Independently audit reference ambiguity offline before another trial. Keep the new panel and books sealed |
+| Next planned action | Before a new pilot freeze unambiguous, balanced controls independently. Keep the holdout and books sealed |
