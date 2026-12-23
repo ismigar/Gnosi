@@ -763,7 +763,11 @@ When the first interpretation needs to be reconstructed, the reviewer can resolv
 
 If the reviewer still cannot resolve a passage, Gnosi saves its location, the review finding and the reader’s draft, then continues with other passages within the same spending limit. Resuming reuses accepted work. A complete synthesis requires all passages to pass review. A partial synthesis can cover only verified notes.
 
-When grouping drafts before review, Gnosi keeps the anchor title, the original texts in source order and their citations. If any draft in a proposed group has a pending review, all drafts in that group stay separate. Manual tests can replay archived responses offline to check attribution and proposed edits. These tests never publish notes.
+When grouping drafts before review, Gnosi keeps the anchor title, the original texts in source order and their citations. Drafts stay separate if any review is pending or the combined Markdown would exceed 1,250 characters. The limit includes internal titles, separators and indentation.
+
+During cross-fragment consolidation, the reader can retain two distinct, source-bound notes when a rewrite would lose a cited idea. This check uses the original drafts and their citations. It makes no model request. A shared technical term alone cannot establish that the surrounding qualifications survived translation. The reader keeps unresolved changes of meaning pending.
+
+The offline editorial inventory and simulated review decisions are separate from the live reading checkpoint. Manual tests can replay archived responses offline to check attribution and proposed edits. These tests never publish notes.
 
 Publishing with warnings reuses saved reviews, editorial decisions and synthesis without calling an AI provider. Pending notes retain their reason and source. Unfinished checks and PDF highlights remain pending.
 
