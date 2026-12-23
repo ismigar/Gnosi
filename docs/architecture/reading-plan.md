@@ -822,6 +822,34 @@ source intervals. Interval alignment does not establish minimality.
 Estimated new cost was 0.06921900 USD for the revised set and 0.07699900
 USD for continuation. No retry, activation change or book processing.
 
+#### Reviewing the stop for disputed rejection reasons
+
+Use `review_binary_stop` only for historical binary blocks after verified
+request replay. Compare the original exact stop with a proposed rule for
+collecting more diagnostic data. A split confined to two negative votes
+can be isolated only if the entire block matches the binary references.
+Record the rejection and withhold the disputed reason from corrections,
+publication and reason certification. Mixed support always stops collection.
+Keep the original zero false approval and five percent loss limits for
+blocks without splits. Invalid evidence, missing rechecks, identity drift
+and budget failures remain blocking. Never apply this exception to a
+three-way reference panel. Neither diagnostic flag authorizes dispatch.
+
+Offline replay confirmed all 96 binary decisions and all 62 repeated
+support decisions. The first two blocks retained their three-way keys.
+A reviewer independently classified the last 48 shuffled inputs before
+seeing votes. Of the 52 rejections across the four blocks, 49 had an
+agreed reason. Of those, 48 matched the primary three-way judgments.
+The other matched an alternative reading flagged by the reviewer.
+The three remaining reasons stay unresolved. The reviewer flagged four
+possible alternative readings in the historical half.
+
+Block four stops under exact agreement but would allow additional
+binary data collection under the proposed rule. Preserve the actual stop.
+A retrospective comparison cannot certify the policy for live use.
+Validate it prospectively on independent examples with explicit reference
+categories, including errors shared by both votes.
+
 ### Offline source path
 
 Run `python -m backend.services.reading_source_run PYTHON MODEL PDF NEW_JSON FIRST LAST --language ca`
@@ -931,12 +959,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21.3 revised agreement and continuation |
+| Measure | 3.21.3 retrospective stop comparison |
 | --- | --- |
 | Plan progress | Three blocks passed. Fourth blocked on reason agreement. Reader trials and live 3.22 blocked |
 | General improvement demonstrated | 96/96 binary matches. No false approvals or lost faithful claims. Three unresolved reasons |
-| Case dependencies | Revised regression and historical binary controls. No new blind books |
+| Case dependencies | Frozen regression plus blind regrading of the historical half. No new inference |
 | Actual autonomy | No new books. Prior result 0/4 accepted and 0/16 essential ideas delivered |
 | Cumulative provider cost | Estimated 4.37605229 USD overall. Joint trials 0.37372450 USD of 1.50 USD. No holds |
 | Deviations | Stopped on first failed block. 264 claims untouched in this run |
-| Next planned action | Review category reliability offline before resuming. Keep the remaining blocks and books sealed |
+| Next planned action | Prospectively validate the proposed collection rule. Keep 264 checks and books withheld |

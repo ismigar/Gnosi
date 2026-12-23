@@ -161,3 +161,44 @@ def test_independent_categories_cover_every_vote_pair_and_reference():
         audit_categories(report, canonical_hash(report), [s], pin)
     with pytest.raises(ValueError):
         audit_categories(report, "bad seal", [ref], pin)
+
+
+def test_binary_stop_isolates_only_reasons_after_complete_replay():
+    from reading_agreement_audit import review_binary_stop
+
+    batch = [dict(note=1, source="Text.") for _ in range(24)]
+    labels = [dict(faithful=i >= 2) for i in range(24)]
+    rows = []
+    for i, label in enumerate(labels):
+        vote = dict(citation=str(i), page=1, spans=[dict(start=0, end=5, quote="Text.")],
+                    relation="supported" if label["faithful"] else "insufficient")
+        rows.append(dict(first=vote, second=deepcopy(vote), verdict=vote["relation"], warning=""))
+    report = dict(input=canonical_hash(batch), results=rows)
+
+    def evaluate():
+        return review_binary_stop(batch, report, canonical_hash(report), labels,
+                                  canonical_hash([report["input"], labels]))
+
+    assert not evaluate()["strict_stop"]
+    rows[0]["second"]["relation"] = "contradicted"
+    rows[0]["verdict"] = "unresolved"
+    result = evaluate()
+    assert result["strict_stop"] and not result["binary_stop"]
+    assert result["reason_splits"] == [0] and "passed" not in result
+    labels[0]["faithful"] = True
+    assert evaluate()["binary_stop"]
+    labels[0]["faithful"] = False
+    rows[0]["second"]["relation"] = "supported"
+    assert evaluate()["binary_stop"]
+    rows[0]["second"]["relation"] = "contradicted"
+    labels[2]["faithful"] = False
+    assert evaluate()["binary_stop"]
+    labels[2]["faithful"] = True
+    rows[0]["first"]["spans"][0]["quote"] = "Other"
+    with pytest.raises(ValueError):
+        evaluate()
+    rows[0]["first"]["spans"][0]["quote"] = "Text."
+    for row in rows[2:]:
+        row["second"] = None
+    with pytest.raises(ValueError):
+        evaluate()

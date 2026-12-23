@@ -67,3 +67,36 @@ def audit_categories(report, seal, references, pin):
                 wrong_categories.append(i)
     return dict(result, votes=votes, wrong_votes=wrong_votes, withheld=withheld,
                 stated_reasons=stated_reasons, wrong_categories=wrong_categories)
+
+
+def review_binary_stop(batch, report, seal, labels, binding):
+    """Compare stop policies after request replay. Never issue a release or a verdict."""
+    result = audit_agreement(report, seal, labels, binding)
+    faithful = sum(label["faithful"] for label in labels)
+    if (canonical_hash(batch) != report["input"] or len(batch) != 24 or len(labels) != len(batch)
+            or not 0 < faithful < len(batch)):
+        raise ValueError("Incomplete or unbound binary block")
+    clean = sampled = 0
+    for i, (item, row) in enumerate(zip(batch, report["results"], strict=True)):
+        if not row["warning"] and row["first"]["relation"] == "supported":
+            clean += 1
+            sampled += int(row["second"] is not None)
+        for vote in (row["first"], row["second"]):
+            if vote is None:
+                continue
+            if vote["citation"] != str(i) or vote["page"] != item["note"]:
+                raise ValueError("Wrong citation")
+            for span in vote["spans"]:
+                start, end = span["start"], span["end"]
+                source = item["source"]
+                if (type(start) is not int or type(end) is not int or not 0 <= start < end <= len(source)
+                        or span["quote"] != source[start:end]):
+                    raise ValueError("Invalid literal interval")
+    if sampled < (clean + 9) // 10:
+        raise ValueError("Missing sampled recheck")
+    # Only a reason split on an otherwise entirely correct binary block can be isolated.
+    errors = (result["support_splits"] or result["false_approvals"]
+              or len(result["lost"]) * 20 > faithful)
+    split = bool(result["reason_splits"])
+    return dict(result, strict_stop=bool(errors or split),
+                binary_stop=bool(errors or (split and result["binary_correct"] != len(batch))))
