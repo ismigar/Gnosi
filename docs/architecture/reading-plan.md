@@ -5,6 +5,31 @@ The 42 known readings measure regression. Their score cannot establish generaliz
 This is the durable stage record for [project instructions](../../AGENTS.md).
 Keep source excerpts, labels, prompts and per-book records private.
 
+## Offline citation audit after the double review
+
+Rebuilt the eight reader exchanges and the 24 original panel requests from
+the frozen sources. Scanned all 485 returned checks including the recovered
+panel. Of 276 support or cross-note checks, 33 pointed outside the reader's
+original note citations. Provisional link recovery accounted for 12 of these,
+leaving 21 across 11 panels. Only ten panels reported this as their first error.
+
+The 21 occurrences represent 14 distinct field/span pairs in 11 fields.
+Six pairs were cross-note references to the starting note itself. The spans
+belonged to other notes outside the allowed target IDs. One more self-reference
+used a cited span. Four pairs used uncited section headings in both passes.
+Four pairs drew on other notes for details of a claim or synthesis, three in
+both passes. These are binding discrepancies, not 14 proven omissions.
+
+Even provisionally allowing every outside positive span in a disposable copy
+left four panels structurally invalid. One had invalid cross-note references
+and three lacked required verdicts. The other twenty would still require
+semantic review. No approvals or citations changed.
+
+Next, separate the target field from the covering field in the response
+contract. Distinguish direct support from proposed evidence outside the
+citation set. Require literal anchors and clause-level support before any
+promotion. Retain the veto on missing verdicts and uncertainty.
+
 ## Live double review of the four retired 3.27 windows
 
 Reused all eight sealed reader responses. Requested all 91 fields twice on
@@ -1238,12 +1263,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.27 live double review |
+| Measure | 3.27 offline citation audit |
 | --- | --- |
 | Plan progress | Four archived drafts reviewed twice. 0/4 passed. Extension blocked |
-| General improvement demonstrated | 24/24 panel responses recovered in budget. Only 12/24 structurally valid |
+| General improvement demonstrated | All 24 panels audited. 12 structurally valid. No live improvement claimed |
 | Case dependencies | Retired windows, no expected labels or book rules. No generalization claim |
 | Actual autonomy | Diagnostic only. No autonomous release. Prior delivered essentials 0/16 |
 | Cumulative provider cost | Estimated 5.40027886 USD overall. Joint trials 1.39795107 USD. No reservations outstanding |
-| Deviations | Blinded second pass despite initial veto. One output-limit retry with shorter reasons |
-| Next planned action | Audit archived citation bindings offline. No new spend or promotion |
+| Deviations | Counterfactual expansion only. No new provider spend |
+| Next planned action | Test distinct target and evidence fields offline before any new trial |
