@@ -6,7 +6,7 @@ import re
 from typing import Callable
 
 from backend.domains.llm_wiki.reading_strength import STRENGTH
-from backend.services.reading_source_evidence import expand, verdicts
+from backend.services.reading_source_evidence import DIRECT_VERDICTS, expand_panel
 from backend.services.reading_source_fields import GUIDE, PATCH, targets, units
 from backend.services.reading_source_recovery import INVENTORY, bind_inventory
 from backend.services.reading_source_trial import Row, _READ, _EDIT, _REVIEW, _VERIFY
@@ -24,12 +24,14 @@ def _array(item: Row) -> Row:
 
 
 def _review_schema(notes, pairs, catalog, *, screening=False) -> Row:
-    # One atomic verdict avoids a second, sometimes meaningless, note number.
-    statuses = list(verdicts(notes))
+    statuses = [*DIRECT_VERDICTS, "proposed"]
+    if len(notes) > 1:
+        statuses.append("elsewhere")
     if screening:
         statuses.append("faithful_recheck")
     return _object(checks=_array(_object(
-        sentence=dict(type="string", enum=list(pairs)),
+        target=dict(type="string", enum=list(pairs)),
+        cover=dict(type="string", enum=["direct", *units(notes)]),
         source=dict(type="string", enum=list(catalog)),
         status=dict(type="string", enum=statuses),
         reason=_STR,
@@ -53,8 +55,12 @@ The concatenated thesis arrays must contain exactly FOUR short sentences TOTAL a
 Use [] where needed. Each sentence must be supported by that note's selected spans."""
 _EXAMINE = """Check all essential ideas across notes, titles and thesis. Check every target unit by key,
 never text. Check page coverage across the reading, adding checks as needed.
-For faithful and elsewhere select the covering sentence and its strongest cited source ID.
-In elsewhere:Nk, k is the note first inspected. The covering note MUST differ.
+Use target from check_units. Give each target a direct verdict (cover=direct), even when
+reporting omissions or coverage elsewhere. Faithful requires the target note's own cited source ID.
+For relevant uncited support use proposed with cover=direct. This blocks approval pending review.
+Only for extra elsewhere checks, set cover to the exact field in a DIFFERENT note anywhere in
+the draft, even outside check_units. Use a source ID cited by that note and directly verified
+for that field. Never use elsewhere to approve the target.
 For omission pair the missing source ID with the nearest sentence. Mark distortions contradiction,
 unresolved claims uncertain, minor details optional. Brief reasons, no quotes.""" + GUIDE
 _ROLE = {
@@ -112,7 +118,7 @@ def _review_parts(transport, role, payload, notes, pairs, catalog, links):
     for panel in _panels(pairs, screening=screening, links=links):
         request = dict(payload, check_units=list(panel))
         request["instruction"] += (
-            " Return checks only for check_units. All other fields are context. Check each target"
+            " Limit target to check_units. Check each target"
             " against the full source. Add essential omissions only at the closest target."
             " Use concise reasons and never omit a target."
         )
@@ -131,13 +137,9 @@ def _review_parts(transport, role, payload, notes, pairs, catalog, links):
         prompt = json.dumps(request, ensure_ascii=False, separators=(",", ":"))
         schema = _review_schema(notes, panel, catalog, screening=screening)
         raw = json.loads(transport(prompt, schema, role))
-        if screening:
-            for check in raw["checks"]:
-                if check["status"] == "faithful_recheck":
-                    flagged.append(check["sentence"])
-                    check["status"] = "faithful"
-        part = expand(raw, notes, catalog, panel, scoped=True)
-        checks.extend(part["checks"])
+        part, alerts = expand_panel(raw, notes, catalog, panel, pairs, screening=screening)
+        checks.extend(part)
+        flagged.extend(alerts)
     return json.dumps(dict(checks=checks, flagged=flagged) if flagged else dict(checks=checks),
                       ensure_ascii=False)
 

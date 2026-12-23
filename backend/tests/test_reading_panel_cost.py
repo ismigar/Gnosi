@@ -33,7 +33,7 @@ def exercise(role, original=None):
         assert json.loads(decoded.pop("input")) == packet
         assert decoded == dict(operation=user["operation"], options=user["options"])
         requests.append((packet, sent))
-        return json.dumps(dict(checks=[dict(sentence=k, source="S1", status="faithful", reason="Supported")
+        return json.dumps(dict(checks=[dict(cover="direct", target=k, source="S1", status="faithful", reason="Supported")
                                       for k in packet["check_units"]]))
 
     result = json.loads(compact(transport)(role, data))

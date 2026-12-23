@@ -48,7 +48,7 @@ def test_split_preserves_global_ids_context_and_negative_checks(role, defect):
     def transport(prompt, schema, phase):
         packet = json.loads(prompt)
         keys = packet["check_units"]
-        assert keys == schema["properties"]["checks"]["items"]["properties"]["sentence"]["enum"]
+        assert keys == schema["properties"]["checks"]["items"]["properties"]["target"]["enum"]
         assert set().union(*(n["sentences"] for n in packet["notes"])) == units(notes).keys()
         assert 0 < len(keys) <= 8 and not set(keys).intersection(seen)
         if seen and defect == "foreign":
@@ -59,7 +59,7 @@ def test_split_preserves_global_ids_context_and_negative_checks(role, defect):
             return '{"checks":['
         seen.extend(keys)
         return json.dumps(dict(checks=[
-            dict(sentence=key, source="S1", status="contradiction" if key == "N1S1" else "faithful",
+            dict(cover="direct", target=key, source="S1", status="contradiction" if key == "N1S1" else "faithful",
                  reason="Compared with source") for key in keys]))
 
     if defect == "none":
@@ -97,7 +97,7 @@ def test_proposed_link_requires_two_explicit_checks(tmp_path, monkeypatch, omit)
         if role == "verify":
             assert data["original"][0]["spans"] == ["S1", "S2"]
         return json.dumps(dict(checks=[
-            dict(sentence=key, source="S1" if role == omit else "S3", status="faithful", reason="Supported")
+            dict(cover="direct", target=key, source="S1" if role == omit else "S3", status="faithful", reason="Supported")
             for key in data["check_units"]]))
 
     ask = compact(transport)

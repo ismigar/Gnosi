@@ -25,7 +25,7 @@ def test_compact_trial_seals_expanded_citations(tmp_path):
             return json.dumps(result)
         assert data["notes"][0]["spans"] == ["S1"] and "findings" not in data
         assert "citations" not in data["notes"][0]
-        return json.dumps(dict(checks=[dict(source="S1", sentence=key, status="faithful",
+        return json.dumps(dict(checks=[dict(source="S1", cover="direct", target=key, status="faithful",
                                             reason="Source supports this claim") for key in data["notes"][0]["sentences"]]))
 
     ask = compact(transport)
@@ -71,7 +71,7 @@ def test_verdict_needs_actual_citations_and_all_current_claims():
                   citations=[dict(page=91, quote=a)]),
              dict(title="Hours", body_md="Sense servei a la tarda.", thesis=[],
                   citations=[dict(page=92, quote=b)])]
-    checks = [dict(sentence=key, source=ref, status="faithful", reason="Matches")
+    checks = [dict(cover="direct", target=key, source=ref, status="faithful", reason="Matches")
               for key, ref in [("N1S1", "S1"), ("N1S2", "S1"), ("N2S1", "S2"), ("N1T", "S1"), ("N2T", "S2")]]
     ask = compact(lambda *_: json.dumps(dict(checks=checks)))
     data = dict(source=source, notes=notes)
@@ -100,9 +100,10 @@ def test_native_and_local_contracts_bind_to_current_reading(role):
     data = dict(source=[dict(page=p, text=t) for p, t in pages.items()], notes=notes)
     if role == _VERIFY:
         data["original"] = [dict(notes[0], body_md="Primer. Segon. Tercer.")]
-    first = dict(sentence="N1S1", source="S1", status="faithful", reason="Coincideix")
-    second = dict(sentence="N2S1", source="S2", status="elsewhere:N1", reason="A l'altra nota")
-    answer = dict(checks=[first, second, dict(first, sentence="N1T"), dict(second, sentence="N2T", status="faithful")])
+    first = dict(cover="direct", target="N1S1", source="S1", status="faithful", reason="Coincideix")
+    second = dict(cover="N2S1", target="N1S1", source="S2", status="elsewhere", reason="A l'altra nota")
+    answer = dict(checks=[first, second, dict(first, target="N1T"), dict(second, target="N2T", cover="direct", status="faithful"),
+                          dict(second, target="N2S1", cover="direct", status="faithful")])
     schemas = []
 
     def transport(prompt, schema, _role):
@@ -121,14 +122,14 @@ def test_native_and_local_contracts_bind_to_current_reading(role):
     assert (cross["status"], cross["from_note"], cross["note"]) == ("elsewhere", 1, 2)
     schema = schemas[0]
     schema.validate(answer)
-    for invalid in [dict(sentence=pages[10]), dict(sentence="N1S2"), dict(source="S3"),
-                    dict(status="elsewhere"), dict(status="elsewhere:N3"), dict(from_note=2)]:
+    for invalid in [dict(cover="direct", target=pages[10]), dict(cover="direct", target="N1S2"), dict(source="S3"),
+                    dict(cover="N3T"), dict(status="elsewhere:N3"), dict(from_note=2)]:
         answer["checks"][1] = {**second, **invalid}
         assert not schema.is_valid(answer)
         with pytest.raises(ValueError):
             ask(role, data)
     # These use valid IDs but make an invalid claim about how they relate.
-    for invalid in [dict(source="S1"), dict(status="elsewhere:N2")]:
+    for invalid in [dict(source="S1"), dict(cover="N1T")]:
         answer["checks"][1] = {**second, **invalid}
         schema.validate(answer)
         with pytest.raises(ValueError):
@@ -136,7 +137,7 @@ def test_native_and_local_contracts_bind_to_current_reading(role):
     # Rebuild the contract on every call, even when reusing one transport.
     data["notes"] = notes[:1]
     data["source"] = data["source"][:1]
-    answer["checks"] = [first, dict(first, sentence="N1T")]
+    answer["checks"] = [first, dict(first, target="N1T")]
     ask(role, data)
     assert not schemas[-1].is_valid(dict(checks=[second]))
     assert not schemas[-1].is_valid(dict(checks=[dict(first, status="elsewhere:N1")]))
@@ -146,9 +147,9 @@ def test_native_and_local_contracts_bind_to_current_reading(role):
 def test_format_cannot_upgrade_a_semantic_finding(status):
     notes = draft()["notes"]
     source = [dict(page=1, text=_TEST_QUOTE)]
-    check = dict(sentence="N1S1", source="S1", status="faithful", reason="Supported")
+    check = dict(cover="direct", target="N1S1", source="S1", status="faithful", reason="Supported")
     finding = dict(check, status=status, reason="Additional finding")
-    extra = [dict(check, sentence=k) for k in ("N1T", "N1Y1", "N1Y2", "N1Y3", "N1Y4")]
+    extra = [dict(check, target=k) for k in ("N1T", "N1Y1", "N1Y2", "N1Y3", "N1Y4")]
     ask = compact(lambda *_: json.dumps(dict(checks=[check, finding, *extra])))
     result = json.loads(ask(_REVIEW, dict(source=source, notes=notes)))
     assert result["checks"][1]["status"] == status
@@ -184,7 +185,7 @@ def test_compact_repair_schema_limits_edit_to_disputed_line(tmp_path):
         pairs = data["notes"][0]["sentences"]
         assert "findings" not in data and "N1T" in pairs
         return json.dumps(dict(checks=[
-            dict(sentence=key, source="S1", reason="Compared with the source",
+            dict(cover="direct", target=key, source="S1", reason="Compared with the source",
                  status="contradiction" if key == "N1Y1" and text != original else "faithful")
             for key, text in pairs.items()]))
 
@@ -226,7 +227,7 @@ def test_planned_path_recovers_after_final_veto_without_leaking_judgments(tmp_pa
         if role == "verify":
             assert not {"inventory", "findings", "targets"} & data.keys()
         return json.dumps(dict(checks=[
-            dict(sentence=key, source="S1", reason="Compared with the source",
+            dict(cover="direct", target=key, source="S1", reason="Compared with the source",
                  status="contradiction" if key == "N1T" and role == "verify" and roles.count("verify") == 1
                  else "faithful_recheck" if role == "review" and roles.count("review") == 1
                  else "faithful") for key in data["notes"][0]["sentences"]]))
@@ -266,3 +267,43 @@ def test_screening_accounts_for_link_checks_and_long_claims():
     assert [len(p) for p in panels] == [9, 4]
     assert [key for p in panels for key in p] == list(fields)
     assert [len(p) for p in _panels(fields)] == [8, 5]
+
+
+def test_cross_panel_coverage_is_supplemental_and_proposals_block():
+    from copy import deepcopy
+
+    notes = [dict(title=f"Topic {i}", body_md="A short observation.", thesis=[],
+                  citations=[dict(page=i, quote=f"Observation {i}.")]) for i in range(1, 6)]
+    original = deepcopy(notes)
+    data = dict(notes=notes, source=[dict(page=i, text=f"Observation {i}.") for i in range(1, 6)])
+    pages = {r["page"]: r["text"] for r in data["source"]}
+    cross = dict(target="N1S1", cover="N5T", source="S5", status="elsewhere", reason="Also covered")
+    missing = False
+
+    def transport(prompt, schema, role):
+        keys = json.loads(prompt)["check_units"]
+        rows = [dict(target=k, cover="direct", source="S" + k[1], status="faithful", reason="Direct")
+                for k in keys if not (missing and k == "N1S1")]
+        if "N1S1" in keys:
+            assert "N5T" not in keys
+            rows.append(cross)
+        return json.dumps(dict(checks=rows))
+
+    def run():
+        return json.loads(compact(transport)(_REVIEW, data))
+
+    assert _audit(run(), pages, notes) == []
+    missing = True
+    with pytest.raises(ValueError, match="Unchecked"):
+        run()
+    missing = False
+    cross.update(cover="direct", status="proposed")
+    result = run()
+    proposal = next(c for c in result["checks"] if c["status"] == "proposed")
+    assert (proposal["unit"], proposal["page"], proposal["quote"]) == ("N1S1", 5, "Observation 5.")
+    with pytest.raises(ValueError, match="Uncertain"):
+        _audit(result, pages, notes)
+    cross.update(source="S1")
+    with pytest.raises(ValueError, match="Already cited"):
+        run()
+    assert notes == original

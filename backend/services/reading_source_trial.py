@@ -89,6 +89,7 @@ def _audit(raw: Row, pages: dict[int, str], notes: list[Row], *, archived: bool 
     covered, seen, repairs = set(), set(), []
     pending = {} if archived else units(notes)
     outstanding = set(pending)
+    direct, cross = set(), set()
     uncertain = False
     for check in checks:
         _quote(check, pages)
@@ -100,7 +101,15 @@ def _audit(raw: Row, pages: dict[int, str], notes: list[Row], *, archived: bool 
             if (not isinstance(key, str) or key not in pending or pending[key][0] != i
                     or (evidence != pending[key][1] and not (evidence == "" and status in {"optional", "omission"}))):
                 raise ValueError("Unbound note evidence")
-            if status not in {"optional", "omission"}:
+            if status == "faithful":
+                direct.add((key, check["page"], check["quote"]))
+            if status == "elsewhere":
+                fields.add("target")
+                target = check.get("target")
+                if not isinstance(target, str) or target not in pending or pending[target][0] != check.get("from_note"):
+                    raise ValueError("Invalid cross-note target")
+                cross.add((key, check["page"], check["quote"]))
+            elif status not in {"optional", "omission"}:
                 outstanding.discard(key)
         if status == "elsewhere":
             fields.add("from_note")
@@ -109,7 +118,7 @@ def _audit(raw: Row, pages: dict[int, str], notes: list[Row], *, archived: bool 
                 raise ValueError("Invalid cross-note evidence")
         if (set(check) != fields
                 or type(i) is not int or not 1 <= i <= len(notes) or not _text(check["reason"])
-                or status not in (*DIRECT_VERDICTS, "elsewhere")
+                or (status not in (*DIRECT_VERDICTS, "elsewhere") and (archived or status != "proposed"))
                 or type(evidence) is not str):
             raise ValueError("Invalid review")
         if archived and (evidence or status not in {"optional", "omission"}):
@@ -122,12 +131,14 @@ def _audit(raw: Row, pages: dict[int, str], notes: list[Row], *, archived: bool 
             raise ValueError("Review points outside cited pages")
         covered.add(check["page"])
         seen.add(i)
-        if status == "uncertain":
+        if status in {"uncertain", "proposed"}:
             uncertain = True
         if status in {"omission", "contradiction"}:
             repairs.append(check)
     if outstanding or covered != pages.keys() or seen != set(range(1, len(notes) + 1)):
         raise ValueError("Incomplete review")
+    if not cross <= direct:
+        raise UncertainReview("Unconfirmed cross-note evidence")
     if uncertain:
         raise UncertainReview("Uncertain review")
     return repairs
@@ -225,6 +236,9 @@ def _run(pdf: Path, first: int, last: int, language: str, ask: Ask, verify: Ask,
                 extra["proposed_links"] = links
             raw = call(role, prompt, notes=notes, **extra)
             flagged = raw.pop("flagged", []) if planned and role == "review" else []
+            proposals = [c for c in raw["checks"] if c.get("status") == "proposed"]
+            if proposals:
+                result.setdefault("pending_evidence", []).extend(proposals)
             issues = _audit(raw, pages, notes)
             if planned:
                 disputed.update(c["note"] for c in issues)

@@ -177,7 +177,14 @@ def test_cross_note_evidence_binds_to_the_actual_target():
     notes[1]["body_md"] = "Another supported sentence."
     data = review(notes=notes)
     target = next(x for x in data["checks"] if x["unit"] == "N2S1")
-    target.update(status="elsewhere", from_note=1)
+    cross = dict(target, status="elsewhere", from_note=1, target="N1S1")
+    data["checks"].append(cross)
+    with pytest.raises(ValueError, match="Incomplete"):
+        _audit(dict(checks=[c for c in data["checks"] if c is not target]), {1: _TEST_QUOTE}, notes)
+    target["status"] = "contradiction"
+    with pytest.raises(ValueError, match="Unconfirmed"):
+        _audit(data, {1: _TEST_QUOTE}, notes)
+    target["status"] = "faithful"
     assert _audit(data, {1: _TEST_QUOTE}, notes) == []
     target["evidence"] = notes[0]["body_md"]
     with pytest.raises(ValueError, match="Unbound"):

@@ -5,6 +5,25 @@ The 42 known readings measure regression. Their score cannot establish generaliz
 This is the durable stage record for [project instructions](../../AGENTS.md).
 Keep source excerpts, labels, prompts and per-book records private.
 
+## Offline field and evidence contract after 3.27
+
+Version 6 binds a panel target, a direct verdict or a covering field anywhere
+in another note, and a literal source ID. Cross-note coverage is supplemental.
+The covering field must independently receive direct support for the same
+span in that pass. It cannot replace either field's own verdict. Uncited
+evidence can be proposed, remains unresolved and never changes citations.
+The blind second pass receives no judgments from the first.
+
+Offline replay rebuilt all four windows from the eight archived reader replies.
+All 485 checks were inspected across both passes. The replay treated 15
+out-of-citation support judgments as pending proposals. Nine old cross-note
+records omitted an exact field ID. No IDs were inferred from free text.
+Three panels lacked those bindings and three others lacked four direct
+verdicts. The remaining 18 of 24 panels could be structurally reconstructed.
+This is a compatibility result, not a live comparison with the old 12/24.
+The first pass of one window also lacked qualifying coverage of one page.
+Three explicit uncertainties remain. All four readings abstained.
+
 ## Offline citation audit after the double review
 
 Rebuilt the eight reader exchanges and the 24 original panel requests from
@@ -1263,12 +1282,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.27 offline citation audit |
+| Measure | 3.27 offline evidence contract |
 | --- | --- |
 | Plan progress | Four archived drafts reviewed twice. 0/4 passed. Extension blocked |
-| General improvement demonstrated | All 24 panels audited. 12 structurally valid. No live improvement claimed |
+| General improvement demonstrated | Direct and covering IDs separated. 18/24 archived panels reconstructible |
 | Case dependencies | Retired windows, no expected labels or book rules. No generalization claim |
 | Actual autonomy | Diagnostic only. No autonomous release. Prior delivered essentials 0/16 |
 | Cumulative provider cost | Estimated 5.40027886 USD overall. Joint trials 1.39795107 USD. No reservations outstanding |
-| Deviations | Counterfactual expansion only. No new provider spend |
-| Next planned action | Test distinct target and evidence fields offline before any new trial |
+| Deviations | Offline contract translation only. No new provider spend |
+| Next planned action | Require independent prospective evidence before promotion. No live authorization |

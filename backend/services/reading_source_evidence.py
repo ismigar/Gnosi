@@ -58,3 +58,45 @@ def expand(raw, notes, catalog, pairs, *, scoped=False):
     if located != pairs.keys():
         raise ValueError("Unchecked note sentence")
     return dict(checks=checks)
+
+
+def expand_panel(raw, notes, catalog, panel, fields, *, screening=False):
+    """Bind the panel target separately from a supplementary covering field."""
+    if not isinstance(raw, dict) or set(raw) != {"checks"} or not isinstance(raw["checks"], list):
+        raise ValueError("Invalid review structure")
+    checks, located, flagged = [], set(), []
+    for item in raw["checks"]:
+        if not isinstance(item, dict) or set(item) != {"target", "cover", "source", "status", "reason"}:
+            raise ValueError("Invalid review fields")
+        target, cover, span = item["target"], item["cover"], item["source"]
+        if (not all(isinstance(v, str) for v in (target, cover, span, item["reason"]))
+                or target not in panel or span not in catalog or not item["reason"].strip()):
+            raise ValueError("Unknown note or source pointer")
+        status = item["status"]
+        if screening and status == "faithful_recheck":
+            flagged.append(target)
+            status = "faithful"
+        if status == "elsewhere":
+            if cover not in fields or fields[cover][0] == panel[target][0]:
+                raise ValueError("Invalid cross-note evidence")
+            key = cover
+        elif status in (*DIRECT_VERDICTS, "proposed") and cover == "direct":
+            key = target
+            if status not in {"optional", "omission"}:
+                located.add(target)
+        else:
+            raise ValueError("Invalid review verdict")
+        pos, evidence = fields[key]
+        source = catalog[span]
+        cited = source in notes[pos - 1]["citations"]
+        if status in {"faithful", "elsewhere"} and not cited:
+            raise ValueError("Evidence outside selected citations")
+        if status == "proposed" and cited:
+            raise ValueError("Already cited evidence")
+        check = dict(source, note=pos, unit=key, evidence=evidence, status=status, reason=item["reason"])
+        if status == "elsewhere":
+            check.update(target=target, from_note=panel[target][0])
+        checks.append(check)
+    if located != panel.keys():
+        raise ValueError("Unchecked note sentence")
+    return checks, flagged
