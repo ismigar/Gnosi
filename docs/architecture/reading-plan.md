@@ -202,6 +202,80 @@ attribution and inference, and whether it preserves supported text. Require
 evidence on both positive and negative controls before considering another
 generation experiment. Do not tune against these works.
 
+### Isolated note verification
+
+Measure the same `assess_note` used for candidate notes, with the editor,
+group classifier and edition checks outside the experiment. Keep the
+verifier prompt, model and evidence policy fixed. A positive vote here
+cannot release an edition. The diagnostic uses one cited passage and
+one claim each in the title, body and thesis. It does not test retrieval,
+layout, omissions across notes or the choice of citations.
+
+1. Prepare private, individually shuffled inputs. Each record contains
+   only `source` (text), `original` and `candidate`. Each version has a
+   `title`, `body_md` and one string in the `thesis` array. Freeze these,
+   the runtime, code, model and a separate scoring key before inference.
+2. Keep the key outside the worker. Each pair identifies the two input
+   records by their canonical hashes in `faithful` and `unsupported`.
+   Include `scenario`, `mechanism`, `language`, `field` and `history`.
+   Vary just one field. Use `unchanged` when each candidate is its own
+   original or `revised` for two variants of a shared original.
+3. Use a trusted local MLX interpreter and weights. Run the first command
+   from the repository root, pin its printed seal externally, then use the
+   second command to replay each request and score the entire archive.
+   The input and key bindings use the canonical hash of each JSON array.
+   The model ID is the model directory fingerprint from the shadow runner.
+
+```sh
+PYTHONPATH=. python tests/manual/reading_verifier_run.py PYTHON MODEL INPUTS NEW_DIRECTORY --binding INPUT_HASH --model-id MODEL_HASH
+PYTHONPATH=. python tests/manual/reading_verifier_score.py INPUTS NEW_DIRECTORY KEY NEW_REPORT --seal SEAL --key-binding KEY_HASH
+```
+
+Report the model vote, deterministic vetoes, complete note result and
+the target claim separately. A pair is distinguished only when the faithful
+variant passes and the unsupported variant receives a valid rejection.
+Count abstentions in both denominators. A rejection elsewhere in a note
+cannot establish detection of the changed claim. Variants of one scenario
+are repeated observations. Never add them to the blind book sample.
+
+#### Isolated diagnostic results
+
+One frozen local 4B verifier judged 24 new synthetic scenarios. The same
+Catalan pair was evaluated against a Catalan or Spanish passage, either as
+unchanged notes or as two revisions of the same faithful original. These
+are 96 pairs, with 192 separate judgments. All returned usable decisions.
+Labels were outside inference. Both code combinations reproduced all
+decisions and scores from the sealed run.
+
+| Layer | Faithful notes accepted | Unsupported notes accepted | Pairs distinguished |
+| --- | ---: | ---: | ---: |
+| Model vote and evidence map | 93/96 | 58/96 | 35/96 |
+| Model plus existing vetoes | 71/96 | 49/96 | 25/96 |
+
+Rules prevented nine incorrect passes and blocked 22 additional faithful
+notes, including all twelve faithful condition variants. The verifier
+passed both variants in 46 pairs, rejected both in 22 and reversed the
+judgment in three. Only eight of the 25 distinguished pairs also had a
+direct veto on the altered claim. Two of 24 scenarios succeeded in all
+four variants. Results were similar by source language (12/48 and 13/48),
+with fewer correct pairs for unchanged notes (8/48) than for revisions
+with a faithful original (17/48). Preserve both controls. An earlier
+version of a note is not independent evidence for a claim.
+
+As a separate regression, the same verifier judged all 16 original notes
+from the four retired drafts without edits. The model gave every claim
+at least one evidence link and judged every note faithful and retained.
+After deterministic checks, seven notes passed, including four of the six
+with known issues. None of the six disputed sentences was directly blocked.
+Nine of 26 previously supported sentences received a direct veto.
+
+Keep automatic approval disabled. Before evaluating another reader or
+editor, require the verifier to identify the unsupported proposition even
+in unchanged text. Evaluate evidence selection separately from global
+judgments, and measure losses on equivalent paraphrases with conditions
+and negation. Use fresh controls for changed candidates. The current set
+is now regression material only.
+
 ### Offline source path
 
 Run `python -m backend.services.reading_source_run PYTHON MODEL PDF NEW_JSON FIRST LAST --language ca`
@@ -311,12 +385,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21 offline semantic comparison |
+| Measure | 3.21 isolated verifier diagnostic |
 | --- | --- |
 | Plan progress | 3.20 passed. 3.21 failed. 3.22 implemented, live execution blocked |
-| General improvement demonstrated | Two internal continuations retrieved, one overlap grouped, 16 note proof maps parsed. No faithful priority repairs |
-| Case dependencies | Four retired drafts, separate scoring, no source-specific rules. No new blind evidence |
+| General improvement demonstrated | Verifier isolated. 25/96 pairs distinguished, 49/96 unsupported accepted, 25/96 faithful rejected |
+| Case dependencies | 24 new synthetic scenarios and four retired drafts scored separately. No reference or prior verdict in requests |
 | Actual autonomy | 0/4 accepted. Four drafts withheld. 0/16 essential ideas delivered |
 | Cumulative provider cost | Estimated 3.98192135 USD, 3.21 total 0.04168556 USD, offline delta 0 USD |
-| Deviations | One local interface correction. Same-family models. Four rollbacks, no live approvals or score changes |
-| Next planned action | Test the verifier separately on paired true and false claims. Keep the eight held-out books sealed |
+| Deviations | Diagnostic only, unchanged verifier decisions. No editorial corrections or pilot score changes |
+| Next planned action | Separate claim evidence from global votes, test on new contrasts and retain the eight held-out books |

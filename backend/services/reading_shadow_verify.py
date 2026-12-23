@@ -81,9 +81,13 @@ def _conflict(text: str, quotes: list[str]) -> bool:
 
 
 def _verify_note(window: Window, pos: int, note: Row, ask: Ask) -> Row:
-    claims = statements(note)
     evidence = window.evidence(window.citations(note))
-    original = window.draft[pos]
+    return assess_note(window.draft[pos], note, evidence, ask, number=pos + 1)
+
+
+def assess_note(original: Row, note: Row, evidence: Row, ask: Ask, *, number: int = 1) -> Row:
+    """Audit one note against already bound citations. No editor or publication decision."""
+    claims = statements(note)
     original_claims = statements(original)
     data = dict(original=original_claims, candidate=claims, source=evidence)
     try:
@@ -101,9 +105,9 @@ def _verify_note(window: Window, pos: int, note: Row, ask: Ask) -> Row:
             else:
                 pages.update(evidence[k]["page"] for k in refs)
         ok = not blocked and vote["faithful"] is True and vote["retained"] is True
-        return dict(note=pos + 1, passed=ok, blocked=blocked, pages=sorted(pages), vote=vote)
+        return dict(note=number, passed=ok, blocked=blocked, pages=sorted(pages), vote=vote)
     except FAILURES as exc:
-        return dict(note=pos + 1, passed=False, blocked=list(claims), pages=[], issue=type(exc).__name__)
+        return dict(note=number, passed=False, blocked=list(claims), pages=[], issue=type(exc).__name__)
 
 
 def _grounded(window: Window, group: Row, candidate: list[Row], notes: list[Row]) -> bool:
