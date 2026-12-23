@@ -1,9 +1,7 @@
 from backend.domains.llm_wiki.cross_fragment_units import consolidate, signature
 
 
-def test_retain_distinct_originals_only_for_a_lost_evidence_group(monkeypatch):
-    from backend.services import local_editorial_review
-    monkeypatch.setattr(local_editorial_review, "approve", lambda cases: [])
+def test_retain_distinct_originals_only_for_a_lost_evidence_group():
     bodies = ["La biblioteca ofereix préstec gratuït de llibres a tots els estudiants.",
               "El jardí acull tallers de botànica per a famílies durant la primavera."]
     segments = [dict(id=str(i), text=t, locator=dict(page=i)) for i, t in enumerate(bodies, 1)]

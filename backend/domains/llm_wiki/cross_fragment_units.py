@@ -473,7 +473,6 @@ def consolidate(notes: list[dict[str, Any]], joins: list[list[Any]],
     ids = [signature(n) for n in notes]
     counts = Counter(ids)
     index = dict(zip(ids, notes))
-    merged_pairs = {}
     removed: set[str] = set()
     used: set[str] = set()
     multi = {str(d["field_id"]) for d in dimensions if d.get("multiple") and not d.get("value_schema")}
@@ -500,16 +499,8 @@ def consolidate(notes: list[dict[str, Any]], joins: list[list[Any]],
         index[first] = changed[0]
         if len(changed) == 1:
             removed.add(second)
-            if recovery and decision[2] == "rewrite":
-                merged_pairs[first] = pair
         else:
             index[second] = changed[1]
         used.update((first, second))
-    retained = [(k, index[k] if counts[k] == 1 else n)
-                for k, n in zip(ids, notes, strict=True) if k not in removed]
-    result = [{**note, "position": i} for i, (_, note) in enumerate(retained, 1)]
-    if recovery and merged_pairs:
-        from .editorial_recovery import recover
-        pairs = {i: merged_pairs[k] for i, (k, _) in enumerate(retained) if k in merged_pairs}
-        return recover(pairs, result, *recovery)
-    return result
+    return [{**note, "position": i} for i, note in enumerate((index[k] if counts[k] == 1 else n
+            for k, n in zip(ids, notes, strict=True) if k not in removed), 1)]
