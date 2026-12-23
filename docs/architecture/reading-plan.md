@@ -490,6 +490,33 @@ Do not count those results as completed note pairs or release authority.
 Six new requests cost an estimated 0.01177450 USD. Including the earlier
 pilot, the joint spend is 0.01624594 USD of 0.07. No reserved books used.
 
+#### Negative relation diagnostic
+
+The compact diagnostic in `reading_relation_review.review` asks first
+whether the source entails the entire claim, then whether it entails its
+negation. Contradiction requires an incompatible fact. If both alternatives
+remain possible, evidence is insufficient. The second context challenges
+incompatibility explicitly. The short response format is expanded before
+the same citation, selection and agreement checks. Keep the prior contract
+available for replay. This experiment is isolated from publication.
+
+Change of provider or model requires separate validation. The application
+reads the configured profile and context window. This experiment also
+pins the runtime, costs and model identity. A prior score cannot certify
+a different reader or reviewer. Recheck structured responses, source
+selection and category errors before transferring an acceptance decision.
+
+The resumed run retained the 15 pending blocks and added two prior
+disagreements and six fresh controls to the first disjoint block. One
+response cited a fragment belonging to another item. The batch failed
+before a second request. Offline inspection found six correct new control
+labels and one of the two prior disagreements resolved in the first vote.
+The other still conflated failure to establish causation with refutation.
+One historical vote would have accepted an actor reversal. Do not count
+any of these as completed checks. No further paid calls or new books.
+The request cost an estimated 0.00416050 USD. The joint estimate is now
+0.02040644 USD of 0.07.
+
 ### Offline source path
 
 Run `python -m backend.services.reading_source_run PYTHON MODEL PDF NEW_JSON FIRST LAST --language ca`
@@ -599,12 +626,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21 bis fragment ID diagnostic |
+| Measure | 3.21 bis negative relation diagnostic |
 | --- | --- |
 | Plan progress | 3.20 passed. 3.21 failed. 3.22 implemented, live execution blocked |
-| General improvement demonstrated | 24/24 repeat and 24/24 new synthetic controls passed. Two disagreements in the first historical batch |
-| Case dependencies | Clarified regression claim, independent multi-fragment set and 24 historical targets. Scoring keys isolated |
+| General improvement demonstrated | Insufficient evidence of improvement. First batch rejected for an unbound fragment |
+| Case dependencies | 24 historical claims and eight controls, with labels outside inference. No new complete verdicts |
 | Actual autonomy | 0/4 accepted. Four drafts withheld. 0/16 essential ideas delivered |
-| Cumulative provider cost | Estimated 3.99816729 USD, prior reading pilots 0.04168556 USD and hybrid trials 0.01624594 USD |
-| Deviations | Historical regression stopped after 24 targets. No book-level approval |
-| Next planned action | Review the distinction between absent evidence and explicit contradiction before any new run. Keep eight reserved books sealed |
+| Cumulative provider cost | Estimated 4.00232779 USD, prior reading pilots 0.04168556 USD and hybrid trials 0.02040644 USD |
+| Deviations | One failed first pass, 336 untouched and 24 incomplete. No promotion |
+| Next planned action | Review fragment binding and semantic evidence independently. Keep reserved books sealed |

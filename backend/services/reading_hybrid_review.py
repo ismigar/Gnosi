@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import partial
 import json
 from random import Random
 
@@ -38,7 +39,7 @@ class Claim:
     citation: str
 
 
-def packet(claims, citations, ids, *, review=False):
+def _items(claims, citations, ids):
     items, bindings = [], []
     for i in ids:
         claim = claims[i]
@@ -54,12 +55,21 @@ def packet(claims, citations, ids, *, review=False):
         items.append(dict(id=number, source={k: unit["text"] for k, unit in bound.items()}, claim=claim.text))
     if not items:
         raise ValueError("No claims")
+    return items, bindings
+
+
+def packet(claims, citations, ids, *, review=False):
+    items, bindings = _items(claims, citations, ids)
     return TASK + (CHECK if review else "") + "\n" + json.dumps(items, ensure_ascii=False), bindings
 
 
-def _judge(claims, citations, ids, ask, review=False):
-    prompt, bindings = packet(claims, citations, ids, review=review)
-    rows = answer(ask, prompt, SCHEMA, {"results"})["results"]
+def _judge(claims, citations, ids, ask, review=False, *, transport=None):
+    if transport is None:
+        prompt, bindings = packet(claims, citations, ids, review=review)
+        rows = answer(ask, prompt, SCHEMA, {"results"})["results"]
+    else:
+        items, bindings = _items(claims, citations, ids)
+        rows = transport(items, review)
     if not isinstance(rows, list) or len(rows) != len(ids):
         raise ValueError("Incomplete review")
     votes = {}
@@ -85,9 +95,10 @@ def _judge(claims, citations, ids, ask, review=False):
     return votes
 
 
-def assess(claims: list[Claim], citations: dict, ask, *, seed: int) -> list[dict]:
+def assess(claims: list[Claim], citations: dict, ask, *, seed: int, transport=None) -> list[dict]:
     """Bind the two passes to the same snapshot of previously verified citations."""
-    return _assess(list(claims), {k: dict(v) for k, v in citations.items()}, ask, seed, _judge)
+    return _assess(list(claims), {k: dict(v) for k, v in citations.items()}, ask, seed,
+                   partial(_judge, transport=transport))
 
 
 def _assess(claims, citations, ask, seed, judge):
