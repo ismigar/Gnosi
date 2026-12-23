@@ -125,3 +125,18 @@ def test_review_distinguishes_ranges_and_coordinated_objects(source, target):
     check_final_notes([note], [], "ca")
     assert note.get("review_status") == "pending"
     assert note["claim_findings"]["body_md"]["issues"] == ["claim_alignment"]
+
+
+@pytest.mark.parametrize("source,target", [
+    (CONCESSION[:-1] + " (abril–octubre).", TRANSLATION[:-1] + " (abril, octubre)."),
+    (CONCESSION.replace("proyectos sociales regionales", "la ruta regional Madrid → Barcelona"),
+     TRANSLATION.replace("projectes socials regionals", "la ruta regional Madrid ← Barcelona")),
+])
+def test_review_does_not_ignore_relationship_symbols(source, target):
+    from backend.domains.llm_wiki.claim_final import check_final_notes
+
+    note = dict(title="Dictamen", body_md=target, citations=[dict(quote=source)])
+    check_final_notes([note], [], "ca")
+    assert note.get("review_status") == "pending"
+    with bilingual_trial():
+        assert incompatible(target, [source])

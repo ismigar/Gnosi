@@ -56,7 +56,7 @@ _CONNECTORS = {"y": "i", "su": "seu", "del": "de", "dels": "de"}
 
 
 def _anchors(text: str) -> list[str]:
-    return [_CONNECTORS.get(w, _STEMS.get(w, w)) for w in re.findall(r"[^\W_]+(?:-[^\W_]+)*", text)
+    return [_CONNECTORS.get(w, _STEMS.get(w, w)) for w in re.findall(r"[^\W_]+(?:-[^\W_]+)*|[^\w\s]|_", text.strip().removesuffix("."))
             if w not in _ARTICLES]
 
 

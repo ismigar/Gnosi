@@ -95,7 +95,7 @@ def _same_question(source: str, target: str) -> bool:
         folded = "".join(c for c in unicodedata.normalize("NFD", part)
                          if not unicodedata.combining(c))
         # Compare whole words, allowing the regular Spanish/Catalan -cto/-cte ending.
-        return [re.sub(r"cto$", "cte", word) for word in re.findall(r"\w+", folded)]
+        return [re.sub(r"cto$", "cte", word) for word in re.findall(r"\w+|[^\w\s]", folded)]
 
     for left, right in zip(original, translated, strict=True):
         words = ordered_words(left)
