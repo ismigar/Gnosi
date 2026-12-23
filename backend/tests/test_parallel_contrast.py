@@ -78,3 +78,18 @@ def test_reader_recognizes_catalan_addition_without_leaking_review_context():
         check_final_notes([note], [], "Catalan")
         assert (note.get("review_status") == "pending") == pending
         assert not trial_active()
+
+
+@pytest.mark.parametrize("source,target", [
+    ("Debemos determinar si el consejo municipal aprueba la propuesta o el consejo regional rechaza la propuesta.",
+     "Cal determinar si el consell municipal rebutja la proposta o el consell regional aprova la proposta."),
+    ("We define a read-only storage system for public records.",
+     "Definim els read-only storage systems per a documents privats."),
+])
+def test_shared_terms_do_not_clear_changed_predicates_or_qualifiers(source, target):
+    from backend.domains.llm_wiki.claim_final import check_final_notes
+
+    note = dict(title="Dictamen", body_md=target, citations=[dict(quote=source)])
+    check_final_notes([note], [], "ca")
+    assert note.get("review_status") == "pending"
+    assert note["claim_findings"]["body_md"]["issues"] == ["claim_alignment"]

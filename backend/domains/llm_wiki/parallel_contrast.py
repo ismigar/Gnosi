@@ -175,11 +175,11 @@ def preserved_compound(source: str, claim: str) -> bool:
         return False
     if re.search(r"\b(?:not|no|never|without|sense|unless|except|if|may|might|could|can|cannot)\b|\d", source+" "+claim, re.I):
         return False
-    if not (re.match(r"^(?:In particular, )?[Ww]e (?:define|deﬁne|formalize) ", source)
-            and re.match(r"^(?:Els autors (?:defineixen|formalitzen)|Definim|Formalitzem) ", claim)):
+    # A shared noun phrase cannot justify a separate qualifier on either side.
+    noun = r"([a-z]+-only [a-z]+ (?:system|model|interface|protocol|network|device))s?[.!]?"
+    left = re.fullmatch(r"(?:In particular, )?[Ww]e (define|deﬁne|formalize) (?:an? |the )?" + noun, source.strip())
+    right = re.fullmatch(r"(?:Els autors )?(defineixen|formalitzen|Definim|Formalitzem) (?:els |el |un |uns )?"
+                         + noun, claim.strip())
+    if not left or not right or left[2] != right[2]:
         return False
-    # Require the compound plus both head words, in order, not a clause
-    # beginning with only. Restrict this to explicit technical noun phrases.
-    pattern = re.compile(r"\b([a-z]+-only [a-z]+ (?:system|model|interface|protocol|network|device))s?\b")
-    left, right = pattern.findall(source), pattern.findall(claim)
-    return len(left) == 1 and left == right
+    return (left[1] == "formalize") == right[1].casefold().startswith("formalitz")

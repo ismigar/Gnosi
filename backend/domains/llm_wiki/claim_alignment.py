@@ -89,11 +89,19 @@ def _same_question(source: str, target: str) -> bool:
     original, translated = _alternatives(source), _alternatives(target)
     if not original or not translated:
         return False
-    def anchors(part: str) -> set[str]:
+
+    def ordered_words(part: str) -> list[str]:
         import unicodedata
-        folded = unicodedata.normalize("NFKD", part).encode("ascii", "ignore").decode()
-        return {word[:5] for word in re.findall(r"[a-z]{6,}", folded)}
-    return all(len(anchors(a) & anchors(b)) >= 2 for a, b in zip(original, translated))
+        folded = "".join(c for c in unicodedata.normalize("NFD", part)
+                         if not unicodedata.combining(c))
+        # Compare whole words, allowing the regular Spanish/Catalan -cto/-cte ending.
+        return [re.sub(r"cto$", "cte", word) for word in re.findall(r"\w+", folded)]
+
+    for left, right in zip(original, translated, strict=True):
+        words = ordered_words(left)
+        if words != ordered_words(right) or len({w[:5] for w in words if len(w) >= 6}) < 2:
+            return False
+    return True
 
 
 def incompatible(claim: str, quotes: list[str]) -> bool:
