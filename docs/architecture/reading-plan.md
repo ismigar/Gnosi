@@ -701,6 +701,29 @@ result covers synthetic claims only. It does not certify the reader,
 the compact protocol or autonomous handling of complete books. The
 historical regression blocks were not dispatched.
 
+#### Historical regression with the qualified verifier (3.21.3)
+
+The trusted evaluator installed the accepted fragment evidence for the
+tested Sol profile with a 48,000-token input budget. A separate process
+must resolve that profile as qualified before dispatch. The default
+larger context and the reader retain separate pending qualifications.
+Activation does not override the historical regression gate.
+
+The governed verifier resumed the frozen sequence of 15 blocks of 24
+synthetic claims. The first block passed. The second stopped expansion
+after two votes rejected the same claim but disagreed on insufficient
+support versus contradiction. A preference for departure on a given day
+does not specify the original departure time. The binary key establishes
+only that the claim is unsupported. It cannot settle the finer distinction.
+
+Across both blocks, all 23 faithful claims were retained and none of the
+25 unsupported claims was approved. One remains unresolved. The replay
+checked 77 votes and 81 literal source intervals. There is no independent
+minimal interval key for this historical set. Four requests cost an
+estimated 0.072304 USD. No retry or further block was authorized by the
+agreement gate. Preserve the two completed response pairs for offline
+analysis before any new run.
+
 ### Offline source path
 
 Run `python -m backend.services.reading_source_run PYTHON MODEL PDF NEW_JSON FIRST LAST --language ca`
@@ -810,12 +833,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21.2 revised regression and independent controls |
+| Measure | 3.21.3 qualified verifier historical regression |
 | --- | --- |
-| Plan progress | Both verifier panels passed. 3.21.3 pending. Reader trials and live 3.22 remain blocked |
-| General improvement demonstrated | 24/24 regression and 24/24 new synthetic controls. 83/83 votes and exact evidence selections |
-| Case dependencies | Frozen second regression version and disjoint independent panel. Earlier failure preserved |
+| Plan progress | Sol fragment profile active. One block passed, second failed agreement. Reader trials and live 3.22 blocked |
+| General improvement demonstrated | 48 of 360 assessed. No false approvals or lost faithful claims. One unresolved rejection category |
+| Case dependencies | Frozen historical regression only. No new blind evidence or case-specific corrections |
 | Actual autonomy | No new books. Prior result 0/4 accepted and 0/16 essential ideas delivered |
-| Cumulative provider cost | Estimated 4.15753029 USD overall. Joint trials 0.15520250 USD of 1.50 USD. No holds |
-| Deviations | No installation. Both runtime profiles pending. 336 untouched and 24 incomplete historical checks |
-| Next planned action | Recheck profile and evidence before activation and separately authorized historical regression. Keep books sealed |
+| Cumulative provider cost | Estimated 4.22983429 USD overall. Joint trials 0.22750650 USD of 1.50 USD. No holds |
+| Deviations | Stopped at the first failed block. 312 checks not attempted in this run. Default context and reader still pending |
+| Next planned action | Review category agreement offline. Keep the remaining blocks and books sealed |
