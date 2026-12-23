@@ -850,6 +850,34 @@ A retrospective comparison cannot certify the policy for live use.
 Validate it prospectively on independent examples with explicit reference
 categories, including errors shared by both votes.
 
+#### Prospective validation and scoped activation
+
+Before dispatch, an independent reviewer matched all 24 frozen reference
+categories on new synthetic inputs. The qualified verifier then matched
+all 44 live votes and exact source intervals for 0.030557 USD.
+Separately, 96 predeclared fault injections on copies of the responses
+tested both directions of negative splits, mixed support, unanimous
+mistakes, missing rechecks and damaged citations. No split occurred
+naturally on the new panel. Only independent three-way keys detect
+shared reason errors when both votes reject an unsupported claim.
+
+After both checks, the trusted evaluator activated
+`historical_collection` for the pinned binary regression only. Verify
+the activation pin, profile, block bindings and original replay before
+using the collection decision. Preserve the strict result separately.
+This grants no publication, qualification, budget or general release.
+Replaying block four allowed collection while retaining three unresolved
+reasons. No new call was needed for that block.
+
+Block five passed. Its saved responses were scored offline after fixing
+a local path error, without repeating inference. Block six stopped on a
+support split for a faithful reference. The strict score counts one
+loss among 13 faithful claims. The diagnostic records an unresolved
+decision. Two additional reason-only splits remain pending. Of 48
+continuation claims, 47 matched binary keys and none was falsely approved.
+The continuation cost an estimated 0.074034 USD. Keep the 24 prospective
+controls separate from historical totals.
+
 ### Offline source path
 
 Run `python -m backend.services.reading_source_run PYTHON MODEL PDF NEW_JSON FIRST LAST --language ca`
@@ -959,12 +987,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21.3 retrospective stop comparison |
+| Measure | 3.21.3 prospective collection rule and continuation |
 | --- | --- |
-| Plan progress | Three blocks passed. Fourth blocked on reason agreement. Reader trials and live 3.22 blocked |
-| General improvement demonstrated | 96/96 binary matches. No false approvals or lost faithful claims. Three unresolved reasons |
-| Case dependencies | Frozen regression plus blind regrading of the historical half. No new inference |
+| Plan progress | Binary collection rule active. Block six stopped on mixed support. Reader trials and live 3.22 blocked |
+| General improvement demonstrated | 143/144 binary matches, one unresolved decision, five unresolved rejection reasons |
+| Case dependencies | Separate synthetic panel and simulated faults. No new book evidence |
 | Actual autonomy | No new books. Prior result 0/4 accepted and 0/16 essential ideas delivered |
-| Cumulative provider cost | Estimated 4.37605229 USD overall. Joint trials 0.37372450 USD of 1.50 USD. No holds |
-| Deviations | Stopped on first failed block. 264 claims untouched in this run |
-| Next planned action | Prospectively validate the proposed collection rule. Keep 264 checks and books withheld |
+| Cumulative provider cost | Estimated 4.48064329 USD overall. Joint trials 0.47831550 USD of 1.50 USD. No holds |
+| Deviations | One local scoring recovery without new inference. 216 historical checks remain |
+| Next planned action | Assess mixed support offline before any further dispatch. Keep books sealed |

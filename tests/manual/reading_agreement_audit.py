@@ -100,3 +100,16 @@ def review_binary_stop(batch, report, seal, labels, binding):
     split = bool(result["reason_splits"])
     return dict(result, strict_stop=bool(errors or split),
                 binary_stop=bool(errors or (split and result["binary_correct"] != len(batch))))
+
+
+def historical_collection(batch, report, seal, labels, binding, *, activation, pin, profile):
+    """For trusted replay of scheduled binary blocks only. Never publish or qualify."""
+    if (canonical_hash(activation) != pin or not profile or activation["profile"] != profile
+            or activation["scope"] != "historical-binary-v1"
+            or activation["blocks"].get(report["input"]) != binding
+            or activation["exact"] is not True or activation["challenges"] is not True
+            or not activation["validation_seal"]):
+        raise ValueError("Unbound collection policy")
+    audit = review_binary_stop(batch, report, seal, labels, binding)
+    return dict(stop=audit["binary_stop"], original_stop=audit["strict_stop"],
+                pending_reasons=audit["reason_splits"], diagnostic_only=True)

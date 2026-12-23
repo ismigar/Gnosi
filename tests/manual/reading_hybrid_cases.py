@@ -202,3 +202,37 @@ def test_binary_stop_isolates_only_reasons_after_complete_replay():
         row["second"] = None
     with pytest.raises(ValueError):
         evaluate()
+
+
+def test_collection_requires_scoped_independent_release():
+    from reading_agreement_audit import historical_collection
+
+    batch = [dict(note=1, source="Text.") for _ in range(24)]
+    labels = [dict(faithful=i >= 12) for i in range(24)]
+    rows = []
+    for i, label in enumerate(labels):
+        vote = dict(citation=str(i), page=1, spans=[dict(start=0, end=5, quote="Text.")],
+                    relation="supported" if label["faithful"] else "insufficient")
+        rows.append(dict(first=vote, second=deepcopy(vote), verdict=vote["relation"], warning=""))
+    rows[0]["second"]["relation"] = "contradicted"
+    rows[0]["verdict"] = "unresolved"
+    report = dict(input=canonical_hash(batch), results=rows)
+    binding = canonical_hash([report["input"], labels])
+    release = dict(profile="profile", scope="historical-binary-v1", exact=True, challenges=True,
+                   validation_seal="receipt", blocks={report["input"]: binding})
+
+    def evaluate(a, pin):
+        return historical_collection(batch, report, canonical_hash(report), labels, binding,
+                                     activation=a, pin=pin, profile="profile")
+
+    pin = canonical_hash(release)
+    assert evaluate(release, pin) == dict(stop=False, original_stop=True, pending_reasons=[0], diagnostic_only=True)
+    for change in (dict(profile="other"), dict(blocks={}), dict(exact=False),
+                   dict(challenges=False), dict(scope="qualification"), dict(validation_seal="")):
+        altered = dict(release, **change)
+        with pytest.raises(ValueError):
+            evaluate(altered, canonical_hash(altered))
+    with pytest.raises(ValueError):
+        evaluate(release, "stale")
+    rows[0]["second"]["relation"] = "supported"
+    assert evaluate(release, pin)["stop"]
