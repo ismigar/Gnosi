@@ -115,7 +115,7 @@ def test_extension_shares_ceiling_and_fails_closed(tmp_path, monkeypatch):
     import reading_blind_run as runner
 
     calls = []
-    monkeypatch.setattr(runner, "engine_id", lambda runtime: "frozen")
+    monkeypatch.setattr(runner, "engine_id", lambda runtime, reviewer: "frozen")
     monkeypatch.setattr(runner.budget, "status", lambda _: {"spent_usd": 1, "reserved_usd": 0})
     monkeypatch.setattr(runner, "run_sample", lambda *args, **kw: calls.append((args[2], kw["expected_pdf"])))
     sources = {}

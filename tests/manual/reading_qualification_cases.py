@@ -151,6 +151,8 @@ def test_complete_governed_cycle_and_runtime_switch(monkeypatch, model):
     def respond(operation, snapshot):
         from decimal import Decimal
         session.reading_budget._record_attempt(str(next(calls)), Decimal(0))
+        from backend.services.reading_performance import output_allowance
+        assert output_allowance(operation) == 2560
         assert operation.max_model_calls == 1 and not operation.options["reading_result_cache"]
         assert "labels" not in operation.input and "locations" not in operation.input
         return SimpleNamespace(model=snapshot.profile["model"], result=next(replies))
@@ -169,3 +171,48 @@ def test_complete_governed_cycle_and_runtime_switch(monkeypatch, model):
     with pytest.raises(PermissionError):
         runtime.verify_claims(claims, citations, seed=3)
     assert next(calls) == 6
+
+
+def test_blind_pair_pins_models_scope_and_routes_only_final_verification(model, monkeypatch, tmp_path):
+    import reading_blind_run as runner
+    from decimal import Decimal
+
+    reader, reviewer = model(name="author", role=SKILL_ID), model(name="judge")
+    reader.snapshot.scope = reviewer.snapshot.scope = "same"
+    with pytest.raises(PermissionError):
+        runner.engine_id(reader, reviewer)
+    controls = panels(reviewer)
+    q.register(reviewer, controls, digest(controls))
+    frozen = runner.engine_id(reader, reviewer)
+    reviewer.snapshot.scope = "other"
+    with pytest.raises(ValueError):
+        runner.engine_id(reader, reviewer)
+    reviewer.snapshot.scope = "same"
+    reader.instructions = "changed"
+    assert frozen != runner.engine_id(reader, reviewer)
+    reader.instructions = "instructions"
+    seen = []
+
+    def respond(operation, snapshot):
+        name = snapshot.profile["model"]
+        seen.append(name)
+        runner.budget._record_attempt(str(len(seen)), Decimal(0))
+        return SimpleNamespace(model=name, result="ok")
+
+    def trial(pdf, first, last, language, ask, verify, **kw):
+        for role in ("read", "review", "edit"):
+            ask(role, {}, role)
+        verify("check", {}, "verify")
+        return {"seal": "test"}
+
+    monkeypatch.setattr("backend.services.agent_execution.run_sync", respond)
+    monkeypatch.setattr("backend.services.agent_execution.operation_session", lambda _: nullcontext())
+    monkeypatch.setattr(runner.budget, "active", lambda: True)
+    monkeypatch.setattr(runner.budget, "session", lambda *_: nullcontext())
+    monkeypatch.setattr(runner.budget, "trial_limit", lambda *_: nullcontext())
+    monkeypatch.setattr(runner, "_run", trial)
+    monkeypatch.setattr(runner, "compact", lambda x: x)
+    result = runner.run_sample(reader, "id", Decimal("0.1"), tmp_path, 1, tmp_path / "out",
+                               tmp_path / "stop", reviewer=reviewer, expected_engine=frozen)
+    assert seen == ["author", "author", "author", "judge"]
+    assert not result["shared_model"] and result["verifier_key"] == q.profile(reviewer).key

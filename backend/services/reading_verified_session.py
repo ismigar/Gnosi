@@ -22,6 +22,7 @@ def _run(runtime, claims, citations, seed, identity):
                 or runtime.count_tokens(prompt, output_schema=schema) >= identity.context):
             raise ValueError("Changed verifier or insufficient context")
         operation = runtime._structured_operation(prompt, schema, 240, 1, dict(
+            **({"reading_review_output": 2560} if schema == fragments.SCHEMA and len(claims) <= 24 else {}),
             reading_review_notes=len({v["page"] for v in citations.values()}),
             reading_pinned=True, reading_result_cache=False, reading_single_attempt=True))
         with operation_session(runtime.snapshot), reading_budget.attempted_requests(include_free=True) as calls:

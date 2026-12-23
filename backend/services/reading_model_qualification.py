@@ -47,7 +47,7 @@ def profile(runtime, contract=None):
     revision = canonical_hash([runtime.identity, runtime.provider_base_url, runtime.performance_options,
                                runtime.skill_id, runtime.snapshot.revision, runtime.snapshot.skill_versions,
                                runtime.snapshot.behavior_resources, runtime.instructions, runtime.synthesis_only,
-                               runtime.snapshot.catalog_revision, "qualification-v1"])
+                               runtime.snapshot.catalog_revision, "fragments-2560-v2" if contract == "fragments" else "qualification-v1"])
     return Profile(runtime.provider, runtime.model, role, contract, revision, runtime.input_budget,
                    canonical_hash(rates) if rates else "")
 

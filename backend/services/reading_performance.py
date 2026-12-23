@@ -39,6 +39,12 @@ def output_allowance(request: AgentOperation) -> int:
         if isinstance(envelope, dict) and envelope.get("phase") == "verify":
             review_output = 8192
     planned = request.options.get("reading_review_output")
+    # A bounded fragment verdict contains IDs and enums, never note prose.
+    if (request.operation == "knowledge.process-source.phase" and request.max_model_calls == 1
+            and request.options.get("reading_pinned") is True and type(planned) is int and planned == 2560):
+        from backend.services.reading_hybrid_review import SCHEMA
+        if request.output_schema == SCHEMA:
+            return planned
     # Only a prepriced, single-call visual redistribution can borrow one
     # extra block of 2048 tokens from the eliminated middle request.
     borrowed = (planned == 18432 and review_count >= 2 and request.max_model_calls == 1

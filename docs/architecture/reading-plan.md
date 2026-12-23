@@ -561,6 +561,30 @@ and read-only inspection of the configured profiles. Neither configured
 role has qualifying evidence under this contract. No new provider use,
 new books, or improvement in semantic accuracy is claimed.
 
+#### Separate reader and verifier trials (3.21.1 to 3.21.5)
+
+For a paired blind trial pass the reviewer to both the engine fingerprint
+and the metered runner. Require two distinct priced models in one scope.
+The reader drafts, reviews and edits. The reviewer alone performs the
+final independent check. Record the model per call and seal both identities.
+A fragment qualification is a prerequisite for this trial. It does not
+certify a whole draft. The single-model diagnostic remains available.
+
+The pinned fragment protocol limits responses for up to 24 claims to
+2,560 output tokens. Use the same allowance for reservation and execution.
+A truncated response cannot qualify. Keep the two 24-control panels separate.
+Stop if either fails before resuming the 15 historical blocks. Only a
+passing regression opens the four-work pilot and eight-work extension.
+Project costs per book only after measuring the full reading workflow.
+
+The first panel passed all 42 votes for 0.03062950 USD within 0.08 USD.
+The independent synthetic holdout cost 0.03031450 USD. Its 42 votes
+matched the expected relations. Three evidence selections across two
+controls included an extra sentence identifying an antecedent. The frozen
+key required the second sentence alone. Exact selection failed. Do not
+change keys after seeing predictions. Independently validate the treatment
+of cross-sentence references before a new blind test.
+
 ### Offline source path
 
 Run `python -m backend.services.reading_source_run PYTHON MODEL PDF NEW_JSON FIRST LAST --language ca`
@@ -670,12 +694,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21 bis automatic role qualification |
+| Measure | 3.21.1 paired transport and 3.21.2 verifier qualification |
 | --- | --- |
-| Plan progress | 3.20 passed. 3.21 failed. 3.22 implemented, live execution blocked |
-| General improvement demonstrated | Offline role and model switching tested. No new semantic accuracy evidence |
-| Case dependencies | Sealed regression replay and simulated providers. No transfer of scores across profiles |
-| Actual autonomy | 0/4 accepted. Four drafts withheld. 0/16 essential ideas delivered |
-| Cumulative provider cost | Estimated 4.00232779 USD, prior reading pilots 0.04168556 USD and hybrid trials 0.02040644 USD |
-| Deviations | No provider calls. Both configured profiles pending, 336 untouched and 24 incomplete |
-| Next planned action | Validate a frozen profile on independent controls before any autonomous use. Keep reserved books sealed |
+| Plan progress | 3.21.1 tested offline. 3.21.2 pilot passed, holdout failed. 3.21.3 to 3.21.5 and live 3.22 blocked |
+| General improvement demonstrated | 48/48 correct relations on synthetic controls. Exact evidence matched 81/84 votes |
+| Case dependencies | Prior regression and new disjoint holdout scored separately. No revised labels or exemptions |
+| Actual autonomy | No new books. Prior result 0/4 accepted and 0/16 essential ideas delivered |
+| Cumulative provider cost | Estimated 4.06327179 USD including 0.06094400 USD of this 1.50 USD allocation. No holds |
+| Deviations | No qualification installed. Both profiles pending. 336 untouched and 24 incomplete historical checks |
+| Next planned action | Audit reference completeness offline before another independent holdout. Keep reserved books sealed |
