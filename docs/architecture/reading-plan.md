@@ -5,6 +5,28 @@ The 42 known readings measure regression. Their score cannot establish generaliz
 This is the durable stage record for [project instructions](../../AGENTS.md).
 Keep source excerpts, labels, prompts and per-book records private.
 
+## Live double review of the four retired 3.27 windows
+
+Reused all eight sealed reader responses. Requested all 91 fields twice on
+unchanged drafts, with independent verification blind to the first judgments.
+This diagnostic deliberately obtained the second pass even when the first
+would have stopped processing. No generation, edits or releases followed.
+One response hit 4,096 tokens. A single retry kept the same targets, evidence
+and schema and requested shorter reasons. Its judgments close the missing
+panel for diagnostic purposes only.
+
+All 24 panels returned parseable responses after recovery. Only 12 passed
+structural expansion. The first rejection in ten panels was evidence outside
+the cited spans, one used the same note for a cross-note reference and one
+left a target without a qualifying verdict. Both passes of one window passed
+expansion but contained unresolved uncertainty. No window cleared both gates.
+Raw omission and contradiction labels can overlap and remain unadjudicated.
+
+The 25 settled reviewer requests cost 0.834962 USD including the truncated
+attempt and retry. The authorized 0.90 USD cap left 0.065038 USD unused.
+This measures four excerpts only. Review the saved evidence bindings offline
+before considering further live testing. Keep full verification and abstention.
+
 ## Semantic risk in shadow after 3.27
 
 First review still covers every field with a source ID and a reason. Planned panels
@@ -1182,9 +1204,9 @@ a mechanism. Never count manual intervention as autonomous success.
 | 3.29 | Three complete chapters from new works. Cross-window synthesis, continuity and the same thresholds | 0.55 |
 | 3.30 | Independent generalization, cost and uncertainty audit before a phase 4 decision | 0 |
 
-Only 3.27 was authorized for the current pilot. Future amounts are proposals.
-Estimated phase 3 spend is 4.56531686 USD with no holds. Joint trials used
-0.56298907 of 1.50 USD, leaving 0.93701093 USD of that ceiling. Recheck balances, authorization and worst-case request
+The 3.27 pilot and its capped double review are closed. Future amounts are proposals.
+Estimated phase 3 spend is 5.40027886 USD with no holds. Joint trials used
+1.39795107 of 1.50 USD, leaving 0.10204893 USD of that ceiling. Recheck balances, authorization and worst-case request
 costs before any future dispatch. Keep any tighter existing cap. The pilot used
 0.02378382 USD for planning and drafting and 0.055211 USD for one incomplete review. For whole books
 target 1–3 EUR, cap at 5 EUR including failed attempts, use an explicit
@@ -1216,12 +1238,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.27 offline screening |
+| Measure | 3.27 live double review |
 | --- | --- |
-| Plan progress | Four archived drafts reached review. Live result remains 0/4. Extension blocked |
-| General improvement demonstrated | 8.4% fewer estimated input tokens versus 26 panels. 11 first and 13 independent panels, 91/91 units each pass |
-| Case dependencies | Four retired works. No title, author or example rules. No expected answers used in recovery |
-| Actual autonomy | Unverified. No complete semantic review available. Prior delivered essentials 0/16 |
-| Cumulative provider cost | Estimated 4.56531686 USD overall. Joint trials 0.56298907 USD. No additional spend |
-| Deviations | Simulated responses. No demonstrated selectivity or live cost reduction |
-| Next planned action | Stop before any live testing. Do not infer semantic equivalence or budget sufficiency from a transport benchmark |
+| Plan progress | Four archived drafts reviewed twice. 0/4 passed. Extension blocked |
+| General improvement demonstrated | 24/24 panel responses recovered in budget. Only 12/24 structurally valid |
+| Case dependencies | Retired windows, no expected labels or book rules. No generalization claim |
+| Actual autonomy | Diagnostic only. No autonomous release. Prior delivered essentials 0/16 |
+| Cumulative provider cost | Estimated 5.40027886 USD overall. Joint trials 1.39795107 USD. No reservations outstanding |
+| Deviations | Blinded second pass despite initial veto. One output-limit retry with shorter reasons |
+| Next planned action | Audit archived citation bindings offline. No new spend or promotion |
