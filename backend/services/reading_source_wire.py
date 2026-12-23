@@ -86,25 +86,30 @@ def _split(text: str) -> list[str]:
     return spans
 
 
-# Bound requested output independently of the size of the source window.
-_PANEL_UNITS = 8
+# Offline calibration on completed panels. Allow for non-visible output and
+# serialization overhead. This forecasts capacity, it never truncates checks.
+_OUTPUT_LIMIT = 4096
+_OUTPUT_MARGIN = 1536
+_CHECK_TOKENS = 96
 
 
-def _panels(pairs, *, screening=False, links=()):
-    """Bound required output, accounting for extra checks on provisional spans."""
-    limit = 12 if screening else _PANEL_UNITS
-    panel = {}
-    seen = set()
-    load = 0
+def _panels(pairs, *, notes=(), links=()):
+    """Pack whole fields in reading order, charging shared evidence once per panel."""
+    allowance = (_OUTPUT_LIMIT - _OUTPUT_MARGIN) // _CHECK_TOKENS
+    panel, seen, load = {}, set(), 0
     for key in sorted(pairs, key=lambda k: pairs[k][0]):
         i, text = pairs[key]
-        cost = 1 + int(screening and len(text) > 240)
-        extra = sum(link["note"] == i for link in links) if screening else 0
-        if panel and load + cost + (0 if i in seen else extra) > limit:
+        # Three judgments per field on average, with extra room for longer claims.
+        cost = 3 + max(0, len(text) - 1) // 240
+        spans = len(notes[i - 1]["citations"]) if notes else 0
+        # The base estimate includes ordinary citation sets. Charge for
+        # additional groups of three spans and each provisional check.
+        extra = (max(0, spans - 6) + 2) // 3 + sum(link["note"] == i for link in links)
+        if cost + extra > allowance:
+            raise ValueError("Single review field exceeds estimated output budget")
+        if panel and load + cost + (0 if i in seen else extra) > allowance:
             yield panel
             panel, seen, load = {}, set(), 0
-        if cost + extra > limit:
-            raise ValueError("Too many provisional checks for one panel")
         load += cost + (0 if i in seen else extra)
         seen.add(i)
         panel[key] = pairs[key]
@@ -115,7 +120,8 @@ def _panels(pairs, *, screening=False, links=()):
 def _review_parts(transport, role, payload, notes, pairs, catalog, links):
     checks, flagged = [], []
     screening = role == "review" and "inventory" in payload
-    for panel in _panels(pairs, screening=screening, links=links):
+    panels = list(_panels(pairs, notes=notes, links=links))
+    for panel in panels:
         request = dict(payload, check_units=list(panel))
         request["instruction"] += (
             " Limit target to check_units. Check each target"

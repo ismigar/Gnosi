@@ -5,6 +5,36 @@ The 42 known readings measure regression. Their score cannot establish generaliz
 This is the durable stage record for [project instructions](../../AGENTS.md).
 Keep source excerpts, labels, prompts and per-book records private.
 
+## Output sizing after the selective 3.28 pilot
+
+The [selective verification pilot](reading-plan-3.28.md) stopped at the
+4,096-token limit. The original eight-work expansion remains blocked.
+No new provider request was made for this sizing exercise.
+
+Across 485 archived judgments, the mean was about three judgments per
+field and the 95th percentile of compact projected judgment size was
+92 tokens. The largest observed difference between paid output and visible
+response tokens across 24 complete replies was 1,404. Two truncated attempts
+cannot establish the size of their missing output.
+
+Reserve 1,536 tokens and budget 96 per judgment. Charge for long fields,
+citation sets beyond six spans and every provisional link in each affected
+panel. Preflight the entire pass before dispatch. Preserve all targets and
+source context, including cross-panel references. Both passes keep all gates.
+
+On these same four windows, 28 panels replaced 24. A more conservative
+38-panel configuration was rejected for its extra calls. Peak compact
+response projection fell from 2,350 to 1,688 tokens, or 3,224 including
+the reserve. Estimated prompt text increased from 106,674 to 126,210
+tokens before caching, excluding system instructions and schema. These are
+offline o200k_base estimates. They do not predict actual spend or prove
+that a new response will fit. The same data informed calibration and replay.
+
+All 91 fields were assigned once per pass. The 21 reconstructible panels
+out of 28 are a regrouping of old judgments. Four missing direct verdicts,
+nine unresolved cross-note records, fifteen pending proposals and three
+uncertainties remain. No window passed.
+
 ## Offline field and evidence contract after 3.27
 
 Version 6 binds a panel target, a direct verdict or a covering field anywhere
@@ -1249,7 +1279,7 @@ a mechanism. Never count manual intervention as autonomous success.
 | 3.30 | Independent generalization, cost and uncertainty audit before a phase 4 decision | 0 |
 
 The 3.27 pilot and its capped double review are closed. Future amounts are proposals.
-Estimated phase 3 spend is 5.40027886 USD with no holds. Joint trials used
+Estimated phase 3 spend is 5.45689086 USD with no holds, including the separate 0.056612 USD pilot. Earlier joint trials used
 1.39795107 of 1.50 USD, leaving 0.10204893 USD of that ceiling. Recheck balances, authorization and worst-case request
 costs before any future dispatch. Keep any tighter existing cap. The pilot used
 0.02378382 USD for planning and drafting and 0.055211 USD for one incomplete review. For whole books
@@ -1282,12 +1312,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.27 offline evidence contract |
+| Measure | 3.28 offline output sizing |
 | --- | --- |
 | Plan progress | Four archived drafts reviewed twice. 0/4 passed. Extension blocked |
-| General improvement demonstrated | Direct and covering IDs separated. 18/24 archived panels reconstructible |
+| General improvement demonstrated | Lower projected peak with 28 panels. No prospective validation |
 | Case dependencies | Retired windows, no expected labels or book rules. No generalization claim |
 | Actual autonomy | Diagnostic only. No autonomous release. Prior delivered essentials 0/16 |
-| Cumulative provider cost | Estimated 5.40027886 USD overall. Joint trials 1.39795107 USD. No reservations outstanding |
-| Deviations | Offline contract translation only. No new provider spend |
+| Cumulative provider cost | Estimated 5.45689086 USD overall. Earlier joint trials 1.39795107 USD. No reservations outstanding |
+| Deviations | Offline regrouping only. No new provider spend |
 | Next planned action | Require independent prospective evidence before promotion. No live authorization |

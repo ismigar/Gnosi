@@ -258,15 +258,27 @@ def test_inventory_must_bind_to_current_source_and_one_note():
             ask(INVENTORY, dict(source=source))
 
 
-def test_screening_accounts_for_link_checks_and_long_claims():
+def test_output_budget_accounts_for_links_text_and_repeated_citations():
     from backend.services.reading_source_wire import _panels
 
     fields = {f"N1S{i}": (1, "short") for i in range(13)}
     fields["N1S0"] = (1, "x" * 241)
-    panels = list(_panels(fields, screening=True, links=[dict(note=1), dict(note=1)]))
-    assert [len(p) for p in panels] == [9, 4]
+    panels = list(_panels(fields, links=[dict(note=1), dict(note=1)]))
+    assert [len(p) for p in panels] == [7, 6]
     assert [key for p in panels for key in p] == list(fields)
     assert [len(p) for p in _panels(fields)] == [8, 5]
+    dense = [dict(citations=[{}] * 24)]
+    assert [len(p) for p in _panels(fields, notes=dense)] == [6, 6, 1]
+
+
+def test_oversized_late_field_abstains_before_any_request():
+    text = "One small statement."
+    notes = [dict(title="Short", body_md=text, thesis=[], citations=[dict(page=1, quote=text)])
+             for _ in range(6)]
+    notes[-1]["title"] = "Very long title " * 400
+    ask = compact(lambda *_: pytest.fail("No partial paid dispatch"))
+    with pytest.raises(ValueError, match="output budget"):
+        ask(_REVIEW, dict(source=[dict(page=1, text=text)], notes=notes))
 
 
 def test_cross_panel_coverage_is_supplemental_and_proposals_block():
