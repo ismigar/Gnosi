@@ -6,6 +6,7 @@ import re
 from backend.domains.llm_wiki.claim_alignment import CONDITION, clauses, incompatible, terms
 from backend.domains.llm_wiki.claim_predicates import _NEG
 from backend.domains.llm_wiki.claim_roles import _CAUSE
+from backend.services.reading_claim_logic import counterexample, implication
 
 # Necessary and sufficient conditions are not interchangeable. Compare cue roles
 # before comparing content, allowing the condition to move to the front.
@@ -22,7 +23,6 @@ _ABILITY = re.compile(r"\b(?:can|pot|poden|puede|pueden|peut|peuvent)\b", re.I)
 _ASSERTION = re.compile(
     r"\b(?:is|are|was|were|has|have|will|must|does|did|shall|és|es|són|son|està|está|estava|"
     r"serà|será|seran|serán|era|eren|va|van|ha|han|hay|fou|fue|est|sont|sera|doit)\b", re.I)
-_LINK = re.compile(r"\b(?:(only |només |solo |sólo |seulement )?(?:if|si)|unless)\b", re.I)
 _WORD = re.compile(r"[^\W\d_]+")
 _AUX = frozenset(("do does did is are was were be been will would can could may might must have has had "
                   "es se s ha han va van ser és són està estan está fue fueron el la les els los un una "
@@ -30,7 +30,8 @@ _AUX = frozenset(("do does did is are was were be been will would can could may 
 
 
 def _condition(text: str) -> str:
-    if _REQUIRED.search(text) or (_WITHOUT.search(text) and _INABILITY.search(text)):
+    if (_REQUIRED.search(text) or (_IF.search(text) and re.search(r"\b(?:only|només|solo|sólo)\b", text, re.I))
+            or (_WITHOUT.search(text) and _INABILITY.search(text))):
         return "necessary"
     if _IF.search(text):
         return "sufficient"
@@ -53,21 +54,6 @@ def _same_word(a: str, b: str) -> bool:
                       any(a == b + ending or b == a + ending for ending in ("s", "es")))
 
 
-def _implication(text: str):
-    """For a single explicit if/only-if, recover the direction independent of word order."""
-    links = list(_LINK.finditer(text))
-    if len(links) != 1 or links[0][0].casefold() == "unless":
-        return None
-    link = links[0]
-    main, condition = text[:link.start()], text[link.end():]
-    if not main.strip():
-        condition, _, main = condition.partition(",")
-    event, premise = set(_content(main)), set(_content(condition))
-    if event and premise and event != premise:
-        return (event, premise) if link[1] else (premise, event)
-    return None
-
-
 def _topic(text: str, source: str) -> bool:
     """A heading with an asserted predicate cannot use the subject-only exception."""
     if _ASSERTION.search(text) or _ABILITY.search(text) or _NEG.search(text) or _condition(text):
@@ -78,10 +64,10 @@ def _topic(text: str, source: str) -> bool:
 
 def _qualifier_conflict(text: str, source: str, heading: bool) -> bool:
     left, right = _condition(source), _condition(text)
-    prior, current = _implication(source), _implication(text)
-    if prior and current and prior == current[::-1]:
-        return True
-    if left != right and left and not (prior and current and prior == current):
+    prior, current = implication(source), implication(text)
+    if prior and current and {prior.premise, prior.consequence} == {current.premise, current.consequence}:
+        return counterexample(prior, current) is not None
+    if left != right and left:
         # A topic label need not repeat an entire conditional proposition.
         if not heading or not _topic(text, source):
             return True

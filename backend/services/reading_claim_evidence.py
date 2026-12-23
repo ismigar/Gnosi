@@ -5,6 +5,7 @@ import json
 import re
 
 from backend.services.reading_claim_guard import conflict
+from backend.services.reading_claim_logic import challenge
 from backend.services.reading_local_trial import Ask
 from backend.services.reading_shadow_context import Row
 from backend.services.reading_shadow_plan import answer, subset
@@ -52,10 +53,15 @@ def assess_claim(key: str, text: str, units: Row, ask: Ask) -> Row:
                 or ((relation == "supported" or ids != []) and not subset(ids, passages))):
             raise ValueError("Unbound judgment")
         refs = list(dict.fromkeys(units[i]["source"] for i in ids))
-        veto = relation == "supported" and conflict(text, [passages[i] for i in ids], heading=heading)
-        return dict(decision, refs=refs, veto=veto)
+        quotes = [passages[i] for i in ids]
+        objection = challenge(text, quotes) if relation == "supported" else {}
+        veto = relation == "supported" and (bool(objection) or conflict(text, quotes, heading=heading))
+        verdict = relation
+        if veto:
+            verdict = "contradicted" if objection.get("contradiction") else "insufficient"
+        return dict(decision, refs=refs, veto=veto, verdict=verdict, objection=objection)
     except (ValueError, KeyError, TypeError, RuntimeError) as exc:
-        return dict(relation="unverified", refs=[], evidence=[], veto=False, issue=type(exc).__name__)
+        return dict(relation="unverified", verdict="insufficient", refs=[], evidence=[], veto=False, issue=type(exc).__name__)
 
 
 def confirm_overlap(key: str, text: str, check: Row, units: Row, global_refs: list[str], ask: Ask) -> Row:

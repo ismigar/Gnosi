@@ -351,6 +351,57 @@ scope, test necessity and sufficiency in both directions, and challenge
 unsupported inferences independently of evidence selection. Require new
 controls before reconsidering the gate. Preserve the eight reserved books.
 
+#### Logical verification experiment
+
+Following the design review, the diagnostic now builds a partial frame
+from each positively judged assertion and its selected passages. It
+recognizes some subjects, predicates, objects, polarity markers, quantities,
+modalities and speakers. Missing roles are unknown. This is a shallow
+parser, especially across languages. It cannot certify semantic identity.
+
+For one explicit implication, preserve the order of the terms on either
+side. Compare the direction of sufficient and necessary conditions and
+the polarity of exceptions. Enumerate at most 16 assignments to the
+propositions. A world in which the source holds and the assertion fails
+blocks that proof. With different proposition names it may reflect an
+unrecognized paraphrase. The same limitation applies when several
+passages are needed together. Keep uncertainty separate from contradiction.
+
+Challenge added causal links, reported statements, intentions, obligations
+and numbers even if the model selected a valid citation. Each source check
+keeps the raw relation and a separate verdict. An unverified response or
+an unresolved objection counts as insufficient. A direct polarity conflict
+can yield a contradiction. Both block the note. Passing these checks alone
+cannot authorize a note or an edition. The existing whole-note,
+page and publication controls still apply.
+
+Freeze the code before constructing the 24 new synthetic scenarios.
+Each yields four pairs across languages and histories. Keep the answer
+key outside inference. The same 384 local replies were scored under
+both implementations. Known sets used exact request replay. Two new
+vetoes removed retries in the retired notes, so only 104 of 106 verified
+replies were needed, in original order.
+
+| Sample | Distinguished pairs | Unsupported accepted | Faithful rejected |
+| --- | ---: | ---: | ---: |
+| Three previous sets | 151 → 130 of 288 | 72 → 60 | 68 → 101 |
+| New set | 28 → 32 of 96 | 11 → 5 | 57 → 59 |
+
+The new set had no unusable decisions. Only 31 of the 32 successes
+blocked the altered claim itself. Conditions remained at 0/12 and
+negation at 2/12 for complete notes. The target claim alone distinguished
+4/12 and 8/12 respectively. Across all mechanisms, 23 of the 59 rejected
+faithful notes passed the target check. Both model checks together
+rejected 37 faithful notes before vetoes. Structural checks rejected 22
+more and prevented ten false approvals. Four of the five remaining
+false approvals involved added inferences.
+
+In the 16 retired notes, one of six disputed statements was blocked
+directly, up from zero. Seven of 26 supported statements were blocked,
+up from four. Four passing notes still contain a disputed statement.
+None of the prespecified quality targets was reached. Keep this experiment
+in the isolated shadow path. Do not promote it or tune on these sets.
+
 ### Offline source path
 
 Run `python -m backend.services.reading_source_run PYTHON MODEL PDF NEW_JSON FIRST LAST --language ca`
@@ -460,12 +511,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21 claim evidence diagnostic |
+| Measure | 3.21 logical verification diagnostic |
 | --- | --- |
 | Plan progress | 3.20 passed. 3.21 failed. 3.22 implemented, live execution blocked |
-| General improvement demonstrated | 46/96 pairs distinguished, 24/96 unsupported accepted, 28/96 faithful rejected. No evidence of reliable book-level approval |
-| Case dependencies | Two regression sets, 24 new synthetic scenarios and four retired drafts scored separately. No reference labels or prior verdicts in requests |
+| General improvement demonstrated | Fewer false approvals, more faithful rejections. 32/96 new pairs distinguished, 5 false approvals and 59 faithful notes rejected |
+| Case dependencies | 288 regression pairs, 96 new pairs and 16 retired notes. Labels isolated from inference |
 | Actual autonomy | 0/4 accepted. Four drafts withheld. 0/16 essential ideas delivered |
 | Cumulative provider cost | Estimated 3.98192135 USD, 3.21 total 0.04168556 USD, offline delta 0 USD |
 | Deviations | Shadow decisions changed. No editorial corrections or pilot score changes. Shared model for both checks |
-| Next planned action | Redesign scope and inference checks after two corrections. Keep the eight held-out books sealed |
+| Next planned action | Keep approval disabled. Review whether separate source alignment can resolve unrecognized paraphrases before further corrections. Preserve all eight reserved books |
