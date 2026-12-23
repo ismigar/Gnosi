@@ -585,6 +585,30 @@ key required the second sentence alone. Exact selection failed. Do not
 change keys after seeing predictions. Independently validate the treatment
 of cross-sentence references before a new blind test.
 
+#### Cross-sentence evidence audit
+
+Require the smallest set of fragments that identifies the referent and
+establishes the relation. Read the selected text without borrowing an
+entity from the claim. If a pronoun, omitted subject or quantifier loses
+its referent when an earlier fragment is removed, include that fragment.
+For insufficient support retain the closest relevant evidence with its
+referent. Exclude optional background and unrelated neighbors. Adjacency
+alone never licenses a fragment. Flag ambiguous references for independent
+adjudication before freezing any new benchmark.
+
+For a new panel, freeze the full minimal sets in the standard location
+key before inference. For historical diagnostics, annotate every source
+with an explicit list of additional required indices, empty if none.
+Pin the annotation separately against the input and original location key.
+Use `tests/manual/reading_evidence_audit.py` after replay to compare both
+exact scores on identical decisions. Report newly exposed omissions as
+well as resolved mismatches. Never register the retrospective score.
+
+Replaying four archived responses resolved three interval mismatches and
+exposed one previously missed antecedent. The pilot remained at 42/42.
+The second panel changed from 39/42 to 41/42 exact selections. All 48
+relations matched. Both measurements fail the complete evidence criterion.
+
 ### Offline source path
 
 Run `python -m backend.services.reading_source_run PYTHON MODEL PDF NEW_JSON FIRST LAST --language ca`
@@ -694,12 +718,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.21.1 paired transport and 3.21.2 verifier qualification |
+| Measure | 3.21.2 retrospective evidence audit |
 | --- | --- |
 | Plan progress | 3.21.1 tested offline. 3.21.2 pilot passed, holdout failed. 3.21.3 to 3.21.5 and live 3.22 blocked |
-| General improvement demonstrated | 48/48 correct relations on synthetic controls. Exact evidence matched 81/84 votes |
-| Case dependencies | Prior regression and new disjoint holdout scored separately. No revised labels or exemptions |
+| General improvement demonstrated | 48/48 correct synthetic relations. Original exact evidence 81/84. Retrospective exact evidence 83/84 |
+| Case dependencies | Manual antecedent annotation after exposure. Original keys preserved. No new blind evidence |
 | Actual autonomy | No new books. Prior result 0/4 accepted and 0/16 essential ideas delivered |
-| Cumulative provider cost | Estimated 4.06327179 USD including 0.06094400 USD of this 1.50 USD allocation. No holds |
+| Cumulative provider cost | Estimated 4.06327179 USD including prior trials. Offline audit 0 USD. No holds |
 | Deviations | No qualification installed. Both profiles pending. 336 untouched and 24 incomplete historical checks |
-| Next planned action | Audit reference completeness offline before another independent holdout. Keep reserved books sealed |
+| Next planned action | Freeze independently checked minimal sets before a fresh holdout. Keep reserved books sealed |

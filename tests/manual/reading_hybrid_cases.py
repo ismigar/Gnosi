@@ -56,3 +56,49 @@ def test_literal_but_irrelevant_fragment_blocks_the_pilot():
     rows[3]["second"]["spans"][0].update(start=0, end=6, quote="First.")
     assert evaluate()["location_errors"] == [[3, "second"]]
     assert not evaluate()["passed"]
+
+
+def test_antecedents_are_required_and_unrelated_neighbors_stay_excluded():
+    from reading_evidence_audit import audit_evidence
+
+    labels = ["supported", "contradicted", "insufficient", "supported"] * 6
+    batch = [dict(source="Two dogs ran. Neither fell. It rained.", note=1) for _ in labels]
+    context = dict(fragment="a", start=0, end=13, quote="Two dogs ran.")
+    core = dict(fragment="b", start=14, end=27, quote="Neither fell.")
+    distractor = dict(fragment="c", start=28, end=38, quote="It rained.")
+    rows = []
+    for i, label in enumerate(labels):
+        vote = dict(relation=label, citation=str(i), page=1, fragments=["a", "b"], spans=[context, core])
+        rows.append(dict(first=vote, second=deepcopy(vote), verdict=label, warning=""))
+    report = dict(input=canonical_hash(batch), results=rows)
+    locations = [[1] for _ in rows]
+    lock = dict(input=report["input"], locations=canonical_hash(locations),
+                key=canonical_hash([report["input"], labels]))
+    ref = dict(protocol="minimal-antecedents-v1", input=lock["input"], original=lock["locations"],
+               antecedents=[[0] for _ in rows])
+    pin = canonical_hash(ref)
+
+    def evaluate(key=pin):
+        return audit_evidence(batch, report, canonical_hash(report), labels, lock, locations, ref, key)
+
+    result = evaluate()
+    assert result["diagnostic_only"] and not result["original"]["passed"] and result["revised"]["passed"]
+    rows[0]["second"].update(fragments=["b"], spans=[core])
+    rows[1]["first"].update(fragments=["a"], spans=[context])
+    rows[2]["second"].update(fragments=["a", "b", "c"], spans=[context, core, distractor])
+    rows[3]["first"]["relation"] = "insufficient"
+    result = evaluate()
+    assert result["introduced"] == [(0, "second")]
+    assert result["revised"]["location_errors"] == [[0, "second"], [1, "first"], [2, "second"]]
+    assert result["revised"]["errors"] == [3]
+    assert not result["revised"]["passed"]
+    ref["antecedents"][0] = []
+    with pytest.raises(ValueError):
+        evaluate()
+    for bad in ([1], [3], [False], [-1], [0, 0]):
+        ref["antecedents"][0] = bad
+        with pytest.raises(ValueError):
+            evaluate(canonical_hash(ref))
+    ref["antecedents"].pop()
+    with pytest.raises(ValueError):
+        evaluate(canonical_hash(ref))
