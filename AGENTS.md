@@ -48,3 +48,10 @@
   superseded successful backup archives. Preserve source, logs, receipts, user
   profiles, vaults, databases and incomplete installations. Unknown legacy runs
   require explicit validation before migration; never fabricate success receipts.
+
+## Book reading and editorial evaluation
+
+- Before any reading-engine change or evaluation, read the [reading plan](docs/architecture/reading-plan.md). Complete its five preflight questions in the existing task checkpoint. Stop a line of work that cannot justify a general mechanism or an unseen-book test. Explain strategy changes against the plan before acting. Respect the user's scope and budget.
+- Never branch on an author, title, passage, fixture ID or expected answer to improve a result. Keep evaluation references, human edits and prior verdicts out of generation, repair, selection and approval. Report assisted, replayed and autonomous results separately. Known cases measure regression only.
+- Count attempts by failure mechanism across sessions. After two correction iterations, pause that approach for a design review before any third attempt. Prefer offline checks, reuse only matching evidence and never tune during a blind run.
+- At each stage boundary update the plan's tracking table and obtain independent Gauntlet review of the frozen candidate, including leakage, overfitting and alignment with the plan. Reuse an applicable integrated review. Without evidence or review, record the stage as incomplete.

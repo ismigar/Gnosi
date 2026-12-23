@@ -1139,8 +1139,9 @@ def test_reading_flex_is_scoped_to_supported_direct_phases(runtime, monkeypatch,
 
 
 @pytest.mark.parametrize("model_calls", [1, 3])
-@pytest.mark.parametrize(("marked_read_timeout", "expected_calls"), [(True, 2), (False, 1)])
-def test_reading_retries_one_standard_socket_timeout_within_call_limit(runtime, monkeypatch, model_calls, marked_read_timeout, expected_calls):
+@pytest.mark.parametrize(("marked_read_timeout", "expected_calls", "single"),
+                         [(True, 2, False), (False, 1, False), (True, 1, True)])
+def test_reading_retries_one_standard_socket_timeout_within_call_limit(runtime, monkeypatch, model_calls, marked_read_timeout, expected_calls, single):
     from openai import APITimeoutError
     import httpx
 
@@ -1155,7 +1156,8 @@ def test_reading_retries_one_standard_socket_timeout_within_call_limit(runtime, 
         raise error
     monkeypatch.setattr(execution, "_operation_response", respond)
     request = AgentOperation(skill_id=snapshot.skill_ids[0], operation="knowledge.process-source.phase",
-                             input="original source", max_model_calls=model_calls)
+                             input="original source", max_model_calls=model_calls,
+                             options={"reading_single_attempt": single} if single else {})
     with execution_scope(scope), pytest.raises(APITimeoutError):
         asyncio.run(execution.execute_operation(request, snapshot=snapshot))
     assert len(calls) == expected_calls

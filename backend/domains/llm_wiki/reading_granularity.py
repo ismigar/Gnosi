@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Literal
+from backend.domains.llm_wiki.reading_strength import STRENGTH
 
 ReadingGranularity = Literal["essential", "balanced", "exhaustive"]
 
@@ -137,12 +138,12 @@ def normalize_granularity(value: object) -> ReadingGranularity:
 def granularity_instruction(granularity: ReadingGranularity, *, claim_memory: bool = False) -> str:
     """Return the extraction prompt guidance for the selected reading granularity."""
     policy = _CLAIM_INSTRUCTIONS if claim_memory else _GRANULARITY_INSTRUCTIONS
-    return policy[normalize_granularity(granularity)]
+    return policy[normalize_granularity(granularity)] + STRENGTH
 
 
 def granularity_review_instruction(granularity: ReadingGranularity) -> str:
     """Return reviewer/repair guidance aligned with the selected reading granularity."""
-    return _GRANULARITY_REVIEW_INSTRUCTIONS[normalize_granularity(granularity)]
+    return _GRANULARITY_REVIEW_INSTRUCTIONS[normalize_granularity(granularity)] + STRENGTH
 
 
 def granularity_estimate_factors(granularity: object) -> GranularityEstimateFactors:

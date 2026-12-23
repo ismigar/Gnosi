@@ -130,3 +130,26 @@ def test_consolidate_overdense_plans_checkpoints_and_is_fail_safe(monkeypatch):
     assert len(engine.state["plans"]["chunk-0"]["notes"]) == 2
     # Failed chunk retains all original notes untouched.
     assert len(engine.state["plans"]["chunk-1"]["notes"]) == 3
+
+
+def test_intensified_merge_preserves_drafts_and_citations(monkeypatch):
+    from copy import deepcopy
+
+    engine = _fake_engine("balanced", chunks_count=4, notes_per_chunk=3)
+    plans = engine.state["plans"]
+    original = deepcopy(plans["chunk-0"]["notes"])
+
+    class Worker:
+        models = ["fake"]
+
+        def ask(self, key, phase, payload, validate, schema):
+            merge = dict(into=1, absorb=[2], title="Idea 1",
+                         body_md="Only explanation of idea 1. Explanation of idea 2.")
+            decision = dict(merge=[merge], keep=[3], drop=[])
+            validate(decision)
+            return decision
+
+    monkeypatch.setattr("backend.domains.llm_wiki.pre_review_consolidation.reading_worker", lambda _r: Worker())
+    consolidate_overdense_plans(engine, "Book overview")
+    assert engine.state["plans"]["chunk-0"]["notes"] == original
+    assert not engine.state.get("invalid_consolidations")

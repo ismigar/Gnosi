@@ -4,6 +4,7 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import TYPE_CHECKING, Any
 
+from backend.domains.llm_wiki.reading_strength import STRENGTH, degree_changed
 from backend.domains.llm_wiki.chunking import encoded, record, records
 from backend.domains.llm_wiki.consolidation_sources import bind_absorbed, clearly_distinct, deduplicate, unique_drafts
 from backend.domains.llm_wiki.reading_concurrency import reading_worker
@@ -212,7 +213,7 @@ def consolidate_overdense_plans(engine: SemanticReader, global_map: str) -> None
                 "into one group. Copy the anchor title and body_md. The reader preserves each original text and citation. "
                 "Propose dropping ONLY purely bibliographic, editorial, or non-substantive items with a concrete reason "
                 "that does not blame a truncation or processing boundary. "
-                "Keep genuinely distinct substantive concepts separate. Account for every 1-based note index once."
+                "Keep genuinely distinct substantive concepts separate. Account for every 1-based note index once." + STRENGTH
             ),
         }
         def _validate(raw: dict[str, object], s: dict[str, object] = schema, n: int = len(notes)) -> None:
@@ -232,6 +233,15 @@ def consolidate_overdense_plans(engine: SemanticReader, global_map: str) -> None
             engine.state.setdefault("invalid_consolidations", []).append(chunk_id)
             continue
         decision: dict[str, Any] = deepcopy(answer)
+        safe = []
+        for merge in decision["merge"]:
+            indices = [merge["into"], *merge["absorb"]]
+            if any(degree_changed((str(notes[int(i) - 1][field]) for i in indices), str(merge[field]))
+                   for field in ("title", "body_md")):
+                decision["keep"].extend(indices)
+            else:
+                safe.append(merge)
+        decision["merge"] = safe
         proposed = records(decision.get("drop"))
         # A reason alone cannot prove that a passage has no substantive content.
         # Keep the draft in joint review and require an independent source audit.

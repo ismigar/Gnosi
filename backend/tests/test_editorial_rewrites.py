@@ -259,3 +259,14 @@ def test_efron_reject_topic_only_title_or_body_that_just_echoes_title():
     title = "La funció d’una font determina el grau de detall bibliogràfic necessari"
     assert isolation_issues(note(1, title, title + "."), rewrite=True)
     assert not isolation_issues(note(1, title, "Les edicions de l'estudi d'Efron importen si se n'estudia l'evolució."))
+
+
+def test_rewrite_cannot_strengthen_title_while_retaining_citations():
+    from backend.domains.llm_wiki.editorial_rewrites import approved
+
+    pair, change = example(), edit()
+    output = change["outputs"][0]
+    output["title"] = pair[1]["title"]
+    assert approved(pair, change, "es")
+    output["title"] = output["title"].replace("determina", "siempre determina")
+    assert not approved(pair, change, "es")
