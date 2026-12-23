@@ -1279,7 +1279,7 @@ a mechanism. Never count manual intervention as autonomous success.
 | 3.30 | Independent generalization, cost and uncertainty audit before a phase 4 decision | 0 |
 
 The 3.27 pilot and its capped double review are closed. Future amounts are proposals.
-Estimated phase 3 spend is 5.50334986 USD with no holds, including 0.103071 USD for both selective pilot attempts. Earlier joint trials used
+Estimated phase 3 spend is 5.55340636 USD with no holds, including 0.1531275 USD for three selective pilot attempts. Earlier joint trials used
 1.39795107 of 1.50 USD, leaving 0.10204893 USD of that ceiling. Recheck balances, authorization and worst-case request
 costs before any future dispatch. Keep any tighter existing cap. The pilot used
 0.02378382 USD for planning and drafting and 0.055211 USD for one incomplete review. For whole books
@@ -1312,12 +1312,12 @@ the frozen candidate, checks and independent verdict in the batch checkpoint.
 The reviewer must inspect input provenance, fixture isolation, counterexamples,
 stage alignment and costs. Block advancement on missing evidence or a failed gate.
 
-| Measure | 3.28 offline joint evidence |
+| Measure | 3.28 version 7 live pilot |
 | --- | --- |
 | Plan progress | [Pilot stopped](reading-plan-3.28.md) after one of two panels. Extension blocked |
-| General improvement demonstrated | Joint clause bindings tested with simulated reviewer judgments. Existing vetoes retained |
+| General improvement demonstrated | Nine joint checks parsed in one panel. Five local vetoes, one of two links confirmed |
 | Case dependencies | Retired windows. No expected judgments in prompts. No generalization claim |
 | Actual autonomy | Mixed replay reconstructed 22/28 panels. No window approved |
-| Cumulative provider cost | Estimated 5.50334986 USD overall. Earlier joint trials 1.39795107 USD. No reservations outstanding |
-| Deviations | Mixed archive replay and separate assisted probe only. No new spend |
-| Next planned action | Evaluate condition scope on independent controls before promotion. No live authorization |
+| Cumulative provider cost | Estimated 5.55340636 USD overall. Earlier joint trials 1.39795107 USD. No reservations outstanding |
+| Deviations | One new review panel with earlier direct judgments. No second pilot panel or extension |
+| Next planned action | Audit local conflict vetoes offline before considering a new pilot |

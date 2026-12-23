@@ -1,5 +1,27 @@
 # Reading plan · 3.28 selective verification
 
+## Version 7 live pilot decision
+
+Stop after the first panel. The reviewer returned 19 checks for eight
+targets in 3,370 output tokens. All targets received direct verdicts and
+the response passed structural validation. Nine checks used joint evidence.
+Five joint judgments across three fields triggered local conflict vetoes.
+These are pending discrepancies, not five confirmed errors in the draft.
+
+One of two cross-note links matched direct evidence. The other linked
+both sentences of a footnote. The archived direct judgment confirmed
+only the second sentence. A joint direct endorsement was unavailable.
+This comparison uses an older contract for the covering field. It cannot
+establish how a fresh version 7 reviewer would judge that field.
+
+No second panel, extension or retry ran. The single call cost 0.0500565 USD
+of the remaining 0.646929 USD. All three attempts together used 0.1531275 USD
+of the original 0.75 USD. The unused 0.5968725 USD remains unspent.
+
+The four-window replay used 450 historical judgments plus the 19 new ones.
+The newest panel replaced the prior pilot panel. Structural reconstruction
+remained at 22/28. All four readings abstained. No notes or gates changed.
+
 ## Joint evidence contract
 
 Version 7 accepts a single literal source ID or an explicit mapping of ordered
