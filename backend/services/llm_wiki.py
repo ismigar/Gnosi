@@ -436,6 +436,16 @@ def process_resource(
         semantic_reading=bool(
             getattr(runtime, "snapshot", None) and runtime.snapshot.behavior_resources
         ),
+        concept_reading=(
+            bool(getattr(runtime, "snapshot", None) and runtime.snapshot.behavior_resources)
+            and not synthesis_only
+            and not draft_source
+            and not (
+                resume_job_id
+                and bool(llm_wiki_storage.load_checkpoint(resume_job_id, "semantic-state"))
+                and not bool(llm_wiki_storage.load_checkpoint(resume_job_id, "concept-state"))
+            )
+        ),
         execution_metadata=execution,
         reviewer=review_runtime,
         legacy_reader_revision=getattr(runtime, "compatible_legacy_revision", None),
