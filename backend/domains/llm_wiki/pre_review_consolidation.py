@@ -265,9 +265,9 @@ def consolidate_overdense_plans(engine: SemanticReader, global_map: str) -> None
             result = deepcopy(plan)
         affected = {int(str(row["note"])) for row in proposed}
         for merge in records(decision.get("merge")):
-            indices = merge["absorb"]
-            if isinstance(indices, list):
-                affected.update(int(str(i)) for i in indices)
+            absorbed = merge["absorb"]
+            if isinstance(absorbed, list):
+                affected.update(int(str(i)) for i in absorbed)
         history[chunk_id] = {"original": plan, "proposal": answer, "decision": decision,
                              "result": deepcopy(result),
                              "audit_segments": sorted({str(notes[i - 1]["source_segment_id"]) for i in affected})}
