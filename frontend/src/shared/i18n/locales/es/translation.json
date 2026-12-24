@@ -4899,6 +4899,7 @@
     "records_restore_failed_other": "No se han podido restaurar {{count}} registros (códigos: {{reasons}})",
     "records_delete_failed_one": "No se ha podido eliminar {{count}} registro (códigos: {{reasons}})",
     "records_delete_failed_other": "No se han podido eliminar {{count}} registros (códigos: {{reasons}})",
+    "trashing_records": "Moviendo registros a la papelera…",
     "records_trashed_one": "{{count}} registro movido a la papelera",
     "records_trashed_other": "{{count}} registros movidos a la papelera",
     "records_redeleted_one": "Vuelto a eliminar {{count}} registro",

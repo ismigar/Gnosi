@@ -4531,6 +4531,7 @@
     "records_restore_failed_other": "Impossible de restaurer {{count}} enregistrements (codes : {{reasons}})",
     "records_delete_failed_one": "Impossible de supprimer {{count}} enregistrement (codes : {{reasons}})",
     "records_delete_failed_other": "Impossible de supprimer {{count}} enregistrements (codes : {{reasons}})",
+    "trashing_records": "Déplacement des enregistrements vers la corbeille…",
     "records_trashed_one": "{{count}} enregistrement déplacé dans la corbeille",
     "records_trashed_other": "{{count}} enregistrements déplacés dans la corbeille",
     "records_redeleted_one": "{{count}} enregistrement supprimé à nouveau",
