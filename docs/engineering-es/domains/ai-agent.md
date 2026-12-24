@@ -866,7 +866,11 @@ Cuando hay que rehacer una primera interpretación, el revisor puede resolver un
 
 Si el revisor deja un pasaje pendiente, Gnosi guarda su ubicación, el motivo y el borrador del lector. La lectura continúa con otros pasajes dentro del mismo límite de gasto. Al reanudarla, Gnosi aprovecha el trabajo ya validado. La síntesis completa requiere que todos los pasajes superen la revisión. Una síntesis parcial puede cubrir solo las notas verificadas.
 
-Al agrupar borradores antes de la revisión, Gnosi conserva el título de la nota principal, los textos originales en el orden de la fuente y las citas. Si algún borrador del grupo propuesto tiene una revisión pendiente, todos los borradores del grupo se mantienen separados. Las pruebas manuales permiten volver a procesar respuestas archivadas sin conexión para comprobar las atribuciones y las correcciones propuestas. Estas pruebas no publican notas.
+Al agrupar borradores antes de la revisión, Gnosi conserva el título de la nota principal, los textos originales en el orden de la fuente y las citas. Los borradores se mantienen separados si alguno está pendiente de revisión o si el texto Markdown combinado superaría los 1.250 caracteres. El límite incluye los títulos internos, los separadores y la sangría.
+
+Al combinar fragmentos, el lector puede conservar dos notas distintas vinculadas a la fuente si la reescritura supondría perder una idea citada. Para comprobarlo, utiliza los borradores originales y las citas sin consultar a ningún modelo. En una lectura real, el lector mantiene las comprobaciones habituales de las afirmaciones dudosas. Las comparaciones bilingües solo se ejecutan en pruebas sin conexión. La coincidencia de un término técnico por sí sola no demuestra que la traducción conserve los matices del contexto.
+
+El inventario editorial sin conexión y las decisiones de revisión simuladas se mantienen separados del punto de control de la lectura real. Las pruebas manuales permiten volver a procesar respuestas archivadas sin conexión para comprobar las atribuciones y las correcciones propuestas. Estas pruebas no publican notas.
 
 Publicar con avisos aprovecha las revisiones, las decisiones editoriales y la síntesis guardadas sin llamar al proveedor de IA. Las notas pendientes conservan el motivo y la fuente. Las comprobaciones inacabadas y los resaltados del PDF quedan pendientes.
 
