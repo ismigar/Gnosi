@@ -10,8 +10,8 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 
 | Périmètre | Décompte |
 | --- | ---: |
-| Backend Python files | 2329 |
-| Backend Python test files | 944 |
+| Backend Python files | 2357 |
+| Backend Python test files | 956 |
 | Frontend JS/TS source files | 2608 |
 | Frontend unit test files | 803 |
 | Registered FastAPI routers | 42 |
@@ -22,7 +22,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 
 | Périmètre | Fichiers | Périmètre fonctionnel |
 | --- | ---: | --- |
-| `backend/` | 2473 | FastAPI, services, models, agents, scheduling, and storage adapters |
+| `backend/` | 2501 | FastAPI, services, models, agents, scheduling, and storage adapters |
 | `frontend/src/` | 2722 | React application, UI behavior, state, and browser integrations |
 | `pipeline/` | 108 | Reusable development and application skills, and deterministic processing tools |
 | `desktop/` | 146 | Desktop lifecycle, backend packaging, IPC, and updates |

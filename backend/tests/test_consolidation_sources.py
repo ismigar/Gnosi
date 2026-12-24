@@ -137,3 +137,14 @@ def test_grouping_keeps_markdown_indentation_in_each_draft(monkeypatch):
     stage.consolidate_overdense_plans(engine, "")
     grouped = engine.state["plans"]["chunk-0"]["notes"][0]
     assert grouped["body_md"] == "    return x + y\n    return z\n\nIdea 2\n\n    draw(x)\n    draw(y)"
+
+
+def test_oversized_lossless_merge_retains_separate_drafts(monkeypatch):
+    engine = _fake_engine(notes_per_chunk=3)
+    plan = engine.state["plans"]["chunk-0"]
+    for draft in plan["notes"][:2]:
+        draft["body_md"] += " Detailed annotations." * 32
+    original = deepcopy(plan["notes"])
+    _worker(monkeypatch, True)
+    stage.consolidate_overdense_plans(engine, "")
+    assert engine.state["plans"]["chunk-0"]["notes"] == original

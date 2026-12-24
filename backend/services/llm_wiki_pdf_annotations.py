@@ -145,6 +145,15 @@ def _page_span(page: _PdfTextPage, index: PageTextIndex, page_index: int, ordina
     if explicit_hyphen:
         return None
     match = index.find(quote, context)
+    if (original is not None and not ordinal and raw_page is not None
+            and ((uncertain and "-" in quote) or (".sc" in quote and (uncertain or match is None)))):
+        from backend.domains.llm_wiki.pdf_quote_matching import verified_layout_span
+        from pypdfium2 import raw
+
+        layout_span = verified_layout_span(index, original(page_index), context, quote,
+                                           lambda pos: raw.FPDFText_IsHyphen(raw_page, pos) == 1)
+        if layout_span is not None:
+            return layout_span
     if uncertain and original is not None:
         extracted = original(page_index)
         spans = []
