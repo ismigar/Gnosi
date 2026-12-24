@@ -126,7 +126,9 @@ def test_build_chapter_windows_keeps_nested_subsections_together() -> None:
 
 def test_bind_span_quote_handles_exact_ocr_soft_hyphen_and_neighbour() -> None:
     origins = _make_origins()
-    origins[0]["segments"][0]["text"] = "La comprensió pro\u00adfundíssima exigeix   sintetitzar les idees."
+    segments = origins[0]["segments"]
+    assert isinstance(segments, list) and isinstance(segments[0], dict)
+    segments[0]["text"] = "La comprensió pro\u00adfundíssima exigeix   sintetitzar les idees."
     windows, spans_by_id = build_chapter_windows(origins, input_budget=64_000)
     valid = [s.span_id for s in windows[0].spans]
 
@@ -198,7 +200,7 @@ def _make_reader(
         load_brain_index=lambda *_a: [],
         dimension_context=lambda *_a: ({}, []),
         build_prompt=lambda *_a: "",
-        generate_text=lambda *_a: ("", "test-model"),
+        generate_text=lambda _prompt, *, user_message="", timeout=60: ("", "test-model"),
         generate_structured=generate_structured,
         parse_plan=lambda _t: {},
         save_checkpoint=save_cp,
@@ -207,10 +209,10 @@ def _make_reader(
             plans,
             origs,
             dims,
-            normalized_text=lambda s: " ".join(s.split()).casefold(),
+            normalized_text=lambda s: " ".join(str(s).split()).casefold(),
             validate_dimensions=validate_ai_dimensions,
         ),
-        apply_plan=lambda *_a, **_kw: {"created": [], "updated": []},
+        apply_plan=lambda *_a, **_kw: {"created": [], "updated": []},  # type: ignore[arg-type]
         sync_annotations=lambda *_a, **_kw: {},
         load_manifest=lambda *_a: {},
         save_manifest=lambda *_a: None,
@@ -399,7 +401,9 @@ def test_concept_reading_merges_n_to_1_groups_citations_and_drops_recaps() -> No
     assert [c["locator"]["page"] for c in first_cits] == [12, 13, 45]
 
     # Dropped transition C2 is recorded in coverage and NOT published as a note.
-    coverage = {row["segment_id"]: row["reason"] for row in plan["coverage"]}  # type: ignore[index]
+    coverage_rows = plan["coverage"]
+    assert isinstance(coverage_rows, list)
+    coverage = {str(row["segment_id"]): str(row["reason"]) for row in coverage_rows}
     assert "Editorial drop:" in coverage["seg-3"]
     assert models
 
@@ -539,3 +543,81 @@ def test_concept_reading_review_merge_into_and_checkpoint_resume() -> None:
     plan2, _ = run_concept(reader2)
     assert calls == []
     assert len(plan2["notes"]) == 1  # type: ignore[arg-type]
+
+
+def test_concept_phase_costs_and_budget_error_propagation() -> None:
+    import pytest
+
+    from backend.domains.vault.knowledge.reading_cost_contracts import ReadingPhaseCosts
+    from backend.services.reading_budget import ReadingBudgetError
+
+    # CR-01: phase_costs matches ReadingPhaseCosts Pydantic contract.
+    validated = ReadingPhaseCosts.model_validate({
+        "reading_usd": 0.42,
+        "visual_usd": 0.0,
+        "corrections_usd": 0.0,
+        "audit_usd": 1.15,
+        "audit_samples": 0,
+    })
+    assert validated.reading_usd == 0.42 and validated.audit_usd == 1.15
+
+    # CR-02 & CR-05: ReadingBudgetError propagates out of Phase 3b, and fallback plan_id avoids collisions.
+    origins = _make_origins()
+
+    def handler(req: dict[str, Any]) -> dict[str, Any]:
+        phase = req["phase"]
+        if phase == "concept-extract":
+            return {
+                "chapter_thesis": "Tesi.",
+                "candidate_ideas": [
+                    {
+                        "title": "Idea 1",
+                        "claim": "Claim 1",
+                        "context_needed": "Ctx 1",
+                        "spans": [{"span_id": "S1", "role": "thesis", "quote": "sintetitzar les idees en paraules pròpies"}],
+                    },
+                    {
+                        "title": "Idea 2",
+                        "claim": "Claim 2",
+                        "context_needed": "Ctx 2",
+                        "spans": [{"span_id": "S4", "role": "argument", "quote": "agrupar les cites que il·lustren el mateix principi"}],
+                    },
+                ],
+            }
+        if phase == "concept-plan":
+            # Deliberately use plan_id N2 and omit C2 so fallback guard must NOT collide with N2.
+            return {
+                "global_summary": "Resum.",
+                "note_plans": [
+                    {"plan_id": "N2", "title": "Nota 2", "candidate_ids": ["C1"], "editorial_focus": "A", "absorbed_examples": "", "related_plan_ids": []},
+                ],
+                "dropped_candidates": [],
+            }
+        if phase == "concept-draft":
+            plan_ids = [p["plan_id"] for p in req["note_plans"]]
+            assert len(plan_ids) == 2 and len(set(plan_ids)) == 2
+            return {
+                "notes": [
+                    {
+                        "plan_id": plan_ids[0],
+                        "title": "Nota 2",
+                        "body_md": "Cos 1.",
+                        "citations": [{"span_id": "S1", "quote": "sintetitzar les idees en paraules pròpies"}],
+                        "properties": {},
+                    },
+                    {
+                        "plan_id": plan_ids[1],
+                        "title": "Idea 2",
+                        "body_md": "Cos 2.",
+                        "citations": [{"span_id": "S4", "quote": "agrupar les cites que il·lustren el mateix principi"}],
+                        "properties": {},
+                    },
+                ]
+            }
+        if phase == "concept-review":
+            raise ReadingBudgetError("budget_exceeded")
+        raise AssertionError(f"Unexpected phase: {phase}")
+
+    reader = _make_reader(origins, handler, with_reviewer=True)
+    with pytest.raises(ReadingBudgetError):
+        run_concept(reader)

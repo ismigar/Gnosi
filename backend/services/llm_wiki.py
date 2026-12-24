@@ -365,6 +365,16 @@ def _effective_dimensions(
 # ---------------------------------------------------------------------------
 
 
+def _has_legacy_semantic_checkpoint(resume_job_id: str) -> bool:
+    """Walk the resume chain so legacy semantic-state jobs never switch mid-flight to concept mode."""
+    if not resume_job_id:
+        return False
+    chain = llm_wiki_storage.resume_checkpoint_jobs(resume_job_id) or [resume_job_id]
+    if any(bool(llm_wiki_storage.load_checkpoint(job, "concept-state")) for job in chain):
+        return False
+    return any(bool(llm_wiki_storage.load_checkpoint(job, "semantic-state")) for job in chain)
+
+
 def process_resource(
     source_page_id: str,
     source_title: str,
@@ -440,11 +450,7 @@ def process_resource(
             bool(getattr(runtime, "snapshot", None) and runtime.snapshot.behavior_resources)
             and not synthesis_only
             and not draft_source
-            and not (
-                resume_job_id
-                and bool(llm_wiki_storage.load_checkpoint(resume_job_id, "semantic-state"))
-                and not bool(llm_wiki_storage.load_checkpoint(resume_job_id, "concept-state"))
-            )
+            and not _has_legacy_semantic_checkpoint(resume_job_id)
         ),
         execution_metadata=execution,
         reviewer=review_runtime,
