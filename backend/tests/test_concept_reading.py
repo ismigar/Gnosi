@@ -9,6 +9,7 @@ from typing import Any
 from backend.domains.llm_wiki.concept_reading import (
     bind_span_quote,
     build_chapter_windows,
+    choose_anchor_and_section_path,
     format_window_passages,
     run_concept,
 )
@@ -621,3 +622,63 @@ def test_concept_phase_costs_and_budget_error_propagation() -> None:
     reader = _make_reader(origins, handler, with_reviewer=True)
     with pytest.raises(ReadingBudgetError):
         run_concept(reader)
+
+
+def test_choose_anchor_skips_front_matter_blurb_and_caps_section_depth() -> None:
+    origins = [
+        {
+            "origin_id": "book-1",
+            "input_order": 1,
+            "kind": "pdf",
+            "label": "El método Zettelkasten",
+            "segments": [
+                {
+                    "id": "blurb-p4",
+                    "order": 1,
+                    "text": "Sinopsis inicial.",
+                    "locator": {
+                        "page": 4,
+                        "section_path": [{"key": "title", "title": "EL MÉTODO ZETTELKASTEN"}],
+                    },
+                },
+                {
+                    "id": "ch9-s1",
+                    "order": 20,
+                    "text": "Desarrollo profundo A.",
+                    "locator": {
+                        "page": 93,
+                        "section_path": [
+                            {"key": "part2", "title": "Seis pasos para escribir con éxito"},
+                            {"key": "ch9", "title": "9 Tareas que se dividen o se entrelazan"},
+                            {"key": "s91", "title": "9.1 Presta total atención a cada tarea"},
+                        ],
+                    },
+                },
+                {
+                    "id": "ch9-s2",
+                    "order": 25,
+                    "text": "Desarrollo profundo B.",
+                    "locator": {
+                        "page": 96,
+                        "section_path": [
+                            {"key": "part2", "title": "Seis pasos para escribir con éxito"},
+                            {"key": "ch9", "title": "9 Tareas que se dividen o se entrelazan"},
+                            {"key": "s92", "title": "9.2 Multitarea"},
+                        ],
+                    },
+                },
+            ],
+        }
+    ]
+    _, spans_by_id = build_chapter_windows(origins, input_budget=64_000)
+    seg_to_span = {sp.segment_id: sp for sp in spans_by_id.values()}
+    citations: list[dict[str, object]] = [
+        {"segment_id": "blurb-p4", "quote": "Sinopsis inicial."},
+        {"segment_id": "ch9-s1", "quote": "Desarrollo profundo A."},
+        {"segment_id": "ch9-s2", "quote": "Desarrollo profundo B."},
+    ]
+    anchor_seg, clean_path = choose_anchor_and_section_path(
+        citations, seg_to_span, "El método Zettelkasten: Cómo tomar notas",
+    )
+    assert anchor_seg == "ch9-s1"
+    assert [n["key"] for n in clean_path] == ["part2", "ch9"]

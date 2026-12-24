@@ -119,9 +119,13 @@ def bind_note_structure(notes: list[dict[str, object]], origins: list[dict[str, 
         note.pop("source_pdf_page", None)
         if page := _citation_pdf_page(note, pdf_segments):
             note["source_pdf_page"] = page
-        note.update(by_segment.get(str(note.get("source_segment_id")), {
+        override_path = note.pop("_concept_section_path", None)
+        bound = dict(by_segment.get(str(note.get("source_segment_id")), {
             "source_section_path": [], "source_document_key": "", "source_document_label": "",
         }))
+        if isinstance(override_path, list) and override_path:
+            bound["source_section_path"] = override_path
+        note.update(bound)
 
 
 def _citation_pdf_page(

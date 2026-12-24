@@ -26,11 +26,23 @@ from backend.domains.llm_wiki.source_structure import section_path
 
 CONCEPT_ENGINE_VERSION = 1
 
-_DEFAULT_MAX_WINDOW_TOKENS = 20_000
+_DEFAULT_MAX_WINDOW_TOKENS = 18_000
 _MIN_WINDOW_TOKENS = 4_000
-_MIN_SECTION_FLUSH_TOKENS = 1_500
+_MIN_SECTION_FLUSH_TOKENS = 900
 _MAX_DRAFT_BATCH_NOTES = 6
 _MAX_REVIEW_BATCH_NOTES = 6
+_MAX_CITATIONS_PER_NOTE: dict[str, int] = {
+    "essential": 6,
+    "balanced": 8,
+    "exhaustive": 12,
+}
+_PERIPHERAL_SECTION_RE = (
+    "epílogo", "epilogo", "epilogue", "epíleg",
+    "prólogo", "prologo", "prologue", "pròleg",
+    "prefacio", "preface", "prefaci",
+    "introducción", "introduccion", "introduction", "introducció",
+    "resumen", "sinopsis", "contraportada",
+)
 
 _GRANULARITY_CHAPTER_GUIDANCE: dict[str, str] = {
     "essential": (
@@ -78,12 +90,14 @@ def _prose_tokens(text: str) -> int:
     return max(1, (len(text.strip()) + 3) // 4)
 
 
-def _top_section_key(origin_id: str, locator: dict[str, object]) -> tuple[str, str]:
+def _top_section_key(origin_id: str, locator: dict[str, object]) -> tuple[str, ...]:
     path = section_path(locator)
     if path:
-        return origin_id, str(path[0].get("key") or path[0].get("title") or "")
+        # Respect Part > Chapter hierarchy (depth <= 2) without splitting on deep H3/H4 subheadings.
+        depth = 2 if len(path) >= 2 else 1
+        return (origin_id, *(str(node.get("key") or node.get("title") or "") for node in path[:depth]))
     label = str(locator.get("chapter") or locator.get("section") or "")
-    return origin_id, label
+    return (origin_id, label)
 
 
 def _section_display(locator: dict[str, object]) -> str:
@@ -150,7 +164,7 @@ def build_chapter_windows(
     windows: list[ChapterWindow] = []
     current: list[IndexedSpan] = []
     current_tokens = 0
-    current_section: tuple[str, str] | None = None
+    current_section: tuple[str, ...] | None = None
 
     def flush() -> None:
         nonlocal current, current_tokens, current_section
@@ -361,6 +375,8 @@ def _citation_record(span: IndexedSpan, quote: str) -> dict[str, object]:
 def _dedupe_citations(
     citations: list[dict[str, object]],
     order_by_segment: dict[str, tuple[str, int]],
+    *,
+    max_items: int = 0,
 ) -> list[dict[str, object]]:
     seen: set[tuple[str, str]] = set()
     unique: list[dict[str, object]] = []
@@ -375,7 +391,78 @@ def _dedupe_citations(
         seen.add(key)
         unique.append(citation)
     unique.sort(key=lambda item: order_by_segment.get(str(item.get("segment_id") or ""), ("", 0)))
+    if max_items > 0 and len(unique) > max_items:
+        # Sample evenly across the ordered span list so multi-chapter evidence stays represented.
+        step = (len(unique) - 1) / float(max_items - 1)
+        chosen_indices = sorted({round(i * step) for i in range(max_items)})
+        unique = [unique[i] for i in chosen_indices]
     return unique
+
+
+def _is_peripheral_span(span: IndexedSpan, resource_title: str) -> bool:
+    path = section_path(span.locator)
+    page = span.locator.get("page")
+    if isinstance(page, int) and page <= 6:
+        if not path:
+            return True
+        leaf = str(path[-1].get("title") or "").strip().casefold()
+        res_norm = resource_title.strip().casefold()
+        if leaf and res_norm and (leaf in res_norm or res_norm.startswith(leaf)):
+            return True
+    for node in path:
+        title_cf = str(node.get("title") or "").strip().casefold()
+        if any(title_cf == p or title_cf.startswith(p + " ") for p in _PERIPHERAL_SECTION_RE):
+            return True
+    return False
+
+
+def choose_anchor_and_section_path(
+    citations: list[dict[str, object]],
+    segment_to_span: dict[str, IndexedSpan],
+    resource_title: str,
+) -> tuple[str, list[dict[str, object]]]:
+    """Anchor a merged note to its dominant body chapter rather than front-matter blurbs,
+    and cap index section depth to Part > Chapter (<= 2) to avoid orphan leaf subheadings.
+    """
+    cited_spans = [
+        segment_to_span[str(c.get("segment_id") or "")]
+        for c in citations
+        if str(c.get("segment_id") or "") in segment_to_span
+    ]
+    if not cited_spans:
+        first_seg = str(citations[0].get("segment_id") or "") if citations else ""
+        return first_seg, []
+
+    body_spans = [sp for sp in cited_spans if not _is_peripheral_span(sp, resource_title)]
+    pool = body_spans if body_spans else cited_spans
+
+    groups: dict[tuple[str, ...], list[IndexedSpan]] = {}
+    for sp in pool:
+        path = section_path(sp.locator)
+        chap_path = path[: min(2, len(path))]
+        key = (sp.origin_id, *(str(n.get("key") or "") for n in chap_path))
+        groups.setdefault(key, []).append(sp)
+
+    best_key = max(
+        groups,
+        key=lambda k: (len(groups[k]), -groups[k][0].order),
+    )
+    winning_spans = sorted(groups[best_key], key=lambda sp: sp.order)
+    anchor_span = winning_spans[0]
+
+    paths = [section_path(sp.locator) for sp in winning_spans if section_path(sp.locator)]
+    if not paths:
+        return anchor_span.segment_id, []
+    common = list(paths[0][:2])
+    for other in paths[1:]:
+        trimmed = other[:2]
+        prefix_len = 0
+        for a, b in zip(common, trimmed, strict=False):
+            if a.get("key") != b.get("key"):
+                break
+            prefix_len += 1
+        common = common[:prefix_len]
+    return anchor_span.segment_id, (common or list(paths[0][:1]))
 
 
 class ConceptReader:
@@ -597,8 +684,11 @@ class ConceptReader:
                 + self.reader.language
                 + ". Rules:\n"
                 "1. N-to-1 MERGING: Whenever multiple candidate_ideas (from the same chapter OR different chapters) "
-                "express, develop, restate, or qualify the SAME core idea, merge ALL of their candidate_ids into "
-                "ONE note_plan so its supporting citations are grouped together.\n"
+                "express, restate, or merely illustrate the SAME core claim under the same mechanism, merge their "
+                "candidate_ids into ONE note_plan so its supporting citations are grouped together. However, under "
+                "balanced or exhaustive granularity, DO NOT over-compress distinct principles, distinct cognitive "
+                "mechanisms, distinct note types, or distinct workflow steps into a single umbrella note just because "
+                "they share a broad theme — keep each independently applicable idea or mechanism as its own note_plan.\n"
                 "2. ABSORB EXAMPLES: Never create a separate note for an anecdote, worked example, case study, or "
                 "list item that merely illustrates a principle; include its candidate_id inside the principle's "
                 "note_plan and explain in absorbed_examples how it illustrates the principle.\n"
@@ -826,9 +916,11 @@ class ConceptReader:
                         "reader understands the problem and concept months later without opening the source. Explain "
                         "the author's reasoning, mechanism, conditions, exceptions, and exact attribution (author vs. "
                         "cited scholar vs. opponent). Integrate absorbed examples naturally into the explanation.\n"
-                        "2. GROUPED VERBATIM CITATIONS: Include all distinct supporting verbatim quotes from "
-                        "source_passages that reflect this idea (across sections/chapters when merged). Every quote "
-                        "must be an exact verbatim substring of its span_id — never translate or paraphrase quotes.\n"
+                        "2. GROUPED VERBATIM CITATIONS: Select the 3 to 8 most representative, non-redundant "
+                        "supporting verbatim quotes from source_passages that best ground the thesis, its key "
+                        "conditions, and its main example (across chapters when merged) — avoid dumping dozens of "
+                        "repetitive quotes. Every quote must be an exact verbatim substring of its span_id — never "
+                        "translate or paraphrase quotes.\n"
                         "3. ZERO REPETITION: Synthesize merged claims into one coherent narrative; never concatenate "
                         "raw drafts or repeat the same point twice.\n"
                         "4. WIKILINKS & PROPERTIES: Use [[Title]] links only for titles listed in "
@@ -879,7 +971,11 @@ class ConceptReader:
                                 span_obj = self.spans_by_id.get(str(span_ref.get("span_id") or ""))
                                 if span_obj is not None:
                                     bound_citations.append(_citation_record(span_obj, str(span_ref["quote"])))
-                    bound_citations = _dedupe_citations(bound_citations, order_by_segment)
+                    bound_citations = _dedupe_citations(
+                        bound_citations,
+                        order_by_segment,
+                        max_items=_MAX_CITATIONS_PER_NOTE[self.granularity],
+                    )
                     if not bound_citations:
                         continue
                     dimensions = _map_properties(raw_note.get("properties"), self.reader.dimensions)
@@ -892,7 +988,9 @@ class ConceptReader:
                     except ValueError:
                         dimensions = {}
                         classification_reason = ""
-                    primary_segment_id = str(bound_citations[0]["segment_id"])
+                    primary_segment_id, _ = choose_anchor_and_section_path(
+                        bound_citations, self.segment_to_span, self.reader.title,
+                    )
                     note_record: dict[str, Any] = {
                         "plan_id": pid,
                         "title": str(raw_note["title"]).strip(),
@@ -1049,11 +1147,15 @@ class ConceptReader:
                         combined_cits = _dedupe_citations(
                             [*records(target_note.get("citations")), *records(source_note.get("citations"))],
                             order_by_segment,
+                            max_items=_MAX_CITATIONS_PER_NOTE[self.granularity],
+                        )
+                        anchor_seg, _ = choose_anchor_and_section_path(
+                            combined_cits, self.segment_to_span, self.reader.title,
                         )
                         target_note["title"] = new_title
                         target_note["body_md"] = new_body
                         target_note["citations"] = combined_cits
-                        target_note["source_segment_id"] = str(combined_cits[0]["segment_id"])
+                        target_note["source_segment_id"] = anchor_seg
                         merged_away.add(idx)
 
             for idx, note in enumerate(working, 1):
@@ -1084,6 +1186,13 @@ class ConceptReader:
             self.reader.origins,
             self.reader.dimensions,
         )
+        for note in reduced:
+            _, clean_path = choose_anchor_and_section_path(
+                records(note.get("citations")), self.segment_to_span, self.reader.title,
+            )
+            if clean_path:
+                note["_concept_section_path"] = clean_path
+                note["source_section_path"] = clean_path
         self.reader.warnings.extend(warnings)
 
         cited_segment_ids = {

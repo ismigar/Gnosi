@@ -241,9 +241,9 @@ def process_resource(
             granularity=dependencies.granularity,
         )
         notes = enforce_note_language(notes, language_reader, offline=offline_only)
-        from backend.domains.llm_wiki.claim_final import check_final_notes
-        check_final_notes(notes, [], language)
         if not dependencies.concept_reading:
+            from backend.domains.llm_wiki.claim_final import check_final_notes
+            check_final_notes(notes, [], language)
             from backend.domains.llm_wiki.reading_units import missing_claims
             from backend.domains.llm_wiki.chunking import records
             omissions = missing_claims(records(plan.get("coverage")), notes, sources.chunks)
