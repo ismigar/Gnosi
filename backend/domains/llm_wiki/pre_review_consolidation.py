@@ -122,7 +122,11 @@ def protect_consolidation(notes: list[dict[str, object]], decision: dict[str, An
             title = str(draft["title"])
             body = str(draft["body_md"])
             blocks.append(body if draft is anchor and draft is drafts[0] else f"{title}\n\n{body}")
-        retained.append({**item, "title": anchor["title"], "body_md": "\n\n".join(blocks)})
+        merged_body = "\n\n".join(blocks)
+        if len(merged_body) > 1250:
+            decision["keep"].extend(members)
+            continue
+        retained.append({**item, "title": anchor["title"], "body_md": merged_body})
     decision["merge"] = retained
 
 

@@ -67,6 +67,43 @@ def conditional_frames(text: str) -> Counter[tuple[frozenset[str], frozenset[str
     return frames
 
 
+def _alternatives(text: str) -> tuple[str, str] | None:
+    # Preserve both sides of a whether/or question. Never drop a second condition.
+    markers = list(CONDITION.finditer(text))
+    if len(markers) != 1 or markers[0][0].casefold() != "si":
+        return None
+    marker = markers[0]
+    if not re.fullmatch(r"(?:determinar|investigar|preguntar|esbrinar|averiguar)\s+",
+                        text[:marker.start()].lstrip(), re.I):
+        return None
+    parts = re.split(r"\s+o\s+", text[marker.end():].casefold())
+    if len(parts) != 2 or re.search(r"\b(?:no|mai|nunca|sin|sense|ni)\b", text, re.I):
+        return None
+    return parts[0], parts[1]
+
+
+def _same_question(source: str, target: str) -> bool:
+    from .parallel_contrast import trial_active
+    if not trial_active():
+        return False
+    original, translated = _alternatives(source), _alternatives(target)
+    if not original or not translated:
+        return False
+
+    def ordered_words(part: str) -> list[str]:
+        import unicodedata
+        folded = "".join(c for c in unicodedata.normalize("NFD", part)
+                         if not unicodedata.combining(c))
+        # Compare whole words, allowing the regular Spanish/Catalan -cto/-cte ending.
+        return [re.sub(r"cto$", "cte", word) for word in re.findall(r"\w+|[^\w\s]", folded)]
+
+    for left, right in zip(original, translated, strict=True):
+        words = ordered_words(left)
+        if words != ordered_words(right) or len({w[:5] for w in words if len(w) >= 6}) < 2:
+            return False
+    return True
+
+
 def incompatible(claim: str, quotes: list[str]) -> bool:
     """Compare subject before considering value, including short names and row labels."""
     from backend.domains.llm_wiki.claim_predicates import benefit_frame
@@ -110,7 +147,11 @@ def _unmatched(claim: str, clauses: list[str]) -> bool:
         if any(direction) and any(_direction(part)) and direction != _direction(part):
             continue
         if CONDITION.search(part) and not conditional_frames(part) <= conditional_frames(claim):
-            continue
+            from backend.domains.llm_wiki.parallel_contrast import preserved_compound, preserves_contrast
+            if not values and not _values(part) and _same_question(part, claim):
+                return False
+            if not preserved_compound(part, claim) and not preserves_contrast(part, claim, clauses):
+                continue
         return False
     return True
 

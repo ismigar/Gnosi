@@ -317,3 +317,88 @@ def test_plain_citation_requires_a_corresponding_page_position():
     assert plain_span_agrees_with_page_edge(Page(native), original, quote, (position, len(quote)))
     moved = quote + " An unrelated ending. " + prefix
     assert not plain_span_agrees_with_page_edge(Page(moved), original, quote, (0, len(quote)))
+
+
+def test_page_trial_requires_full_agreement_and_unique_spelling():
+    from backend.domains.llm_wiki.pdf_quote_matching import (
+        flagged_hyphen_span, inferred_paragraph, whole_page_trial,
+    )
+
+    class Text:
+        value = "This is a test.\n\nA long prac\ufffetical case."
+        def count_chars(self):
+            return len(self.value)
+        def get_text_range(self, index, count):
+            return self.value[index:index+count]
+
+    page = Text()
+    source = page.value.replace("\ufffe", "\xad")
+    context = " ".join(source.split())
+    quote = "prac\xadtical case."
+    offset = page.value.index("\ufffe")
+
+    def locate():
+        return flagged_hyphen_span(page, source, 0, context, quote, lambda pos: pos == offset)
+
+    assert locate() is None
+    with whole_page_trial():
+        assert inferred_paragraph(source, context, quote) == (0, context)
+        assert locate() == (offset-4, len(quote))
+        assert flagged_hyphen_span(page, source, 0, context, quote, lambda pos: False) is None
+        page.value = page.value.replace("test", "rest")
+        assert locate() is None
+        page.value = "prac\ufffetical case. prac\ufffetical case."
+        source = context = page.value.replace("\ufffe", "\xad")
+        assert flagged_hyphen_span(page, source, 0, context, quote, lambda pos: True) is None
+    assert inferred_paragraph("a\n\nb", "a b", "a") is None
+
+
+def test_trial_layout_requires_entire_page_unique_and_verified():
+    from backend.domains.llm_wiki.pdf_quote_matching import (
+        PageTextIndex, trial_layout_span, whole_page_trial,
+    )
+
+    def resolve(native, extracted, quote, flag=True):
+        index = PageTextIndex(native, tuple(range(len(native))))
+        return trial_layout_span(index, extracted, extracted, quote, lambda p: flag and p == 3)
+
+    native = "abc\ufffedxyz"
+    text = "abc-d X/y.sc/z.sc"
+    assert resolve(native, text, "abc-d") is None
+    with whole_page_trial():
+        assert resolve(native, text, "abc-d") == (0, 5)
+        assert resolve(native, text, "X/y.sc/z.sc") == (5, 3)
+        assert resolve(native, text, "abc-d", False) is None
+        assert resolve(native, text + "!", "abc-d") is None
+        assert resolve(native + "xyz", text + " xyz", "X/y.sc/z.sc") is None
+        assert resolve(native, text, "X/y.sc/k.sc") is None
+        assert resolve(native + "scz", text + " scz", "sc/z.sc") is None
+
+
+def test_reader_binds_small_caps_only_with_independent_page_agreement(monkeypatch):
+    from types import SimpleNamespace
+    from pypdfium2 import raw
+    from backend.domains.llm_wiki.pdf_quote_matching import PageTextIndex
+    from backend.services.llm_wiki_pdf_annotations import _page_span
+
+    native = "abc\ufffedxyz"
+    index = PageTextIndex(native, tuple(range(len(native))))
+    source = "abc-d X/y.sc/z.sc"
+    monkeypatch.setattr(raw, "FPDFText_IsHyphen", lambda page, pos: int(pos == 3))
+    def resolve(context):
+        return _page_span(SimpleNamespace(raw=True), index, 0, 0, context, "X/y.sc/z.sc", lambda _: source)
+    assert resolve(source) == (5, 3)
+    assert resolve("X/y.sc/z.sc") is None
+
+
+def test_small_caps_without_discretionary_hyphen():
+    from types import SimpleNamespace
+    from backend.domains.llm_wiki.pdf_quote_matching import PageTextIndex
+    from backend.services.llm_wiki_pdf_annotations import _page_span
+
+    index = PageTextIndex("abcdxyz", tuple(range(7)))
+    source = "abcd X/y.sc/z.sc"
+    def resolve(context):
+        return _page_span(SimpleNamespace(raw=True), index, 0, 0, context, "X/y.sc/z.sc", lambda _: source)
+    assert resolve(source) == (4, 3)
+    assert resolve("X/y.sc/z.sc") is None

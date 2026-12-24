@@ -134,8 +134,14 @@ def grounded(answer: dict[str, Any], findings: list[dict[str, object]],
              worker: ContextualReader, reviewer: ReviewRuntime) -> dict[str, Any]:
     """Repair only a disputed sentence. Keep the paid original intact on interruption."""
     answer = relink_exact(answer, findings)
+    problems = disputes(answer, findings, reviewed)
+    if problems and reviewed and "support" not in answer:
+        from .synthesis_locators import compact
+        candidate = {**answer, "summary": compact(answer["summary"], reviewed)}
+        if candidate != answer and not disputes(candidate, findings, reviewed):
+            return candidate
     parts, _ = _pieces(answer["summary"])
-    for _, i, nearby in disputes(answer, findings, reviewed):
+    for _, i, nearby in problems:
         parts[i] = _repair(worker, reviewer, parts[i], nearby)
     return {**answer, "summary": "".join(parts)}
 
@@ -195,3 +201,14 @@ def _repair(worker: ContextualReader, reviewer: ReviewRuntime, claim: str, quote
     result = bounded_sentence(worker, reviewer.identity, prompt, lambda: worker.ask(
         "synthesis-claim-" + fingerprint(prompt)[:24], "source-synthesis", prompt, validate, MAP_SCHEMA, executor=reviewer))
     return str(result["summary"]).strip()
+
+
+def supported_note(text: str, notes: list[dict[str, object]], language: str) -> bool:
+    """Apply the same scoped language rules as check_final_notes to saved prose."""
+    from .note_language import _code
+    from .parallel_contrast import bilingual_trial, trial_active
+
+    if _code(language) == "ca" and not trial_active():
+        with bilingual_trial():
+            return supported_saved(text, notes)
+    return supported_saved(text, notes)
