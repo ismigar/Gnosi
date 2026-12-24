@@ -104,6 +104,71 @@ function PublishGuidanceHint({
     return null;
 }
 
+function HelpTip({ label, text }: { readonly label: string; readonly text: string }) {
+    return (
+        <sup className="ml-0.5 align-super">
+            <button
+                type="button"
+                title={text}
+                aria-label={label}
+                onClick={event => { event.preventDefault(); }}
+                className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full border border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[9px] font-semibold leading-none text-[var(--text-secondary)] transition-colors hover:border-[var(--gnosi-primary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--gnosi-primary)]"
+            >
+                ?
+            </button>
+        </sup>
+    );
+}
+
+function PhaseCostDetails({
+    estimate,
+    money,
+    translate,
+}: {
+    readonly estimate: ResourceProcessingEstimate;
+    readonly money: (usd: number) => string;
+    readonly translate: (key: string, defaultValue: string, values?: Readonly<Record<string, string | number>>) => string;
+}) {
+    if (!estimate.priced || !estimate.phase_costs) return null;
+    const rows: readonly [string, number][] = [
+        [translate('estimate_phase_reading', 'Reading and text review'), estimate.phase_costs.reading_usd],
+        [translate('estimate_phase_visual', 'Visual review'), estimate.phase_costs.visual_usd],
+        [translate('estimate_phase_repairs', 'Corrections and extra evidence'), estimate.phase_costs.corrections_usd],
+        [translate('estimate_phase_audit', 'Final audit'), estimate.phase_costs.audit_usd],
+    ];
+    return (
+        <details className="text-[var(--text-secondary)]">
+            <summary className="cursor-pointer py-1 text-[var(--text-primary)]">
+                {translate('estimate_phase_details', 'Estimated cost by phase')}
+            </summary>
+            <dl className="space-y-1 py-1 tabular-nums">
+                {rows.map(([label, amount]) => (
+                    <div key={label} className="flex items-baseline justify-between gap-2">
+                        <dt>{label}</dt><dd className="shrink-0">{money(amount)}</dd>
+                    </div>
+                ))}
+                {estimate.phase_costs.contingency_usd > 0 && (
+                    <>
+                        <div className="flex items-baseline justify-between gap-2 border-t border-[var(--border)] pt-1">
+                            <dt>{translate('estimate_before_contingency', 'Subtotal before possible audit corrections')}</dt>
+                            <dd>{money((estimate.cost_usd ?? 0) - estimate.phase_costs.contingency_usd)}</dd>
+                        </div>
+                        <div className="flex items-baseline justify-between gap-2">
+                            <dt>{translate('estimate_contingency', 'Possible audit corrections included in estimate')}</dt>
+                            <dd>{money(estimate.phase_costs.contingency_usd)}</dd>
+                        </div>
+                    </>
+                )}
+            </dl>
+            <p className="text-xs leading-relaxed">
+                {estimate.phase_costs.audit_samples > 0
+                    ? translate('audit_history', 'Audit adjusted using {{samples}} comparable calls for this book.', { samples: estimate.phase_costs.audit_samples })
+                    : translate('audit_standard', 'The audit uses a general estimate until enough comparable calls are available.')}
+            </p>
+        </details>
+    );
+}
+
 export function ProcessResourcePreflight({
     estimate, estimateError, budgetLimit, onBudgetLimit,
     granularity, onGranularity, resumePublished = false, showWarningHint = false, reservationPaused = false, extendingBudget = false, extendBudgetError = '', onExtendBudget,
@@ -258,49 +323,23 @@ export function ProcessResourcePreflight({
                     <div className="space-y-1.5 border-t border-[var(--border-primary)] pt-2.5">
                         {estimate.priced && estimate.cost_usd !== null ? (
                             <div className="flex items-baseline justify-between gap-2">
-                                <span>{translate('estimate_budget_label', 'Estimate')}</span>
+                                <span>
+                                    {translate('estimate_budget_label', 'Estimate')}
+                                    <HelpTip
+                                        label={translate('estimate_budget_label', 'Estimate')}
+                                        text={translate(
+                                            'estimate_budget_tooltip',
+                                            'Approximate cost to process this resource with the selected models and reading depth. The actual cost may vary slightly depending on the content.',
+                                        )}
+                                    />
+                                </span>
                                 <span className={`font-semibold tabular-nums ${moneyTone(estimate.cost_usd)}`}>{money(estimate.cost_usd)}</span>
                             </div>
                         ) : (
                             <p className="text-red-500">{translate('estimate_unpriced', 'The selected model has no verified tariff. Processing is blocked until its price is configured.')}</p>
                         )}
 
-                        {estimate.priced && estimate.phase_costs && (
-                            <details className="text-[var(--text-secondary)]">
-                                <summary className="cursor-pointer py-1 text-[var(--text-primary)]">
-                                    {translate('estimate_phase_details', 'Estimated cost by phase')}
-                                </summary>
-                                <dl className="space-y-1 py-1 tabular-nums">
-                                    {[
-                                        [translate('estimate_phase_reading', 'Reading and text review'), estimate.phase_costs.reading_usd],
-                                        [translate('estimate_phase_visual', 'Visual review'), estimate.phase_costs.visual_usd],
-                                        [translate('estimate_phase_repairs', 'Corrections and extra evidence'), estimate.phase_costs.corrections_usd],
-                                        [translate('estimate_phase_audit', 'Final audit'), estimate.phase_costs.audit_usd],
-                                    ].map(([label, amount]) => (
-                                        <div key={label} className="flex items-baseline justify-between gap-2">
-                                            <dt>{label}</dt><dd className="shrink-0">{money(Number(amount))}</dd>
-                                        </div>
-                                    ))}
-                                    {estimate.phase_costs.contingency_usd > 0 && (
-                                        <>
-                                            <div className="flex items-baseline justify-between gap-2 border-t border-[var(--border)] pt-1">
-                                                <dt>{translate('estimate_before_contingency', 'Subtotal before possible audit corrections')}</dt>
-                                                <dd>{money((estimate.cost_usd ?? 0) - estimate.phase_costs.contingency_usd)}</dd>
-                                            </div>
-                                            <div className="flex items-baseline justify-between gap-2">
-                                                <dt>{translate('estimate_contingency', 'Possible audit corrections included in estimate')}</dt>
-                                                <dd>{money(estimate.phase_costs.contingency_usd)}</dd>
-                                            </div>
-                                        </>
-                                    )}
-                                </dl>
-                                <p className="text-xs leading-relaxed">
-                                    {estimate.phase_costs.audit_samples > 0
-                                        ? translate('audit_history', 'Audit adjusted using {{samples}} comparable calls for this book.', { samples: estimate.phase_costs.audit_samples })
-                                        : translate('audit_standard', 'The audit uses a general estimate until enough comparable calls are available.')}
-                                </p>
-                            </details>
-                        )}
+                        <PhaseCostDetails estimate={estimate} money={money} translate={translate} />
 
                         {estimate.budget && (spent > 0 || held > 0) && (
                             <div className="flex items-baseline justify-between gap-2">
@@ -315,14 +354,32 @@ export function ProcessResourcePreflight({
                             </div>
                         )}
                         <div className="flex items-baseline justify-between gap-2">
-                            <span>{translate('available_balance_label', 'Available balance')}</span>
+                            <span>
+                                {translate('available_balance_label', 'Available balance')}
+                                <HelpTip
+                                    label={translate('available_balance_label', 'Available balance')}
+                                    text={translate(
+                                        'available_balance_tooltip',
+                                        'Amount still available to spend on this resource: the spending limit minus what has already been spent or reserved.',
+                                    )}
+                                />
+                            </span>
                             <span className={`font-semibold tabular-nums ${moneyTone(available, insufficient ? 'text-orange-600 dark:text-orange-400' : 'text-[var(--text-primary)]')}`}>
                                 {money(available)}
                             </span>
                         </div>
 
                         <label className="flex items-center justify-between gap-3 pt-0.5">
-                            <span>{limitLabel}</span>
+                            <span>
+                                {limitLabel}
+                                <HelpTip
+                                    label={limitLabel}
+                                    text={translate(
+                                        'budget_limit_tooltip',
+                                        'Maximum amount you authorize to spend on this resource (defaults to 5 USD). Processing pauses automatically before exceeding it, and you can adjust it before starting.',
+                                    )}
+                                />
+                            </span>
                             <input
                                 aria-label={limitLabel}
                                 type="text"

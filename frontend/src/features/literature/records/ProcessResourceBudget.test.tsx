@@ -19,8 +19,13 @@ describe('Book budget currency', () => {
         const summary = dialog.querySelector('input[inputmode="decimal"]')?.closest('label')?.parentElement;
         assert(summary);
         expect([...summary.children].map(row => row.firstElementChild?.textContent)).toEqual([
-            'Estimate', 'Spent', 'Reserved', 'Available balance', 'Spending limit ($)',
+            'Estimate?', 'Spent', 'Reserved', 'Available balance?', 'Spending limit ($)?',
         ]);
+        const helpButtons = [...summary.querySelectorAll<HTMLButtonElement>('sup button')];
+        expect(helpButtons.map(btn => btn.getAttribute('aria-label'))).toEqual([
+            'Estimate', 'Available balance', 'Spending limit ($)',
+        ]);
+        expect(helpButtons.every(btn => Boolean(btn.getAttribute('title')?.trim()))).toBe(true);
         expect(summary.children[1]?.lastElementChild?.textContent).toBe('$0.20');
         expect(summary.children[2]?.lastElementChild?.textContent).toBe('$0.10');
         act(() => { buttonWithText(dialog, 'Process').click(); });
