@@ -135,6 +135,22 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
             output_bound += editor_output_bound
             review_agent_id, review_agent_name, review_agent_managed_by = _agent_identity(reviewer)
             draft_review_calls = int(semantic_cost.get("phase_calls", {}).get("review", 0))
+            reading_only_usd = (
+                round(max(0.0, low - review_low), 8)
+                if low is not None and review_low is not None
+                else None
+            )
+            phase_costs_payload = (
+                {
+                    "reading_usd": reading_only_usd,
+                    "visual_usd": 0.0,
+                    "corrections_usd": 0.0,
+                    "audit_usd": round(review_low, 8),
+                    "audit_samples": 0,
+                }
+                if reading_only_usd is not None and review_low is not None
+                else None
+            )
             review_fields = {
                 "_joint_calls": draft_review_calls,
                 "_joint_cost": review_low,
@@ -142,10 +158,7 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
                 "_audits": 0,
                 "_audit_passages": 0,
                 "_synthesis": 1,
-                "phase_costs": {
-                    "reading": low - review_low if low is not None and review_low is not None else None,
-                    "review": review_low,
-                },
+                "phase_costs": phase_costs_payload,
                 "review_provider": reviewer.provider,
                 "review_model": reviewer.model,
                 "review_agent_id": review_agent_id,

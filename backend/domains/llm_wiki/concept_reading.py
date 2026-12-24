@@ -353,7 +353,7 @@ def _citation_record(span: IndexedSpan, quote: str) -> dict[str, object]:
         "segment_id": span.segment_id,
         "quote": quote,
     }
-    if isinstance(span.locator.get("char_start"), int) and isinstance(span.locator.get("char_end"), int):
+    if type(span.locator.get("char_start")) is int and type(span.locator.get("char_end")) is int:
         record_item["source_locator"] = deepcopy(span.locator)
     return record_item
 
@@ -658,10 +658,16 @@ class ConceptReader:
 
         # Deterministic coverage guard: never silently lose an unaccounted candidate.
         by_cid = {str(c["candidate_id"]): c for c in candidates}
+        used_plan_ids = {str(p["plan_id"]) for p in normalized_plans}
+        next_plan_num = len(normalized_plans) + 1
         for cid in valid_candidate_ids:
             if cid not in claimed:
                 cand = by_cid[cid]
-                plan_id = f"N{len(normalized_plans) + 1}"
+                while f"N{next_plan_num}" in used_plan_ids:
+                    next_plan_num += 1
+                plan_id = f"N{next_plan_num}"
+                used_plan_ids.add(plan_id)
+                next_plan_num += 1
                 normalized_plans.append({
                     "plan_id": plan_id,
                     "title": str(cand["title"]),
@@ -721,7 +727,13 @@ class ConceptReader:
             for entry in self.reader.brain_index[:30]
             if str(entry.get("title") or "").strip()
         ]
-        max_batch_tokens = min(18_000, max(4_000, self.reader.budget // 3))
+        reviewer = getattr(self.deps, "reviewer", None)
+        effective_budget = (
+            min(self.reader.budget, reviewer.input_budget)
+            if reviewer is not None
+            else self.reader.budget
+        )
+        max_batch_tokens = min(18_000, max(4_000, effective_budget // 3))
 
         batches: list[list[dict[str, Any]]] = []
         current_batch: list[dict[str, Any]] = []
@@ -871,10 +883,15 @@ class ConceptReader:
                     if not bound_citations:
                         continue
                     dimensions = _map_properties(raw_note.get("properties"), self.reader.dimensions)
+                    classification_reason = str(raw_note.get("classification_reason") or "").strip()
+                    validation_note: dict[str, object] = {"dimensions": dimensions}
+                    if classification_reason:
+                        validation_note["classification_reason"] = classification_reason
                     try:
-                        validate_note_dimensions(dimensions, self.reader.dimensions)
+                        validate_note_dimensions({"notes": [validation_note]}, self.reader.dimensions)
                     except ValueError:
                         dimensions = {}
+                        classification_reason = ""
                     primary_segment_id = str(bound_citations[0]["segment_id"])
                     note_record: dict[str, Any] = {
                         "plan_id": pid,
@@ -884,8 +901,8 @@ class ConceptReader:
                         "citations": bound_citations,
                         "dimensions": dimensions,
                     }
-                    if raw_note.get("classification_reason"):
-                        note_record["classification_reason"] = str(raw_note["classification_reason"]).strip()
+                    if classification_reason:
+                        note_record["classification_reason"] = classification_reason
                     batch_results.append(note_record)
 
                 self.state["draft_batches"][batch_key] = batch_results
@@ -974,6 +991,10 @@ class ConceptReader:
                     if sorted(indices) != list(range(1, expected_count + 1)):
                         raise ValueError("Return one review decision per note_index")
 
+                from backend.domains.llm_wiki.reading_batch_recovery import (
+                    ReadingInputTooLarge,
+                    ReadingResultInvalid,
+                )
                 try:
                     answer = self._ask(
                         f"concept-review-{batch_key}-" + fingerprint([n["title"] for n in batch])[:12],
@@ -985,7 +1006,7 @@ class ConceptReader:
                     )
                     self.state["review_batches"][batch_key] = answer
                     self.save()
-                except Exception as exc:
+                except (ValueError, ReadingInputTooLarge, ReadingResultInvalid) as exc:
                     self.reader.warnings.append(
                         f"Semantic review batch {batch_key} skipped (kept validated drafts): {exc}"
                     )
@@ -999,39 +1020,41 @@ class ConceptReader:
             }
             working = [deepcopy(n) for n in batch]
             merged_away: set[int] = set()
+            # Apply revisions before merges so a later revise cannot overwrite a merged note.
             for idx in range(1, len(working) + 1):
                 dec = decisions.get(idx)
-                if not dec:
+                if not dec or str(dec.get("status") or "ok") != "revise":
                     continue
-                status = str(dec.get("status") or "ok")
-                if status == "revise":
+                new_title = str(dec.get("revised_title") or "").strip()
+                new_body = str(dec.get("revised_body_md") or "").strip()
+                if new_title and new_body:
+                    working[idx - 1]["title"] = new_title
+                    working[idx - 1]["body_md"] = new_body
+            for idx in range(1, len(working) + 1):
+                dec = decisions.get(idx)
+                if not dec or str(dec.get("status") or "ok") != "merge_into":
+                    continue
+                target = dec.get("target_note")
+                if (
+                    isinstance(target, int)
+                    and 1 <= target <= len(working)
+                    and target != idx
+                    and target not in merged_away
+                ):
                     new_title = str(dec.get("revised_title") or "").strip()
                     new_body = str(dec.get("revised_body_md") or "").strip()
                     if new_title and new_body:
-                        working[idx - 1]["title"] = new_title
-                        working[idx - 1]["body_md"] = new_body
-                elif status == "merge_into":
-                    target = dec.get("target_note")
-                    if (
-                        isinstance(target, int)
-                        and 1 <= target <= len(working)
-                        and target != idx
-                        and target not in merged_away
-                    ):
-                        new_title = str(dec.get("revised_title") or "").strip()
-                        new_body = str(dec.get("revised_body_md") or "").strip()
-                        if new_title and new_body:
-                            target_note = working[target - 1]
-                            source_note = working[idx - 1]
-                            combined_cits = _dedupe_citations(
-                                [*records(target_note.get("citations")), *records(source_note.get("citations"))],
-                                order_by_segment,
-                            )
-                            target_note["title"] = new_title
-                            target_note["body_md"] = new_body
-                            target_note["citations"] = combined_cits
-                            target_note["source_segment_id"] = str(combined_cits[0]["segment_id"])
-                            merged_away.add(idx)
+                        target_note = working[target - 1]
+                        source_note = working[idx - 1]
+                        combined_cits = _dedupe_citations(
+                            [*records(target_note.get("citations")), *records(source_note.get("citations"))],
+                            order_by_segment,
+                        )
+                        target_note["title"] = new_title
+                        target_note["body_md"] = new_body
+                        target_note["citations"] = combined_cits
+                        target_note["source_segment_id"] = str(combined_cits[0]["segment_id"])
+                        merged_away.add(idx)
 
             for idx, note in enumerate(working, 1):
                 if idx not in merged_away:
