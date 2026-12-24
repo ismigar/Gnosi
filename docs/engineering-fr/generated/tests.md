@@ -12,7 +12,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | --- | ---: | ---: |
 | Playwright | 41 | 132 |
 | Vitest | 824 | 3814 |
-| pytest | 1003 | 7729 |
+| pytest | 1013 | 7735 |
 
 ## Fichiers
 
@@ -1875,7 +1875,15 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | pytest | [`pipeline/tests/test_zotero_constants.py`](https://github.com/ismigar/Gnosi/blob/main/pipeline/tests/test_zotero_constants.py) | 7 | Python AST |
 | pytest | [`tests/e2e/support/publication-snapshot.py`](https://github.com/ismigar/Gnosi/blob/main/tests/e2e/support/publication-snapshot.py) | 0 | Python AST |
 | pytest | [`tests/manual/contrast_unseen_reading.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/contrast_unseen_reading.py) | 0 | Python AST |
+| pytest | [`tests/manual/cross_note_coverage.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/cross_note_coverage.py) | 0 | Python AST |
+| pytest | [`tests/manual/cross_note_coverage_cases.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/cross_note_coverage_cases.py) | 1 | Python AST |
 | pytest | [`tests/manual/ingest-feeds.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/ingest-feeds.py) | 0 | Python AST |
+| pytest | [`tests/manual/omission_priority.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/omission_priority.py) | 0 | Python AST |
+| pytest | [`tests/manual/omission_priority_cases.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/omission_priority_cases.py) | 1 | Python AST |
+| pytest | [`tests/manual/reference_context.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/reference_context.py) | 0 | Python AST |
+| pytest | [`tests/manual/reference_context_cases.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/reference_context_cases.py) | 1 | Python AST |
+| pytest | [`tests/manual/reference_replay.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/reference_replay.py) | 0 | Python AST |
+| pytest | [`tests/manual/reference_replay_cases.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/reference_replay_cases.py) | 2 | Python AST |
 | pytest | [`tests/manual/replay_consolidation.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/replay_consolidation.py) | 0 | Python AST |
 | pytest | [`tests/manual/replay_hybrid_reading.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/replay_hybrid_reading.py) | 0 | Python AST |
 | pytest | [`tests/manual/replay_local_reading.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/replay_local_reading.py) | 0 | Python AST |
@@ -1883,6 +1891,8 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | pytest | [`tests/manual/replay_resolved_reading.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/replay_resolved_reading.py) | 0 | Python AST |
 | pytest | [`tests/manual/replay_unseen_reading.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/replay_unseen_reading.py) | 0 | Python AST |
 | pytest | [`tests/manual/semantic_receipts.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/semantic_receipts.py) | 0 | Python AST |
+| pytest | [`tests/manual/support_audit.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/support_audit.py) | 0 | Python AST |
+| pytest | [`tests/manual/support_audit_cases.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/support_audit_cases.py) | 1 | Python AST |
 | pytest | [`tests/manual/test_replay_unseen_reading.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/test_replay_unseen_reading.py) | 4 | Python AST |
 | pytest | [`tests/manual/test_semantic_receipts.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/test_semantic_receipts.py) | 7 | Python AST |
 | pytest | [`tests/smoke/python-packages.py`](https://github.com/ismigar/Gnosi/blob/main/tests/smoke/python-packages.py) | 0 | Python AST |
