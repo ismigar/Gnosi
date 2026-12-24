@@ -7356,7 +7356,7 @@
     "estimate_budget_tooltip": "Cost aproximat per processar aquest recurs amb els models i la profunditat seleccionats. El cost real pot variar lleugerament segons el contingut.",
     "available_balance_label": "Saldo disponible",
     "available_balance_tooltip": "Import que encara queda disponible per gastar en aquest recurs: és el límit de despesa menys el que ja s'ha gastat o reservat.",
-    "budget_limit_tooltip": "Màxim que autoritzes a gastar en aquest recurs (per defecte equival a 5 USD). El processament s'atura automàticament si s'hi apropa i pots ajustar-lo abans de començar.",
+    "budget_limit_tooltip": "Màxim que autoritzes a gastar en aquest recurs (per defecte {{amount}}). El processament s'atura automàticament si s'hi apropa i pots ajustar-lo abans de començar.",
     "budget_below_estimate": "El saldo disponible és inferior al cost previst. Gnosi es posarà en pausa abans de la propera crida si la previsió supera el límit.",
     "counter_fragments": "Fragments",
     "counter_calls": "Crides",

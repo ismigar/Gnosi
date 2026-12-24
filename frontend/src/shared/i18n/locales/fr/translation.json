@@ -7356,7 +7356,7 @@
     "estimate_budget_tooltip": "Coût approximatif pour traiter cette ressource avec les modèles et la profondeur sélectionnés. Le coût réel peut varier légèrement selon le contenu.",
     "available_balance_label": "Solde disponible",
     "available_balance_tooltip": "Montant encore disponible pour cette ressource : la limite de dépense moins ce qui a déjà été dépensé ou réservé.",
-    "budget_limit_tooltip": "Montant maximal que vous autorisez pour cette ressource (équivalent à 5 USD par défaut). Le traitement s'arrête automatiquement avant de le dépasser et vous pouvez l'ajuster avant de commencer.",
+    "budget_limit_tooltip": "Montant maximal que vous autorisez pour cette ressource ({{amount}} par défaut). Le traitement s'arrête automatiquement avant de le dépasser et vous pouvez l'ajuster avant de commencer.",
     "budget_below_estimate": "Le solde disponible est inférieur au coût prévu. Gnosi se mettra en pause avant la prochaine requête si la prévision dépasse le plafond.",
     "counter_fragments": "Fragments",
     "counter_calls": "Appels",

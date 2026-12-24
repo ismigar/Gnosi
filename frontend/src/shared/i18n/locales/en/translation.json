@@ -6793,7 +6793,7 @@
     "estimate_budget_tooltip": "Approximate cost to process this resource with the selected models and reading depth. The actual cost may vary slightly depending on the content.",
     "available_balance_label": "Available balance",
     "available_balance_tooltip": "Amount still available to spend on this resource: the spending limit minus what has already been spent or reserved.",
-    "budget_limit_tooltip": "Maximum amount you authorize to spend on this resource (defaults to 5 USD). Processing pauses automatically before exceeding it, and you can adjust it before starting.",
+    "budget_limit_tooltip": "Maximum amount you authorize to spend on this resource ({{amount}} by default). Processing pauses automatically before exceeding it, and you can adjust it before starting.",
     "budget_below_estimate": "Available balance or spending limit is below the estimate. Gnosi will pause before the next request if the forecast exceeds the limit.",
     "counter_fragments": "Fragments",
     "counter_calls": "Calls",

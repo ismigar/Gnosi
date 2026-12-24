@@ -7356,7 +7356,7 @@
     "estimate_budget_tooltip": "Coste aproximado para procesar este recurso con los modelos y la profundidad seleccionados. El coste real puede variar ligeramente según el contenido.",
     "available_balance_label": "Saldo disponible",
     "available_balance_tooltip": "Importe que aún queda disponible para gastar en este recurso: es el límite de gasto menos lo ya gastado o reservado.",
-    "budget_limit_tooltip": "Máximo que autorizas a gastar en este recurso (por defecto equivale a 5 USD). El procesamiento se detiene automáticamente antes de superarlo y puedes ajustarlo antes de empezar.",
+    "budget_limit_tooltip": "Máximo que autorizas a gastar en este recurso ({{amount}} por defecto). El procesamiento se detiene automáticamente antes de superarlo y puedes ajustarlo antes de empezar.",
     "budget_below_estimate": "El saldo disponible es inferior al coste previsto. Gnosi se pausará antes de la próxima solicitud si la previsión supera el límite.",
     "counter_fragments": "Fragmentos",
     "counter_calls": "Llamadas",

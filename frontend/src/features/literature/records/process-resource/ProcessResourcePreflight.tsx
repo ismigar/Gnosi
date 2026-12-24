@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { profileDisplayName } from '../../../../shared/ai/assistantProfiles';
 import type { ReadingGranularity, ResourceProcessingEstimate } from '../../../../shared/api/resource-processing';
 import { useLocaleSettings } from '../../../../shared/i18n/useLocaleSettings';
-import { remainingBookBudget } from './processResourceModel';
+import { DEFAULT_SPENDING_LIMIT_USD, remainingBookBudget } from './processResourceModel';
 
 interface Props {
     readonly estimate: ResourceProcessingEstimate | null;
@@ -376,7 +376,8 @@ export function ProcessResourcePreflight({
                                     label={limitLabel}
                                     text={translate(
                                         'budget_limit_tooltip',
-                                        'Maximum amount you authorize to spend on this resource (defaults to 5 USD). Processing pauses automatically before exceeding it, and you can adjust it before starting.',
+                                        'Maximum amount you authorize to spend on this resource ({{amount}} by default). Processing pauses automatically before exceeding it, and you can adjust it before starting.',
+                                        { amount: money(DEFAULT_SPENDING_LIMIT_USD) },
                                     )}
                                 />
                             </span>
