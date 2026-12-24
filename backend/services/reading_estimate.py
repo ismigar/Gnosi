@@ -84,7 +84,18 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
             regular, joint = reading_review_forecast.allocate(reader, reviewer, saved, planned,
                 budget_id, factors.review_escalation_rate, history)
             return regular, joint.calls - joint.followups
-        if semantic:
+        concept_mode = bool(semantic and not saved.get("plans") and not editorial_refresh and not draft_source)
+        if concept_mode:
+            from backend.services.reading_concept_estimate import concept_phase_estimate
+            semantic_cost = concept_phase_estimate(
+                runtime, origins, reviewer=reviewer, price_count=count, granularity=granularity,
+            )
+            calls = semantic_cost["planned_calls"]
+            restore_calls = 0
+            input_bound = semantic_cost["input_token_bound"]
+            output_assumed = semantic_cost["output_tokens_assumed"]
+            output_bound = semantic_cost["output_token_bound"]
+        elif semantic:
             from backend.domains.llm_wiki.pdf_visual_pages import visual_pages_for_origins
             from backend.services.reading_semantic_estimate import phase_estimate
             semantic_cost = phase_estimate(runtime, chunks, remaining, dimensions, saved, batch_size,
@@ -104,7 +115,60 @@ def estimate(resource_id: str, metadata: dict[str, object], body: str, vault_roo
         priced = rates is not None
         review_fields = {}
         outstanding: set[str] = set()
-        if reviewer is not None:
+        if concept_mode and reviewer is not None:
+            review_rates = _rates(reviewer)
+            editor_calls = int(semantic_cost.get("editor_calls") or 0)
+            editor_input = int(semantic_cost.get("editor_input") or 0)
+            editor_output_assumed = int(semantic_cost.get("editor_output_assumed") or 0)
+            editor_output_bound = int(semantic_cost.get("editor_output_bound") or 0)
+            review_low, review_high, _ = _quote(
+                reviewer, review_rates, True, editor_input, editor_output_assumed, editor_output_bound,
+                {"evidence_input_token_bound": int(editor_input * 0.15),
+                 "evidence_output_token_bound": int(editor_output_assumed * 0.25)},
+            )
+            low = low + review_low if low is not None and review_low is not None else None
+            high = high + review_high if high is not None and review_high is not None else None
+            priced = priced and review_rates is not None
+            calls += editor_calls
+            input_bound += editor_input
+            output_assumed += editor_output_assumed
+            output_bound += editor_output_bound
+            review_agent_id, review_agent_name, review_agent_managed_by = _agent_identity(reviewer)
+            draft_review_calls = int(semantic_cost.get("phase_calls", {}).get("review", 0))
+            reading_only_usd = (
+                round(max(0.0, low - review_low), 8)
+                if low is not None and review_low is not None
+                else None
+            )
+            phase_costs_payload = (
+                {
+                    "reading_usd": reading_only_usd,
+                    "visual_usd": 0.0,
+                    "corrections_usd": 0.0,
+                    "audit_usd": round(review_low, 8),
+                    "audit_samples": 0,
+                }
+                if reading_only_usd is not None and review_low is not None
+                else None
+            )
+            review_fields = {
+                "_joint_calls": draft_review_calls,
+                "_joint_cost": review_low,
+                "_audit_cost": 0.0 if review_low is not None else None,
+                "_audits": 0,
+                "_audit_passages": 0,
+                "_synthesis": 1,
+                "phase_costs": phase_costs_payload,
+                "review_provider": reviewer.provider,
+                "review_model": reviewer.model,
+                "review_agent_id": review_agent_id,
+                "review_agent_name": review_agent_name,
+                "review_agent_managed_by": review_agent_managed_by,
+                "review_cost_in_per_million_usd": review_rates["cost_in"] if review_rates else None,
+                "review_cost_out_per_million_usd": review_rates["cost_out"] if review_rates else None,
+            }
+            identity = job_identity(identity, reviewer.identity)
+        elif reviewer is not None:
             from backend.domains.llm_wiki.independent_review import validate_review_capacity
             from backend.services.reading_semantic_estimate import independent_estimate, independent_work
             validate_review_capacity(reviewer, chunks, dimensions, source_title, language)

@@ -129,6 +129,7 @@ class IngestionDependencies:
     resume_job_status: Callable[[str], dict[str, object]] | None = None
     execution_revision: str = ""
     semantic_reading: bool = False
+    concept_reading: bool = False
     agent_directed: bool = False
     expected_reading_identity: str = ""
     before_publication: Callable[[], None] | None = None
@@ -242,10 +243,11 @@ def process_resource(
         notes = enforce_note_language(notes, language_reader, offline=offline_only)
         from backend.domains.llm_wiki.claim_final import check_final_notes
         check_final_notes(notes, [], language)
-        from backend.domains.llm_wiki.reading_units import missing_claims
-        from backend.domains.llm_wiki.chunking import records
-        omissions = missing_claims(records(plan.get("coverage")), notes, sources.chunks)
-        sources.warnings.extend(sorted(set(omissions).difference(iterable_values(plan.get("warnings", [])))))
+        if not dependencies.concept_reading:
+            from backend.domains.llm_wiki.reading_units import missing_claims
+            from backend.domains.llm_wiki.chunking import records
+            omissions = missing_claims(records(plan.get("coverage")), notes, sources.chunks)
+            sources.warnings.extend(sorted(set(omissions).difference(iterable_values(plan.get("warnings", [])))))
         plan["notes"] = notes
         models.extend(language_reader.models)
     from backend.domains.llm_wiki.writing import editorial_warnings

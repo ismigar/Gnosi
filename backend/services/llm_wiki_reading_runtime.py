@@ -456,7 +456,7 @@ class ReadingRuntime:
     def _reading_operation(self, prompt: str, schema: dict[str, Any], timeout: int, envelope: Any) -> AgentOperation:
         data = envelope if isinstance(envelope, dict) else {}
         options: dict[str, object] = {}
-        calls = 2 if data.get("reading_engine") == "semantic" else 3
+        calls = 2 if data.get("reading_engine") in {"semantic", "concept"} else 3
         if data.get("phase") == "interpret" and data.get("whole_section") is True:
             options["reading_whole_section"] = True
             calls = 1
