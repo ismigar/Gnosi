@@ -365,16 +365,6 @@ def _effective_dimensions(
 # ---------------------------------------------------------------------------
 
 
-def _has_legacy_semantic_checkpoint(resume_job_id: str) -> bool:
-    """Walk the resume chain so legacy semantic-state jobs never switch mid-flight to concept mode."""
-    if not resume_job_id:
-        return False
-    chain = llm_wiki_storage.resume_checkpoint_jobs(resume_job_id) or [resume_job_id]
-    if any(bool(llm_wiki_storage.load_checkpoint(job, "concept-state")) for job in chain):
-        return False
-    return any(bool(llm_wiki_storage.load_checkpoint(job, "semantic-state")) for job in chain)
-
-
 def process_resource(
     source_page_id: str,
     source_title: str,
@@ -445,12 +435,6 @@ def process_resource(
         execution_revision=runtime.identity, draft_source=draft_source,
         semantic_reading=bool(
             getattr(runtime, "snapshot", None) and runtime.snapshot.behavior_resources
-        ),
-        concept_reading=(
-            bool(getattr(runtime, "snapshot", None) and runtime.snapshot.behavior_resources)
-            and not synthesis_only
-            and not draft_source
-            and not _has_legacy_semantic_checkpoint(resume_job_id)
         ),
         execution_metadata=execution,
         reviewer=review_runtime,
@@ -603,19 +587,11 @@ def start_ingest(
     review_runtime = prepare_review_runtime(vault_root, snapshot) if snapshot.behavior_resources else None
     account = reading_budget.book_account(vault_root, source_table_id, source_page_id)
     budget_id = configure_budget(previous, resume_job_id, max_cost_usd, account)
-    effective_plan = dict(reading_plan or {})
-    if effective_plan:
-        initial_spent = float(reading_budget.status(budget_id, account).get("spent_usd") or 0.0)
-        prior_before = effective_plan.get("before_usd")
-        effective_plan["before_usd"] = max(
-            float(prior_before) if isinstance(prior_before, (int, float)) else 0.0,
-            initial_spent,
-        )
     job = llm_wiki_storage.create_job(source_table_id, source_page_id, queue_token=queue_token)
     job_id = str(job["job_id"])
     before_publication = reading_replacement.protect(before_publication, previous, job_id, resume_job_id)
     llm_wiki_storage.update_job(
-        job_id, budget_id=budget_id, reading_plan=effective_plan, batch_size=batch_size, granularity=granularity, resume_lineage=previous.get("resume_lineage") if resume_job_id else job_id,
+        job_id, budget_id=budget_id, reading_plan=reading_plan or {}, batch_size=batch_size, granularity=granularity, resume_lineage=previous.get("resume_lineage") if resume_job_id else job_id,
     )
     guard = reading_budget.ForecastGuard(job_id)
     snapshot = create_job_run(snapshot, job_id, "knowledge.process-source")

@@ -105,7 +105,7 @@ class SemanticReader:
                 self.state["risk_sampling"] = 1
                 self.state["precise_review"] = 1
                 self.state["calibrated_reading"] = 1
-                self.state["editorial_layout_phase"] = 0
+                self.state["editorial_layout_phase"] = 1
         elif (self.state.get("claim_memory") == 3 and not self.state.get("completed")
               and not self.state.get("independent_synthesis")):
             # An explicitly resumed extraction already has a paid draft plan.

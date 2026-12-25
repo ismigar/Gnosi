@@ -103,11 +103,8 @@ def _union_citations(notes: list[dict[str, object]], indices: list[int]) -> list
     return combined
 
 
-MAX_MERGED_BODY_CHARS = 4000
-
-
 def protect_consolidation(notes: list[dict[str, object]], decision: dict[str, Any]) -> None:
-    """Preserve synthesized consolidation prose while guarding pending drafts and length bounds.
+    """Apply grouping only. A shorter rewrite is not proof of equivalent meaning.
 
     The decision is a validated, private copy. Keep the raw proposal in history.
     Pending reviews belong to individual drafts and cannot move to another note.
@@ -120,18 +117,16 @@ def protect_consolidation(notes: list[dict[str, object]], decision: dict[str, An
             decision["keep"].extend(members)
             continue
         anchor = notes[item["into"] - 1]
-        synth_title = str(item.get("title") or "").strip() or str(anchor["title"])
-        synth_body = str(item.get("body_md") or "").strip()
-        if not synth_body:
-            blocks = [
-                str(draft["body_md"]) if draft is anchor and draft is drafts[0] else f"{draft['title']}\n\n{draft['body_md']}"
-                for draft in drafts
-            ]
-            synth_body = "\n\n".join(blocks)
-        if len(synth_body) > MAX_MERGED_BODY_CHARS:
+        blocks = []
+        for draft in drafts:
+            title = str(draft["title"])
+            body = str(draft["body_md"])
+            blocks.append(body if draft is anchor and draft is drafts[0] else f"{title}\n\n{body}")
+        merged_body = "\n\n".join(blocks)
+        if len(merged_body) > 1250:
             decision["keep"].extend(members)
             continue
-        retained.append({**item, "title": synth_title, "body_md": synth_body})
+        retained.append({**item, "title": anchor["title"], "body_md": merged_body})
     decision["merge"] = retained
 
 
@@ -242,11 +237,10 @@ def consolidate_overdense_plans(engine: SemanticReader, global_map: str) -> None
             continue
         decision: dict[str, Any] = deepcopy(answer)
         proposed = records(decision.get("drop"))
-        # Allow dropping non-substantive items when at least one substantive note
-        # remains in the section; otherwise keep them for review.
-        if proposed and not decision.get("keep") and not decision.get("merge"):
-            decision["keep"] = [*list(decision["keep"]), *(row["note"] for row in proposed)]
-            decision["drop"] = []
+        # A reason alone cannot prove that a passage has no substantive content.
+        # Keep the draft in joint review and require an independent source audit.
+        decision["keep"] = [*list(decision["keep"]), *(row["note"] for row in proposed)]
+        decision["drop"] = []
         protect_consolidation(notes, decision)
         result = deepcopy(plan)
         _apply_consolidation(result, notes, decision)
