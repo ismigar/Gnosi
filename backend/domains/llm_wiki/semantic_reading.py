@@ -762,6 +762,7 @@ class SemanticReader:
         elif reviewer and self.state.get("unit_joins"):
             from backend.domains.llm_wiki.cross_fragment_units import consolidate
             notes = consolidate(notes, self.state["unit_joins"], self.reader.dimensions,
+                                recovery=(self.reader.origins, self.reader.language),
                                 flag_declined="review_pair_hints" in self.state,
                                 retained_title_links=self.state.get("claim_memory") == 3)
         if self.state.get("document_editorial") and not layout:
