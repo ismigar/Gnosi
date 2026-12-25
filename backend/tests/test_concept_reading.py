@@ -682,3 +682,76 @@ def test_choose_anchor_skips_front_matter_blurb_and_caps_section_depth() -> None
     )
     assert anchor_seg == "ch9-s1"
     assert [n["key"] for n in clean_path] == ["part2", "ch9"]
+
+
+def test_concept_reading_emits_resource_thesis_abstract_before_notes() -> None:
+    from backend.domains.llm_wiki import resource_thesis
+
+    origins = _make_origins()
+    thesis_lines = (
+        "El llibre defensa que escriure notes permanents transforma la lectura en pensament actiu.",
+        "Cada idea es redacta amb paraules pròpies perquè es pugui entendre sense obrir la font original.",
+        "Connectar notes per rellevància substitueix les carpetes rígides i fa emergir nous temes.",
+        "Aquesta rutina evita la pàgina en blanc i converteix la recerca en un procés acumulatiu.",
+    )
+    tagged_summary = (
+        "Mapa editorial del recurs.\n"
+        "<resource-thesis>\n"
+        + "\n".join(thesis_lines)
+        + "\n</resource-thesis>"
+    )
+    seen_plan_instructions: list[str] = []
+
+    def handler(req: dict[str, Any]) -> dict[str, Any]:
+        phase = req["phase"]
+        if phase == "concept-extract":
+            return {
+                "chapter_thesis": "Tesi.",
+                "candidate_ideas": [
+                    {
+                        "title": "Idea 1",
+                        "claim": "Claim 1",
+                        "context_needed": "Ctx 1",
+                        "spans": [{"span_id": "S1", "role": "thesis", "quote": "sintetitzar les idees en paraules pròpies"}],
+                    },
+                ],
+            }
+        if phase == "concept-plan":
+            seen_plan_instructions.append(str(req.get("instruction") or ""))
+            return {
+                "global_summary": tagged_summary,
+                "note_plans": [
+                    {"plan_id": "N1", "title": "Nota 1", "candidate_ids": ["C1"], "editorial_focus": "A", "absorbed_examples": "", "related_plan_ids": []},
+                ],
+                "dropped_candidates": [],
+            }
+        if phase == "concept-draft":
+            return {
+                "notes": [
+                    {
+                        "plan_id": "N1",
+                        "title": "Nota 1",
+                        "body_md": "Cos autònom.",
+                        "citations": [{"span_id": "S1", "quote": "sintetitzar les idees en paraules pròpies"}],
+                        "properties": {},
+                    },
+                ]
+            }
+        if phase == "concept-review":
+            return {
+                "decisions": [
+                    {"note_index": 1, "status": "ok", "target_note": None, "revised_title": None, "revised_body_md": None, "reason": "ok"},
+                ]
+            }
+        raise AssertionError(f"Unexpected phase: {phase}")
+
+    reader = _make_reader(origins, handler, with_reviewer=True)
+    plan, _ = run_concept(reader)
+    assert seen_plan_instructions and "<resource-thesis>" in seen_plan_instructions[0]
+    extracted = resource_thesis.extract(plan["summary"])
+    assert extracted == thesis_lines
+    updated_body = resource_thesis.update_body("# Notes\n\n<!-- gnosi-view:def {} -->\n", extracted)
+    assert updated_body.startswith("<!-- gnosi:resource-thesis ")
+    assert updated_body.index("<!-- /gnosi:resource-thesis -->") < updated_body.index("# Notes")
+    assert "##" not in updated_body.split("# Notes")[0]
+

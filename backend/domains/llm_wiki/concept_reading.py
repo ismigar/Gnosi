@@ -14,6 +14,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any
 
+from backend.domains.llm_wiki import resource_thesis
 from backend.domains.llm_wiki.chunking import encoded, record, records
 from backend.domains.llm_wiki.contextual_reading import ContextualReader, fingerprint
 from backend.domains.llm_wiki.pdf_quote_matching import compact, occurrences
@@ -697,7 +698,14 @@ class ConceptReader:
                 "4. AVOID OVER-ATOMIZATION: Every note_plan must stand on its own as a meaningful conceptual note "
                 "(intelligible without opening the book) with a clear declarative title.\n"
                 "5. ACCOUNTABILITY: Account for EVERY candidate_id in either note_plans or dropped_candidates. "
-                "Use unique plan_ids (N1, N2, ...) and link related notes via related_plan_ids."
+                "Use unique plan_ids (N1, N2, ...) and link related notes via related_plan_ids.\n"
+                "6. RESOURCE ABSTRACT (global_summary): Write a brief editorial summary in global_summary, then "
+                "at the end of global_summary append <resource-thesis> on its own line, followed by 4 or 5 short "
+                "plain-text sentences (one sentence per line, under 180 characters each, 45 to 115 words total, "
+                "no headings, no bullets, no links, no citations, no markdown formatting) in "
+                + self.reader.language
+                + " summarizing the resource's core thesis and how it is argued, followed by </resource-thesis> "
+                "on its own line (omit the tagged block only if the resource establishes no clear thesis)."
             ),
         }
 
@@ -706,6 +714,12 @@ class ConceptReader:
             plan_ids = [str(p["plan_id"]) for p in records(answer.get("note_plans"))]
             if len(plan_ids) != len(set(plan_ids)):
                 raise ValueError("Duplicate plan_id in note_plans")
+            summary = str(answer.get("global_summary") or "")
+            if (resource_thesis.OPEN in summary or resource_thesis.CLOSE in summary) and not resource_thesis.extract(summary):
+                raise ValueError(
+                    "Invalid <resource-thesis> block in global_summary: must be 4-5 plain-text lines (30-125 words, "
+                    "<=205 chars/line, no markup/headings/lists/links) at the end of global_summary"
+                )
 
         answer = self._ask(
             "concept-architecture-" + fingerprint(valid_candidate_ids)[:16],
