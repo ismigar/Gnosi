@@ -21,7 +21,7 @@ const fixture = vi.hoisted((): { body?: VaultViewBodyProps } => ({}));
 vi.mock('./api', () => ({
     fetchPageViews: vi.fn(), fetchVaultViews: vi.fn(), fetchVaultPagesByTable: vi.fn(), fetchViewCandidates: vi.fn(), fetchVaultPage: vi.fn(),
     createPageInTable: vi.fn(), updateVaultView: vi.fn(), createVaultView: vi.fn(), fetchVaultViewUsage: vi.fn(), deleteVaultView: vi.fn(),
-    deleteVaultPage: vi.fn(), applyVaultTemplate: vi.fn(), patchPageMetadata: vi.fn(), patchSectionConfig: vi.fn(),
+    deleteVaultPage: vi.fn(), refreshAfterPageDeletes: vi.fn(async () => {}), applyVaultTemplate: vi.fn(), patchPageMetadata: vi.fn(), patchSectionConfig: vi.fn(),
     apiErrorDetail: (_error: unknown, fallback: string) => fallback,
     apiErrorStatus: (error: unknown) => typeof error === 'object' && error !== null && 'status' in error ? error.status : undefined,
 }));
@@ -450,6 +450,7 @@ describe('embedded record and view actions', () => {
         expect(document.querySelector<HTMLInputElement>('input[type="text"]')?.value).toBe('Renamed');
     });
     it('clears already-deleted rows without adding them or denied rows to global undo', async () => {
+        vi.mocked(api.fetchVaultPagesByTable).mockResolvedValue(['a', 'missing', 'denied'].map(id => ({ id, title: id, metadata: { table_id: 'books' } })));
         await render();
         const received: (readonly string[])[] = [];
         const cleanup = subscribeAppEvent('gnosi:records-deleted', detail => { received.push(detail.ids); });

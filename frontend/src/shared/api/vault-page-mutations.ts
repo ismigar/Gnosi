@@ -5,7 +5,7 @@ import { invalidateCachedQuery } from './cached-query';
 import { apiClient } from './client';
 import { unwrapApiResult } from './errors';
 import { queuePageWrite } from './page-write-queue';
-import { currentRequestContext, type RequestContext } from './request-context';
+import { currentRequestContext, requestContextHeaders, type RequestContext } from './request-context';
 import { createRecoverablePage } from './page-creation-recovery';
 
 type VaultPageSaveRequest = components['schemas']['PageSaveRequest'];
@@ -109,16 +109,25 @@ export async function patchVaultPage(
 }
 
 
-export async function deleteVaultPage(
+/** Batch callers refresh once with refreshAfterPageDeletes after all responses. */
+export async function deleteVaultPageInBatch(
   pageId: string,
+  context: RequestContext | undefined,
 ): Promise<VaultPageDeletion> {
-  return invalidateSidebarAfter(
-    apiClient
-      .DELETE('/api/vault/pages/{page_id}', {
-        params: { path: { page_id: pageId } },
-      })
-      .then((result) => unwrapApiResult<VaultPageDeletion, unknown>(result)),
-  );
+  const result = await apiClient.DELETE('/api/vault/pages/{page_id}', {
+    params: { path: { page_id: pageId } },
+    headers: requestContextHeaders(context),
+  });
+  return unwrapApiResult<VaultPageDeletion, unknown>(result);
+}
+
+export async function refreshAfterPageDeletes(): Promise<void> {
+  emitAppEvent('gnosi:invalidatePreview', {});
+  await invalidateCachedQuery(bootstrapQueryKeys.vaultSidebar());
+}
+
+export async function deleteVaultPage(pageId: string): Promise<VaultPageDeletion> {
+  return invalidateSidebarAfter(deleteVaultPageInBatch(pageId, undefined));
 }
 
 export async function duplicateVaultPage(
