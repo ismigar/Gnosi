@@ -1,3 +1,4 @@
+import { useEmbedDeletion } from './useEmbedDeletion';
 import { orderedPinnedViews } from '../../../../shared/record-views/pinnedViewOrder';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -88,8 +89,9 @@ export function useEmbedController({ block }: DbViewEmbedProps) {
     const actions = useEmbedRecordActions({ ...inputs, ...derived, reload });
     const tabs = useEmbedTabActions({ ...inputs, ...derived, publishRegistry, beginRegistryRead, isRegistryScopeCurrent });
     const model = { ...inputs, ...derived, ...actions, ...tabs, reload };
+    const deletion = useEmbedDeletion(derived.rows, t, reload);
     const adapters = createBodyAdapters(model);
     const visibleTabs = orderedPinnedViews(state.tableViews, identity.viewId, state.pinnedViewIds);
-    return { ...model, ...adapters, visibleTabs };
+    return { ...model, ...adapters, ...deletion, visibleTabs };
 }
 export type EmbedModel = ReturnType<typeof useEmbedController>;

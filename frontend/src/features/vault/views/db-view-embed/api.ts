@@ -3,7 +3,7 @@ import * as vaults from '../../../../shared/api/vaults';
 import * as views from '../../../../shared/api/vault-views';
 import { decodeRow, decodeRows, decodeView, decodeViews, isRecord, text } from './decode';
 import type { EmbedView, Metadata } from './types';
-export const deleteVaultPage = vaults.deleteVaultPage;
+export { deleteVaultPageInBatch as deleteVaultPage, refreshAfterPageDeletes } from '../../../../shared/api/vault-page-mutations';
 export const applyVaultTemplate = views.applyVaultTemplate;
 export const deleteVaultView = views.deleteVaultView;
 export const fetchVaultViewUsage = views.fetchVaultViewUsage;

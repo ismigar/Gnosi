@@ -38,7 +38,7 @@ export function EmbedBody({ model, registerNavApi, focusShell }: { model: EmbedM
         onOpenParallel: ctx.onOpenParallel ?? undefined,
         onCreateRecord: onCreateRecordAdapter,
         onDeletePage: onDeletePageAdapter,
-        onDeleteSelected: onDeleteSelectedAdapter,
+        onDeleteSelected: ids => { void onDeleteSelectedAdapter(ids); },
         onApplyTemplate: (ids, templateId) => { void onApplyTemplateAdapter(ids, templateId); },
         onEditSchema: onEditSchemaAdapter,
         onUpdateView: onUpdateViewAdapter,
@@ -79,5 +79,13 @@ export function EmbedBody({ model, registerNavApi, focusShell }: { model: EmbedM
                 />
         );
     };
-    return <EmbeddedViewBox viewType={viewType} heightMode={heightMode} heightPercent={heightPercent}>{renderBody()}</EmbeddedViewBox>;
+    const progress = model.deletionProgress;
+    return <>
+        {progress && <div role="progressbar" aria-valuemin={0} aria-valuemax={progress.total}
+            aria-valuenow={progress.done} aria-label={model.t('vault.trashing_records')}
+            className="px-3 py-2 text-sm text-[var(--gnosi-primary)]">
+            {model.t('vault.trashing_records')} {progress.done} / {progress.total}
+        </div>}
+        <EmbeddedViewBox viewType={viewType} heightMode={heightMode} heightPercent={heightPercent}>{renderBody()}</EmbeddedViewBox>
+    </>;
 }

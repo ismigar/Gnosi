@@ -1,6 +1,5 @@
-import { applyVaultTemplate, deleteVaultPage, apiErrorStatus, patchSectionConfig, patchPageMetadata, updateVaultView } from './api';
+import { applyVaultTemplate, patchSectionConfig, patchPageMetadata, updateVaultView } from './api';
 import { emitAppEvent } from './events';
-import { toast } from '../../../../shared/notifications/toast';
 import { decodeView, isRecord, metadata } from './decode';
 import { reportEmbedError } from './diagnostics';
 import type { EmbedInputs } from './inputs';
@@ -15,7 +14,7 @@ function decodeViewUpdate(value: unknown) {
     const sort = Array.isArray(source.sort) ? decodeView({ sorts: source.sort }).sorts : view.sort;
     return { ...view, sort, visibleProperties: Array.isArray(source.visibleProperties) ? source.visibleProperties.filter((key: unknown): key is string => typeof key === 'string') : undefined };
 }
-export function createBodyAdapters({ ctx, table, handleOpenConfig, templates, handleCreate, reload, pageId, view, activeViewId, columns, columnSpec, tableId, t, setView, setTableViews, setRawRecords, setTableRecords, tableViews, refetchTableViews }: EmbedInputs & EmbedDerived & EmbedRecordActions & EmbedTabActions & { reload: () => void ;}) {
+export function createBodyAdapters({ ctx, table, handleOpenConfig, templates, handleCreate, reload, pageId, view, activeViewId, columns, columnSpec, tableId, setView, setTableViews, setRawRecords, setTableRecords, tableViews, refetchTableViews }: EmbedInputs & EmbedDerived & EmbedRecordActions & EmbedTabActions & { reload: () => void ;}) {
     const onEditSchemaAdapter = (type?: string) => {
         if (type === 'filters' || type === 'sorts') handleOpenConfig();
         else if (ctx.onEditSchema && table) ctx.onEditSchema(table);
@@ -39,30 +38,6 @@ export function createBodyAdapters({ ctx, table, handleOpenConfig, templates, ha
         void Promise.resolve(ctx.onDeletePage?.(id, title))
             .then(moved => { if (moved === true) announceDeleted([id]); })
             .catch((error: unknown) => { reportEmbedError('deletePage failed', error); });
-    };
-    const onDeleteSelectedAdapter = (ids: Set<string>) => {
-        const selected = [...ids];
-        void Promise.allSettled(selected.map(id => deleteVaultPage(id)))
-            .then((results) => {
-                const moved: string[] = [];
-                const failed: string[] = [];
-                results.forEach((result, index) => {
-                    const id = selected[index];
-                    if (!id) return;
-                    if (result.status === 'fulfilled') moved.push(id);
-                    else if (apiErrorStatus(result.reason) === 404) {
-                        // Already gone. Clear the stale row without registering
-                        // an undo action for a deletion this request did not do.
-                        emitAppEvent('gnosi:page-deleted', { pageId: id });
-                    } else {
-                        const status = apiErrorStatus(result.reason);
-                        failed.push(typeof status === 'number' || typeof status === 'string' ? String(status) : '?');
-                    }
-                });
-                announceDeleted(moved);
-                if (failed.length) toast.error(t('vault.records_delete_failed', { count: failed.length, reasons: failed.join(', ') }));
-                reload();
-            });
     };
     const onApplyTemplateAdapter = async (ids: Set<string>, templateId: string) => {
         await applyVaultTemplate([...ids], templateId);
@@ -138,5 +113,5 @@ export function createBodyAdapters({ ctx, table, handleOpenConfig, templates, ha
         setTableRecords(applySaved);
         reload();
     };
-    return { onEditSchemaAdapter, onCreateRecordAdapter, onDeletePageAdapter, onDeleteSelectedAdapter, onApplyTemplateAdapter, onUpdateViewAdapter, onUpdateNoteAdapter };
+    return { onEditSchemaAdapter, onCreateRecordAdapter, onDeletePageAdapter, onApplyTemplateAdapter, onUpdateViewAdapter, onUpdateNoteAdapter };
 }

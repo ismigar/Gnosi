@@ -11,8 +11,8 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | Executor | Fitxers | Indicis de proves |
 | --- | ---: | ---: |
 | Playwright | 41 | 132 |
-| Vitest | 824 | 3814 |
-| pytest | 1096 | 7932 |
+| Vitest | 824 | 3816 |
+| pytest | 1106 | 7938 |
 
 ## Fitxers
 
@@ -561,7 +561,7 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | Vitest | [`frontend/src/features/vault/views/VaultViewBody.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/views/VaultViewBody.test.tsx) | 11 | call-pattern estimate |
 | Vitest | [`frontend/src/features/vault/views/VaultViewsHeader.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/views/VaultViewsHeader.test.tsx) | 9 | call-pattern estimate |
 | Vitest | [`frontend/src/features/vault/views/db-view-embed/DbViewEmbed.columnOrder.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/views/db-view-embed/DbViewEmbed.columnOrder.test.tsx) | 1 | call-pattern estimate |
-| Vitest | [`frontend/src/features/vault/views/db-view-embed/DbViewEmbed.continuity.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/views/db-view-embed/DbViewEmbed.continuity.test.tsx) | 16 | call-pattern estimate |
+| Vitest | [`frontend/src/features/vault/views/db-view-embed/DbViewEmbed.continuity.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/views/db-view-embed/DbViewEmbed.continuity.test.tsx) | 18 | call-pattern estimate |
 | Vitest | [`frontend/src/features/vault/views/db-view-embed/DbViewEmbed.creationDefaults.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/views/db-view-embed/DbViewEmbed.creationDefaults.test.tsx) | 4 | call-pattern estimate |
 | Vitest | [`frontend/src/features/vault/views/db-view-embed/DbViewEmbed.presentation.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/views/db-view-embed/DbViewEmbed.presentation.test.tsx) | 5 | call-pattern estimate |
 | Vitest | [`frontend/src/features/vault/views/db-view-embed/DbViewEmbed.registryActions.test.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/vault/views/db-view-embed/DbViewEmbed.registryActions.test.tsx) | 10 | call-pattern estimate |
@@ -1897,6 +1897,8 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | pytest | [`tests/manual/coverage316.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/coverage316.py) | 0 | Python AST |
 | pytest | [`tests/manual/coverage316_cases.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/coverage316_cases.py) | 7 | Python AST |
 | pytest | [`tests/manual/coverage_review.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/coverage_review.py) | 0 | Python AST |
+| pytest | [`tests/manual/cross_note_coverage.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/cross_note_coverage.py) | 0 | Python AST |
+| pytest | [`tests/manual/cross_note_coverage_cases.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/cross_note_coverage_cases.py) | 1 | Python AST |
 | pytest | [`tests/manual/draft_recovery.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/draft_recovery.py) | 0 | Python AST |
 | pytest | [`tests/manual/editor36_cases.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/editor36_cases.py) | 5 | Python AST |
 | pytest | [`tests/manual/editor37_cases.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/editor37_cases.py) | 5 | Python AST |
@@ -1912,6 +1914,8 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | pytest | [`tests/manual/independent316.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/independent316.py) | 0 | Python AST |
 | pytest | [`tests/manual/ingest-feeds.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/ingest-feeds.py) | 0 | Python AST |
 | pytest | [`tests/manual/local_editor.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/local_editor.py) | 0 | Python AST |
+| pytest | [`tests/manual/omission_priority.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/omission_priority.py) | 0 | Python AST |
+| pytest | [`tests/manual/omission_priority_cases.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/omission_priority_cases.py) | 1 | Python AST |
 | pytest | [`tests/manual/pilot310.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/pilot310.py) | 0 | Python AST |
 | pytest | [`tests/manual/pilot310_cases.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/pilot310_cases.py) | 3 | Python AST |
 | pytest | [`tests/manual/pilot313.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/pilot313.py) | 0 | Python AST |
@@ -1932,6 +1936,10 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | pytest | [`tests/manual/recovery36_cases.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/recovery36_cases.py) | 7 | Python AST |
 | pytest | [`tests/manual/reference317.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/reference317.py) | 0 | Python AST |
 | pytest | [`tests/manual/reference317_cases.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/reference317_cases.py) | 1 | Python AST |
+| pytest | [`tests/manual/reference_context.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/reference_context.py) | 0 | Python AST |
+| pytest | [`tests/manual/reference_context_cases.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/reference_context_cases.py) | 1 | Python AST |
+| pytest | [`tests/manual/reference_replay.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/reference_replay.py) | 0 | Python AST |
+| pytest | [`tests/manual/reference_replay_cases.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/reference_replay_cases.py) | 2 | Python AST |
 | pytest | [`tests/manual/relations316.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/relations316.py) | 0 | Python AST |
 | pytest | [`tests/manual/repair316.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/repair316.py) | 0 | Python AST |
 | pytest | [`tests/manual/repair316_cases.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/repair316_cases.py) | 6 | Python AST |
@@ -1967,6 +1975,8 @@ Regenera amb `python pipeline/skills/technical_documentation/scripts/generate.py
 | pytest | [`tests/manual/semantic_receipts.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/semantic_receipts.py) | 0 | Python AST |
 | pytest | [`tests/manual/semantic_retention.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/semantic_retention.py) | 0 | Python AST |
 | pytest | [`tests/manual/summary_review.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/summary_review.py) | 0 | Python AST |
+| pytest | [`tests/manual/support_audit.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/support_audit.py) | 0 | Python AST |
+| pytest | [`tests/manual/support_audit_cases.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/support_audit_cases.py) | 1 | Python AST |
 | pytest | [`tests/manual/test_calibrate_semantic_review.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/test_calibrate_semantic_review.py) | 3 | Python AST |
 | pytest | [`tests/manual/test_contrast_recovery.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/test_contrast_recovery.py) | 6 | Python AST |
 | pytest | [`tests/manual/test_local_editor.py`](https://github.com/ismigar/Gnosi/blob/main/tests/manual/test_local_editor.py) | 5 | Python AST |
