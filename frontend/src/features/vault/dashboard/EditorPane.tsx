@@ -131,7 +131,7 @@ export function EditorPane({ dashboard, tabId }: {
     // note when reconciliation reuses the component instance.
     <Suspense fallback={<EditorFallback label={t('common.loading')} />}><BlockEditor
       {...editorCallbacks}
-      key={tab.id}
+      key={tab.reloadNonce ? `${tab.id}:${tab.reloadNonce}` : tab.id}
       noteFilename={tab.id}
       referenceTableId={refTableId}
       brainTableId={context.brainTableId}

@@ -36,6 +36,7 @@ export function BrowseDialogs(dashboard: BrowseDialogsProps) {
     pages,
     refreshTableAfterTranslate,
     registry,
+    reloadOpenPageTab,
     resourceToProcess,
     setCreateSourceTableId,
     setIsGlobalSearchOpen,
@@ -132,7 +133,10 @@ export function BrowseDialogs(dashboard: BrowseDialogsProps) {
           },
         }));
       }}
-      {...{ onProcessed: fetchPages }}
+      onProcessed={() => {
+        void fetchPages();
+        void reloadOpenPageTab(resourceToProcess.noteId);
+      }}
     />)}
 
 
