@@ -141,21 +141,13 @@ def _review_context(item: Any, output: dict[str, Any]) -> tuple[dict[str, Any], 
     if not isinstance(payload, dict):
         return None
     phase = payload.get("phase")
-    if (phase is None and isinstance(payload.get("source"), list) and payload["source"]
-            and isinstance(payload.get("notes"), list) and payload["notes"]
-            and isinstance(payload.get("check_units"), list) and payload["check_units"]
-            and isinstance(output.get("schema"), dict) and envelope.get("output_schema") == output["schema"]):
-        # The strict target enum changes on every panel. Put it after the evidence.
-        # Only the exact source controls routing. Never reuse a previous verdict.
-        keys = ("source", "notes", "inventory", "original", "original_unchanged", "instruction")
-    else:
-        if phase not in _SINGLE_TURN_PREFIX_PHASES:
-            return None
-        if phase == "verify" and not payload.get("global_map"):
-            return None
-        if phase != "verify" and not (payload.get("resource") or payload.get("global_map")):
-            return None
-        keys = (*REVIEW_PREFIX, "instruction")
+    if phase not in _SINGLE_TURN_PREFIX_PHASES:
+        return None
+    if phase == "verify" and not payload.get("global_map"):
+        return None
+    if phase != "verify" and not (payload.get("resource") or payload.get("global_map")):
+        return None
+    keys = (*REVIEW_PREFIX, "instruction")
     shared = {key: payload[key] for key in keys if key in payload}
     if envelope.get("output_schema") == output.get("schema"):
         envelope.pop("output_schema", None)
@@ -167,6 +159,5 @@ def _review_context(item: Any, output: dict[str, Any]) -> tuple[dict[str, Any], 
         wire_content: Any = [{**content[0], "text": wire}, *content[1:]]
     else:
         wire_content = wire
-    routing = shared["source"] if phase is None else [shared.get(k) for k in keys[:6]]
-    key = hashlib.sha256(json.dumps(routing, ensure_ascii=False).encode()).hexdigest()
+    key = hashlib.sha256(json.dumps([shared.get(k) for k in keys[:6]], ensure_ascii=False).encode()).hexdigest()
     return {**item, "content": wire_content}, key

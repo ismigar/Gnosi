@@ -330,16 +330,6 @@ class ReadingRuntime:
     def reading_engine(self) -> str:
         return "semantic" if self.snapshot.behavior_resources else "legacy"
 
-    def qualification(self, contract: str | None = None) -> dict[str, object]:
-        """Resolve local evidence for this exact role without generating new responses."""
-        from backend.services.reading_model_qualification import qualification
-        return qualification(self, contract)
-
-    def verify_claims(self, claims, citations, *, seed: int, contract: str = "fragments"):
-        """Diagnostic only. Requires separate authorization through a reading budget."""
-        from backend.services.reading_verified_session import verify
-        return verify(self, claims, citations, seed=seed, contract=contract)
-
     @property
     def metadata(self) -> dict[str, object]:
         return {
@@ -350,7 +340,6 @@ class ReadingRuntime:
             "skill_version": SKILL_VERSION if self.skill_id == SKILL_ID else self.snapshot.skill_versions[self.skill_id],
             "reading_engine": self.reading_engine,
             "execution_revision": self.identity,
-            "qualification": self.qualification(),
         }
 
     def generate(
@@ -456,7 +445,7 @@ class ReadingRuntime:
     def _reading_operation(self, prompt: str, schema: dict[str, Any], timeout: int, envelope: Any) -> AgentOperation:
         data = envelope if isinstance(envelope, dict) else {}
         options: dict[str, object] = {}
-        calls = 2 if data.get("reading_engine") in {"semantic", "concept"} else 3
+        calls = 2 if data.get("reading_engine") == "semantic" else 3
         if data.get("phase") == "interpret" and data.get("whole_section") is True:
             options["reading_whole_section"] = True
             calls = 1

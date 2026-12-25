@@ -4,7 +4,6 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import TYPE_CHECKING, Any
 
-from backend.domains.llm_wiki.reading_strength import STRENGTH, degree_changed
 from backend.domains.llm_wiki.chunking import encoded, record, records
 from backend.domains.llm_wiki.consolidation_sources import bind_absorbed, clearly_distinct, deduplicate, unique_drafts
 from backend.domains.llm_wiki.reading_concurrency import reading_worker
@@ -104,11 +103,8 @@ def _union_citations(notes: list[dict[str, object]], indices: list[int]) -> list
     return combined
 
 
-MAX_MERGED_BODY_CHARS = 4000
-
-
 def protect_consolidation(notes: list[dict[str, object]], decision: dict[str, Any]) -> None:
-    """Preserve synthesized consolidation prose while guarding pending drafts and length bounds.
+    """Apply grouping only. A shorter rewrite is not proof of equivalent meaning.
 
     The decision is a validated, private copy. Keep the raw proposal in history.
     Pending reviews belong to individual drafts and cannot move to another note.
@@ -121,18 +117,12 @@ def protect_consolidation(notes: list[dict[str, object]], decision: dict[str, An
             decision["keep"].extend(members)
             continue
         anchor = notes[item["into"] - 1]
-        synth_title = str(item.get("title") or "").strip() or str(anchor["title"])
-        synth_body = str(item.get("body_md") or "").strip()
-        if not synth_body:
-            blocks = [
-                str(draft["body_md"]) if draft is anchor and draft is drafts[0] else f"{draft['title']}\n\n{draft['body_md']}"
-                for draft in drafts
-            ]
-            synth_body = "\n\n".join(blocks)
-        if len(synth_body) > MAX_MERGED_BODY_CHARS:
-            decision["keep"].extend(members)
-            continue
-        retained.append({**item, "title": synth_title, "body_md": synth_body})
+        blocks = []
+        for draft in drafts:
+            title = str(draft["title"])
+            body = str(draft["body_md"])
+            blocks.append(body if draft is anchor and draft is drafts[0] else f"{title}\n\n{body}")
+        retained.append({**item, "title": anchor["title"], "body_md": "\n\n".join(blocks)})
     decision["merge"] = retained
 
 
@@ -222,7 +212,7 @@ def consolidate_overdense_plans(engine: SemanticReader, global_map: str) -> None
                 "into one group. Copy the anchor title and body_md. The reader preserves each original text and citation. "
                 "Propose dropping ONLY purely bibliographic, editorial, or non-substantive items with a concrete reason "
                 "that does not blame a truncation or processing boundary. "
-                "Keep genuinely distinct substantive concepts separate. Account for every 1-based note index once." + STRENGTH
+                "Keep genuinely distinct substantive concepts separate. Account for every 1-based note index once."
             ),
         }
         def _validate(raw: dict[str, object], s: dict[str, object] = schema, n: int = len(notes)) -> None:
@@ -242,21 +232,11 @@ def consolidate_overdense_plans(engine: SemanticReader, global_map: str) -> None
             engine.state.setdefault("invalid_consolidations", []).append(chunk_id)
             continue
         decision: dict[str, Any] = deepcopy(answer)
-        safe = []
-        for merge in decision["merge"]:
-            indices = [merge["into"], *merge["absorb"]]
-            if any(degree_changed((str(notes[int(i) - 1][field]) for i in indices), str(merge[field]))
-                   for field in ("title", "body_md")):
-                decision["keep"].extend(indices)
-            else:
-                safe.append(merge)
-        decision["merge"] = safe
         proposed = records(decision.get("drop"))
-        # Allow dropping non-substantive items when at least one substantive note
-        # remains in the section; otherwise keep them for review.
-        if proposed and not decision.get("keep") and not decision.get("merge"):
-            decision["keep"] = [*list(decision["keep"]), *(row["note"] for row in proposed)]
-            decision["drop"] = []
+        # A reason alone cannot prove that a passage has no substantive content.
+        # Keep the draft in joint review and require an independent source audit.
+        decision["keep"] = [*list(decision["keep"]), *(row["note"] for row in proposed)]
+        decision["drop"] = []
         protect_consolidation(notes, decision)
         result = deepcopy(plan)
         _apply_consolidation(result, notes, decision)
@@ -265,9 +245,9 @@ def consolidate_overdense_plans(engine: SemanticReader, global_map: str) -> None
             result = deepcopy(plan)
         affected = {int(str(row["note"])) for row in proposed}
         for merge in records(decision.get("merge")):
-            absorbed = merge["absorb"]
-            if isinstance(absorbed, list):
-                affected.update(int(str(i)) for i in absorbed)
+            indices = merge["absorb"]
+            if isinstance(indices, list):
+                affected.update(int(str(i)) for i in indices)
         history[chunk_id] = {"original": plan, "proposal": answer, "decision": decision,
                              "result": deepcopy(result),
                              "audit_segments": sorted({str(notes[i - 1]["source_segment_id"]) for i in affected})}

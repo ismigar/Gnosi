@@ -600,33 +600,3 @@ def test_forecast_guard_distinguishes_quote_from_limit(monkeypatch, limit, block
         else:
             reserve("second")
             assert budget.status(identifier)["reserved_usd"] > 0
-
-
-def test_trial_limit_cannot_enlarge_or_reset_an_account():
-    identifier = budget.configure(1)
-    rates = {"cost_in": 1, "cost_out": 1}
-    with budget.session(identifier), budget.trial_limit(identifier, Decimal("0.03")):
-        budget.reserve("a", "text", {"max_tokens": 16384}, rates, "openrouter")
-        with budget.trial_limit(identifier, Decimal("100")):
-            assert not budget.fits_remaining(Decimal("0.02"))
-            with pytest.raises(budget.ReadingReservationDeclined):
-                budget.reserve("b", "text", {"max_tokens": 16384}, rates, "openrouter")
-        with pytest.raises(budget.ReadingBudgetError), budget.session("other"):
-            pytest.fail("Switched budget")
-    assert budget.status(identifier)["limit_usd"] == 1
-    with budget.session(identifier), budget.trial_limit(identifier, Decimal("0.03")):
-        assert not budget.fits_remaining(Decimal("0.02"))
-
-
-def test_qualification_observes_free_attempts_without_changing_retry_accounting():
-    from decimal import Decimal
-    from backend.services import reading_budget
-
-    with reading_budget.attempted_requests() as paid:
-        with reading_budget.attempted_requests(include_free=True) as calls:
-            reading_budget._record_attempt("free", Decimal(0))
-            reading_budget._record_attempt("retry", Decimal(0))
-            reading_budget._record_attempt("metered", Decimal("0.001"))
-        reading_budget._record_attempt("other", Decimal(0))
-    assert calls == ["free", "retry", "metered"]
-    assert paid == ["metered"]

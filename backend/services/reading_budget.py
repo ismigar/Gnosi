@@ -14,10 +14,9 @@ from backend.services import ai_usage_ledger as ledger
 from backend.services import reading_budget_grant as grants
 
 DEFAULT_LIMIT_USD = 0.50  # Separate limit for note migration.
-_trial_cap: ContextVar[tuple[str, Decimal] | None] = ContextVar("reading_trial_cap", default=None)
 _owner: ContextVar[str] = ContextVar("reading_queue_owner", default="")
 _current: ContextVar[str] = ContextVar("reading_budget", default="")
-_attempts: ContextVar[tuple[tuple[list[str], bool], ...]] = ContextVar("reading_request_attempts", default=())
+_attempts: ContextVar[tuple[list[str], ...]] = ContextVar("reading_request_attempts", default=())
 
 
 class ReadingBudgetError(RuntimeError):
@@ -134,9 +133,6 @@ def _balance(db: Any, identifier: str, account: BookAccount | None = None) -> _B
     if not current:
         raise ReadingBudgetError("reading_budget_missing")
     limit = Decimal(current[0])
-    cap = _trial_cap.get()
-    if cap and cap[0] == identifier:
-        limit = min(limit, cap[1])
     key = account.key if account else current[1]
     identifiers = {identifier}
     if key:
@@ -234,8 +230,6 @@ def configure(limit: float, identifier: str = "", *, book: BookAccount | None = 
 
 @contextmanager
 def session(identifier: str, *, queue_owner: str = "", forecast: ForecastGuard | None = None) -> Iterator[None]:
-    if (cap := _trial_cap.get()) and cap[0] != identifier:
-        raise ReadingBudgetError("reading_trial_budget_changed")
     forecast_token = _forecast.set(forecast)
     owner_token = _owner.set(queue_owner)
     token = _current.set(identifier)
@@ -247,32 +241,15 @@ def session(identifier: str, *, queue_owner: str = "", forecast: ForecastGuard |
         _forecast.reset(forecast_token)
 
 
-@contextmanager
-def trial_limit(identifier: str, cumulative_usd: Decimal) -> Iterator[None]:
-    """Tighten the active ledger ceiling, including earlier spend and unresolved calls."""
-    if not identifier or identifier != _current.get() or not cumulative_usd.is_finite() or cumulative_usd <= 0:
-        raise ReadingBudgetError("reading_trial_invalid_limit")
-    previous = _trial_cap.get()
-    if previous:
-        if previous[0] != identifier:
-            raise ReadingBudgetError("reading_trial_budget_changed")
-        cumulative_usd = min(previous[1], cumulative_usd)
-    token = _trial_cap.set((identifier, cumulative_usd))
-    try:
-        yield
-    finally:
-        _trial_cap.reset(token)
-
-
 def active() -> bool:
     return bool(_current.get())
 
 
 @contextmanager
-def attempted_requests(*, include_free: bool = False) -> Iterator[list[str]]:
-    """Observe paid requests by default. Qualification also needs zero-cost transport IDs."""
+def attempted_requests() -> Iterator[list[str]]:
+    """Keep possible paid requests visible to nested and copied retry contexts."""
     requests: list[str] = []
-    token = _attempts.set((*_attempts.get(), (requests, include_free)))
+    token = _attempts.set((*_attempts.get(), requests))
     try:
         yield requests
     finally:
@@ -280,8 +257,8 @@ def attempted_requests(*, include_free: bool = False) -> Iterator[list[str]]:
 
 
 def _record_attempt(call_id: str, amount: Decimal) -> None:
-    for requests, include_free in _attempts.get():
-        if amount > 0 or include_free:
+    if amount > 0:
+        for requests in _attempts.get():
             requests.append(call_id)
 
 

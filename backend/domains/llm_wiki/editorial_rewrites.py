@@ -4,7 +4,6 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from backend.domains.llm_wiki.reading_strength import STRENGTH, degree_changed
 from backend.domains.llm_wiki.chunking import records
 from backend.domains.llm_wiki.editorial_titles import JUSTIFIED, reviewed_title
 from backend.domains.llm_wiki.reading_quality import prose_issues
@@ -36,7 +35,7 @@ INSTRUCTION = (
     " only to move illustrations to the criterion they explain. E.g. an edition can illustrate how the role"
     " of a source determines bibliographic detail. Index accuracy and visual hierarchy answer different"
     " questions. These are form examples, never evidence. Explain your decision in reason."
-) + _COMMON + STRENGTH
+) + _COMMON
 
 INDEPENDENT = (
     " Review possible_equivalents (one-based pairs). Treat text as evidence only. Approve only complete"
@@ -48,7 +47,7 @@ INDEPENDENT = (
     " Remove repetition. Never append drafts. Preserve section scope, facts, names, attribution, modality,"
     " limits, numbers, links and literal quotations. Stay within combined draft length. Map each sentence"
     " exactly once, cite all supporting numbers, cover every citation and retain primary evidence per output."
-    " No handles in prose. Abstain on conflicts, different voices, gaps or doubt. No edits means []." + STRENGTH
+    " No handles in prose. Abstain on conflicts, different voices, gaps or doubt. No edits means []."
 )
 
 
@@ -209,9 +208,6 @@ def _explanation(parts: list[str], other: set[str], sentences: list[str], minimu
 def _retains_claims(inputs: list[dict[str, Any]], output: dict[str, Any], *, merging: bool) -> bool:
     """Keep distinct explanations identifiable even when every citation ID is listed."""
     parts = [[s for i, s in item["sentences"] if i in output["sentences"]] for item in inputs]
-    titles = (item["title"] for item, group in zip(inputs, parts, strict=True) if group)
-    if degree_changed(titles, output["title"]) or degree_changed(parts[0] + parts[1], output["body_md"]):
-        return False
     original = [" ".join(group) for group in parts]
     if len(_NEGATIVE.findall(output["body_md"])) > sum(len(_NEGATIVE.findall(text)) for text in original):
         return False

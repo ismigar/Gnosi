@@ -657,9 +657,6 @@ class ContextualReader:
         return groups
 
     def run(self) -> tuple[dict[str, object], list[str]]:
-        if getattr(self.dependencies, "concept_reading", False):
-            from backend.domains.llm_wiki.concept_reading import run_concept
-            return run_concept(self)
         if getattr(self.dependencies, "semantic_reading", False):
             from backend.domains.llm_wiki.semantic_reading import run_semantic
             return run_semantic(self)
