@@ -70,12 +70,24 @@ def model_usage(identifier: str) -> list[dict[str, Any]]:
         return [{"model": name, "calls": calls, "cost_usd": cost} for name, calls, cost in rows]
 
 
+def _concept_editor_fraction(job: dict[str, Any]) -> float:
+    """Progress through Phase 2 + Phase 3 (48% -> 90%) for the concept reading engine."""
+    progress = float(job.get("progress") or 0)
+    if progress <= 48.0:
+        return 0.0
+    return min(1.0, max(0.0, (progress - 48.0) / 42.0))
+
+
 def _progress(job: dict[str, Any], plan: dict[str, Any]) -> float:
     phases = plan.get("phases") or {}
     if not phases or not plan.get("calls"):
         return min(0.99, max(0, job.get("progress") or 0) / 100)
+    is_concept = job.get("reading_engine") == "concept"
     chunks = max(0, (job.get("chunks_done") or 0) - plan["chunks"])
-    total = max(0, (job.get("chunks_total") or 0) - plan["chunks"])
+    if is_concept and phases.get("interpretation"):
+        total = max(1, int(phases["interpretation"]))
+    else:
+        total = max(0, (job.get("chunks_total") or 0) - plan["chunks"])
     read = min(1.0, chunks / total) if total else 0.0
     verified = max(0, (job.get("review_done") or 0) - plan["reviewed"])
     drafts = max(1, (job.get("review_total") or 0) - plan["reviewed"])
@@ -88,10 +100,15 @@ def _progress(job: dict[str, Any], plan: dict[str, Any]) -> float:
     weighted = bool(quoted and (joint_price or audit_price))
     unit = max(0, quoted - joint_price - audit_price) / max(1, plan["calls"] - joint - audit) if weighted else 1.0
     completed = read * (phases.get("overview", 0) + phases.get("interpretation", 0)) * unit
-    if verified:
+    if is_concept:
+        editor_frac = _concept_editor_fraction(job)
+        if editor_frac > 0:
+            editor_total = (joint_price + audit_price) if weighted else max(0, plan["calls"] - phases.get("interpretation", 0))
+            completed += editor_total * editor_frac
+    elif verified:
         reviews = (phases.get("review", 0) - joint) * unit + (joint_price if weighted else joint)
         completed += phases.get("joint_map", 0) * unit + reviews * min(1.0, verified / drafts)
-    if job.get("review_total") and job.get("review_done") == job["review_total"]:
+    if not is_concept and job.get("review_total") and job.get("review_done") == job["review_total"]:
         audits = max(0, job.get("reading_audits", 0) - plan.get("audits", 0))
         # A grouped call can validate many passages. Compare passage receipts
         # to planned passages before weighting by calls, excluding synthesis.
@@ -119,20 +136,24 @@ def forecast(job: dict[str, Any], budget: dict[str, Any], plan: dict[str, Any]) 
     expected = quote * (1 - weight) + (current / ratio * weight if ratio else 0)
     # The first receipt only retires its share of a phase. Cheap upstream
     # work must not discount the remaining specialist windows or synthesis.
-    verified = max(0, (job.get("review_done") or 0) - plan.get("reviewed", 0))
-    drafts = max(1, (job.get("review_total") or 0) - plan.get("reviewed", 0))
-    reader_windows = job.get("initial_reader_windows", 0) if not plan.get("reviewed") else 0
-    frames = reader_windows * (plan.get("reader_frame_usd") or 0)
-    joint = plan.get("joint_usd", 0)
-    if not plan.get("reviewed") and plan.get("joint_calls") and "initial_specialist_windows" in job:
-        joint *= job["initial_specialist_windows"] / plan["joint_calls"]
-    outstanding = (joint + frames) * max(0.0, 1 - verified / drafts)
-    audited = max(0, (job.get("reading_audits") or 0) - plan.get("audits", 0))
-    passages = plan.get("audit_passages", 0)
-    calls = (plan.get("phases") or {}).get("independent_review", 0)
-    progress = min(1.0, audited / passages) if passages else 0.0
-    work = max(0, calls - plan.get("synthesis", 0)) / max(1, calls)
-    outstanding += plan.get("audit_usd", 0) * (1 - progress * work)
+    if job.get("reading_engine") == "concept":
+        editor_remaining = max(0.0, 1.0 - _concept_editor_fraction(job))
+        outstanding = (plan.get("joint_usd", 0) + plan.get("audit_usd", 0)) * editor_remaining
+    else:
+        verified = max(0, (job.get("review_done") or 0) - plan.get("reviewed", 0))
+        drafts = max(1, (job.get("review_total") or 0) - plan.get("reviewed", 0))
+        reader_windows = job.get("initial_reader_windows", 0) if not plan.get("reviewed") else 0
+        frames = reader_windows * (plan.get("reader_frame_usd") or 0)
+        joint = plan.get("joint_usd", 0)
+        if not plan.get("reviewed") and plan.get("joint_calls") and "initial_specialist_windows" in job:
+            joint *= job["initial_specialist_windows"] / plan["joint_calls"]
+        outstanding = (joint + frames) * max(0.0, 1 - verified / drafts)
+        audited = max(0, (job.get("reading_audits") or 0) - plan.get("audits", 0))
+        passages = plan.get("audit_passages", 0)
+        calls = (plan.get("phases") or {}).get("independent_review", 0)
+        progress = min(1.0, audited / passages) if passages else 0.0
+        work = max(0, calls - plan.get("synthesis", 0)) / max(1, calls)
+        outstanding += plan.get("audit_usd", 0) * (1 - progress * work)
     remaining = max(held, outstanding, expected * (1 - ratio))
     total = spent + remaining
     return {"forecast_total_usd": total, "forecast_remaining_usd": remaining,

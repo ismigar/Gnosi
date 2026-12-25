@@ -755,3 +755,38 @@ def test_concept_reading_emits_resource_thesis_abstract_before_notes() -> None:
     assert updated_body.index("<!-- /gnosi:resource-thesis -->") < updated_body.index("# Notes")
     assert "##" not in updated_body.split("# Notes")[0]
 
+
+def test_concept_forecast_uses_window_count_and_does_not_extrapolate_prior_spend() -> None:
+    from backend.services import reading_progress
+
+    plan = {
+        "quoted_usd": 1.59,
+        "before_usd": 2.09,
+        "joint_usd": 1.52,
+        "joint_calls": 14,
+        "audit_usd": 0.0,
+        "calls": 51,
+        "chunks": 0,
+        "reviewed": 0,
+        "phases": {"overview": 0, "interpretation": 22, "review": 14, "independent_review": 15},
+    }
+    job = {
+        "reading_engine": "concept",
+        "phase": "planning",
+        "progress": 48,
+        "chunks_total": 139,
+        "chunks_done": 22,
+    }
+    budget = {"spent_usd": 2.14, "reserved_usd": 0.0, "remaining_usd": 2.86}
+    proj = reading_progress.forecast(job, budget, plan)
+    assert proj["forecast_total_usd"] < 4.0
+    assert proj["forecast_warning"] is False
+
+    # Mid-drafting (progress=69%): remaining specialist cost scales down cleanly.
+    job_mid = {**job, "phase": "writing", "progress": 69}
+    budget_mid = {"spent_usd": 2.89, "reserved_usd": 0.0, "remaining_usd": 2.11}
+    proj_mid = reading_progress.forecast(job_mid, budget_mid, plan)
+    assert proj_mid["forecast_total_usd"] < 4.0
+    assert proj_mid["forecast_warning"] is False
+
+

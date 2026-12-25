@@ -603,11 +603,19 @@ def start_ingest(
     review_runtime = prepare_review_runtime(vault_root, snapshot) if snapshot.behavior_resources else None
     account = reading_budget.book_account(vault_root, source_table_id, source_page_id)
     budget_id = configure_budget(previous, resume_job_id, max_cost_usd, account)
+    effective_plan = dict(reading_plan or {})
+    if effective_plan:
+        initial_spent = float(reading_budget.status(budget_id, account).get("spent_usd") or 0.0)
+        prior_before = effective_plan.get("before_usd")
+        effective_plan["before_usd"] = max(
+            float(prior_before) if isinstance(prior_before, (int, float)) else 0.0,
+            initial_spent,
+        )
     job = llm_wiki_storage.create_job(source_table_id, source_page_id, queue_token=queue_token)
     job_id = str(job["job_id"])
     before_publication = reading_replacement.protect(before_publication, previous, job_id, resume_job_id)
     llm_wiki_storage.update_job(
-        job_id, budget_id=budget_id, reading_plan=reading_plan or {}, batch_size=batch_size, granularity=granularity, resume_lineage=previous.get("resume_lineage") if resume_job_id else job_id,
+        job_id, budget_id=budget_id, reading_plan=effective_plan, batch_size=batch_size, granularity=granularity, resume_lineage=previous.get("resume_lineage") if resume_job_id else job_id,
     )
     guard = reading_budget.ForecastGuard(job_id)
     snapshot = create_job_run(snapshot, job_id, "knowledge.process-source")
