@@ -176,6 +176,7 @@ export function ProcessResourcePreflight({
     const { t } = useTranslation();
     const { numberLocale } = useLocaleSettings();
     const granularityGroupId = useId();
+    const limitInputId = useId();
     const translate = (key: string, defaultValue: string, values: Readonly<Record<string, string | number>> = {}): string =>
         t(`llm_wiki.${key}`, { defaultValue, ...values });
     const currency = estimate?.display_currency?.code ?? 'USD';
@@ -369,9 +370,9 @@ export function ProcessResourcePreflight({
                             </span>
                         </div>
 
-                        <label className="flex items-center justify-between gap-3 pt-0.5">
+                        <div className="flex items-center justify-between gap-3 pt-0.5">
                             <span>
-                                {limitLabel}
+                                <label htmlFor={limitInputId}>{limitLabel}</label>
                                 <HelpTip
                                     label={limitLabel}
                                     text={translate(
@@ -382,6 +383,7 @@ export function ProcessResourcePreflight({
                                 />
                             </span>
                             <input
+                                id={limitInputId}
                                 aria-label={limitLabel}
                                 type="text"
                                 inputMode="decimal"
@@ -401,7 +403,7 @@ export function ProcessResourcePreflight({
                                 onBlur={() => { setLimitDraft(null); }}
                                 className={`w-28 rounded border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2 py-1 text-right tabular-nums ${moneyTone(budgetLimit)}`}
                             />
-                        </label>
+                        </div>
                     </div>
 
                 {insufficient && (

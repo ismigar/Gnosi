@@ -16,7 +16,12 @@ describe('Book budget currency', () => {
         const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
         expect(dialog.querySelector<HTMLInputElement>('input[inputmode="decimal"]')?.value).toBe('0.75');
         expect(dialog.textContent).toContain('166/191');
-        const summary = dialog.querySelector('input[inputmode="decimal"]')?.closest('label')?.parentElement;
+        const limit = dialog.querySelector<HTMLInputElement>('input[inputmode="decimal"]');
+        assert(limit);
+        const label = limit.labels?.[0];
+        expect(label?.textContent).toBe('Spending limit ($)');
+        expect(label?.control).toBe(limit);
+        const summary = limit.parentElement?.parentElement;
         assert(summary);
         expect([...summary.children].map(row => row.firstElementChild?.textContent)).toEqual([
             'Estimate?', 'Spent', 'Reserved', 'Available balance?', 'Spending limit ($)?',
