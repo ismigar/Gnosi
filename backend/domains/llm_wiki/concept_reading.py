@@ -732,12 +732,13 @@ class ConceptReader:
                 "5. ACCOUNTABILITY: Account for EVERY candidate_id in either note_plans or dropped_candidates. "
                 "Use unique plan_ids (N1, N2, ...) and link related notes via related_plan_ids.\n"
                 "6. RESOURCE ABSTRACT (global_summary): Write a brief editorial summary in global_summary, then "
-                "at the end of global_summary append <resource-thesis> on its own line, followed by 4 or 5 short "
-                "plain-text sentences (one sentence per line, under 180 characters each, 45 to 115 words total, "
-                "no headings, no bullets, no links, no citations, no markdown formatting) in "
+                "at the end of global_summary append <resource-thesis> on its own line, followed by ONE cohesive "
+                "analytical abstract paragraph (95 to 135 words, 4 to 5 sentences, plain text only — no headings, "
+                "no bullets, no links, no citations, no markdown formatting) in "
                 + self.reader.language
-                + " summarizing the resource's core thesis and how it is argued, followed by </resource-thesis> "
-                "on its own line (omit the tagged block only if the resource establishes no clear thesis)."
+                + " naming the author/method, the problem addressed, the empirical or theoretical grounding, the "
+                "core mechanisms proposed, and the main conclusion, followed by </resource-thesis> on its own line "
+                "(omit the tagged block only if the resource establishes no clear thesis)."
             ),
         }
 
@@ -749,8 +750,8 @@ class ConceptReader:
             summary = str(answer.get("global_summary") or "")
             if (resource_thesis.OPEN in summary or resource_thesis.CLOSE in summary) and not resource_thesis.extract(summary):
                 raise ValueError(
-                    "Invalid <resource-thesis> block in global_summary: must be 4-5 plain-text lines (30-125 words, "
-                    "<=205 chars/line, no markup/headings/lists/links) at the end of global_summary"
+                    "Invalid <resource-thesis> block in global_summary: must be a plain-text analytical abstract "
+                    "paragraph (30-180 words, no markup/headings/lists/links) at the end of global_summary"
                 )
 
         answer = self._ask(
@@ -825,8 +826,15 @@ class ConceptReader:
                 })
             dropped = []
 
+        raw_summary = str(answer.get("global_summary") or "").strip()
+        source_abstract = resource_thesis.extract_from_source(self.reader.origins)
+        if source_abstract:
+            base_summary = raw_summary.split(resource_thesis.OPEN, 1)[0].strip()
+            tagged = f"{resource_thesis.OPEN}\n{source_abstract[0]}\n{resource_thesis.CLOSE}"
+            raw_summary = f"{base_summary}\n{tagged}" if base_summary else tagged
+
         architecture = {
-            "global_summary": str(answer.get("global_summary") or "").strip(),
+            "global_summary": raw_summary,
             "note_plans": normalized_plans,
             "dropped_candidates": dropped,
         }

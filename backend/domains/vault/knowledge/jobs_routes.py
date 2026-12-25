@@ -236,8 +236,8 @@ def _llm_wiki_source_title(
 def mark_resource_processed(
     page_id: str, date_str: str, *, source_table_id: str = "", thesis: tuple[str, ...] = (),
 ) -> bool:
-    """Record successful ingestion and, when available, the short source thesis."""
-    from backend.domains.llm_wiki.resource_thesis import update_body
+    """Record successful ingestion and, when available, the resource abstract."""
+    from backend.domains.llm_wiki.resource_thesis import extract_from_metadata, update_body
     from backend.domains.vault.pages.revision import read_page_revision
 
     path = _legacy.find_page_path(page_id)
@@ -248,8 +248,10 @@ def mark_resource_processed(
     table_id = str(metadata.get("table_id") or "")
     original_metadata = dict(metadata)
     original_body = body
-    if thesis and source_table_id == table_id and str(metadata.get("id") or "") == page_id:
-        body = update_body(body, thesis)
+    existing_abstract = extract_from_metadata(metadata)
+    effective_thesis = existing_abstract or thesis
+    if effective_thesis and (not source_table_id or source_table_id == table_id) and str(metadata.get("id") or "") == page_id:
+        body = update_body(body, effective_thesis)
     ensure_llm_wiki_column(table_id)
     table = _legacy._table_by_id(table_id) or {}
     prop = role_property(table, "llm-wiki", "resource_processed")

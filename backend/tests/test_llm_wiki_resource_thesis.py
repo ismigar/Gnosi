@@ -68,3 +68,40 @@ def test_native_resource_update_refuses_a_changed_page_revision(monkeypatch, tmp
     saved = jobs_routes.mark_resource_processed("source", "2026-12-18", source_table_id="sources", thesis=LINES)
     assert saved is not concurrent_edit
     assert path.read_text() == ("Concurrent text.\n" if concurrent_edit else thesis.update_body(body, LINES))
+
+
+def test_prefers_existing_metadata_abstract_and_extracts_source_abstract(monkeypatch, tmp_path: Path):
+    existing_abstract = (
+        "This paper evaluates how externalized note networks support long-term retention and synthesis "
+        "in academic writing across three controlled cohorts of graduate researchers."
+    )
+    assert thesis.extract_from_metadata({"Abstract": existing_abstract}) == (existing_abstract,)
+    source_origins: list[dict[str, object]] = [{
+        "segments": [{
+            "text": (
+                "We examine whether structured note-taking improves conceptual transfer in higher education. "
+                "Using longitudinal evidence from 120 students, we show that elaborative permanent notes "
+                "outperform linear highlighting on delayed synthesis tasks."
+            ),
+            "locator": {"page": 1, "section_path": [{"key": "abs", "title": "Abstract"}]},
+        }]
+    }]
+    extracted_source = thesis.extract_from_source(source_origins)
+    assert len(extracted_source) == 1 and "structured note-taking" in extracted_source[0]
+
+    # mark_resource_processed copies metadata Abstract before falling back to generated thesis
+    path = tmp_path / "source.md"
+    path.write_text("# Notes\n")
+    monkeypatch.setattr(jobs_routes._legacy, "find_page_path", lambda _: path)
+    monkeypatch.setattr(jobs_routes._legacy, "get_active_vault_path", lambda: tmp_path)
+    monkeypatch.setattr(jobs_routes._legacy, "parse_frontmatter", lambda raw, _: (
+        {"id": "source", "table_id": "sources", "Abstract": existing_abstract}, raw))
+    monkeypatch.setattr(jobs_routes, "ensure_llm_wiki_column", lambda _: False)
+    monkeypatch.setattr(jobs_routes._legacy, "_table_by_id", lambda _: {})
+    monkeypatch.setattr(jobs_routes._legacy, "save_page_md", lambda _, __, text: path.write_text(text))
+    monkeypatch.setattr(jobs_routes._legacy, "register_page_in_index", lambda _: None)
+    assert jobs_routes.mark_resource_processed("source", "2026-12-25", source_table_id="sources", thesis=LINES) is True
+    rendered = path.read_text()
+    assert existing_abstract in rendered and LINES[0] not in rendered
+    assert "  \n" not in rendered.split("<!-- /gnosi:resource-thesis -->")[0]
+
