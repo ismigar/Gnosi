@@ -417,6 +417,34 @@ def _is_peripheral_span(span: IndexedSpan, resource_title: str) -> bool:
     return False
 
 
+def _repair_orphan_subsection_path(
+    clean_path: list[dict[str, object]],
+    segment_to_span: dict[str, IndexedSpan],
+) -> list[dict[str, object]]:
+    """Attach a root-level numbered subsection bookmark (e.g. '11.4 ...') under its parent chapter ('11 ...')."""
+    if len(clean_path) != 1:
+        return clean_path
+    title = str(clean_path[0].get("title") or "").strip()
+    prefix = title.split(" ", 1)[0]
+    if "." not in prefix:
+        return clean_path
+    chapter_num = prefix.split(".", 1)[0]
+    if not chapter_num.isdigit():
+        return clean_path
+    chapter_prefix = f"{chapter_num} "
+    best: list[dict[str, object]] | None = None
+    for sp in segment_to_span.values():
+        sp_path = section_path(sp.locator)
+        for idx, node in enumerate(sp_path):
+            node_title = str(node.get("title") or "").strip()
+            if node_title.startswith(chapter_prefix):
+                candidate = list(sp_path[: idx + 1])[:2]
+                if best is None or len(candidate) > len(best):
+                    best = candidate
+                break
+    return best if best else clean_path
+
+
 def choose_anchor_and_section_path(
     citations: list[dict[str, object]],
     segment_to_span: dict[str, IndexedSpan],
@@ -463,7 +491,8 @@ def choose_anchor_and_section_path(
                 break
             prefix_len += 1
         common = common[:prefix_len]
-    return anchor_span.segment_id, (common or list(paths[0][:1]))
+    resolved = common or list(paths[0][:1])
+    return anchor_span.segment_id, _repair_orphan_subsection_path(resolved, segment_to_span)
 
 
 class ConceptReader:
@@ -685,11 +714,14 @@ class ConceptReader:
                 + self.reader.language
                 + ". Rules:\n"
                 "1. N-to-1 MERGING: Whenever multiple candidate_ideas (from the same chapter OR different chapters) "
-                "express, restate, or merely illustrate the SAME core claim under the same mechanism, merge their "
-                "candidate_ids into ONE note_plan so its supporting citations are grouped together. However, under "
-                "balanced or exhaustive granularity, DO NOT over-compress distinct principles, distinct cognitive "
-                "mechanisms, distinct note types, or distinct workflow steps into a single umbrella note just because "
-                "they share a broad theme — keep each independently applicable idea or mechanism as its own note_plan.\n"
+                "express, restate, or merely illustrate the SAME core claim or closely coupled steps of one mechanism, "
+                "merge their candidate_ids into ONE note_plan so its supporting citations are grouped together. "
+                "Target density by granularity: under essential keep only the overarching core theses (roughly 1 per "
+                "major part, ~10-16 notes for a full book); under balanced aim for 1-2 cohesive conceptual notes per "
+                "chapter (roughly 22-36 notes for a full book — merge sibling sub-points of the same chapter such as "
+                "2-page chapters or complementary facets of one practice, while still preserving genuinely distinct "
+                "principles or cognitive mechanisms separately); under exhaustive preserve each distinct mechanism, "
+                "distinction, and workflow step (45+ notes for a full book).\n"
                 "2. ABSORB EXAMPLES: Never create a separate note for an anecdote, worked example, case study, or "
                 "list item that merely illustrates a principle; include its candidate_id inside the principle's "
                 "note_plan and explain in absorbed_examples how it illustrates the principle.\n"

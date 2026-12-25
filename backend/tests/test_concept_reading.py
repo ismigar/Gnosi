@@ -790,3 +790,49 @@ def test_concept_forecast_uses_window_count_and_does_not_extrapolate_prior_spend
     assert proj_mid["forecast_warning"] is False
 
 
+def test_choose_anchor_repairs_root_level_numbered_subsection_bookmark() -> None:
+    origins = [
+        {
+            "origin_id": "book-1",
+            "input_order": 1,
+            "kind": "pdf",
+            "label": "Zettelkasten",
+            "segments": [
+                {
+                    "id": "ch11-s1",
+                    "order": 10,
+                    "text": "Capítulo 11.",
+                    "locator": {
+                        "page": 153,
+                        "section_path": [
+                            {"key": "part2", "title": "Seis pasos para escribir con éxito"},
+                            {"key": "ch11", "title": "11 Toma notas eficaces"},
+                        ],
+                    },
+                },
+                {
+                    "id": "ch11-4-s1",
+                    "order": 20,
+                    "text": "Añadir notas permanentes.",
+                    "locator": {
+                        "page": 173,
+                        "section_path": [
+                            {"key": "orphan-11-4", "title": "11.4 Añadir notas permanentes al Zettelkasten"},
+                        ],
+                    },
+                },
+            ],
+        }
+    ]
+    _, spans_by_id = build_chapter_windows(origins, input_budget=64_000)
+    seg_to_span = {sp.segment_id: sp for sp in spans_by_id.values()}
+    anchor_seg, clean_path = choose_anchor_and_section_path(
+        [{"segment_id": "ch11-4-s1", "quote": "Añadir notas permanentes."}],
+        seg_to_span,
+        "El método Zettelkasten",
+    )
+    assert anchor_seg == "ch11-4-s1"
+    assert [n["key"] for n in clean_path] == ["part2", "ch11"]
+
+
+
