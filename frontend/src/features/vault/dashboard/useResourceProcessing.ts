@@ -42,17 +42,14 @@ export function useResourceProcessing(context: DashboardActions) {
             setLlmWikiJobs(current => ({ ...current, [sourceTableId]: { ...current[sourceTableId], [noteId]: job } }));
         }
     });
-    const refreshPages = useEffectEvent((noteId?: string) => {
-        void context.fetchPages();
-        if (noteId) void context.reloadOpenPageTab(noteId);
-    });
+    const refreshPages = useEffectEvent(() => { void context.fetchPages(); });
     useEffect(() => {
         const completed = new Set<string>();
         const sync = () => {
             syncProcessing();
             for (const task of getResourceProcessingTasks()) {
                 if (task.state !== 'done') { completed.delete(task.id); continue; }
-                if (!completed.has(task.id)) { completed.add(task.id); refreshPages(task.noteId); }
+                if (!completed.has(task.id)) { completed.add(task.id); refreshPages(); }
             }
         };
         sync();

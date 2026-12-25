@@ -21,7 +21,6 @@ export interface Tab extends Page {
     src?: string;
     kind?: 'pdf' | 'epub' | 'snapshot';
     location?: DocumentLocationEventDetail | null;
-    reloadNonce?: number;
     origin?: {
         tableId: string | null;
         tabId: string | null;

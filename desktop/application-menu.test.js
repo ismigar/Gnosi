@@ -58,14 +58,13 @@ test('macOS menu includes settings, window creation, updates, and standard roles
   ]);
 });
 
-test('production View menu includes reload and excludes developer tools', () => {
+test('production View menu excludes reload and developer tools', () => {
   const production = createApplicationMenuTemplate({ isMac: true, isDev: false });
   const development = createApplicationMenuTemplate({ isMac: true, isDev: true });
 
   const productionRoles = topLevel(production, DEFAULT_LABELS.view).submenu.map((item) => item.role);
   const developmentRoles = topLevel(development, DEFAULT_LABELS.view).submenu.map((item) => item.role);
-  assert.ok(productionRoles.includes('reload'));
-  assert.ok(productionRoles.includes('forceReload'));
+  assert.ok(!productionRoles.includes('reload'));
   assert.ok(!productionRoles.includes('toggleDevTools'));
   assert.ok(developmentRoles.includes('reload'));
   assert.ok(developmentRoles.includes('toggleDevTools'));

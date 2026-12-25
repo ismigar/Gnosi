@@ -292,42 +292,5 @@ export function usePageLoading(context: Context) {
             return false;
         }
     }, [tabs, fetchPageById, t, setTabs]);
-    const reloadOpenPageTab = useCallback(async (pageId: string) => {
-        if (!pageId || inFlightSaves.has(pageId))
-            return false;
-        const existingTab = tabs.find(tab => tab.id === pageId && !tab.isTable && !tab.isPdf);
-        if (!existingTab)
-            return false;
-        try {
-            const res = await fetchPageById(pageId, 1);
-            if (!res?.data || inFlightSaves.has(pageId))
-                return false;
-            const pageData = res.data;
-            let updated = false;
-            setTabs(prev => prev.map(tab => {
-                if (tab.id !== pageId || tab.isTable || tab.isPdf)
-                    return tab;
-                const nextContent = pageData.content || '';
-                const nextTitle = pageData.title || tab.title;
-                const nextMetadata = pageData.metadata || tab.metadata || {};
-                const contentChanged = nextContent !== (tab.content || '');
-                updated = true;
-                return {
-                    ...tab,
-                    title: nextTitle,
-                    content: nextContent,
-                    metadata: nextMetadata,
-                    ...(contentChanged ? { reloadNonce: (tab.reloadNonce || 0) + 1 } : {}),
-                };
-            }));
-            return updated;
-        }
-        catch (err) {
-            if (isAbortLikeError(err))
-                return false;
-            console.error(`Error reloading page ${pageId}`, err);
-            return false;
-        }
-    }, [fetchPageById, setTabs, tabs]);
-    return { fetchPageById, loadPage, openRecordFromView, handleRecordFocusRestored, ensurePageTabLoaded, reloadOpenPageTab };
+    return { fetchPageById, loadPage, openRecordFromView, handleRecordFocusRestored, ensurePageTabLoaded };
 }

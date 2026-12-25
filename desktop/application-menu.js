@@ -172,17 +172,16 @@ function createApplicationMenuTemplate({
     ],
   });
 
-  const viewSubmenu = [
-    { label: text.reload, role: 'reload' },
-    { label: text.forceReload, role: 'forceReload' },
-  ];
+  const viewSubmenu = [];
   if (isDev) {
     viewSubmenu.push(
+      { label: text.reload, role: 'reload' },
+      { label: text.forceReload, role: 'forceReload' },
       { label: text.toggleDeveloperTools, role: 'toggleDevTools' },
+      { type: 'separator' },
     );
   }
   viewSubmenu.push(
-    { type: 'separator' },
     { label: text.actualSize, role: 'resetZoom' },
     { label: text.zoomIn, role: 'zoomIn' },
     { label: text.zoomOut, role: 'zoomOut' },
