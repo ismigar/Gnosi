@@ -23,7 +23,7 @@ const fixture = vi.hoisted(() => {
 vi.mock('./api', () => ({
     fetchPageViews: vi.fn(), fetchVaultViews: vi.fn(), fetchVaultPagesByTable: vi.fn(), fetchVaultPage: vi.fn(),
     createPageInTable: vi.fn(), updateVaultView: vi.fn(), createVaultView: vi.fn(), fetchVaultViewUsage: vi.fn(), deleteVaultView: vi.fn(),
-    deleteVaultPage: vi.fn(), applyVaultTemplate: vi.fn(), patchPageMetadata: vi.fn(), patchSectionConfig: vi.fn(),
+    deleteVaultPage: vi.fn(), refreshAfterPageDeletes: vi.fn(async () => {}), applyVaultTemplate: vi.fn(), patchPageMetadata: vi.fn(), patchSectionConfig: vi.fn(),
     apiErrorDetail: (_error: unknown, fallback: string) => fallback,
     apiErrorStatus: (error: unknown) => typeof error === 'object' && error !== null && 'status' in error ? error.status : undefined,
 }));
@@ -445,4 +445,56 @@ it('does not hide a single row or create undo history if the delete failed', asy
         expect(recorded).not.toHaveBeenCalled();
         expect(fixture.body?.notes?.map(row => row.id)).toEqual(['a', 'b']);
     } finally { stop(); }
+});
+
+it('shows progress for 528 selected notes, bounds requests and records one undo', async () => {
+    const ids = Array.from({ length: 528 }, (_, i) => String(i));
+    vi.mocked(api.fetchVaultPagesByTable).mockResolvedValue([...ids, 'other'].map(id => ({ id, title: id, metadata: { table_id: 'books' } })));
+    await render();
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    const undo: (readonly string[])[] = [];
+    const stop = subscribeAppEvent('gnosi:records-deleted', detail => { undo.push(detail.ids); });
+    vi.mocked(api.refreshAfterPageDeletes).mockClear();
+    const remove = vi.mocked(api.deleteVaultPage).mockClear().mockImplementation(async id => {
+        await pending;
+        return { id, status: 'soft_deleted', retention_days: 90 };
+    });
+    try {
+        act(() => { fixture.body?.onDeleteSelected?.(new Set([...ids, 'outside'])); });
+        expect(remove.mock.calls.length).toBeGreaterThan(0);
+        expect(remove.mock.calls.length).toBeLessThanOrEqual(4);
+        expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuemax')).toBe('528');
+        await act(async () => { release(); await pending; });
+        expect(remove.mock.calls.map(([id]) => id)).toEqual(ids);
+        expect(undo).toEqual([ids]);
+        expect(api.refreshAfterPageDeletes).toHaveBeenCalledTimes(1);
+        expect(fixture.body?.notes?.map(row => row.id)).toEqual(['other']);
+        expect(container.querySelector('[role="progressbar"]')).toBeNull();
+    } finally { stop(); }
+});
+
+it('stops queued deletes when switching vaults and ignores repeat clicks during a batch', async () => {
+    const key = defineStorageKey(ACTIVE_VAULT_ID_KEY, stringStorageCodec);
+    const original = readStorage(key);
+    const ids = ['a', 'b', 'c', 'd', 'e'];
+    vi.mocked(api.fetchVaultPagesByTable).mockResolvedValue(ids.map(id => ({ id, title: id, metadata: { table_id: 'books' } })));
+    await render();
+    const remove = vi.mocked(api.deleteVaultPage).mockClear().mockImplementation(id => Promise.resolve({ id, status: 'soft_deleted', retention_days: 90 }));
+    const undo = vi.fn();
+    const stop = subscribeAppEvent('gnosi:records-deleted', undo);
+    try {
+        await act(async () => {
+            fixture.body?.onDeleteSelected?.(new Set(ids));
+            fixture.body?.onDeleteSelected?.(new Set(ids));
+            storageSet(ACTIVE_VAULT_ID_KEY, 'another-vault');
+            await Promise.resolve();
+        });
+        expect(remove).toHaveBeenCalledTimes(4);
+        expect(undo).not.toHaveBeenCalled();
+    } finally {
+        stop();
+        if (original === undefined) removeStorage(key);
+        else storageSet(ACTIVE_VAULT_ID_KEY, original);
+    }
 });
