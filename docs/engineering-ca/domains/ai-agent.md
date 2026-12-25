@@ -813,6 +813,12 @@ Quan cal refer una primera interpretació, el revisor pot resoldre una objecció
 
 Si el revisor deixa un passatge pendent, Gnosi en desa la ubicació, el motiu i l’esborrany del lector. La lectura continua amb altres passatges dins del mateix límit de despesa. En reprendre-la, Gnosi aprofita la feina ja validada. La síntesi completa requereix que tots els passatges superin la revisió. Una síntesi parcial pot cobrir només les notes verificades.
 
+Quan agrupa esborranys abans de la revisió, Gnosi conserva el títol de la nota principal, els textos originals en l’ordre de la font i les citacions. Els esborranys queden separats si n’hi ha cap de pendent de revisió o si el text Markdown combinat superaria els 1.250 caràcters. El límit inclou els títols interns, els separadors i el sagnat.
+
+Quan combina fragments, el lector pot conservar dues notes diferents vinculades a la font si la reescriptura faria perdre una idea citada. Per comprovar-ho, fa servir els esborranys originals i les citacions sense consultar cap model. En una lectura real, el lector manté les comprovacions habituals de les afirmacions en dubte. Les comparacions bilingües només s’executen en proves sense connexió. La coincidència d’un terme tècnic per si sola no demostra que la traducció conservi els matisos del context.
+
+L’inventari editorial fora de línia i les decisions de revisió simulades es mantenen separats del punt de control de la lectura real. Les proves manuals permeten tornar a processar respostes arxivades sense connexió per comprovar les atribucions i les correccions proposades. Aquestes proves no publiquen cap nota.
+
 Publicar amb avisos aprofita les revisions, les decisions editorials i la síntesi desades sense fer cap crida al proveïdor d’IA. Les notes pendents conserven el motiu i la font. Les comprovacions inacabades i els ressaltats del PDF queden pendents.
 
 El menú secundari Eines del Cervell és a la capçalera de la taula del Cervell,

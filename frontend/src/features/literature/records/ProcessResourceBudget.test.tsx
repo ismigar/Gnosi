@@ -16,11 +16,21 @@ describe('Book budget currency', () => {
         const dialog = await renderDialog(<ProcessResourceModal isOpen noteId="note-1" onClose={vi.fn()} />);
         expect(dialog.querySelector<HTMLInputElement>('input[inputmode="decimal"]')?.value).toBe('0.75');
         expect(dialog.textContent).toContain('166/191');
-        const summary = dialog.querySelector('input[inputmode="decimal"]')?.closest('label')?.parentElement;
+        const limit = dialog.querySelector<HTMLInputElement>('input[inputmode="decimal"]');
+        assert(limit);
+        const label = limit.labels?.[0];
+        expect(label?.textContent).toBe('Spending limit ($)');
+        expect(label?.control).toBe(limit);
+        const summary = limit.parentElement?.parentElement;
         assert(summary);
         expect([...summary.children].map(row => row.firstElementChild?.textContent)).toEqual([
-            'Estimate', 'Spent', 'Reserved', 'Available balance', 'Spending limit ($)',
+            'Estimate?', 'Spent', 'Reserved', 'Available balance?', 'Spending limit ($)?',
         ]);
+        const helpButtons = [...summary.querySelectorAll<HTMLButtonElement>('sup button')];
+        expect(helpButtons.map(btn => btn.getAttribute('aria-label'))).toEqual([
+            'Estimate', 'Available balance', 'Spending limit ($)',
+        ]);
+        expect(helpButtons.every(btn => Boolean(btn.getAttribute('title')?.trim()))).toBe(true);
         expect(summary.children[1]?.lastElementChild?.textContent).toBe('$0.20');
         expect(summary.children[2]?.lastElementChild?.textContent).toBe('$0.10');
         act(() => { buttonWithText(dialog, 'Process').click(); });

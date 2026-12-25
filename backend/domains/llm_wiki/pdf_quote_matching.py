@@ -1,8 +1,10 @@
 """Full-span PDF matching with explicit ambiguity; never accept a quote prefix."""
 from __future__ import annotations
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Protocol
 
 
@@ -148,11 +150,26 @@ def reconcile_page_layout(page: TextPage, index: PageTextIndex, extracted: str) 
     aligned = reconcile_unknown_characters(native, extracted)
     return index if aligned is native else aligned
 
+_PAGE_TRIAL = ContextVar("page_trial", default=False)
+
+
+@contextmanager
+def whole_page_trial() -> Iterator[None]:
+    """Only for offline editions extracted as whole pages, never paragraph guesses."""
+    token = _PAGE_TRIAL.set(True)
+    try:
+        yield
+    finally:
+        _PAGE_TRIAL.reset(token)
+
+
 def inferred_paragraph(extracted: str, context: str, quote: str) -> tuple[int, str] | None:
     """Infer an omitted locator only from a unique normalized source quotation or full paragraph."""
     from backend.domains.llm_wiki.documents import split_paragraphs
     if not context and len(occurrences(compact(extracted), compact(quote))) != 1:
         return None
+    if _PAGE_TRIAL.get() and context and "".join(context.split()) == "".join(extracted.split()):
+        return 0, context
     candidates = [(i, part) for i, part in enumerate(split_paragraphs(extracted), 1)
                   if (not context or part == context) and compact(quote) in compact(part)]
     return candidates[0] if len(candidates) == 1 else None
@@ -251,6 +268,19 @@ def flagged_hyphen_span(page: TextPage, extracted: str, paragraph: int, source: 
         for native, decoded, position in zip(raw.text, original, raw.indices, strict=True)
     ):
         text = original
+    if paragraph == 0 and _PAGE_TRIAL.get() and "".join(source.split()) == "".join(extracted.split()):
+        # Require full-page agreement including every discretionary hyphen.
+        if len(raw.text) != len(original) or any(
+            a != b and not (a == "\ufffe" and b in {"-", "\u00ad"} and is_hyphen(pos))
+            for a, b, pos in zip(raw.text, original, raw.indices, strict=True)
+        ):
+            return None
+        hits = occurrences(original, preserve_hyphens(literal))
+        if len(hits) != 1 or len(occurrences(compact(source), compact(quote))) != 1:
+            return None
+        start, stop = hits[0]
+        first = raw.indices[start]
+        return first, raw.indices[stop-1] - first + 1
     return paragraph_span(PageTextIndex(text, raw.indices), extracted, paragraph,
                           source, literal, normalize=preserve_hyphens)
 
@@ -275,3 +305,46 @@ def control_hyphen_span(index: PageTextIndex, quote: str,
         return None
     start = index.indices[first]
     return start, index.indices[end-1] - start + 1
+
+
+def trial_layout_span(index: PageTextIndex, extracted: str, context: str, quote: str,
+                      verified: Callable[[int], bool]) -> tuple[int, int] | None:
+    if not _PAGE_TRIAL.get():
+        return None
+    return verified_layout_span(index, extracted, context, quote, verified)
+
+
+def verified_layout_span(index: PageTextIndex, extracted: str, context: str, quote: str,
+                         verified: Callable[[int], bool]) -> tuple[int, int] | None:
+    """Require full independent page agreement for small-cap glyph names and flagged dashes."""
+    import re
+
+    if (not context or not quote
+            or "".join(context.split()) != "".join(extracted.split())
+            or any(c in extracted + quote for c in ("\ufffe", "\ufffd", "\u00ad"))
+            or len(occurrences(compact(extracted), compact(quote))) != 1):
+        return None
+
+    raw = compact(extracted)
+    start, stop = occurrences(raw, compact(quote))[0]
+    glyph = re.compile(r"/([a-z])\.sc")
+    for match in glyph.finditer(raw):
+        if any(match.start() < edge < match.end() for edge in (start, stop)):
+            return None
+
+    def decoded(text: str) -> str:
+        return glyph.sub(r"\1", text)
+
+    native = "".join("-" if c == "\ufffe" and verified(p) else c
+                     for c, p in zip(index.text, index.indices, strict=True))
+    target = decoded(compact(quote))
+    if native != decoded(raw) or (target == compact(quote) and "-" not in target):
+        return None
+    hits = occurrences(native, target)
+    if len(hits) != 1:
+        return None
+    a, b = hits[0]
+    if a != len(decoded(raw[:start])) or b != len(decoded(raw[:stop])):
+        return None
+    first = index.indices[a]
+    return first, index.indices[b-1] - first + 1

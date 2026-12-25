@@ -103,6 +103,33 @@ def _union_citations(notes: list[dict[str, object]], indices: list[int]) -> list
     return combined
 
 
+def protect_consolidation(notes: list[dict[str, object]], decision: dict[str, Any]) -> None:
+    """Apply grouping only. A shorter rewrite is not proof of equivalent meaning.
+
+    The decision is a validated, private copy. Keep the raw proposal in history.
+    Pending reviews belong to individual drafts and cannot move to another note.
+    """
+    retained = []
+    for item in decision["merge"]:
+        members = sorted([item["into"], *item["absorb"]])
+        drafts = [notes[i - 1] for i in members]
+        if any(n.get("review_status") == "pending" for n in drafts):
+            decision["keep"].extend(members)
+            continue
+        anchor = notes[item["into"] - 1]
+        blocks = []
+        for draft in drafts:
+            title = str(draft["title"])
+            body = str(draft["body_md"])
+            blocks.append(body if draft is anchor and draft is drafts[0] else f"{title}\n\n{body}")
+        merged_body = "\n\n".join(blocks)
+        if len(merged_body) > 1250:
+            decision["keep"].extend(members)
+            continue
+        retained.append({**item, "title": anchor["title"], "body_md": merged_body})
+    decision["merge"] = retained
+
+
 def _apply_consolidation(plan: dict[str, Any], notes: list[dict[str, object]], decision: dict[str, object]) -> None:
     positioned: list[tuple[int, dict[str, object]]] = []
     keep = decision.get("keep")
@@ -113,8 +140,8 @@ def _apply_consolidation(plan: dict[str, Any], notes: list[dict[str, object]], d
         into = int(str(item["into"]))
         absorb = [int(str(raw)) for raw in (item["absorb"] if isinstance(item["absorb"], list) else [])]
         merged = deepcopy(notes[into - 1])
-        merged["title"] = str(item["title"]).strip()
-        merged["body_md"] = str(item["body_md"]).strip()
+        merged["title"] = str(item["title"])
+        merged["body_md"] = str(item["body_md"])
         merged["citations"] = _union_citations(notes, [into, *absorb])
         positioned.append((min(into, *absorb), merged))
     retained_segments = {str(note.get("source_segment_id") or "") for _, note in positioned}
@@ -186,7 +213,7 @@ def consolidate_overdense_plans(engine: SemanticReader, global_map: str) -> None
             "instruction": (
                 f"Consolidate these draft notes from one section toward {target} cohesive autonomous "
                 "notes under the selected granularity. Merge redundant claims, list items, or illustrative examples "
-                "into one comprehensive note (all original citations from merged notes are preserved automatically). "
+                "into one group. Copy the anchor title and body_md. The reader preserves each original text and citation. "
                 "Propose dropping ONLY purely bibliographic, editorial, or non-substantive items with a concrete reason "
                 "that does not blame a truncation or processing boundary. "
                 "Keep genuinely distinct substantive concepts separate. Account for every 1-based note index once."
@@ -214,6 +241,7 @@ def consolidate_overdense_plans(engine: SemanticReader, global_map: str) -> None
         # Keep the draft in joint review and require an independent source audit.
         decision["keep"] = [*list(decision["keep"]), *(row["note"] for row in proposed)]
         decision["drop"] = []
+        protect_consolidation(notes, decision)
         result = deepcopy(plan)
         _apply_consolidation(result, notes, decision)
         if not bind_absorbed(chunk, result, notes, decision):

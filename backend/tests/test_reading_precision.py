@@ -248,3 +248,17 @@ def test_library_never_folds_the_case_of_measurement_prefixes():
     sample = next(n for n in attempt["notes"] if "5 mg" in n["body_md"])
     sample["body_md"] = sample["body_md"].replace("5 mg", "5 Mg")
     assert not compare(base, attempt, library=True)["quality_passed"]
+
+
+def test_complete_numeric_quotation_keeps_its_original_punctuation():
+    source = "The second edition was published in 1986."
+
+    def check(body, quote=source):
+        return discrepancies(dict(body_md=body, citations=[dict(quote=quote)]))
+
+    assert not check(f"Nota editorial.\n\n“{source}”")
+    assert check("“The first edition was published in 1986.”")
+    assert check("“The second edition was published in 1986.”", source[:-1] + "?")
+    assert check(f"“{source}”", "It was claimed that " + source)
+    assert check(f"Al contrari “{source}”")
+    assert check("“the total is 42.”", "It is false that\nthe total is 42.")

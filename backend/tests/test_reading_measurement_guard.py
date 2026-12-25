@@ -61,3 +61,24 @@ def test_comparator_inversion_triggers_only_a_sentence_repair():
     attach_reviewer(reader, review)
     plan, _ = reader.run()
     assert repaired == [changed] and plan["summary"] == original
+
+
+@pytest.mark.parametrize("op,wrong", [("≪","≫"),("≦","≧"),("＜","＞"),("<",">")])
+def test_relation_is_bound_to_the_operands(op,wrong):
+    from backend.domains.llm_wiki.claim_final import check_final_notes
+
+    source=f"El resultat satisfà la condició 2 {op} x."
+    for body, blocked in [(source,False),(source.replace(op,wrong),True),
+                          (source.replace(f"2 {op} x",f"x {op} 2"),True)]:
+        note=dict(title="Resultat",body_md=body,citations=[dict(quote=source)])
+        assert bool(discrepancies(note)) == blocked
+        check_final_notes([note],[],"ca")
+        assert (note.get("review_status")=="pending")==blocked
+
+
+def test_percentages_cannot_move_between_groups():
+    from backend.domains.llm_wiki.reading_evidence import evidence_conflict
+    source="El 12 % de los comprendidos entre 20 y 30 años y el 1 % de los que tienen más de 65 años."
+    claim="El 12 % de les persones de 20 a 30 anys i el 1 % dels majors de 65 anys."
+    assert not evidence_conflict(claim,[source])
+    assert evidence_conflict(claim.replace("12 %","1 %"),[source])

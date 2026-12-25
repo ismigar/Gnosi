@@ -69,9 +69,12 @@ def _candidates(reviewed: list[tuple[dict[str, object], dict[str, object]]]) -> 
 
 
 def _ranked(items: list[tuple[object, dict[str, Any]]], single: set[str]) -> list[tuple[float, int, int]]:
+    from backend.domains.llm_wiki.reading_evidence import search_text
+
+    # Expand retrieval only. Preserve literal evidence for the independent review.
     titles = [terms(n["title"]) for _, n in items]
     quotes = [_quotes(n) for _, n in items]
-    words = [titles[i] | terms(n["body_md"]) | terms(" ".join(q for _, q in quotes[i]))
+    words = [titles[i] | terms(n["body_md"]) | terms(search_text(" ".join(q for _, q in quotes[i])))
              for i, (_, n) in enumerate(items)]
     counts = Counter(w for row in words for w in row)
     examples = [bool(_EXAMPLE.search(n["title"] + " " + n["body_md"])) for _, n in items]
@@ -462,6 +465,7 @@ def editorial_selection(notes: list[dict[str, Any]], joins: list[list[Any]],
 
 def consolidate(notes: list[dict[str, Any]], joins: list[list[Any]],
                 dimensions: list[dict[str, object]], *, flag_declined: bool = False,
+                recovery: tuple[list[dict[str, Any]], str] | None = None,
                 retained_title_links: bool = False) -> list[dict[str, Any]]:
     """Fold only verified pairs after reduction so every citation keeps its own original locator."""
     if not joins:
@@ -487,6 +491,11 @@ def consolidate(notes: list[dict[str, Any]], joins: list[list[Any]],
                         index[key] = flag(index[key], "pair")
                 used.update((first, second))
             continue
+        if recovery and decision[2] == "rewrite" and len(changed) == 1:
+            from .editorial_rollback import rollback_required
+            if rollback_required(pair, changed[0], notes, *recovery):
+                used.update((first, second))
+                continue
         index[first] = changed[0]
         if len(changed) == 1:
             removed.add(second)

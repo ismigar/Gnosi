@@ -875,6 +875,12 @@ Lorsque la première interprétation doit être reconstruite, le réviseur peut 
 
 Si un passage reste en attente de révision, Gnosi conserve son emplacement, le motif et le brouillon du lecteur. La lecture se poursuit sur les autres passages dans la même limite de dépenses. À la reprise, Gnosi réutilise le travail déjà validé. La synthèse complète exige la validation de tous les passages. Une synthèse partielle peut couvrir uniquement les notes vérifiées.
 
+Lorsque Gnosi regroupe des brouillons avant la révision, il conserve le titre de la note principale, les textes originaux dans l’ordre de la source et leurs citations. Les brouillons restent séparés si l’un d’eux attend une révision ou si le texte Markdown combiné dépasserait 1 250 caractères. Cette limite inclut les titres internes, les séparateurs et les retraits.
+
+Lors du regroupement de fragments, le lecteur peut conserver deux notes distinctes liées à la source si la reformulation risque de faire perdre une idée citée. Il vérifie les brouillons originaux et leurs citations sans interroger de modèle. En lecture réelle, il conserve les contrôles habituels des affirmations contestées. Les comparaisons bilingues se limitent aux essais hors ligne. La présence du même terme technique ne suffit pas à prouver que la traduction conserve les nuances du contexte.
+
+L’inventaire éditorial hors ligne et les décisions de révision simulées restent distincts du point de reprise de la lecture réelle. Les tests manuels permettent de retraiter hors ligne les réponses archivées pour vérifier les attributions et les corrections proposées. Ces tests ne publient aucune note.
+
 La publication avec avertissements réutilise les révisions, les décisions éditoriales et la synthèse enregistrées sans appeler le fournisseur d’IA. Les notes en attente conservent le motif et la source. Les vérifications inachevées et le surlignage du PDF restent en attente.
 
 Le menu secondaire Outils du Cerveau se trouve dans l’en-tête de sa table,
