@@ -97,6 +97,7 @@ export function QuickOpenPopover({
     };
 
     return createPortal(<div
+        data-vault-quick-open=""
         className="fixed z-[var(--z-popover)] rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] shadow-xl"
         ref={rootRef}
         style={{ ...position, maxHeight: `calc(100dvh - ${String(position.top + 8)}px)`, overflowY: 'auto' }}
@@ -108,7 +109,8 @@ export function QuickOpenPopover({
             else onClose();
         }}
     >
-        {creation && creating ? <CreatePageForm creation={creation} title={query} setTitle={onQueryChange}
+        {creation && creating ? <CreatePageForm key={JSON.stringify([creation.currentId, creation.tableId])}
+            creation={creation} title={query} setTitle={onQueryChange}
             back={back} close={onClose} /> : <>
         <div className="flex items-center gap-2 border-b border-[var(--border-primary)] px-3 py-2">
             <Search className="text-[var(--text-tertiary)]" size={14} />

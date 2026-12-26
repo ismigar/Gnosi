@@ -51,6 +51,12 @@ export function DashboardContent(dashboard: DashboardController) {
   const focusPage = useRef<string | null>(null);
   const creating = useRef(false);
   const active = tabs.find(tab => tab.id === activeTabId);
+  const activePage = active && !active.isTable && !active.isDrawing && !active.isPdf && !active.kind
+    ? active : undefined;
+  const catalogPage = activePage && pages.find(page => page.id === activePage.id);
+  const creationTable = activePage
+    ? context.resolvePageTableId(activePage) ?? context.resolvePageTableId(catalogPage)
+    : getTableIdFromTab(active) ?? activeTableId;
   useCloseActiveSurface(() => {
     if ((viewMode !== 'editor' && viewMode !== 'drawing') || !activeTabId) return false;
     handleTabClose(activeTabId);
@@ -67,8 +73,8 @@ export function DashboardContent(dashboard: DashboardController) {
       onToggleSplit={handleToggleSplit}
       quickOpenItems={quickOpenItems}
       creation={canCreate ? {
-        pages, registry, currentId: activeTabId,
-        tableId: getTableIdFromTab(active) ?? context.resolvePageTableId(active) ?? activeTableId,
+        pages: activePage && !catalogPage && !creationTable ? [...pages, activePage] : pages,
+        registry, currentId: activePage?.id ?? null, tableId: creationTable,
         create: async (title, destination) => {
           if (creating.current) throw new Error('Creation in progress');
           creating.current = true;

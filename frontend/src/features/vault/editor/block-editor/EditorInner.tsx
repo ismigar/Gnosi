@@ -60,6 +60,8 @@ export function EditorInner(props: PageEditorBodyProps) {
         const frame = requestAnimationFrame(() => {
             if (focusPage.current !== props.noteFilename || !editorWrapperRef.current?.offsetParent) return;
             focusPage.current = null;
+            // A second quick-open may already own the keyboard by the next frame.
+            if (editorWrapperRef.current.ownerDocument.querySelector("[data-vault-quick-open]")) return;
             focusFirstBlock(editor, navigation.embedNavRef.current);
         });
         return () => { cancelAnimationFrame(frame); };

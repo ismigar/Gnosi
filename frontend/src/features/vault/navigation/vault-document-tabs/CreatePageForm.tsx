@@ -1,6 +1,6 @@
 import { useTabTemplates } from './useTabTemplates';
 import { ArrowLeft, Check, ChevronDown, ChevronRight, Database, FileText, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Page, Registry, TabPageDestination } from '../../dashboard/types';
 import { buildVaultSidebarTrees } from '../vaultSidebarTree';
@@ -34,13 +34,30 @@ export function CreatePageForm({ creation, title, setTitle, back, close }: {
     const table = templates.tableId;
     const [database, setDatabase] = useState(Boolean(tableId));
     const [search, setSearch] = useState('');
-    const [expanded, setExpanded] = useState<Set<string>>(new Set());
+    const [expanded, setExpanded] = useState(() => {
+        const ancestors = new Set<string>();
+        const byId = new Map(wiki.map(page => [page.id, page]));
+        let id = current?.parent_id;
+        while (id && !ancestors.has(id)) {
+            ancestors.add(id);
+            id = byId.get(id)?.parent_id;
+        }
+        return ancestors;
+    });
+    const list = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        const node = list.current;
+        const choice = node?.querySelector('[aria-pressed="true"]');
+        if (node && choice) {
+            node.scrollTop += choice.getBoundingClientRect().top - node.getBoundingClientRect().top - node.clientHeight / 2;
+        }
+    }, [database]);
     const [saving, setSaving] = useState(false);
     const [failed, setFailed] = useState(false);
     const filter = foldDocumentSearch(search.trim());
     const selected = database
         ? registry.tables.find(item => item.id === table)?.name
-        : parent === null ? t('doc_tabs.root') : wiki.find(item => item.id === parent)?.title;
+        : parent === null ? t('doc_tabs.root') : wiki.find(item => item.id === parent)?.title || (parent === current?.id ? t('common.untitled') : undefined);
     const canSubmit = Boolean(title.trim() && selected && !saving && (!database || templates.ready));
     const groups = useMemo(() => {
         const names = new Map(registry.databases.map(db => [db.id, db.name]));
@@ -125,7 +142,7 @@ export function CreatePageForm({ creation, title, setTitle, back, close }: {
                     placeholder={database ? t('doc_tabs.find_table') : t('doc_tabs.find_parent')}
                     onChange={event => { setSearch(event.target.value); }} />
             </label>
-            <div className="max-h-40 overflow-y-auto p-1">
+            <div ref={list} className="max-h-40 overflow-y-auto p-1">
                 {database ? groups.map(([id, group]) => <div key={id}>
                     <div className="px-2 py-1 text-xs font-semibold text-[var(--text-secondary)]">{group.name}</div>
                     {group.tables.map(item => <button key={item.id} type="button" aria-pressed={table === item.id}

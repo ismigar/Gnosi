@@ -17,13 +17,14 @@ vi.mock('../../../shared/routing/vaultRouting', () => ({
 it.each([null, 'table-id'])('opens a favorite while catalogs remain pending (table %s)', async tableId => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     const pendingCatalog = new Promise<never>(() => {});
+    const setTabs = vi.fn<Parameters<typeof usePageLoading>[0]['setTabs']>();
     const context: Parameters<typeof usePageLoading>[0] = {
         activeTabId: null, activeLoadAbortRef: { current: null }, consumedRecordReturnFocusRef: { current: null },
         setConsumedRecordReturnFocus: vi.fn(), globalIndex: {}, navigate: vi.fn(), nestedPath: undefined,
         pageRequestAbortersRef: { current: new Map() }, pageRequestInFlightRef: { current: new Map() },
         pages: [], pagesRef: { current: [] }, recordReturnFocusSequenceRef: { current: 0 },
         setActiveTabId: vi.fn(), setActiveTableId: vi.fn(), setRecordReturnFocus: vi.fn(),
-        setTabs: vi.fn(), setViewMode: vi.fn(), t: createInstance().t, tabs: [],
+        setTabs, setViewMode: vi.fn(), t: createInstance().t, tabs: [],
         fetchFullPages: vi.fn(() => pendingCatalog), fetchPagesByTable: vi.fn(() => pendingCatalog),
         pushToHistory: vi.fn(), resolvePageTableId: () => tableId,
     };
@@ -34,7 +35,10 @@ it.each([null, 'table-id'])('opens a favorite while catalogs remain pending (tab
         act(() => { root.render(<Harness />); });
         await act(async () => { await loader?.loadPage(pageId); });
         expect(context.setActiveTabId).toHaveBeenCalledWith(pageId);
-        expect(context.setTabs).toHaveBeenCalledTimes(1);
+        expect(setTabs).toHaveBeenCalledTimes(1);
+        const update = setTabs.mock.calls[0]?.[0];
+        const tabs = typeof update === 'function' ? update([]) : update;
+        expect(tabs?.[0]?.resolved_table_id).toBe(tableId);
         expect(context.setViewMode).toHaveBeenCalledWith('editor');
         expect(context.pushToHistory).toHaveBeenCalledWith({ type: 'editor', id: pageId, resourceType: 'page' });
         expect(context.fetchFullPages).toHaveBeenCalledTimes(1);
