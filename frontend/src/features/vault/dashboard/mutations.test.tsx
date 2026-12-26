@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as vault from '../../../shared/api/vaults';
 import * as views from '../../../shared/api/vault-views';
-import { CATALOG, DETAIL, PAGE, PAGE_ID, OTHER_ID, installApiDefaults, pageBookmarks, renderActions } from './test-support';
+import { CATALOG, DETAIL, PAGE, PAGE_ID, OTHER_ID, installApiDefaults, pageBookmarks, renderActions, toastMocks } from './test-support';
 vi.mock('../../../shared/api/vaults');
 vi.mock('../../../shared/api/vault-views');
 vi.mock('../../../shared/api/daily-notes');
@@ -16,20 +16,41 @@ beforeEach(async () => {
 afterEach(async () => { await harness.unmount(); });
 describe('editor and page mutations', () => {
     it('tracks only confirmed bulk deletions and treats 404 as already deleted', async () => {
-        vi.mocked(vault.deleteVaultPage).mockRejectedValueOnce({ response: { status: 404 } }).mockRejectedValueOnce({ response: { status: 403 } });
+        vi.mocked(vault.deleteVaultPageInBatch).mockRejectedValueOnce({ response: { status: 404 } }).mockRejectedValueOnce({ response: { status: 403 } });
         await harness.run(state => state.handleDeleteSelected(new Set([PAGE_ID, OTHER_ID])));
         expect(harness.current.undoStack).toEqual([{ type: 'delete', ids: [PAGE_ID] }]);
         expect(harness.current.redoStack).toEqual([]);
+        expect(toastMocks.loading).toHaveBeenCalledTimes(1);
+        expect(toastMocks.dismiss).toHaveBeenCalledWith('loading-toast');
+        expect(vault.refreshAfterPageDeletes).toHaveBeenCalledTimes(1);
+    });
+    it('bounds dashboard bulk deletions to batches of four and refreshes sidebar once', async () => {
+        const ids = Array.from({ length: 10 }, (_, index) => `page-${String(index)}`);
+        let inFlight = 0;
+        let maxInFlight = 0;
+        vi.mocked(vault.deleteVaultPageInBatch).mockImplementation(async (id) => {
+            inFlight += 1;
+            maxInFlight = Math.max(maxInFlight, inFlight);
+            await Promise.resolve();
+            inFlight -= 1;
+            return { id, status: 'soft_deleted', retention_days: 90 };
+        });
+        await harness.run(state => state.handleDeleteSelected(new Set(ids)));
+        expect(maxInFlight).toBeLessThanOrEqual(4);
+        expect(vault.deleteVaultPageInBatch).toHaveBeenCalledTimes(ids.length);
+        expect(vault.refreshAfterPageDeletes).toHaveBeenCalledTimes(1);
+        expect(toastMocks.loading).toHaveBeenCalledTimes(1);
+        expect(toastMocks.dismiss).toHaveBeenCalledWith('loading-toast');
     });
     it('keeps a completely failed undo available for retry', async () => {
-        vi.mocked(vault.restoreVaultPage).mockRejectedValueOnce({ response: { status: 503 } });
+        vi.mocked(vault.restoreVaultPageInBatch).mockRejectedValueOnce({ response: { status: 503 } });
         await harness.run(state => { state.setUndoStack([{ type: 'delete', ids: [PAGE_ID] }]); });
         await harness.run(state => state.undoLastOperation());
         expect(harness.current.undoStack).toEqual([{ type: 'delete', ids: [PAGE_ID] }]);
         expect(harness.current.redoStack).toEqual([]);
     });
     it('moves only successful redo IDs back to undo after partial failure', async () => {
-        vi.mocked(vault.deleteVaultPage).mockRejectedValueOnce({ response: { status: 404 } }).mockRejectedValueOnce({ response: { status: 403 } });
+        vi.mocked(vault.deleteVaultPageInBatch).mockRejectedValueOnce({ response: { status: 404 } }).mockRejectedValueOnce({ response: { status: 403 } });
         await harness.run(state => { state.setRedoStack([{ type: 'delete', ids: [PAGE_ID, OTHER_ID] }]); });
         await harness.run(state => state.redoLastOperation());
         expect(harness.current.undoStack).toEqual([{ type: 'delete', ids: [PAGE_ID] }]);

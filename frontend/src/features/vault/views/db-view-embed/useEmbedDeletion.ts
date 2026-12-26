@@ -26,6 +26,7 @@ export function useEmbedDeletion(rows: readonly { id: string }[], t: EmbedIdenti
         const moved: string[] = [];
         const missing: string[] = [];
         const failed: string[] = [];
+        const loadingToastId = toast.loading(`${t('vault.trashing_records')} (${String(total)})`);
         setProgress({ done: 0, total });
         try {
             for (let start = 0; start < total; start += BATCH_SIZE) {
@@ -57,6 +58,7 @@ export function useEmbedDeletion(rows: readonly { id: string }[], t: EmbedIdenti
             }));
             if (!moved.length && !missing.length) reload();
         } finally {
+            toast.dismiss(loadingToastId);
             busy.current = false;
             setProgress(undefined);
         }

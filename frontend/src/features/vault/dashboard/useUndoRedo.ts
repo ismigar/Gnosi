@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
-import { deleteVaultPage } from '../../../shared/api/vaults';
-import { restoreVaultPage } from '../../../shared/api/vaults';
+import { currentRequestContext } from '../../../shared/api/request-context';
+import { deleteVaultPageInBatch, refreshAfterPageDeletes, restoreVaultPageInBatch } from '../../../shared/api/vaults';
 import { toast } from '../../../shared/notifications/toast';
 import { errorStatus } from './readers';
 import type { DashboardState } from './useDashboardState';
@@ -9,6 +9,7 @@ import type { useDocumentTabs } from './useDocumentTabs';
 import type { useRecordCatalog } from './useRecordCatalog';
 import type { useRelationHistory } from './useRelationHistory';
 type Context = Pick<DashboardState, 'activeTableId' | 'pages' | 'redoStack' | 'setRedoStack' | 'setUndoStack' | 't' | 'undoStack'> & Pick<ReturnType<typeof useDataLoading>, 'fetchPages' | 'fetchPagesByTable'> & Pick<ReturnType<typeof useDocumentTabs>, 'handleTabClose'> & Pick<ReturnType<typeof useRecordCatalog>, 'syncPagesState'> & Pick<ReturnType<typeof useRelationHistory>, 'applyRelationHistoryValue'>;
+const BULK_BATCH_SIZE = 4;
 export function useUndoRedo(context: Context) {
     const { activeTableId, applyRelationHistoryValue, fetchPages, fetchPagesByTable, handleTabClose, pages, redoStack, setRedoStack, setUndoStack, syncPagesState, t, undoStack } = context;
     const undoLastOperation = useCallback(async () => {
@@ -18,21 +19,28 @@ export function useUndoRedo(context: Context) {
         if (!operation)
             return;
         if (operation.type === 'delete') {
-            const results = await Promise.allSettled(operation.ids.map(id => restoreVaultPage(id)));
+            const requestContext = currentRequestContext();
             const succeeded: string[] = [];
             const failed: {
                 id: string;
                 status?: number;
             }[] = [];
-            results.forEach((r, i) => {
-                const id = operation.ids[i];
-                if (id === undefined)
-                    return;
-                if (r.status === 'fulfilled')
-                    succeeded.push(id);
-                else
-                    failed.push({ id, status: errorStatus(r.reason) });
-            });
+            for (let start = 0; start < operation.ids.length; start += BULK_BATCH_SIZE) {
+                const batch = operation.ids.slice(start, start + BULK_BATCH_SIZE);
+                const results = await Promise.allSettled(batch.map(id => restoreVaultPageInBatch(id, requestContext)));
+                results.forEach((r, i) => {
+                    const id = batch[i];
+                    if (id === undefined)
+                        return;
+                    if (r.status === 'fulfilled')
+                        succeeded.push(id);
+                    else
+                        failed.push({ id, status: errorStatus(r.reason) });
+                });
+            }
+            if (succeeded.length > 0) {
+                void refreshAfterPageDeletes();
+            }
             if (activeTableId)
                 void fetchPagesByTable(activeTableId);
             else
@@ -68,27 +76,33 @@ export function useUndoRedo(context: Context) {
         if (!operation)
             return;
         if (operation.type === 'delete') {
-            const results = await Promise.allSettled(operation.ids.map(id => deleteVaultPage(id)));
+            const requestContext = currentRequestContext();
             const succeeded: string[] = [];
             const failed: {
                 id: string;
                 status?: number;
             }[] = [];
-            results.forEach((r, i) => {
-                const id = operation.ids[i];
-                if (id === undefined)
-                    return;
-                if (r.status === 'fulfilled' || errorStatus(r.reason) === 404) {
-                    succeeded.push(id);
-                }
-                else {
-                    failed.push({ id, status: errorStatus(r.reason) });
-                }
-            });
+            for (let start = 0; start < operation.ids.length; start += BULK_BATCH_SIZE) {
+                const batch = operation.ids.slice(start, start + BULK_BATCH_SIZE);
+                const results = await Promise.allSettled(batch.map(id => deleteVaultPageInBatch(id, requestContext)));
+                results.forEach((r, i) => {
+                    const id = batch[i];
+                    if (id === undefined)
+                        return;
+                    if (r.status === 'fulfilled' || errorStatus(r.reason) === 404) {
+                        succeeded.push(id);
+                    }
+                    else {
+                        failed.push({ id, status: errorStatus(r.reason) });
+                    }
+                });
+            }
             if (succeeded.length > 0) {
-                const nextPages = pages.filter(p => !succeeded.includes(p.id));
+                const succeededSet = new Set(succeeded);
+                const nextPages = pages.filter(p => !succeededSet.has(p.id));
                 syncPagesState(nextPages);
                 succeeded.forEach(id => { handleTabClose(id); });
+                void refreshAfterPageDeletes();
                 toast.success(t('vault.records_redeleted', { count: succeeded.length }));
             }
             if (failed.length > 0) {

@@ -1,7 +1,7 @@
 import { emitAppEvent } from '../../../shared/platform/app-events';
-import { useCallback } from 'react';
-import { deleteVaultPage } from '../../../shared/api/vaults';
-import { restoreVaultPage } from '../../../shared/api/vaults';
+import { useCallback, useRef } from 'react';
+import { currentRequestContext } from '../../../shared/api/request-context';
+import { deleteVaultPage, deleteVaultPageInBatch, refreshAfterPageDeletes, restoreVaultPage, restoreVaultPageInBatch } from '../../../shared/api/vaults';
 import { toast } from '../../../shared/notifications/toast';
 import { knowledgeDocumentType } from '../../../shared/routing/vaultRouting';
 import { vaultPath } from '../../../shared/routing/vaultRouting';
@@ -15,8 +15,10 @@ import type { useDocumentTabs } from './useDocumentTabs';
 import type { useNavigationHistory } from './useNavigationHistory';
 import type { useGlobalIndex } from './useGlobalIndex';
 type Context = Pick<ReturnType<typeof useGlobalIndex>, 'fetchGlobalIndex'> & Pick<DashboardState, 'navigate' | 'nestedPath' | 'setPages' | 'setRedoStack' | 'setTableNotes' | 'setUndoStack' | 'setVisibleTableRecordsById' | 't' | 'tabs'> & Pick<ReturnType<typeof useDataLoading>, 'fetchPages' | 'fetchPagesByTable'> & Pick<ReturnType<typeof useDocumentTabs>, 'handleTabClose'> & Pick<ReturnType<typeof useNavigationHistory>, 'pushToHistory'>;
+const BULK_BATCH_SIZE = 4;
 export function usePageDeletion(context: Context) {
     const { fetchGlobalIndex, fetchPages, fetchPagesByTable, handleTabClose, navigate, nestedPath, pushToHistory, setPages, setRedoStack, setTableNotes, setUndoStack, setVisibleTableRecordsById, t, tabs } = context;
+    const bulkBusyRef = useRef(false);
     const handleDeletePage = useCallback(async (pageId: string, pageTitle?: VaultViewPage['title']) => {
         if (!pageId)
             return false;
@@ -112,8 +114,11 @@ export function usePageDeletion(context: Context) {
     }, [t, setPages, setTableNotes, setVisibleTableRecordsById, handleTabClose, nestedPath, tabs, pushToHistory, navigate, fetchGlobalIndex, fetchPagesByTable, fetchPages]);
     const handleDeleteSelected = useCallback(async (selectedIds: ReadonlySet<string>) => {
         const idArray = [...selectedIds];
-        if (idArray.length === 0)
+        if (idArray.length === 0 || bulkBusyRef.current)
             return;
+        bulkBusyRef.current = true;
+        const requestContext = currentRequestContext();
+        const loadingToastId = toast.loading(`${t('vault.trashing_records')} (${String(idArray.length)})`);
         const refreshAfter = () => {
             void fetchGlobalIndex();
             void fetchPagesByTable(null);
@@ -121,21 +126,28 @@ export function usePageDeletion(context: Context) {
         };
         // Restore with partial error reporting. Returns {succeeded, failed}.
         const restoreMany = async (ids: string[]) => {
-            const results = await Promise.allSettled(ids.map(id => restoreVaultPage(id)));
+            const restoreContext = currentRequestContext();
             const succeeded: string[] = [];
             const failed: {
                 id: string;
                 status?: number;
             }[] = [];
-            results.forEach((r, i) => {
-                const id = ids[i];
-                if (id === undefined)
-                    return;
-                if (r.status === 'fulfilled')
-                    succeeded.push(id);
-                else
-                    failed.push({ id, status: errorStatus(r.reason) });
-            });
+            for (let start = 0; start < ids.length; start += BULK_BATCH_SIZE) {
+                const batch = ids.slice(start, start + BULK_BATCH_SIZE);
+                const results = await Promise.allSettled(batch.map(id => restoreVaultPageInBatch(id, restoreContext)));
+                results.forEach((r, i) => {
+                    const id = batch[i];
+                    if (id === undefined)
+                        return;
+                    if (r.status === 'fulfilled')
+                        succeeded.push(id);
+                    else
+                        failed.push({ id, status: errorStatus(r.reason) });
+                });
+            }
+            if (succeeded.length > 0) {
+                void refreshAfterPageDeletes();
+            }
             refreshAfter();
             if (succeeded.length > 0) {
                 toast.success(t('vault.records_restored', { count: succeeded.length }));
@@ -146,62 +158,73 @@ export function usePageDeletion(context: Context) {
             }
             return { succeeded, failed };
         };
-        // DELETE: 404 → treated as success (it's no longer on disk; it still needs to be removed from
-        // local state anyway); 200/2xx → success; anything else → failed.
-        const deleteResults = await Promise.allSettled(idArray.map(id => deleteVaultPage(id)));
-        const deletedIds: string[] = [];
-        const failedDeletes: {
-            id: string;
-            status?: number;
-        }[] = [];
-        deleteResults.forEach((r, i) => {
-            const id = idArray[i];
-            if (id === undefined)
+        try {
+            // DELETE: 404 → treated as success (it's no longer on disk; it still needs to be removed from
+            // local state anyway); 200/2xx → success; anything else → failed.
+            const deletedIds: string[] = [];
+            const failedDeletes: {
+                id: string;
+                status?: number;
+            }[] = [];
+            for (let start = 0; start < idArray.length; start += BULK_BATCH_SIZE) {
+                const batch = idArray.slice(start, start + BULK_BATCH_SIZE);
+                const deleteResults = await Promise.allSettled(batch.map(id => deleteVaultPageInBatch(id, requestContext)));
+                deleteResults.forEach((r, i) => {
+                    const id = batch[i];
+                    if (id === undefined)
+                        return;
+                    if (r.status === 'fulfilled') {
+                        deletedIds.push(id);
+                    }
+                    else if (errorStatus(r.reason) === 404) {
+                        deletedIds.push(id);
+                    }
+                    else {
+                        failedDeletes.push({ id, status: errorStatus(r.reason) });
+                    }
+                });
+            }
+            const deletedSet = new Set(deletedIds);
+            // Optimistic update only for confirmed ids.
+            setPages(prev => prev.filter(p => !deletedSet.has(p.id)));
+            setTableNotes(prev => prev.filter(p => !deletedSet.has(p.id)));
+            setVisibleTableRecordsById(prev => {
+                const next: Record<string, Page[]> = {};
+                for (const [tableId, notes] of Object.entries(prev)) {
+                    next[tableId] = notes.filter(n => !deletedSet.has(n.id));
+                }
+                return next;
+            });
+            deletedIds.forEach(id => { handleTabClose(id); });
+            if (deletedIds.length > 0) {
+                setUndoStack(prev => [...prev, { type: 'delete', ids: deletedIds }]);
+                setRedoStack([]);
+                void refreshAfterPageDeletes();
+            }
+            refreshAfter();
+            if (failedDeletes.length > 0) {
+                const reasons = failedDeletes.map(f => f.status || '?').join(', ');
+                toast.error(t('vault.records_delete_failed', { count: failedDeletes.length, reasons }));
+            }
+            if (deletedIds.length === 0)
                 return;
-            if (r.status === 'fulfilled') {
-                deletedIds.push(id);
-            }
-            else if (errorStatus(r.reason) === 404) {
-                deletedIds.push(id);
-            }
-            else {
-                failedDeletes.push({ id, status: errorStatus(r.reason) });
-            }
-        });
-        // Optimistic update only for confirmed ids.
-        setPages(prev => prev.filter(p => !deletedIds.includes(p.id)));
-        setTableNotes(prev => prev.filter(p => !deletedIds.includes(p.id)));
-        setVisibleTableRecordsById(prev => {
-            const next: Record<string, Page[]> = {};
-            for (const [tableId, notes] of Object.entries(prev)) {
-                next[tableId] = notes.filter(n => !deletedIds.includes(n.id));
-            }
-            return next;
-        });
-        deletedIds.forEach(id => { handleTabClose(id); });
-        if (deletedIds.length > 0) {
-            setUndoStack(prev => [...prev, { type: 'delete', ids: deletedIds }]);
-            setRedoStack([]);
+            const count = deletedIds.length;
+            toast((tObj) => (<span className="flex items-center gap-3">
+                    <span>
+                        {t('vault.records_trashed', { count })}
+                    </span>
+                    <button type="button" onClick={() => {
+                    toast.dismiss(tObj.id);
+                    void restoreMany(deletedIds);
+                }} className="px-2 py-0.5 rounded text-xs font-semibold bg-[var(--gnosi-primary)] text-white hover:opacity-90">
+                        {t('common.undo')}
+                    </button>
+                </span>), { duration: 8000 });
         }
-        refreshAfter();
-        if (failedDeletes.length > 0) {
-            const reasons = failedDeletes.map(f => f.status || '?').join(', ');
-            toast.error(t('vault.records_delete_failed', { count: failedDeletes.length, reasons }));
+        finally {
+            toast.dismiss(loadingToastId);
+            bulkBusyRef.current = false;
         }
-        if (deletedIds.length === 0)
-            return;
-        const count = deletedIds.length;
-        toast((tObj) => (<span className="flex items-center gap-3">
-                <span>
-                    {t('vault.records_trashed', { count })}
-                </span>
-                <button type="button" onClick={() => {
-                toast.dismiss(tObj.id);
-                void restoreMany(deletedIds);
-            }} className="px-2 py-0.5 rounded text-xs font-semibold bg-[var(--gnosi-primary)] text-white hover:opacity-90">
-                    {t('common.undo')}
-                </button>
-            </span>), { duration: 8000 });
     }, [setPages, setTableNotes, setVisibleTableRecordsById, fetchGlobalIndex, fetchPagesByTable, fetchPages, t, handleTabClose, setUndoStack, setRedoStack]);
     return { handleDeletePage, handleDeleteSelected };
 }
