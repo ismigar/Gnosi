@@ -502,7 +502,8 @@ async def translate_row(
             deepl_api_key,
             dependencies.logger,
         )
-        fields = _translate_fields(
+        fields = await asyncio.to_thread(
+            _translate_fields,
             metadata,
             properties,
             language,
