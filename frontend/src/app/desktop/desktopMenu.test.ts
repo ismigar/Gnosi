@@ -25,10 +25,11 @@ describe('desktop application menu integration', () => {
 
         expect(labels.settings).toBe('translated:desktop_menu.settings');
         expect(labels.newPage).toBe('translated:desktop_menu.newPage');
+        expect(labels.newTab).toBe('translated:desktop_menu.newTab');
         expect(labels.newWindow).toBe('translated:desktop_menu.newWindow');
         expect(labels.closeTab).toBe('translated:desktop_menu.closeTab');
         expect(labels.documentation).toBe('translated:desktop_menu.documentation');
-        expect(Object.keys(labels)).toHaveLength(38);
+        expect(Object.keys(labels)).toHaveLength(39);
     });
 
     it('sends translated labels only when the Electron bridge exists', async () => {
@@ -43,16 +44,19 @@ describe('desktop application menu integration', () => {
         );
     });
 
-    it('forwards New Page to the document tabs', () => {
+    it.each([
+        ['onNewPage', 'gnosi:new-page'],
+        ['onNewTab', 'gnosi:quick-open-document'],
+    ] as const)('forwards %s to the document tabs', (method, event) => {
         let open: (() => void) | undefined;
         window.electronAPI = {
-            onNewPage: handler => { open = handler; return () => { open = undefined; }; },
+            [method]: (handler: () => void) => { open = handler; return () => { open = undefined; }; },
         };
         const listener = vi.fn();
-        const unsubscribe = subscribeAppEvent('gnosi:new-page', listener);
+        const unsubscribe = subscribeAppEvent(event, listener);
         try {
             installDesktopApplicationMenu({ t: key => key, on: vi.fn() });
-            if (!open) throw new Error('Missing New Page handler');
+            if (!open) throw new Error('Missing document handler');
             open();
             expect(listener).toHaveBeenCalledOnce();
         } finally { unsubscribe(); }

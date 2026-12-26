@@ -204,7 +204,11 @@ export function VaultDocumentTabs({
 
     useEffect(() => subscribeAppEvent(
         'gnosi:quick-open-document',
-        openQuickOpen,
+        () => {
+            if (document.querySelector('[aria-modal="true"]:not([inert] *), dialog[open], [data-gnosi-modal-layer]:not([inert] *)')) return;
+            openQuickOpen();
+            requestAnimationFrame(() => { inputRef.current?.focus(); });
+        },
     ), [openQuickOpen]);
 
     const handleDragEnd = (event: DragEndEvent): void => {
