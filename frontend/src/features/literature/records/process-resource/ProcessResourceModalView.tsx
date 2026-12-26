@@ -158,7 +158,7 @@ export function ProcessResourceModalView({
         || (state === 'error' && !pause?.gap && !manualReview);
     const warning = isReadingWarningNotice(job);
     const noticeStyle = warning ? NOTICE_STYLES.warning : NOTICE_STYLES.error;
-    const failure = state === 'error' && (!pause || error !== t('llm_wiki.reading_budget_forecast_exceeded')) && !checkingBudget && !budgetRestored ? (
+    const failure = state === 'error' && !fresh && (!pause || error !== t('llm_wiki.reading_budget_forecast_exceeded')) && !checkingBudget && !budgetRestored ? (
         <div role={warning ? 'status' : 'alert'} data-tone={warning ? 'warning' : 'error'} className={noticeStyle.box}>
             <AlertTriangle className={noticeStyle.icon} size={18} />
             <div className={noticeStyle.text}>
@@ -175,7 +175,7 @@ export function ProcessResourceModalView({
                         <p className="mt-2 whitespace-pre-wrap">{job.error}</p>
                     </details>
                 ) : null}
-                {!fresh && !retryPublished && !manualReview && (job?.chunks_done ?? 0) > 0 ? (
+                {!retryPublished && !manualReview && (job?.chunks_done ?? 0) > 0 ? (
                     <p className="mt-2">
                         {translate(
                             'resume_hint',
