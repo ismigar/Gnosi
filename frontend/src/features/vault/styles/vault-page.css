@@ -35,8 +35,14 @@
 }
 
 .vault-page-hero--bare .vault-page-cover-actions {
-  top: 0.75rem;
+  top: 0.5rem;
   bottom: auto;
+  left: 4rem;
+  right: auto;
+}
+
+.vault-page-hero--bare.vault-page-hero--with-icon .vault-page-cover-actions {
+  left: 8.75rem;
 }
 
 .vault-page-icon img {
@@ -48,17 +54,17 @@
 }
 
 .vault-page-overview--bare.vault-page-overview--with-icon {
-  padding-top: 5.75rem;
+  padding-top: 5.25rem;
 }
 
 .vault-page-overview--without-icon {
-  padding-top: 1.5rem;
+  padding-top: 1.25rem;
 }
 
 .vault-page-overview--bare.vault-page-overview--without-icon {
-  /* Bare pages keep cover actions above the title; reserve their row so it
-     cannot overlap the title actions or the hover-revealed icon frame below. */
-  padding-top: 5.75rem;
+  /* Bare pages keep cover actions above the title on the left and the floating
+     page-actions capsule on the right; reserve compact vertical room for both. */
+  padding-top: 3.5rem;
 }
 
 .vault-page-overview--bare > div:first-child {

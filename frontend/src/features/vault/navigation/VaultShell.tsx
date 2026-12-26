@@ -1,6 +1,7 @@
 import React, {
     useCallback,
     useEffect,
+    useMemo,
     useState,
     type ReactNode,
     type SetStateAction,
@@ -9,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { Search, ChevronRight, ChevronLeft, PanelLeft, Plus, X } from 'lucide-react';
 import { useMediaQuery } from '../../../shared/hooks/useMediaQuery';
 import { subscribeWindowEvent } from '../../../shared/platform/browser-events';
+import { VaultShellTabSlotContext, type VaultShellTabSlotContextValue } from './vaultShellTabSlotContext';
 
 
 export interface VaultShellBreadcrumb {
@@ -78,6 +80,12 @@ export const VaultShell = ({
     const checkoutLabelValue: unknown = import.meta.env.VITE_GNOSI_CHECKOUT_LABEL;
     const checkoutLabel = typeof checkoutLabelValue === 'string' ? checkoutLabelValue : '';
     const [isWarningDismissed, setIsWarningDismissed] = useState(false);
+    const [tabSlotEl, setTabSlotEl] = useState<HTMLDivElement | null>(null);
+    const [tabsInHeader, setTabsInHeader] = useState(false);
+    const tabSlotContextValue = useMemo<VaultShellTabSlotContextValue>(
+        () => ({ tabSlotEl, setTabsInHeader }),
+        [tabSlotEl],
+    );
     const isMac = typeof navigator !== 'undefined'
         && /Mac|iPhone|iPad|iPod/u.test(navigator.userAgent);
     const newTabShortcut = isMac ? '⌘T' : 'Ctrl+T';
@@ -128,14 +136,14 @@ export const VaultShell = ({
 
             {/* Main Area */}
             <div className="vault-shell__main">
-                {/* Minimal Top Bar (Page actions) */}
-                <header className="vault-shell__header h-12 flex items-center justify-between px-4 shrink-0 z-20 border-b border-[var(--border-primary)]">
-                    <div className="flex items-center gap-1 overflow-hidden">
+                {/* Unified Top Bar (Sidebar toggle, Back/Forward, Tabs or Breadcrumbs, Search) */}
+                <header className="vault-shell__header h-10 flex items-center justify-between px-3 shrink-0 z-20 border-b border-[var(--border-primary)] bg-[var(--bg-secondary)]/60">
+                    <div className="flex items-center gap-1 min-w-0 flex-1 h-full overflow-hidden">
 
                         {/* Sidebar toggle (always visible) */}
                         <button
                             onClick={() => { setIsSidebarOpen((previous) => !previous); }}
-                            className="vault-shell__icon-button p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] rounded transition-colors shrink-0"
+                            className="vault-shell__icon-button p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] rounded transition-colors shrink-0"
                             title={isSidebarOpen ? t('shell.hide_sidebar', "Hide sidebar") : t('shell.show_sidebar', "Show sidebar")}
                             aria-label={isSidebarOpen ? t('shell.hide_sidebar', "Hide sidebar") : t('shell.show_sidebar', "Show sidebar")}
                             aria-expanded={isSidebarOpen}
@@ -144,53 +152,57 @@ export const VaultShell = ({
                             <PanelLeft size={16} />
                         </button>
 
-                        <div className="flex items-center gap-1 overflow-hidden ml-2">
-                            {/* Navigation buttons */}
-                            <div className="flex items-center gap-0.5 mr-2">
-                                {(!isUltraCompact || canGoBack) && (
-                                    <button
-                                        onClick={onBack}
-                                        disabled={!canGoBack}
-                                        className={`vault-shell__icon-button p-1 rounded transition-colors ${canGoBack ? 'text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)]' : 'opacity-20 cursor-not-allowed'}`}
-                                        title={t('shell.go_back')}
-                                        aria-label={t('shell.go_back')}
-                                    >
-                                        <ChevronLeft size={18} />
-                                    </button>
-                                )}
-                                {(!isUltraCompact || (!canGoBack && canGoForward)) && (
-                                    <button
-                                        onClick={onForward}
-                                        disabled={!canGoForward}
-                                        className={`vault-shell__icon-button p-1 rounded transition-colors ${canGoForward ? 'text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)]' : 'opacity-20 cursor-not-allowed'}`}
-                                        title={t('shell.go_forward')}
-                                        aria-label={t('shell.go_forward')}
-                                    >
-                                        <ChevronRight size={18} />
-                                    </button>
-                                )}
-                            </div>
-
-                            {visibleBreadcrumbs.map((crumb, idx) => (
-                                <React.Fragment key={idx}>
-                                    {idx > 0 && <span className="text-[var(--text-secondary)] opacity-30 text-xs px-1">/</span>}
-                                    <button
-                                        onClick={crumb.onClick}
-                                        className="text-sm text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)] px-2 py-0.5 rounded truncate transition-colors font-medium max-w-[150px]"
-                                    >
-                                        {crumb.label}
-                                    </button>
-                                </React.Fragment>
-                            ))}
+                        {/* Navigation buttons */}
+                        <div className="flex items-center gap-0.5 ml-1 mr-1 shrink-0">
+                            {(!isUltraCompact || canGoBack) && (
+                                <button
+                                    onClick={onBack}
+                                    disabled={!canGoBack}
+                                    className={`vault-shell__icon-button p-1 rounded transition-colors ${canGoBack ? 'text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)]' : 'opacity-20 cursor-not-allowed'}`}
+                                    title={t('shell.go_back')}
+                                    aria-label={t('shell.go_back')}
+                                >
+                                    <ChevronLeft size={17} />
+                                </button>
+                            )}
+                            {(!isUltraCompact || (!canGoBack && canGoForward)) && (
+                                <button
+                                    onClick={onForward}
+                                    disabled={!canGoForward}
+                                    className={`vault-shell__icon-button p-1 rounded transition-colors ${canGoForward ? 'text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)]' : 'opacity-20 cursor-not-allowed'}`}
+                                    title={t('shell.go_forward')}
+                                    aria-label={t('shell.go_forward')}
+                                >
+                                    <ChevronRight size={17} />
+                                </button>
+                            )}
                         </div>
+
+                        <div
+                            ref={setTabSlotEl}
+                            className={tabsInHeader ? 'flex-1 min-w-0 h-full flex items-end overflow-hidden' : 'hidden'}
+                        />
+
+                        {!tabsInHeader && (
+                            <div className="flex items-center gap-1 overflow-hidden min-w-0">
+                                {visibleBreadcrumbs.map((crumb, idx) => (
+                                    <React.Fragment key={idx}>
+                                        {idx > 0 && <span className="text-[var(--text-secondary)] opacity-30 text-xs px-1">/</span>}
+                                        <button
+                                            onClick={crumb.onClick}
+                                            className="text-sm text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)] px-2 py-0.5 rounded truncate transition-colors font-medium max-w-[160px]"
+                                        >
+                                            {crumb.label}
+                                        </button>
+                                    </React.Fragment>
+                                ))}
+                            </div>
+                        )}
                     </div>
 
-                    {/* Global controls only. Page-specific actions (favorite, history,
-                        comments, share, translate, code view, lock, delete) now live next
-                        to the page title inside the editor — see PageActionsBar — and, for
-                        tables, in the VaultViewsHeader. */}
-                    <div className="flex items-center gap-1 pr-2">
-                        {showDocumentControls && (
+                    {/* Global controls */}
+                    <div className="flex items-center gap-1 pl-2 shrink-0">
+                        {showDocumentControls && !tabsInHeader && (
                             <>
                                 <button
                                     type="button"
@@ -255,9 +267,11 @@ export const VaultShell = ({
                 )}
 
                 {/* Content Area */}
-                <div className="flex-1 flex flex-col overflow-hidden relative min-w-0">
-                    {children}
-                </div>
+                <VaultShellTabSlotContext.Provider value={tabSlotContextValue}>
+                    <div className="flex-1 flex flex-col overflow-hidden relative min-w-0">
+                        {children}
+                    </div>
+                </VaultShellTabSlotContext.Provider>
             </div>
         </div>
     );

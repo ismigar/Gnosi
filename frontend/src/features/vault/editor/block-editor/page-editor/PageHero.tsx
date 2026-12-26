@@ -40,7 +40,7 @@ export function PageHero({ context }: { context: PageEditorController }) {
   const { metadata, setIsHeaderHovered, headerHoverRef, t, isHeaderHovered, setIsIconPickerOpen, coverTriggerRef, setIsCoverPickerOpen, handleMetaChange, iconTriggerRef } = context;
   const cover = metadata.cover && normalizeVaultAssetUrl(metadata.cover);
   return (<div
-    className={`vault-page-hero relative w-full group/cover ${metadata.cover ? 'vault-page-hero--covered' : 'vault-page-hero--bare'}`}
+    className={`vault-page-hero relative w-full group/cover ${metadata.cover ? 'vault-page-hero--covered' : 'vault-page-hero--bare'} ${metadata.icon ? 'vault-page-hero--with-icon' : ''}`}
     onMouseEnter={() => { setIsHeaderHovered(true); }}
     onMouseLeave={() => { setIsHeaderHovered(false); }}
     ref={headerHoverRef}

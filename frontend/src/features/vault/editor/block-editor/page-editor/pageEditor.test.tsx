@@ -183,13 +183,20 @@ describe('page shell, navigation and knowledge contracts', () => {
     expect(spellButton?.className).toContain('text-[var(--text-secondary)]');
   });
   it('renders a single unified sticky menu outside the title row and folds pills on narrow panes', async () => {
-    await mount({ view: true });
+    const onCrumb = vi.fn();
+    await mount({ view: true, breadcrumbs: [{ label: 'Coneixement', onClick: onCrumb }, { label: 'Recursos', onClick: onCrumb }] });
     expect(container.querySelectorAll('[aria-label="shell.page_options"]')).toHaveLength(1);
     expect(container.querySelector('.vault-page-title-actions')).toBeNull();
     expect(container.querySelector('.vault-page-compact-header--top')).not.toBeNull();
+    expect(container.querySelector('.vault-page-compact-header__identity')).toBeNull();
+    const crumbButtons = container.querySelectorAll<HTMLButtonElement>('.vault-page-breadcrumbs button');
+    expect([...crumbButtons].map((btn) => btn.textContent)).toEqual(['Coneixement', 'Recursos']);
+    act(() => { crumbButtons[1]?.click(); });
+    expect(onCrumb).toHaveBeenCalledTimes(1);
     act(() => { state().setIsPageHeaderCompact(true); });
     expect(container.querySelectorAll('[aria-label="shell.page_options"]')).toHaveLength(1);
     expect(container.querySelector('.vault-page-compact-header--top')).toBeNull();
+    expect(container.querySelector('.vault-page-compact-header__identity')).not.toBeNull();
     act(() => { state().setContentWidth(380); });
     expect(container.querySelector('.vault-page-spell-action')).toBeNull();
     expect(container.querySelector('.vault-page-ai-action')).toBeNull();

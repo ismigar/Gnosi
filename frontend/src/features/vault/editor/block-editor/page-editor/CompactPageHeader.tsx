@@ -33,26 +33,24 @@ export function CompactPageHeader({ context }: { context: PageEditorController }
 
   return (
     <div className={`vault-page-compact-header ${isPageHeaderCompact ? '' : 'vault-page-compact-header--top'}`}>
-      <div className="vault-page-compact-header__identity">
-        {isPageHeaderCompact ? (
-          <>
-            <button
-              type="button"
-              className="vault-page-compact-header__icon"
-              onClick={() => { setIsIconPickerOpen(true); }}
-              title={t('common.icon')}
-              aria-label={t('common.icon')}
-            >
-              {metadata.icon ? <IconRenderer icon={metadata.icon} size={18} /> : <FileText size={18} />}
-            </button>
-            <span className="vault-page-compact-header__title" title={readablePageTitle(metadata.title || '', context.idToTitle, t('editor.untitled'))}>
-              {readablePageTitle(metadata.title || '', context.idToTitle, t('editor.untitled'))}
-            </span>
-          </>
-        ) : saveIndicator}
-      </div>
+      {isPageHeaderCompact && (
+        <div className="vault-page-compact-header__identity">
+          <button
+            type="button"
+            className="vault-page-compact-header__icon"
+            onClick={() => { setIsIconPickerOpen(true); }}
+            title={t('common.icon')}
+            aria-label={t('common.icon')}
+          >
+            {metadata.icon ? <IconRenderer icon={metadata.icon} size={18} /> : <FileText size={18} />}
+          </button>
+          <span className="vault-page-compact-header__title" title={readablePageTitle(metadata.title || '', context.idToTitle, t('editor.untitled'))}>
+            {readablePageTitle(metadata.title || '', context.idToTitle, t('editor.untitled'))}
+          </span>
+        </div>
+      )}
       <div className="vault-page-compact-header__actions">
-        {isPageHeaderCompact && saveIndicator}
+        {saveIndicator}
         {isPageHeaderCompact && showKnowledgePanels && (
           <>
             <div className="vault-page-compact-header__preview-anchor">

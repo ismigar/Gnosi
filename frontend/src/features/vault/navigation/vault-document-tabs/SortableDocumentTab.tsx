@@ -10,6 +10,7 @@ import type { DocumentTab } from './vaultDocumentTabsModel';
 export interface SortableDocumentTabProps {
     readonly openMenu: (target: TabMenuTarget) => void;
     readonly canSplit: boolean;
+    readonly compact?: boolean;
     readonly isActive: boolean;
     readonly isSplit: boolean;
     readonly onTabClose: (tabId: string) => void;
@@ -19,8 +20,11 @@ export interface SortableDocumentTabProps {
 }
 
 
-function tabClassName(isActive: boolean, isSplit: boolean): string {
-    const base = 'group flex w-[184px] flex-shrink-0 cursor-pointer select-none items-center gap-2 rounded-t-md border-b-2 px-3 py-1.5 text-sm font-medium transition-colors ';
+function tabClassName(isActive: boolean, isSplit: boolean, compact: boolean): string {
+    const sizing = compact
+        ? 'min-w-[96px] max-w-[188px] flex-1 basis-[156px] px-2.5 py-1 text-xs'
+        : 'min-w-[104px] max-w-[192px] flex-1 basis-[168px] px-3 py-1.5 text-sm';
+    const base = `group flex ${sizing} cursor-pointer select-none items-center gap-1.5 rounded-t-md border-b-2 font-medium transition-colors `;
     if (isActive) {
         return `${base}border-[var(--gnosi-blue)] bg-[var(--bg-primary)] text-[var(--gnosi-blue)] shadow-sm`;
     }
@@ -32,6 +36,7 @@ function tabClassName(isActive: boolean, isSplit: boolean): string {
 export function SortableDocumentTab({
     openMenu,
     canSplit,
+    compact = false,
     isActive,
     isSplit,
     onTabClose,
@@ -52,7 +57,7 @@ export function SortableDocumentTab({
     return <div
         {...attributes}
         {...listeners}
-        className={tabClassName(isActive, isSplit)}
+        className={tabClassName(isActive, isSplit, compact)}
         onClick={() => { onTabSelect(tab.id); }}
         onContextMenu={event => {
             event.preventDefault();

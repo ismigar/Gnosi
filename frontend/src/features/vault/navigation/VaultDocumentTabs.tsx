@@ -14,8 +14,11 @@ import {
     sortableKeyboardCoordinates,
 } from '@dnd-kit/sortable';
 import { Plus } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+
+import { VaultShellTabSlotContext } from './vaultShellTabSlotContext';
 
 import { subscribeAppEvent } from '../../../shared/platform/app-events';
 import {
@@ -71,6 +74,13 @@ export function VaultDocumentTabs({
     tabs = [],
 }: VaultDocumentTabsProps) {
     const { t } = useTranslation();
+    const slotContext = useContext(VaultShellTabSlotContext);
+    const hasHeaderTabs = Boolean(slotContext) && (tabs.length > 1 || (tabs.length === 1 && Boolean(activeTabId)));
+    useLayoutEffect(() => {
+        if (!slotContext) return undefined;
+        slotContext.setTabsInHeader(hasHeaderTabs);
+        return () => { slotContext.setTabsInHeader(false); };
+    }, [hasHeaderTabs, slotContext]);
     const [isQuickOpenVisible, setIsQuickOpenVisible] = useState(false);
     const [menu, setMenu] = useState<TabMenuTarget | null>(null);
     const dismissMenu = useCallback(() => { setMenu(null); }, []);
@@ -178,8 +188,11 @@ export function VaultDocumentTabs({
         onReorderTabs(arrayMove([...tabs], oldIndex, newIndex));
     };
 
-    return <div className={`vault-document-tabs relative flex shrink-0 items-center gap-1 overflow-x-auto border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] px-4 pb-0 pt-1 ${tabs.length === 1 ? 'vault-document-tabs--single' : ''}`}>
-        {tabs.length !== 1 ? <DndContext
+    const showTabs = hasHeaderTabs || (!slotContext && tabs.length !== 1);
+    const stripContent = <div className={hasHeaderTabs
+        ? 'vault-document-tabs vault-document-tabs--in-header relative flex flex-1 min-w-0 h-full items-end gap-1 overflow-x-auto pt-1'
+        : `vault-document-tabs relative flex shrink-0 items-center gap-1 overflow-x-auto border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] px-4 pb-0 pt-1 ${tabs.length <= 1 ? 'vault-document-tabs--single' : ''}`}>
+        {showTabs ? <DndContext
             collisionDetection={closestCenter}
             onDragEnd={handleDragEnd}
             sensors={sensors}
@@ -191,6 +204,7 @@ export function VaultDocumentTabs({
                 {tabs.map((tab) => <SortableDocumentTab
                     openMenu={setMenu}
                     canSplit={!tab.isTable}
+                    compact={hasHeaderTabs}
                     isActive={tab.id === activeTabId}
                     isSplit={splitSet.has(tab.id)}
                     key={tab.id}
@@ -202,7 +216,7 @@ export function VaultDocumentTabs({
             </SortableContext>
         </DndContext> : null}
         <button
-            className={`${tabs.length === 1 ? 'hidden' : 'ml-1'} flex h-8 w-8 items-center justify-center rounded text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-tertiary)] hover:text-indigo-700`}
+            className={`${!showTabs ? 'hidden' : 'ml-0.5 shrink-0'} flex ${hasHeaderTabs ? 'h-7 w-7 mb-0.5' : 'h-8 w-8'} items-center justify-center rounded text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-tertiary)] hover:text-indigo-700`}
             onClick={() => {
                 if (isQuickOpenVisible) closeQuickOpen();
                 else openQuickOpen();
@@ -215,9 +229,9 @@ export function VaultDocumentTabs({
             })}
             type="button"
         >
-            <Plus size={16} />
+            <Plus size={15} />
         </button>
-        {menu && tabs.length > 1 && tabs.some(tab => tab.id === menu.id)
+        {menu && tabs.length > 0 && tabs.some(tab => tab.id === menu.id)
             ? <TabMenu target={menu} dismiss={dismissMenu} close={onTabClose} closeOthers={onCloseOthers} />
             : null}
         {isQuickOpenVisible ? <QuickOpenPopover
@@ -234,4 +248,24 @@ export function VaultDocumentTabs({
             setHighlightedIndex={setHighlightedIndex}
         /> : null}
     </div>;
+
+    if (hasHeaderTabs && slotContext?.tabSlotEl) {
+        return createPortal(stripContent, slotContext.tabSlotEl);
+    }
+    if (slotContext && !hasHeaderTabs) {
+        return isQuickOpenVisible ? <QuickOpenPopover
+            highlightedIndex={highlightedIndex}
+            inputRef={inputRef}
+            items={filteredItems}
+            onClose={closeQuickOpen}
+            onOpenItem={onQuickOpenItem}
+            onOpenParallel={onQuickOpenParallel}
+            onQueryChange={setQuery}
+            position={dropdownPosition}
+            query={query}
+            rootRef={quickOpenRef}
+            setHighlightedIndex={setHighlightedIndex}
+        /> : null;
+    }
+    return stripContent;
 }
