@@ -124,7 +124,7 @@ function createApplicationMenuTemplate({
   const fileSubmenu = [
     {
       label: text.newWindow,
-      accelerator: 'CommandOrControl+N',
+      accelerator: isMac ? 'Command+Shift+N' : 'CommandOrControl+N',
       click: onNewWindow,
     },
     {

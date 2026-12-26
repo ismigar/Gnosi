@@ -84,7 +84,8 @@ export function VaultDocumentTabs({
         slotContext.setTabsInHeader(hasHeaderTabs);
         return () => { slotContext.setTabsInHeader(false); };
     }, [hasHeaderTabs, slotContext]);
-    const [isQuickOpenVisible, setIsQuickOpenVisible] = useState(false);
+    const [mode, setMode] = useState<'search' | 'create' | 'direct' | null>(null);
+    const isQuickOpenVisible = mode !== null;
     const [menu, setMenu] = useState<TabMenuTarget | null>(null);
     const dismissMenu = useCallback(() => { setMenu(null); }, []);
     const [query, setQuery] = useState('');
@@ -111,7 +112,7 @@ export function VaultDocumentTabs({
     const tabJumpShortcutLabel = usesMacTabShortcuts() ? 'Cmd+1..9' : 'Ctrl+1..9';
 
     const closeQuickOpen = useCallback((): void => {
-        setIsQuickOpenVisible(false);
+        setMode(null);
         setQuery('');
         setHighlightedIndex(0);
     }, []);
@@ -124,7 +125,7 @@ export function VaultDocumentTabs({
     const openQuickOpen = useCallback((): void => {
         updateDropdownPosition();
         setHighlightedIndex(0);
-        setIsQuickOpenVisible(true);
+        setMode('search');
     }, [updateDropdownPosition]);
 
     useEffect(() => {
@@ -152,6 +153,7 @@ export function VaultDocumentTabs({
         };
     }, [isQuickOpenVisible, updateDropdownPosition]);
 
+    const canCreate = Boolean(creation);
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent): void => {
             if (event.defaultPrevented || event.isComposing) return;
@@ -167,6 +169,22 @@ export function VaultDocumentTabs({
                     return;
                 }
             }
+            if (canCreate && event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey
+                && event.key.toLowerCase() === 'n') {
+                if (document.querySelector('[aria-modal="true"]:not([inert] *), dialog[open], [data-gnosi-modal-layer]:not([inert] *)')) return;
+                event.preventDefault();
+                event.stopPropagation();
+                if (event.repeat) return;
+                if (mode === 'direct' || mode === 'create') {
+                    inputRef.current?.focus();
+                    return;
+                }
+                dismissMenu();
+                updateDropdownPosition();
+                setQuery('');
+                setMode('direct');
+                return;
+            }
             if (event.target instanceof Node && quickOpenRef.current?.contains(event.target)) return;
             if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 't') {
                 if (document.querySelector('[aria-modal="true"]:not([inert] *), dialog[open], [data-gnosi-modal-layer]:not([inert] *)')) return;
@@ -178,7 +196,7 @@ export function VaultDocumentTabs({
             if (event.key === 'Escape' && !isEditableDocumentTarget(event.target)) closeQuickOpen();
         };
         return subscribeWindowEvent('keydown', handleKeyDown, true);
-    }, [closeQuickOpen, dismissMenu, onTabSelect, openQuickOpen, tabs]);
+    }, [canCreate, closeQuickOpen, dismissMenu, mode, onTabSelect, openQuickOpen, tabs, updateDropdownPosition]);
 
     useEffect(() => subscribeAppEvent(
         'gnosi:quick-open-document',
@@ -240,6 +258,8 @@ export function VaultDocumentTabs({
             ? <TabMenu target={menu} dismiss={dismissMenu} close={onTabClose} closeOthers={onCloseOthers} />
             : null}
         {isQuickOpenVisible ? <QuickOpenPopover
+            mode={mode}
+            setMode={setMode}
             creation={creation}
             highlightedIndex={highlightedIndex}
             inputRef={inputRef}
@@ -260,6 +280,8 @@ export function VaultDocumentTabs({
     }
     if (slotContext && !hasHeaderTabs) {
         return isQuickOpenVisible ? <QuickOpenPopover
+            mode={mode}
+            setMode={setMode}
             creation={creation}
             highlightedIndex={highlightedIndex}
             inputRef={inputRef}

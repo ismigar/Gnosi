@@ -1,6 +1,6 @@
 import { useTabTemplates } from './useTabTemplates';
 import { ArrowLeft, Check, ChevronDown, ChevronRight, Database, FileText, Search } from 'lucide-react';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type RefObject, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Page, Registry, TabPageDestination } from '../../dashboard/types';
 import { buildVaultSidebarTrees } from '../vaultSidebarTree';
@@ -17,8 +17,9 @@ export interface PageCreation {
 const row = 'flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-[var(--bg-secondary)]';
 const field = 'w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2 py-1.5 text-sm';
 
-export function CreatePageForm({ creation, title, setTitle, back, close }: {
+export function CreatePageForm({ creation, titleRef, title, setTitle, back, close }: {
     creation: PageCreation;
+    titleRef?: RefObject<HTMLInputElement | null>;
     title: string;
     setTitle: (value: string) => void;
     back: () => void;
@@ -123,7 +124,7 @@ export function CreatePageForm({ creation, title, setTitle, back, close }: {
         <button type="button" className="flex items-center gap-2 font-semibold" onClick={back}>
             <ArrowLeft size={16} />{t('common.new_page')}
         </button>
-        <input autoFocus className={field} aria-label={t('doc_tabs.title')} placeholder={t('doc_tabs.title')}
+        <input ref={titleRef} autoFocus className={field} aria-label={t('doc_tabs.title')} placeholder={t('doc_tabs.title')}
             value={title} onChange={event => { setTitle(event.target.value); }}
             onKeyDown={event => {
                 if (event.key === 'Enter' && !event.nativeEvent.isComposing) {

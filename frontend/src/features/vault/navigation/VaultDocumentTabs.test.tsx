@@ -92,6 +92,42 @@ describe('VaultDocumentTabs', () => {
         expect(onTabClose).toHaveBeenCalledWith('two');
     });
 
+    it('opens the current wiki parent with Cmd+N, focuses title and dismisses directly', () => {
+        const create = vi.fn();
+        const pages = [{ id: 'one', title: 'First' }];
+        act(() => {
+            root.render(<VaultDocumentTabs onTabClose={vi.fn()} onTabSelect={vi.fn()} onToggleSplit={vi.fn()}
+                creation={{ pages, registry: { databases: [], tables: [], views: [] }, tableId: null, currentId: 'one', create }}
+                activeTabId="one" tabs={pages} />);
+        });
+        const editor = document.createElement('textarea');
+        container.append(editor);
+        editor.focus();
+        const press = (extra: KeyboardEventInit = {}) => {
+            act(() => { editor.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'n', metaKey: true, ...extra })); });
+        };
+        press({ shiftKey: true });
+        expect(document.querySelector('fieldset')).toBeNull();
+        press();
+        const title = document.querySelector('fieldset input');
+        if (!title) throw new Error('Missing title field');
+        expect(document.activeElement).toBe(title);
+        expect(document.querySelector('fieldset strong')?.textContent).toBe('First');
+        act(() => { title.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' })); });
+        expect(document.querySelector('[data-vault-quick-open]')).toBeNull();
+        expect(create).not.toHaveBeenCalled();
+    });
+
+    it('leaves Cmd+N alone without creation access', () => {
+        act(() => {
+            root.render(<VaultDocumentTabs onTabClose={vi.fn()} onTabSelect={vi.fn()} onToggleSplit={vi.fn()} tabs={[]} />);
+        });
+        const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'n', metaKey: true });
+        act(() => { dispatchWindowEvent(event); });
+        expect(event.defaultPrevented).toBe(false);
+        expect(document.querySelector('[data-vault-quick-open]')).toBeNull();
+    });
+
     it('offers creation from an editor and returns to search on Escape without writing', () => {
         const create = vi.fn();
         act(() => {

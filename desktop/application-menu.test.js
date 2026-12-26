@@ -38,7 +38,7 @@ test('macOS menu includes settings, window creation, updates, and standard roles
   assert.ok(appMenu.submenu.some((item) => item.role === 'about'));
   assert.ok(appMenu.submenu.some((item) => item.accelerator === 'CommandOrControl+,'));
   assert.equal(fileMenu.submenu[0].label, 'Nova finestra');
-  assert.equal(fileMenu.submenu[0].accelerator, 'CommandOrControl+N');
+  assert.equal(fileMenu.submenu[0].accelerator, 'Command+Shift+N');
   assert.equal(fileMenu.submenu[1].label, 'Tanca la pestanya');
   assert.equal(fileMenu.submenu[1].accelerator, 'CommandOrControl+W');
   assert.equal(fileMenu.submenu[2].label, DEFAULT_LABELS.closeWindow);
@@ -80,6 +80,7 @@ test('non-macOS menus keep settings discoverable under File', () => {
   const fileMenu = topLevel(template, DEFAULT_LABELS.file);
   const helpMenu = topLevel(template, DEFAULT_LABELS.help);
 
+  assert.equal(fileMenu.submenu[0].accelerator, 'CommandOrControl+N');
   assert.ok(fileMenu.submenu.some((item) => item.accelerator === 'CommandOrControl+,'));
   assert.ok(fileMenu.submenu.some((item) => item.role === 'quit'));
   assert.ok(helpMenu.submenu.some((item) => item.label === DEFAULT_LABELS.checkForUpdates));
