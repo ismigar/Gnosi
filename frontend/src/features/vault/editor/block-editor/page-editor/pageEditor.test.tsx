@@ -182,6 +182,19 @@ describe('page shell, navigation and knowledge contracts', () => {
     expect(spellButton?.getAttribute('aria-label')).toBe('editor.spellcheck_disabled');
     expect(spellButton?.className).toContain('text-[var(--text-secondary)]');
   });
+  it('renders a single unified sticky menu outside the title row and folds pills on narrow panes', async () => {
+    await mount({ view: true });
+    expect(container.querySelectorAll('[aria-label="shell.page_options"]')).toHaveLength(1);
+    expect(container.querySelector('.vault-page-title-actions')).toBeNull();
+    expect(container.querySelector('.vault-page-compact-header--top')).not.toBeNull();
+    act(() => { state().setIsPageHeaderCompact(true); });
+    expect(container.querySelectorAll('[aria-label="shell.page_options"]')).toHaveLength(1);
+    expect(container.querySelector('.vault-page-compact-header--top')).toBeNull();
+    act(() => { state().setContentWidth(380); });
+    expect(container.querySelector('.vault-page-spell-action')).toBeNull();
+    expect(container.querySelector('.vault-page-ai-action')).toBeNull();
+    expect(container.querySelectorAll('[aria-label="shell.page_options"]')).toHaveLength(1);
+  });
   it('hides knowledge panels and skips their requests on dashboard pages', async () => {
     await mount({ view: true, initialMetadata: { title: 'Dashboard', is_dashboard: true } });
     expect(container.querySelector('.vault-page-summary-grid')).toBeNull();

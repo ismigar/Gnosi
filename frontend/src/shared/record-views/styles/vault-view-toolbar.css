@@ -59,7 +59,12 @@
   background: color-mix(in srgb, var(--bg-primary) 94%, transparent);
   box-shadow: var(--shadow-subtle);
   backdrop-filter: blur(12px);
-  transition: opacity 160ms ease, transform 160ms ease;
+  transition: opacity 160ms ease, transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.vault-page-compact-header--top {
+  border-bottom-color: transparent;
+  box-shadow: none;
 }
 
 .vault-page-compact-header__identity {
