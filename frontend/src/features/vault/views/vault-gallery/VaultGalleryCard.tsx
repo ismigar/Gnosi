@@ -30,6 +30,7 @@ interface VaultGalleryCardProps {
     readonly isSelected: boolean;
     readonly localeSettings: LocaleFormatSettings;
     readonly note: GalleryNote;
+    readonly onDeletePage?: (pageId: string, title?: GalleryNote['title']) => void;
     readonly onKeyDown: (
         event: KeyboardEvent<HTMLDivElement>,
         flatIndex: number,
@@ -76,6 +77,7 @@ export function VaultGalleryCard({
     isSelected,
     localeSettings,
     note,
+    onDeletePage,
     onKeyDown,
     onNoteSelect,
     onOpenParallel,
@@ -108,7 +110,12 @@ export function VaultGalleryCard({
             ref={registerCard}
             tabIndex={-1}
         >
-            <GalleryOpenButton pageId={note.id} onOpen={onNoteSelect} />
+            <GalleryOpenButton
+                pageId={note.id}
+                onOpen={onNoteSelect}
+                onOpenParallel={onOpenParallel}
+                onDelete={onDeletePage ? () => { onDeletePage(note.id, note.title); } : undefined}
+            />
             <label
                 className={`absolute left-2 top-2 z-20 cursor-pointer ${isSelected || selectedCount > 0 ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
                 onClick={(event) => {

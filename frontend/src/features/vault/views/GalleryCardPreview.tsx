@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ExternalLink, FileText } from 'lucide-react';
+import { ChevronDown, Columns2, ExternalLink, FileText, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { fetchVaultPagePreview, type VaultPagePreview } from '../../../shared/api/vaults';
@@ -9,6 +9,8 @@ import { VaultMarkdown } from '../../../shared/editor/VaultMarkdown';
 interface GalleryOpenButtonProps {
     readonly pageId?: string | null;
     readonly onOpen?: (pageId: string) => void;
+    readonly onOpenParallel?: (pageId: string) => void;
+    readonly onDelete?: () => void;
 }
 
 interface GalleryContentPreviewProps {
@@ -39,28 +41,159 @@ function isCanceledRequest(error: unknown): boolean {
     return code === 'ERR_CANCELED' || name === 'CanceledError';
 }
 
-export function GalleryOpenButton({ pageId, onOpen }: GalleryOpenButtonProps) {
+export function GalleryOpenButton({ pageId, onOpen, onOpenParallel, onDelete }: GalleryOpenButtonProps) {
     const { t } = useTranslation();
+    const [menuOpen, setMenuOpen] = useState(false);
+    const containerRef = useRef<HTMLDivElement>(null);
     const label = t('editor.open_in_new_tab', { defaultValue: 'Open in a new tab' });
+    const moreLabel = t('common.more_actions', { defaultValue: 'More actions' });
+    const parallelLabel = t('table.open_parallel', { defaultValue: 'Open in parallel' });
+    const deleteLabel = t('common.delete', { defaultValue: 'Delete' });
+    const hasMenuActions = Boolean((onOpenParallel && pageId) || onDelete);
+
+    useEffect(() => {
+        if (!menuOpen) return undefined;
+        const onMouseDown = (event: MouseEvent): void => {
+            if (containerRef.current && event.target instanceof Node && !containerRef.current.contains(event.target)) {
+                setMenuOpen(false);
+            }
+        };
+        const onKeyDown = (event: KeyboardEvent): void => {
+            if (event.key === 'Escape') {
+                event.stopPropagation();
+                setMenuOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', onMouseDown);
+        document.addEventListener('keydown', onKeyDown);
+        return () => {
+            document.removeEventListener('mousedown', onMouseDown);
+            document.removeEventListener('keydown', onKeyDown);
+        };
+    }, [menuOpen]);
+
+    const triggerOpenInNewTab = (): void => {
+        if (onOpen && pageId) {
+            onOpen(pageId);
+        } else if (pageId) {
+            openGalleryPageWindow(pageId);
+        }
+    };
+
+    if (!hasMenuActions) {
+        return (
+            <a
+                href={getGalleryPageUrl(pageId)}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={label}
+                title={label}
+                onClick={(event) => {
+                    event.stopPropagation();
+                    if (onOpen && pageId) {
+                        event.preventDefault();
+                        onOpen(pageId);
+                    }
+                }}
+                className="absolute right-2 top-2 z-20 inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-primary)] bg-[var(--bg-primary)]/90 text-[var(--text-tertiary)] opacity-80 shadow-sm backdrop-blur-sm transition hover:text-[var(--gnosi-primary)] hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gnosi-primary)]"
+            >
+                <ExternalLink size={13} aria-hidden="true" />
+            </a>
+        );
+    }
 
     return (
-        <a
-            href={getGalleryPageUrl(pageId)}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={label}
-            title={label}
-            onClick={(event) => {
-                event.stopPropagation();
-                if (onOpen && pageId) {
-                    event.preventDefault();
-                    onOpen(pageId);
-                }
-            }}
-            className="absolute right-2 top-2 z-20 inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-primary)] bg-[var(--bg-primary)]/90 text-[var(--text-tertiary)] opacity-80 shadow-sm backdrop-blur-sm transition hover:text-[var(--gnosi-primary)] hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gnosi-primary)]"
+        <div
+            ref={containerRef}
+            className="absolute right-2 top-2 z-20"
+            onClick={(event) => { event.stopPropagation(); }}
+            onMouseDown={(event) => { event.stopPropagation(); }}
         >
-            <ExternalLink size={13} aria-hidden="true" />
-        </a>
+            <div className="inline-flex h-7 items-center overflow-hidden rounded-md border border-[var(--border-primary)] bg-[var(--bg-primary)]/90 text-[var(--text-tertiary)] opacity-85 shadow-sm backdrop-blur-sm transition hover:opacity-100">
+                <a
+                    href={getGalleryPageUrl(pageId)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={label}
+                    title={label}
+                    onClick={(event) => {
+                        event.stopPropagation();
+                        setMenuOpen(false);
+                        if (onOpen && pageId) {
+                            event.preventDefault();
+                            onOpen(pageId);
+                        }
+                    }}
+                    className="inline-flex h-full w-7 items-center justify-center transition hover:bg-[var(--bg-hover)] hover:text-[var(--gnosi-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--gnosi-primary)]"
+                >
+                    <ExternalLink size={13} aria-hidden="true" />
+                </a>
+                <button
+                    type="button"
+                    aria-label={moreLabel}
+                    title={moreLabel}
+                    aria-haspopup="menu"
+                    aria-expanded={menuOpen}
+                    onClick={(event) => {
+                        event.stopPropagation();
+                        setMenuOpen((open) => !open);
+                    }}
+                    className="inline-flex h-full w-5 items-center justify-center border-l border-[var(--border-primary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--gnosi-primary)]"
+                >
+                    <ChevronDown size={11} aria-hidden="true" />
+                </button>
+            </div>
+            {menuOpen ? (
+                <div
+                    role="menu"
+                    className="absolute right-0 top-full z-30 mt-1 min-w-[184px] rounded-md border border-[var(--border-primary)] bg-[var(--bg-primary)] py-1 shadow-lg"
+                >
+                    <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                            setMenuOpen(false);
+                            triggerOpenInNewTab();
+                        }}
+                        className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                    >
+                        <ExternalLink size={13} aria-hidden="true" />
+                        <span>{label}</span>
+                    </button>
+                    {onOpenParallel && pageId ? (
+                        <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                                setMenuOpen(false);
+                                onOpenParallel(pageId);
+                            }}
+                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                        >
+                            <Columns2 size={13} aria-hidden="true" />
+                            <span>{parallelLabel}</span>
+                        </button>
+                    ) : null}
+                    {onDelete ? (
+                        <>
+                            <div className="my-1 border-t border-[var(--border-primary)]" role="separator" />
+                            <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                    setMenuOpen(false);
+                                    onDelete();
+                                }}
+                                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-red-600 hover:bg-red-500/10 dark:text-red-400"
+                            >
+                                <Trash2 size={13} aria-hidden="true" />
+                                <span>{deleteLabel}</span>
+                            </button>
+                        </>
+                    ) : null}
+                </div>
+            ) : null}
+        </div>
     );
 }
 

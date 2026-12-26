@@ -53,6 +53,7 @@ export interface VaultKanbanProps {
     readonly onDeleteSelected?: (selectedIds: Set<string>) => void;
     readonly onEditSchema?: (section: string) => void;
     readonly onNoteSelect?: (noteId: string) => void;
+    readonly onOpenParallel?: (noteId: string) => void;
     readonly onUpdateNote?: (pageId: string, patch: KanbanUpdatePatch) => unknown;
     readonly schema?: KanbanSchema;
     readonly searchTerm?: string;
@@ -93,6 +94,7 @@ export function VaultKanban({
     onDeleteSelected,
     onEditSchema,
     onNoteSelect,
+    onOpenParallel,
     onUpdateNote,
     schema = {},
     searchTerm: externalSearchTerm,
@@ -248,8 +250,10 @@ export function VaultKanban({
                         key={note.id}
                         localeSettings={localeSettings}
                         note={note}
+                        onDeletePage={onDeletePage}
                         onDragEnd={() => { setDragOverStatus(null); }}
                         onNoteSelect={onNoteSelect}
+                        onOpenParallel={onOpenParallel}
                         onToggleSelect={selection.toggleSelect}
                         onUpdateNote={onUpdateNote}
                         schema={schema}

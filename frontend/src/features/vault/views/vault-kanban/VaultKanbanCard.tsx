@@ -65,8 +65,10 @@ export interface VaultKanbanCardProps {
     readonly isSelected: boolean;
     readonly localeSettings: LocaleFormatSettings;
     readonly note: KanbanNote;
+    readonly onDeletePage?: (pageId: string, title: KanbanNote['title']) => void;
     readonly onDragEnd: () => void;
     readonly onNoteSelect?: (noteId: string) => void;
+    readonly onOpenParallel?: (noteId: string) => void;
     readonly onToggleSelect: (noteId: string, isShift?: boolean) => void;
     readonly onUpdateNote?: (pageId: string, patch: KanbanUpdatePatch) => unknown;
     readonly schema: KanbanSchema;
@@ -162,8 +164,10 @@ export function VaultKanbanCard(props: VaultKanbanCardProps) {
         fromStatus,
         isSelected,
         note,
+        onDeletePage,
         onDragEnd,
         onNoteSelect,
+        onOpenParallel,
         onToggleSelect,
         selectedCount,
         titlePreviewProps,
@@ -197,7 +201,12 @@ export function VaultKanbanCard(props: VaultKanbanCardProps) {
                 type="checkbox"
             />
         </label>
-        <GalleryOpenButton pageId={note.id} onOpen={onNoteSelect} />
+        <GalleryOpenButton
+            pageId={note.id}
+            onOpen={onNoteSelect}
+            onOpenParallel={onOpenParallel}
+            onDelete={onDeletePage ? () => { onDeletePage(note.id, note.title); } : undefined}
+        />
         <h4 className="mb-2 flex items-start gap-2 pr-8 text-sm font-semibold leading-snug text-[var(--text-primary)] transition-colors group-hover:text-[var(--gnosi-primary)]">
             <FileText className="mt-0.5 shrink-0 text-[var(--text-tertiary)] group-hover:text-[var(--gnosi-primary)]/70" size={16} />
             <span className="min-w-0 flex-1" {...titlePreviewProps}>{note.title || untitledLabel}</span>
