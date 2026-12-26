@@ -1019,4 +1019,4 @@ El diàleg de processament explica els errors d’estimació i quines comprovaci
 
 El menú d’escriptori envia `gnosi:new-page` per obrir el formulari de creació i `gnosi:quick-open-document` per obrir el selector de documents. A macOS, les dreceres són `Command+N` i `Command+T`, respectivament. El formulari proposa la pàgina mare o la taula activa. Per a una taula, trieu una plantilla o un registre en blanc. Si premeu Retorn mentre es carreguen les plantilles, el formulari espera que es resolgui la selecció.
 
-Les accions de la targeta s’obren fora del seu marc perquè siguin visibles en registres curts. El tauler limita a quatre les peticions simultànies per moure registres a la paperera o restaurar-los en bloc. La traducció de files executa el traductor síncron de camps amb `asyncio.to_thread` per mantenir disponible el bucle d’esdeveniments.
+Les accions de la targeta s’obren fora del seu marc perquè siguin visibles en registres curts. La taula incrustada mostra un avís mentre mou els registres a la paperera. La traducció de files executa el traductor síncron de camps amb `asyncio.to_thread` per mantenir disponible el bucle d’esdeveniments.

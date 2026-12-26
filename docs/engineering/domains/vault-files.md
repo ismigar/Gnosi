@@ -950,4 +950,4 @@ The processing dialog explains estimation failures and which checks remain unfin
 
 The desktop menu sends `gnosi:new-page` to open the creation form and `gnosi:quick-open-document` to open the document picker. On macOS, use `Command+N` and `Command+T` respectively. The form suggests the active parent or table. For a table, choose a template or a blank record. Pressing Enter while templates load waits for the selection to resolve.
 
-Card actions open outside the card so they remain visible on short records. The dashboard limits bulk trash and restore requests to four at a time. Row translation runs the synchronous field translator through `asyncio.to_thread` to keep the request event loop available.
+Card actions open outside the card so they remain visible on short records. The embedded table shows a notification while moving records to the trash. Row translation runs the synchronous field translator through `asyncio.to_thread` to keep the request event loop available.
