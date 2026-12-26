@@ -7192,6 +7192,10 @@
     "selected_count_many": "{{count}} seleccionats"
   },
   "doc_tabs": {
+    "template": "Plantilla",
+    "blank": "En blanc",
+    "default_template": "{{title}} (predeterminada)",
+    "template_error": "No s’han pogut carregar les plantilles",
     "create_page": "Crea una pàgina nova",
     "create_named": "Crea «{{title}}»",
     "title": "Títol",

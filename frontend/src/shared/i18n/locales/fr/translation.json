@@ -7192,6 +7192,10 @@
     "selected_count_many": "{{count}} sélectionnés"
   },
   "doc_tabs": {
+    "template": "Modèle",
+    "blank": "Sans modèle",
+    "default_template": "{{title}} (par défaut)",
+    "template_error": "Impossible de charger les modèles",
     "create_page": "Créer une page",
     "create_named": "Créer « {{title}} »",
     "title": "Titre",

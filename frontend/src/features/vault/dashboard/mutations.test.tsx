@@ -161,12 +161,11 @@ describe('templates and views', () => {
       title: 'Child', content: '', parent_id: parentId, is_database: false,
     });
   });
-  it('uses the selected table default even outside the loaded catalog and keeps the entered title', async () => {
+  it('uses the chosen template and keeps the entered title', async () => {
     const metadata = { is_template: true, is_default_template: true, table_id: 'other', Status: 'Draft' };
-    vi.mocked(vault.fetchVaultPagesByTable).mockResolvedValueOnce([{ ...PAGE, metadata }]);
     vi.mocked(vault.fetchVaultPage).mockResolvedValueOnce({ ...DETAIL, metadata, content: 'Template body' });
-    await harness.run(state => state.createTabPage('Article', { tableId: 'other' }));
-    expect(vault.fetchVaultPagesByTable).toHaveBeenCalledWith('other', { include_templates: true });
+    await harness.run(state => state.createTabPage('Article', { tableId: 'other', templateId: PAGE_ID }));
+    expect(vault.fetchVaultPage).toHaveBeenCalledWith(PAGE_ID);
     expect(vault.createVaultPage).toHaveBeenCalledWith({
       title: 'Article', content: 'Template body', is_database: false,
       metadata: { table_id: 'other', database_table_id: 'other', Status: 'Draft', is_template: false, is_default_template: false },
@@ -179,6 +178,19 @@ describe('templates and views', () => {
         expect(result).toEqual({ Relation: values, extension: { flag: true }, Copy: 'one,two' });
         expect(result.Relation).toBe(values);
     });
+  it('respects an explicit blank record even with a default template', async () => {
+    await harness.run(state => { state.setPages([{ ...PAGE, metadata: { table_id: 'table', is_template: true, is_default_template: true } }]); });
+    await harness.run(state => state.createTabPage('Blank', { tableId: 'table', templateId: null }));
+    expect(vault.fetchVaultPage).not.toHaveBeenCalled();
+    expect(vault.createVaultPage).toHaveBeenCalledWith({
+      title: 'Blank', content: '', is_database: false, metadata: { table_id: 'table', database_table_id: 'table' },
+    });
+  });
+  it('rejects a template moved to another table before submission', async () => {
+    vi.mocked(vault.fetchVaultPage).mockResolvedValueOnce({ ...DETAIL, metadata: { is_template: true, table_id: 'other' } });
+    await expect(harness.current.createTabPage('Article', { tableId: 'table', templateId: PAGE_ID })).rejects.toThrow();
+    expect(vault.createVaultPage).not.toHaveBeenCalled();
+  });
   it('creates records from explicit templates without persisting their template ID', async () => {
     vi.mocked(vault.fetchVaultPage).mockResolvedValueOnce({ ...DETAIL, title: 'Template', content: 'template body', metadata: { id: 'template', is_template: true, marker: 'keep' } });
     await harness.run(state => state.handleAddNewNote('table', 'template'));

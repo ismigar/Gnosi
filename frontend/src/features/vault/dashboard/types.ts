@@ -70,6 +70,7 @@ export interface Database extends Metadata {
     id: string;
     name: string;
 }
+export type TabPageDestination = { parentId: string | null } | { tableId: string; templateId: string | null };
 export interface Registry {
     databases: Database[];
     tables: Table[];

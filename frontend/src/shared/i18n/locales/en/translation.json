@@ -6630,6 +6630,10 @@
     "deselect_title": "Deselect"
   },
   "doc_tabs": {
+    "template": "Template",
+    "blank": "Blank",
+    "default_template": "{{title}} (default)",
+    "template_error": "Could not load templates",
     "create_page": "Create a new page",
     "create_named": "Create “{{title}}”",
     "title": "Title",

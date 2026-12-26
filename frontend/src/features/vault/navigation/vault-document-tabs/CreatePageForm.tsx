@@ -1,7 +1,8 @@
+import { useTabTemplates } from './useTabTemplates';
 import { ArrowLeft, Check, ChevronDown, ChevronRight, Database, FileText, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Page, Registry } from '../../dashboard/types';
+import type { Page, Registry, TabPageDestination } from '../../dashboard/types';
 import { buildVaultSidebarTrees } from '../vaultSidebarTree';
 import { foldDocumentSearch } from './vaultDocumentTabsModel';
 
@@ -10,7 +11,7 @@ export interface PageCreation {
     registry: Registry;
     currentId: string | null;
     tableId: string | null;
-    create: (title: string, destination: { parentId: string | null } | { tableId: string }) => Promise<void>;
+    create: (title: string, destination: TabPageDestination) => Promise<void>;
 }
 
 const row = 'flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-[var(--bg-secondary)]';
@@ -29,7 +30,8 @@ export function CreatePageForm({ creation, title, setTitle, back, close }: {
     const wiki = useMemo(() => [...rootPages, ...Object.values(childrenMap).flat()], [rootPages, childrenMap]);
     const current = wiki.find(page => page.id === currentId);
     const [parent, setParent] = useState<string | null>(current?.id ?? null);
-    const [table, setTable] = useState(tableId);
+    const templates = useTabTemplates(tableId);
+    const table = templates.tableId;
     const [database, setDatabase] = useState(Boolean(tableId));
     const [search, setSearch] = useState('');
     const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -39,6 +41,7 @@ export function CreatePageForm({ creation, title, setTitle, back, close }: {
     const selected = database
         ? registry.tables.find(item => item.id === table)?.name
         : parent === null ? t('doc_tabs.root') : wiki.find(item => item.id === parent)?.title;
+    const canSubmit = Boolean(title.trim() && selected && !saving && (!database || templates.ready));
     const groups = useMemo(() => {
         const names = new Map(registry.databases.map(db => [db.id, db.name]));
         const result = new Map<string, { name: string; tables: Registry['tables'] }>();
@@ -77,11 +80,13 @@ export function CreatePageForm({ creation, title, setTitle, back, close }: {
 
     async function submit() {
         const name = title.trim();
-        if (!name || !selected || saving) return;
+        if (!canSubmit) return;
         setSaving(true);
         setFailed(false);
         try {
-            await creation.create(name, database && table ? { tableId: table } : { parentId: parent });
+            await creation.create(name, database && table
+                ? { tableId: table, templateId: templates.selected }
+                : { parentId: parent });
             close();
         } catch {
             setSaving(false);
@@ -120,11 +125,11 @@ export function CreatePageForm({ creation, title, setTitle, back, close }: {
                     placeholder={database ? t('doc_tabs.find_table') : t('doc_tabs.find_parent')}
                     onChange={event => { setSearch(event.target.value); }} />
             </label>
-            <div className="max-h-48 overflow-y-auto p-1">
+            <div className="max-h-40 overflow-y-auto p-1">
                 {database ? groups.map(([id, group]) => <div key={id}>
                     <div className="px-2 py-1 text-xs font-semibold text-[var(--text-secondary)]">{group.name}</div>
                     {group.tables.map(item => <button key={item.id} type="button" aria-pressed={table === item.id}
-                        className={row + ' w-full'} onClick={() => { setTable(item.id); }}>
+                        className={row + ' w-full'} onClick={() => { templates.changeTable(item.id); }}>
                         <span className="truncate">{item.name}</span>
                         {table === item.id && <Check size={15} className="ml-auto shrink-0" />}
                     </button>)}
@@ -142,10 +147,28 @@ export function CreatePageForm({ creation, title, setTitle, back, close }: {
                 {(database ? !groups.length : !visiblePages.length) && <div className="p-2 text-xs">{t('doc_tabs.no_results')}</div>}
             </div>
         </div>
+        {database && table && selected && <div className="space-y-1">
+            <label className="block space-y-1">
+                <span className="text-[var(--text-secondary)]">{t('doc_tabs.template')}</span>
+                <select className={field} disabled={!templates.ready} value={templates.selected ?? ''}
+                    onChange={event => { templates.select(event.target.value || null); }}>
+                    {templates.ready ? <>
+                        <option value="">{t('doc_tabs.blank')}</option>
+                        {templates.items.map(item => <option key={item.id} value={item.id}>
+                            {item.isDefault ? t('doc_tabs.default_template', { title: item.title || t('common.untitled') })
+                                : item.title || t('common.untitled')}
+                        </option>)}
+                    </> : <option value="">{templates.error ? t('doc_tabs.template_error') : t('common.loading')}</option>}
+                </select>
+            </label>
+            {templates.error && <button className="btn btn-gnosi-secondary" type="button" onClick={templates.retry}>
+                {t('common.retry')}
+            </button>}
+        </div>}
         {failed && <div role="alert">{t('errors.create_content')}</div>}
         <div className="flex justify-end gap-2">
             <button type="button" className="btn btn-gnosi-secondary" onClick={close}>{t('common.cancel')}</button>
-            <button type="button" className="btn btn-gnosi-primary" disabled={!title.trim() || !selected}
+            <button type="button" className="btn btn-gnosi-primary" disabled={!canSubmit}
                 onClick={() => { void submit(); }}>{saving ? t('common.loading') : t('common.create')}</button>
         </div>
     </fieldset>;

@@ -1,10 +1,10 @@
 import { readPage } from './readers';
 import { useCallback } from 'react';
 import { createVaultPage } from '../../../shared/api/vaults';
-import { fetchVaultPage, fetchVaultPagesByTable } from '../../../shared/api/vaults';
+import { fetchVaultPage } from '../../../shared/api/vaults';
 import { patchVaultPage } from '../../../shared/api/vaults';
 import { toast } from '../../../shared/notifications/toast';
-import type { Page, Metadata } from './types';
+import type { Page, Metadata, TabPageDestination } from './types';
 import type { DashboardState } from './useDashboardState';
 import type { useDataLoading } from './useDataLoading';
 import type { usePageLoading } from './usePageLoading';
@@ -130,6 +130,10 @@ export function useTemplates(context: Context) {
         let title = "Nou";
         if (templateId) {
             const templateData = readPage(await fetchVaultPage(templateId));
+            if (requestedTitle !== undefined && (!templateData.metadata?.is_template
+                || resolvePageTableId(templateData) !== targetTableId)) {
+                throw new Error('The selected template is no longer available for this table');
+            }
             initialContent = templateData.content || "";
             title = templateData.title || "Nou";
             initialMeta = {
@@ -151,13 +155,11 @@ export function useTemplates(context: Context) {
         });
     };
 
-    const createTabPage = async (title: string, destination: { parentId: string | null } | { tableId: string }) => {
+    const createTabPage = async (title: string, destination: TabPageDestination) => {
         if ('parentId' in destination) {
             return createVaultPage({ title, parent_id: destination.parentId, content: '', is_database: false });
         }
-        const rows = await fetchVaultPagesByTable(destination.tableId, { include_templates: true });
-        const template = rows.find(row => row.metadata.is_template && row.metadata.is_default_template);
-        return createTablePage(destination.tableId, template?.id ?? null, title);
+        return createTablePage(destination.tableId, destination.templateId, title);
     };
 
     const handleCreateRecordForTable = async (targetTableId: string, templateId: string | null = null) => {

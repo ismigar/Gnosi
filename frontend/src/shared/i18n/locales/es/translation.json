@@ -7192,6 +7192,10 @@
     "selected_count_many": "{{count}} seleccionados"
   },
   "doc_tabs": {
+    "template": "Plantilla",
+    "blank": "En blanco",
+    "default_template": "{{title}} (predeterminada)",
+    "template_error": "No se han podido cargar las plantillas",
     "create_page": "Crear una página nueva",
     "create_named": "Crear «{{title}}»",
     "title": "Título",
