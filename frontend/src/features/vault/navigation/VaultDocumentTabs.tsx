@@ -27,6 +27,7 @@ import {
 } from '../../../shared/platform/browser-events';
 import { isDocumentTabShortcut, usesMacTabShortcuts } from '../../../shared/platform/document-tab-keys';
 import { TabMenu, type TabMenuTarget } from './vault-document-tabs/TabMenu';
+import type { PageCreation } from './vault-document-tabs/CreatePageForm';
 import { QuickOpenPopover } from './vault-document-tabs/QuickOpenPopover';
 import { SortableDocumentTab } from './vault-document-tabs/SortableDocumentTab';
 import {
@@ -42,6 +43,7 @@ import {
 
 export interface VaultDocumentTabsProps {
     readonly activeTabId?: string | null;
+    readonly creation?: PageCreation;
     readonly onQuickOpenItem?: (item: QuickOpenItem) => void;
     readonly onQuickOpenParallel?: (item: QuickOpenItem) => void;
     readonly onReorderTabs?: (tabs: DocumentTab[]) => void;
@@ -62,6 +64,7 @@ function runtimeViewportWidth(): number {
 
 export function VaultDocumentTabs({
     activeTabId,
+    creation,
     onQuickOpenItem,
     onQuickOpenParallel,
     onReorderTabs,
@@ -164,13 +167,15 @@ export function VaultDocumentTabs({
                     return;
                 }
             }
-            if (isEditableDocumentTarget(event.target)) return;
-            if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 't') {
+            if (event.target instanceof Node && quickOpenRef.current?.contains(event.target)) return;
+            if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 't') {
+                if (document.querySelector('[aria-modal="true"]:not([inert] *), dialog[open], [data-gnosi-modal-layer]:not([inert] *)')) return;
                 event.preventDefault();
+                event.stopPropagation();
                 openQuickOpen();
                 return;
             }
-            if (event.key === 'Escape') closeQuickOpen();
+            if (event.key === 'Escape' && !isEditableDocumentTarget(event.target)) closeQuickOpen();
         };
         return subscribeWindowEvent('keydown', handleKeyDown, true);
     }, [closeQuickOpen, dismissMenu, onTabSelect, openQuickOpen, tabs]);
@@ -235,6 +240,7 @@ export function VaultDocumentTabs({
             ? <TabMenu target={menu} dismiss={dismissMenu} close={onTabClose} closeOthers={onCloseOthers} />
             : null}
         {isQuickOpenVisible ? <QuickOpenPopover
+            creation={creation}
             highlightedIndex={highlightedIndex}
             inputRef={inputRef}
             items={filteredItems}
@@ -254,6 +260,7 @@ export function VaultDocumentTabs({
     }
     if (slotContext && !hasHeaderTabs) {
         return isQuickOpenVisible ? <QuickOpenPopover
+            creation={creation}
             highlightedIndex={highlightedIndex}
             inputRef={inputRef}
             items={filteredItems}

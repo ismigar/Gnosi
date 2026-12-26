@@ -155,6 +155,23 @@ describe('editor and page mutations', () => {
   });
 });
 describe('templates and views', () => {
+  it.each([null, PAGE_ID])('creates a wiki page under %s without table metadata', async parentId => {
+    await harness.run(state => state.createTabPage('Child', { parentId }));
+    expect(vault.createVaultPage).toHaveBeenCalledWith({
+      title: 'Child', content: '', parent_id: parentId, is_database: false,
+    });
+  });
+  it('uses the selected table default even outside the loaded catalog and keeps the entered title', async () => {
+    const metadata = { is_template: true, is_default_template: true, table_id: 'other', Status: 'Draft' };
+    vi.mocked(vault.fetchVaultPagesByTable).mockResolvedValueOnce([{ ...PAGE, metadata }]);
+    vi.mocked(vault.fetchVaultPage).mockResolvedValueOnce({ ...DETAIL, metadata, content: 'Template body' });
+    await harness.run(state => state.createTabPage('Article', { tableId: 'other' }));
+    expect(vault.fetchVaultPagesByTable).toHaveBeenCalledWith('other', { include_templates: true });
+    expect(vault.createVaultPage).toHaveBeenCalledWith({
+      title: 'Article', content: 'Template body', is_database: false,
+      metadata: { table_id: 'other', database_table_id: 'other', Status: 'Draft', is_template: false, is_default_template: false },
+    });
+  });
     it('keeps nested metadata intact when applying shared default formulas', async () => {
         const values = ['one', 'two'];
         await harness.run(state => { state.setRegistry({ ...CATALOG, tables: [{ ...CATALOG.tables[0], id: 'table', name: 'Table', database_id: 'db', properties: [{ name: 'Copy', type: 'text', defaultFormula: '{Relation}' }] }] }); });

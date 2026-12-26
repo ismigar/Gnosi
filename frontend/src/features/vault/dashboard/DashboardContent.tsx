@@ -1,10 +1,12 @@
 import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useRef } from 'react';
 import { useCloseActiveSurface } from '../../../shared/platform/close-active-surface';
 import { DocumentPanes } from './DocumentPanes';
 import { InlineTablePane } from './InlineTablePane';
 import { VaultDocumentTabs } from '../navigation/VaultDocumentTabs';
-import { reorderTabs } from './tab-model';
+import { NewPageFocus } from '../editor/block-editor/NewPageFocus';
+import { useApi } from '../../../shared/api/use-api';
+import { getTableIdFromTab, reorderTabs } from './tab-model';
 import { DashboardWelcome } from './DashboardWelcome';
 import type { DashboardController } from './useDashboardController';
 
@@ -44,6 +46,11 @@ export function DashboardContent(dashboard: DashboardController) {
     tabs,
     viewMode,
   } = context;
+  const { role } = useApi();
+  const canCreate = ['admin', 'owner', 'editor'].includes(role);
+  const focusPage = useRef<string | null>(null);
+  const creating = useRef(false);
+  const active = tabs.find(tab => tab.id === activeTabId);
   useCloseActiveSurface(() => {
     if ((viewMode !== 'editor' && viewMode !== 'drawing') || !activeTabId) return false;
     handleTabClose(activeTabId);
@@ -59,6 +66,21 @@ export function DashboardContent(dashboard: DashboardController) {
       onCloseOthers={context.handleCloseOthers}
       onToggleSplit={handleToggleSplit}
       quickOpenItems={quickOpenItems}
+      creation={canCreate ? {
+        pages, registry, currentId: activeTabId,
+        tableId: getTableIdFromTab(active) ?? context.resolvePageTableId(active) ?? activeTableId,
+        create: async (title, destination) => {
+          if (creating.current) throw new Error('Creation in progress');
+          creating.current = true;
+          try {
+            const created = await context.createTabPage(title, destination);
+            focusPage.current = created.id;
+            await loadPage(created.id);
+          } finally {
+            creating.current = false;
+          }
+        },
+      } : undefined}
       onQuickOpenItem={(item) => {
         if (item.type === 'table') {
           void handleOpenTableAsTab(item.id);
@@ -82,7 +104,7 @@ export function DashboardContent(dashboard: DashboardController) {
       className="flex-1 flex overflow-hidden min-w-0"
       ref={paneContainerRef}
     >
-      <DocumentPanes dashboard={dashboard} />
+      <NewPageFocus.Provider value={focusPage}><DocumentPanes dashboard={dashboard} /></NewPageFocus.Provider>
       <InlineTablePane dashboard={dashboard} />
       {viewMode === 'editor' && activeTabId ? null : viewMode === 'drawing' ? (<div className="flex-1 flex flex-col overflow-hidden min-w-0 bg-[var(--bg-primary)]">
         {activeTabId ? (<Suspense fallback={<div className="flex-1 flex items-center justify-center text-sm text-[var(--text-secondary)]"><LoadingIndicator>{t('editor.loading_drawing_editor')}</LoadingIndicator></div>}>

@@ -6630,6 +6630,18 @@
     "deselect_title": "Deselect"
   },
   "doc_tabs": {
+    "create_page": "Create a new page",
+    "create_named": "Create “{{title}}”",
+    "title": "Title",
+    "wiki": "Wiki",
+    "database": "Database",
+    "destination": "Destination",
+    "parent": "Parent page",
+    "root": "Wiki root",
+    "pick_table": "Choose a table",
+    "find_parent": "Search pages…",
+    "find_table": "Search tables…",
+    "current": "Current page · {{title}}",
     "remove_parallel": "Remove from parallel view",
     "close_others": "Close other tabs",
     "close_tab": "Close tab",

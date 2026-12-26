@@ -7192,6 +7192,18 @@
     "selected_count_many": "{{count}} seleccionats"
   },
   "doc_tabs": {
+    "create_page": "Crea una pàgina nova",
+    "create_named": "Crea «{{title}}»",
+    "title": "Títol",
+    "wiki": "Wiki",
+    "database": "Base de dades",
+    "destination": "Destinació",
+    "parent": "Pàgina mare",
+    "root": "Arrel de la wiki",
+    "pick_table": "Tria una taula",
+    "find_parent": "Cerca una pàgina…",
+    "find_table": "Cerca una taula…",
+    "current": "Pàgina actual · {{title}}",
     "remove_parallel": "Treure de la vista paral·lela",
     "close_others": "Tanca les altres pestanyes",
     "close_tab": "Tanca la pestanya",

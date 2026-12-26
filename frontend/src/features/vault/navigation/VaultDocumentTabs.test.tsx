@@ -92,6 +92,28 @@ describe('VaultDocumentTabs', () => {
         expect(onTabClose).toHaveBeenCalledWith('two');
     });
 
+    it('offers creation from an editor and returns to search on Escape without writing', () => {
+        const create = vi.fn();
+        act(() => {
+            root.render(<VaultDocumentTabs onTabClose={vi.fn()} onTabSelect={vi.fn()} onToggleSplit={vi.fn()}
+                creation={{ pages: [], registry: { databases: [], tables: [], views: [] }, tableId: null, currentId: null, create }}
+                tabs={[{ id: 'one' }, { id: 'two' }]} />);
+        });
+        const editor = document.createElement('textarea');
+        container.append(editor);
+        editor.focus();
+        act(() => { editor.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 't', metaKey: true })); });
+        const button = Array.from(document.body.querySelectorAll('button')).find(item => item.textContent === 'doc_tabs.create_page');
+        if (!button) throw new Error('Missing create action');
+        act(() => { button.click(); });
+        const title = document.body.querySelector('fieldset input');
+        if (!title) throw new Error('Missing title field');
+        act(() => { title.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' })); });
+        expect(document.body.querySelector('fieldset')).toBeNull();
+        expect(document.body.querySelector('input[placeholder="Search pages and tables..."]')).not.toBeNull();
+        expect(create).not.toHaveBeenCalled();
+    });
+
     it('opens quick search through the typed app event and selects an item', () => {
         const onQuickOpenItem = vi.fn();
         act(() => {

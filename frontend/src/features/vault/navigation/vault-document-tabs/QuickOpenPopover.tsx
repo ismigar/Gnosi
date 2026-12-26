@@ -1,6 +1,7 @@
+import { CreatePageForm, type PageCreation } from './CreatePageForm';
 import type { Dispatch, KeyboardEvent, RefObject, SetStateAction } from 'react';
-import { useEffect, useRef } from 'react';
-import { Columns2, FileText, LayoutPanelLeft, Search } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Columns2, FileText, Plus, LayoutPanelLeft, Search } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
@@ -12,6 +13,7 @@ import {
 
 
 export interface QuickOpenPopoverProps {
+    readonly creation?: PageCreation;
     readonly highlightedIndex: number;
     readonly inputRef: RefObject<HTMLInputElement | null>;
     readonly items: readonly QuickOpenItem[];
@@ -27,6 +29,7 @@ export interface QuickOpenPopoverProps {
 
 
 export function QuickOpenPopover({
+    creation,
     highlightedIndex,
     inputRef,
     items,
@@ -40,6 +43,11 @@ export function QuickOpenPopover({
     setHighlightedIndex,
 }: QuickOpenPopoverProps) {
     const { t } = useTranslation();
+    const [creating, setCreating] = useState(false);
+    const back = () => {
+        setCreating(false);
+        requestAnimationFrame(() => { inputRef.current?.focus(); });
+    };
     const itemRefs = useRef<Array<HTMLDivElement | null>>([]);
     const safeIndex = items.length === 0
         ? 0
@@ -74,7 +82,10 @@ export function QuickOpenPopover({
         }
         if (event.key === 'Enter') {
             const selected = items[safeIndex];
-            if (!selected) return;
+            if (!selected) {
+                if (creation) setCreating(true);
+                return;
+            }
             event.preventDefault();
             if (
                 (event.metaKey || event.ctrlKey)
@@ -83,17 +94,22 @@ export function QuickOpenPopover({
             else openItem(selected);
             return;
         }
-        if (event.key === 'Escape') {
-            event.preventDefault();
-            onClose();
-        }
     };
 
     return createPortal(<div
         className="fixed z-[var(--z-popover)] rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] shadow-xl"
         ref={rootRef}
-        style={position}
+        style={{ ...position, maxHeight: `calc(100dvh - ${String(position.top + 8)}px)`, overflowY: 'auto' }}
+        onKeyDown={event => {
+            if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
+            event.stopPropagation();
+            event.preventDefault();
+            if (creating) back();
+            else onClose();
+        }}
     >
+        {creation && creating ? <CreatePageForm creation={creation} title={query} setTitle={onQueryChange}
+            back={back} close={onClose} /> : <>
         <div className="flex items-center gap-2 border-b border-[var(--border-primary)] px-3 py-2">
             <Search className="text-[var(--text-tertiary)]" size={14} />
             <input
@@ -108,6 +124,11 @@ export function QuickOpenPopover({
                 value={query}
             />
         </div>
+        {creation && <button type="button" className="flex w-full items-center gap-2 border-b border-[var(--border-primary)] px-3 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]"
+            onClick={() => { setCreating(true); }}>
+            <Plus size={16} className="shrink-0" />
+            <span className="truncate">{query.trim() ? t('doc_tabs.create_named', { title: query.trim() }) : t('doc_tabs.create_page')}</span>
+        </button>}
         <div className="max-h-72 overflow-y-auto py-1">
             {items.length === 0 ? <div className="px-3 py-4 text-xs text-slate-500">
                 {t('doc_tabs.no_results', 'No results')}
@@ -149,5 +170,6 @@ export function QuickOpenPopover({
                 </div>;
             })}
         </div>
+        </>}
     </div>, document.body);
 }

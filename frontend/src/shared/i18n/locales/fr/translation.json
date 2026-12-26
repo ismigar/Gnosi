@@ -7192,6 +7192,18 @@
     "selected_count_many": "{{count}} sélectionnés"
   },
   "doc_tabs": {
+    "create_page": "Créer une page",
+    "create_named": "Créer « {{title}} »",
+    "title": "Titre",
+    "wiki": "Wiki",
+    "database": "Base de données",
+    "destination": "Destination",
+    "parent": "Page parente",
+    "root": "Racine du wiki",
+    "pick_table": "Choisir une table",
+    "find_parent": "Rechercher une page…",
+    "find_table": "Rechercher une table…",
+    "current": "Page actuelle · {{title}}",
     "remove_parallel": "Retirer de la vue parallèle",
     "close_others": "Fermer les autres onglets",
     "close_tab": "Fermer l'onglet",
