@@ -652,6 +652,7 @@
     }
   },
   "shell": {
+    "breadcrumbs": "Breadcrumbs",
     "view_more": "More",
     "go_home": "Go to vault home",
     "set_home": "Set as vault home",

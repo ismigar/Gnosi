@@ -14,6 +14,7 @@ const NARROW_PANE_WIDTH = 560;
 export function CompactPageHeader({ context }: { context: PageEditorController }) {
   const { isPageHeaderCompact, setIsIconPickerOpen, t, metadata, showKnowledgePanels, toggleCompactPanel, openCompactPanelPreview, scheduleCompactPanelPreviewClose, compactPanelPreview, isPropertiesOpen, properties, adhocProperties, compactPropertyPreviewItems, isLinksInfoOpen, compactLinkPreviewSections, pageActions, isActivePage, contentWidth, saveStatus, spellEnabled, spellLang, setSpellEnabled, isFloatingDockOpen, setIsFloatingDockOpen, noteFilename } = context;
   const isNarrowPane = contentWidth > 0 && contentWidth < NARROW_PANE_WIDTH;
+  const separateActions = !metadata.cover && !isPageHeaderCompact && contentWidth < 960;
   const saveIndicator = saveStatus === 'saving' ? (
     <div className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-[var(--gnosi-primary)]/5 text-[var(--gnosi-primary)]/60 text-[10px] font-bold uppercase tracking-wider shrink-0">
       <BusySpinner size={12} />
@@ -32,7 +33,7 @@ export function CompactPageHeader({ context }: { context: PageEditorController }
   ) : null;
 
   return (
-    <div className={`vault-page-compact-header ${isPageHeaderCompact ? '' : 'vault-page-compact-header--top'}`}>
+    <div className={`vault-page-compact-header ${isPageHeaderCompact ? '' : 'vault-page-compact-header--top'}${separateActions ? ' vault-page-compact-header--stacked' : ''}`}>
       {isPageHeaderCompact && (
         <div className="vault-page-compact-header__identity">
           <button

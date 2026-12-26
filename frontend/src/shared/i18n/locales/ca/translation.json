@@ -603,6 +603,7 @@
     }
   },
   "shell": {
+    "breadcrumbs": "Fil d’Ariadna",
     "view_more": "Més",
     "go_home": "Ves a l’inici del vault",
     "set_home": "Estableix com a inici del vault",

@@ -35,7 +35,7 @@
 
   .vault-page-hero--bare .vault-page-cover-actions {
     left: 1rem !important;
-    right: auto !important;
+    right: 1rem !important;
   }
 
   .vault-page-hero--bare.vault-page-hero--with-icon .vault-page-cover-actions {

@@ -189,6 +189,12 @@ describe('page shell, navigation and knowledge contracts', () => {
     expect(container.querySelector('.vault-page-title-actions')).toBeNull();
     expect(container.querySelector('.vault-page-compact-header--top')).not.toBeNull();
     expect(container.querySelector('.vault-page-compact-header__identity')).toBeNull();
+    act(() => { state().setContentWidth(400); });
+    expect(container.querySelector('.vault-page-compact-header--stacked')).not.toBeNull();
+    act(() => { element('[aria-label="editor.add_cover"]', HTMLButtonElement).click(); });
+    expect(state().isCoverPickerOpen).toBe(true);
+    act(() => { state().setIsCoverPickerOpen(false); state().setContentWidth(1100); });
+    expect(container.querySelector('.vault-page-compact-header--stacked')).toBeNull();
     const crumbButtons = container.querySelectorAll<HTMLButtonElement>('.vault-page-breadcrumbs button');
     expect([...crumbButtons].map((btn) => btn.textContent)).toEqual(['Coneixement', 'Recursos']);
     act(() => { crumbButtons[1]?.click(); });

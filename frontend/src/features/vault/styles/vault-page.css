@@ -30,6 +30,11 @@
   bottom: -4.75rem;
 }
 
+.vault-page-hero--bare:not(.vault-page-hero--with-icon) .vault-page-icon {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .vault-page-cover-actions {
   bottom: 1rem;
 }
@@ -37,8 +42,8 @@
 .vault-page-hero--bare .vault-page-cover-actions {
   top: 0.5rem;
   bottom: auto;
-  left: 4rem;
-  right: auto;
+  left: min(4rem, 5%);
+  right: 1rem;
 }
 
 .vault-page-hero--bare.vault-page-hero--with-icon .vault-page-cover-actions {

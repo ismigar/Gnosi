@@ -603,6 +603,7 @@
     }
   },
   "shell": {
+    "breadcrumbs": "Ruta de navegación",
     "view_more": "Más",
     "go_home": "Ir al inicio del vault",
     "set_home": "Establecer como inicio del vault",

@@ -97,6 +97,20 @@
   backdrop-filter: blur(12px);
 }
 
+/* Let the capsule take its own row when a bare page has too little space
+   for both sets of actions. Covered pages stay flush against the tabs. */
+.vault-page-compact-header--stacked {
+  height: auto;
+  flex-shrink: 0;
+}
+
+.vault-page-compact-header--stacked .vault-page-compact-header__actions {
+  min-width: 0;
+  flex-shrink: 1;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
 .vault-page-compact-header__identity {
   display: flex;
   min-width: 0;
