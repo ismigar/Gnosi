@@ -1040,3 +1040,9 @@ Les sérialiseurs des copies générées de vues échappent les débuts de comme
 L’éditeur et l’aperçu Markdown replient initialement les éléments contenant des sous-listes. Utilisez le chevron pour en voir le contenu. L’éditeur accepte également `Alt+Enter`. Le repli conserve le contenu enregistré.
 
 La boîte de dialogue explique les erreurs d’estimation et les contrôles qui restent à effectuer lors de la publication avec avertissements. La division d’un groupe conserve toutes les objections. Une note individuelle passe en révision manuelle après trois échecs ou si plus de six objections restent en suspens. Les autres notes peuvent avancer. Les phases compatibles réutilisent le préfixe commun de la requête et conservent les données individuelles et le schéma de réponse.
+
+## Onglets de documents et opérations sur les enregistrements
+
+Le menu de bureau envoie `gnosi:new-page` pour ouvrir le formulaire de création et `gnosi:quick-open-document` pour ouvrir le sélecteur de documents. Sous macOS, les raccourcis sont respectivement `Command+N` et `Command+T`. Le formulaire propose la page parente ou la table active. Pour une table, choisissez un modèle ou un enregistrement vide. Si vous appuyez sur Entrée pendant le chargement des modèles, le formulaire attend que la sélection soit déterminée.
+
+Les actions de la carte s’ouvrent hors de son cadre pour rester visibles sur les fiches courtes. Le tableau de bord limite à quatre les requêtes simultanées de mise à la corbeille ou de restauration en lot. La traduction des lignes exécute le traducteur synchrone de champs avec `asyncio.to_thread` pour laisser la boucle événementielle disponible.
