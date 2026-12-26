@@ -6,7 +6,7 @@
 }
 
 .vault-page-hero {
-  margin-top: 1rem;
+  margin-top: 0;
 }
 
 .vault-page-cover {
@@ -18,7 +18,7 @@
 }
 
 .vault-page-hero--bare {
-  margin-top: 0.25rem;
+  margin-top: 0;
 }
 
 .vault-page-hero--bare .vault-page-cover {
