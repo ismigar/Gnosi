@@ -149,6 +149,7 @@ export interface GnosiElectronApi {
   readonly closeWindow: DesktopInvoke<'close-window'>;
   readonly onUpdateStatus: (callback: (state: DesktopUpdateState) => void) => DesktopSubscription;
   readonly removeUpdateListener: () => void;
+  readonly onNewPage: (callback: () => void) => DesktopSubscription;
   readonly onOpenSettings: (callback: () => void) => DesktopSubscription;
   readonly removeOpenSettingsListener: () => void;
   readonly onCloseActiveTab: (callback: () => void) => DesktopSubscription;

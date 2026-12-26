@@ -342,6 +342,13 @@ function installApplicationMenu(labels, locale = app.getLocale()) {
     labels: normalizeMenuLabels(labels),
     isDev,
     onCheckForUpdates: checkForUpdatesFromMenu,
+    onNewPage: (targetWindow) => {
+      const window = targetWindow || getPreferredMainWindow();
+      if (window && mainWindows.has(window) && !window.isDestroyed()
+          && !window.webContents.isLoading() && !window.webContents.isCrashed()) {
+        window.webContents.send('new-page');
+      }
+    },
     onNewWindow: openMainWindow,
     onCloseTab: closeActiveTabOrWindow,
     onCloseWindow: closeTargetWindow,

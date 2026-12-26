@@ -2,6 +2,7 @@ import { CreatePageForm, type PageCreation } from './CreatePageForm';
 import type { Dispatch, KeyboardEvent, RefObject, SetStateAction } from 'react';
 import { useEffect, useRef } from 'react';
 import { Columns2, FileText, Plus, LayoutPanelLeft, Search } from 'lucide-react';
+import { usesMacTabShortcuts } from '../../../../shared/platform/document-tab-keys';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
@@ -132,6 +133,7 @@ export function QuickOpenPopover({
             onClick={() => { setMode('create'); }}>
             <Plus size={16} className="shrink-0" />
             <span className="truncate">{query.trim() ? t('doc_tabs.create_named', { title: query.trim() }) : t('doc_tabs.create_page')}</span>
+            {usesMacTabShortcuts() && <kbd className="ml-auto shrink-0 font-sans text-xs text-[var(--text-secondary)]">⌘N</kbd>}
         </button>}
         <div className="max-h-72 overflow-y-auto py-1">
             {items.length === 0 ? <div className="px-3 py-4 text-xs text-slate-500">

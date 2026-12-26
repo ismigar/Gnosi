@@ -149,6 +149,9 @@ test('Cmd/Ctrl+W asks loaded main windows to close the active tab and closes non
   await runtime.handlers.get('set-application-menu')(senderEvent(mainWindow), {});
 
   runtime.calls.length = 0;
+  runtime.clickMenu('New Page', mainWindow);
+  assert.deepEqual(runtime.calls, [{ channel: 'new-page', payload: undefined }]);
+  runtime.calls.length = 0;
   runtime.clickMenu('Close Tab', mainWindow);
   assert.deepEqual(runtime.calls, [{ channel: 'close-active-tab', payload: undefined }]);
 

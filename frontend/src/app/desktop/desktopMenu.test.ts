@@ -24,10 +24,11 @@ describe('desktop application menu integration', () => {
         const labels = getDesktopMenuLabels(i18n);
 
         expect(labels.settings).toBe('translated:desktop_menu.settings');
+        expect(labels.newPage).toBe('translated:desktop_menu.newPage');
         expect(labels.newWindow).toBe('translated:desktop_menu.newWindow');
         expect(labels.closeTab).toBe('translated:desktop_menu.closeTab');
         expect(labels.documentation).toBe('translated:desktop_menu.documentation');
-        expect(Object.keys(labels)).toHaveLength(37);
+        expect(Object.keys(labels)).toHaveLength(38);
     });
 
     it('sends translated labels only when the Electron bridge exists', async () => {
@@ -40,6 +41,21 @@ describe('desktop application menu integration', () => {
         expect(setApplicationMenu).toHaveBeenCalledWith(
             expect.objectContaining({ settings: 'desktop_menu.settings' }), 'ca',
         );
+    });
+
+    it('forwards New Page to the document tabs', () => {
+        let open: (() => void) | undefined;
+        window.electronAPI = {
+            onNewPage: handler => { open = handler; return () => { open = undefined; }; },
+        };
+        const listener = vi.fn();
+        const unsubscribe = subscribeAppEvent('gnosi:new-page', listener);
+        try {
+            installDesktopApplicationMenu({ t: key => key, on: vi.fn() });
+            if (!open) throw new Error('Missing New Page handler');
+            open();
+            expect(listener).toHaveBeenCalledOnce();
+        } finally { unsubscribe(); }
     });
 
     it('connects the native Settings command and language changes', () => {

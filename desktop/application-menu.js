@@ -10,6 +10,7 @@ const DEFAULT_LABELS = Object.freeze({
   showAll: 'Show All',
   quit: 'Quit Gnosi',
   file: 'File',
+  newPage: 'New Page',
   newWindow: 'New Window',
   closeTab: 'Close Tab',
   closeWindow: 'Close Window',
@@ -85,6 +86,7 @@ function createApplicationMenuTemplate({
   isDev = false,
   isMac = process.platform === 'darwin',
   onCheckForUpdates = () => {},
+  onNewPage = () => {},
   onNewWindow = () => {},
   onCloseTab = () => {},
   onCloseWindow = (_browserWindow) => {},
@@ -122,6 +124,11 @@ function createApplicationMenuTemplate({
   }
 
   const fileSubmenu = [
+    {
+      label: text.newPage,
+      ...(isMac ? { accelerator: 'Command+N' } : {}),
+      click: (_menuItem, browserWindow) => onNewPage(browserWindow),
+    },
     {
       label: text.newWindow,
       accelerator: isMac ? 'Command+Shift+N' : 'CommandOrControl+N',

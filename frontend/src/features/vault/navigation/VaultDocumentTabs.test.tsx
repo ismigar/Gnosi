@@ -115,6 +115,9 @@ describe('VaultDocumentTabs', () => {
         expect(document.querySelector('fieldset strong')?.textContent).toBe('First');
         act(() => { title.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' })); });
         expect(document.querySelector('[data-vault-quick-open]')).toBeNull();
+        act(() => { emitAppEvent('gnosi:new-page'); });
+        expect(document.activeElement).toBe(document.querySelector('fieldset input'));
+        expect(document.querySelector('fieldset strong')?.textContent).toBe('First');
         expect(create).not.toHaveBeenCalled();
     });
 
@@ -139,7 +142,7 @@ describe('VaultDocumentTabs', () => {
         container.append(editor);
         editor.focus();
         act(() => { editor.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 't', metaKey: true })); });
-        const button = Array.from(document.body.querySelectorAll('button')).find(item => item.textContent === 'doc_tabs.create_page');
+        const button = Array.from(document.body.querySelectorAll('button')).find(item => item.querySelector('span')?.textContent === 'doc_tabs.create_page');
         if (!button) throw new Error('Missing create action');
         act(() => { button.click(); });
         const title = document.body.querySelector('fieldset input');

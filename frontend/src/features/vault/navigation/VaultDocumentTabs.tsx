@@ -154,6 +154,20 @@ export function VaultDocumentTabs({
     }, [isQuickOpenVisible, updateDropdownPosition]);
 
     const canCreate = Boolean(creation);
+    const openNewPage = useCallback((repeat = false) => {
+        if (!canCreate || document.querySelector('[aria-modal="true"]:not([inert] *), dialog[open], [data-gnosi-modal-layer]:not([inert] *)')) return false;
+        if (!repeat) {
+            if (mode === 'direct' || mode === 'create') {
+                inputRef.current?.focus();
+            } else {
+                dismissMenu();
+                updateDropdownPosition();
+                setMode('direct');
+            }
+        }
+        return true;
+    }, [canCreate, dismissMenu, mode, updateDropdownPosition]);
+    useEffect(() => subscribeAppEvent('gnosi:new-page', () => { openNewPage(); }), [openNewPage]);
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent): void => {
             if (event.defaultPrevented || event.isComposing) return;
@@ -169,20 +183,10 @@ export function VaultDocumentTabs({
                     return;
                 }
             }
-            if (canCreate && event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey
-                && event.key.toLowerCase() === 'n') {
-                if (document.querySelector('[aria-modal="true"]:not([inert] *), dialog[open], [data-gnosi-modal-layer]:not([inert] *)')) return;
+            if (event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey
+                && event.key.toLowerCase() === 'n' && openNewPage(event.repeat)) {
                 event.preventDefault();
                 event.stopPropagation();
-                if (event.repeat) return;
-                if (mode === 'direct' || mode === 'create') {
-                    inputRef.current?.focus();
-                    return;
-                }
-                dismissMenu();
-                updateDropdownPosition();
-                setQuery('');
-                setMode('direct');
                 return;
             }
             if (event.target instanceof Node && quickOpenRef.current?.contains(event.target)) return;
@@ -196,7 +200,7 @@ export function VaultDocumentTabs({
             if (event.key === 'Escape' && !isEditableDocumentTarget(event.target)) closeQuickOpen();
         };
         return subscribeWindowEvent('keydown', handleKeyDown, true);
-    }, [canCreate, closeQuickOpen, dismissMenu, mode, onTabSelect, openQuickOpen, tabs, updateDropdownPosition]);
+    }, [closeQuickOpen, dismissMenu, onTabSelect, openNewPage, openQuickOpen, tabs]);
 
     useEffect(() => subscribeAppEvent(
         'gnosi:quick-open-document',
