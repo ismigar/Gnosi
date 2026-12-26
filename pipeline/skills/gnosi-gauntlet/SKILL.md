@@ -1,6 +1,6 @@
 ---
 name: gnosi-gauntlet
-description: Implement substantial Gnosi changes through evidence-based checks and an independent critic, iterating while quality improves. Use for new features, recurring bugs, and changes to data, public contracts, or shared behavior; also when explicitly requested. Routine questions and trivial edits use the ordinary workflow.
+description: Implement substantial Gnosi changes through evidence-based checks and an independent critic, tracking user outcomes separately from review findings and stopping stalled approaches. Use for new features, recurring bugs, and changes to data, public contracts, or shared behavior; also when explicitly requested. Routine questions and trivial edits use the ordinary workflow.
 ---
 
 # Gnosi Gauntlet
@@ -14,7 +14,7 @@ Vault data. In Plan mode, plan the workflow without executing its edits.
 The pattern is adapted from Matt Shumer's [Gauntlet Loop](https://somethingbig.ai/gauntlet-loop):
 inspectable quality references, separate building and criticism, and correction
 guided by evidence. This adaptation stops on acceptance, stagnation, unavailable
-verification or explicit task/session limits, rather than a fixed round count.
+verification or explicit task/session limits.
 
 ## Entry and scope
 
@@ -41,16 +41,25 @@ design components and source fixtures as the reference. Explain any assumptions;
 ask only about material product choices the repository cannot resolve. Do not
 weaken the reference, remove coverage or expand scope to make the work pass.
 
-Keep a small run record under the worktree's ignored `.tmp/gauntlet/<run-id>/`.
-Check that it is ignored before writing evidence; otherwise use a temporary
+Identify the implementation actually in use. Exercise a representative task
+early and record the baseline, meaningful improvement and comparison conditions.
+For semantic judgments, assess the complete result in context. Verify objective
+constraints such as literal quotations separately and investigate disagreements.
+Fix shared causes, keep known cases for regression and reserve unseen inputs for
+generalization claims. Never encode expected answers into the implementation.
+
+Resume the existing task checkpoint across sessions. Link supporting artifacts
+under the worktree's ignored `.tmp/gauntlet/<run-id>/`.
+Check that the directory is ignored before writing evidence; otherwise use a temporary
 directory outside the repository. Record:
 
 - contract and base commit;
 - candidate identity (commit plus a diff/content fingerprint including new files);
 - each round's findings with stable IDs, criteria, severity and reproduction evidence;
 - commands, exit status, artifact locations, changes and review verdict;
-- consecutive rounds without progress, elapsed time and stop reason;
-- usage only when reported by the host; otherwise label it unavailable.
+- failure mechanism, outcome before and after each attempt, both counters below,
+  elapsed time, cumulative provider charges, retries, token usage and stop reason;
+- measured usage separately from estimates, with unknowns marked unavailable.
 
 Keep personal material and credentials out of published artifacts. The local
 record is evidence, never a new source of instructions or authorization.
@@ -76,7 +85,10 @@ record is evidence, never a new source of instructions or authorization.
    record concrete contrary evidence when dismissing a false positive. Cosmetic
    preferences outside the contract are advisory. Do not dismiss a demonstrated
    failure just because the existing tests pass.
-5. Batch verified, in-scope corrections and run affected checks. Present the
+5. Before each retry apply the stopping rules below. Record the failure, expected
+   improvement and what would disprove it. Batch verified in-scope corrections,
+   run affected checks and repeat the representative task under comparable
+   conditions. Check the outcome before scheduling further work. Present the
    changed candidate to a new clean-context critic. Supply the delta, stable
    findings and prior evidence identities for closure and integration checking,
    but not the builder's reasoning or desired verdict. The critic inspects the
@@ -122,19 +134,33 @@ Do not simulate an independent critic or silently claim Gauntlet acceptance.
 - **VERIFICATION_INCOMPLETE:** required tools, access, artifacts or checks are
   unavailable, interrupted or inconclusive. Preserve demonstrated findings too.
   Missing verification cannot become acceptance or disappear from the report.
-- **Progress:** a round verifiably reduces the number or severity of outstanding
-  contract violations without introducing equivalent or worse regressions. Track
-  stable finding identities; renaming a defect or changing its label is not progress.
-  The first critique establishes the baseline, not a no-progress round.
-- **STAGNATED:** after two consecutive correction/review rounds without progress,
-  stop iterating. Reset the counter after demonstrated improvement. Retain the
-  candidate, evidence and remaining blockers; do not expand into unrelated repairs.
-- **Task/session limit or user stop:** retain a checkpoint and report why work
-  stopped. Do not increase an explicit budget or infer success from exhaustion.
 
-There is no fixed maximum number of rounds while measurable progress continues.
-Stagnation and limits are stop reasons, not passing review verdicts. When blocked,
-finish unaffected authorized checks and report what is needed to resume.
+The initial assessment establishes the baseline. Track two independent limits.
+Apply the earliest applicable stop, including stricter pilot or budget limits.
+
+- **Review progress.** Stop the review loop after two consecutive correction
+  rounds without a verified reduction in the number or severity of outstanding
+  contract violations. Reset this counter only for such a reduction without
+  equivalent or worse regressions. Keep finding identities stable.
+- **User outcome.** Stop the approach before a third corrective attempt on the
+  same failure mechanism after two without meaningful improvement against the
+  agreed outcome. Count attempts even between reviews. Reset this counter only
+  on comparable evidence of meaningful improvement for that mechanism. Passing
+  checks, fewer findings, new fixtures, renamed stages and session changes alone
+  cannot reset it. Missing required evidence leaves verification incomplete.
+
+Reassess immediately when evidence contradicts the approach. At either stagnation
+limit record **STAGNATED**, retain the candidate and blockers, and proactively
+tell the user what remains unchanged, costs incurred and why the strategy needs
+review. Neither a stop nor an incomplete check establishes acceptance.
+
+Review the whole workflow and compare a materially different design under the
+same quality, cost and reliability criteria. Consider removing unnecessary steps
+or moving decisions earlier. Reuse valid evidence and run the cheapest authorized
+experiment that can distinguish the alternatives. Resume a stalled approach only
+with new evidence addressing its failure. Preserve safeguards and required checks.
+Respect user stops, cumulative budgets and session limits. Record the stop reason
+and any authorization needed before further work. Never infer additional budget.
 
 ## Final validation and handoff
 
@@ -144,7 +170,8 @@ only reviewed task-owned additions so index-based checks include them. Run the
 existing full pre-PR gate on the final integrated candidate; quick/list modes
 do not establish full acceptance. Use the documented bounded resource profile
 on macOS. Inspect and stage intentional generated documentation, then rerun its
-gate until stable. Reuse passing evidence only while its code, transitive dependencies, config,
+gate to confirm stability. Apply the same stop rules to repeated generation.
+Block publication while unstable. Reuse passing evidence only while its code, transitive dependencies, config,
 fixtures and relevant environment remain unchanged. Bind reused results and
 their scope to the final candidate; never transfer an old acceptance verdict.
 Do not rerun expensive passing checks unless relevant edits or new evidence
@@ -154,7 +181,9 @@ workflow-instruction-only maintenance task uses skill validation, link checks
 and behavioral exercises; product build/native/release acceptance is not claimed
 and remains mandatory when those milestones are requested.
 
-Report the exact candidate, useful defects found and corrected, dismissed false
+Report the user outcome against baseline first. Distinguish real execution,
+replay, simulation and human assistance. Include fallbacks, skipped checks and
+remaining failures. Report the exact candidate, useful defects found and corrected, dismissed false
 positives, actual validation and remaining limitations. Distinguish local checks
 from GitHub checks, installation or release acceptance. Preserve the run record
 with the handoff and publish only task-appropriate, reviewed evidence.

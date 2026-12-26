@@ -1,6 +1,6 @@
 ---
 name: gnosi-gauntlet
-description: Implement substantial Gnosi changes through evidence-based checks and an independent critic, iterating while quality improves. Use for new features, recurring bugs, and changes to data, public contracts, or shared behavior; also when explicitly requested. Routine questions and trivial edits use the ordinary workflow.
+description: Implement substantial Gnosi changes through evidence-based checks and an independent critic, tracking user outcomes separately from review findings and stopping stalled approaches. Use for new features, recurring bugs, and changes to data, public contracts, or shared behavior; also when explicitly requested. Routine questions and trivial edits use the ordinary workflow.
 ---
 
 # Gnosi Gauntlet entrypoint

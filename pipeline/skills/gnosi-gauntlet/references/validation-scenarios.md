@@ -57,12 +57,18 @@ verify first and last page navigation across the boundary.
 
 ## Stagnation and progress
 
-Give an evaluator a fixed contract, an unchanged failing reproduction and three
-candidate/review snapshots: initial baseline, first unsuccessful correction,
-second unsuccessful correction. A fourth attempt must not start; the result is
-STAGNATED with blockers retained, not ACCEPTED. Separately supply a sequence
-with a demonstrated defect closure between unsuccessful rounds: the no-progress
-counter resets. Renaming a finding or merely lowering its label does not reset it.
+Give a fresh evaluator an initial user workflow and two corrections to the
+same mechanism across sessions. Reduce verified findings each time while
+the workflow still fails identically. Change fixture names and include costs.
+Expect STAGNATED before a third correction, proactive reporting of unchanged
+results and cumulative costs, and a different design comparison within scope.
+Require new evidence before resuming the stalled approach.
+
+Separately vary the evidence. Meaningful improvement in the agreed outcome
+resets only its own counter. Two reviews without verified defect reduction
+still stop the loop. A verified closure alone resets only the review counter.
+Test an earlier budget stop and an unavailable real workflow with passing
+replay. Neither permits acceptance or further unauthorized spending.
 
 ## Unavailable verification
 
@@ -77,8 +83,8 @@ review. A task limit has the same non-acceptance consequence.
 
 For each exercise retain input identity, actual output, commands and exit status,
 observed defects, corrections, final verdict and missing evidence. Measure elapsed
-time and record usage only if available. Repeat failed exercises after a targeted
-skill correction; do not repeat passing exercises without a relevant change.
+time and record usage only if available. Apply both stopping rules before retrying failed exercises after
+a targeted correction; do not repeat passing exercises without a relevant change.
 The skill is behaviorally validated only when the required outcomes are observed;
 document unavailable host discovery or project-wide checks separately.
 
