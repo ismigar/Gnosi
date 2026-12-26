@@ -58,7 +58,8 @@ export function CreatePageForm({ creation, title, setTitle, back, close }: {
     const selected = database
         ? registry.tables.find(item => item.id === table)?.name
         : parent === null ? t('doc_tabs.root') : wiki.find(item => item.id === parent)?.title || (parent === current?.id ? t('common.untitled') : undefined);
-    const canSubmit = Boolean(title.trim() && selected && !saving && (!database || templates.ready));
+    const valid = Boolean(title.trim() && selected && !saving && !(database && templates.error));
+    const canSubmit = valid && (!database || templates.ready);
     const groups = useMemo(() => {
         const names = new Map(registry.databases.map(db => [db.id, db.name]));
         const result = new Map<string, { name: string; tables: Registry['tables'] }>();
@@ -97,13 +98,20 @@ export function CreatePageForm({ creation, title, setTitle, back, close }: {
 
     async function submit() {
         const name = title.trim();
-        if (!canSubmit) return;
+        if (!valid) return;
         setSaving(true);
         setFailed(false);
         try {
-            await creation.create(name, database && table
-                ? { tableId: table, templateId: templates.selected }
-                : { parentId: parent });
+            if (database && table) {
+                const choice = templates.ready ? templates : await templates.waitForDefault();
+                if (!choice) {
+                    setSaving(false);
+                    return;
+                }
+                await creation.create(name, { tableId: table, templateId: choice.selected });
+            } else {
+                await creation.create(name, { parentId: parent });
+            }
             close();
         } catch {
             setSaving(false);
@@ -120,7 +128,8 @@ export function CreatePageForm({ creation, title, setTitle, back, close }: {
             onKeyDown={event => {
                 if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
                     event.preventDefault();
-                    void submit();
+                    event.stopPropagation();
+                    if (!event.repeat) void submit();
                 }
             }} />
         <div className="flex gap-1 rounded-lg bg-[var(--bg-secondary)] p-1">
