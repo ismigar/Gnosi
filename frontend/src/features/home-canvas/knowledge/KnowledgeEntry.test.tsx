@@ -49,9 +49,10 @@ it.each(['graph', 'board'] as const)('recovers a cold %s without reporting an em
 it('keeps the warning and manual retry if automatic recovery cannot finish', async () => {
   vi.useFakeTimers();
   activateVault({ id: 'cold', slug: 'cold', name: 'Cold' });
-  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async input =>
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(input => Promise.resolve(
     new URL((input as Request).url).pathname === '/api/vault/pages'
-      ? Response.json([]) : Response.json({ pages: [], complete: false }));
+      ? Response.json([]) : Response.json({ pages: [], complete: false }),
+  ));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = mountTestComponent(<QueryClientProvider client={client}><MemoryRouter>
     <KnowledgeBlocks block={{ id: 'block', kind: 'graph', width: 1, height: 1, settings: {} }} editing={false} onConfigure={vi.fn()} />
