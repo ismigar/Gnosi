@@ -154,6 +154,12 @@ La disposición del inicio pertenece al miembro autenticado en el espacio de tra
 
 Los bloques de Conocimiento seleccionan las páginas mediante `/api/vault/home-knowledge-catalog`. La consulta lee los metadatos de navegación guardados e indica si cubren todo el Vault. El inicio puede mostrar entradas indexadas en el dispositivo aunque otros documentos estén sin conexión. Para el grafo, `/api/vault/link-neighborhood` lee los enlaces salientes de la nota central y consulta los entrantes en el índice del Vault activo. Cuando dos archivos comparten el identificador de página, el índice de enlaces entrantes elige el mismo archivo que la navegación. El bloque indica cuándo esos enlaces están incompletos. El reproductor del Lector utiliza el identificador de episodio de `/api/reader/podcast/info` y asocia el punto de reanudación a esa versión del archivo.
 
+Atrás y Adelante recuperan de la memoria las selecciones de las últimas 100 visitas como máximo. Mientras la configuración está abierta, gestiona estas órdenes. Si se abre un diálogo sobre una tabla activa, el diálogo tiene prioridad para los atajos de teclado.
+
+El índice lee los archivos Markdown sin cabecera de metadatos y conserva el contenido original. La carpeta `Library` de la raíz contiene adjuntos y queda fuera de los índices de notas y enlaces. Inicio filtra el catálogo compartido para mostrar los elementos de conocimiento. Si el resultado está vacío e incompleto tras sincronizar el calendario, Inicio solicita una actualización en segundo plano y vuelve a consultar el catálogo hasta seis veces.
+
+Cuando ya existe una traducción, el servicio de páginas la actualiza con la identidad de quien la ha solicitado. Para los textos en prosa, el traductor de registros extrae el texto de las respuestas estructuradas del agente. Si la entrada es un bloque de código delimitado o un documento JSON, conserva la respuesta íntegra.
+
 ## Búsqueda de contenido completo y composición
 
 `GET /api/vault/search` lee los cuerpos Markdown completos, títulos, alias, etiquetas y propiedades del Vault activo autorizado. Excluye archivos ocultos, historial, papelera, paneles y rutas resueltas fuera del Vault. Los resultados incluyen fragmentos de contexto, línea de origen, total y paginación estable (50 por defecto, máximo 100). Los guardados actualizan la caché existente; los cambios externos siguen su invalidación por observador/TTL.
