@@ -178,3 +178,30 @@ def test_page_dictionary_lookup_value_still_uses_attribute_only(tmp_path: Path) 
     fixture.existing["es"] = {"id": "not-an-attribute"}
     asyncio.run(page_service.translate_page(BackgroundTasks(), {"page_id": "origin", "target_languages": ["es"]}, deps))
     assert len(fixture.creates) == 1 and fixture.patches == []
+
+
+def test_translation_reads_cloud_metadata_outside_event_loop(tmp_path: Path) -> None:
+    row, row_data = row_fixture(tmp_path)
+    page, page_data = page_fixture(tmp_path)
+
+    def parse(raw: str, path: Path) -> tuple[RegistryData, str]:
+        # A cold cloud sidecar cannot be synchronously leased on a running loop.
+        with pytest.raises(RuntimeError):
+            asyncio.get_running_loop()
+        return row.parse_frontmatter(raw, path)
+
+    def table_by_id(table_id: str | None) -> RegistryData | None:
+        with pytest.raises(RuntimeError):
+            asyncio.get_running_loop()
+        return row.table_by_id(table_id)
+
+    asyncio.run(row_service.translate_row(
+        "origin", ["en"], translate_fn=row_data.text, detect_fn=lambda _: "ca",
+        deepl_api_key="", background_tasks=BackgroundTasks(),
+        dependencies=replace(row, parse_frontmatter=parse, table_by_id=table_by_id),
+    ))
+    asyncio.run(page_service.translate_page(
+        BackgroundTasks(), {"page_id": "origin", "target_languages": ["en"]},
+        replace(page, parse_frontmatter=parse),
+    ))
+    assert row_data.creates[0].content == page_data.creates[0].content == "Body-en"

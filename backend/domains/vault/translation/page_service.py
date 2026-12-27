@@ -161,7 +161,7 @@ async def translate_page(
     if not file_path or not file_path.exists():
         raise HTTPException(status_code=404, detail=f"Page not found (ID: {page_id})")
     raw_content = await read_vault_text_async(file_path, root=active_vault_path.get())
-    metadata, body = dependencies.parse_frontmatter(raw_content, file_path)
+    metadata, body = await asyncio.to_thread(dependencies.parse_frontmatter, raw_content, file_path)
     parent_title = str(metadata.get("title") or "")
     source_language = dependencies.detect_record_source_lang(metadata)
     if not source_language:
