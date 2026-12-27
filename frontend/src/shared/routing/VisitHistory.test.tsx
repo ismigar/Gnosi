@@ -1,3 +1,4 @@
+import { dispatchWindowEvent, subscribeWindowEvent } from '../platform/browser-events';
 import { subscribeAppEvent } from '../platform/app-events';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -81,12 +82,13 @@ it('reopens the directly visited settings section on Forward and guards native B
   const reopened = vi.fn();
   const back = vi.fn();
   const nextListener = vi.fn();
+  let stopListening: (() => void) | undefined;
   const unsubscribe = subscribeAppEvent('open-settings', reopened);
   const original = window.history.state as unknown;
   const go = vi.spyOn(window.history, 'go').mockImplementation(() => undefined);
   const pop = (idx: number) => {
     window.history.replaceState({ idx }, '');
-    window.dispatchEvent(new PopStateEvent('popstate', { state: { idx } }));
+    dispatchWindowEvent(new PopStateEvent('popstate', { state: { idx } }));
   };
   function Dialog() {
     const history = useVisits();
@@ -106,7 +108,7 @@ it('reopens the directly visited settings section on Forward and guards native B
     click('.gnosi-visit-buttons button:last-child');
     expect(reopened.mock.calls[0]?.[0]).toMatchObject({ tab: 'ai', aiSection: 'models' });
     click('#dialog');
-    window.addEventListener('popstate', nextListener);
+    stopListening = subscribeWindowEvent('popstate', nextListener);
     pop(0);
     expect(go).toHaveBeenCalledWith(1);
     expect(back).not.toHaveBeenCalled();
@@ -114,7 +116,7 @@ it('reopens the directly visited settings section on Forward and guards native B
     expect(back).toHaveBeenCalledOnce();
     expect(nextListener).not.toHaveBeenCalled();
   } finally {
-    window.removeEventListener('popstate', nextListener);
+    stopListening?.();
     window.history.replaceState(original, '');
     go.mockRestore();
     unsubscribe();
