@@ -114,7 +114,7 @@ export const buildVaultSidebarTrees = <Page extends SidebarPage>(
         // content such as Mail, Assets, and Calendar stays outside the sidebar.
         if (page.metadata?.is_template
             || isCalendarPage(page)
-            || (isAppContent(page) && !hasOwnDataMarkers(page))) return;
+            || (isAppContent(page) && !(page.folder?.startsWith('BD/') || page.folder === 'BD'))) return;
 
         const parentId = page.parent_id;
         const parent = parentId ? pagesById[parentId] : undefined;

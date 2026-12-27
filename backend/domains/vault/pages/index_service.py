@@ -467,7 +467,8 @@ def _refresh_cached_page_entries(
         cached_snapshot = dict(dependencies.index_entries.setdefault(vault_key, {}))
     missing: list[Path] = []
     updated = _updated_entries(candidates, vault_path, cached_snapshot, missing)
-    _merge_index(vault_path, updated, search_paths, covered=not missing)
+    covered = all(p.relative_to(vault_path).parts[0] in _RESOURCE_ROOTS for p in missing)
+    _merge_index(vault_path, updated, search_paths, covered=covered)
     dependencies.save_to_disk(vault_key)
     return _filter_by_search_paths(updated.values(), search_paths)
 
@@ -485,7 +486,33 @@ def get_available_page_entries(vault_path: Path) -> list[PageCacheEntry] | None:
         return list(dependencies.index_entries.get(vault_key, {}).values())
 
 
-def cached_navigation_entries(vault: Path) -> tuple[dict[str, PageCacheEntry], bool]:
+_RESOURCE_ROOTS = frozenset({
+    "Assets", "Calendar", "Contacts", "Drawings", "Images", "Library", "Mail",
+    "Newsletters", "Plantilles", "Templates", "Tools", "data", "system",
+})
+
+
+def _knowledge_row(relative: Path, entry: PageCacheEntry, include_boards: bool) -> bool:
+    """Project notes from the shared resource cache using the actual Vault path."""
+    root = relative.parts[0] if len(relative.parts) > 1 else ""
+    if root in _RESOURCE_ROOTS or relative.suffix.lower() != ".md":
+        return False
+    raw = entry.get("metadata")
+    meta = raw if is_record(raw) else {}
+    if meta.get("is_template") is True:
+        return False
+    if root in {".Dashboards", "Dashboard"} or meta.get("is_dashboard") is True:
+        return include_boards
+    if entry.get("is_database") or any(meta.get(k) is True for k in ("is_database", "is_canvas", "is_drawing")):
+        return False
+    if root == "Daily Notes" or str(meta.get("note_type")).strip().lower() == "daily":
+        return True
+    table = meta.get("table_id") or meta.get("database_table_id")
+    source = str(meta.get("source")).strip().lower()
+    return not (meta.get("date") and (not table or source in {"gnosi", "gnosi vault"}))
+
+
+def cached_navigation_entries(vault: Path, *, include_boards: bool = True) -> tuple[dict[str, PageCacheEntry], bool]:
     """Select canonical rows without opening notes, walking directories or hydrating placeholders."""
     dependencies = _deps()
     key = str(vault)
@@ -501,6 +528,8 @@ def cached_navigation_entries(vault: Path) -> tuple[dict[str, PageCacheEntry], b
             continue
         if not path.is_relative_to(vault) or ".." in path.parts or entry.get("path") != path_key:
             complete = False
+            continue
+        if not _knowledge_row(path.relative_to(vault), entry, include_boards):
             continue
         if not entry.get("id"):
             complete = False

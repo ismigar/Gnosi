@@ -40,3 +40,12 @@ it('tolerates unrecognized local history formats', () => {
   expect(parsePersonalEdits('corrupt')).toEqual([]);
   expect(parsePersonalEdits('[null, {}, {"id":"x","at":"today"}]')).toEqual([]);
 });
+
+it('includes dated daily notes but keeps service folders out even without flags', () => {
+  const metadata = { date: '2026-12-27', source: 'gnosi' };
+  expect(isKnowledgeNote({ id: 'day', folder: 'Daily Notes/2026', metadata })).toBe(true);
+  expect(isKnowledgeNote({ id: 'day', folder: 'Wiki', metadata: { ...metadata, note_type: 'daily' } })).toBe(true);
+  for (const folder of ['Calendar', 'Templates', 'Templates/nested', 'Contacts', 'Library', 'Images']) {
+    expect(isKnowledgeNote({ id: 'resource', folder })).toBe(false);
+  }
+});

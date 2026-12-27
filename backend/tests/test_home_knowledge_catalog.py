@@ -67,12 +67,12 @@ def test_first_get_cold_partial_and_fully_indexed_empty_vault(home_vault):
     get_cached_page_entries(search_paths=[calendar.parent], force_refresh=True)
     with source_reads(vault) as opened:
         partial = client.get("/api/vault/home-knowledge-catalog").json()
-        assert partial["complete"] is False and [row["id"] for row in partial["pages"]] == ["appointment"]
+        assert partial["complete"] is False and partial["pages"] == []
         assert not opened
     get_cached_page_entries(force_refresh=True)
     with source_reads(vault) as opened:
         full = client.get("/api/vault/home-knowledge-catalog").json()
-        assert full["complete"] and {row["id"] for row in full["pages"]} == {"local", "appointment"}
+        assert full["complete"] and {row["id"] for row in full["pages"]} == {"local"}
         assert not opened
     local.unlink()
     calendar.unlink()
@@ -311,3 +311,28 @@ def test_registering_an_attachment_does_not_replace_a_real_note(home_vault):
     assert _compute_id_title_index() == {"shared": "Original"}
     result = client.get("/api/vault/home-knowledge-catalog").json()
     assert result["complete"] and [page["title"] for page in result["pages"]] == ["Original"]
+
+
+def test_knowledge_projection_keeps_resources_in_general_cache(home_vault):
+    from backend.domains.vault.pages import index_service
+    from backend.domains.vault.pages.state import page_state
+
+    vault, client = home_vault
+    resources = ["Contacts", "Calendar", "Templates", "Images"]
+    for folder in resources:
+        note(vault, f"{folder}/nested/Example.md", folder)
+    note(vault, ".Dashboards/Home.md", "home")
+    daily = note(vault, "Daily Notes/2026-12-27.md", "daily")
+    daily.write_text("---\nid: daily\ndate: 2026-12-27\nnote_type: daily\n---\nHello")
+    note(vault, "Wiki/Templates/Example.md", "nested")
+    rows = index_service.get_cached_page_entries(force_refresh=True)
+    assert set(resources) <= {row["id"] for row in rows}
+    cache = page_state.index_entries[str(vault)]
+    cache[str(vault / "Images/nested/Example.md")]["_navigation_pending"] = True
+    with source_reads(vault) as opened:
+        catalog = client.get("/api/vault/home-knowledge-catalog").json()
+        assert catalog["complete"]
+        assert {p["id"] for p in catalog["pages"]} == {"home", "daily", "nested"}
+        notes, complete = index_service.cached_navigation_entries(vault, include_boards=False)
+        assert complete and set(notes) == {"daily", "nested"}
+        assert not opened
