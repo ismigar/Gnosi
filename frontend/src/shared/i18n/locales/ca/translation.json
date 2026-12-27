@@ -149,6 +149,7 @@
     "add_author": "Afegir"
   },
   "common": {
+    "copied": "Copiat",
     "knowledge": "Coneixement",
     "vault_label": "Vault",
     "gallery_content_preview": "Previsualització del contingut de la pàgina",

@@ -149,6 +149,7 @@
     "add_author": "Añadir autor"
   },
   "common": {
+    "copied": "Copiado",
     "knowledge": "Conocimiento",
     "vault_label": "Vault",
     "gallery_content_preview": "Vista previa del contenido de la página",

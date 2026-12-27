@@ -211,3 +211,64 @@ test('article editing previews bold changes before applying them', async ({ page
   await expect(page.getByTestId('saved-draft')).toHaveText('**Text original**');
   expect(requests).toBe(1);
 });
+
+test('copies interface text without triggering the control or following the link', async ({ page }, testInfo) => {
+  const sink = await page.evaluateHandle(() => document.body.appendChild(document.createElement('textarea')));
+  const paste = async (label: string) => {
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(label);
+    await sink.fill('');
+    await sink.press('ControlOrMeta+v');
+    await expect(page.locator('body > textarea')).toHaveValue(label);
+  };
+  const modifiers: ('Alt' | 'Shift')[] = ['Alt', 'Shift'];
+  await page.context().grantPermissions(['clipboard-write', 'clipboard-read'], { origin: ORIGIN });
+  const action = page.getByRole('button', { name: 'Background action' });
+  await action.click({ modifiers });
+  await expect(page.getByTestId('background-count')).toHaveText('0');
+  await paste('Background action');
+  await expect(page.getByText('Copiat', { exact: true })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('interface-copy.png') });
+  await action.click();
+  await expect(page.getByTestId('background-count')).toHaveText('1');
+  await page.evaluate(() => {
+    const nav = document.createElement('nav');
+    nav.innerHTML = '<a class="select-none" href="#settings"><span>Ajustos d’interfície</span></a><button aria-label="Més opcions"><svg width="20" height="20"></svg></button>';
+    document.body.prepend(nav);
+  });
+  await page.getByText('Ajustos d’interfície').click({ modifiers });
+  expect(new URL(page.url()).hash).toBe('');
+  await paste('Ajustos d’interfície');
+  await page.locator('nav svg').click({ modifiers });
+  await paste('Més opcions');
+  await page.getByRole('button', { name: 'translation', exact: true }).click();
+  const close = page.getByRole('button', { name: 'Tanca', exact: true });
+  await close.click({ modifiers });
+  await expect(close).toBeVisible();
+  await paste('Tanca');
+});
+
+test('selected interface text takes priority over background copy handlers', async ({ page }) => {
+  const heading = page.getByRole('heading', { name: 'Modal interaction contract' });
+  await heading.evaluate(element => {
+    window.getSelection()?.selectAllChildren(element);
+    window.addEventListener('keydown', event => {
+      if (event.key === 'c' && (event.ctrlKey || event.metaKey)) event.preventDefault();
+    });
+  });
+  await page.keyboard.press('ControlOrMeta+c');
+  const sink = await page.evaluateHandle(() => document.body.appendChild(document.createElement('textarea')));
+  await sink.press('ControlOrMeta+v');
+  await expect(page.locator('body > textarea')).toHaveValue('Modal interaction contract');
+});
+
+test('denied clipboard access reports failure without activating the button', async ({ page }) => {
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new DOMException('Denied', 'NotAllowedError'));
+  });
+  const button = page.getByRole('button', { name: 'Background action' });
+  await button.click({ modifiers: ['Alt', 'Shift'] });
+  await expect(page.getByText("No s'ha pogut copiar", { exact: true })).toBeVisible();
+  await expect(page.getByTestId('background-count')).toHaveText('0');
+  await button.click();
+  await expect(page.getByTestId('background-count')).toHaveText('1');
+});

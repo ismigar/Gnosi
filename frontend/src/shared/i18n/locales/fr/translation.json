@@ -85,6 +85,7 @@
     "add_author": "Ajouter un auteur"
   },
   "common": {
+    "copied": "Copié",
     "knowledge": "Connaissance",
     "vault_label": "Vault",
     "gallery_content_preview": "Aperçu du contenu de la page",

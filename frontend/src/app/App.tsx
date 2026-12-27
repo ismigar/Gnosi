@@ -25,6 +25,7 @@ import PageOutline from './outline/PageOutline';
 import CommandPalette from './navigation/CommandPalette';
 import { useTheme } from '../shared/hooks/useTheme';
 import { useFileLinkInterceptor } from './integration/useFileLinkInterceptor';
+import { useInterfaceCopy } from '../shared/hooks/useInterfaceCopy';
 import { useFocusModality } from '../shared/hooks/useFocusModality';
 import { useAppKeyboardScroll } from '../shared/hooks/useAppKeyboardScroll';
 import { useAuth, type AuthContextValue } from '../shared/auth/auth-context';
@@ -272,6 +273,7 @@ function ApplicationShell() {
 }
 
 export default function App() {
+  useInterfaceCopy();
   const location = useLocation();
   if (isPublicTokenPath(location.pathname)) {
     return <><SharedRoutes /><Toaster position="bottom-right" /></>;
