@@ -162,10 +162,8 @@ def _recover_full_metadata(
         return metadata, body, False
     dependencies = _deps()
     try:
-        full_metadata, full_body = dependencies.parse_frontmatter(
-            file_path.read_text(encoding="utf-8", errors="ignore"),
-            file_path,
-        )
+        content = file_path.read_text(encoding="utf-8", errors="ignore")
+        full_metadata, full_body = dependencies.parse_frontmatter(content, file_path)
     except OSError:
         return metadata, body, not metadata and not body
     except Exception as error:
@@ -176,6 +174,10 @@ def _recover_full_metadata(
         )
         return metadata, body, not metadata and not body
     if full_metadata and str(full_metadata.get("id") or "").strip():
+        return full_metadata, full_body, False
+    # The partial reader skips plain Markdown. A successful read, even of an
+    # empty note, can use the normal filename fallback for both id and title.
+    if not metadata and not body and file_path.suffix.lower() == ".md" and full_body == content:
         return full_metadata, full_body, False
     return metadata, body, not metadata and not body
 

@@ -201,3 +201,49 @@ def test_warm_graph_and_incremental_updates_follow_canonical_duplicate_notes(hom
     for copy in [old_center, old_source]:
         reverse_index.update_link_index_for_page(copy, state, ports)
         assert_current()
+
+
+@pytest.mark.parametrize(
+    "content", ["Transcript\n" * 10000, "\n# Una nota\n\n---\nText", "", "  \n"],
+    ids=["transcript", "markdown", "empty", "whitespace"],
+)
+def test_plain_markdown_recovers_in_catalog_without_rewriting_source(home_vault, content):
+    from backend.domains.vault.pages.index_service import get_cached_page_entries
+    from backend.domains.vault.pages.state import page_state
+
+    vault, client = home_vault
+    path = vault / "Apunts.md"
+    path.write_text(content, encoding="utf-8")
+    before = path.stat().st_mtime_ns
+    get_cached_page_entries(force_refresh=True)
+    entry = page_state.index_entries[str(vault)][str(path)]
+    with source_reads(vault) as opened:
+        catalog = client.get("/api/vault/home-knowledge-catalog").json()
+        assert catalog["complete"]
+        assert [(p["id"], p["title"]) for p in catalog["pages"]] == [("Apunts", "Apunts")]
+        assert not opened
+    assert entry["metadata"]["description"] == (content.strip()[:500] if content else None)
+    assert path.read_text(encoding="utf-8") == content
+    assert path.stat().st_mtime_ns == before
+
+
+def test_unreadable_markdown_stays_pending_until_successful_read(home_vault, monkeypatch):
+    from backend.domains.vault.pages.index_service import get_cached_page_entries
+
+    vault, client = home_vault
+    path = vault / "Draft.md"
+    path.write_text("A draft", encoding="utf-8")
+    original = Path.open
+
+    def denied(source, *args, **kwargs):
+        if source == path:
+            raise PermissionError("offline")
+        return original(source, *args, **kwargs)
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(Path, "open", denied)
+        get_cached_page_entries(force_refresh=True)
+        assert client.get("/api/vault/home-knowledge-catalog").json() == {"pages": [], "complete": False}
+    get_cached_page_entries(force_refresh=True)
+    result = client.get("/api/vault/home-knowledge-catalog").json()
+    assert result["complete"] and [page["id"] for page in result["pages"]] == ["Draft"]
