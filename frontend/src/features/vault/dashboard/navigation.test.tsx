@@ -40,7 +40,10 @@ describe('page loading and tabs', () => {
   });
   it('opens and focuses a page exactly once and retains its metadata', async () => {
     await harness.run(state => state.loadPage(PAGE_ID));
-    expect(harness.current.tabs).toEqual([{ id: PAGE_ID, title: 'Page', content: 'body', metadata: DETAIL.metadata, isTable: false }]);
+    expect(harness.current.tabs).toStrictEqual([{
+      id: PAGE_ID, title: 'Page', content: 'body', metadata: DETAIL.metadata, isTable: false,
+      resolved_table_id: 'table', parent_id: undefined, folder: DETAIL.folder,
+    }]);
     expect(harness.current.activeTableId).toBeNull();
     expect(harness.current.viewMode).toBe('editor');
   });

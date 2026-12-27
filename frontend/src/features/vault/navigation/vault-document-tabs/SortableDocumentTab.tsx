@@ -10,6 +10,7 @@ import type { DocumentTab } from './vaultDocumentTabsModel';
 export interface SortableDocumentTabProps {
     readonly openMenu: (target: TabMenuTarget) => void;
     readonly canSplit: boolean;
+    readonly compact?: boolean;
     readonly isActive: boolean;
     readonly isSplit: boolean;
     readonly onTabClose: (tabId: string) => void;
@@ -19,12 +20,15 @@ export interface SortableDocumentTabProps {
 }
 
 
-function tabClassName(isActive: boolean, isSplit: boolean): string {
-    const base = 'group flex w-[184px] flex-shrink-0 cursor-pointer select-none items-center gap-2 rounded-t-md border-b-2 px-3 py-1.5 text-sm font-medium transition-colors ';
+function tabClassName(isActive: boolean, isSplit: boolean, compact: boolean): string {
+    const sizing = compact
+        ? 'min-w-[104px] max-w-[188px] flex-1 basis-[156px] px-2.5 py-1 text-xs'
+        : 'min-w-[108px] max-w-[192px] flex-1 basis-[168px] px-3 py-1.5 text-sm';
+    const base = `group flex ${sizing} cursor-pointer select-none items-center gap-1.5 rounded-t-md border-b-2 font-medium transition-colors `;
     if (isActive) {
-        return `${base}border-[var(--gnosi-blue)] bg-[var(--bg-primary)] text-[var(--gnosi-blue)] shadow-sm`;
+        return `${base}border-[var(--gnosi-blue)] bg-[var(--bg-primary)] text-[var(--sidebar-item-active-text)] shadow-sm`;
     }
-    if (isSplit) return `${base}border-purple-400 bg-purple-50/10 text-purple-700`;
+    if (isSplit) return `${base}border-purple-400 bg-purple-50/10 text-purple-700 dark:text-purple-300`;
     return `${base}border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)]`;
 }
 
@@ -32,6 +36,7 @@ function tabClassName(isActive: boolean, isSplit: boolean): string {
 export function SortableDocumentTab({
     openMenu,
     canSplit,
+    compact = false,
     isActive,
     isSplit,
     onTabClose,
@@ -45,15 +50,13 @@ export function SortableDocumentTab({
         isDragging,
         listeners,
         setNodeRef,
+        setActivatorNodeRef,
         transform,
         transition,
     } = useSortable({ id: tab.id });
     const title = tab.title || t('common.untitled', 'Untitled');
     return <div
-        {...attributes}
-        {...listeners}
-        className={tabClassName(isActive, isSplit)}
-        onClick={() => { onTabSelect(tab.id); }}
+        className={tabClassName(isActive, isSplit, compact)}
         onContextMenu={event => {
             event.preventDefault();
             event.stopPropagation();
@@ -66,12 +69,22 @@ export function SortableDocumentTab({
             transition,
             zIndex: isDragging ? 100 : 1,
         }}
-        title={title}
     >
-        <span className="min-w-0 flex-1 truncate" title={title}>{title}</span>
-        <div className="ml-1 flex items-center">
+        <button
+            {...attributes}
+            {...listeners}
+            type="button"
+            ref={setActivatorNodeRef}
+            aria-current={isActive ? 'page' : undefined}
+            className="min-h-6 min-w-6 flex-1 text-left"
+            onClick={() => { onTabSelect(tab.id); }}
+            title={title}
+        >
+            <span className="block truncate">{title}</span>
+        </button>
+        <div className="flex shrink-0 items-center">
             {!isActive && canSplit ? <button
-                className={`rounded p-1 opacity-0 transition-opacity group-hover:opacity-100 ${isSplit ? 'bg-purple-100/20 text-purple-600' : 'text-[var(--text-tertiary)] hover:bg-indigo-50/20 hover:text-indigo-600'}`}
+                className={`inline-flex size-6 items-center justify-center rounded opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 ${isSplit ? 'bg-purple-100/20 text-purple-600' : 'text-[var(--text-tertiary)] hover:bg-indigo-50/20 hover:text-indigo-600'}`}
                 onClick={(event) => {
                     event.stopPropagation();
                     onToggleSplit(tab.id);
@@ -84,7 +97,7 @@ export function SortableDocumentTab({
                 <Columns2 size={14} />
             </button> : null}
             <button
-                className="rounded p-1 text-[var(--text-tertiary)] transition-colors hover:bg-red-50/10 hover:text-red-500"
+                className="inline-flex size-6 items-center justify-center rounded text-[var(--text-tertiary)] transition-colors hover:bg-red-50/10 hover:text-red-500"
                 onClick={(event) => {
                     event.stopPropagation();
                     onTabClose(tab.id);

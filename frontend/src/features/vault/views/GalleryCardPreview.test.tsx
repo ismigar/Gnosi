@@ -194,4 +194,59 @@ describe('GalleryCardPreview', () => {
         expect(link.rel).toBe('noopener noreferrer');
         expect(parentClick).not.toHaveBeenCalled();
     });
+
+    it('keeps open in a new tab as default and exposes parallel and delete in the split dropdown', async () => {
+        const onOpen = vi.fn<(pageId: string) => void>();
+        const parentKey = vi.fn();
+        const onOpenParallel = vi.fn<(pageId: string) => void>();
+        const onDelete = vi.fn<() => void>();
+        const parentClick = vi.fn<() => void>();
+        const container = await render(
+            <div onClick={parentClick} onKeyDown={parentKey}>
+                <GalleryOpenButton
+                    pageId="record-1"
+                    onOpen={onOpen}
+                    onOpenParallel={onOpenParallel}
+                    onDelete={onDelete}
+                />
+            </div>,
+        );
+
+        const link = container.querySelector('a');
+        expect(link).not.toBeNull();
+        act(() => { link?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); });
+        expect(onOpen).toHaveBeenCalledExactlyOnceWith('record-1');
+        expect(parentClick).not.toHaveBeenCalled();
+
+        const trigger = container.querySelector('button[aria-haspopup="menu"]');
+        expect(trigger).not.toBeNull();
+        act(() => { trigger?.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+
+        const items = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
+        expect(container.contains(items[0] ?? null)).toBe(false);
+        expect(document.activeElement).toBe(items[0]);
+        act(() => { items[0]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); });
+        expect(document.activeElement).toBe(items[1]);
+        expect(parentKey).not.toHaveBeenCalled();
+        act(() => { items[1]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+        expect(document.activeElement).toBe(trigger);
+        expect(document.querySelector('[role="menu"]')).toBeNull();
+        act(() => { trigger?.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+        expect(items.map((item) => item.textContent)).toEqual([
+            'Open in a new tab',
+            'Open in parallel',
+            'Delete',
+        ]);
+
+        act(() => { document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')[1]?.click(); });
+        expect(onOpenParallel).toHaveBeenCalledExactlyOnceWith('record-1');
+        expect(document.querySelector('[role="menu"]')).toBeNull();
+
+        act(() => { trigger?.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+        const deleteItem = document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')[2];
+        act(() => { deleteItem?.click(); });
+        expect(onDelete).toHaveBeenCalledTimes(1);
+        expect(document.querySelector('[role="menu"]')).toBeNull();
+        expect(parentClick).not.toHaveBeenCalled();
+    });
 });

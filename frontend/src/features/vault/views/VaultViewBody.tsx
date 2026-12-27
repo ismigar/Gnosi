@@ -194,7 +194,7 @@ export function VaultViewBody({
     } else if (t === 'board') {
         // `onUpdateNote` enables drag & drop of cards between columns
         // (writes the record's grouping field on drop).
-        body = <VaultKanban {...common} allNotes={allNotes} maxHeight={maxHeight} isEmbedded={isEmbedded} onUpdateNote={onUpdateNote} />;
+        body = <VaultKanban {...common} allNotes={allNotes} maxHeight={maxHeight} isEmbedded={isEmbedded} onOpenParallel={onOpenParallel} onUpdateNote={onUpdateNote} />;
     } else if (t === 'gallery') {
         body = (
             <VaultGallery
@@ -226,6 +226,7 @@ export function VaultViewBody({
                 searchTerm={searchTerm}
                 onSearchChange={onSearchChange}
                 onNoteSelect={onNoteSelect}
+                onOpenParallel={onOpenParallel}
                 onDeletePage={onDeletePage}
                 onDeleteSelected={onDeleteSelected}
                 onApplyTemplate={onApplyTemplate}

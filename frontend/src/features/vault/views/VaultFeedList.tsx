@@ -25,7 +25,9 @@ interface VaultFeedListProps {
   readonly groupMode: VaultFeedGroupMode;
   readonly isSelected: (id: string) => boolean;
   readonly notes: readonly VaultFeedNote[];
+  readonly onDeletePage?: (id: string, title: string) => void;
   readonly onOpen: (id: string) => void;
+  readonly onOpenParallel?: (id: string) => void;
   readonly onPreview: (id: string) => void;
   readonly onToggleSelect: (
     id: string,
@@ -46,7 +48,9 @@ export function VaultFeedList({
   groupMode,
   isSelected,
   notes,
+  onDeletePage,
   onOpen,
+  onOpenParallel,
   onPreview,
   onToggleSelect,
   pillLimit,
@@ -97,7 +101,9 @@ export function VaultFeedList({
               isSelected={isSelected(note.id)}
               selectionActive={selectionActive}
               onToggleSelect={onToggleSelect}
+              onDeletePage={onDeletePage}
               onOpen={onOpen}
+              onOpenParallel={onOpenParallel}
               onPreview={onPreview}
               titlePreviewProps={getTitleProps(note.id)}
               searchTerm={searchTerm}

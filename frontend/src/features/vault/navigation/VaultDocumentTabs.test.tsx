@@ -76,9 +76,13 @@ describe('VaultDocumentTabs', () => {
 
         const secondLabel = Array.from(container.querySelectorAll('span'))
             .find((element) => element.textContent === 'Second');
-        const secondTab = secondLabel?.closest<HTMLDivElement>('div[role="button"]');
-        if (!secondTab) throw new Error('Second sortable tab missing');
-        act(() => { secondTab.click(); });
+        const select = secondLabel?.closest('button');
+        const secondTab = select?.parentElement;
+        if (!select || !secondTab) throw new Error('Second sortable tab missing');
+        expect(select.querySelector('button')).toBeNull();
+        expect(secondTab.closest('[role="button"], button')).toBeNull();
+        expect(container.querySelector('button[aria-current="page"]')?.textContent).toBe('First');
+        act(() => { select.click(); });
         expect(onTabSelect).toHaveBeenCalledWith('two');
 
         const splitButton = Array.from(secondTab.querySelectorAll('button'))
@@ -90,6 +94,68 @@ describe('VaultDocumentTabs', () => {
         act(() => { closeButton.click(); });
         expect(onToggleSplit).toHaveBeenCalledWith('two');
         expect(onTabClose).toHaveBeenCalledWith('two');
+        expect(onTabSelect).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens the current wiki parent with Cmd+N, focuses title and dismisses directly', () => {
+        const create = vi.fn();
+        const pages = [{ id: 'one', title: 'First' }];
+        act(() => {
+            root.render(<VaultDocumentTabs onTabClose={vi.fn()} onTabSelect={vi.fn()} onToggleSplit={vi.fn()}
+                creation={{ pages, registry: { databases: [], tables: [], views: [] }, tableId: null, currentId: 'one', create }}
+                activeTabId="one" tabs={pages} />);
+        });
+        const editor = document.createElement('textarea');
+        container.append(editor);
+        editor.focus();
+        const press = (extra: KeyboardEventInit = {}) => {
+            act(() => { editor.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'n', metaKey: true, ...extra })); });
+        };
+        press({ shiftKey: true });
+        expect(document.querySelector('fieldset')).toBeNull();
+        press();
+        const title = document.querySelector('fieldset input');
+        if (!title) throw new Error('Missing title field');
+        expect(document.activeElement).toBe(title);
+        expect(document.querySelector('fieldset strong')?.textContent).toBe('First');
+        act(() => { title.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' })); });
+        expect(document.querySelector('[data-vault-quick-open]')).toBeNull();
+        act(() => { emitAppEvent('gnosi:new-page'); });
+        expect(document.activeElement).toBe(document.querySelector('fieldset input'));
+        expect(document.querySelector('fieldset strong')?.textContent).toBe('First');
+        expect(create).not.toHaveBeenCalled();
+    });
+
+    it('leaves Cmd+N alone without creation access', () => {
+        act(() => {
+            root.render(<VaultDocumentTabs onTabClose={vi.fn()} onTabSelect={vi.fn()} onToggleSplit={vi.fn()} tabs={[]} />);
+        });
+        const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'n', metaKey: true });
+        act(() => { dispatchWindowEvent(event); });
+        expect(event.defaultPrevented).toBe(false);
+        expect(document.querySelector('[data-vault-quick-open]')).toBeNull();
+    });
+
+    it('offers creation from an editor and returns to search on Escape without writing', () => {
+        const create = vi.fn();
+        act(() => {
+            root.render(<VaultDocumentTabs onTabClose={vi.fn()} onTabSelect={vi.fn()} onToggleSplit={vi.fn()}
+                creation={{ pages: [], registry: { databases: [], tables: [], views: [] }, tableId: null, currentId: null, create }}
+                tabs={[{ id: 'one' }, { id: 'two' }]} />);
+        });
+        const editor = document.createElement('textarea');
+        container.append(editor);
+        editor.focus();
+        act(() => { editor.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 't', metaKey: true })); });
+        const button = Array.from(document.body.querySelectorAll('button')).find(item => item.querySelector('span')?.textContent === 'doc_tabs.create_page');
+        if (!button) throw new Error('Missing create action');
+        act(() => { button.click(); });
+        const title = document.body.querySelector('fieldset input');
+        if (!title) throw new Error('Missing title field');
+        act(() => { title.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' })); });
+        expect(document.body.querySelector('fieldset')).toBeNull();
+        expect(document.body.querySelector('input[placeholder="Search pages and tables..."]')).not.toBeNull();
+        expect(create).not.toHaveBeenCalled();
     });
 
     it('opens quick search through the typed app event and selects an item', () => {

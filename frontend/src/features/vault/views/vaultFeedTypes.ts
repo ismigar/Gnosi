@@ -74,6 +74,7 @@ export interface VaultFeedProps {
   readonly onDeleteSelected?: (ids: Set<string>) => void;
   readonly onNoteSelect?: (id: string) => void;
   readonly onOpenConfig?: () => void;
+  readonly onOpenParallel?: (id: string) => void;
   readonly onSearchChange?: (value: string) => void;
   readonly onUpdateNote?: (
     id: string,
@@ -91,7 +92,9 @@ export interface VaultFeedCardProps {
   readonly isRead: boolean;
   readonly isSelected: boolean;
   readonly note: VaultFeedNote;
+  readonly onDeletePage?: (id: string, title: string) => void;
   readonly onOpen: (id: string) => void;
+  readonly onOpenParallel?: (id: string) => void;
   readonly onPreview: (id: string) => void;
   readonly onToggleSelect: (id: string, shiftKey: boolean) => void;
   readonly pillLimit: number;

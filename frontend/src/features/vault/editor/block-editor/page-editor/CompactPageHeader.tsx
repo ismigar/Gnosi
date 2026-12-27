@@ -1,35 +1,58 @@
+import { BusySpinner } from '../../../../../shared/ui/loading/ActivityIndicator';
+import { SavedFeedback } from '../../../../../shared/editor/SavedFeedback';
 import { emitAppEvent } from '../../../../../shared/platform/app-events';
 import { readablePageTitle } from '../../../../../shared/records/pageReferenceTitle';
-import { FileText } from 'lucide-react';
+import { CheckSquare, FileText, Link2, PanelBottomOpen, Settings, Sparkles, SpellCheck2, X } from 'lucide-react';
 import { IconRenderer } from '../../../../../shared/ui/previews/IconRenderer';
-import { Link2 } from 'lucide-react';
+import { CollaborationPresence } from '../../CollaborationPresence';
 import { PageActionsBar } from '../../PageActionsBar';
-import { PanelBottomOpen } from 'lucide-react';
-import { Settings } from 'lucide-react';
-import { Sparkles } from 'lucide-react';
-import { SpellCheck2 } from 'lucide-react';
 import type { PageEditorController } from './usePageEditorController';
 import { PageSpellLanguage } from './PageSpellLanguage';
+
+const NARROW_PANE_WIDTH = 560;
+
 export function CompactPageHeader({ context }: { context: PageEditorController }) {
-  const { isPageHeaderCompact, setIsIconPickerOpen, t, metadata, showKnowledgePanels, toggleCompactPanel, openCompactPanelPreview, scheduleCompactPanelPreviewClose, compactPanelPreview, isPropertiesOpen, properties, adhocProperties, compactPropertyPreviewItems, isLinksInfoOpen, compactLinkPreviewSections, pageActions, isActivePage, contentWidth, spellEnabled, spellLang, setSpellEnabled, isFloatingDockOpen, setIsFloatingDockOpen } = context;
-  return (isPageHeaderCompact && (
-    <div className="vault-page-compact-header">
-      <div className="vault-page-compact-header__identity">
-        <button
-          type="button"
-          className="vault-page-compact-header__icon"
-          onClick={() => { setIsIconPickerOpen(true); }}
-          title={t('common.icon')}
-          aria-label={t('common.icon')}
-        >
-          {metadata.icon ? <IconRenderer icon={metadata.icon} size={18} /> : <FileText size={18} />}
-        </button>
-        <span className="vault-page-compact-header__title" title={readablePageTitle(metadata.title || '', context.idToTitle, t('editor.untitled'))}>
-          {readablePageTitle(metadata.title || '', context.idToTitle, t('editor.untitled'))}
-        </span>
-      </div>
+  const { isPageHeaderCompact, setIsIconPickerOpen, t, metadata, showKnowledgePanels, toggleCompactPanel, openCompactPanelPreview, scheduleCompactPanelPreviewClose, compactPanelPreview, isPropertiesOpen, properties, adhocProperties, compactPropertyPreviewItems, isLinksInfoOpen, compactLinkPreviewSections, pageActions, isActivePage, contentWidth, saveStatus, spellEnabled, spellLang, setSpellEnabled, isFloatingDockOpen, setIsFloatingDockOpen, noteFilename } = context;
+  const isNarrowPane = contentWidth > 0 && contentWidth < NARROW_PANE_WIDTH;
+  const separateActions = !metadata.cover && !isPageHeaderCompact && contentWidth < 960;
+  const saveIndicator = saveStatus === 'saving' ? (
+    <div className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-[var(--gnosi-primary)]/5 text-[var(--gnosi-primary)]/60 text-[10px] font-bold uppercase tracking-wider shrink-0">
+      <BusySpinner size={12} />
+      {t('editor.saving')}
+    </div>
+  ) : saveStatus === 'saved' ? (
+    <SavedFeedback className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-[var(--gnosi-blue)]/5 text-[10px] font-bold uppercase tracking-wider shrink-0">
+      <CheckSquare size={12} />
+      {t('editor.saved')}
+    </SavedFeedback>
+  ) : saveStatus === 'error' ? (
+    <div className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-[var(--status-error)]/5 text-[var(--status-error)]/60 text-[10px] font-bold uppercase tracking-wider shrink-0">
+      <X size={12} />
+      {t('editor.save_error')}
+    </div>
+  ) : null;
+
+  return (
+    <div className={`vault-page-compact-header ${isPageHeaderCompact ? '' : 'vault-page-compact-header--top'}${separateActions ? ' vault-page-compact-header--stacked' : ''}`}>
+      {isPageHeaderCompact && (
+        <div className="vault-page-compact-header__identity">
+          <button
+            type="button"
+            className="vault-page-compact-header__icon"
+            onClick={() => { setIsIconPickerOpen(true); }}
+            title={t('common.icon')}
+            aria-label={t('common.icon')}
+          >
+            {metadata.icon ? <IconRenderer icon={metadata.icon} size={18} /> : <FileText size={18} />}
+          </button>
+          <span className="vault-page-compact-header__title" title={readablePageTitle(metadata.title || '', context.idToTitle, t('editor.untitled'))}>
+            {readablePageTitle(metadata.title || '', context.idToTitle, t('editor.untitled'))}
+          </span>
+        </div>
+      )}
       <div className="vault-page-compact-header__actions">
-        {showKnowledgePanels && (
+        {saveIndicator}
+        {isPageHeaderCompact && showKnowledgePanels && (
           <>
             <div className="vault-page-compact-header__preview-anchor">
               <button
@@ -126,9 +149,31 @@ export function CompactPageHeader({ context }: { context: PageEditorController }
             </div>
           </>
         )}
+        {!isNarrowPane && (
+          <button
+            type="button"
+            onClick={() => { setSpellEnabled((v) => !v); }}
+            title={spellEnabled ? t('editor.spellcheck_active', { lang: spellLang.toUpperCase() }) : t('editor.spellcheck_disabled')}
+            aria-label={spellEnabled ? t('editor.spellcheck_active', { lang: spellLang.toUpperCase() }) : t('editor.spellcheck_disabled')}
+            className={`vault-page-spell-action flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider transition-colors ${spellEnabled ? 'bg-[var(--gnosi-primary)]/10 text-blue-700 dark:text-blue-400' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]'}`}
+          >
+            <SpellCheck2 size={12} /> {spellLang.toUpperCase()}
+          </button>
+        )}
         <PageSpellLanguage context={context} />
+        {!isNarrowPane && (
+          <button
+            type="button"
+            onClick={() => emitAppEvent('gnosi:ai-correct-page')}
+            title={t('editor.ai_correct_page')}
+            aria-label={t('editor.ai_correct_page')}
+            className="vault-page-ai-action flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider text-[var(--text-tertiary)] hover:bg-[var(--bg-secondary)] hover:text-[var(--gnosi-primary)] transition-colors"
+          >
+            <Sparkles size={12} /> IA
+          </button>
+        )}
         <PageActionsBar
-          compactHeader
+          compactHeader={isNarrowPane}
           pageActions={isActivePage ? pageActions : null}
           containerWidth={contentWidth}
           compactOverflowItems={isActivePage ? [{
@@ -154,7 +199,8 @@ export function CompactPageHeader({ context }: { context: PageEditorController }
             onClick: () => { setIsFloatingDockOpen((value) => !value); },
           }] : []}
         />
+        <CollaborationPresence pageId={noteFilename} />
       </div>
     </div>
-  ));
+  );
 }

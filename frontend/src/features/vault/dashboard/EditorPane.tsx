@@ -153,6 +153,7 @@ export function EditorPane({ dashboard, tabId }: {
       onCreateTemplate={(tableId: unknown) => { setPromptModal({ isOpen: true, defaultTitle: t('common.new_template'), parentId: null, isDatabase: false, isDrawing: false, isView: false, isTemplate: true, templateTableId: text(tableId) || null, inputValue: t('common.new_template'), isLoading: false }); }}
       onOpenViewConfig={handleConfigureView}
       pageActions={pageActions}
+      breadcrumbs={context.getParentBreadcrumbsForPage(tab.id)}
       isActivePage={tab.id === activeTabId}
     /></Suspense>);
   if (!dailyBar)

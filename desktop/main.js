@@ -320,6 +320,14 @@ function closeTargetWindow(targetWindow) {
   }
 }
 
+function sendDocumentCommand(targetWindow, channel) {
+  const window = targetWindow || getPreferredMainWindow();
+  if (window && mainWindows.has(window) && !window.isDestroyed()
+      && !window.webContents.isLoading() && !window.webContents.isCrashed()) {
+    window.webContents.send(channel);
+  }
+}
+
 function closeActiveTabOrWindow(targetWindow) {
   const window = targetWindow || BrowserWindow.getFocusedWindow();
   if (!window || window.isDestroyed()) return;
@@ -342,6 +350,8 @@ function installApplicationMenu(labels, locale = app.getLocale()) {
     labels: normalizeMenuLabels(labels),
     isDev,
     onCheckForUpdates: checkForUpdatesFromMenu,
+    onNewPage: targetWindow => sendDocumentCommand(targetWindow, 'new-page'),
+    onNewTab: targetWindow => sendDocumentCommand(targetWindow, 'new-tab'),
     onNewWindow: openMainWindow,
     onCloseTab: closeActiveTabOrWindow,
     onCloseWindow: closeTargetWindow,

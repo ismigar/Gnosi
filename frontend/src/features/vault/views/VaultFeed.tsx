@@ -141,7 +141,9 @@ export function VaultFeed(props: VaultFeedProps) {
         isSelected={selection.isSelected}
         selectionActive={selection.selectedIds.size > 0}
         onToggleSelect={selection.toggleSelect}
+        onDeletePage={onDeletePage}
         onOpen={openFeedRecord}
+        onOpenParallel={props.onOpenParallel}
         onPreview={controller.setPreviewId}
         getTitleProps={titlePreview.getTitleProps}
         searchTerm={searchTerm}

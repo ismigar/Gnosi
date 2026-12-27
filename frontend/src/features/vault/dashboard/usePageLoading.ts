@@ -208,6 +208,9 @@ export function usePageLoading(context: Context) {
                 title: pageData.title || t('common.untitled'),
                 content: pageData.content || "",
                 metadata: pageData.metadata || {},
+                resolved_table_id: pageData.resolved_table_id ?? tableIdOfPage,
+                parent_id: pageData.parent_id,
+                folder: pageData.folder,
                 isTable: false
             };
             setTabs(prev => (prev.some(t => t.id === newTab.id) ? prev : [...prev, newTab]));

@@ -4,7 +4,7 @@ import { createVaultPage } from '../../../shared/api/vaults';
 import { fetchVaultPage } from '../../../shared/api/vaults';
 import { patchVaultPage } from '../../../shared/api/vaults';
 import { toast } from '../../../shared/notifications/toast';
-import type { Page, Metadata } from './types';
+import type { Page, Metadata, TabPageDestination } from './types';
 import type { DashboardState } from './useDashboardState';
 import type { useDataLoading } from './useDataLoading';
 import type { usePageLoading } from './usePageLoading';
@@ -124,39 +124,49 @@ export function useTemplates(context: Context) {
             toast.error(t('errors.template_default'));
         }
     };
+    const createTablePage = async (targetTableId: string, templateId: string | null, requestedTitle?: string) => {
+        let initialContent = "";
+        let initialMeta: Metadata = { table_id: targetTableId, database_table_id: targetTableId };
+        let title = "Nou";
+        if (templateId) {
+            const templateData = readPage(await fetchVaultPage(templateId));
+            if (requestedTitle !== undefined && (!templateData.metadata?.is_template
+                || resolvePageTableId(templateData) !== targetTableId)) {
+                throw new Error('The selected template is no longer available for this table');
+            }
+            initialContent = templateData.content || "";
+            title = templateData.title || "Nou";
+            initialMeta = {
+                ...templateData.metadata,
+                is_template: false,
+                is_default_template: false,
+                table_id: targetTableId,
+                database_table_id: targetTableId,
+                id: undefined
+            };
+        }
+        title = requestedTitle ?? title;
+        initialMeta = applySchemaDefaults(targetTableId, initialMeta, title);
+        return createVaultPage({
+            title: title,
+            content: initialContent,
+            is_database: false,
+            metadata: initialMeta
+        });
+    };
+
+    const createTabPage = async (title: string, destination: TabPageDestination) => {
+        if ('parentId' in destination) {
+            return createVaultPage({ title, parent_id: destination.parentId, content: '', is_database: false });
+        }
+        return createTablePage(destination.tableId, destination.templateId, title);
+    };
+
     const handleCreateRecordForTable = async (targetTableId: string, templateId: string | null = null) => {
         try {
-            let normalizedTemplateId = typeof templateId === 'string' ? templateId : null;
-            if (!normalizedTemplateId) {
-                const tableTemplates = pages.filter(p => resolvePageTableId(p) === targetTableId && p.metadata?.is_template);
-                const defaultTemplate = tableTemplates.find(t => t.metadata?.is_default_template);
-                if (defaultTemplate) {
-                    normalizedTemplateId = defaultTemplate.id;
-                }
-            }
-            let initialContent = "";
-            let initialMeta: Metadata = { table_id: targetTableId, database_table_id: targetTableId };
-            let title = "Nou";
-            if (normalizedTemplateId) {
-                const templateData = readPage(await fetchVaultPage(normalizedTemplateId));
-                initialContent = templateData.content || "";
-                title = templateData.title || "Nou";
-                initialMeta = {
-                    ...templateData.metadata,
-                    is_template: false,
-                    is_default_template: false,
-                    table_id: targetTableId,
-                    database_table_id: targetTableId,
-                    id: undefined
-                };
-            }
-            initialMeta = applySchemaDefaults(targetTableId, initialMeta, title);
-            const created = await createVaultPage({
-                title: title,
-                content: initialContent,
-                is_database: false,
-                metadata: initialMeta
-            });
+            const fallback = pages.find(page => page.metadata?.is_template && page.metadata.is_default_template
+                && resolvePageTableId(page) === targetTableId);
+            const created = await createTablePage(targetTableId, templateId || fallback?.id || null);
             await fetchPagesByTable(targetTableId);
             void loadPage(created.id);
         }
@@ -164,5 +174,5 @@ export function useTemplates(context: Context) {
             toast.error(t('errors.record_create'));
         }
     };
-    return { handleAddNewNote, handleDuplicateTemplate, handleSetDefaultTemplate, handleCreateRecordForTable };
+    return { createTabPage, handleAddNewNote, handleDuplicateTemplate, handleSetDefaultTemplate, handleCreateRecordForTable };
 }

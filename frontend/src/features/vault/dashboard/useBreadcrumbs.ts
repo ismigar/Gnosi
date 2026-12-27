@@ -67,28 +67,33 @@ export function useBreadcrumbs(context: DashboardActions) {
         }
         return null;
     };
-    const breadcrumbs = [
-        { label: t('common.knowledge'), onClick: () => { setActiveTabId(null); setViewMode('editor'); } }
-    ];
-    if (activeTabId) {
-        const activePage = pages.find(p => p.id === activeTabId);
-        const pageBreadcrumbs = buildPageParentBreadcrumbs(activeTabId);
+    const buildBreadcrumbsForPageId = (pageId: string | null, includeSelf: boolean): Breadcrumb[] => {
+        const crumbs: Breadcrumb[] = [
+            { label: t('common.knowledge'), onClick: () => { setActiveTabId(null); setViewMode('editor'); } }
+        ];
+        if (!pageId)
+            return crumbs;
+        const targetPage = pages.find(p => p.id === pageId);
+        const pageBreadcrumbs = buildPageParentBreadcrumbs(pageId);
         const hasParentHierarchy = pageBreadcrumbs.length > 1;
         if (!hasParentHierarchy) {
-            // For a table record, prioritize the actual navigation origin
-            // (dashboard or table view) and, if we don't have one, fall back to the
-            // structural hierarchy of the table the record belongs to.
             let containerCrumbs = null;
-            if (resolvePageTableId(activePage)) {
+            if (resolvePageTableId(targetPage)) {
                 const currentHistoryEntry = navigationHistory[historyPointer];
-                const origin = (currentHistoryEntry && currentHistoryEntry.id === activeTabId)
+                const origin = (currentHistoryEntry && currentHistoryEntry.id === pageId)
                     ? currentHistoryEntry.from
                     : null;
                 containerCrumbs = buildOriginContainerCrumbs(origin);
             }
-            breadcrumbs.push(...(containerCrumbs ?? buildTableContextBreadcrumbs(activePage)));
+            crumbs.push(...(containerCrumbs ?? buildTableContextBreadcrumbs(targetPage)));
         }
-        breadcrumbs.push(...pageBreadcrumbs);
-    }
-    return { breadcrumbs, favoritePages };
+        const trailToAppend = includeSelf
+            ? pageBreadcrumbs
+            : pageBreadcrumbs.slice(0, Math.max(0, pageBreadcrumbs.length - 1));
+        crumbs.push(...trailToAppend);
+        return crumbs;
+    };
+    const breadcrumbs = buildBreadcrumbsForPageId(activeTabId, true);
+    const getParentBreadcrumbsForPage = (pageId: string): Breadcrumb[] => buildBreadcrumbsForPageId(pageId, false);
+    return { breadcrumbs, favoritePages, getParentBreadcrumbsForPage };
 }

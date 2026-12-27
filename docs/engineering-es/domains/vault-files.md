@@ -1020,3 +1020,9 @@ Los serializadores de copias generadas de vistas escapan los inicios de comentar
 El editor y la vista previa de Markdown muestran inicialmente plegados los elementos con sublistas. Use el desplegable para ver el contenido. El editor también admite `Alt+Enter`. Plegar la lista conserva el contenido guardado.
 
 El diálogo de procesamiento explica los errores de estimación y qué comprobaciones quedan pendientes al publicar con avisos. Al dividir un grupo de revisión se conservan todas las objeciones. Una nota individual pasa a revisión manual tras tres intentos fallidos o si quedan más de seis objeciones. Las demás notas pueden avanzar. Las fases compatibles reutilizan el prefijo común de la solicitud y conservan los datos individuales y el esquema de respuesta.
+
+## Pestañas de documentos y operaciones con registros
+
+El menú de escritorio envía `gnosi:new-page` para abrir el formulario de creación y `gnosi:quick-open-document` para abrir el selector de documentos. En macOS, los atajos son `Command+N` y `Command+T`, respectivamente. El formulario propone la página superior o la tabla activa. Para una tabla, elija una plantilla o un registro en blanco. Si pulsa Intro mientras se cargan las plantillas, el formulario espera a que se resuelva la selección.
+
+Las acciones de la tarjeta se abren fuera de su marco para que sean visibles en registros cortos. La tabla incrustada muestra un aviso mientras mueve los registros a la papelera. La traducción de filas ejecuta el traductor síncrono de campos mediante `asyncio.to_thread` para mantener disponible el bucle de eventos.

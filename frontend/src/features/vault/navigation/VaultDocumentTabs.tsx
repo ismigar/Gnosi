@@ -14,8 +14,11 @@ import {
     sortableKeyboardCoordinates,
 } from '@dnd-kit/sortable';
 import { Plus } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+
+import { VaultShellTabSlotContext } from './vaultShellTabSlotContext';
 
 import { subscribeAppEvent } from '../../../shared/platform/app-events';
 import {
@@ -24,6 +27,7 @@ import {
 } from '../../../shared/platform/browser-events';
 import { isDocumentTabShortcut, usesMacTabShortcuts } from '../../../shared/platform/document-tab-keys';
 import { TabMenu, type TabMenuTarget } from './vault-document-tabs/TabMenu';
+import type { PageCreation } from './vault-document-tabs/CreatePageForm';
 import { QuickOpenPopover } from './vault-document-tabs/QuickOpenPopover';
 import { SortableDocumentTab } from './vault-document-tabs/SortableDocumentTab';
 import {
@@ -39,6 +43,7 @@ import {
 
 export interface VaultDocumentTabsProps {
     readonly activeTabId?: string | null;
+    readonly creation?: PageCreation;
     readonly onQuickOpenItem?: (item: QuickOpenItem) => void;
     readonly onQuickOpenParallel?: (item: QuickOpenItem) => void;
     readonly onReorderTabs?: (tabs: DocumentTab[]) => void;
@@ -59,6 +64,7 @@ function runtimeViewportWidth(): number {
 
 export function VaultDocumentTabs({
     activeTabId,
+    creation,
     onQuickOpenItem,
     onQuickOpenParallel,
     onReorderTabs,
@@ -71,7 +77,15 @@ export function VaultDocumentTabs({
     tabs = [],
 }: VaultDocumentTabsProps) {
     const { t } = useTranslation();
-    const [isQuickOpenVisible, setIsQuickOpenVisible] = useState(false);
+    const slotContext = useContext(VaultShellTabSlotContext);
+    const hasHeaderTabs = Boolean(slotContext) && (tabs.length > 1 || (tabs.length === 1 && Boolean(activeTabId)));
+    useLayoutEffect(() => {
+        if (!slotContext) return undefined;
+        slotContext.setTabsInHeader(hasHeaderTabs);
+        return () => { slotContext.setTabsInHeader(false); };
+    }, [hasHeaderTabs, slotContext]);
+    const [mode, setMode] = useState<'search' | 'create' | 'direct' | null>(null);
+    const isQuickOpenVisible = mode !== null;
     const [menu, setMenu] = useState<TabMenuTarget | null>(null);
     const dismissMenu = useCallback(() => { setMenu(null); }, []);
     const [query, setQuery] = useState('');
@@ -89,7 +103,11 @@ export function VaultDocumentTabs({
     );
     const sensors = useSensors(
         useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-        useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+        useSensor(KeyboardSensor, {
+            coordinateGetter: sortableKeyboardCoordinates,
+            // Enter selects the tab. Space starts keyboard reordering.
+            keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter', 'Tab'] },
+        }),
     );
     const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/u.test(
         navigator.userAgent,
@@ -98,7 +116,7 @@ export function VaultDocumentTabs({
     const tabJumpShortcutLabel = usesMacTabShortcuts() ? 'Cmd+1..9' : 'Ctrl+1..9';
 
     const closeQuickOpen = useCallback((): void => {
-        setIsQuickOpenVisible(false);
+        setMode(null);
         setQuery('');
         setHighlightedIndex(0);
     }, []);
@@ -111,7 +129,7 @@ export function VaultDocumentTabs({
     const openQuickOpen = useCallback((): void => {
         updateDropdownPosition();
         setHighlightedIndex(0);
-        setIsQuickOpenVisible(true);
+        setMode('search');
     }, [updateDropdownPosition]);
 
     useEffect(() => {
@@ -139,6 +157,21 @@ export function VaultDocumentTabs({
         };
     }, [isQuickOpenVisible, updateDropdownPosition]);
 
+    const canCreate = Boolean(creation);
+    const openNewPage = useCallback((repeat = false) => {
+        if (!canCreate || document.querySelector('[aria-modal="true"]:not([inert] *), dialog[open], [data-gnosi-modal-layer]:not([inert] *)')) return false;
+        if (!repeat) {
+            if (mode === 'direct' || mode === 'create') {
+                inputRef.current?.focus();
+            } else {
+                dismissMenu();
+                updateDropdownPosition();
+                setMode('direct');
+            }
+        }
+        return true;
+    }, [canCreate, dismissMenu, mode, updateDropdownPosition]);
+    useEffect(() => subscribeAppEvent('gnosi:new-page', () => { openNewPage(); }), [openNewPage]);
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent): void => {
             if (event.defaultPrevented || event.isComposing) return;
@@ -154,20 +187,32 @@ export function VaultDocumentTabs({
                     return;
                 }
             }
-            if (isEditableDocumentTarget(event.target)) return;
-            if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 't') {
+            if (event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey
+                && event.key.toLowerCase() === 'n' && openNewPage(event.repeat)) {
                 event.preventDefault();
+                event.stopPropagation();
+                return;
+            }
+            if (event.target instanceof Node && quickOpenRef.current?.contains(event.target)) return;
+            if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 't') {
+                if (document.querySelector('[aria-modal="true"]:not([inert] *), dialog[open], [data-gnosi-modal-layer]:not([inert] *)')) return;
+                event.preventDefault();
+                event.stopPropagation();
                 openQuickOpen();
                 return;
             }
-            if (event.key === 'Escape') closeQuickOpen();
+            if (event.key === 'Escape' && !isEditableDocumentTarget(event.target)) closeQuickOpen();
         };
         return subscribeWindowEvent('keydown', handleKeyDown, true);
-    }, [closeQuickOpen, dismissMenu, onTabSelect, openQuickOpen, tabs]);
+    }, [closeQuickOpen, dismissMenu, onTabSelect, openNewPage, openQuickOpen, tabs]);
 
     useEffect(() => subscribeAppEvent(
         'gnosi:quick-open-document',
-        openQuickOpen,
+        () => {
+            if (document.querySelector('[aria-modal="true"]:not([inert] *), dialog[open], [data-gnosi-modal-layer]:not([inert] *)')) return;
+            openQuickOpen();
+            requestAnimationFrame(() => { inputRef.current?.focus(); });
+        },
     ), [openQuickOpen]);
 
     const handleDragEnd = (event: DragEndEvent): void => {
@@ -178,8 +223,11 @@ export function VaultDocumentTabs({
         onReorderTabs(arrayMove([...tabs], oldIndex, newIndex));
     };
 
-    return <div className={`vault-document-tabs relative flex shrink-0 items-center gap-1 overflow-x-auto border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] px-4 pb-0 pt-1 ${tabs.length === 1 ? 'vault-document-tabs--single' : ''}`}>
-        {tabs.length !== 1 ? <DndContext
+    const showTabs = hasHeaderTabs || (!slotContext && tabs.length !== 1);
+    const stripContent = <div className={hasHeaderTabs
+        ? 'vault-document-tabs vault-document-tabs--in-header relative flex flex-1 min-w-0 h-full items-end gap-1 overflow-x-auto pt-1'
+        : `vault-document-tabs relative flex shrink-0 items-center gap-1 overflow-x-auto border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] px-4 pb-0 pt-1 ${tabs.length <= 1 ? 'vault-document-tabs--single' : ''}`}>
+        {showTabs ? <DndContext
             collisionDetection={closestCenter}
             onDragEnd={handleDragEnd}
             sensors={sensors}
@@ -191,6 +239,7 @@ export function VaultDocumentTabs({
                 {tabs.map((tab) => <SortableDocumentTab
                     openMenu={setMenu}
                     canSplit={!tab.isTable}
+                    compact={hasHeaderTabs}
                     isActive={tab.id === activeTabId}
                     isSplit={splitSet.has(tab.id)}
                     key={tab.id}
@@ -202,7 +251,7 @@ export function VaultDocumentTabs({
             </SortableContext>
         </DndContext> : null}
         <button
-            className={`${tabs.length === 1 ? 'hidden' : 'ml-1'} flex h-8 w-8 items-center justify-center rounded text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-tertiary)] hover:text-indigo-700`}
+            className={`${!showTabs ? 'hidden' : 'ml-0.5 shrink-0'} flex ${hasHeaderTabs ? 'h-7 w-7 mb-0.5' : 'h-8 w-8'} items-center justify-center rounded text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-tertiary)] hover:text-indigo-700`}
             onClick={() => {
                 if (isQuickOpenVisible) closeQuickOpen();
                 else openQuickOpen();
@@ -215,12 +264,15 @@ export function VaultDocumentTabs({
             })}
             type="button"
         >
-            <Plus size={16} />
+            <Plus size={15} />
         </button>
-        {menu && tabs.length > 1 && tabs.some(tab => tab.id === menu.id)
+        {menu && tabs.length > 0 && tabs.some(tab => tab.id === menu.id)
             ? <TabMenu target={menu} dismiss={dismissMenu} close={onTabClose} closeOthers={onCloseOthers} />
             : null}
         {isQuickOpenVisible ? <QuickOpenPopover
+            mode={mode}
+            setMode={setMode}
+            creation={creation}
             highlightedIndex={highlightedIndex}
             inputRef={inputRef}
             items={filteredItems}
@@ -234,4 +286,27 @@ export function VaultDocumentTabs({
             setHighlightedIndex={setHighlightedIndex}
         /> : null}
     </div>;
+
+    if (hasHeaderTabs && slotContext?.tabSlotEl) {
+        return createPortal(stripContent, slotContext.tabSlotEl);
+    }
+    if (slotContext && !hasHeaderTabs) {
+        return isQuickOpenVisible ? <QuickOpenPopover
+            mode={mode}
+            setMode={setMode}
+            creation={creation}
+            highlightedIndex={highlightedIndex}
+            inputRef={inputRef}
+            items={filteredItems}
+            onClose={closeQuickOpen}
+            onOpenItem={onQuickOpenItem}
+            onOpenParallel={onQuickOpenParallel}
+            onQueryChange={setQuery}
+            position={dropdownPosition}
+            query={query}
+            rootRef={quickOpenRef}
+            setHighlightedIndex={setHighlightedIndex}
+        /> : null;
+    }
+    return stripContent;
 }

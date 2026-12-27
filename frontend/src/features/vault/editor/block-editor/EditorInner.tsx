@@ -1,5 +1,7 @@
+import { NewPageFocus } from './NewPageFocus';
+import { focusFirstBlock } from './editor-effects/embedNavigation';
 import { BusySpinner } from '../../../../shared/ui/loading/ActivityIndicator';
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { fetchContacts } from '../../../../shared/api/contacts';
@@ -52,6 +54,18 @@ export function EditorInner(props: PageEditorBodyProps) {
         ...runtime, ...props, registerEditorApi, editorWrapperRef, applyInsertResultRef,
         requestInsertContent: insert.requestInsertContent, setLinkPasteCtx: links.setLinkPasteCtx, setIsCitePickerOpen,
     });
+    const focusPage = useContext(NewPageFocus);
+    useEffect(() => {
+        if (!focusPage || focusPage.current !== props.noteFilename || !editorReady || isParsing || loadError) return;
+        const frame = requestAnimationFrame(() => {
+            if (focusPage.current !== props.noteFilename || !editorWrapperRef.current?.offsetParent) return;
+            focusPage.current = null;
+            // A second quick-open may already own the keyboard by the next frame.
+            if (editorWrapperRef.current.ownerDocument.querySelector("[data-vault-quick-open]")) return;
+            focusFirstBlock(editor, navigation.embedNavRef.current);
+        });
+        return () => { cancelAnimationFrame(frame); };
+    }, [editor, editorReady, focusPage, isParsing, loadError, navigation.embedNavRef, props.noteFilename]);
     const providerValue = {
         ...props.contextValue, isEditable: props.isEditable, requestInsertContent: insert.requestInsertContent,
         registerEmbedNav: navigation.registerEmbedNav, exitEmbedToEditor: navigation.exitEmbedToEditor,

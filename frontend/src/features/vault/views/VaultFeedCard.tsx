@@ -49,7 +49,9 @@ export function VaultFeedCard({
   isRead,
   isSelected,
   note,
+  onDeletePage,
   onOpen,
+  onOpenParallel,
   onPreview,
   onToggleSelect,
   pillLimit,
@@ -116,7 +118,12 @@ export function VaultFeedCard({
       data-feed-note-id={note.id}
       className={`focus:outline-2 focus:outline-[var(--gnosi-primary)] vault-feed-card ${density === 'compact' ? 'vault-feed-card--compact' : ''} ${density === 'adaptive' ? 'vault-feed-card--adaptive' : ''} ${isRead ? 'is-read' : ''} group relative flex flex-col overflow-hidden rounded-2xl border bg-[var(--bg-primary)] shadow-sm transition-all hover:shadow-md ${isSelected ? 'border-[var(--gnosi-primary)] ring-2 ring-[var(--gnosi-primary)]/20' : 'border-[var(--border-primary)] hover:border-[var(--gnosi-primary)]/40'}`}
     >
-      <GalleryOpenButton pageId={note.id} onOpen={onOpen} />
+      <GalleryOpenButton
+        pageId={note.id}
+        onOpen={onOpen}
+        onOpenParallel={onOpenParallel}
+        onDelete={onDeletePage ? () => { onDeletePage(note.id, title); } : undefined}
+      />
       <label
         className={`absolute left-3 top-3 z-20 cursor-pointer ${isSelected || selectionActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
         onClick={(event) => { event.stopPropagation(); }}

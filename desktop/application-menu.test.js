@@ -24,9 +24,11 @@ test('macOS menu includes settings, window creation, updates, and standard roles
   const calls = [];
   const targetWindow = { id: 'win-1' };
   const template = createApplicationMenuTemplate({
-    labels: { file: 'Fitxer', newWindow: 'Nova finestra', closeTab: 'Tanca la pestanya' },
+    labels: { file: 'Fitxer', newPage: 'Nova pàgina', newTab: 'Nova pestanya', newWindow: 'Nova finestra', closeTab: 'Tanca la pestanya' },
     isMac: true,
     onCheckForUpdates: () => calls.push('updates'),
+    onNewPage: win => calls.push(['new-page', win]),
+    onNewTab: win => calls.push(['new-tab', win]),
     onNewWindow: () => calls.push('window'),
     onCloseTab: (win) => calls.push(['close-tab', win]),
     onCloseWindow: (win) => calls.push(['close-window', win]),
@@ -37,21 +39,29 @@ test('macOS menu includes settings, window creation, updates, and standard roles
   const fileMenu = topLevel(template, 'Fitxer');
   assert.ok(appMenu.submenu.some((item) => item.role === 'about'));
   assert.ok(appMenu.submenu.some((item) => item.accelerator === 'CommandOrControl+,'));
-  assert.equal(fileMenu.submenu[0].label, 'Nova finestra');
-  assert.equal(fileMenu.submenu[0].accelerator, 'CommandOrControl+N');
-  assert.equal(fileMenu.submenu[1].label, 'Tanca la pestanya');
-  assert.equal(fileMenu.submenu[1].accelerator, 'CommandOrControl+W');
-  assert.equal(fileMenu.submenu[2].label, DEFAULT_LABELS.closeWindow);
-  assert.equal(fileMenu.submenu[2].accelerator, 'CommandOrControl+Shift+W');
+  assert.equal(fileMenu.submenu[0].label, 'Nova pàgina');
+  assert.equal(fileMenu.submenu[0].accelerator, 'Command+N');
+  assert.equal(fileMenu.submenu[1].label, 'Nova pestanya');
+  assert.equal(fileMenu.submenu[1].accelerator, 'CommandOrControl+T');
+  assert.equal(fileMenu.submenu[2].label, 'Nova finestra');
+  assert.equal(fileMenu.submenu[2].accelerator, 'Command+Shift+N');
+  assert.equal(fileMenu.submenu[3].label, 'Tanca la pestanya');
+  assert.equal(fileMenu.submenu[3].accelerator, 'CommandOrControl+W');
+  assert.equal(fileMenu.submenu[4].label, DEFAULT_LABELS.closeWindow);
+  assert.equal(fileMenu.submenu[4].accelerator, 'CommandOrControl+Shift+W');
 
   appMenu.submenu.find((item) => item.label === DEFAULT_LABELS.checkForUpdates).click();
   appMenu.submenu.find((item) => item.accelerator === 'CommandOrControl+,').click();
-  fileMenu.submenu[0].click();
+  fileMenu.submenu[0].click(null, targetWindow);
   fileMenu.submenu[1].click(null, targetWindow);
-  fileMenu.submenu[2].click(null, targetWindow);
+  fileMenu.submenu[2].click();
+  fileMenu.submenu[3].click(null, targetWindow);
+  fileMenu.submenu[4].click(null, targetWindow);
   assert.deepEqual(calls, [
     'updates',
     'settings',
+    ['new-page', targetWindow],
+    ['new-tab', targetWindow],
     'window',
     ['close-tab', targetWindow],
     ['close-window', targetWindow],
@@ -80,6 +90,7 @@ test('non-macOS menus keep settings discoverable under File', () => {
   const fileMenu = topLevel(template, DEFAULT_LABELS.file);
   const helpMenu = topLevel(template, DEFAULT_LABELS.help);
 
+  assert.equal(fileMenu.submenu[2].accelerator, 'CommandOrControl+N');
   assert.ok(fileMenu.submenu.some((item) => item.accelerator === 'CommandOrControl+,'));
   assert.ok(fileMenu.submenu.some((item) => item.role === 'quit'));
   assert.ok(helpMenu.submenu.some((item) => item.label === DEFAULT_LABELS.checkForUpdates));

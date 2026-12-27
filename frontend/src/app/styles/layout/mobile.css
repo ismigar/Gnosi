@@ -13,11 +13,11 @@
   }
 
   .vault-page-overview--bare.vault-page-overview--with-icon {
-    padding-top: 5.75rem;
+    padding-top: 5.25rem;
   }
 
   .vault-page-overview--bare.vault-page-overview--without-icon {
-    padding-top: 5.75rem;
+    padding-top: 3.75rem;
   }
 
   .vault-page-overview,
@@ -31,6 +31,15 @@
 
   .vault-page-cover-actions {
     right: 1rem !important;
+  }
+
+  .vault-page-hero--bare .vault-page-cover-actions {
+    left: 1rem !important;
+    right: 1rem !important;
+  }
+
+  .vault-page-hero--bare.vault-page-hero--with-icon .vault-page-cover-actions {
+    left: 6.5rem !important;
   }
 
   .vault-page-compact-header {

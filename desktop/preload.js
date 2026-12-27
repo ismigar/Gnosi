@@ -116,7 +116,7 @@ function readNotificationNavigate(value) {
 }
 
 /**
- * @param {'open-settings' | 'update-status' | 'close-active-tab' | 'navigate-notification'} channel
+ * @param {'new-page' | 'new-tab' | 'open-settings' | 'update-status' | 'close-active-tab' | 'navigate-notification'} channel
  * @param {(_event: Electron.IpcRendererEvent, payload: unknown) => void} listener
  * @returns {import('./ipc-contract').DesktopSubscription}
  */
@@ -157,6 +157,16 @@ const electronAPI = {
   
   removeUpdateListener: () => {
     ipcRenderer.removeAllListeners('update-status');
+  },
+
+  onNewPage: (callback) => {
+    if (typeof callback !== 'function') throw new TypeError('Expected a new page callback');
+    return subscribe('new-page', () => callback());
+  },
+
+  onNewTab: (callback) => {
+    if (typeof callback !== 'function') throw new TypeError('Expected a new tab callback');
+    return subscribe('new-tab', () => callback());
   },
 
   onOpenSettings: (callback) => {

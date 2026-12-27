@@ -11,6 +11,8 @@ const MENU_LABEL_KEYS = Object.freeze([
     'showAll',
     'quit',
     'file',
+    'newPage',
+    'newTab',
     'newWindow',
     'closeTab',
     'closeWindow',
@@ -80,6 +82,8 @@ export function installDesktopApplicationMenu(i18n: DesktopMenuI18n): void {
         }
     };
 
+    window.electronAPI.onNewPage?.(() => { emitAppEvent('gnosi:new-page'); });
+    window.electronAPI.onNewTab?.(() => { emitAppEvent('gnosi:quick-open-document'); });
     window.electronAPI.onOpenSettings?.(openSettings);
     window.electronAPI.onCloseActiveTab?.(closeActiveTab);
     window.electronAPI.onNavigateNotification?.((payload) => {

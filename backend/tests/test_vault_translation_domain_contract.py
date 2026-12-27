@@ -167,3 +167,121 @@ def test_staleness_domain_marks_only_real_source_edits(tmp_path: Path) -> None:
     )
 
     assert statuses == [("child-1", "Draft")]
+
+
+def test_translate_row_runs_field_translator_off_event_loop(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "row-1.md"
+    source.write_text(
+        "---\nid: row-1\ntable_id: blog-table\ntitle: El dret a morir\n---\n",
+        encoding="utf-8",
+    )
+    created: list[PageSaveRequest] = []
+
+    def _sync_agent_like_translate(
+        text: str,
+        source_lang: str,
+        target_lang: str,
+        *,
+        deepl_api_key: str,
+    ) -> tuple[str, str]:
+        del source_lang, deepl_api_key
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            return f"{text} [{target_lang}]", "principal_agent"
+        raise RuntimeError("Use execute_operation from asynchronous handlers")
+
+    async def _existing(_origin_id: str) -> dict[str, object]:
+        return {}
+
+    async def _recover(
+        _origin_id: str,
+        _directory: Path,
+        _known: Any,
+    ) -> dict[str, object]:
+        return {}
+
+    async def _materialize(_path: Path, _label: str) -> None:
+        return None
+
+    async def _create(
+        request: PageSaveRequest,
+        _tasks: BackgroundTasks,
+    ) -> dict[str, object]:
+        created.append(request)
+        return {"id": f"child-{len(created)}"}
+
+    async def _patch(
+        _page_id: str,
+        _request: Any,
+        _tasks: BackgroundTasks,
+    ) -> dict[str, object]:
+        return {}
+
+    dependencies = row_service.RowTranslationDependencies(
+        find_page=lambda _page_id: source,
+        parse_frontmatter=lambda _raw, _path: (
+            {
+                "id": "row-1",
+                "table_id": "blog-table",
+                "title": "El dret a morir",
+                "lang": "ca",
+            },
+            "",
+        ),
+        table_id=lambda metadata: str(metadata.get("table_id") or "") or None,
+        table_by_id=lambda _table_id: {
+            "id": "blog-table",
+            "translation_enabled": True,
+            "properties": [
+                {"id": "title", "name": "title", "type": "title", "translatable": True},
+            ],
+        },
+        check_requires=lambda _table, _action, _metadata: (True, None),
+        action_translate="translate_row",
+        detect_record_source_lang=lambda metadata: str(metadata.get("lang") or ""),
+        is_composite_image_value=lambda _value: False,
+        is_image_field_name=lambda _name: False,
+        translate_image_field=lambda value, _translate_one: (value, set(), False),
+        language_field_assignment=lambda _props, _lang, _meta: (None, None),
+        status_effect=lambda _table, _action, _target: (None, None, False),
+        effect_write_key=lambda _meta, _prop: None,
+        persist_status_options=lambda _table_id, _values: None,
+        write_metadata_key=lambda _page_id, _path, _key, _val: True,
+        existing_translations=_existing,
+        recover_translations=_recover,
+        materialize=_materialize,
+        known_translations=lambda _origin_id: {},
+        record_translation=lambda _origin_id, _lang, _child_id: None,
+        forget_translation=lambda _origin_id, _lang: None,
+        create_page=_create,
+        patch_page=_patch,
+        load_markdown_translator=lambda: None,
+        logger=vault_routes.log,
+    )
+
+    result = asyncio.run(
+        row_service.translate_row(
+            "row-1",
+            ["en-gb", "es"],
+            translate_fn=_sync_agent_like_translate,
+            detect_fn=lambda _text: "ca",
+            deepl_api_key="",
+            background_tasks=BackgroundTasks(),
+            dependencies=dependencies,
+        )
+    )
+
+    created_records = result["created"]
+    assert isinstance(created_records, list)
+    assert [item["title"] for item in created_records] == [
+        "El dret a morir [en-gb]",
+        "El dret a morir [es]",
+    ]
+    assert [req.title for req in created] == [
+        "El dret a morir [en-gb]",
+        "El dret a morir [es]",
+    ]
+    assert all(req.metadata["translation_provider"] == "principal_agent" for req in created)

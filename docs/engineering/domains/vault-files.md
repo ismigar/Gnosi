@@ -945,3 +945,9 @@ Generated view snapshot serializers escape HTML comment openers in list items, t
 The editor and Markdown preview initially collapse nested list items. Use the disclosure control to inspect children. The editor also supports `Alt+Enter`. Folding leaves the saved list intact.
 
 The processing dialog explains estimation failures and which checks remain unfinished when publishing with warnings. Joint reviews keep every objection when splitting a group. A single note goes to manual review after three failed attempts or when more than six findings remain. Other notes can proceed. Eligible review phases reuse the common prompt prefix while keeping the individual inputs and response schema.
+
+## Document tabs and record operations
+
+The desktop menu sends `gnosi:new-page` to open the creation form and `gnosi:quick-open-document` to open the document picker. On macOS, use `Command+N` and `Command+T` respectively. The form suggests the active parent or table. For a table, choose a template or a blank record. Pressing Enter while templates load waits for the selection to resolve.
+
+Card actions open outside the card so they remain visible on short records. The embedded table shows a notification while moving records to the trash. Row translation runs the synchronous field translator through `asyncio.to_thread` to keep the request event loop available.

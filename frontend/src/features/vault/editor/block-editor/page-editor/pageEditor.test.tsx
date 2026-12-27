@@ -182,6 +182,32 @@ describe('page shell, navigation and knowledge contracts', () => {
     expect(spellButton?.getAttribute('aria-label')).toBe('editor.spellcheck_disabled');
     expect(spellButton?.className).toContain('text-[var(--text-secondary)]');
   });
+  it('renders a single unified sticky menu outside the title row and folds pills on narrow panes', async () => {
+    const onCrumb = vi.fn();
+    await mount({ view: true, breadcrumbs: [{ label: 'Coneixement', onClick: onCrumb }, { label: 'Recursos', onClick: onCrumb }] });
+    expect(container.querySelectorAll('[aria-label="shell.page_options"]')).toHaveLength(1);
+    expect(container.querySelector('.vault-page-title-actions')).toBeNull();
+    expect(container.querySelector('.vault-page-compact-header--top')).not.toBeNull();
+    expect(container.querySelector('.vault-page-compact-header__identity')).toBeNull();
+    act(() => { state().setContentWidth(400); });
+    expect(container.querySelector('.vault-page-compact-header--stacked')).not.toBeNull();
+    act(() => { element('[aria-label="editor.add_cover"]', HTMLButtonElement).click(); });
+    expect(state().isCoverPickerOpen).toBe(true);
+    act(() => { state().setIsCoverPickerOpen(false); state().setContentWidth(1100); });
+    expect(container.querySelector('.vault-page-compact-header--stacked')).toBeNull();
+    const crumbButtons = container.querySelectorAll<HTMLButtonElement>('.vault-page-breadcrumbs button');
+    expect([...crumbButtons].map((btn) => btn.textContent)).toEqual(['Coneixement', 'Recursos']);
+    act(() => { crumbButtons[1]?.click(); });
+    expect(onCrumb).toHaveBeenCalledTimes(1);
+    act(() => { state().setIsPageHeaderCompact(true); });
+    expect(container.querySelectorAll('[aria-label="shell.page_options"]')).toHaveLength(1);
+    expect(container.querySelector('.vault-page-compact-header--top')).toBeNull();
+    expect(container.querySelector('.vault-page-compact-header__identity')).not.toBeNull();
+    act(() => { state().setContentWidth(380); });
+    expect(container.querySelector('.vault-page-spell-action')).toBeNull();
+    expect(container.querySelector('.vault-page-ai-action')).toBeNull();
+    expect(container.querySelectorAll('[aria-label="shell.page_options"]')).toHaveLength(1);
+  });
   it('hides knowledge panels and skips their requests on dashboard pages', async () => {
     await mount({ view: true, initialMetadata: { title: 'Dashboard', is_dashboard: true } });
     expect(container.querySelector('.vault-page-summary-grid')).toBeNull();

@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { dispatchWindowEvent } from '../../../shared/platform/browser-events';
+import { VaultDocumentTabs } from './VaultDocumentTabs';
 import { VaultShell } from './VaultShell';
 
 
@@ -143,5 +144,28 @@ describe('VaultShell', () => {
         renderShell();
 
         expect(container.textContent).not.toContain('Knowledge');
+    });
+
+    it('portals active document tabs directly into the unified top header bar', () => {
+        renderShell({
+            children: (
+                <VaultDocumentTabs
+                    activeTabId="one"
+                    onTabClose={vi.fn()}
+                    onTabSelect={vi.fn()}
+                    onToggleSplit={vi.fn()}
+                    tabs={[
+                        { id: 'one', title: 'Zettelkasten' },
+                        { id: 'two', title: 'Notes' },
+                    ]}
+                />
+            ),
+        });
+
+        const header = container.querySelector<HTMLElement>('.vault-shell__header');
+        expect(header?.querySelector('.vault-document-tabs--in-header')).not.toBeNull();
+        expect(header?.textContent).toContain('Zettelkasten');
+        expect(header?.textContent).toContain('Notes');
+        expect(header?.textContent).not.toContain('Knowledge');
     });
 });

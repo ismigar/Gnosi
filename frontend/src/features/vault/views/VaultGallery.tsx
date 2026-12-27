@@ -236,6 +236,7 @@ function VaultGalleryContent({
                     key={`${note.id}-${String(flatIndex)}`}
                     localeSettings={localeSettings}
                     note={note}
+                    onDeletePage={onDeletePage}
                     onKeyDown={navigation.handleCardKeyDown}
                     onNoteSelect={onNoteSelect}
                     onOpenParallel={onOpenParallel}

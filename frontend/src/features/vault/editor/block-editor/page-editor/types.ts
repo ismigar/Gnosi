@@ -1,4 +1,4 @@
-import type { ComponentType, Dispatch, RefObject, SetStateAction } from 'react';
+import type { ComponentType, Dispatch, ReactNode, RefObject, SetStateAction } from 'react';
 import type { EffectiveTheme } from '../../../../../shared/hooks/useTheme';
 import type { FieldFormat } from '../../../../../shared/records/model/formatUtils';
 import type { VaultEditorContextValue, VaultEditorRegistry } from '../../../../../shared/editor/VaultEditorContext';
@@ -88,6 +88,7 @@ export interface PageEditorProps {
   brainTableId?: string | null;
   onOpenViewConfig?: (view: Record<string, unknown>, onSaved?: (view: Record<string, unknown>) => void) => unknown;
   pageActions?: PageActionsConfig | null;
+  breadcrumbs?: readonly { readonly label: ReactNode; readonly onClick: () => void }[];
   isActivePage?: boolean;
   EditorInner: ComponentType<PageEditorBodyProps>;
 }
