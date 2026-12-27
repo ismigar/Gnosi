@@ -306,3 +306,25 @@ it('renders comment-defined views inside their columns and omits formula bar in 
   expect(columns[1]?.textContent).toContain('Right View');
   expect(container.querySelector('.table-formula-bar')).toBeNull();
 });
+
+it('renders structured contributors in an embedded table without a field schema', async () => {
+  const board = page('board', 'Board', { is_dashboard: true });
+  vi.mocked(fetchHomeKnowledgeCatalog).mockResolvedValue({ pages: [board], complete: true });
+  vi.mocked(fetchVaultPage).mockResolvedValue({ ...board, content: '{}', etag: 'etag' });
+  vi.mocked(fetchPageViews).mockResolvedValue({ page_id: board.id, sections: [
+    { section_id: 'books', source_table_id: 'books', columns: ['title', 'Contributors'], heading: 'Books' },
+  ] });
+  vi.mocked(fetchVaultPagesByTable).mockResolvedValue([
+    page('one', 'First book', { Contributors: [{ nom: 'Ada', cognom1: 'Lovelace' }, { nom: 'Grace', cognom1: 'Hopper' }] }),
+    page('two', 'Second book', { Contributors: ['Editorial', { nom: 'Joan', cognom1: 'Vila', cognom2: 'Puig' }] }),
+  ]);
+  const view = mount('board');
+  await settle();
+  const text = view.container.textContent;
+  for (const label of ['First book', 'Ada Lovelace', 'Grace Hopper', 'Second book', 'Editorial', 'Joan Vila Puig']) {
+    expect(text).toContain(label);
+  }
+  expect(text).not.toContain('[object Object]');
+  expect(text).not.toContain('view_error.title');
+  view.unmount();
+});
