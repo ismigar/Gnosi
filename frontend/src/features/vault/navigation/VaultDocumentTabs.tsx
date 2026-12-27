@@ -103,7 +103,11 @@ export function VaultDocumentTabs({
     );
     const sensors = useSensors(
         useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-        useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+        useSensor(KeyboardSensor, {
+            coordinateGetter: sortableKeyboardCoordinates,
+            // Enter selects the tab. Space starts keyboard reordering.
+            keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter', 'Tab'] },
+        }),
     );
     const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/u.test(
         navigator.userAgent,

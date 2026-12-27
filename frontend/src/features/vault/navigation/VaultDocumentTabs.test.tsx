@@ -76,9 +76,13 @@ describe('VaultDocumentTabs', () => {
 
         const secondLabel = Array.from(container.querySelectorAll('span'))
             .find((element) => element.textContent === 'Second');
-        const secondTab = secondLabel?.closest<HTMLDivElement>('div[role="button"]');
-        if (!secondTab) throw new Error('Second sortable tab missing');
-        act(() => { secondTab.click(); });
+        const select = secondLabel?.closest('button');
+        const secondTab = select?.parentElement;
+        if (!select || !secondTab) throw new Error('Second sortable tab missing');
+        expect(select.querySelector('button')).toBeNull();
+        expect(secondTab.closest('[role="button"], button')).toBeNull();
+        expect(container.querySelector('button[aria-current="page"]')?.textContent).toBe('First');
+        act(() => { select.click(); });
         expect(onTabSelect).toHaveBeenCalledWith('two');
 
         const splitButton = Array.from(secondTab.querySelectorAll('button'))
@@ -90,6 +94,7 @@ describe('VaultDocumentTabs', () => {
         act(() => { closeButton.click(); });
         expect(onToggleSplit).toHaveBeenCalledWith('two');
         expect(onTabClose).toHaveBeenCalledWith('two');
+        expect(onTabSelect).toHaveBeenCalledTimes(1);
     });
 
     it('opens the current wiki parent with Cmd+N, focuses title and dismisses directly', () => {
