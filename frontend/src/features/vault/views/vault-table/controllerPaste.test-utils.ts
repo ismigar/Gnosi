@@ -1,6 +1,7 @@
 import { act } from 'react';
 import { expect, it, vi } from 'vitest';
 import { transportFetch } from '../../../../shared/api/transports';
+import { pushModalLayer } from '../../../../shared/hooks/useModalKeyboard';
 import type { VaultTableProps } from './types';
 import type { TableController } from './useTableController';
 
@@ -10,6 +11,29 @@ type MountController = (extra?: Partial<VaultTableProps>) => {
 };
 
 export function registerControllerPasteTests(mountController: MountController) {
+  it('lets the browser copy selected dialog text before resuming cell shortcuts', () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const table = mountController();
+    act(() => { table.model().setActiveCell({ rowId: 'a', field: 'Text' }); table.model().claimKeyboard(); });
+    const dialog = document.body.appendChild(document.createElement('div'));
+    dialog.textContent = 'Translation instructions';
+    const modal = pushModalLayer({ current: dialog });
+    const copy = () => document.body.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'c', metaKey: true, bubbles: true, cancelable: true,
+    }));
+    try {
+      window.getSelection()?.selectAllChildren(dialog);
+      expect(copy()).toBe(true);
+      expect(writeText).not.toHaveBeenCalled();
+    } finally {
+      window.getSelection()?.removeAllRanges();
+      dialog.remove();
+      modal.release();
+    }
+    expect(copy()).toBe(false);
+    expect(writeText).toHaveBeenCalledWith('alpha');
+  });
   it('fills the selected range with relative formulas and preserves the source', async () => {
     const table = mountController({ notes: [
       { id: 'one', title: 'One', metadata: { Score: '=B1*2' } },
