@@ -40,7 +40,7 @@ const {t, automationsEnabled, isAdmin, scrollContainerRef, selectedControlTab, s
             </AppHeader>
 
             <div
-                ref={scrollContainerRef}
+                ref={scrollContainerRef} data-visit-scroll="control"
                 tabIndex={0}
                 className="flex-1 overflow-y-auto overflow-x-hidden outline-none focus:outline-none bg-[var(--bg-primary)]"
             >
@@ -53,11 +53,9 @@ const {t, automationsEnabled, isAdmin, scrollContainerRef, selectedControlTab, s
                     activeId={selectedControlTab}
                     onChange={setSelectedControlTab}
                     items={[
-                        ...((automationsEnabled || state.aiEnabled) ? [
-                            { id: 'schedulers', icon: Clock3, label: t('activity.schedules') },
-                            { id: 'history', icon: History, label: t('activity.runs') },
-                            { id: 'approvals', icon: ShieldCheck, label: t('activity.approvals') },
-                        ] : []),
+                        ...(automationsEnabled ? [{ id: 'schedulers', icon: Clock3, label: t('activity.schedules') }] : []),
+                        ...(automationsEnabled || state.aiEnabled ? [{ id: 'history', icon: History, label: t('activity.runs') }] : []),
+                        ...(state.aiEnabled ? [{ id: 'approvals', icon: ShieldCheck, label: t('activity.approvals') }] : []),
                         ...(isAdmin && gnosiMode === 'org'
                             ? [{ id: 'admin', icon: Users, label: t('dashboard.tab_admin') }]
                             : [])

@@ -192,7 +192,7 @@ export function AgentsPanel({ context, onSelectSkill, onOpenActivity, focusedPro
         setDraft(prev => ({ ...prev, ai: { ...prev.ai, agents, active_agent_id: principalId } }));
       }} />}
     {onOpenActivity && <div style={{ marginTop: '24px' }}>
-      <button type="button" className="btn-gnosi btn-gnosi-secondary" onClick={onOpenActivity}>
+      <button data-settings-activity type="button" className="btn-gnosi btn-gnosi-secondary" onClick={onOpenActivity}>
         <Clock3 size={16} />{t('activity.open_activity')}
       </button>
     </div>}

@@ -151,7 +151,7 @@ export const CalendarSidebarLeft = ({
                 </span>
                 <button
                     onClick={() => {
-                        emitAppEvent('open-settings', 'integrations');
+                        emitAppEvent('open-settings', 'calendar');
                     }}
                     className="p-1 hover:bg-[var(--bg-secondary)] rounded text-[var(--text-tertiary)] hover:text-[var(--gnosi-primary)] transition-colors"
                     title={t('add_calendar', "Add calendar")}

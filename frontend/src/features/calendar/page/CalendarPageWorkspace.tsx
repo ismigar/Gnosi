@@ -1,3 +1,4 @@
+import { formatLocalDate } from './calendarPageModel';
 import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { DigitalBrainCalendar } from '../components/DigitalBrainCalendar';
 import { CalendarSidebarLeft } from '../components/CalendarSidebarLeft';
@@ -57,7 +58,10 @@ export function CalendarPageWorkspace({ controller }: {controller: CalendarPageC
                                 onRefresh={() => { void fetchPages(); }}
                                 calendarRef={calendarRef}
                                 onTitleChange={setCurrentTitle}
-                                onDatesSet={(range) => { setDateRange(prev =>
+                                onDatesSet={(range) => {
+                                  const date = calendarRef.current?.getApi().getDate();
+                                  if (date) controller.setAnchor(formatLocalDate(date));
+                                  setDateRange(prev =>
                                     prev?.start === range.start && prev.end === range.end ? prev : range
                                 ); }}
                                 onDateClick={(date) => {

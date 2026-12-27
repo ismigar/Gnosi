@@ -1,3 +1,4 @@
+import { useVisitState } from '../../../shared/routing/visits';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type FullCalendar from '@fullcalendar/react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -21,12 +22,13 @@ export function useCalendarPage() {
     const { date: initialDate, eventId, source, instance } = readCalendarDayLink(location.pathname, location.search);
     const isCompact = useMediaQuery('(max-width: 1023px)');
     const calendarRef = useRef<FullCalendar | null>(null);
+    const [anchor, setAnchor] = useVisitState('calendar.anchor', initialDate);
     const [dateRange, setDateRange] = useState<{start: string; end: string} | null>(null);
     const [currentTitle, setCurrentTitle] = useState('');
-    const [activeView, setActiveView] = useState(() => isCompact || initialDate ? 'timeGridDay' : 'dayGridMonth');
-    const [searchQuery, setSearchQuery] = useState('');
-    const [showLeftSidebar, setShowLeftSidebar] = useState(true);
-    const [showRightSidebar, setShowRightSidebar] = useState(false);
+    const [activeView, setActiveView] = useVisitState('calendar.activeView', () => isCompact || initialDate ? 'timeGridDay' : 'dayGridMonth');
+    const [searchQuery, setSearchQuery] = useVisitState('calendar.searchQuery', '');
+    const [showLeftSidebar, setShowLeftSidebar] = useVisitState('calendar.showLeftSidebar', true);
+    const [showRightSidebar, setShowRightSidebar] = useVisitState('calendar.showRightSidebar', false);
     const [isGlobalSearchOpen, setIsGlobalSearchOpen] = useState(false);
     const [remindersEnabled, setRemindersEnabled] = useState(false);
     const [remindersLead, setRemindersLead] = useState(10);
@@ -55,14 +57,14 @@ export function useCalendarPage() {
         let active = true;
         queueMicrotask(() => { if (active) { setShowLeftSidebar(false); setShowRightSidebar(false); } });
         return () => { active = false; };
-    }, [isCompact]);
+    }, [isCompact, setShowLeftSidebar, setShowRightSidebar]);
     useEffect(() => subscribeWindowEvent('keydown', (event) => {
         if ((event.metaKey || event.ctrlKey) && event.key === 'k') {
             event.preventDefault(); setIsGlobalSearchOpen((open) => !open);
         }
         if (event.key === '.') setShowRightSidebar((open) => !open);
         if (event.key === ',') calendarRef.current?.getApi().today();
-    }), []);
+    }), [setShowRightSidebar]);
     const applyReminders = useEffectEvent(() => {
         const settings = reminderSettingsQuery.data;
         if (!aiMeetingsEnabled || !settings) return;
@@ -86,6 +88,6 @@ export function useCalendarPage() {
     const handleNext = () => calendarRef.current?.getApi().next();
     const handleToday = () => calendarRef.current?.getApi().today();
     const handleViewChange = (view: string) => { calendarRef.current?.getApi().changeView(view); setActiveView(view); };
-    return { ...sources, ...actions, ...recurrence, t, navigate, aiMeetingsEnabled, isCompact, calendarRef, initialDate, dateRange, setDateRange, currentTitle, setCurrentTitle, activeView, searchQuery, setSearchQuery, showLeftSidebar, setShowLeftSidebar, showRightSidebar, setShowRightSidebar, isGlobalSearchOpen, setIsGlobalSearchOpen, remindersEnabled, remindersLead, saveReminderSettings, handlePrev, handleNext, handleToday, handleViewChange };
+    return { ...sources, ...actions, ...recurrence, t, navigate, aiMeetingsEnabled, isCompact, calendarRef, initialDate: anchor, setAnchor, dateRange, setDateRange, currentTitle, setCurrentTitle, activeView, searchQuery, setSearchQuery, showLeftSidebar, setShowLeftSidebar, showRightSidebar, setShowRightSidebar, isGlobalSearchOpen, setIsGlobalSearchOpen, remindersEnabled, remindersLead, saveReminderSettings, handlePrev, handleNext, handleToday, handleViewChange };
 }
 export type CalendarPageController = ReturnType<typeof useCalendarPage>;

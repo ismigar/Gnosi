@@ -1,3 +1,4 @@
+import { useVisitState } from '../routing/visits';
 import { LoadingIndicator } from '../ui/loading/ActivityIndicator';
 import { ModalPortal } from '../ui/ModalPortal';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -156,8 +157,8 @@ function OpenGlobalSearchModal({
   tables,
 }: OpenGlobalSearchModalProps): React.JSX.Element {
   const { t } = useTranslation();
-  const [query, setQuery] = useState('');
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [query, setQuery] = useVisitState('search.query', '');
+  const [selectedIndex, setSelectedIndex] = useVisitState('search.index', 0);
   const [saved, setSaved] = useState(loadSavedSearches);
   const inputRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -267,7 +268,7 @@ function OpenGlobalSearchModal({
         onClose();
       }
     }
-  }), [filteredNotes, onClose, onNoteSelect, selectedIndex]);
+  }), [filteredNotes, onClose, onNoteSelect, selectedIndex, setSelectedIndex]);
 
   const updateQuery = (nextQuery: string): void => {
     setQuery(nextQuery);

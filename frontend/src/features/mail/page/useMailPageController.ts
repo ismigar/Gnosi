@@ -1,3 +1,4 @@
+import { useVisitState } from '../../../shared/routing/visits';
 import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -132,18 +133,30 @@ function initialMailboxSidebar(): boolean {
 export function useMailPageController(): MailPageController {
   const { t } = useTranslation();
   const isCompact = useMediaQuery('(max-width: 767px)');
-  const [selectedMail, setSelectedMail] = useState<MailPageMessage | null>(null);
-  const [selectedAccount, setSelectedAccount] = useState<MailAccount | null>(null);
+  const [messageKey, setMessageKey] = useVisitState<string | null>('mail.selection', null);
+  const [openedMail, setOpenedMail] = useState<MailPageMessage | null>(null);
+  const setSelectedMail = useCallback((mail: MailPageMessage | null) => {
+    setMessageKey(mail ? mailMessageIdentity(mail) : null);
+    setOpenedMail(mail);
+  }, [setMessageKey]);
+  const [accountId, setAccountId] = useVisitState<string | null | undefined>('mail.account', undefined);
+  const [fallbackAccount, setFallbackAccount] = useState<MailAccount | null>(null);
+  const setSelectedAccount = useCallback((account: MailAccount | null) => {
+    setAccountId(account ? accountKey(account) : null);
+  }, [setAccountId]);
   const [accounts, setAccounts] = useState<MailAccount[]>([]);
+  const selectedAccount = accountId === undefined ? fallbackAccount
+    : accounts.find(account => accountKey(account) === accountId) ?? null;
   const [accountsLoading, setAccountsLoading] = useState(true);
-  const [activeFolder, setActiveFolder] = useState<string | null>('INBOX');
-  const [activeCategory, setActiveCategory] = useState<string | null>(null);
-  const [activeView, setActiveView] = useState<MailView | null>(null);
-  const [activeTagId, setActiveTagId] = useState<string | null>(null);
+  const [activeFolder, setActiveFolder] = useVisitState<string | null>('mail.activeFolder', 'INBOX');
+  const [activeCategory, setActiveCategory] = useVisitState<string | null>('mail.activeCategory', null);
+  const [activeView, setActiveView] = useVisitState<MailView | null>('mail.activeView', null);
+  const [activeTagId, setActiveTagId] = useVisitState<string | null>('mail.activeTagId', null);
   const [isComposing, setIsComposing] = useState(false);
   const [composeData, setComposeData] = useState<MailComposeData | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useVisitState('mail.searchQuery', '');
   const [messages, setMessagesState] = useState<readonly MailPageMessage[]>([]);
+  const selectedMail = openedMail ?? (messageKey ? messages.find(mail => mailMessageIdentity(mail) === messageKey) ?? null : null);
   const [hiddenAccounts, setHiddenAccounts] = useState<string[]>(() => readStorage(hiddenAccountsKey) ?? []);
   const visibleAccounts = useMemo(() => accounts.filter(account =>
     !hiddenAccounts.includes(accountKey(account))
@@ -156,7 +169,7 @@ export function useMailPageController(): MailPageController {
       ? current.filter(value => value !== key) : [...current, key]);
     setSelectedMail(null);
     setMessagesState([]);
-  }, []);
+  }, [setSelectedMail]);
   useEffect(() => { writeStorage(hiddenAccountsKey, hiddenAccounts); }, [hiddenAccounts]);
   const [sidebarState, setSidebarState] = useState<MailboxSidebarState>(() => ({
     compact: isCompact,
@@ -196,7 +209,7 @@ export function useMailPageController(): MailPageController {
         const catalog = buildMailAccountCatalog(document);
         setAccounts(catalog.accounts);
         setIdentities(catalog.identities);
-        setSelectedAccount(catalog.selectedAccount);
+        setFallbackAccount(catalog.selectedAccount);
         setDefaultAccount(catalog.defaultAccount);
       })
       .catch((error: unknown) => {
@@ -284,7 +297,7 @@ export function useMailPageController(): MailPageController {
     if (event.key === 'Escape' && !isComposing && selectedMail) {
       setSelectedMail(null);
     }
-  }), [isComposing, selectedMail]);
+  }), [isComposing, selectedMail, setSelectedMail]);
 
   const handleMailRead = useCallback((mail: MailIdentityMessage) => {
     setReadMail(mail);
@@ -294,7 +307,7 @@ export function useMailPageController(): MailPageController {
     setRemovedMail(mail);
     setSelectedMail(null);
     refreshCounts();
-  }, [refreshCounts]);
+  }, [refreshCounts, setSelectedMail]);
   const handleActionDone = useCallback((
     mailId?: string,
     actionType?: string,
@@ -312,7 +325,7 @@ export function useMailPageController(): MailPageController {
       && email
       && (actionType === 'trash' || actionType === 'archive')
     ) recordUndo(actionType, mailId, email, extra, mail);
-  }, [refreshCounts, messages, recordUndo]);
+  }, [refreshCounts, messages, recordUndo, setSelectedMail]);
 
   const closeSidebarOnCompact = useCallback(() => {
     if (isCompact) setShowMailboxSidebar(false);
@@ -324,12 +337,12 @@ export function useMailPageController(): MailPageController {
     setActiveTagId(null);
     setSelectedMail(null);
     closeSidebarOnCompact();
-  }, [closeSidebarOnCompact]);
+  }, [closeSidebarOnCompact, setActiveCategory, setActiveFolder, setActiveTagId, setActiveView, setSelectedMail]);
   const handleSelectTag = useCallback((tagId: string | null) => {
     setActiveTagId(tagId);
     setSelectedMail(null);
     closeSidebarOnCompact();
-  }, [closeSidebarOnCompact]);
+  }, [closeSidebarOnCompact, setActiveTagId, setSelectedMail]);
   const handleSelectCategory = useCallback((category: string) => {
     setActiveCategory(category);
     setActiveFolder(null);
@@ -337,7 +350,7 @@ export function useMailPageController(): MailPageController {
     setSelectedMail(null);
     setIsComposing(false);
     closeSidebarOnCompact();
-  }, [closeSidebarOnCompact]);
+  }, [closeSidebarOnCompact, setActiveCategory, setActiveFolder, setActiveView, setSelectedMail]);
   const handleSelectView = useCallback((view: MailView | null) => {
     setActiveView(view);
     setActiveFolder(view ? null : 'INBOX');
@@ -345,7 +358,7 @@ export function useMailPageController(): MailPageController {
     setSelectedMail(null);
     setIsComposing(false);
     closeSidebarOnCompact();
-  }, [closeSidebarOnCompact]);
+  }, [closeSidebarOnCompact, setActiveCategory, setActiveFolder, setActiveView, setSelectedMail]);
   const handleCompose = useCallback(() => {
     setSelectedMail(null);
     const effectiveAccount = selectedAccount ?? defaultAccount;
@@ -353,7 +366,7 @@ export function useMailPageController(): MailPageController {
     setComposeData(prefix ? { initialSubject: prefix } : null);
     setIsComposing(true);
     closeSidebarOnCompact();
-  }, [closeSidebarOnCompact, defaultAccount, selectedAccount]);
+  }, [closeSidebarOnCompact, defaultAccount, selectedAccount, setSelectedMail]);
   const handleOpenComposer = useCallback((data?: MailComposeData | null) => {
     setComposeData(data || null);
     setIsComposing(true);
@@ -372,7 +385,7 @@ export function useMailPageController(): MailPageController {
     }
     setIsComposing(false);
     setSelectedMail(mail);
-  }, []);
+  }, [setSelectedMail]);
   const handleRecordAction = useCallback((
     type: string,
     mailId: string,
@@ -388,7 +401,7 @@ export function useMailPageController(): MailPageController {
     ) {
       setSelectedMail(adjacentMail(messages, mail));
     }
-  }, [messages, recordUndo, selectedMail]);
+  }, [messages, recordUndo, selectedMail, setSelectedMail]);
 
   return {
     accounts,

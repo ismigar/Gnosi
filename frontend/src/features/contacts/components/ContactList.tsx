@@ -116,7 +116,7 @@ export default function ContactList({
       </div>
 
       <div
-        className="contact-list__items"
+        className="contact-list__items" data-visit-scroll="contacts"
         style={{
           display: 'flex',
           flex: 1,

@@ -102,7 +102,7 @@ export default function HomeCanvas({ preferences, onSave, onReload }: Props) {
                 <GnosiToggle active={editing} onChange={() => { toggleEditing(!editing); }} label={t('home_canvas.edit')} />
             </div>
         </HomeHeader>
-        <div className="home-page__content">
+        <div data-visit-scroll="home" className="home-page__content">
             {error && <div className="home-message" role="alert">{t(error === 'conflict' ? 'home_canvas.conflict' : 'home_canvas.save_error')}
                 {error === 'conflict' && <button type="button" className="btn-gnosi home-button" onClick={() => { void reload(); }}>{t('home_canvas.load_saved')}</button>}
                 {error === 'save' && <button type="button" className="btn-gnosi home-button" disabled={saving} onClick={() => { queuedRef.current = blocks; void flushSave(); }}>{t('home_canvas.retry')}</button>}

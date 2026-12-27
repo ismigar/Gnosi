@@ -1,3 +1,4 @@
+import { useVisitState } from '../../../shared/routing/visits';
 import type { SettingsDraft, SettingsIntegrations, SettingsCalendars, SettingsDatabases, SettingsTables, SettingsGraphNodes, SettingsModel, AgentDraft, Confirmation, TableColor, Timer, SettingsTranslate } from './types';
 import type { AiUsage } from '../../../shared/api/ai';
 import { useApi } from '../../../shared/api/use-api';
@@ -36,18 +37,19 @@ export function useSettingsState(props: GlobalSettingsModalProps) {
   const [activeTab, setActiveTab] = useState(
     initialTab === 'newsletters' ? 'reader' : initialTab === 'voice' ? 'ai' : initialTab,
   );
-  const [readerSection, setReaderSection] = useState(
+  const [readerSection, setReaderSection] = useVisitState('settings.reader.tab',
     initialTab === 'newsletters' ? 'subscriptions' : 'podcast',
   );
-  const [aiSection, setAiSection] = useState(initialTab === 'voice' ? 'voice' : 'agents');
+  const [aiSection, setAiSection] = useState(initialTab === 'voice' ? 'voice' : props.initialAiSection ?? 'agents');
   const [generalSection, setGeneralSection] = useState('system');
-  const [mailSection, setMailSection] = useState('accounts');
+  const [mailSection, setMailSection] = useVisitState('settings.mail.tab', 'accounts');
   const [graphSection, setGraphSection] = useState('engine');
   const [socialSection, setSocialSection] = useState('networks');
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(
     () => ['api', 'plugins'].includes(initialTab) || Boolean(pluginForSettingsTab(initialTab)) || Boolean(initialPluginId)
   );
   const [integrations, setIntegrations] = useState<SettingsIntegrations>({ calendars: [], contacts: [], mail_accounts: [] });
+  const [hydration, setHydration] = useState<'loading' | 'ready' | 'error'>('loading');
   const configLoadedRef = useRef(false);
   const integrationsLoadedRef = useRef(false);
   const identityLoadedRef = useRef(false);
@@ -86,7 +88,7 @@ export function useSettingsState(props: GlobalSettingsModalProps) {
     activeTab, setActiveTab, readerSection, setReaderSection, aiSection, setAiSection,
     generalSection, setGeneralSection, mailSection, setMailSection, graphSection, setGraphSection,
     socialSection, setSocialSection, isAdvancedOpen, setIsAdvancedOpen, integrations, setIntegrations,
-    configLoadedRef, integrationsLoadedRef, identityLoadedRef, hydrationGenerationRef, googleSubCalendars,
+    hydrated: hydration === 'ready', hydrationFailed: hydration === 'error', setHydration, configLoadedRef, integrationsLoadedRef, identityLoadedRef, hydrationGenerationRef, googleSubCalendars,
     setGoogleSubCalendars, databases, setDatabases, tables, setTables, graphNodes,
     setGraphNodes, graphNodesLoading, setGraphNodesLoading, graphNodesFetchedRef, aiRegistry, setAiRegistry,
     aiUsage, setAiUsage, isUsageHistoryOpen, setIsUsageHistoryOpen, monthlyCostCap, setMonthlyCostCap,

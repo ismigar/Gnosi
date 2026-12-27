@@ -1,3 +1,4 @@
+import { VisitGuard } from '../shared/routing/VisitHistory';
 import { StrictMode, type PropsWithChildren } from 'react';
 import { BrowserRouter, useLocation } from 'react-router-dom';
 import { AuthProvider } from '../features/auth/context/AuthProvider';
@@ -14,7 +15,7 @@ export function AppProviders({ children }: PropsWithChildren) {
     <StrictMode>
       <ApiProvider>
         <BrowserRouter>
-          <RoutedSessionProvider>{children}</RoutedSessionProvider>
+          <VisitGuard><RoutedSessionProvider>{children}</RoutedSessionProvider></VisitGuard>
         </BrowserRouter>
       </ApiProvider>
     </StrictMode>

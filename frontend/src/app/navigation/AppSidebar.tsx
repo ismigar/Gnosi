@@ -1,3 +1,6 @@
+import { canUseCommand } from '../../shared/commands/navigationCatalog';
+import { useApi } from '../../shared/api/use-api';
+import { useVisits, type SettingsPlace } from '../../shared/routing/visits';
 import { hasOpenModal } from '../../shared/hooks/useModalKeyboard';
 import { useCloseActiveSurface } from '../../shared/platform/close-active-surface';
 import {
@@ -56,11 +59,12 @@ import {
 
 
 interface GlobalSettingsModalProps {
+    readonly initialAiSection?: string;
     readonly initialAgentId: string | null;
     readonly initialPluginId: string | null;
     readonly initialTab: string;
     readonly isOpen: boolean;
-    readonly onClose: () => void;
+    readonly onClose: (remember?: boolean) => void;
     readonly sidebarNavigation: {
         readonly items: readonly SidebarNavItem[];
         readonly onMovePinned: (route: string, target: string) => void;
@@ -93,7 +97,12 @@ export function AppSidebar() {
     const [settingsTab, setSettingsTab] = useState(initialSettingsRequest.tab);
     const [settingsPluginId, setSettingsPluginId] = useState<string | null>(null);
     const [settingsAgentId, setSettingsAgentId] = useState<string | null>(null);
+    const history = useVisits();
+    const visit = history?.current;
+    const [lastOverlay, setLastOverlay] = useState(visit?.overlay);
+    const [aiSection, setAiSection] = useState<string>();
     const [gnosiMode, setGnosiMode] = useState('personal');
+    const { role } = useApi();
     const isPersonal = gnosiMode === 'personal';
     const [quickAccessOpen, setQuickAccessOpen] = useState(false);
     const mobileToggleRef = useRef<HTMLButtonElement>(null);
@@ -106,6 +115,21 @@ export function AppSidebar() {
     const location = useLocation();
     const { user, logout } = useAuth();
     const { isEnabled, getPluginSettings, setPluginSettings } = usePlugins();
+    const showSettings = (place?: SettingsPlace) => {
+        setSettingsOpen(Boolean(place));
+        setSettingsTab(place?.tab ?? 'general');
+        setSettingsAgentId(place?.agentId ?? null);
+        setSettingsPluginId(place?.pluginId ?? null);
+        setAiSection(place?.aiSection);
+    };
+    if (visit?.overlay !== lastOverlay) {
+        setLastOverlay(visit?.overlay);
+        const place = visit?.overlay.place;
+        if (place?.pluginId && !isEnabled(place.pluginId)) {
+            visit?.overlay.remember();
+            showSettings({ tab: 'plugins' });
+        } else showSettings(place && { ...place, pluginId: null });
+    }
     const visibleNavItems = useMemo(
         () => navItems.filter((item) => !item.pluginId || isEnabled(item.pluginId)),
         [isEnabled],
@@ -150,9 +174,8 @@ export function AppSidebar() {
     }, []);
 
     useCloseActiveSurface(() => {
-        setSettingsOpen(false);
-        setSettingsPluginId(null);
-        setSettingsAgentId(null);
+        if (visit?.overlay.actions) visit.overlay.actions.close();
+        else showSettings();
         return true;
     }, settingsOpen, 'overlay');
 
@@ -215,7 +238,7 @@ export function AppSidebar() {
         if (params.get('auth')) {
             // Clean up URL params without refreshing
             const newUrl = window.location.pathname;
-            window.history.replaceState({}, '', newUrl);
+            window.history.replaceState(window.history.state, '', newUrl);
         }
 
         const handleOpenSettings = (detail: OpenSettingsEventDetail): void => {
@@ -224,6 +247,7 @@ export function AppSidebar() {
             if (detail && !agentId) setSettingsTab(typeof detail === 'string' ? detail : detail.tab || 'general');
             setSettingsPluginId(target?.pluginId ?? null);
             setSettingsAgentId(agentId);
+            setAiSection(target?.aiSection);
             setSettingsOpen(true);
         };
         return subscribeAppEvent('open-settings', handleOpenSettings);
@@ -321,6 +345,7 @@ export function AppSidebar() {
                     showQuickAccess={quickAccessItems.length > 0}
                 />
                 <SidebarFooter
+                    showDashboard={canUseCommand('nav-dashboard', isEnabled, role, !isPersonal)}
                     isPersonal={isPersonal}
                     onLogout={handleLogout}
                     onOpenSettings={openSettings}
@@ -341,11 +366,11 @@ export function AppSidebar() {
                 <Suspense fallback={null}>
                     <GlobalSettingsModal
                         isOpen={settingsOpen}
-                        onClose={() => {
-                            setSettingsOpen(false);
-                            setSettingsPluginId(null);
-                            setSettingsAgentId(null);
+                        onClose={remember => {
+                            if (!remember) history?.discard();
+                            showSettings();
                         }}
+                        initialAiSection={aiSection}
                         initialAgentId={settingsAgentId}
                         initialTab={settingsAgentId ? 'ai' : settingsTab}
                         initialPluginId={settingsPluginId}

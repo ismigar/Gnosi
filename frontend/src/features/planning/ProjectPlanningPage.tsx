@@ -1,3 +1,4 @@
+import { useVisitState } from '../../shared/routing/visits';
 import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { pageReferenceTitle } from '../../shared/records/pageReferenceTitle';
 import { RefreshButton } from '../../shared/ui/actions/RefreshButton';
@@ -80,7 +81,7 @@ export default function ProjectPlanningPage() {
             return rows;
         },
     });
-    const [projectId, setProjectId] = useState(() => new URLSearchParams(window.location.search).get('project') || 'default');
+    const [projectId, setProjectId] = useVisitState('planning.projectId', () => new URLSearchParams(window.location.search).get('project') || 'default');
     const visibleProjects = projectTableId ? projectsQuery.data ?? [] : [];
     const selectedProjectId = projectTableId
         ? visibleProjects.find((project) => project.id === projectId)?.id

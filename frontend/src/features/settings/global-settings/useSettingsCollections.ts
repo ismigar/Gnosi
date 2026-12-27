@@ -22,7 +22,6 @@ export function useSettingsCollections() {
   const [newsletterAccountTesting, setNewsletterAccountTesting] = useState(false);
   const [newsletterAccountSyncing, setNewsletterAccountSyncing] = useState(false);
   const [newsletterPasswordDirty, setNewsletterPasswordDirty] = useState(false);
-  const newsletterAccountSaveTimerRef = useRef<Timer>(undefined);
   const lastSavedNewsletterAccountRef = useRef<string | null>(null);
   const [addAccountType, setAddAccountType] = useState<string | null>(null);
   const [addAccountEmail, setAddAccountEmail] = useState('');
@@ -93,7 +92,7 @@ export function useSettingsCollections() {
     newsletterType, setNewsletterType, newsletterStatus, setNewsletterStatus, newsletterOpmlLoading, setNewsletterOpmlLoading,
     newsletterOpmlRef, newsletterAccount, setNewsletterAccount, newsletterAccountLoaded, setNewsletterAccountLoaded, newsletterAccountStatus,
     setNewsletterAccountStatus, newsletterAccountTesting, setNewsletterAccountTesting, newsletterAccountSyncing, setNewsletterAccountSyncing, newsletterPasswordDirty,
-    setNewsletterPasswordDirty, newsletterAccountSaveTimerRef, lastSavedNewsletterAccountRef, addAccountType, setAddAccountType, addAccountEmail,
+    setNewsletterPasswordDirty, lastSavedNewsletterAccountRef, addAccountType, setAddAccountType, addAccountEmail,
     setAddAccountEmail, addAccountEmailBlurred, setAddAccountEmailBlurred, isManualGoogle, setIsManualGoogle, manualServer,
     setManualServer, manualPassword, setManualPassword, editingAccountId, setEditingAccountId, accountEditorTarget,
     setAccountEditorTarget, tableColorEditorTarget, setTableColorEditorTarget, syncingAccounts, setSyncingAccounts, syncErrorAccounts,

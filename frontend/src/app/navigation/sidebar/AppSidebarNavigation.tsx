@@ -78,6 +78,7 @@ export function SidebarRail({
 
 
 interface SidebarFooterProps {
+    readonly showDashboard: boolean;
     readonly isPersonal: boolean;
     readonly onLogout: () => Promise<void>;
     readonly onOpenSettings: () => void;
@@ -88,6 +89,7 @@ interface SidebarFooterProps {
 
 
 export function SidebarFooter({
+    showDashboard,
     isPersonal,
     onLogout,
     onOpenSettings,
@@ -101,7 +103,7 @@ export function SidebarFooter({
         {isPersonal ? <VaultMenu /> : null}
         <NotificationBellMenu />
         <HelpMenu onSelect={onSelect} />
-        <NavLink
+        {showDashboard && <NavLink
             to="/dashboard"
             title={t('sidebar.nav_dashboard')}
             aria-label={t('sidebar.nav_dashboard')}
@@ -114,7 +116,7 @@ export function SidebarFooter({
             )}
         >
             <Gauge size={16} strokeWidth={1.5} />
-        </NavLink>
+        </NavLink>}
         <button
             className="app-sidebar__item"
             title={t('sidebar.nav_settings')}

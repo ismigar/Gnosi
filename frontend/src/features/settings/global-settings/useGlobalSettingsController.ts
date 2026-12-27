@@ -29,11 +29,11 @@ export function useGlobalSettingsController(props: GlobalSettingsModalProps) {
   const accounts = useSettingsAccounts({ ...state, ...loaders });
   const mail = useSettingsMailEffects(state);
   const persistence = useSettingsPersistence({ ...state, ...mail });
-  useSettingsLifecycle({ ...state, ...loaders, ...models, ...reader, ...social });
+  const lifecycle = useSettingsLifecycle({ ...state, ...loaders, ...models, ...reader, ...social });
   useSettingsPluginProfiles(state);
   const podcastProvider = draft.settings.reader?.podcast?.provider || '';
   const podcastModelId = draft.settings.reader?.podcast?.model || '';
   const podcastModelRoutes = useMemo(() => groupEnabledModelRoutes(aiRegistry, { provider: podcastProvider, model: podcastModelId }), [aiRegistry, podcastProvider, podcastModelId]);
-  return { ...state, ...graph, ...social, ...snippets, ...loaders, ...models, ...reader, ...accounts, ...mail, ...persistence, aiResources, podcastModelRoutes };
+  return { ...state, ...lifecycle, ...graph, ...social, ...snippets, ...loaders, ...models, ...reader, ...accounts, ...mail, ...persistence, aiResources, podcastModelRoutes };
 }
 export type SettingsController = ReturnType<typeof useGlobalSettingsController>;

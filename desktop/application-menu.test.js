@@ -123,3 +123,20 @@ test('macOS Edit shortcuts route to the focused Gnosi grid and otherwise use nat
   await routeEditHistory(contents, false);
   assert.deepEqual(calls.slice(3), ['native-undo']);
 });
+
+test('builds the navigation hierarchy from available commands and targets the chosen window', () => {
+  const calls = [];
+  const win = {};
+  const menu = createApplicationMenuTemplate({ isMac: true, labels: {
+    'group.go': 'Ves a', 'group.control': 'Centre de control', 'group.ai': 'IA',
+    'cmd.go.nav-back': 'Enrere', 'cmd.control.nav-personal': 'Automatitzacions personals',
+    'cmd.ai.ai-models': 'Models', 'cmd.ai.bad value': 'Invalid', 'group.publish': 'Publicació',
+  }, onMenuCommand: (...args) => calls.push(args) });
+  const go = topLevel(menu, 'Ves a').submenu;
+  const ai = topLevel(menu, 'IA').submenu;
+  assert.equal(topLevel(go, 'Publicació'), undefined);
+  assert.deepEqual(ai.map(item => item.label ?? '-'), ['Models', '-', 'Automatitzacions personals']);
+  topLevel(ai, 'Models').click(null, win);
+  topLevel(go, 'Centre de control').submenu[0].click(null, win);
+  assert.deepEqual(calls, [[win, 'ai-models'], [win, 'nav-personal']]);
+});
