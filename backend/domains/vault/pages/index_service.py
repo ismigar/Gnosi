@@ -19,7 +19,7 @@ from fastapi import BackgroundTasks
 
 from backend.services.library_paths import is_library_path
 from backend.domains.vault.pages.index_entries import PageCacheEntry as PageCacheEntry
-from backend.domains.vault.pages.index_entries import newer_index_entry
+from backend.domains.vault.pages.navigation_index import RESOURCE_ROOTS, project_navigation, reverse_id_map
 from backend.domains.vault.registry.records import is_object_list, is_record
 from backend.domains.vault.registry.state import RegistryData
 from backend.domains.vault.schemas.pages import PageInfo
@@ -365,19 +365,6 @@ def _updated_entries(
     return updated
 
 
-def _reverse_id_map(entries: dict[str, PageCacheEntry]) -> dict[object, str]:
-    result: dict[object, str] = {}
-    for path_key, entry in entries.items():
-        raw_page_id = entry.get("id")
-        if not raw_page_id:
-            continue
-        page_id = str(raw_page_id)
-        existing_path = result.get(page_id)
-        if newer_index_entry(entry, entries.get(existing_path or "")):
-            result[page_id] = path_key
-    return result
-
-
 def _merge_index(
     vault_path: Path,
     updated: dict[str, PageCacheEntry],
@@ -394,7 +381,7 @@ def _merge_index(
             if covered:
                 dependencies.full_index_vaults.add(vault_key)
                 dependencies.recovery_started.pop(vault_key, None)
-            id_map = _reverse_id_map(updated)
+            id_map = reverse_id_map(updated)
             dependencies.id_to_path[vault_key] = id_map
             dependencies.update_path_resolver(
                 vault_path,
@@ -408,7 +395,7 @@ def _merge_index(
             for entry in _filter_by_search_paths(list(entries.values()), search_paths):
                 entries.pop(str(entry["path"]), None)
             entries.update(updated)
-            id_map = _reverse_id_map(entries)
+            id_map = reverse_id_map(entries)
             dependencies.id_to_path[vault_key] = id_map
             dependencies.update_path_resolver(
                 vault_path,
@@ -469,7 +456,7 @@ def _refresh_cached_page_entries(
         cached_snapshot = dict(dependencies.index_entries.setdefault(vault_key, {}))
     missing: list[Path] = []
     updated = _updated_entries(candidates, vault_path, cached_snapshot, missing)
-    covered = all(p.relative_to(vault_path).parts[0] in _RESOURCE_ROOTS for p in missing)
+    covered = all(p.relative_to(vault_path).parts[0] in RESOURCE_ROOTS for p in missing)
     _merge_index(vault_path, updated, search_paths, covered=covered)
     dependencies.save_to_disk(vault_key)
     return _filter_by_search_paths(updated.values(), search_paths)
@@ -488,34 +475,6 @@ def get_available_page_entries(vault_path: Path) -> list[PageCacheEntry] | None:
         return list(dependencies.index_entries.get(vault_key, {}).values())
 
 
-_RESOURCE_ROOTS = frozenset({
-    "Assets", "Calendar", "Contacts", "Drawings", "Images", "Library", "Mail",
-    "Newsletters", "Plantilles", "Templates", "Tools", "data", "system",
-})
-
-
-def _knowledge_row(relative: Path, entry: PageCacheEntry, include_boards: bool) -> bool:
-    """Project notes from the shared resource cache using the actual Vault path."""
-    root = relative.parts[0] if len(relative.parts) > 1 else ""
-    if root in _RESOURCE_ROOTS:
-        return False
-    raw = entry.get("metadata")
-    meta = raw if is_record(raw) else {}
-    if meta.get("is_template") is True:
-        return False
-    if root in {".Dashboards", "Dashboard"} or meta.get("is_dashboard") is True:
-        return include_boards
-    if relative.suffix.lower() != ".md":
-        return False
-    if entry.get("is_database") or any(meta.get(k) is True for k in ("is_database", "is_canvas", "is_drawing")):
-        return False
-    if root == "Daily Notes" or str(meta.get("note_type")).strip().lower() == "daily":
-        return True
-    table = meta.get("table_id") or meta.get("database_table_id")
-    source = str(meta.get("source")).strip().lower()
-    return not (meta.get("date") and (not table or source in {"gnosi", "gnosi vault"}))
-
-
 def cached_navigation_entries(vault: Path, *, include_boards: bool = True) -> tuple[dict[str, PageCacheEntry], bool]:
     """Select canonical rows without opening notes, walking directories or hydrating placeholders."""
     dependencies = _deps()
@@ -525,28 +484,7 @@ def cached_navigation_entries(vault: Path, *, include_boards: bool = True) -> tu
     with dependencies.index_lock:
         entries = dict(dependencies.index_entries.get(key, {}))
         complete = key in dependencies.full_index_vaults
-    scoped: dict[str, PageCacheEntry] = {}
-    for path_key, entry in entries.items():
-        path = Path(path_key)
-        if is_library_path(vault, path):
-            continue
-        if not path.is_relative_to(vault) or ".." in path.parts or entry.get("path") != path_key:
-            complete = False
-            continue
-        if not _knowledge_row(path.relative_to(vault), entry, include_boards):
-            continue
-        if not entry.get("id"):
-            complete = False
-            continue
-        scoped[path_key] = entry
-    known: dict[str, PageCacheEntry] = {}
-    for page_id, selected_path in _reverse_id_map(scoped).items():
-        entry = scoped[selected_path]
-        if entry.get("_cloud_pending") or entry.get("_parse_failed") or entry.get("_navigation_pending"):
-            complete = False
-        else:
-            known[str(page_id)] = entry
-    return known, complete
+    return project_navigation(vault, entries, complete=complete, include_boards=include_boards)
 
 
 def _calendar_scope(
