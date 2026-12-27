@@ -18,7 +18,9 @@ describe('table value boundaries', () => {
   it('keeps valid scalar and nested array children without stringifying objects', () => {
     const value = ['Mercè', [3, null, false, 4n], undefined];
     expect(cellNode(value)).toEqual(value);
-    expect(() => cellNode({ title: 'not a React child' })).toThrow('Objects are not valid');
+    expect(cellNode({ title: 'Document' })).toBe('Document');
+    expect(cellNode([{ filename: 'report.pdf' }, [null, { label: 'Review' }, 0]])).toBe('report.pdf, Review, 0');
+    expect(cellNode({ title: {}, secret: 'private' })).toBe('—');
     expect(() => cellNode([Symbol('invalid')])).toThrow('Objects are not valid');
   });
 

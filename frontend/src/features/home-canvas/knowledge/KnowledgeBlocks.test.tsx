@@ -328,3 +328,25 @@ it('renders structured contributors in an embedded table without a field schema'
   expect(text).not.toContain('view_error.title');
   view.unmount();
 });
+
+it('keeps embedded rows readable with structured metadata and no field schema', async () => {
+  const board = page('board', 'Board', { is_dashboard: true });
+  vi.mocked(fetchHomeKnowledgeCatalog).mockResolvedValue({ pages: [board], complete: true });
+  vi.mocked(fetchVaultPage).mockResolvedValue({ ...board, content: '{}', etag: 'etag' });
+  vi.mocked(fetchPageViews).mockResolvedValue({ page_id: board.id, sections: [
+    { section_id: 'tasks', source_table_id: 'tasks', columns: ['title', 'Status', 'Links'], heading: 'Tasks' },
+  ] });
+  vi.mocked(fetchVaultPagesByTable).mockResolvedValue([
+    page('one', 'First task', { Status: { label: 'Pending', id: 'hidden-id' }, Links: ['Paper', { title: 'Journal' }] }),
+    page('two', 'Second task', { Status: { internal: 'private-value' }, Links: [{ nom: 'Joan' }, { name: 'Group' }] }),
+  ]);
+  const view = mount('board');
+  await settle();
+  const text = view.container.textContent;
+  for (const label of ['First task', 'Pending', 'Paper, Journal', 'Second task', 'Joan, Group']) {
+    expect(text).toContain(label);
+  }
+  expect(text).not.toMatch(/hidden-id|private-value|\[object Object\]|view_error.title/);
+  expect(view.container.querySelector('[title*="[object Object]"]')).toBeNull();
+  view.unmount();
+});

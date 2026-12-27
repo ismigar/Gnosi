@@ -163,7 +163,7 @@ export function CellValue({ model, value, type, noteId, field, originalMetaKey }
         </div>
       );
     }
-    default:
+    default: {
       if (isImageLikeField) {
         const imageUrl = getImagePreviewUrlFromValue(value, type === 'image');
         if (imageUrl) {
@@ -183,10 +183,13 @@ export function CellValue({ model, value, type, noteId, field, originalMetaKey }
       }
       // Embedded views can receive authors before the table schema is available.
       if (isStructuredAuthor(value)) return <AutoriaDisplay value={[value]} />;
-      if (Array.isArray(value) && value.some(isStructuredAuthor)) {
+      if (Array.isArray(value) && value.some(isStructuredAuthor)
+        && value.every((item: unknown) => typeof item === 'string' || isStructuredAuthor(item))) {
         const authors = value.map((item: unknown) => typeof item === 'string' ? { nom: item } : item);
         return <AutoriaDisplay value={authors} />;
       }
-      return <span className="truncate max-w-[200px] block" title={typeof value === 'boolean' ? undefined : tableText(value)}>{cellNode(value)}</span>;
+      const content = cellNode(value);
+      return <span className="truncate max-w-[200px] block" title={typeof content === 'boolean' ? undefined : tableText(content)}>{content}</span>;
+    }
   }
 }
