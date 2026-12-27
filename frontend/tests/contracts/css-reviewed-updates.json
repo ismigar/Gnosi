@@ -1,5 +1,30 @@
 [
   {
+    "file": "src/app/styles/layout/mobile.css",
+    "before": "  .vault-page-overview--bare.vault-page-overview--with-icon {\n    padding-top: 5.75rem;\n  }\n\n  .vault-page-overview--bare.vault-page-overview--without-icon {\n    padding-top: 5.75rem;\n  }\n",
+    "after": "  .vault-page-overview--bare.vault-page-overview--with-icon {\n    padding-top: 5.25rem;\n  }\n\n  .vault-page-overview--bare.vault-page-overview--without-icon {\n    padding-top: 3.75rem;\n  }\n"
+  },
+  {
+    "file": "src/app/styles/layout/mobile.css",
+    "before": "  .vault-page-cover-actions {\n    right: 1rem !important;\n  }\n",
+    "after": "  .vault-page-cover-actions {\n    right: 1rem !important;\n  }\n\n  .vault-page-hero--bare .vault-page-cover-actions {\n    left: 1rem !important;\n    right: 1rem !important;\n  }\n\n  .vault-page-hero--bare.vault-page-hero--with-icon .vault-page-cover-actions {\n    left: 6.5rem !important;\n  }\n"
+  },
+  {
+    "file": "src/features/vault/styles/vault-page.css",
+    "before": ".vault-page-hero {\n  margin-top: 1rem;\n}\n\n.vault-page-cover {\n  height: 3rem;\n}\n\n.vault-page-hero--covered .vault-page-cover {\n  height: 16rem;\n}\n\n.vault-page-hero--bare {\n  margin-top: 0.25rem;\n}\n\n.vault-page-hero--bare .vault-page-cover {\n  height: 0.75rem;\n  overflow: visible;\n}\n\n.vault-page-hero--bare .vault-page-icon {\n  bottom: -4.75rem;\n}\n\n.vault-page-cover-actions {\n  bottom: 1rem;\n}\n\n.vault-page-hero--bare .vault-page-cover-actions {\n  top: 0.75rem;\n  bottom: auto;\n}\n",
+    "after": ".vault-page-hero {\n  margin-top: 0;\n}\n\n.vault-page-cover {\n  height: 3rem;\n}\n\n.vault-page-hero--covered .vault-page-cover {\n  height: 16rem;\n}\n\n.vault-page-hero--bare {\n  margin-top: 0;\n}\n\n.vault-page-hero--bare .vault-page-cover {\n  height: 0.75rem;\n  overflow: visible;\n}\n\n.vault-page-hero--bare .vault-page-icon {\n  bottom: -4.75rem;\n}\n\n.vault-page-hero--bare:not(.vault-page-hero--with-icon) .vault-page-icon {\n  visibility: hidden;\n  pointer-events: none;\n}\n\n.vault-page-cover-actions {\n  bottom: 1rem;\n}\n\n.vault-page-hero--bare .vault-page-cover-actions {\n  top: 0.5rem;\n  bottom: auto;\n  left: min(4rem, 5%);\n  right: 1rem;\n}\n\n.vault-page-hero--bare.vault-page-hero--with-icon .vault-page-cover-actions {\n  left: 8.75rem;\n}\n"
+  },
+  {
+    "file": "src/features/vault/styles/vault-page.css",
+    "before": ".vault-page-overview--bare.vault-page-overview--with-icon {\n  padding-top: 5.75rem;\n}\n\n.vault-page-overview--without-icon {\n  padding-top: 1.5rem;\n}\n\n.vault-page-overview--bare.vault-page-overview--without-icon {\n  /* Bare pages keep cover actions above the title; reserve their row so it\n     cannot overlap the title actions or the hover-revealed icon frame below. */\n  padding-top: 5.75rem;\n}\n",
+    "after": ".vault-page-overview--bare.vault-page-overview--with-icon {\n  padding-top: 5.25rem;\n}\n\n.vault-page-overview--without-icon {\n  padding-top: 1.25rem;\n}\n\n.vault-page-overview--bare.vault-page-overview--without-icon {\n  /* Bare pages keep cover actions above the title on the left and the floating\n     page-actions capsule on the right; reserve compact vertical room for both. */\n  padding-top: 3.5rem;\n}\n"
+  },
+  {
+    "file": "src/shared/record-views/styles/vault-view-toolbar.css",
+    "before": ".vault-page-compact-header {\n  position: sticky;\n  top: 0;\n  z-index: 35;\n  display: flex;\n  min-height: var(--control-height-touch);\n  align-items: center;\n  justify-content: space-between;\n  gap: 0.75rem;\n  padding-inline: 1rem;\n  border-bottom: 1px solid var(--border-primary);\n  background: color-mix(in srgb, var(--bg-primary) 94%, transparent);\n  box-shadow: var(--shadow-subtle);\n  backdrop-filter: blur(12px);\n  transition: opacity 160ms ease, transform 160ms ease;\n}\n",
+    "after": ".vault-document-tabs {\n  scrollbar-width: none;\n  -ms-overflow-style: none;\n}\n\n.vault-document-tabs::-webkit-scrollbar {\n  display: none;\n}\n\n.vault-page-compact-header {\n  position: sticky;\n  top: 0;\n  z-index: 35;\n  display: flex;\n  min-height: 2.375rem;\n  align-items: center;\n  justify-content: space-between;\n  gap: 0.75rem;\n  padding-inline: 1rem;\n  border-bottom: 1px solid var(--border-primary);\n  background: color-mix(in srgb, var(--bg-primary) 94%, transparent);\n  box-shadow: var(--shadow-subtle);\n  backdrop-filter: blur(12px);\n  transition: opacity 160ms ease, transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;\n}\n\n.vault-page-compact-header--top {\n  height: 0;\n  min-height: 0;\n  padding: 0;\n  border-bottom: 0;\n  background: transparent;\n  box-shadow: none;\n  backdrop-filter: none;\n  overflow: visible;\n  pointer-events: none;\n}\n\n.vault-page-compact-header--top .vault-page-compact-header__actions {\n  pointer-events: auto;\n  margin-left: auto;\n  margin-top: 0.5rem;\n  margin-right: 0.75rem;\n  align-self: flex-start;\n  padding: 0.1875rem 0.375rem;\n  border-radius: 9999px;\n  border: 1px solid var(--border-primary);\n  background: color-mix(in srgb, var(--bg-primary) 88%, transparent);\n  box-shadow: var(--shadow-subtle);\n  backdrop-filter: blur(12px);\n}\n\n/* Let the capsule take its own row when a bare page has too little space\n   for both sets of actions. Covered pages stay flush against the tabs. */\n.vault-page-compact-header--stacked {\n  height: auto;\n  flex-shrink: 0;\n}\n\n.vault-page-compact-header--stacked .vault-page-compact-header__actions {\n  min-width: 0;\n  flex-shrink: 1;\n  flex-wrap: wrap;\n  justify-content: flex-end;\n}\n"
+  },
+  {
     "file": "src/features/literature/styles/filters-sources.css",
     "before": "}\n\n.literature-source-queries summary {\n    color: var(--gnosi-blue);\n    font-weight: 700;\n    cursor: pointer;\n}\n",
     "after": "}\n\n.literature-source-queries summary {\n    color: var(--gnosi-link);\n    font-weight: 700;\n    cursor: pointer;\n}\n"
