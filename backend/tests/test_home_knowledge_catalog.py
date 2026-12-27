@@ -336,3 +336,19 @@ def test_knowledge_projection_keeps_resources_in_general_cache(home_vault):
         notes, complete = index_service.cached_navigation_entries(vault, include_boards=False)
         assert complete and set(notes) == {"daily", "nested"}
         assert not opened
+
+
+def test_full_request_recovers_after_calendar_only_sync(home_vault, monkeypatch):
+    import time
+    from backend.domains.vault.pages import index_service
+    from backend.domains.vault.pages.state import page_state
+
+    vault, client = home_vault
+    note(vault, "Calendar/Appointment.md", "appointment")
+    note(vault, "Daily Notes/Day.md", "day")
+    index_service.get_cached_page_entries(search_paths=[vault / "Calendar"], force_refresh=True)
+    monkeypatch.setattr(page_state, "last_vault_sync_time", time.monotonic())
+    assert client.get("/api/vault/home-knowledge-catalog").json() == {"pages": [], "complete": False}
+    assert client.get("/api/vault/pages?limit=1").status_code == 200
+    catalog = client.get("/api/vault/home-knowledge-catalog").json()
+    assert catalog["complete"] and [p["id"] for p in catalog["pages"]] == ["day"]

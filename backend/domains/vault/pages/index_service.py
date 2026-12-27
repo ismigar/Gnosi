@@ -101,6 +101,7 @@ class PageIndexDependencies:
     logger: logging.Logger
     refresh_locks: dict[str, LockType] = field(default_factory=dict)
     full_index_vaults: set[str] = field(default_factory=set)
+    recovery_started: dict[str, float] = field(default_factory=dict)
 
 
 _dependencies: PageIndexDependencies | None = None
@@ -392,6 +393,7 @@ def _merge_index(
             dependencies.index_entries[vault_key] = updated
             if covered:
                 dependencies.full_index_vaults.add(vault_key)
+                dependencies.recovery_started.pop(vault_key, None)
             id_map = _reverse_id_map(updated)
             dependencies.id_to_path[vault_key] = id_map
             dependencies.update_path_resolver(
@@ -495,7 +497,7 @@ _RESOURCE_ROOTS = frozenset({
 def _knowledge_row(relative: Path, entry: PageCacheEntry, include_boards: bool) -> bool:
     """Project notes from the shared resource cache using the actual Vault path."""
     root = relative.parts[0] if len(relative.parts) > 1 else ""
-    if root in _RESOURCE_ROOTS or relative.suffix.lower() != ".md":
+    if root in _RESOURCE_ROOTS:
         return False
     raw = entry.get("metadata")
     meta = raw if is_record(raw) else {}
@@ -503,6 +505,8 @@ def _knowledge_row(relative: Path, entry: PageCacheEntry, include_boards: bool) 
         return False
     if root in {".Dashboards", "Dashboard"} or meta.get("is_dashboard") is True:
         return include_boards
+    if relative.suffix.lower() != ".md":
+        return False
     if entry.get("is_database") or any(meta.get(k) is True for k in ("is_database", "is_canvas", "is_drawing")):
         return False
     if root == "Daily Notes" or str(meta.get("note_type")).strip().lower() == "daily":
@@ -565,6 +569,23 @@ def _calendar_scope(
     return search_paths, enabled_tables
 
 
+def _recover_partial_index(vault: Path) -> None:
+    dependencies = _deps()
+    for _ in range(20):
+        if dependencies.active_vault_path() != vault:
+            return
+        with dependencies.index_lock:
+            if str(vault) in dependencies.full_index_vaults:
+                return
+        try:
+            get_cached_page_entries(force_refresh=True, require_refresh=True)
+            return
+        except RuntimeError as error:
+            if str(error) != "vault_index_refresh_in_progress":
+                raise
+            time.sleep(0.25)
+
+
 def _schedule_background_syncs(
     background_tasks: BackgroundTasks | None,
     search_paths: list[Path] | None,
@@ -573,6 +594,18 @@ def _schedule_background_syncs(
         return
     dependencies = _deps()
     now = time.monotonic()
+    # A recent Calendar-only sync does not cover the rest of the Vault.
+    # Allow one full recovery per Vault without repeatedly walking a failing mount.
+    if not search_paths and (vault := dependencies.active_vault_path()):
+        key = str(vault)
+        with dependencies.index_lock:
+            if key not in dependencies.full_index_vaults:
+                started = dependencies.recovery_started.get(key)
+                if started is not None and now - started < 60:
+                    return
+                dependencies.recovery_started[key] = now
+                background_tasks.add_task(_recover_partial_index, vault)
+                return
     if now - dependencies.get_last_vault_sync() > dependencies.vault_sync_cooldown_seconds:
         dependencies.set_last_vault_sync(now)
         background_tasks.add_task(get_cached_page_entries, search_paths, True)
