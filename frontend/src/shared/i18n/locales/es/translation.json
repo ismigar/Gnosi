@@ -4032,7 +4032,7 @@
     "plugin_required_option": "Esta opción es necesaria para el complemento. Puedes cambiarle el nombre, pero no eliminarla."
   },
   "translate": {
-    "title": "Traducir fila",
+    "title": "Traducir registro",
     "intro": "Elige los idiomas destino. Para cada idioma se creará un subitem con la traducción de los campos marcados como traducibles.",
     "submit": "Traducir",
     "success": "Traducción iniciada — los subitems se crearán en breve.",

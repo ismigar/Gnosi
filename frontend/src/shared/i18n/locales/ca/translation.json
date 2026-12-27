@@ -4086,7 +4086,7 @@
     "plugin_required_option": "Aquesta opció és necessària per al connector. Pots canviar-ne el nom, però no eliminar-la."
   },
   "translate": {
-    "title": "Traduir fila",
+    "title": "Traduir registre",
     "intro": "Tria els idiomes destí. Per cada idioma es crearà un subitem amb la traducció dels camps marcats com a traduïbles.",
     "submit": "Traduir",
     "success": "Traducció iniciada — els subitems es crearan en breu.",

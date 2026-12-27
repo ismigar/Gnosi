@@ -4062,7 +4062,7 @@
     "plugin_required_option": "This option is required by the plugin. You can rename it, but cannot delete it."
   },
   "translate": {
-    "title": "Translate row",
+    "title": "Translate record",
     "intro": "Pick the target languages. For each language, a subitem will be created with the translation of the fields marked as translatable.",
     "submit": "Translate",
     "success": "Translation started — subitems will appear shortly.",

@@ -2790,7 +2790,7 @@
     "plugin_required_option": "Cette option est nécessaire pour le plugin. Vous pouvez la renommer, mais pas la supprimer."
   },
   "translate": {
-    "title": "Traduire la ligne",
+    "title": "Traduire l’enregistrement",
     "intro": "Choisis les langues cible. Pour chaque langue, un sous-élément sera créé avec la traduction des champs marqués comme traduisibles.",
     "submit": "Traduire",
     "success": "Traduction lancée — les sous-éléments apparaîtront bientôt.",
