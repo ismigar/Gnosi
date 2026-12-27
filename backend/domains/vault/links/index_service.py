@@ -23,6 +23,7 @@ from backend.domains.vault.links.parsing import (
 from backend.domains.vault.links.state import LinkIndexState, LinkIndexView
 from backend.domains.vault.pages.foundation_values import PageMetadata
 from backend.services.context_vars import active_vault_path
+from backend.services.library_paths import is_library_path
 from backend.utils.metadata_io import read_vault_text
 
 
@@ -191,6 +192,14 @@ def load_link_index(state: LinkIndexState, dependencies: LinkIndexDependencies) 
         kinds_raw = _string_map(data.get("outlink_kinds"))
         tokens_raw = _string_map(data.get("tokens"))
         meta_raw = _string_map(data.get("meta"))
+        owner = data.get("vault_key")
+        if isinstance(owner, str) and owner:
+            root = Path(owner)
+            for page_id, meta in list(meta_raw.items()):
+                path = _string_map(meta).get("path")
+                if isinstance(path, str) and is_library_path(root, Path(path)):
+                    for rows in (meta_raw, outlinks_raw, kinds_raw, tokens_raw):
+                        rows.pop(page_id, None)
         with state.lock:
             state.vault_key = None
             state.outlinks_by_source.clear()
@@ -217,7 +226,6 @@ def load_link_index(state: LinkIndexState, dependencies: LinkIndexDependencies) 
             )
             rebuild_backlinks_locked(state)
             state.built = True
-            owner = data.get("vault_key")
             state.vault_key = owner if isinstance(owner, str) else None
             built_ts = data.get("built_ts")
             state.build_ts = float(built_ts) if isinstance(built_ts, (int, float)) else time.time()
@@ -468,6 +476,9 @@ def update_link_index_for_page(
     dependencies: LinkIndexDependencies,
 ) -> None:
     if not state.built or not file_path or not file_path.exists():
+        return
+    vault_key = dependencies.current_vault_key()
+    if vault_key and is_library_path(Path(vault_key), file_path):
         return
     try:
         if dependencies.is_dashboard(file_path):

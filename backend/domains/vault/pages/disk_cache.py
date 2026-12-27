@@ -9,6 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TypeGuard
 
+from backend.services.library_paths import is_library_path
 from backend.domains.vault.pages.index_entries import PageCacheEntry, newer_index_entry
 from backend.utils.metadata_io import MetadataUnavailable, read_metadata_text
 
@@ -73,20 +74,25 @@ def prepare_page_index(
         document = {path: entry for path, entry in document.items()
                     if not (isinstance(page_id := entry.get("id"), str) and page_id in trashed_ids)}
     if vault is not None:
-        missing_aliases: set[str] = set()
+        # Old snapshots included attachments, sometimes with a pending flag or
+        # the same id as a note. Discard them before stat and deduplication.
+        excluded_paths: set[str] = set()
         for raw_path, entry in document.items():
             alias_path = Path(raw_path)
+            if is_library_path(vault, alias_path):
+                excluded_paths.add(raw_path)
+                continue
             if entry.get("id") != alias_path.stem or not alias_path.is_relative_to(vault):
                 continue
             try:
                 # Metadata only: a temporarily unavailable file is not a deletion.
                 alias_path.stat()
             except FileNotFoundError:
-                missing_aliases.add(raw_path)
+                excluded_paths.add(raw_path)
             except OSError:
                 continue
-        if missing_aliases:
-            document = {path: entry for path, entry in document.items() if path not in missing_aliases}
+        if excluded_paths:
+            document = {path: entry for path, entry in document.items() if path not in excluded_paths}
     id_map: dict[object, str] = {}
     files_ordered: list[Path] = []
     for path, entry in document.items():

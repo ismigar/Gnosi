@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import BackgroundTasks
 
+from backend.services.library_paths import is_library_path
 from backend.domains.vault.pages.index_entries import PageCacheEntry as PageCacheEntry
 from backend.domains.vault.pages.index_entries import newer_index_entry
 from backend.domains.vault.registry.records import is_object_list, is_record
@@ -136,7 +137,7 @@ def refresh_page_index_entry(
     dependencies = _deps()
     try:
         vault_path = dependencies.active_vault_path()
-        if not vault_path:
+        if not vault_path or is_library_path(vault_path, file_path):
             return
         vault_key = str(vault_path)
         new_entry = dependencies.build_entry_from_memory(
@@ -271,7 +272,7 @@ def _discover_candidate_files(
         raise error
 
     for root in search_paths or [vault_path]:
-        if not root.exists():
+        if is_library_path(vault_path, root) or not root.exists():
             continue
         for directory, directory_names, file_names in os.walk(root, onerror=unavailable):
             relative_directory = Path(directory).relative_to(vault_path)
@@ -280,6 +281,7 @@ def _discover_candidate_files(
                 for name in directory_names
                 if (not name.startswith(".") or name.lower() in ALLOWED_HIDDEN_DIRECTORIES)
                 and name.lower() not in SKIP_DIRECTORIES
+                and not is_library_path(vault_path, Path(directory) / name)
                 and (relative_directory / name).as_posix() not in EXCLUDED_RELATIVE_DIRECTORIES
             ]
             if _is_redundant_directory(relative_directory.parts):
@@ -495,6 +497,8 @@ def cached_navigation_entries(vault: Path) -> tuple[dict[str, PageCacheEntry], b
     scoped: dict[str, PageCacheEntry] = {}
     for path_key, entry in entries.items():
         path = Path(path_key)
+        if is_library_path(vault, path):
+            continue
         if not path.is_relative_to(vault) or ".." in path.parts or entry.get("path") != path_key:
             complete = False
             continue

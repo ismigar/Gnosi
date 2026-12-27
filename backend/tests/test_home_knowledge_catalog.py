@@ -247,3 +247,67 @@ def test_unreadable_markdown_stays_pending_until_successful_read(home_vault, mon
     get_cached_page_entries(force_refresh=True)
     result = client.get("/api/vault/home-knowledge-catalog").json()
     assert result["complete"] and [page["id"] for page in result["pages"]] == ["Draft"]
+
+
+def test_library_is_attachment_only_even_on_cold_or_scoped_scan(home_vault):
+    from backend.domains.vault.pages import index_service, resolver
+    from backend.services.path_resolver import path_resolver
+
+    vault, client = home_vault
+    attachment = note(vault, "Library/course/Lecture.md", "attachment-id", "[[lesson]]")
+    plain = vault / "Library" / "Transcript.md"
+    plain.write_text("Transcript without frontmatter", encoding="utf-8")
+    nested = vault / "Wiki" / "Library" / "Lesson.md"
+    nested.parent.mkdir(parents=True)
+    nested.write_text("# Notes", encoding="utf-8")
+
+    assert resolver.find_page_path("attachment-id") is None
+    assert set(path_resolver.list_all_files(vault)) == {nested}
+    for scope in (None, [attachment.parent], [plain.parent]):
+        index_service.get_cached_page_entries(search_paths=scope, force_refresh=True)
+        catalog = client.get("/api/vault/home-knowledge-catalog").json()
+        assert catalog["complete"]
+        assert [p["title"] for p in catalog["pages"]] == ["Lesson"]
+    assert client.get("/api/vault/pages/attachment-id").status_code == 404
+    assert client.get("/api/vault/library/course/Lecture.md").content == attachment.read_bytes()
+    assert client.get("/api/vault/library/Transcript.md").content == plain.read_bytes()
+
+
+def test_old_library_rows_cannot_hide_notes_or_mark_catalog_incomplete(home_vault):
+    from backend.domains.vault.pages import index_service, runtime
+    from backend.domains.vault.pages.state import page_state
+
+    vault, client = home_vault
+    key = str(vault)
+    real = note(vault, "Wiki/Real.md", "shared")
+    index_service.get_cached_page_entries(force_refresh=True)
+    attachment = note(vault, "Library/Copy.md", "shared", when=1800000000)
+    old = page_state.index_entries[key]
+    old[str(attachment)] = dict(old[str(real)], path=str(attachment), title="Copy",
+                                mtime=1800000000, _navigation_pending=True)
+    runtime._save_page_index_to_disk(key)
+    assert runtime._load_page_index_from_disk(key)
+    assert set(page_state.index_entries[key]) == {str(real)}
+    assert page_state.id_to_path[key]["shared"] == str(real)
+    with source_reads(vault) as opened:
+        catalog = client.get("/api/vault/home-knowledge-catalog").json()
+        assert catalog["complete"] and [p["title"] for p in catalog["pages"]] == ["Real"]
+        assert not opened
+
+
+def test_registering_an_attachment_does_not_replace_a_real_note(home_vault):
+    from backend.domains.vault.files.route_composition import _add_page_to_index_cache
+    from backend.domains.vault.links.runtime import _compute_id_title_index, register_page_in_index
+    from backend.domains.vault.pages import index_service, resolver
+
+    vault, client = home_vault
+    real = note(vault, "Wiki/Original.md", "shared")
+    index_service.get_cached_page_entries(force_refresh=True)
+    copy = note(vault, "Library/Copy.md", "shared", when=1800000000)
+    _add_page_to_index_cache(copy)
+    register_page_in_index(copy)
+    index_service.refresh_page_index_entry(copy, {"id": "shared"}, "Transcript")
+    assert resolver.find_page_path("shared") == real
+    assert _compute_id_title_index() == {"shared": "Original"}
+    result = client.get("/api/vault/home-knowledge-catalog").json()
+    assert result["complete"] and [page["title"] for page in result["pages"]] == ["Original"]

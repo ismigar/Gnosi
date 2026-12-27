@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from backend.services.library_paths import is_library_path
 from backend.domains.vault.pages.index_entries import PageCacheEntry as PageCacheEntry
 from backend.domains.vault.registry.state import RegistryData
 from backend.platform.files.coordinated import is_cloud_placeholder
@@ -139,7 +140,10 @@ def _entry_cache_path(
 
 def _direct_page_path(page_id: str) -> Path | None:
     dependencies = _deps()
-    direct_path = dependencies.get_path("VAULT") / f"{page_id}.md"
+    root = dependencies.get_path("VAULT")
+    direct_path = root / f"{page_id}.md"
+    if is_library_path(root, direct_path):
+        return None
     if not _is_non_live_path(direct_path) and direct_path.exists():
         return direct_path
     dashboards_path = dependencies.get_path("DASHBOARDS")
@@ -198,7 +202,10 @@ def _full_scan_path(
     for folder, directories, filenames in os.walk(vault_root, topdown=True):
         # Trash and revision snapshots retain the original UUID in frontmatter.
         # Never treat them as editable pages, even with an empty live index.
-        directories[:] = [name for name in directories if name.casefold() not in _NON_LIVE_FOLDERS]
+        directories[:] = [
+            name for name in directories
+            if name.casefold() not in _NON_LIVE_FOLDERS and not is_library_path(vault_root, Path(folder) / name)
+        ]
         for name in filenames:
             if not name.endswith(".md"):
                 continue

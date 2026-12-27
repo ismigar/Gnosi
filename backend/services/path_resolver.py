@@ -4,6 +4,8 @@ import logging
 from pathlib import Path
 from typing import ClassVar
 
+from backend.services.library_paths import is_library_path
+
 log = logging.getLogger(__name__)
 
 
@@ -50,7 +52,7 @@ class PathResolver:
         if not files:
             log.warning(f"⚠️ PathResolver cache miss for {v_str}. Falling back to slow rglob.")
             # We don't want to block, but sometimes we must if indexing hasn't finished
-            return list(vault_path.rglob("*.md"))
+            return [path for path in vault_path.rglob("*.md") if not is_library_path(vault_path, path)]
         return files
 
     def add_file(self, vault_path: Path, record_id: object, file_path: Path) -> None:
@@ -66,6 +68,8 @@ class PathResolver:
 
         """
         v_str = str(vault_path)
+        if is_library_path(vault_path, file_path):
+            return
         new_str = str(file_path)
         id_map = self._id_to_path.setdefault(v_str, {})
         old_str = id_map.get(record_id) if record_id else None
