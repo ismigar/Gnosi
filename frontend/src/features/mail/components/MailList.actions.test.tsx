@@ -45,6 +45,68 @@ describe('MailList message actions', () => {
     expect(onBatchDone).toHaveBeenCalledOnce();
   });
 
+  it('archives the checked messages with Control+Meta+A but leaves text inputs alone', async () => {
+    mocks.fetchMessages.mockResolvedValue(response([message('one'), message('two'), message('three')]));
+    await harness.render();
+    const boxes = [...harness.container.querySelectorAll<HTMLInputElement>('[data-mail-index] input[type="checkbox"]')];
+    const [first, second] = boxes;
+    if (!first || !second) throw new Error('Missing message checkboxes');
+    await harness.click(first);
+    await harness.click(second);
+    const archive = async (overrides: KeyboardEventInit = {}) => {
+      await act(async () => {
+        dispatchWindowEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, metaKey: true, ...overrides }));
+        await Promise.resolve();
+      });
+    };
+    const field = document.createElement('input');
+    document.body.append(field);
+    try {
+      field.focus();
+      await archive();
+    } finally {
+      field.remove();
+    }
+    second.focus();
+    await archive({ ctrlKey: false });
+    await archive({ repeat: true });
+    expect(mocks.archive).not.toHaveBeenCalled();
+    await archive();
+    expect(mocks.archive).toHaveBeenCalledTimes(2);
+    for (const id of ['one', 'two']) expect(mocks.archive).toHaveBeenCalledWith(id, account.email, 'SENT');
+    expect(mocks.trash).not.toHaveBeenCalled();
+  });
+
+  it('retries a refused archive on the same message, without acting on the next row', async () => {
+    const first = message('one');
+    mocks.fetchMessages.mockResolvedValue(response([first, message('two')]));
+    mocks.archive.mockRejectedValueOnce(new Error('Refused'));
+    await harness.render({ selectedMailIdentity: mailListMessageIdentity(first) });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await act(async () => {
+        dispatchWindowEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, metaKey: true }));
+        await Promise.resolve();
+      });
+      expect(mocks.archive).toHaveBeenNthCalledWith(attempt + 1, 'one', account.email, 'SENT');
+    }
+    expect(harness.container.textContent).toContain('Subject two');
+  });
+
+  it('never discards a local draft through the archive shortcut', async () => {
+    mocks.fetchMessages.mockResolvedValue(response([{ ...message('local'), source: 'vault' }]));
+    await harness.render();
+    const box = harness.checkbox();
+    await harness.click(box);
+    box.focus();
+    await act(async () => {
+      dispatchWindowEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, metaKey: true }));
+      await Promise.resolve();
+    });
+    expect(mocks.deleteDraft).not.toHaveBeenCalled();
+    expect(mocks.archive).not.toHaveBeenCalled();
+    expect(harness.container.textContent).toContain('Subject local');
+  });
+
   it('selects colliding provider ids independently across accounts', async () => {
     const onSelectMail = vi.fn<(mail: MailListMessage) => void>();
     const firstMessage = { ...message('shared'), account: account.email };
@@ -111,6 +173,10 @@ describe('MailList message actions', () => {
       candidate.textContent.includes('mail.archive_action'),
     );
     if (!contextArchive) throw new Error('Missing scoped context action');
+    expect(contextArchive.getAttribute('aria-keyshortcuts')).toBe('Control+Meta+A');
+    expect(contextArchive.querySelector('kbd')?.textContent).toMatch(/^(⌃⌘A|Ctrl\+Meta\+A)$/u);
+    const remove = contextArchive.parentElement?.querySelector('[aria-keyshortcuts="Backspace Delete"]');
+    expect(remove?.querySelector('kbd')?.textContent).toBe('⌫ / ⌦');
     await harness.click(contextArchive);
     expect(mocks.archive).toHaveBeenCalledWith('shared', 'two@example.com', 'SENT');
   });

@@ -8,7 +8,7 @@ import type { MailListMessage } from './mail-list/mailListTypes';
 const messages: MailListMessage[] = ['one', 'two'].map(id => ({ id, account: 'reader@example.invalid', date: '2026-10-01', has_attachments: false, imap_folder: 'INBOX', imap_uid: id, is_read: false, is_starred: false, sender: 'sender@example.invalid', snippet: id, subject: id, thread_id: id, timestamp: 1 }));
 function MailPane({ onOpen }: { onOpen: (message: MailListMessage) => void }) {
   const ref = useRef<HTMLDivElement>(null), [selectedIds, setSelectedIds] = useState(new Set<string>());
-  useMailListNavigation({ blocked: false, listRef: ref, messages, onSelectMail: onOpen, onTrashMessage: () => {}, onTrashSelected: () => {}, scope: 'test', selectedIds, setSelectedIds });
+  useMailListNavigation({ blocked: false, listRef: ref, messages, onSelectMail: onOpen, onAction: () => {}, onSelectedAction: () => {}, scope: 'test', selectedIds, setSelectedIds });
   return <div ref={ref} tabIndex={0} data-role="mail-list-scroll" style={{ overflowY: 'auto' }}><output>{selectedIds.size}</output></div>;
 }
 function App({ show, onOpen }: { show: boolean; onOpen: (message: MailListMessage) => void }) {

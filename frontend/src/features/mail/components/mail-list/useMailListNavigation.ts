@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 
+import { hasOpenModal } from '../../../../shared/hooks/useModalKeyboard';
 import { subscribeWindowEvent } from '../../../../shared/platform/browser-events';
 import { mailListMessageIdentity } from './mailListModel';
 import type { MailListMessage } from './mailListTypes';
@@ -9,8 +10,8 @@ interface MailListNavigationOptions {
   readonly listRef: RefObject<HTMLDivElement | null>;
   readonly messages: readonly MailListMessage[];
   readonly onSelectMail: (message: MailListMessage) => void;
-  readonly onTrashMessage: (message: MailListMessage) => void;
-  readonly onTrashSelected: () => void;
+  readonly onAction: (action: 'archive' | 'trash', message: MailListMessage) => void;
+  readonly onSelectedAction: (action: 'archive' | 'trash') => void;
   readonly scope: string;
   readonly selectedIds: ReadonlySet<string>;
   readonly selectedMailIdentity?: string;
@@ -70,9 +71,18 @@ export function useMailListNavigation(options: MailListNavigationOptions) {
 
   useEffect(() => subscribeWindowEvent('keydown', event => {
     const state = current.current;
-    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || state.blocked) return;
-    const isDeleteKey = event.key === 'Delete' || event.key === 'Backspace';
-    if (isInteractive(document.activeElement) && !(isDeleteKey && state.selectedIds.size > 0)) return;
+    const archive = event.ctrlKey && event.metaKey && event.key.toLowerCase() === 'a';
+    if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey || state.blocked
+      || ((event.ctrlKey || event.metaKey) && !archive)) return;
+    const remove = event.key === 'Delete' || event.key === 'Backspace';
+    const active = document.activeElement;
+    if (archive || remove) {
+      if (event.repeat || hasOpenModal() || document.querySelector('[aria-modal="true"], dialog[open], [role="menu"]')) return;
+      const checked = active instanceof HTMLInputElement && active.type === 'checkbox'
+        && state.listRef.current?.contains(active) && state.selectedIds.size > 0;
+      if (!checked && active && (!active.matches('html,body,main,[data-mail-index],[data-role="mail-list-scroll"],[data-role="mail-viewer-scroll"]')
+        || isInteractive(active))) return;
+    } else if (isInteractive(active)) return;
     const index = state.messages.findIndex(message => mailListMessageIdentity(message) === focusedRef.current);
     const message = state.messages[index];
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -108,18 +118,20 @@ export function useMailListNavigation(options: MailListNavigationOptions) {
     } else if (event.key === 'Enter' && message) {
       event.preventDefault();
       selectMail(message);
-    } else if (isDeleteKey && (state.selectedIds.size > 0 || message)) {
+    } else if ((remove || archive) && (state.selectedIds.size > 0 || message)) {
       event.preventDefault();
       cancelOpening();
-      if (state.selectedIds.size > 0) state.onTrashSelected();
+      const action = archive ? 'archive' : 'trash';
+      if (state.selectedIds.size > 0) state.onSelectedAction(action);
       else if (message) {
         const next = state.messages[index + 1] ?? state.messages[index - 1];
-        if (next) {
+        // Keep archive retries on the same message if the provider refuses.
+        if (remove && next) {
           const identity = mailListMessageIdentity(next);
           focusedRef.current = identity;
           setFocus({ identity, scope: state.scope });
         }
-        state.onTrashMessage(message);
+        state.onAction(action, message);
       }
     }
   }), [cancelOpening, selectMail]);

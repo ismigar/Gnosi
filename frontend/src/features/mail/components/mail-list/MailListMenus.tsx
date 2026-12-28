@@ -4,8 +4,12 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { browserDocumentBody } from '../../../../shared/platform/browser-events';
+import { usesMacTabShortcuts } from '../../../../shared/platform/document-tab-keys';
 import { translateFolderName } from '../mailFolderUtils';
 import type { MailListController } from './useMailListController';
+
+
+const shortcutClass = 'ml-auto shrink-0 font-sans text-xs text-[var(--text-secondary)]';
 
 
 interface MailListMenusProps {
@@ -124,7 +128,7 @@ export function MailListMenus({ controller }: MailListMenusProps) {
             }}
           />
           <div
-            className="fixed z-[var(--z-modal)] bg-[var(--bg-primary)] border border-[var(--border-primary)] rounded-xl shadow-xl py-1 w-48 animate-in fade-in zoom-in-95 duration-100"
+            className="fixed z-[var(--z-modal)] bg-[var(--bg-primary)] border border-[var(--border-primary)] rounded-xl shadow-xl py-1 min-w-48 w-max animate-in fade-in zoom-in-95 duration-100"
             style={{
               left: controller.contextMenu.x,
               top: controller.contextMenu.y,
@@ -134,6 +138,7 @@ export function MailListMenus({ controller }: MailListMenusProps) {
             }}
           >
             <button
+              aria-keyshortcuts="Control+Meta+A"
               onClick={() => {
                 const message = controller.contextMenu?.message;
                 if (message) {
@@ -148,8 +153,10 @@ export function MailListMenus({ controller }: MailListMenusProps) {
               className="w-full text-left px-4 py-2 text-sm text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] flex items-center gap-2"
             >
               <Archive size={14} /> {t('mail.archive_action')}
+              <kbd aria-hidden="true" className={shortcutClass}>{usesMacTabShortcuts() ? '⌃⌘A' : 'Ctrl+Meta+A'}</kbd>
             </button>
             <button
+              aria-keyshortcuts="Backspace Delete"
               onClick={() => {
                 const message = controller.contextMenu?.message;
                 if (message) {
@@ -164,6 +171,7 @@ export function MailListMenus({ controller }: MailListMenusProps) {
               className="w-full text-left px-4 py-2 text-sm text-[var(--status-error)] hover:bg-[var(--bg-secondary)] flex items-center gap-2"
             >
               <Trash2 size={14} /> {t('mail.delete_action')}
+              <kbd aria-hidden="true" className={shortcutClass}>⌫ / ⌦</kbd>
             </button>
             <div className="border-t border-[var(--border-primary)] my-1" />
             <button

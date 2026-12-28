@@ -177,10 +177,10 @@ export function useMailListController(props: MailListProps) {
     listRef,
     messages: navigationMessages,
     onSelectMail: props.onSelectMail,
-    onTrashMessage: message => {
-      void actions.handleInlineAction({ stopPropagation: () => undefined }, 'trash', message);
+    onAction: (action, message) => {
+      void actions.handleInlineAction({ stopPropagation: () => undefined }, action, message);
     },
-    onTrashSelected: () => { actions.handleBatchActionWithConfirm('trash'); },
+    onSelectedAction: actions.handleBatchActionWithConfirm,
     scope: JSON.stringify([
       accounts.map(account => account.email), props.account?.email, props.category,
       props.folder, props.activeTagId, props.activeView, searchQuery, unreadOnly,
