@@ -10,6 +10,8 @@ import time
 
 from fastapi import HTTPException
 
+from backend.services.mail_inline_images import InlineImage, MimeAsset
+
 SUBMISSION_TIMEOUT_S = 90.0
 _deadline: ContextVar[float | None] = ContextVar("mail_submission_deadline", default=None)
 _owners: set[tuple[str, str]] = set()
@@ -98,3 +100,40 @@ async def submit_mail(email: str, operation: Callable[[], Awaitable[bool]]) -> b
     except Exception as exc:
         # Unexpected provider errors must not encourage a blind retry.
         raise HTTPException(502, detail={"code": "mail_delivery_unknown"}) from exc
+
+
+def send_imap_reply(
+    email: str,
+    message_id: str,
+    folder: str,
+    body: str,
+    to: str | None,
+    cc: str | None,
+    bcc: str | None,
+    attachments: list[MimeAsset],
+    inline_images: list[InlineImage],
+) -> bool:
+    """Resolve the original in its mailbox before submitting a reply via SMTP."""
+    from backend.services.hybrid_mail_service import imap_get_message
+    from backend.services.imap_mail_sync_service import imap_smtp_send
+    from backend.services.integration_manager import integration_manager
+
+    # An IMAP UID is meaningful only inside its mailbox. It is not a
+    # Gmail API thread ID. Keep the RFC Message-ID for threading.
+    account = integration_manager.get_mail_account(email)
+    try:
+        original = imap_get_message(email, message_id.removeprefix("imap_"), folder or "INBOX")
+    except RuntimeError as exc:
+        # The read-only lookup failed before any SMTP submission.
+        raise HTTPException(503, detail={"code": "mail_original_unavailable"}) from exc
+    if not account or not original or not to:
+        raise HTTPException(status_code=400, detail="Missing original message or recipient")
+    subject = str(original.get("subject") or "")
+    if not subject.lower().startswith("re:"):
+        subject = f"Re: {subject}"
+    transport_timeout()
+    return imap_smtp_send(
+        account, to, subject, body, cc, bcc, attachments=attachments or None,
+        inline_images=inline_images or None,
+        in_reply_to=original.get("internet_message_id"),
+    )

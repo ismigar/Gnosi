@@ -729,28 +729,10 @@ async def reply_message(
                 inline_images=inline_images or None,
             )
         elif message_id.startswith("imap_") and _is_imap_account(email):
-            from backend.services.hybrid_mail_service import imap_get_message
-            from backend.services.imap_mail_sync_service import imap_smtp_send
-            from backend.services.integration_manager import integration_manager
+            from backend.domains.mail.services.submission import send_imap_reply
 
-            # An IMAP UID is meaningful only inside its mailbox. It is not a
-            # Gmail API thread ID. Keep the RFC Message-ID for threading.
-            account = integration_manager.get_mail_account(email)
-            try:
-                original = imap_get_message(email, message_id.removeprefix("imap_"), folder or "INBOX")
-            except RuntimeError as exc:
-                # The read-only lookup failed before any SMTP submission.
-                raise HTTPException(503, detail={"code": "mail_original_unavailable"}) from exc
-            if not account or not original or not to:
-                raise HTTPException(status_code=400, detail="Missing original message or recipient")
-            subject = str(original.get("subject") or "")
-            if not subject.lower().startswith("re:"):
-                subject = f"Re: {subject}"
-            transport_timeout()
-            success = imap_smtp_send(
-                account, to, subject, body, cc, bcc, attachments=att_list or None,
-                inline_images=inline_images or None,
-                in_reply_to=original.get("internet_message_id"),
+            success = send_imap_reply(
+                email, message_id, folder, body, to, cc, bcc, att_list, inline_images,
             )
         else:
             success = send_reply(
