@@ -20,7 +20,7 @@ import {formatFrequency as formatTaskFrequency} from './model';
 export function useDashboard() {
     const {t, i18n} = useTranslation();
     const {role: initialRole, apiFetch} = useApi();
-    const {isEnabled} = usePlugins();
+    const {isEnabled, loaded} = usePlugins();
     const automationsEnabled = isEnabled('automations');
     const aiEnabled = isEnabled('ai-platform');
     const [userRole, setUserRole] = useState(initialRole);
@@ -28,8 +28,8 @@ export function useDashboard() {
     const activeWorkspaceId = readStorage(WORKSPACE_ID_STORAGE_KEY) || 'personal';
     const [gnosiMode, setGnosiMode] = useState('personal');
     const [searchParams, setSearchParams] = useSearchParams();
-    const selectedControlTab = searchParams.get('tab') || 'schedulers';
-    const setSelectedControlTab = useCallback((tab: string) => { setSearchParams({ tab }); }, [setSearchParams]);
+    const selectedControlTab = searchParams.get('tab') || (automationsEnabled ? 'schedulers' : aiEnabled ? 'history' : 'admin');
+    const setSelectedControlTab = useCallback((tab: string) => { setSearchParams({ tab }, { replace: true }); }, [setSearchParams]);
     const scrollContainerRef = useRef<HTMLDivElement>(null);
     const schedulers = useDashboardSchedulers();
     const memory = useDashboardMemory();
@@ -104,12 +104,19 @@ export function useDashboard() {
         return () => { window.clearInterval(interval); stopFocus(); stopVisibility(); };
     }, [automationsEnabled, selectedControlTab, taskHistoryPage, fetchTaskHistory, refetchNotifications]);
     useEffect(() => {
-        if ((automationsEnabled || aiEnabled) && !['schedulers', 'history', 'approvals', 'admin'].includes(selectedControlTab)) {
-            void Promise.resolve().then(() => { setSelectedControlTab('schedulers'); });
-        } else if (!automationsEnabled && !aiEnabled && ['schedulers', 'history', 'approvals'].includes(selectedControlTab)) {
-            void Promise.resolve().then(() => { setSelectedControlTab(isAdmin && gnosiMode === 'org' ? 'admin' : 'overview'); });
+        if (!loaded || selectedControlTab === 'admin') return;
+        const fallback = automationsEnabled ? 'schedulers' : aiEnabled ? 'history'
+            : isAdmin && gnosiMode === 'org' ? 'admin' : 'overview';
+        if (selectedControlTab === 'schedulers' && automationsEnabled) {
+            if (!aiEnabled && searchParams.get('kind') === 'personal') {
+                setSearchParams({ tab: 'schedulers', kind: 'system' }, { replace: true });
+            }
+            return;
         }
-    }, [automationsEnabled, aiEnabled, gnosiMode, isAdmin, selectedControlTab, setSelectedControlTab]);
+        if (selectedControlTab === 'history' && (aiEnabled || automationsEnabled)) return;
+        if (selectedControlTab === 'approvals' && aiEnabled) return;
+        if (fallback !== selectedControlTab) setSelectedControlTab(fallback);
+    }, [loaded, automationsEnabled, aiEnabled, gnosiMode, isAdmin, searchParams, selectedControlTab, setSelectedControlTab, setSearchParams]);
     const formatFrequency = (task: ScheduledTask) => formatTaskFrequency(task, t);
     const getTaskTitle = (task: ScheduledTask) => {
         const key = `dashboard.tasks.${task.name}.title`;

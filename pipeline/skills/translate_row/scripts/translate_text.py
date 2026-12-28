@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from typing import Optional
@@ -35,6 +36,47 @@ def detect_source_lang(text: str) -> str:
     return best if scores[best] > 0 else "en"
 
 
+def _translation_text(response: str, source: str) -> str:
+    """Extract text from model replies without reinterpreting structured source material."""
+    if source.lstrip().startswith("```"):
+        return response
+    if source.lstrip().startswith(("{", "[")):
+        try:
+            json.loads(source)
+        except json.JSONDecodeError:
+            pass
+        else:
+            return response
+    candidate = response.strip()
+    if candidate.startswith("```json\n") and candidate.endswith("```"):
+        candidate = candidate[7:-3].strip()
+    if not candidate.startswith("{"):
+        return response
+    try:
+        payload = json.loads(candidate)
+    except json.JSONDecodeError:
+        if re.match(r'^\{\s*"(?:translation|operation|task|created)"\s*:', candidate):
+            raise ValueError("Invalid translation response") from None
+        return response
+    if not isinstance(payload, dict):
+        return response
+    if "translation" in payload:
+        value = payload["translation"]
+    elif payload.get("operation") == "translation" or payload.get("task") == "translation.text":
+        task = payload.get("data") if "operation" in payload else payload
+        if not isinstance(task, dict) or task.get("task") != "translation.text":
+            raise ValueError("Missing translation task")
+        data = task.get("data")
+        value = data.get("text") if isinstance(data, dict) else None
+        if isinstance(value, str) and value.strip() == source.strip():
+            raise ValueError("Echoed translation request")
+    else:
+        raise ValueError("Missing translated text")
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("Empty translation")
+    return value
+
+
 def translate(
     text: str,
     source_lang: str,
@@ -53,7 +95,7 @@ def translate(
         "translation",
         task_input("translation.text", text=text, source_language=source_lang, language=target_lang),
     )
-    return translated, "principal_agent"
+    return _translation_text(translated, text), "principal_agent"
 
 
 def _main(argv: Optional[list[str]] = None) -> int:

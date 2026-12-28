@@ -1,4 +1,20 @@
 {
+  "navigation": {
+    "pages": "Páginas",
+    "tables": "Tablas",
+    "choose_database": "Elige la base de datos",
+    "return": "Volver a {{destination}}",
+    "forward": "Avanzar a {{destination}}",
+    "models": "Modelos de IA",
+    "load_failed": "No se ha podido cargar toda la configuración. Vuelve a intentarlo para poder editarla.",
+    "save_failed": "No se han podido guardar los cambios. Vuelve a intentarlo antes de salir.",
+    "go": "Ir a",
+    "knowledge": "Conocimiento y lectura",
+    "organize": "Organización y comunicación",
+    "publish": "Publicación",
+    "ai": "IA",
+    "compose": "Redactar una publicación"
+  },
   "agent_reliability": {
     "trend_title": "Aumento de errores o limitaciones en los últimos 10 turnos evaluados respecto a los 10 anteriores",
     "trend_model": "Modelo",
@@ -553,7 +569,7 @@
     "nav_social": "Social",
     "nav_media": "Fotos",
     "nav_planning": "Planificación",
-    "nav_dashboard": "Panel",
+    "nav_dashboard": "Centro de control",
     "nav_settings": "Configuración",
     "nav_documentation": "Documentación técnica",
     "favorites": "Favoritos",
@@ -4017,7 +4033,7 @@
     "plugin_required_option": "Esta opción es necesaria para el complemento. Puedes cambiarle el nombre, pero no eliminarla."
   },
   "translate": {
-    "title": "Traducir fila",
+    "title": "Traducir registro",
     "intro": "Elige los idiomas destino. Para cada idioma se creará un subitem con la traducción de los campos marcados como traducibles.",
     "submit": "Traducir",
     "success": "Traducción iniciada — los subitems se crearán en breve.",

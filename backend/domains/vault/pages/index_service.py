@@ -17,8 +17,9 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import BackgroundTasks
 
+from backend.services.library_paths import is_library_path
 from backend.domains.vault.pages.index_entries import PageCacheEntry as PageCacheEntry
-from backend.domains.vault.pages.index_entries import newer_index_entry
+from backend.domains.vault.pages.navigation_index import RESOURCE_ROOTS, project_navigation, reverse_id_map
 from backend.domains.vault.registry.records import is_object_list, is_record
 from backend.domains.vault.registry.state import RegistryData
 from backend.domains.vault.schemas.pages import PageInfo
@@ -100,6 +101,7 @@ class PageIndexDependencies:
     logger: logging.Logger
     refresh_locks: dict[str, LockType] = field(default_factory=dict)
     full_index_vaults: set[str] = field(default_factory=set)
+    recovery_started: dict[str, float] = field(default_factory=dict)
 
 
 _dependencies: PageIndexDependencies | None = None
@@ -136,7 +138,7 @@ def refresh_page_index_entry(
     dependencies = _deps()
     try:
         vault_path = dependencies.active_vault_path()
-        if not vault_path:
+        if not vault_path or is_library_path(vault_path, file_path):
             return
         vault_key = str(vault_path)
         new_entry = dependencies.build_entry_from_memory(
@@ -271,7 +273,7 @@ def _discover_candidate_files(
         raise error
 
     for root in search_paths or [vault_path]:
-        if not root.exists():
+        if is_library_path(vault_path, root) or not root.exists():
             continue
         for directory, directory_names, file_names in os.walk(root, onerror=unavailable):
             relative_directory = Path(directory).relative_to(vault_path)
@@ -280,6 +282,7 @@ def _discover_candidate_files(
                 for name in directory_names
                 if (not name.startswith(".") or name.lower() in ALLOWED_HIDDEN_DIRECTORIES)
                 and name.lower() not in SKIP_DIRECTORIES
+                and not is_library_path(vault_path, Path(directory) / name)
                 and (relative_directory / name).as_posix() not in EXCLUDED_RELATIVE_DIRECTORIES
             ]
             if _is_redundant_directory(relative_directory.parts):
@@ -362,19 +365,6 @@ def _updated_entries(
     return updated
 
 
-def _reverse_id_map(entries: dict[str, PageCacheEntry]) -> dict[object, str]:
-    result: dict[object, str] = {}
-    for path_key, entry in entries.items():
-        raw_page_id = entry.get("id")
-        if not raw_page_id:
-            continue
-        page_id = str(raw_page_id)
-        existing_path = result.get(page_id)
-        if newer_index_entry(entry, entries.get(existing_path or "")):
-            result[page_id] = path_key
-    return result
-
-
 def _merge_index(
     vault_path: Path,
     updated: dict[str, PageCacheEntry],
@@ -390,7 +380,8 @@ def _merge_index(
             dependencies.index_entries[vault_key] = updated
             if covered:
                 dependencies.full_index_vaults.add(vault_key)
-            id_map = _reverse_id_map(updated)
+                dependencies.recovery_started.pop(vault_key, None)
+            id_map = reverse_id_map(updated)
             dependencies.id_to_path[vault_key] = id_map
             dependencies.update_path_resolver(
                 vault_path,
@@ -404,7 +395,7 @@ def _merge_index(
             for entry in _filter_by_search_paths(list(entries.values()), search_paths):
                 entries.pop(str(entry["path"]), None)
             entries.update(updated)
-            id_map = _reverse_id_map(entries)
+            id_map = reverse_id_map(entries)
             dependencies.id_to_path[vault_key] = id_map
             dependencies.update_path_resolver(
                 vault_path,
@@ -465,7 +456,8 @@ def _refresh_cached_page_entries(
         cached_snapshot = dict(dependencies.index_entries.setdefault(vault_key, {}))
     missing: list[Path] = []
     updated = _updated_entries(candidates, vault_path, cached_snapshot, missing)
-    _merge_index(vault_path, updated, search_paths, covered=not missing)
+    covered = all(p.relative_to(vault_path).parts[0] in RESOURCE_ROOTS for p in missing)
+    _merge_index(vault_path, updated, search_paths, covered=covered)
     dependencies.save_to_disk(vault_key)
     return _filter_by_search_paths(updated.values(), search_paths)
 
@@ -483,7 +475,7 @@ def get_available_page_entries(vault_path: Path) -> list[PageCacheEntry] | None:
         return list(dependencies.index_entries.get(vault_key, {}).values())
 
 
-def cached_navigation_entries(vault: Path) -> tuple[dict[str, PageCacheEntry], bool]:
+def cached_navigation_entries(vault: Path, *, include_boards: bool = True) -> tuple[dict[str, PageCacheEntry], bool]:
     """Select canonical rows without opening notes, walking directories or hydrating placeholders."""
     dependencies = _deps()
     key = str(vault)
@@ -492,24 +484,7 @@ def cached_navigation_entries(vault: Path) -> tuple[dict[str, PageCacheEntry], b
     with dependencies.index_lock:
         entries = dict(dependencies.index_entries.get(key, {}))
         complete = key in dependencies.full_index_vaults
-    scoped: dict[str, PageCacheEntry] = {}
-    for path_key, entry in entries.items():
-        path = Path(path_key)
-        if not path.is_relative_to(vault) or ".." in path.parts or entry.get("path") != path_key:
-            complete = False
-            continue
-        if not entry.get("id"):
-            complete = False
-            continue
-        scoped[path_key] = entry
-    known: dict[str, PageCacheEntry] = {}
-    for page_id, selected_path in _reverse_id_map(scoped).items():
-        entry = scoped[selected_path]
-        if entry.get("_cloud_pending") or entry.get("_parse_failed") or entry.get("_navigation_pending"):
-            complete = False
-        else:
-            known[str(page_id)] = entry
-    return known, complete
+    return project_navigation(vault, entries, complete=complete, include_boards=include_boards)
 
 
 def _calendar_scope(
@@ -532,6 +507,23 @@ def _calendar_scope(
     return search_paths, enabled_tables
 
 
+def _recover_partial_index(vault: Path) -> None:
+    dependencies = _deps()
+    for _ in range(20):
+        if dependencies.active_vault_path() != vault:
+            return
+        with dependencies.index_lock:
+            if str(vault) in dependencies.full_index_vaults:
+                return
+        try:
+            get_cached_page_entries(force_refresh=True, require_refresh=True)
+            return
+        except RuntimeError as error:
+            if str(error) != "vault_index_refresh_in_progress":
+                raise
+            time.sleep(0.25)
+
+
 def _schedule_background_syncs(
     background_tasks: BackgroundTasks | None,
     search_paths: list[Path] | None,
@@ -540,6 +532,18 @@ def _schedule_background_syncs(
         return
     dependencies = _deps()
     now = time.monotonic()
+    # A recent Calendar-only sync does not cover the rest of the Vault.
+    # Allow one full recovery per Vault without repeatedly walking a failing mount.
+    if not search_paths and (vault := dependencies.active_vault_path()):
+        key = str(vault)
+        with dependencies.index_lock:
+            if key not in dependencies.full_index_vaults:
+                started = dependencies.recovery_started.get(key)
+                if started is not None and now - started < 60:
+                    return
+                dependencies.recovery_started[key] = now
+                background_tasks.add_task(_recover_partial_index, vault)
+                return
     if now - dependencies.get_last_vault_sync() > dependencies.vault_sync_cooldown_seconds:
         dependencies.set_last_vault_sync(now)
         background_tasks.add_task(get_cached_page_entries, search_paths, True)

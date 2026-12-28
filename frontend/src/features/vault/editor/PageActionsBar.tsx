@@ -1,3 +1,4 @@
+import { useProvideSurfaceCommands } from '../../../shared/commands/surfaceCommands';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { createPanePortal as createPortal } from '../../../shared/ui/createPanePortal';
 import { MoreHorizontal } from 'lucide-react';
@@ -43,6 +44,13 @@ export function PageActionsBar({
     const triggerRef = useRef<HTMLButtonElement | null>(null);
     const menuRef = useRef<HTMLDivElement | null>(null);
     const items = useMemo(() => buildPageActionItems(pageActions, t), [pageActions, t]);
+    const menuItems = useMemo(() => items.flatMap(item =>
+        item.onClick && !item.disabled && !item.danger ? [{
+            id: item.key === 'comments' ? 'act-comments' : 'page:' + encodeURIComponent(item.key),
+            title: item.label,
+            run: item.onClick,
+        }] : []), [items]);
+    useProvideSurfaceCommands(menuItems);
     const { inline, overflow } = useMemo(() => partitionPageActions({
         compactHeader,
         compactOverflowItems,

@@ -88,7 +88,13 @@ async function receivesClick(locator: Locator) {
 test('translation controls receive real clicks above an embedded editor and sticky toolbar', async ({ page }, testInfo) => {
   await page.evaluate(() => { window.scrollTo(0, 60); });
   await page.getByRole('button', { name: 'translation', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Traduir fila', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Traduir registre', exact: true });
+  await expect(dialog.getByRole('heading')).toHaveText('Traduir registre');
+  await expect(dialog).not.toContainText("L'idioma original");
+  await expect(dialog.locator('label')).toHaveText([
+    /^Alemany/, /^Anglès/, /^Àrab/, /^Basc/, /^Castellà/, /^Francès/,
+    /^Gallec/, /^Italià/, /^Neerlandès/, /^Portuguès/, /^Xinès/,
+  ]);
   const language = dialog.getByRole('checkbox', { name: /Castellà/ });
   await receivesClick(language);
   await language.check({ timeout: 3000 });
@@ -109,7 +115,7 @@ test('translation controls receive real clicks above an embedded editor and stic
 test('small windows keep the footer clickable and hidden panes retain selected languages', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 760, height: 520 });
   await page.getByRole('button', { name: 'translation', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Traduir fila', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Traduir registre', exact: true });
   const language = dialog.getByRole('checkbox', { name: /Castellà/ });
   await language.check();
   await receivesClick(dialog.getByRole('button', { name: 'Cancel·lar', exact: true }));

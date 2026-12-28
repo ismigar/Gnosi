@@ -1,3 +1,4 @@
+import { useVisitState } from '../../../shared/routing/visits';
 import { AgentReliability } from './AgentReliability';
 import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import './ActivityHistory.css';
@@ -28,8 +29,9 @@ interface HistoryItem {
     automationId?: string; calls?: number; confirmations?: number; duration?: number | null;
 }
 
-export function ActivityHistory({ canEdit, aiEnabled, resources, agents, systemHistory, systemHistoryMore, systemDiagnostics, systemHistoryError }: {
+export function ActivityHistory({ canEdit, aiEnabled, automationsEnabled, resources, agents, systemHistory, systemHistoryMore, systemDiagnostics, systemHistoryError }: {
     readonly canEdit: boolean; readonly aiEnabled: boolean; readonly resources: AIResourcesController; readonly agents: readonly AIResourceAgent[];
+    readonly automationsEnabled: boolean;
     readonly systemHistory: SchedulerHistory['items']; readonly systemHistoryMore: ReactNode;
     readonly systemDiagnostics: ReactNode; readonly systemHistoryError: string;
 }) {
@@ -38,16 +40,16 @@ export function ActivityHistory({ canEdit, aiEnabled, resources, agents, systemH
     const [params, setParams] = useSearchParams();
     const automationId = params.get('automation') || '';
     const [page, setPage] = useState<AutomationRunPage>({ runs: [], total: 0, offset: 0 });
-    const [offset, setOffset] = useState(0);
+    const [offset, setOffset] = useVisitState('activity.offset.' + automationId, 0);
     const [version, setVersion] = useState(0);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
-    const [origin, setOrigin] = useState('all');
-    const [status, setStatus] = useState('all');
-    const [agent, setAgent] = useState('all');
-    const [since, setSince] = useState('');
-    const [until, setUntil] = useState('');
-    const [technical, setTechnical] = useState(false);
+    const [origin, setOrigin] = useVisitState('activity.origin.' + automationId, 'all');
+    const [status, setStatus] = useVisitState('activity.status.' + automationId, 'all');
+    const [agent, setAgent] = useVisitState('activity.agent.' + automationId, 'all');
+    const [since, setSince] = useVisitState('activity.since.' + automationId, '');
+    const [until, setUntil] = useVisitState('activity.until.' + automationId, '');
+    const [technical, setTechnical] = useVisitState('activity.technical.' + automationId, false);
     useEffect(() => {
         if (!aiEnabled) return;
         const controller = new AbortController();
@@ -93,7 +95,7 @@ export function ActivityHistory({ canEdit, aiEnabled, resources, agents, systemH
                     <label>{t('activity.from')}<input className="gnosi-input" type="date" value={since} onChange={event => { setSince(event.target.value); }} /></label>
                     <label>{t('activity.to')}<input className="gnosi-input" type="date" value={until} onChange={event => { setUntil(event.target.value); }} /></label>
                     <div className="inline-flex items-center gap-2"><GnosiToggle active={technical} onChange={() => { setTechnical(value => !value); }} label={t('activity.internal_activity')} /><span>{t('activity.internal_activity')}</span></div>
-                    {automationId && <button type="button" className="btn-gnosi btn-gnosi-secondary" onClick={() => { setOffset(0); setParams({ tab: 'history' }); }}>{t('activity.clear_automation_filter')}</button>}
+                    {automationId && <button type="button" className="btn-gnosi btn-gnosi-secondary" onClick={() => { setOffset(0); setParams({ tab: 'history' }, { replace: true }); }}>{t('activity.clear_automation_filter')}</button>}
                 </div>
                 <p className="ai-resource-muted">{t('activity.loaded_history_help')}</p>
                 <CatalogError error={error || resources.error || ''} onRetry={async () => { setVersion(value => value + 1); await resources.reload(); }} />
@@ -109,9 +111,9 @@ export function ActivityHistory({ canEdit, aiEnabled, resources, agents, systemH
                         {item.duration != null && <p>{item.duration < 1 ? t('activity.duration_under_second') : t('activity.duration', { seconds: item.duration.toFixed(1) })}</p>}
                         {item.calls != null && <p>{t('activity.calls', { count: item.calls })}</p>}
                         {item.confirmations != null && <p>{t('activity.confirmations', { count: item.confirmations })}</p>}
-                        {item.systemTask && <button type="button" className="btn-gnosi btn-gnosi-secondary" onClick={() => { setParams({ tab: 'schedulers', kind: 'system', task: item.systemTask || '' }); }}>{t('activity.view_schedule')}</button>}
+                        {item.systemTask && <button type="button" className="btn-gnosi btn-gnosi-secondary" onClick={() => { setParams({ tab: 'schedulers', kind: 'system', task: item.systemTask || '' }, { replace: true }); }}>{t('activity.view_schedule')}</button>}
                         {item.automationId && <>
-                            <button type="button" className="btn-gnosi btn-gnosi-secondary" onClick={() => { setParams({ tab: 'schedulers', kind: 'personal', automation: item.automationId || '' }); }}>{t('activity.view_schedule')}</button>
+                            {automationsEnabled && <button type="button" className="btn-gnosi btn-gnosi-secondary" onClick={() => { setParams({ tab: 'schedulers', kind: 'personal', automation: item.automationId || '' }, { replace: true }); }}>{t('activity.view_schedule')}</button>}
                             <h4>{t('activity.tool_activity')}</h4>
                             {resources.resourceErrors.audit ? <CatalogError error={resources.resourceErrors.audit} onRetry={resources.reload} /> : resources.auditEvents.filter(event => event.session_id === `automation-${item.automationId || ''}` && typeof event.created_at === 'number' && event.created_at * 1000 >= item.time && event.created_at * 1000 <= (item.finished || Date.now())).map(event => <p key={String(event.id)}>{toolDisplayName(t, resources.tools.find(tool => tool.id === event.tool_id || tool.id.endsWith(`.${String(event.tool_name).replaceAll('_', '-')}`)) ?? { name: String(event.tool_name) })} · {operationStatusLabel(t, String(event.status))}</p>)}
                         </>}

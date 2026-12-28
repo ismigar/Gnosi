@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { RefreshButton } from '../../../shared/ui/actions/RefreshButton';
 import { FileUp } from 'lucide-react';
 import { FormGroup } from '../../../shared/ui/settings/SettingsPrimitives';
@@ -12,7 +13,7 @@ import { deleteReaderSource } from '../../../shared/api/reader';
 import { PrincipalAgentReference } from '../../../shared/ui/settings/PrincipalAgentReference';
 import type { SettingsController } from './useGlobalSettingsController';
 
-type Props = { context: Pick<SettingsController, 'handleAddNewsletter' | 'handleNewsletterOpmlUpload' | 'isOpen' | 'loadNewsletterSources' | 'newsletterAccount' | 'newsletterAccountStatus' | 'newsletterAccountSyncing' | 'newsletterAccountTesting' | 'newsletterAddress' | 'newsletterName' | 'newsletterOpmlLoading' | 'newsletterOpmlRef' | 'newsletterSources' | 'newsletterSourcesError' | 'newsletterSourcesLoaded' | 'newsletterSourcesLoading' | 'newsletterStatus' | 'newsletterType' | 'podcastModelRoutes' | 'readerSection' | 'setConfirmConfig' | 'setDraft' | 'setNewsletterAccount' | 'setNewsletterAccountStatus' | 'setNewsletterAddress' | 'setNewsletterName' | 'setNewsletterPasswordDirty' | 'setNewsletterStatus' | 'setNewsletterType' | 'setReaderSection' | 'syncNewsletterAccount' | 't' | 'testNewsletterAccount'> };
+type Props = { context: Pick<SettingsController, 'handleAddNewsletter' | 'handleNewsletterOpmlUpload' | 'isOpen' | 'loadNewsletterSources' | 'loadNewsletterAccount' | 'newsletterLoadFailed' | 'newsletterAccountLoaded' | 'newsletterAccount' | 'newsletterAccountStatus' | 'newsletterAccountSyncing' | 'newsletterAccountTesting' | 'newsletterAddress' | 'newsletterName' | 'newsletterOpmlLoading' | 'newsletterOpmlRef' | 'newsletterSources' | 'newsletterSourcesError' | 'newsletterSourcesLoaded' | 'newsletterSourcesLoading' | 'newsletterStatus' | 'newsletterType' | 'podcastModelRoutes' | 'readerSection' | 'setConfirmConfig' | 'setDraft' | 'setNewsletterAccount' | 'setNewsletterAccountStatus' | 'setNewsletterAddress' | 'setNewsletterName' | 'setNewsletterPasswordDirty' | 'setNewsletterStatus' | 'setNewsletterType' | 'setReaderSection' | 'syncNewsletterAccount' | 't' | 'testNewsletterAccount'> };
 
 export function ReaderPanel({ context }: Props) {
   const { handleAddNewsletter, handleNewsletterOpmlUpload, loadNewsletterSources, newsletterAccount, newsletterAccountStatus, newsletterAccountSyncing, newsletterAccountTesting, newsletterAddress, newsletterName, newsletterOpmlLoading, newsletterOpmlRef, newsletterSources, newsletterSourcesError, newsletterSourcesLoaded, newsletterSourcesLoading, newsletterStatus, newsletterType, readerSection, setConfirmConfig, setNewsletterAccount, setNewsletterAccountStatus, setNewsletterAddress, setNewsletterName, setNewsletterPasswordDirty, setNewsletterStatus, setNewsletterType, setReaderSection, syncNewsletterAccount, t, testNewsletterAccount } = context;
@@ -104,8 +105,15 @@ export function ReaderPanel({ context }: Props) {
           )}
 
           {/* NEWSLETTER fields (POP3 config) */}
+          {newsletterType === 'newsletter' && context.newsletterLoadFailed && <p role="alert">
+            {t('navigation.load_failed')}{' '}
+            <button type="button" className="btn-gnosi btn-gnosi-secondary" onClick={() => { void context.loadNewsletterAccount(); }}>{t('common.retry')}</button>
+          </p>}
+          {newsletterType === 'newsletter' && !context.newsletterAccountLoaded && !context.newsletterLoadFailed &&
+            <div role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></div>}
           {newsletterType === 'newsletter' && (
-            <>
+            <fieldset hidden={!context.newsletterAccountLoaded} inert={!context.newsletterAccountLoaded} disabled={!context.newsletterAccountLoaded}
+              style={{ border: 0, minInlineSize: 0, margin: 0, padding: 0 }}>
               <div style={{ marginBottom: '18px', padding: '14px 18px', borderRadius: '12px', background: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.25)', color: 'var(--text-secondary)', fontSize: '0.85rem', lineHeight: 1.5 }}>
                 {t('subs_news_warning')}
               </div>
@@ -164,7 +172,7 @@ export function ReaderPanel({ context }: Props) {
                   <button onClick={() => { void syncNewsletterAccount(); }} disabled={newsletterAccountSyncing} className="btn-gnosi-secondary" style={{ padding: '10px 18px', borderRadius: '12px', fontSize: '0.85rem', opacity: newsletterAccountSyncing ? 0.6 : 1 }}>{newsletterAccountSyncing ? t('subs_news_btn_sync_loading') : t('subs_news_btn_sync')}</button>
                 </div>
               </div>
-            </>
+            </fieldset>
           )}
         </div>
 

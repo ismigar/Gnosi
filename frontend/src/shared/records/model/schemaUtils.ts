@@ -419,6 +419,10 @@ export function isAppContent(page: SchemaPage | null | undefined): boolean {
     const folder = typeof page.folder === 'string' ? page.folder : '';
     const systemFolders = [
         'Contacts',
+        'Templates',
+        'Plantilles',
+        'Library',
+        'Drawings',
         'Mail',
         'Calendar',
         'Newsletters',

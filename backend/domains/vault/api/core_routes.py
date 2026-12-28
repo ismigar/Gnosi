@@ -11,6 +11,7 @@ from pathlib import Path
 from fastapi import BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict
 
+from backend.services.library_paths import is_library_path
 from backend.api.vault_routes import router as router
 from backend.domains.vault.api import pages_commands as _page_commands_api
 from backend.domains.vault.api import pages_queries as _page_queries_api
@@ -153,7 +154,7 @@ def _prepare_create_table_metadata(
 def _index_created_page(page_id: str, file_path: Path) -> None:
     try:
         vault_path = _vault.get_active_vault_path()
-        if not vault_path:
+        if not vault_path or is_library_path(vault_path, file_path):
             return
         vault_key = str(vault_path)
         new_entry = _vault._build_page_cache_entry(file_path, file_path.stat())

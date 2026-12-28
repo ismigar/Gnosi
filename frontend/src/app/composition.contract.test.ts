@@ -85,11 +85,11 @@ describe('application composition extraction contracts', () => {
     expect(eager.filter(path => path.startsWith('../pages/'))).toEqual([]);
   });
 
-  it('keeps the original private provider order, bypasses authentication for public links and renders App before the tooltip', () => {
+  it('guards navigation inside the router before session routing, bypasses authentication for public links and renders App before the tooltip', () => {
     const providers = source('./AppProviders.tsx');
     const app = declaration(providers, 'AppProviders');
     expect(collect(app, node => ts.isJsxOpeningElement(node) ? node.tagName.getText(providers) : undefined))
-      .toEqual(['StrictMode', 'ApiProvider', 'BrowserRouter', 'RoutedSessionProvider']);
+      .toEqual(['StrictMode', 'ApiProvider', 'BrowserRouter', 'VisitGuard', 'RoutedSessionProvider']);
     const session = declaration(providers, 'RoutedSessionProvider');
     expect(collect(session, node => ts.isReturnStatement(node) && node.expression
       ? ts.createPrinter().printNode(ts.EmitHint.Expression, node.expression, providers) : undefined))

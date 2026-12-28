@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { isActiveModalScope } from '../../../../shared/hooks/useModalKeyboard';
 import { subscribeWindowEvent } from '../../../../shared/platform/browser-events';
 import { usePaneVisibility } from '../../../../shared/ui/PaneVisibility';
 import { getFieldType } from '../../../../shared/records/model/schemaUtils';
@@ -123,6 +124,7 @@ export function useTableKeyboard({
       if (e.defaultPrevented) return; // already handled upstream (e.g. modal scroll)
       if (document.body.classList.contains('gnosi-modal-open')) return;
       if (keyboardOwnership.owner !== gridInstanceIdRef.current) return;
+      if (tableContainerRef.current && !isActiveModalScope(tableContainerRef.current)) return;
       const t = e.target;
       if (t instanceof Element && t !== document.body && tableContainerRef.current && !tableContainerRef.current.contains(t)) return;
       const cell = activeCellRef.current;

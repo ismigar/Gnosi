@@ -191,3 +191,24 @@ def test_foreign_catalog_path_or_symlink_cannot_select_another_vault_note(vaults
     entries = page_state.index_entries[str(roots["alpha"])]
     entries[str(foreign)] = {**entries.pop(str(local)), "path": str(foreign)}
     assert client.get("/api/vault/link-neighborhood", params=params, headers=headers).status_code == 503
+
+
+def test_library_is_not_a_backlink_source_after_upgrade_or_incremental_write(vaults, tmp_path):
+    roots, state, dependencies, client = vaults
+    root = roots["alpha"]
+    path = root / "Library" / "Transcript.md"
+    path.parent.mkdir()
+    path.write_text(f"---\nid: transcript\n---\n[[{CENTER}]]", encoding="utf-8")
+    _rebuild(root, state, dependencies)
+    cache = tmp_path / "legacy.json"
+    ports = replace(dependencies, get_cache_path=lambda: cache, current_vault_key=lambda: str(root))
+    index_service.save_link_index(state, ports)
+    legacy = json.loads(cache.read_text())
+    legacy["meta"]["transcript"] = {"path": str(path), "title": "Transcript"}
+    legacy["outlinks"]["transcript"] = [CENTER]
+    cache.write_text(json.dumps(legacy))
+    assert index_service.load_link_index(state, ports)
+    index_service.update_link_index_for_page(path, state, ports)
+    assert "transcript" not in state.page_meta_by_id
+    assert "transcript" not in state.outlinks_by_source
+    assert _get(client, "alpha") == {"incoming": [SOURCE], "outgoing": [TARGET], "incoming_complete": True}

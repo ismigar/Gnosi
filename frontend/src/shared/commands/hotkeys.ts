@@ -1,3 +1,4 @@
+import { destinations, knowledgeCommands } from './navigationCatalog';
 import { useEffect, useState } from 'react';
 import { emitAppEvent, subscribeAppEvent } from '../platform/app-events';
 import { subscribeWindowEvent } from '../platform/browser-events';
@@ -9,7 +10,10 @@ export const BUILTIN_COMMAND_TITLES: Readonly<Record<string, string>> = {
     'nav-graph': 'command_palette.nav_graph', 'nav-contacts': 'command_palette.nav_contacts',
     'nav-mail': 'command_palette.nav_mail', 'nav-calendar': 'command_palette.nav_calendar',
     'nav-reader': 'command_palette.nav_reader', 'nav-social': 'command_palette.nav_social',
-    'nav-media': 'command_palette.nav_media', 'nav-scheduler': 'command_palette.nav_scheduler',
+    'nav-media': 'command_palette.nav_media',
+    'nav-back': 'shell.go_back', 'nav-forward': 'shell.go_forward',
+    ...Object.fromEntries(knowledgeCommands.map(item => [item.id, item.title])),
+    ...Object.fromEntries(destinations.map(item => [item.id, item.title])),
     'act-newnote': 'command_palette.new_note', 'act-search': 'command_palette.global_search',
     'act-tags': 'command_palette.tags', 'act-present': 'command_palette.presentation_mode',
     'act-import': 'command_palette.import_notes', 'act-comments': 'command_palette.page_comments',
@@ -20,7 +24,9 @@ export const BUILTIN_COMMAND_TITLES: Readonly<Record<string, string>> = {
 export const COMMAND_PLUGINS: Readonly<Record<string, string>> = {
     'nav-contacts': 'contacts', 'nav-mail': 'mail', 'nav-calendar': 'calendar',
     'nav-reader': 'feeds-reader', 'nav-social': 'social-publishing', 'nav-media': 'social-publishing',
-    'nav-scheduler': 'automations', 'act-tags': 'tags-page', 'act-comments': 'page-comments',
+    ...Object.fromEntries(knowledgeCommands.flatMap(item => item.pluginId ? [[item.id, item.pluginId]] : [])),
+    ...Object.fromEntries(destinations.flatMap(item => item.pluginId ? [[item.id, item.pluginId]] : [])),
+    'act-tags': 'tags-page', 'act-comments': 'page-comments',
 };
 export type HotkeyBindings = Readonly<Record<string, string>>;
 const isBindings = (value: unknown): value is HotkeyBindings => value !== null && typeof value === 'object'

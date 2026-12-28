@@ -9,7 +9,7 @@ import { readStorage, themeKey, snippetsKey } from './settingsStorage';
 import { queryClient } from '../../../shared/api/query-client';
 import { BUILTIN_PLUGINS } from '../../../shared/plugins/registry';
 import { dispatchWindowEvent } from '../../../shared/platform/browser-events';
-import { subscribeAppEvent } from '../../../shared/platform/app-events';
+import { registerAutosaveCases } from './__fixtures__/settingsAutosaveCases';
 import { Harness } from './__fixtures__/settingsControllerHarness';
 
 const translations = vi.hoisted(() => ({ t: (key: string) => key, i18n: { language: 'en', changeLanguage: vi.fn() } }));
@@ -44,7 +44,7 @@ vi.mock('../../literature/settings/ResourcesPluginConfig', () => ({
 let api: SettingsApiFixture;
 let root: Root;
 let container: HTMLDivElement;
-async function mount(props: Partial<GlobalSettingsModalProps> = {}) {
+async function mount(props: Partial<GlobalSettingsModalProps> & { showView?: boolean } = {}) {
   await act(async () => { root.render(<Harness isOpen onClose={vi.fn()} {...props} />); await Promise.resolve(); });
 }
 async function advance(milliseconds = 800) {
@@ -192,7 +192,7 @@ describe('settings controller persistence contracts', () => {
     expect(snapshot().draft.ai.agents).toEqual([agent, extra]);
   });
 
-  it('redirects the automation plugin configure action to activity without writing', async () => {
+  it('opens system schedules from the automation plugin without AI or writes', async () => {
     await act(async () => {
       root.render(<Harness isOpen onClose={vi.fn()} initialTab="plugins" showView />);
       await Promise.resolve();
@@ -208,9 +208,8 @@ describe('settings controller persistence contracts', () => {
       await vi.dynamicImportSettled();
     });
     await advance();
-    expect(snapshot().activeTab).toBe('ai');
-    expect(snapshot().aiSection).toBe('automations');
-    expect(container.querySelector('[data-testid="location"]')?.textContent).toBe('/dashboard?tab=schedulers&kind=personal');
+    expect(snapshot().activeTab).toBe('plugins');
+    expect(container.querySelector('[data-testid="location"]')?.textContent).toBe('/dashboard?tab=schedulers&kind=system');
     expect(writes()).toEqual([]);
     expect(automationActions.enablePlugin).not.toHaveBeenCalled();
     expect(automationActions.save).not.toHaveBeenCalled();
@@ -354,46 +353,7 @@ describe('settings controller persistence contracts', () => {
     await act(async () => { await snapshot().handleClose(); });
     expect(writes()).toEqual([]);
   });
-  it('flushes changes exactly once on close and cancels pending autosave', async () => {
-    const close = vi.fn();
-    await mount({ onClose: close });
-    await advance();
-    act(() => { snapshot().setDraft(previous => ({ ...previous, settings: { ...previous.settings, workspace_name: 'Before close' } })); });
-    const configChanged = vi.fn();
-    const unsubscribe = subscribeAppEvent('gnosi:config-changed', configChanged);
-    try {
-      await act(async () => { await snapshot().handleClose(); });
-      expect(configChanged).toHaveBeenCalledOnce();
-    } finally {
-      unsubscribe();
-    }
-    await advance(1600);
-    expect(close).toHaveBeenCalledOnce();
-    expect(writes()).toHaveLength(3);
-    expect(writes()[0]?.body).toMatchObject({ settings: { workspace_name: 'Before close' } });
-  });
-  it('still closes after a failed flush', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const close = vi.fn();
-    await mount({ onClose: close });
-    await advance();
-    act(() => { snapshot().setDraft(previous => ({ ...previous, settings: { ...previous.settings, workspace_name: 'Failed save' } })); });
-    api.rejectWrites = true;
-    await act(async () => { await snapshot().handleClose(); });
-    expect(close).toHaveBeenCalledOnce();
-    expect(snapshot().isSaving).toBe(false);
-  });
-  it('omits an untouched POP3 password and includes an edited one', async () => {
-    await mount({ initialTab: 'reader' });
-    await advance();
-    act(() => { snapshot().setNewsletterAccount(previous => ({ ...previous, mail_server: 'other.invalid' })); });
-    await advance();
-    expect(writes().find(request => request.path === '/api/reader/newsletter-account')?.body).toEqual({ mail_server: 'other.invalid', mail_port: 110, mail_ssl: 'starttls', email: 'fixture@example.invalid', delete_after_ingest: true });
-    api.requests = [];
-    act(() => { snapshot().setNewsletterAccount(previous => ({ ...previous, password: 'new-fixture-password' })); snapshot().setNewsletterPasswordDirty(true); });
-    await advance();
-    expect(writes().find(request => request.path === '/api/reader/newsletter-account')?.body).toMatchObject({ password: 'new-fixture-password' });
-  });
+  registerAutosaveCases({ getApi: () => api, mount, advance, writes });
   it('preserves complete model rows and unrelated budget metadata', async () => {
     await mount({ initialTab: 'ai' });
     await act(async () => { await snapshot().saveAiBudget('5.25', true); });

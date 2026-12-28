@@ -1,3 +1,4 @@
+import { useVisitState } from '../../shared/routing/visits';
 import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { useState } from 'react';
 import {
@@ -53,7 +54,7 @@ const TABS: readonly SocialTab[] = [
 
 export default function SocialDashboard() {
   const { t } = useTranslation();
-  const [activeTab, setActiveTab] = useState<SocialTabId>(() =>
+  const [activeTab, setActiveTab] = useVisitState<SocialTabId>('social.activeTab', () =>
     window.location.pathname.endsWith('/social/calendar') ? 'calendar' : 'dashboard',
   );
   const [showComposer, setShowComposer] = useState(false);

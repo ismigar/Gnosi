@@ -16,7 +16,7 @@ from backend.utils.metadata_io import MetadataUnavailable, read_metadata_text
 
 
 def _catalog(vault: Path) -> tuple[dict[str, tuple[Path, str]], bool]:
-    entries, complete = cached_navigation_entries(vault)
+    entries, complete = cached_navigation_entries(vault, include_boards=False)
     notes: dict[str, tuple[Path, str]] = {}
     for page_id, entry in entries.items():
         path = Path(str(entry.get("path") or ""))

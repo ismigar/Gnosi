@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { fetchHomeKnowledgeCatalog, fetchVaultPage } from '../../../shared/api/vaults';
+import { fetchHomeKnowledgeCatalog, fetchVaultPage, fetchVaultPages } from '../../../shared/api/vaults';
 import { fetchPageViews, fetchVaultViews } from '../../../shared/api/vault-views';
 import { GnosiApiError } from '../../../shared/api/errors';
 import type { RequestContext } from '../../../shared/api/request-context';
@@ -28,7 +28,26 @@ export function useKnowledgeCatalog(scope: RequestContext) {
     const deleted = subscribeAppEvent('gnosi:page-deleted', refresh);
     return () => { saved(); changed(); deleted(); };
   }, [client, scope]);
-  return useKnowledgeQuery(scope, ['catalog'], signal => fetchHomeKnowledgeCatalog(signal, scope));
+  return useKnowledgeQuery(scope, ['catalog'], async signal => {
+    const cached = await fetchHomeKnowledgeCatalog(signal, scope);
+    if (cached.complete || cached.pages.length) return cached;
+
+    // A Calendar-only cache has no knowledge rows. Ask the normal page service
+    // for a background refresh once, then retry only the lightweight catalog.
+    try {
+      await fetchVaultPages({ limit: 1 }, signal, scope);
+    } catch (error) {
+      if (!(error instanceof GnosiApiError && error.status === 503)) return cached;
+    }
+    for (const delay of [250, 750, 1500, 3000, 5000, 10000]) {
+      signal.throwIfAborted();
+      await new Promise<void>(resolve => setTimeout(resolve, delay));
+      signal.throwIfAborted();
+      const next = await fetchHomeKnowledgeCatalog(signal, scope);
+      if (next.complete || next.pages.length) return next;
+    }
+    return cached;
+  });
 }
 
 function registryFallback<T>(error: unknown, fallback: T): T {

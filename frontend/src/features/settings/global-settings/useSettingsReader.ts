@@ -5,14 +5,14 @@ import { fetchReaderSources } from '../../../shared/api/reader';
 import { importReaderOpml } from '../../../shared/api/reader';
 import { syncNewsletterAccount as requestNewsletterSync } from '../../../shared/api/reader';
 import { testNewsletterAccount as requestNewsletterTest } from '../../../shared/api/reader';
-import { updateNewsletterAccount } from '../../../shared/api/reader';
-import { useEffect, useEffectEvent } from 'react';
+import { useState } from 'react';
 import type { SettingsState } from './stateTypes';
 
 type Input = SettingsState;
 
 export function useSettingsReader(state: Input) {
-  const { isOpen, lastSavedNewsletterAccountRef, newsletterAccount, newsletterAccountLoaded, newsletterAccountSaveTimerRef, newsletterAddress, newsletterName, newsletterOpmlRef, newsletterPasswordDirty, newsletterType, setNewsletterAccount, setNewsletterAccountLoaded, setNewsletterAccountStatus, setNewsletterAccountSyncing, setNewsletterAccountTesting, setNewsletterAddress, setNewsletterName, setNewsletterOpmlLoading, setNewsletterPasswordDirty, setNewsletterSources, setNewsletterSourcesError, setNewsletterSourcesLoaded, setNewsletterSourcesLoading, setNewsletterStatus, setSavingStatus, t } = state;
+  const [newsletterLoadFailed, setNewsletterLoadFailed] = useState(false);
+  const { lastSavedNewsletterAccountRef, newsletterAccount, newsletterAddress, newsletterName, newsletterOpmlRef, newsletterPasswordDirty, newsletterType, setNewsletterAccount, setNewsletterAccountLoaded, setNewsletterAccountStatus, setNewsletterAccountSyncing, setNewsletterAccountTesting, setNewsletterAddress, setNewsletterName, setNewsletterOpmlLoading, setNewsletterPasswordDirty, setNewsletterSources, setNewsletterSourcesError, setNewsletterSourcesLoaded, setNewsletterSourcesLoading, setNewsletterStatus, t } = state;
   const loadNewsletterSources = async () => {
     setNewsletterSourcesLoading(true);
     setNewsletterSourcesError('');
@@ -29,6 +29,8 @@ export function useSettingsReader(state: Input) {
   };
 
   const loadNewsletterAccount = async () => {
+    setNewsletterLoadFailed(false);
+    setNewsletterAccountLoaded(false);
     try {
       const data = await fetchNewsletterAccount();
       const next = {
@@ -45,32 +47,8 @@ export function useSettingsReader(state: Input) {
       setNewsletterAccountLoaded(true);
       setNewsletterPasswordDirty(false);
     } catch (err) {
+      setNewsletterLoadFailed(true);
       console.error('Error loading newsletter account:', err);
-    }
-  };
-
-  const saveNewsletterAccount = async () => {
-    if (!newsletterAccountLoaded) return;
-    setSavingStatus('saving');
-    try {
-      const payload: NewsletterAccountUpdate = {
-        mail_server: newsletterAccount.mail_server,
-        mail_port: parseInt(String(newsletterAccount.mail_port), 10) || 110,
-        mail_ssl: newsletterAccount.mail_ssl,
-        email: newsletterAccount.email,
-        delete_after_ingest: newsletterAccount.delete_after_ingest
-      };
-      if (newsletterPasswordDirty) {
-        payload.password = newsletterAccount.password;
-      }
-      await updateNewsletterAccount(payload);
-      setSavingStatus('saved');
-      setTimeout(() => { setSavingStatus('idle'); }, 2000);
-      setNewsletterPasswordDirty(false);
-      await loadNewsletterAccount();
-    } catch (err) {
-      console.error('Error saving newsletter account:', err);
-      setSavingStatus('error');
     }
   };
 
@@ -116,28 +94,6 @@ export function useSettingsReader(state: Input) {
       setNewsletterAccountSyncing(false);
     }
   };
-
-  const saveAccount = useEffectEvent(() => saveNewsletterAccount());
-  useEffect(() => {
-    if (!isOpen || !newsletterAccountLoaded) return;
-    const current = JSON.stringify({ ...newsletterAccount, _passwordDirty: newsletterPasswordDirty });
-    if (lastSavedNewsletterAccountRef.current === current) return;
-
-    if (newsletterAccountSaveTimerRef.current) clearTimeout(newsletterAccountSaveTimerRef.current);
-    newsletterAccountSaveTimerRef.current = setTimeout(() => {
-      Promise.resolve(saveAccount())
-        .then(() => {
-          lastSavedNewsletterAccountRef.current = current;
-        })
-        .catch(() => {
-          // Keep the previous baseline so autosave can retry unchanged data.
-        });
-    }, 800);
-
-    return () => {
-      if (newsletterAccountSaveTimerRef.current) clearTimeout(newsletterAccountSaveTimerRef.current);
-    };
-  }, [newsletterAccount, newsletterPasswordDirty, newsletterAccountLoaded, isOpen, lastSavedNewsletterAccountRef, newsletterAccountSaveTimerRef]);
 
   const normalizeYoutubeUrl = (rawUrl: string) => {
     if (!rawUrl) return { url: rawUrl, warning: '' };
@@ -214,5 +170,5 @@ export function useSettingsReader(state: Input) {
       }
     }
   };
-  return { handleAddNewsletter, handleNewsletterOpmlUpload, loadNewsletterAccount, loadNewsletterSources, normalizeYoutubeUrl, saveNewsletterAccount, syncNewsletterAccount, testNewsletterAccount };
+  return { handleAddNewsletter, handleNewsletterOpmlUpload, loadNewsletterAccount, loadNewsletterSources, normalizeYoutubeUrl, newsletterLoadFailed, syncNewsletterAccount, testNewsletterAccount };
 }

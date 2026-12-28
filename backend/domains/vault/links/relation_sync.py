@@ -9,6 +9,7 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
 
+from backend.services.library_paths import is_library_path
 from backend.domains.vault.pages.foundation_values import PageMetadata
 from backend.domains.vault.pages.index_entries import PageCacheEntry
 from backend.services.relation_sync import RelationChange as RelationChange
@@ -67,7 +68,7 @@ def _refresh_page_cache(
 ) -> None:
     try:
         vault_path = dependencies.active_vault_path()
-        if not vault_path:
+        if not vault_path or is_library_path(vault_path, file_path):
             return
         vault_key = str(vault_path)
         entry = dependencies.build_page_cache_entry(file_path, file_path.stat())

@@ -1,4 +1,20 @@
 {
+  "navigation": {
+    "pages": "Pàgines",
+    "tables": "Taules",
+    "choose_database": "Tria la base de dades",
+    "return": "Torna a {{destination}}",
+    "forward": "Avança a {{destination}}",
+    "models": "Models d’IA",
+    "load_failed": "No s’ha pogut carregar tota la configuració. Torna-ho a provar per poder editar-la.",
+    "save_failed": "No s’han pogut desar els canvis. Torna-ho a provar abans de sortir.",
+    "go": "Ves a",
+    "knowledge": "Coneixement i lectura",
+    "organize": "Organització i comunicació",
+    "publish": "Publicació",
+    "ai": "IA",
+    "compose": "Redacta una publicació"
+  },
   "agent_reliability": {
     "trend_title": "Augment d’errors o limitacions en els últims 10 torns avaluats respecte als 10 anteriors",
     "trend_model": "Model",
@@ -563,7 +579,7 @@
     "nav_social": "Social",
     "nav_media": "Fotos",
     "nav_planning": "Planificació",
-    "nav_dashboard": "Tauler",
+    "nav_dashboard": "Centre de control",
     "nav_settings": "Configuració",
     "nav_documentation": "Documentació tècnica",
     "daily_note": "Nota diària",
@@ -4071,7 +4087,7 @@
     "plugin_required_option": "Aquesta opció és necessària per al connector. Pots canviar-ne el nom, però no eliminar-la."
   },
   "translate": {
-    "title": "Traduir fila",
+    "title": "Traduir registre",
     "intro": "Tria els idiomes destí. Per cada idioma es crearà un subitem amb la traducció dels camps marcats com a traduïbles.",
     "submit": "Traduir",
     "success": "Traducció iniciada — els subitems es crearan en breu.",

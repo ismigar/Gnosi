@@ -1,3 +1,4 @@
+import { useVisits } from '../../../shared/routing/visits';
 import { useState } from 'react';
 import { useNavigationType, type NavigateFunction } from 'react-router-dom';
 import { record } from './readers';
@@ -11,6 +12,7 @@ export function historyMaximum(maximum: number, index: number, navigationType: s
     return navigationType === 'PUSH' ? index : Math.max(maximum, index);
 }
 export function useBrowserHistory(navigate: NavigateFunction) {
+    const visits = useVisits();
     const navigationType = useNavigationType();
     const index = browserHistoryIndex();
     const [previous, setPrevious] = useState({ index, navigationType, maximum: index });
@@ -18,6 +20,11 @@ export function useBrowserHistory(navigate: NavigateFunction) {
     if (previous.index !== index || previous.navigationType !== navigationType) {
         setPrevious({ index, navigationType, maximum });
     }
+    if (visits) return {
+        canGoBack: Boolean(visits.previous), canGoForward: Boolean(visits.suspended ?? visits.next),
+        handleNavigationBack: () => { visits.move(-1); },
+        handleNavigationForward: () => { visits.move(1); },
+    };
     const canGoBack = index > 0;
     const canGoForward = index < maximum;
     return {

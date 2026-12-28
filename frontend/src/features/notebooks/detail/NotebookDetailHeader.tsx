@@ -1,3 +1,4 @@
+import { VisitButtons } from '../../../shared/routing/VisitHistory';
 import { LoadingIndicator, ProgressBar } from '../../../shared/ui/loading/ActivityIndicator';
 import { RefreshButton } from '../../../shared/ui/actions/RefreshButton';
 import { useTranslation } from 'react-i18next';
@@ -17,6 +18,7 @@ export default function NotebookDetailHeader({ controller }: { controller: Noteb
     const label = progress && measured ? t('notebooks.index_progress', 'Indexing {{processed}} of {{total}} Resources', progress) : t('common.loading');
     return (<>
             <header className="notebook-detail__header">
+                <VisitButtons compact />
                 <button className="notebook-icon-button" onClick={() => { void navigate(vaultPath('notebooks')); }} aria-label={t('notebooks.back_library', 'Back to library')}><ArrowLeft size={19} /></button>
                 <div className="notebook-detail__identity">
                     <input value={notebook.title} onChange={(event) => { setNotebook((previous) => (previous ? { ...previous, title: event.target.value } : previous)); }} onBlur={(event) => { void patchNotebook({ title: event.target.value }); }} aria-label={t('notebooks.title_label', 'Title')} />

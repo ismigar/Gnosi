@@ -1,3 +1,5 @@
+import { useApi } from '../shared/api/use-api';
+import { VisitProvider } from '../shared/routing/VisitHistory';
 import { LoadingIndicator, PageLoadingState } from '../shared/ui/loading/ActivityIndicator';
 import { ApplicationRoutes, SharedRoutes } from './routes';
 import { routeAnnouncementLabel } from './routeAnnouncement';
@@ -97,6 +99,7 @@ function ApplicationShell() {
   const { effectiveTheme } = useTheme();
   const { user, gnosiMode, requireAuth, loading, sessionRecovery } = useAuth();
   const pluginState = usePlugins();
+  const { role } = useApi();
   const [moduleContextOverride, setModuleContextOverride] = useState<ModuleContextOverride | null>(null);
   const [bulkNotebookResources, setBulkNotebookResources] = useState<AppEventMap['gnosi:create-notebook'] | null>(null);
   const [vaultRevision, setVaultRevision] = useState(0);
@@ -139,11 +142,6 @@ function ApplicationShell() {
     }
   }, [effectiveTheme]);
 
-  useEffect(() => {
-    const pageScroller = document.getElementById('page-content-scroll');
-    if (pageScroller) pageScroller.scrollTop = 0;
-  }, [location.pathname]);
-
   const defaultModuleContextRefs = useMemo(() => {
     const byRoute: Readonly<Record<string, readonly ModuleContextRef[]>> = {
       '/reader': [{ id: 'route-reader', type: 'internal', ref: 'reader', label: t('reader_title'), scope: { unread_only: false, read_status: 'all', source_ids: [] } }],
@@ -182,7 +180,7 @@ function ApplicationShell() {
 
   useEffect(() => {
     return subscribeAppEvent('gnosi:create-notebook', (selection) => {
-      if (selection.resourceIds.length) setBulkNotebookResources(selection);
+      setBulkNotebookResources(selection);
     });
   }, []);
 
@@ -203,6 +201,10 @@ function ApplicationShell() {
   if (!pluginState.loaded) return <PluginLoadingState state={pluginState} fullPage />;
 
   return (
+    <VisitProvider key={JSON.stringify([vaultRevision, user?.id])}
+      label={location.pathname === '/dashboard' ? 'dashboard.control_center'
+        : vaultAppFromPath(location.pathname) === 'websites' ? 'websites.title'
+        : routeAnnouncementLabel(location.pathname, vaultAppFromPath(location.pathname))[0]}>
     <div className="gnosi-app-shell">
       <a
         className="gnosi-skip-link"
@@ -241,7 +243,7 @@ function ApplicationShell() {
         <ResourceProcessingMonitor key={`processing-${String(vaultRevision)}-${user?.id || 'personal'}`} />
       </Suspense>
       <DesktopUpdateNotice />
-      <CommandPalette />
+      <CommandPalette role={role} organization={gnosiMode === 'org'} />
       <PageOutline key={`outline-${String(vaultRevision)}`} />
       <PluginSurface pluginIds="ai-platform">
         {vaultAppFromPath(location.pathname) !== 'notebooks' && (
@@ -269,6 +271,7 @@ function ApplicationShell() {
         </Suspense>
       </PluginSurface>
     </div>
+    </VisitProvider>
   );
 }
 

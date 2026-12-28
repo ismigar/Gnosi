@@ -6,6 +6,7 @@ import importlib as _legacy_importlib
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from backend.services.library_paths import is_library_path
 from backend.utils.metadata_io import is_native_vault_file, read_vault_text, read_vault_text_with_stat
 
 if TYPE_CHECKING:
@@ -228,7 +229,7 @@ def _add_page_to_index_cache(file_path: Path) -> None:
     from backend.services.context_vars import get_active_vault_path
 
     v_path = get_active_vault_path()
-    if not v_path:
+    if not v_path or is_library_path(v_path, file_path):
         return
     v_str = str(v_path)
     try:

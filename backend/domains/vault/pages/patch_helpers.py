@@ -9,6 +9,7 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
 
+from backend.services.library_paths import is_library_path
 from backend.domains.vault.citations.search import cite_author_from_metadata
 from backend.domains.vault.links.document_cache import BodyCache as BodyCache
 from backend.domains.vault.links.document_inventory import (
@@ -189,6 +190,8 @@ def _refresh_patch_page_index(
     vault_key: str,
     dependencies: PatchHelperDependencies,
 ) -> None:
+    if is_library_path(vault_path, file_path):
+        return
     try:
         new_entry = dependencies.build_cache_entry(
             file_path,

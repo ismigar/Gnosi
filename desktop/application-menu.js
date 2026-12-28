@@ -82,11 +82,32 @@ async function routeEditHistory(contents, redo) {
   }
 }
 
+// The renderer contributes localized labels and opaque identifiers only.
+// Keep native roles, accelerators, ordering and IPC targets in the main process.
+function commandGroups(labels, dispatch) {
+  const groups = new Map();
+  for (const [key, title] of Object.entries(labels || {})) {
+    const match = /^cmd\.([a-z]+)\.([a-zA-Z0-9._:-]{1,200})$/.exec(key);
+    if (!match || typeof title !== 'string' || !title.trim()) continue;
+    const [, name, id] = match;
+    if (!groups.has(name)) groups.set(name, []);
+    groups.get(name).push({ id, label: title.trim().slice(0, 180), click: (_item, win) => dispatch(win, id) });
+  }
+  const items = name => groups.get(name) || [];
+  const group = name => {
+    const label = labels?.['group.' + name];
+    return items(name).length && typeof label === 'string' && label.trim()
+      ? [{ label, submenu: items(name) }] : [];
+  };
+  return { items, group };
+}
+
 function createApplicationMenuTemplate({
   labels,
   isDev = false,
   isMac = process.platform === 'darwin',
   onCheckForUpdates = () => {},
+  onMenuCommand = () => {},
   onNewPage = () => {},
   onNewTab = () => {},
   onNewWindow = () => {},
@@ -100,6 +121,9 @@ function createApplicationMenuTemplate({
 } = {}) {
   const text = normalizeMenuLabels(labels);
   const template = [];
+  const { items, group } = commandGroups(labels, onMenuCommand);
+  const separator = { type: 'separator' };
+  const settings = [...group('settings'), ...group('plugins')];
 
   if (isMac) {
     template.push({
@@ -114,6 +138,8 @@ function createApplicationMenuTemplate({
           click: onOpenSettings,
         },
         { type: 'separator' },
+        ...settings,
+        ...(settings.length ? [separator] : []),
         { label: text.services, role: 'services', submenu: [] },
         { type: 'separator' },
         { label: text.hide, role: 'hide' },
@@ -164,6 +190,8 @@ function createApplicationMenuTemplate({
       { label: text.quit, role: 'quit' },
     );
   }
+  if (!isMac) fileSubmenu.splice(0, 0, ...settings, ...(settings.length ? [separator] : []));
+  if (items('file').length) fileSubmenu.splice(1, 0, ...items('file'), separator);
   template.push({ label: text.file, submenu: fileSubmenu });
 
   template.push({
@@ -202,7 +230,18 @@ function createApplicationMenuTemplate({
     { type: 'separator' },
     { label: text.toggleFullScreen, role: 'togglefullscreen' },
   );
+  if (items('view').length) viewSubmenu.unshift(...items('view'), separator);
   template.push({ label: text.view, submenu: viewSubmenu });
+  template.push(...group('page'));
+  if (items('go').length) {
+    items('go').push(separator, ...['knowledge', 'organize', 'publish', 'control'].flatMap(group));
+    template.push(...group('go'));
+  }
+  if (items('ai').length) {
+    const activity = items('control').filter(item => ['nav-personal', 'nav-history', 'nav-approvals'].includes(item.id));
+    if (activity.length) items('ai').push(separator, ...activity);
+    template.push(...group('ai'));
+  }
 
   template.push({
     label: text.window,

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
 
+from backend.services.library_paths import is_library_path
 from backend.domains.vault.pages.index_entries import PageCacheEntry
 from backend.domains.vault.pages.state import PageState
 from backend.domains.vault.schemas.pages import PageInfo
@@ -60,7 +61,7 @@ def _cache_recovered_page(
     dependencies: TranslationLookupDependencies,
 ) -> None:
     vault_path = dependencies.active_vault_path()
-    if not vault_path:
+    if not vault_path or is_library_path(vault_path, page_path):
         return
     vault_key = str(vault_path)
     entry = dependencies.build_page_cache_entry(page_path, page_path.stat())

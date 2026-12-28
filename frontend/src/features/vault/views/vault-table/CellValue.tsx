@@ -4,6 +4,7 @@ import { pageReferenceTitle } from '../../../../shared/records/pageReferenceTitl
 import { NumberValue } from '../../../../shared/records/NumberValue';
 import { Calendar, CheckSquare, Clock, Unlock } from 'lucide-react';
 import { filenameFromTarget } from '../../../../shared/resources/fileResource';
+import { isStructuredAuthor } from '../../../../shared/filtering/filterTextValues';
 import { asBool } from '../../../../shared/filtering/vaultFilters';
 import { AutoriaDisplay } from '../../properties/AutoriaField';
 import { FileFieldValue } from '../../properties/FileFieldValue';
@@ -162,7 +163,7 @@ export function CellValue({ model, value, type, noteId, field, originalMetaKey }
         </div>
       );
     }
-    default:
+    default: {
       if (isImageLikeField) {
         const imageUrl = getImagePreviewUrlFromValue(value, type === 'image');
         if (imageUrl) {
@@ -180,6 +181,15 @@ export function CellValue({ model, value, type, noteId, field, originalMetaKey }
           <span>{label || '—'}</span>
         </div>;
       }
-      return <span className="truncate max-w-[200px] block" title={typeof value === 'boolean' ? undefined : tableText(value)}>{cellNode(value)}</span>;
+      // Embedded views can receive authors before the table schema is available.
+      if (isStructuredAuthor(value)) return <AutoriaDisplay value={[value]} />;
+      if (Array.isArray(value) && value.some(isStructuredAuthor)
+        && value.every((item: unknown) => typeof item === 'string' || isStructuredAuthor(item))) {
+        const authors = value.map((item: unknown) => typeof item === 'string' ? { nom: item } : item);
+        return <AutoriaDisplay value={authors} />;
+      }
+      const content = cellNode(value);
+      return <span className="truncate max-w-[200px] block" title={typeof content === 'boolean' ? undefined : tableText(content)}>{content}</span>;
+    }
   }
 }

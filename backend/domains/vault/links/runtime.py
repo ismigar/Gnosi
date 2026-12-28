@@ -8,6 +8,7 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from backend.services.library_paths import is_library_path
 from backend.domains.vault.links.document_cache import (
     DocumentCacheDependencies,
     ParsedDocumentCache,
@@ -44,11 +45,13 @@ def _current_vault_key() -> str:
 def _get_id_title_cache_path(v_str: str | None = None) -> Path | None:
     """Local path where the id→title index is persisted, PER VAULT (same pattern as
     `get_page_index_cache_path`: one file per vault via a hash of the path)."""
+    # Title-only snapshots cannot distinguish attachments from notes. Rebuild
+    # once under a new cache name instead of serving legacy link suggestions.
     base = _legacy.get_p("PAGE_INDEX_CACHE")
     p = (
-        base.parent / "vault_id_title_index.json"
+        base.parent / "vault_id_title_index_notes.json"
         if base
-        else _legacy.resolve_data_dir() / "cache" / "vault_id_title_index.json"
+        else _legacy.resolve_data_dir() / "cache" / "vault_id_title_index_notes.json"
     )
     if v_str:
         digest = _legacy.hashlib.sha256(v_str.encode("utf-8")).hexdigest()[:16]
@@ -581,6 +584,8 @@ def register_page_in_index(file_path: Path) -> None:
         if not v:
             return
         path = Path(file_path)
+        if is_library_path(v, path):
+            return
         entry = _legacy._build_page_cache_entry(path, path.stat())
         if not entry:
             return

@@ -1,3 +1,6 @@
+import { useSettingsHistory } from './useSettingsHistory';
+import { SettingsLink } from '../../../shared/routing/SettingsLink';
+import { VisitButtons } from '../../../shared/routing/VisitHistory';
 import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { ModalPortal } from '../../../shared/ui/ModalPortal';
 import { detachBotModels } from '../model-comparison/detachBotModels';
@@ -49,7 +52,7 @@ export function GlobalSettingsView({ context }: { context: SettingsController })
   const [profileOrigin, setProfileOrigin] = useState<{ tab: string | null; scroll: number; id: string } | null>(null);
   const restoreScroll = useRef<number | null>(null);
   const { initialAgentId } = context;
-  const { activeTab, aiRegistry, confirmConfig, draft, googleCalAuthError, handleClose, initialPluginId, isModelComparisonOpen, isOpen, isUsageHistoryOpen, mailSection, panelRef, pickerField, pickerOpen, setActiveTab, setAddAccountType, setAiSection, setConfirmConfig, setDraft, setIsModelComparisonOpen, setIsUsageHistoryOpen, setMailSection, setPickerOpen, sidebarNavigation, t, tn } = context;
+  const { activeTab, aiRegistry, confirmConfig, draft, googleCalAuthError, handleClose, initialPluginId, isModelComparisonOpen, isOpen, isUsageHistoryOpen, mailSection, panelRef, pickerField, pickerOpen, setActiveTab, setAddAccountType, setConfirmConfig, setDraft, setIsModelComparisonOpen, setIsUsageHistoryOpen, setMailSection, setPickerOpen, sidebarNavigation, t, tn } = context;
   useEffect(() => {
     if (!isOpen || !initialAgentId) return;
     const timer = setTimeout(() => { setProfileOrigin({ tab: null, scroll: 0, id: initialAgentId }); }, 0);
@@ -62,7 +65,7 @@ export function GlobalSettingsView({ context }: { context: SettingsController })
   }, [isOpen, activeTab]);
   const mainRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (mainRef.current) mainRef.current.scrollTop = restoreScroll.current ?? 0;
+    if (mainRef.current && restoreScroll.current !== null) mainRef.current.scrollTop = restoreScroll.current;
     restoreScroll.current = null;
   }, [activeTab]);
   const openPluginAISettings = (section: 'agents' | 'skills', id?: string) => {
@@ -79,9 +82,10 @@ export function GlobalSettingsView({ context }: { context: SettingsController })
     setActiveTab(profileOrigin.tab);
     setProfileOrigin(null);
   };
+  const navigation = useSettingsHistory(context, mainRef, profileOrigin ? backToOrigin : undefined);
   const pluginTab = activeTab === 'ai' ? profileOrigin?.tab ?? activeTab : activeTab;
   return (
-    <ModalPortal><ProfileSettingsNavigation.Provider value={openPluginAISettings}>
+    <ModalPortal><SettingsLink.Provider value={navigation.open}><ProfileSettingsNavigation.Provider value={openPluginAISettings}>
       <div className={`settings-overlay ${isOpen ? 'active' : ''}`} />
       <div
         ref={panelRef}
@@ -98,7 +102,7 @@ export function GlobalSettingsView({ context }: { context: SettingsController })
         <div className="settings-inner">
 
           {/* SIDEBAR */}
-          <SettingsSidebar context={context} />
+          <SettingsSidebar context={context} navigation={<VisitButtons compact={Boolean(pluginForSettingsTab(activeTab))} back={navigation.back} forward={navigation.forward} />} />
 
           {/* CONTENT AREA */}
           <main ref={mainRef} className="settings-main gnosi-modal-scroll" tabIndex={0} onPointerDown={event => {
@@ -107,12 +111,20 @@ export function GlobalSettingsView({ context }: { context: SettingsController })
             if (target.closest('button, a[href], input, textarea, select, label, summary, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="switch"], [role="checkbox"], [role="combobox"], [role="listbox"], [role="tablist"], [role="tree"], [role="grid"], [role="slider"], [role="spinbutton"], [role="radio"]')) return;
             event.currentTarget.focus({ preventScroll: true });
           }}>
-            <div className="settings-content-wrap">
+            {context.hydrationFailed && <p role="alert">
+              {t('navigation.load_failed')}{' '}
+              <button type="button" className="btn-gnosi btn-gnosi-secondary" onClick={context.retryHydration}>{t('common.retry')}</button>
+            </p>}
+            {/* Custom switches and links also need to wait for the initial snapshot. */}
+            <fieldset className="settings-content-wrap" disabled={!context.hydrated} inert={!context.hydrated}
+              aria-busy={!context.hydrated && !context.hydrationFailed}
+              style={{ border: 0, minInlineSize: 0, width: '100%' }}>
+              {context.savingStatus === 'error' && <p role="alert">{t('navigation.save_failed')}</p>}
               {activeTab === 'ai' && profileOrigin ? <button type="button" className="btn-gnosi btn-gnosi-secondary" style={{ marginBottom: 16 }} onClick={backToOrigin}>{t('common.back')}</button> : pluginForSettingsTab(activeTab) && (
                 <SettingsBackButton onClick={() => { setActiveTab('plugins'); setAddAccountType(null); }} />
               )}
               <Suspense fallback={<div role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></div>}>
-                {activeTab === 'hotkeys' && <HotkeysPanel />}
+                {activeTab === 'hotkeys' && <HotkeysPanel role={context.role} organization={draft.settings.gnosi_mode === 'org'} />}
                 {activeTab === 'general' && <OfflineSettingsLink />}
 
                 {/* API I TOKENS (PAT) */}
@@ -234,8 +246,7 @@ export function GlobalSettingsView({ context }: { context: SettingsController })
                     initialPluginId={initialPluginId}
                     onOpenSettingsTab={(tab) => {
                       if (tab === 'automations') {
-                        setAiSection('automations');
-                        setActiveTab('ai');
+                        navigation.open(context.activityPath);
                       } else {
                         setActiveTab(tab);
                       }
@@ -251,7 +262,7 @@ export function GlobalSettingsView({ context }: { context: SettingsController })
                 )}
 
               </Suspense>
-            </div>
+            </fieldset>
           </main>
         </div>
       </div>
@@ -303,6 +314,6 @@ export function GlobalSettingsView({ context }: { context: SettingsController })
         />}
       </Suspense>
 
-    </ProfileSettingsNavigation.Provider></ModalPortal>
+    </ProfileSettingsNavigation.Provider></SettingsLink.Provider></ModalPortal>
   );
 }

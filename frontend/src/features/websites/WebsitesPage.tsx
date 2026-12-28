@@ -1,3 +1,4 @@
+import { useVisitState } from '../../shared/routing/visits';
 import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { SavedFeedback } from '../../shared/editor/SavedFeedback';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
@@ -45,15 +46,15 @@ function Session({ context }: { context: RequestContext }) {
   const [catalogue, setCatalogue] = useState<api.CatalogueItem[]>([]);
   const [catalogueRevision, setCatalogueRevision] = useState(-1);
   const [catalogueFailure, setCatalogueFailure] = useState(-1);
-  const [catalogueRequested, setCatalogueRequested] = useState(false);
+  const [catalogueRequested, setCatalogueRequested] = useVisitState('websites.catalogueRequested', false);
   const [catalogueError, setCatalogueError] = useState('');
   const [cataloguePartial, setCataloguePartial] = useState(false);
-  const [selectedId, setSelectedId] = useState(() => new URLSearchParams(window.location.search).get('site') || '');
+  const [selectedId, setSelectedId] = useVisitState('websites.selectedId', () => new URLSearchParams(window.location.search).get('site') || '');
   const [drafts, setDrafts] = useState<Record<string, api.SiteConfig>>({});
   const [saved, setSaved] = useState<Record<string, api.SiteConfig>>({});
   const [status, setStatus] = useState<api.SiteStatus | null>(null);
-  const [tab, setTab] = useState<Tab>('overview');
-  const [targetChoice, setTargetId] = useState('local');
+  const [tab, setTab] = useVisitState<Tab>('websites.tab', 'overview');
+  const [targetChoice, setTargetId] = useVisitState('websites.targetChoice', 'local');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -108,7 +109,7 @@ function Session({ context }: { context: RequestContext }) {
       setSelectedId(previous => items.some(site => site.id === previous) ? previous : items[0]?.id ?? '');
     }).catch((failure: unknown) => { if (active) setError(apiErrorDetail(failure, t('websites.loadFailed'))); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [context, refreshRevision, request, t]);
+  }, [context, refreshRevision, request, setSelectedId, t]);
 
   const needsCatalogue = tab === 'sources' || tab === 'pages' || tab === 'regions';
   useEffect(() => {
@@ -220,7 +221,7 @@ function Session({ context }: { context: RequestContext }) {
     if (next < 0) return; event.preventDefault(); const item = TABS[next]; if (item) { changeTab(item); document.getElementById(`websites-tab-${item}`)?.focus(); }
   };
 
-  return <WebsiteAssetProvider revision={site?.revision} siteId={siteId} context={context} register={registerAutosave}><main className="websites-page"><AppHeader icon={Globe} title={t('websites.title')} subtitle={t('websites.subtitle')}><button type="button" className="websites-button" disabled={loading || busy} onClick={() => { setCreating(true); }}><Plus size={16} />{t('websites.createSite')}</button><RefreshButton loading={loading} disabled={busy || loading || anyDirty || hasPendingSaves} onClick={() => { setLoading(true); setError(''); setRefreshRevision(value => value + 1); }} /></AppHeader><div className="websites-shell">
+  return <WebsiteAssetProvider revision={site?.revision} siteId={siteId} context={context} register={registerAutosave}><main data-visit-scroll="websites" className="websites-page"><AppHeader icon={Globe} title={t('websites.title')} subtitle={t('websites.subtitle')}><button type="button" className="websites-button" disabled={loading || busy} onClick={() => { setCreating(true); }}><Plus size={16} />{t('websites.createSite')}</button><RefreshButton loading={loading} disabled={busy || loading || anyDirty || hasPendingSaves} onClick={() => { setLoading(true); setError(''); setRefreshRevision(value => value + 1); }} /></AppHeader><div className="websites-shell">
     <div className="websites-toolbar"><div className="websites-actions"><Field label={t('websites.website')}><Select disabled={busy || loading} value={selectedId} onChange={event => { const value = event.target.value; void action(async () => { if (!await flushWriters()) return; setSelectedId(value); setStatus(null); setPreview(null); setThemes([]); setTab('overview'); setNotice(''); setError(''); }); }}>{sites.map(value => <option key={value.id} value={value.id}>{drafts[value.id]?.name ?? value.name}</option>)}{!sites.length && <option value="">{t('websites.chooseSite')}</option>}</Select></Field>{site && <Field label={t('websites.target')}><Select disabled={busy || loading} value={targetId} onChange={event => { changeTarget(event.target.value); }}>{!site.targets?.length && <option value="">{t('websites.noTargets')}</option>}{(site.targets ?? []).map(target => <option key={target.id} value={target.id}>{target.name} · {t(`websites.environments.${target.environment}`)}</option>)}</Select></Field>}
     {site && <><button type="button" className="websites-button" disabled={busy || loading} onClick={() => { changeTab('hosting'); }}>{t('websites.manageHosting')}</button><button type="button" className="websites-button" disabled={busy || loading || anyDirty || hasPendingSaves} onClick={() => { setRemoving(site); }}>{t('websites.removeSite')}</button></>}
     </div>{site && <WebsiteAutosave drafts={drafts} saved={saved} context={context} onSaved={acceptAutosave} register={registerAutosave} />}</div>

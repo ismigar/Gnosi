@@ -1,3 +1,4 @@
+import { useVisitState } from '../../../shared/routing/visits';
 import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { toast } from '../../../shared/notifications/toast';
 import { apiErrorDetail } from '../../../shared/api/errors';
@@ -63,12 +64,12 @@ interface UseLiteratureSearchOptions {
 }
 
 export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
-  const [tab, setTab] = useState<'reviews' | 'search'>('search');
+  const [tab, setTab] = useVisitState<'reviews' | 'search'>('references.tab', 'search');
   const [configuration, setConfiguration] = useState(EMPTY_CONFIGURATION);
   const [aiAgentId, setAiAgentId] = useState('');
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useVisitState('references.query', '');
   const [sourceQueries, setSourceQueries] = useState<Record<string, string>>({});
-  const [filters, setFilters] = useState<LiteratureFilters>(EMPTY_FILTERS);
+  const [filters, setFilters] = useVisitState<LiteratureFilters>('references.filters', EMPTY_FILTERS);
   const [selectedSources, setSelectedSources] = useState<ReadonlySet<string>>(new Set());
   const [searchResult, setSearchResult] = useState<LiteratureSearchView | null>(null);
   const [showHistory, setShowHistory] = useState(false);
@@ -83,7 +84,7 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
   const [attachingPdfId, setAttachingPdfId] = useState<string>();
   const attachingPdf = useRef(false);
   const [error, setError] = useState('');
-  const [showFilters, setShowFilters] = useState(false);
+  const [showFilters, setShowFilters] = useVisitState('references.showFilters', false);
   const [aiProposal, setAiProposal] = useState<LiteratureAiResultView | null>(null);
   const [aiAudits, setAiAudits] = useState<readonly LiteratureJson[]>([]);
   const [rerankAudit, setRerankAudit] = useState<LiteratureJson | null>(null);
@@ -145,7 +146,7 @@ export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
     setSourceQueries({ ...(loaded.source_queries ?? {}) });
     setAiAudits(loaded.ai_audits ?? []);
     if (!TERMINAL_SEARCH_STATES.has(loaded.state)) followSearch(searchId);
-  }, [followSearch, refreshSearch, resetProgressState]);
+  }, [followSearch, refreshSearch, resetProgressState, setFilters, setQuery]);
 
   const executeSearch = async (searchQuery: string): Promise<void> => {
     const normalizedQuery = searchQuery.trim();

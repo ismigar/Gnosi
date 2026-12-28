@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { SettingsLink } from '../../../shared/routing/SettingsLink';
+import { useVisitState } from '../../../shared/routing/visits';
+import { useContext, useEffect, useEffectEvent, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Activity, ArrowLeft, Brain } from 'lucide-react';
 import { MemorySettings } from '../../agent-learning';
@@ -21,14 +23,20 @@ type Props = { context: SettingsController; focusedProfileId?: string };
 export function AiPanel({ context, focusedProfileId }: Props) {
   const { aiResources, aiSection, draft, setAiSection, setDraft, setIsModelComparisonOpen, handleClose, t } = context;
   const navigate = useNavigate();
-  const [selectedSkill, setSelectedSkill] = useState('');
+  const open = useContext(SettingsLink);
+  const [selectedSkill, setSelectedSkill] = useVisitState('settings.skill', '');
   const [returnToProfile, setReturnToProfile] = useState(false);
-  const openActivity = (tab = 'schedulers') => { void handleClose().then(() => navigate(`/dashboard?tab=${tab}&kind=personal`)); };
+  const openActivity = (tab = 'schedulers') => {
+    const path = tab === 'history' ? '/dashboard?tab=history' : context.activityPath;
+    if (open) open(path);
+    else void handleClose().then(() => navigate(path));
+  };
+  const redirect = useEffectEvent(openActivity);
   useEffect(() => {
     if (aiSection === 'automations' || aiSection === 'operations') {
-      void handleClose().then(() => navigate(`/dashboard?tab=${aiSection === 'operations' ? 'history' : 'schedulers'}&kind=personal`, { replace: true }));
+      redirect(aiSection === 'operations' ? 'history' : 'schedulers');
     }
-  }, [aiSection, handleClose, navigate]);
+  }, [aiSection]);
   return (<>
     {!focusedProfileId && <SettingsSectionTabs
       ariaLabel={t('settings.ai.resources.sections_label')}
@@ -103,6 +111,6 @@ export function AiPanel({ context, focusedProfileId }: Props) {
       </Section>
     )}
 
-    {aiSection !== 'agents' && <button type="button" className="btn-gnosi btn-gnosi-secondary" onClick={() => { openActivity(); }}><Clock3 size={16} />{t('activity.open_activity')}</button>}
+    {aiSection !== 'agents' && <button data-settings-activity type="button" className="btn-gnosi btn-gnosi-secondary" onClick={() => { openActivity(); }}><Clock3 size={16} />{t('activity.open_activity')}</button>}
   </>);
 }
