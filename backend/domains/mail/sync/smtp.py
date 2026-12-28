@@ -6,7 +6,7 @@ import logging
 import re
 from collections.abc import Callable
 from email.errors import HeaderParseError, InvalidHeaderDefect
-from email.headerregistry import Address, AddressHeader
+from email.headerregistry import Address, AddressHeader, BaseHeader
 from email.message import EmailMessage, Message
 from email.utils import formataddr
 from typing import Any
@@ -124,9 +124,9 @@ def _mailboxes(value: str) -> tuple[str, list[str]]:
     message = EmailMessage()
     message["To"] = value
     header = message["To"]
-    if not isinstance(header, AddressHeader) or any(
-        isinstance(defect, InvalidHeaderDefect) for defect in header.defects
-    ):
+    if not isinstance(header, AddressHeader) or not isinstance(header, BaseHeader):
+        raise ValueError("Invalid address header")
+    if any(isinstance(defect, InvalidHeaderDefect) for defect in header.defects):
         raise ValueError("Invalid address list")
     addresses: tuple[Address, ...] = header.addresses
     if not addresses or any(
