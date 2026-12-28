@@ -130,34 +130,34 @@ export default function AddStreamModal({
       <div
         aria-label={t('social.add_stream_title', 'Add New Stream')}
         aria-modal="true"
-        className="relative w-full max-w-md bg-[#18181b] border border-white/10 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+        className="relative w-full max-w-md bg-[var(--bg-primary)] border border-[var(--border-primary)] rounded-2xl shadow-[var(--shadow-raised)] max-h-[90dvh] overflow-y-auto animate-in fade-in zoom-in-95 duration-200"
         ref={modalRef}
         role="dialog"
       >
-        <div className="flex items-center justify-between p-6 border-b border-white/5 bg-white/5">
-          <h2 className="text-xl font-semibold text-white">
+        <div className="flex items-center justify-between p-4 sm:p-6 border-b border-[var(--border-primary)] bg-[var(--bg-secondary)]">
+          <h2 className="text-xl font-semibold text-[var(--text-primary)]">
             {t('social.add_stream_title', 'Add New Stream')}
           </h2>
           <button
             aria-label={t('common.close', 'Close')}
-            className="text-zinc-400 hover:text-white transition-colors p-1 rounded-lg hover:bg-white/10"
+            className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors p-1 rounded-lg hover:bg-[var(--bg-tertiary)]"
             onClick={onClose}
             type="button"
           >
             <X size={20} />
           </button>
         </div>
-        <form className="p-6 space-y-6" onSubmit={handleSubmit}>
+        <form className="p-4 sm:p-6 space-y-6" onSubmit={handleSubmit}>
           <div className="space-y-3">
-            <label className="text-sm font-medium text-zinc-400 uppercase tracking-wider">
+            <label className="text-sm font-medium text-[var(--text-secondary)] uppercase tracking-wider">
               {t('social.network', 'Network')}
             </label>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3">
               {NETWORKS.map((network) => (
                 <button
                   className={`flex items-center gap-3 p-3 rounded-xl border transition-all text-left ${selectedNetwork.id === network.id
-                    ? 'bg-primary/10 border-primary/50 text-white shadow-[0_0_15px_rgba(59,130,246,0.15)]'
-                    : 'bg-white/5 border-transparent text-zinc-400 hover:bg-white/10 hover:text-zinc-200'
+                    ? 'bg-[var(--sidebar-item-active)] border-[var(--gnosi-link)] text-[var(--sidebar-item-active-text)]'
+                    : 'bg-[var(--bg-secondary)] border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)]'
                   }`}
                   key={network.id}
                   onClick={() => {
@@ -175,7 +175,7 @@ export default function AddStreamModal({
             </div>
           </div>
           <div className="space-y-3">
-            <label className="text-sm font-medium text-zinc-400 uppercase tracking-wider">
+            <label className="text-sm font-medium text-[var(--text-secondary)] uppercase tracking-wider">
               {t('social.stream_type', 'Stream Type')}
             </label>
             <div className="grid grid-cols-1 gap-2">
@@ -184,8 +184,8 @@ export default function AddStreamModal({
                 return (
                   <button
                     className={`flex items-center gap-4 p-3 rounded-xl border transition-all text-left group ${selectedType.id === streamType.id
-                      ? 'bg-white/10 border-white/20 text-white'
-                      : 'bg-transparent border-transparent text-zinc-400 hover:bg-white/5 hover:text-zinc-200'
+                      ? 'bg-[var(--sidebar-item-active)] border-[var(--gnosi-link)] text-[var(--sidebar-item-active-text)]'
+                      : 'bg-transparent border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                     key={streamType.id}
                     onClick={() => {
@@ -194,8 +194,8 @@ export default function AddStreamModal({
                     type="button"
                   >
                     <div className={`p-2 rounded-lg transition-colors ${selectedType.id === streamType.id
-                      ? 'bg-primary text-white'
-                      : 'bg-white/5 text-zinc-500 group-hover:text-zinc-300'
+                      ? 'bg-[var(--gnosi-action-bg)] text-white'
+                      : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]'
                     }`}>
                       <Icon size={18} />
                     </div>
@@ -203,7 +203,7 @@ export default function AddStreamModal({
                       <div className="font-medium">
                         {t(`social.stream.${streamType.id}.label`, streamType.label)}
                       </div>
-                      <div className="text-xs text-zinc-500">
+                      <div className="text-xs text-[var(--text-secondary)]">
                         {t(`social.stream.${streamType.id}.desc`, streamType.description)}
                       </div>
                     </div>
@@ -213,7 +213,7 @@ export default function AddStreamModal({
             </div>
           </div>
           <button
-            className="w-full bg-[var(--gnosi-action-bg)] hover:brightness-110 text-white font-medium py-3 rounded-xl transition-all shadow-lg shadow-primary/20 flex items-center justify-center gap-2 mt-4"
+            className="w-full bg-[var(--gnosi-action-bg)] hover:brightness-110 text-white font-medium py-3 rounded-xl transition-all flex items-center justify-center gap-2 mt-4"
             data-autofocus="true"
             type="submit"
           >
