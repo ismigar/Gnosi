@@ -11,13 +11,13 @@ import type { MailViewerController } from './useMailViewerController';
 export function MailViewerContent({ controller }: { readonly controller: MailViewerController }) {
   const { t } = controller;
   return (
-    <div className="flex-1 overflow-y-auto overflow-x-hidden scrollbar-hide" data-role="mail-viewer-scroll">
-      <div className="max-w-5xl mx-auto px-6 lg:px-12 pt-8">
-        <h1 className="text-2xl font-extrabold text-[var(--text-primary)] leading-tight mb-3 tracking-tight [overflow-wrap:anywhere]">{controller.mailData?.subject}</h1>
-        <div className="flex flex-wrap gap-2 items-center mb-6">
-          <div className="flex items-center gap-1.5 bg-[var(--bg-secondary)] px-2 py-1 rounded-lg border border-[var(--border-primary)]">
+    <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar" data-role="mail-viewer-scroll">
+      <div className="max-w-5xl mx-auto px-3 sm:px-4 pt-4">
+        <h1 className="text-xl font-bold text-[var(--text-primary)] leading-tight mb-2 tracking-tight [overflow-wrap:anywhere]">{controller.mailData?.subject}</h1>
+        <div className="flex flex-wrap gap-1.5 items-center mb-3">
+          <div className="flex items-center gap-1.5 bg-[var(--bg-secondary)] px-2 py-0.5 rounded-md border border-[var(--border-primary)]">
             <Tag className="text-[var(--text-secondary)]" size={11} />
-            <span className="text-[10px] font-bold text-[var(--text-secondary)] uppercase tracking-widest">{controller.mailData?.category || t('mail.category_general', 'General')}</span>
+            <span className="text-[11px] font-medium text-[var(--text-secondary)]">{controller.mailData?.category || t('mail.category_general', 'General')}</span>
           </div>
           {controller.activeTagIds.map((tagId) => {
             const tag = controller.mailTags.tags.find((item) => item.id === tagId);
@@ -26,8 +26,8 @@ export function MailViewerContent({ controller }: { readonly controller: MailVie
             ) : null;
           })}
           {controller.allThreadMessages.length > 1 && (
-            <div className="flex items-center gap-1.5 bg-[var(--bg-secondary)] px-2 py-1 rounded-lg border border-[var(--border-primary)]">
-              <span className="text-[10px] font-bold text-[var(--text-secondary)] uppercase tracking-widest">{t('mail.thread_messages_count', { count: controller.allThreadMessages.length })}</span>
+            <div className="flex items-center gap-1.5 bg-[var(--bg-secondary)] px-2 py-0.5 rounded-md border border-[var(--border-primary)]">
+              <span className="text-[11px] font-medium text-[var(--text-secondary)]">{t('mail.thread_messages_count', { count: controller.allThreadMessages.length })}</span>
             </div>
           )}
           {controller.formLinks.map((link) => (

@@ -216,7 +216,7 @@ export function linkPlainMailText(text: string): string {
   const escaped = escapeMailHtml(text).replace(/'/g, '&#39;');
   return escaped.replace(
     /(https?:\/\/[^\s<>"']+)/g,
-    '<a href="$1" target="_blank" rel="noopener noreferrer" style="color:var(--gnosi-link);text-decoration:underline;text-underline-offset:3px">$1</a>',
+    '<a href="$1" target="_blank" rel="noopener noreferrer" class="gnosi-content-link" style="color:var(--gnosi-external-link);text-decoration:underline;text-underline-offset:3px">$1</a>',
   );
 }
 

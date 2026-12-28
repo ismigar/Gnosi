@@ -42,7 +42,7 @@ export function SidebarNavItem({
   const unread = noUnreadBadge ? 0 : (count?.unread ?? 0);
   return (
     <button
-      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13.5px] transition-colors text-left ${isActive
+      className={`w-full flex items-center gap-1.5 px-2 py-2 rounded-lg text-[13.5px] transition-colors text-left ${isActive
         ? 'bg-[var(--sidebar-item-active)] text-[var(--sidebar-item-active-text)] font-semibold'
         : 'text-[var(--sidebar-text)] hover:bg-[var(--sidebar-item-hover)] font-medium'
       }`}
@@ -56,9 +56,9 @@ export function SidebarNavItem({
       >
         {item.icon}
       </span>
-      <span className="flex-1">{item.label}</span>
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{item.label}</span>
       {unread > 0 && (
-        <span className="ml-auto text-[11px] font-bold bg-[var(--gnosi-action-bg)] text-white rounded-full px-1.5 py-0.5 min-w-[18px] text-center leading-none">
+        <span className="ml-auto shrink-0 text-[11px] font-bold bg-[var(--gnosi-action-bg)] text-white rounded-full px-1.5 py-0.5 min-w-[18px] text-center leading-none">
           {unread > 99 ? '99+' : unread}
         </span>
       )}

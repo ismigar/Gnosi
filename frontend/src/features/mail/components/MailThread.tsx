@@ -44,7 +44,7 @@ export function MailThread({ controller }: { readonly controller: MailViewerCont
           : '';
         return (
           <div className={`rounded-xl overflow-hidden border transition-all ${sent ? 'border-[var(--gnosi-blue)]/40 bg-[var(--sidebar-item-active)]/40' : 'border-[var(--border-primary)] bg-[var(--bg-primary)]'}`} key={identity}>
-            <button className="w-full flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-[var(--bg-secondary)]/60 transition-colors text-left" onClick={() => { controller.toggleThreadMessage(message); }} type="button">
+            <button className="w-full flex flex-wrap items-center gap-x-3 gap-y-1 px-3 sm:px-4 py-2.5 hover:bg-[var(--bg-secondary)]/60 transition-colors text-left" onClick={() => { controller.toggleThreadMessage(message); }} type="button">
               <ContactAvatar name={cleanMailAddress(message.sender)} email={message.sender} />
               <div className="grow basis-40 min-w-0 [overflow-wrap:anywhere]">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -65,7 +65,7 @@ export function MailThread({ controller }: { readonly controller: MailViewerCont
               </div>
             </button>
             {expanded && (
-              <div className="border-t border-[var(--border-primary)]/60 px-5 py-5">
+              <div className="border-t border-[var(--border-primary)]/60 p-3 sm:px-4">
                 {content ? (
                   <>
                     <MailBody bodyHtml={content.body_html} bodyText={content.body_text || message.snippet} email={contentEmail} folder={contentFolder} messageId={content.id || message.id} remoteImageBlockedDetail={t('mail.remote_image_blocked_detail', 'Gnosi blocked this source because it is not safe to request.')} remoteImageBlockedLabel={t('mail.remote_image_blocked', 'Remote image blocked for privacy')} remoteImageOpenOriginalLabel={t('mail.remote_image_open_original', 'Open original')} remoteImageRecoveryLabel={t('mail.remote_image_recovery', 'Load safely')} remoteImageRecoveringLabel={t('mail.remote_image_recovering', 'Loading safely…')} remoteImageRetryLabel={t('common.retry', 'Try again')} remoteImageTimeoutDetail={t('mail.remote_image_timeout_detail', 'The image server did not respond before the safe time limit.')} remoteImageTooLargeDetail={t('mail.remote_image_too_large_detail', 'The image exceeds the safe download limit.')} remoteImageUnavailableDetail={t('mail.remote_image_unavailable_detail', 'The origin blocked access or requires data that Gnosi does not send.')} remoteImageUnavailableLabel={t('mail.remote_image_unavailable', 'Remote image unavailable')} remoteImageUnsupportedDetail={t('mail.remote_image_unsupported_detail', 'The source is not a verified supported raster image.')} />

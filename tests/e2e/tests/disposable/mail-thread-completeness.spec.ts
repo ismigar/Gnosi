@@ -59,6 +59,10 @@ test('complete conversation opens the newest sent body and refreshes after a rep
       expect(url.searchParams.get('folder')).toBe(id === selected.id ? 'INBOX' : folder);
       return route.fulfill({ json: {
         ...summary, attachments: [],
+        body_html: id === 'imap_104'
+          ? '<div style="min-height:100vh">Hello</div><p>footer</p>'
+            + '<p>One conversation with multiple messages and a lengthy reply that reflows when the reader narrows.</p>'.repeat(36)
+          : undefined,
         body_text: id === 'imap_106' ? 'Reply just sent from the composer'
           : id === 'imap_105' ? 'My latest sent reply is visible' : `Body for ${id}`,
       } });
@@ -84,6 +88,35 @@ test('complete conversation opens the newest sent body and refreshes after a rep
   await expect(viewer.getByText('5 messages', { exact: true })).toBeVisible();
   await viewer.getByRole('button', { name: /Participant 1/ }).click();
   await expect(viewer.getByText('Body for imap_102', { exact: true })).toBeVisible();
+  await viewer.getByRole('button', { name: /Participant 3/ }).click();
+  const frame = viewer.locator('iframe').first();
+  await expect(frame.contentFrame().getByText(/One conversation/).first()).toBeVisible();
+  const geometry = () => frame.evaluate((node: HTMLIFrameElement) => {
+    const doc = node.contentDocument!;
+    const panel = node.closest('[data-role="mail-viewer-scroll"]')!;
+    return {
+      excess: doc.documentElement.scrollHeight - node.clientHeight,
+      margin: doc.body.getBoundingClientRect().left + node.getBoundingClientRect().left - panel.getBoundingClientRect().left,
+      height: node.clientHeight,
+    };
+  });
+  const original = page.viewportSize()!;
+  await page.setViewportSize({ width: 1440, height: 838 });
+  await expect.poll(async () => (await geometry()).height).toBeGreaterThan(800);
+  const wide = await geometry();
+  expect(wide.excess).toBeLessThanOrEqual(1);
+  await expect(frame.contentFrame().getByText('footer', { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 1100, height: 838 });
+  await expect.poll(async () => (await geometry()).height).toBeGreaterThan(wide.height);
+  await expect.poll(async () => (await geometry()).excess).toBeLessThanOrEqual(1);
+  expect((await geometry()).margin).toBeLessThanOrEqual(40);
+  await frame.evaluate(node => node.scrollIntoView({ block: 'start' }));
+  const before = await viewer.evaluate(node => node.scrollTop);
+  await frame.hover({ position: { x: 45, y: 125 } });
+  await page.mouse.wheel(0, 360);
+  await expect.poll(() => viewer.evaluate(node => node.scrollTop)).toBeGreaterThan(before);
+  await page.setViewportSize(original);
+  await viewer.getByRole('button', { name: /Participant 3/ }).click();
   const readsBeforeReply = listReads;
   await page.getByRole('button', { name: 'Reply', exact: true }).first().click();
   const editor = page.locator('.mail-block-editor [contenteditable="true"]').first();

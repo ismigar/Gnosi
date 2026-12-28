@@ -132,10 +132,11 @@ export default function MailSidebar({
 
   return (
     <>
-      <div className="flex flex-col h-full w-64 bg-[var(--sidebar-bg)] border-r border-[var(--sidebar-border)] shrink-0">
-        <div className="px-3 pt-3 pb-2 flex items-center justify-between gap-2 relative">
+      <div className="flex flex-col h-full w-[13.5rem] bg-[var(--sidebar-bg)] border-r border-[var(--sidebar-border)] shrink-0">
+        <div className="px-2 pt-3 pb-2 flex items-center justify-between gap-1 relative">
           <button
             aria-expanded={showAccountSelector}
+            title={accountLabel}
             className="flex items-center gap-2 flex-1 min-w-0 px-2 py-1.5 rounded-lg hover:bg-[var(--bg-secondary)] transition-colors"
             onClick={() => {
               setShowAccountSelector((visible) => !visible);
