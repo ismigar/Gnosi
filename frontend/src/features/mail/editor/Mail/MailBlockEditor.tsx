@@ -8,7 +8,8 @@ import {
 } from 'react';
 import type { BlockNoteEditor, PartialBlock } from '@blocknote/core';
 import { BlockNoteView } from '@blocknote/mantine';
-import { useCreateBlockNote } from '@blocknote/react';
+import { GridSuggestionMenuController, SuggestionMenuController, useCreateBlockNote } from '@blocknote/react';
+import type { Transaction } from '@tiptap/pm/state';
 import '@blocknote/mantine/style.css';
 import '@blocknote/core/fonts/inter.css';
 import { useTranslation } from 'react-i18next';
@@ -18,8 +19,8 @@ import { useTheme } from '../../../../shared/hooks/useTheme';
 import { logError } from '../../../../shared/notifications/notifyError';
 import { toast } from '../../../../shared/notifications/toast';
 import { uploadVaultAsset } from '../../../../shared/api/vault-specialized';
-import { subscribeDocumentEvent } from '../../../../shared/platform/browser-events';
-import { blockHasContent, parseMailHtml } from './mailBlockNoteAdapter';
+import { linkBeforeCursor } from './mailAutoLink';
+import { blockHasContent, exportMailHtml, parseMailHtml } from './mailBlockNoteAdapter';
 
 
 interface MailBlockEditorProps {
@@ -33,6 +34,13 @@ interface MailBlockEditorProps {
     readonly prependEmptyLines?: number;
 }
 
+
+// A slash or colon inside a URL must not let a suggestion menu consume Enter.
+function atWordBoundary({ selection: { $from } }: Transaction): boolean {
+    return !$from.parentOffset || /\s/.test(
+        $from.parent.textBetween($from.parentOffset - 1, $from.parentOffset, ' ', ' '),
+    );
+}
 
 async function uploadFileToVault(file: File): Promise<string> {
     return (await uploadVaultAsset(file)).url;
@@ -108,15 +116,7 @@ export default function MailBlockEditor({
     }, [editor, editorRef]);
 
     useEffect(() => {
-        if (!autoFocus) return undefined;
-        const timer = setTimeout(() => {
-            const firstBlock = editor.document[0];
-            if (firstBlock) editor.setTextCursorPosition(firstBlock, 'start');
-            editor.focus();
-        }, 150);
-        return () => {
-            clearTimeout(timer);
-        };
+        if (autoFocus && !editor.prosemirrorView.hasFocus()) editor.focus();
     }, [autoFocus, editor]);
 
     const insertFiles = useCallback(async (files: readonly File[]): Promise<void> => {
@@ -159,47 +159,43 @@ export default function MailBlockEditor({
         if (event.dataTransfer.types.includes('Files')) event.preventDefault();
     }, []);
 
-    useEffect(() => subscribeDocumentEvent('keydown', (event) => {
-        if (event.key !== ' ' || !editor.prosemirrorView.hasFocus()) return;
-        editor.transact((transaction) => {
-            const { $from } = transaction.selection;
-            const textBeforeCursor = $from.parent.textContent.slice(0, $from.parentOffset);
-            const lastWord = textBeforeCursor.split(/\s+/).at(-1);
-            if (!lastWord) return transaction;
-            const urlPattern = /^(https?:\/\/|www\.)\S+\.\S{2,}$/;
-            const emailPattern = /^\S+@\S+\.\S{2,}$/;
-            if (!urlPattern.test(lastWord) && !emailPattern.test(lastWord)) {
-                return transaction;
-            }
-            const href = emailPattern.test(lastWord)
-                ? `mailto:${lastWord}`
-                : lastWord.startsWith('www.') ? `https://${lastWord}` : lastWord;
-            const linkMark = editor.pmSchema.marks.link?.create({ href });
-            if (!linkMark) return transaction;
-            const to = $from.pos;
-            return transaction.addMark(to - lastWord.length, to, linkMark);
-        });
-    }), [editor]);
-
     return (
         <div
             className="mail-block-editor overflow-hidden rounded-2xl bg-[var(--bg-primary)] transition-all duration-300"
             onDragOver={handleDragOver}
             onDrop={handleDrop}
             onPasteCapture={handlePasteCapture}
+            onKeyDownCapture={event => {
+                if ((event.key === ' ' || event.key === 'Enter') && !event.nativeEvent.isComposing
+                    && !event.metaKey && !event.ctrlKey && !event.altKey && !event.defaultPrevented
+                    && editor.prosemirrorView.hasFocus()) linkBeforeCursor(editor);
+            }}
             style={{ minHeight }}
         >
             <BlockNoteView
                 editor={editor}
                 onChange={() => {
                     if (!onChange) return;
-                    const html = editor.blocksToHTMLLossy(editor.document);
+                    const html = exportMailHtml(editor);
                     if (html === lastContentRef.current) return;
                     lastContentRef.current = html;
                     onChange(html);
                 }}
                 theme={effectiveTheme}
-            />
+                slashMenu={false}
+                emojiPicker={false}
+            >
+                <SuggestionMenuController
+                    triggerCharacter="/"
+                    shouldOpen={tr => atWordBoundary(tr) && !tr.selection.$from.parent.type.isInGroup('tableContent')}
+                />
+                <GridSuggestionMenuController
+                    triggerCharacter=":"
+                    columns={10}
+                    minQueryLength={2}
+                    shouldOpen={atWordBoundary}
+                />
+            </BlockNoteView>
             <style>{`
                 .mail-block-editor .bn-editor {
                     padding: 0.75rem 1rem !important;
@@ -220,13 +216,36 @@ export default function MailBlockEditor({
                     color: var(--text-primary) !important;
                     padding: 4px !important;
                 }
-                .mail-block-editor .bn-block-content blockquote,
-                .mail-block-editor blockquote {
-                    border-left: 3px solid var(--gnosi-blue) !important;
-                    padding-left: 0.75rem !important;
-                    color: var(--text-secondary) !important;
-                    opacity: 0.8;
-                    margin: 4px 0 !important;
+                .mail-block-editor {
+                    --mail-quote-1: var(--gnosi-blue);
+                    --mail-quote-2: #9333ea;
+                    --mail-quote-3: var(--status-success, #059669);
+                    --mail-quote-4: var(--status-warning, #d97706);
+                }
+                .mail-block-editor .bn-block:has(> [data-content-type="quote"]) {
+                    --quote-current: var(--mail-quote-1);
+                    --quote-next: var(--mail-quote-2);
+                    --quote-third: var(--mail-quote-3);
+                    --quote-fourth: var(--mail-quote-4);
+                    border-left: 3px solid var(--quote-current);
+                    padding-left: 12px;
+                    margin: 8px 0;
+                    overflow-wrap: anywhere;
+                }
+                .mail-block-editor .bn-block:has(> [data-content-type="quote"]) > .bn-block-group {
+                    --mail-quote-1: var(--quote-next);
+                    --mail-quote-2: var(--quote-third);
+                    --mail-quote-3: var(--quote-fourth);
+                    --mail-quote-4: var(--quote-current);
+                    margin-left: 0;
+                }
+                .mail-block-editor .bn-block:has(> [data-content-type="quote"]) > .bn-block-group > .bn-block-outer::before {
+                    content: none;
+                }
+                .mail-block-editor [data-content-type="quote"] blockquote {
+                    border: 0 !important;
+                    padding: 0 !important;
+                    margin: 0;
                 }
                 .mail-block-editor a {
                     color: var(--gnosi-blue) !important;

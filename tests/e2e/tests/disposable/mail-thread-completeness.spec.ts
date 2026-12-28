@@ -13,6 +13,7 @@ test('complete conversation opens the newest sent body and refreshes after a rep
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   let replySent = false;
+  let replyPayload = '';
   let listReads = 0;
   const selected = {
     id: 'imap_42', imap_uid: '42', source: 'imap', account, imap_folder: 'INBOX',
@@ -45,6 +46,7 @@ test('complete conversation opens the newest sent body and refreshes after a rep
     }
     if (path.endsWith('/reply')) {
       expect(route.request().method()).toBe('POST');
+      replyPayload = route.request().postDataBuffer()?.toString('utf8') ?? '';
       replySent = true;
       return route.fulfill({ json: { status: 'success' } });
     }
@@ -87,11 +89,30 @@ test('complete conversation opens the newest sent body and refreshes after a rep
   const editor = page.locator('.mail-block-editor [contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 60_000 });
   await editor.press('ControlOrMeta+Home');
-  await page.keyboard.type('Synthetic reply');
+  await page.keyboard.type('Synthetic reply ');
+  await page.keyboard.type('contact+test@example.com');
+  await page.keyboard.press('Space');
+  await page.keyboard.type('example.cat/info');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('www.example.com');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('info@example.org');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('End');
+  const links = editor.locator('a');
+  await expect(links).toHaveCount(4);
+  expect(await links.evaluateAll(nodes => nodes.map(node => node.getAttribute('href')))).toEqual([
+    'mailto:contact+test@example.com', 'https://example.cat/info', 'https://www.example.com', 'mailto:info@example.org',
+  ]);
+  await expect(editor.locator('.bn-block-content').filter({ hasText: /^End$/ })).toHaveCount(1);
   await page.getByRole('button', { name: 'Send email', exact: true }).click();
   await expect(viewer.getByText('Reply just sent from the composer', { exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(viewer.getByText('6 messages', { exact: true })).toBeVisible();
   expect(replySent).toBe(true);
+  expect(replyPayload).toContain('href="mailto:contact+test@example.com"');
+  expect(replyPayload).toContain('href="https://example.cat/info"');
+  expect(replyPayload).toContain('<blockquote type="cite"');
+  expect(replyPayload).toMatch(/<strong>From:<\/strong>.*?<br><strong>Date:<\/strong>.*?<br><strong>Subject:<\/strong>/);
   expect(listReads).toBeGreaterThan(readsBeforeReply);
   expect(errors).toEqual([]);
   expect(audit.externalRequests).toEqual([]);

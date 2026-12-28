@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { PartialBlock } from '@blocknote/core';
+import { BlockNoteEditor, type PartialBlock } from '@blocknote/core';
 
-import { blockHasContent, parseMailHtml } from './mailBlockNoteAdapter';
+import { blockHasContent, exportMailHtml, parseMailHtml } from './mailBlockNoteAdapter';
 
 
 describe('mailBlockNoteAdapter', () => {
@@ -21,5 +21,26 @@ describe('mailBlockNoteAdapter', () => {
 
         expect(parseMailHtml(editor, '<p>Hello</p>')).toHaveLength(1);
         expect(tryParseHTMLToBlocks).toHaveBeenCalledWith('<p>Hello</p>');
+    });
+
+    it('reopens a legacy draft with editable nested replies and serializes each level once', () => {
+        const original = '<p>My response</p><p><strong>From:</strong> A &lt;a@example.org&gt; &nbsp;|&nbsp; '
+            + '<strong>Date:</strong> Today &nbsp;|&nbsp; <strong>Subject:</strong> Plans | Update</p><hr>'
+            + '<p>Latest</p><div id="divRplyFwdMsg">Previous</div><div>Details'
+            + '<blockquote><p>First</p><p><a href="https://example.org">Link</a></p></blockquote></div>';
+        const roundTrip = (html: string) => {
+            const editor = BlockNoteEditor.create();
+            editor.replaceBlocks(editor.document, parseMailHtml(editor, html));
+            return exportMailHtml(editor);
+        };
+        const doc = new DOMParser().parseFromString(roundTrip(roundTrip(original)), 'text/html');
+        const quotes = [...doc.querySelectorAll('blockquote')];
+        expect(quotes).toHaveLength(3);
+        expect(new Set(quotes.map(quote => quote.style.borderLeftColor)).size).toBe(3);
+        expect(doc.body.firstElementChild?.textContent).toBe('My response');
+        expect(doc.querySelector('blockquote > p')?.querySelectorAll('br')).toHaveLength(2);
+        expect(doc.body.textContent).toContain('Plans | Update');
+        expect(doc.body.textContent.match(/Details/g)).toHaveLength(1);
+        expect(doc.querySelector('blockquote blockquote blockquote a')?.getAttribute('href')).toBe('https://example.org');
     });
 });
