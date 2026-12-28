@@ -27,11 +27,14 @@ describe('mailBlockNoteAdapter', () => {
         const editor = BlockNoteEditor.create();
         const body = '<blockquote><p><strong>From:</strong> A<br><strong>Subject:</strong> Hello</p>'
             + '&nbsp; First<br>&nbsp; Next<div>&nbsp; <em>Other</em> words</div>'
-            + '<p><span>&nbsp; Last paragraph</span></p></blockquote>';
+            + '<span>&nbsp; After the div</span><p><span>&nbsp; Last paragraph</span></p></blockquote>';
         editor.replaceBlocks(editor.document, parseMailHtml(editor, body));
         const doc = new DOMParser().parseFromString(exportMailHtml(editor), 'text/html');
         const paragraphs = [...doc.querySelectorAll('blockquote p')];
-        expect(paragraphs.map(p => p.textContent)).toEqual(['From: ASubject: Hello', 'FirstNext', 'Other words', 'Last paragraph']);
+        expect(paragraphs[0]?.textContent).toBe('From: ASubject: Hello');
+        expect(paragraphs[1]?.textContent).toBe('FirstNext');
+        expect(paragraphs[2]?.textContent).toMatch(/^Other words\s+After the div$/);
+        expect(paragraphs[3]?.textContent).toBe('Last paragraph');
     });
 
     it('reopens a legacy draft with editable nested replies and serializes each level once', () => {

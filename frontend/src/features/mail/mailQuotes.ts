@@ -80,7 +80,8 @@ function alignQuotedParagraphs(quote: Element): void {
   let atStart = true;
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     // A bare text node can follow the closing tag of a header or paragraph.
-    if (boundaries.has(node.nodeName) || boundaries.has(node.previousSibling?.nodeName ?? '')) atStart = true;
+    // BlockNote joins inline siblings following a div, so keep their word separator.
+    if (boundaries.has(node.nodeName) || node.previousSibling?.nodeName === 'P') atStart = true;
     if (['IMG', 'CODE', 'PRE'].includes(node.nodeName)) atStart = false;
     if (atStart && node.nodeType === Node.TEXT_NODE && !node.parentElement?.closest('pre, code')) {
       node.textContent = node.textContent?.replace(/^[ \t\n\r\u00a0]+/, '') ?? '';
