@@ -73,14 +73,14 @@ function importedReplyHeader(element: Element): boolean {
 }
 
 /** Remove indentation copied from mail clients, including inside inline formatting. */
-function alignQuotedParagraph(paragraph: Element): void {
-  if (paragraph.closest('pre, code')) return;
-  const walker = paragraph.ownerDocument.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+function alignQuotedParagraphs(quote: Element): void {
+  // BlockNote also converts divs and bare text separated by breaks into paragraphs.
+  const walker = quote.ownerDocument.createTreeWalker(quote, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
   let atStart = true;
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (node.nodeName === 'BR') atStart = true;
+    if (['P', 'DIV', 'BR', 'BLOCKQUOTE', 'HR'].includes(node.nodeName)) atStart = true;
     if (['IMG', 'CODE', 'PRE'].includes(node.nodeName)) atStart = false;
-    if (atStart && node.nodeType === Node.TEXT_NODE) {
+    if (atStart && node.nodeType === Node.TEXT_NODE && !node.parentElement?.closest('pre, code')) {
       node.textContent = node.textContent?.replace(/^[ \t\n\r\u00a0]+/, '') ?? '';
       if (node.textContent) atStart = false;
     }
@@ -96,7 +96,6 @@ export function normalizeMailQuotes(root: ParentNode): void {
       wrapRemainder(header);
     }
   }
-  root.querySelectorAll('blockquote p').forEach(alignQuotedParagraph);
   for (const quote of root.querySelectorAll('blockquote')) {
     const header = quote.firstElementChild;
     if (header?.matches('p') && header.querySelector('strong ~ br ~ strong')) {
@@ -104,6 +103,7 @@ export function normalizeMailQuotes(root: ParentNode): void {
     }
     let depth = 0;
     for (let parent = quote.parentElement?.closest('blockquote'); parent; parent = parent.parentElement?.closest('blockquote')) depth++;
+    if (depth === 0) alignQuotedParagraphs(quote);
     quote.style.borderLeft = `3px solid ${quoteColor(depth)}`;
     quote.style.paddingLeft = '12px';
     quote.style.margin = '8px 0';
