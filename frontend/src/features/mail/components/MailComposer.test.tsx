@@ -1,3 +1,4 @@
+import { buttonContaining, changeValue, closeConfirmation, dispatchSend } from './MailComposer.test-helpers';
 import { act, type ChangeEvent, type RefObject } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -168,42 +169,6 @@ function renderComposer(props: Partial<MailComposerProps> = {}): { container: HT
     return { container };
 }
 
-function changeValue(
-    element: HTMLInputElement | HTMLTextAreaElement,
-    value: string,
-): void {
-    const prototype = element instanceof HTMLTextAreaElement
-        ? HTMLTextAreaElement.prototype
-        : HTMLInputElement.prototype;
-    const descriptor = Object.getOwnPropertyDescriptor(prototype, 'value');
-    if (!descriptor?.set) throw new Error('Native input value setter is missing.');
-    const setValue = descriptor.set.bind(element);
-    setValue(value);
-    element.dispatchEvent(new Event('input', { bubbles: true }));
-}
-
-function closeConfirmation(): HTMLElement {
-    const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]');
-    if (!dialog) throw new Error('Missing draft close confirmation');
-    return dialog;
-}
-
-function buttonContaining(container: HTMLElement, text: string): HTMLButtonElement {
-    const button = [...container.querySelectorAll<HTMLButtonElement>('button')]
-        .find((candidate) => candidate.textContent.includes(text));
-    if (!button) throw new Error(`Button containing ${text} is missing.`);
-    return button;
-}
-
-async function dispatchSend(container: HTMLElement): Promise<void> {
-    await act(async () => {
-        buttonContaining(container, 'mail.send_btn')
-            .dispatchEvent(new MouseEvent('click', { bubbles: true }));
-        await Promise.resolve();
-        await Promise.resolve();
-    });
-}
-
 describe('MailComposer shared Mail API migration', () => {
     it.each([
         ['blind@example.test', 'blind@example.test'],
@@ -260,6 +225,15 @@ describe('MailComposer shared Mail API migration', () => {
             rejectSend?.(new MailSubmissionError(reason));
             await Promise.resolve();
         });
+        const shortcut = (repeat: boolean, metaKey: boolean) => new KeyboardEvent('keydown', {
+            key: 'Enter', ctrlKey: !metaKey, metaKey, repeat, bubbles: true, cancelable: true,
+        });
+        await act(async () => {
+            expect(body.dispatchEvent(shortcut(true, false))).toBe(false);
+            expect(body.dispatchEvent(shortcut(true, true))).toBe(false);
+            await Promise.resolve();
+        });
+        expect(mocks.sendMailMultipart).toHaveBeenCalledOnce();
         expect(buttonContaining(container, 'mail.send_btn').disabled).toBe(false);
         expect(body.value).toBe('<p>Keep this content</p>');
         expect(container.textContent).toContain('fixture.png');
@@ -267,6 +241,13 @@ describe('MailComposer shared Mail API migration', () => {
         expect(mocks.deleteMailDraft).not.toHaveBeenCalled();
         expect(onClose).not.toHaveBeenCalled();
         expect(mocks.sendMailMultipart).toHaveBeenCalledOnce();
+
+        await act(async () => {
+            body.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }));
+            body.dispatchEvent(shortcut(false, true));
+            await Promise.resolve();
+        });
+        expect(mocks.sendMailMultipart).toHaveBeenCalledTimes(2);
     });
 
     it('aborts on unmount and ignores a late successful response', async () => {

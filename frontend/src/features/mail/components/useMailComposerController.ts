@@ -383,7 +383,8 @@ export function useMailComposerController({
     if (showCloseConfirm) return;
     if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
       event.preventDefault();
-      void handleSend();
+      // A held shortcut can outlast an uncertain or partial submission.
+      if (!event.repeat) void handleSend();
     } else if (event.shiftKey && event.key === 'Enter') {
       event.stopPropagation();
     }
