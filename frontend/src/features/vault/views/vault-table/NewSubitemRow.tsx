@@ -48,7 +48,7 @@ export function createNewSubitemRenderer(model: TableController) {
           />
           <button
             onClick={() => { void handleCreateSubitem(parentNote.id); }}
-            className="px-2 py-1 text-xs bg-[var(--gnosi-action-bg)] text-white rounded hover:brightness-110 transition-colors shrink-0 font-medium"
+            className="px-2 py-1 text-xs bg-[var(--gnosi-action-bg)] text-white rounded hover:brightness-95 transition-colors shrink-0 font-medium"
           >
             {t('common.create')}
           </button>

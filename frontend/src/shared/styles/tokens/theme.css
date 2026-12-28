@@ -11,10 +11,10 @@
   --text-secondary: #4b5563;
   --text-tertiary: #6b7280;
   --border-primary: #e5e7eb;
-  --gnosi-logo-gradient: linear-gradient(135deg, #0066ff, #00d4ff);
-  --gnosi-logo-shadow: 0 4px 12px rgba(0, 102, 255, 0.3);
+  --gnosi-logo-gradient: linear-gradient(135deg, var(--gnosi-action-bg), #00d4ff);
+  --gnosi-logo-shadow: 0 4px 12px rgba(var(--gnosi-action-rgb), 0.3);
   /* Solid controls keep white lettering in both themes. */
-  --gnosi-action-rgb: 29, 78, 216;
+  --gnosi-action-rgb: 0, 102, 255;
   --gnosi-action-bg: rgb(var(--gnosi-action-rgb));
   --gnosi-primary-rgb: var(--gnosi-action-rgb);
   --gnosi-primary: var(--gnosi-action-bg);
@@ -54,7 +54,7 @@
   --sidebar-bg: #f8fafc;
   --sidebar-border: #e2e8f0;
   --sidebar-item-hover: rgba(0, 0, 0, 0.05);
-  --sidebar-item-active: rgba(var(--gnosi-action-rgb), 0.1);
+  --sidebar-item-active: color-mix(in srgb, var(--gnosi-action-bg) 4%, white);
   --sidebar-item-active-text: var(--gnosi-link);
   --sidebar-text: #64748b;
 
@@ -169,7 +169,6 @@
   --mail-row-selected: rgba(var(--gnosi-action-rgb), 0.08);
   --mail-row-hover: rgba(24, 24, 27, 0.8);
 
-  /* Brand Colors Dark Overrides (if any) */
   /* Foreground accents on dark surfaces need a lighter value. */
   --gnosi-primary: #93c5fd;
   --gnosi-blue: var(--gnosi-primary);

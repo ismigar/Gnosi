@@ -13,7 +13,7 @@ return <>{selectedControlTab === 'admin' && isAdmin && gnosiMode === 'org' && (
                             </div>
                             <button
                                 onClick={() => { setIsAddMemberModalOpen(true); }}
-                                className="px-4 py-2 bg-[var(--gnosi-action-bg)] hover:brightness-110 text-white rounded-lg flex items-center gap-2 transition-colors font-medium shadow-lg shadow-blue-900/20"
+                                className="px-4 py-2 bg-[var(--gnosi-action-bg)] hover:brightness-95 text-white rounded-lg flex items-center gap-2 transition-colors font-medium shadow-lg shadow-blue-900/20"
                             >
                                 <i className="pi pi-user-plus text-sm"></i>
                                 {t('dashboard.add_member')}

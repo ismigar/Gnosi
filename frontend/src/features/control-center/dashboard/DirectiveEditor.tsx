@@ -21,7 +21,7 @@ return <>{editingDirective && (
                                 <button
                                     onClick={() => { void handleSaveDirective(); }}
                                     disabled={isEditorSaving}
-                                    className="flex items-center gap-2 px-4 py-2 bg-[var(--gnosi-action-bg)] hover:brightness-110 disabled:opacity-50 text-white rounded-xl transition-all shadow-lg active:scale-95 text-sm font-bold"
+                                    className="flex items-center gap-2 px-4 py-2 bg-[var(--gnosi-action-bg)] hover:brightness-95 disabled:opacity-50 text-white rounded-xl transition-all shadow-lg active:scale-95 text-sm font-bold"
                                 >
                                     {isEditorSaving ? <BusySpinner size={16} /> : <Save size={16} />}
                                     {t('common.save_changes')}

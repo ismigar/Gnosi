@@ -137,7 +137,7 @@ return <>{isPermissionsModalOpen && selectedMember && (
                                 </button>
                                 <button
                                     onClick={() => { void handleUpdatePermissions(selectedMember.user_id, selectedMember.permissions, selectedMember.role); }}
-                                    className="px-4 py-3 bg-[var(--gnosi-action-bg)] hover:brightness-110 text-white rounded-xl transition-all font-medium flex-1 shadow-lg shadow-blue-900/20"
+                                    className="px-4 py-3 bg-[var(--gnosi-action-bg)] hover:brightness-95 text-white rounded-xl transition-all font-medium flex-1 shadow-lg shadow-blue-900/20"
                                 >
                                     {t('common.save_changes')}
                                 </button>

@@ -6,6 +6,11 @@
   },
   {
     "file": "src/app/styles/layout/app-header.css",
+    "before": "  color: var(--focus-outline-color);\n  background: color-mix(in srgb, var(--gnosi-primary) 9%, transparent);\n}\n",
+    "after": "  color: var(--focus-outline-color);\n  background: var(--sidebar-item-active);\n}\n"
+  },
+  {
+    "file": "src/app/styles/layout/app-header.css",
     "before": "@media (max-width: 768px) {\n  .app-header__title-row {\n",
     "after": "@media (max-width: 768px) {\n  .app-header.app-header--inline-actions {\n    flex-wrap: nowrap;\n  }\n\n  .app-header--inline-actions .app-header__icon {\n    display: none;\n  }\n\n  .app-header--inline-actions .app-header__title,\n  .app-header--inline-actions .gnosi-vault-badge {\n    max-width: 100%;\n    white-space: normal;\n    overflow-wrap: anywhere;\n  }\n\n  .app-header--inline-actions .app-header__actions {\n    flex: none;\n    width: auto;\n    padding-bottom: 0;\n  }\n\n  .app-header__title-row {\n"
   },
@@ -45,9 +50,14 @@
     "after": ".gnosi-toggle.active {\n    background: var(--gnosi-action-bg);\n}\n"
   },
   {
+    "file": "src/shared/record-views/styles/vault-view-toolbar.css",
+    "before": "  padding-inline: 0.5rem;\n  background: color-mix(in srgb, var(--gnosi-primary) 8%, var(--bg-primary));\n  color: var(--gnosi-primary);\n  font-size: 0.6875rem;\n",
+    "after": "  padding-inline: 0.5rem;\n  background: var(--sidebar-item-active);\n  color: var(--gnosi-link);\n  font-size: 0.6875rem;\n"
+  },
+  {
     "file": "src/shared/styles/tokens/theme.css",
     "before": "  --border-primary: #e5e7eb;\n  --gnosi-blue: #3b82f6;\n  --gnosi-action-bg: #1d4ed8;\n  --gnosi-link: var(--focus-outline-color);\n  --gnosi-action-rgb: 29, 78, 216;\n  --accent-primary: var(--gnosi-blue);\n",
-    "after": "  --border-primary: #e5e7eb;\n  --gnosi-logo-gradient: linear-gradient(135deg, #0066ff, #00d4ff);\n  --gnosi-logo-shadow: 0 4px 12px rgba(0, 102, 255, 0.3);\n  /* Solid controls keep white lettering in both themes. */\n  --gnosi-action-rgb: 29, 78, 216;\n  --gnosi-action-bg: rgb(var(--gnosi-action-rgb));\n  --gnosi-primary-rgb: var(--gnosi-action-rgb);\n  --gnosi-primary: var(--gnosi-action-bg);\n  --gnosi-blue: var(--gnosi-primary);\n  --gnosi-link: var(--gnosi-primary);\n  --accent-primary: var(--gnosi-blue);\n"
+    "after": "  --border-primary: #e5e7eb;\n  --gnosi-logo-gradient: linear-gradient(135deg, var(--gnosi-action-bg), #00d4ff);\n  --gnosi-logo-shadow: 0 4px 12px rgba(var(--gnosi-action-rgb), 0.3);\n  /* Solid controls keep white lettering in both themes. */\n  --gnosi-action-rgb: 0, 102, 255;\n  --gnosi-action-bg: rgb(var(--gnosi-action-rgb));\n  --gnosi-primary-rgb: var(--gnosi-action-rgb);\n  --gnosi-primary: var(--gnosi-action-bg);\n  --gnosi-blue: var(--gnosi-primary);\n  --gnosi-link: var(--gnosi-primary);\n  --accent-primary: var(--gnosi-blue);\n"
   },
   {
     "file": "src/shared/styles/tokens/theme.css",
@@ -57,7 +67,7 @@
   {
     "file": "src/shared/styles/tokens/theme.css",
     "before": "  --sidebar-item-hover: rgba(0, 0, 0, 0.05);\n  --sidebar-item-active: rgba(59, 130, 246, 0.1);\n  --sidebar-item-active-text: #1d4ed8;\n  --sidebar-text: #64748b;\n",
-    "after": "  --sidebar-item-hover: rgba(0, 0, 0, 0.05);\n  --sidebar-item-active: rgba(var(--gnosi-action-rgb), 0.1);\n  --sidebar-item-active-text: var(--gnosi-link);\n  --sidebar-text: #64748b;\n"
+    "after": "  --sidebar-item-hover: rgba(0, 0, 0, 0.05);\n  --sidebar-item-active: color-mix(in srgb, var(--gnosi-action-bg) 4%, white);\n  --sidebar-item-active-text: var(--gnosi-link);\n  --sidebar-text: #64748b;\n"
   },
   {
     "file": "src/shared/styles/tokens/theme.css",
@@ -86,13 +96,8 @@
   },
   {
     "file": "src/shared/styles/tokens/theme.css",
-    "before": "  --reply-box-bg: #1c1c1f;\n  --mail-row-selected: rgba(59, 130, 246, 0.08);\n  --mail-row-hover: rgba(24, 24, 27, 0.8);\n",
-    "after": "  --reply-box-bg: #1c1c1f;\n  --mail-row-selected: rgba(var(--gnosi-action-rgb), 0.08);\n  --mail-row-hover: rgba(24, 24, 27, 0.8);\n"
-  },
-  {
-    "file": "src/shared/styles/tokens/theme.css",
-    "before": "  /* Brand Colors Dark Overrides (if any) */\n  --gnosi-primary: #3b82f6;\n  --gnosi-primary-rgb: 59, 130, 246;\n  --focus-outline-color: #93c5fd;\n\n",
-    "after": "  /* Brand Colors Dark Overrides (if any) */\n  /* Foreground accents on dark surfaces need a lighter value. */\n  --gnosi-primary: #93c5fd;\n  --gnosi-blue: var(--gnosi-primary);\n  --gnosi-link: var(--gnosi-primary);\n  --accent-primary: var(--gnosi-primary);\n  --focus-outline-color: var(--gnosi-link);\n  --settings-sidebar-active-text: var(--gnosi-link);\n\n"
+    "before": "  --reply-box-bg: #1c1c1f;\n  --mail-row-selected: rgba(59, 130, 246, 0.08);\n  --mail-row-hover: rgba(24, 24, 27, 0.8);\n\n  /* Brand Colors Dark Overrides (if any) */\n  --gnosi-primary: #3b82f6;\n  --gnosi-primary-rgb: 59, 130, 246;\n  --focus-outline-color: #93c5fd;\n\n",
+    "after": "  --reply-box-bg: #1c1c1f;\n  --mail-row-selected: rgba(var(--gnosi-action-rgb), 0.08);\n  --mail-row-hover: rgba(24, 24, 27, 0.8);\n\n  /* Foreground accents on dark surfaces need a lighter value. */\n  --gnosi-primary: #93c5fd;\n  --gnosi-blue: var(--gnosi-primary);\n  --gnosi-link: var(--gnosi-primary);\n  --accent-primary: var(--gnosi-primary);\n  --focus-outline-color: var(--gnosi-link);\n  --settings-sidebar-active-text: var(--gnosi-link);\n\n"
   },
   {
     "file": "src/app/styles/layout/sidebar-type.css",

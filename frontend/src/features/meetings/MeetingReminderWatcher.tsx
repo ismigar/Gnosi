@@ -134,7 +134,7 @@ export default function MeetingReminderWatcher() {
                   void navigate(vaultPath('calendar'));
                   void dismiss(reminder.id);
                 }}
-                className="inline-flex items-center gap-1 rounded-lg bg-[var(--gnosi-action-bg)] px-3 py-1.5 text-xs font-medium text-white hover:brightness-110"
+                className="inline-flex items-center gap-1 rounded-lg bg-[var(--gnosi-action-bg)] px-3 py-1.5 text-xs font-medium text-white hover:brightness-95"
               >
                 <Calendar size={14} />
                 {t('meeting_reminder.view_in_calendar', 'View in calendar')}

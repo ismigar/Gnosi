@@ -47,7 +47,7 @@ return <>{isAddMemberModalOpen && (
                                 </button>
                                 <button type="button"
                                     onClick={() => { void handleAddMember(); }}
-                                    className="flex-1 px-4 py-3 bg-[var(--gnosi-action-bg)] hover:brightness-110 text-white rounded-xl transition-all font-medium shadow-lg shadow-blue-900/20"
+                                    className="flex-1 px-4 py-3 bg-[var(--gnosi-action-bg)] hover:brightness-95 text-white rounded-xl transition-all font-medium shadow-lg shadow-blue-900/20"
                                 >
                                     {t('dashboard.send_invitation')}
                                 </button>

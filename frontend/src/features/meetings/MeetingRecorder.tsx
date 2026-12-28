@@ -116,7 +116,7 @@ export default function MeetingRecorder() {
                 <button
                   type="button"
                   onClick={() => void recorder.startRecording()}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--gnosi-action-bg)] px-4 py-2 text-sm font-medium text-white hover:brightness-110"
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--gnosi-action-bg)] px-4 py-2 text-sm font-medium text-white hover:brightness-95"
                 >
                   <Mic size={16} />
                   {t('meeting.start')}
@@ -172,7 +172,7 @@ export default function MeetingRecorder() {
                     type="button"
                     onClick={recorder.openMinutes}
                     disabled={!recorder.pageId}
-                    className="inline-flex items-center gap-2 rounded-lg bg-[var(--gnosi-action-bg)] px-4 py-2 text-sm font-medium text-white hover:brightness-110 disabled:opacity-50"
+                    className="inline-flex items-center gap-2 rounded-lg bg-[var(--gnosi-action-bg)] px-4 py-2 text-sm font-medium text-white hover:brightness-95 disabled:opacity-50"
                   >
                     <FileText size={15} />
                     {t('meeting.open_minutes')}
@@ -197,7 +197,7 @@ export default function MeetingRecorder() {
                 <button
                   type="button"
                   onClick={recorder.retryUpload}
-                  className="rounded-lg bg-[var(--gnosi-action-bg)] px-4 py-2 text-sm font-medium text-white hover:brightness-110"
+                  className="rounded-lg bg-[var(--gnosi-action-bg)] px-4 py-2 text-sm font-medium text-white hover:brightness-95"
                 >
                   {t('common.retry')}
                 </button>

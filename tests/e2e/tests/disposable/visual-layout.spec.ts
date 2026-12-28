@@ -25,7 +25,7 @@ for (const theme of ['light', 'dark']) {
       'linear-gradient(135deg, rgb(0, 102, 255), rgb(0, 212, 255))');
     await page.getByRole('button', { name: 'Configuració', exact: true }).first().click();
     const settings = page.locator('.settings-sidebar');
-    await expect(page.getByRole('button', { name: 'Ús Personal', exact: true })).toHaveCSS('background-color', 'rgb(29, 78, 216)');
+    await expect(page.getByRole('button', { name: 'Ús Personal', exact: true })).toHaveCSS('background-color', 'rgb(0, 102, 255)');
     await expect(settings.getByText('Perfil de l’assistent', { exact: true })).toBeVisible();
     await expect(settings.getByText('Dades del compte', { exact: true })).toBeVisible();
   });
@@ -164,8 +164,9 @@ async function openTable(context: BrowserContext, page: Page, enableSubitems = f
 
 test('creating a subitem uses the same primary fill as other solid actions', async ({ context, page }) => {
   await openTable(context, page, true);
+  await expect(page.locator('.vault-new-split').first()).toHaveCSS('background-color', 'rgb(0, 102, 255)');
   await page.getByRole('button', { name: /Afegir subitem/i }).first().click();
-  await expect(page.getByRole('button', { name: 'Crear', exact: true })).toHaveCSS('background-color', 'rgb(29, 78, 216)');
+  await expect(page.getByRole('button', { name: 'Crear', exact: true })).toHaveCSS('background-color', 'rgb(0, 102, 255)');
 });
 
 test('a saved wide title does not cover the active field when the table narrows', async ({ context, page }) => {

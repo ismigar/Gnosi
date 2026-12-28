@@ -27,12 +27,12 @@ img { max-width: 100% !important; height: auto !important; display: inline-block
 table { max-width: 100% !important; border-collapse: collapse; }
 td, th { word-break: break-word; }
 pre, code { white-space: pre-wrap; word-break: break-word; }
-a { color: #3b82f6; }
+a { color: #0066ff; }
 * { box-sizing: border-box; }
 .gnosi-remote-image-fallback { display: inline-flex; min-height: 52px; min-width: 160px; max-width: 100%; flex-direction: column; gap: 8px; align-items: center; justify-content: center; padding: 12px; border: 1px dashed #aeb4bd; border-radius: 8px; color: #5f6670; background: #f5f6f8; font-size: 12px; text-align: center; }
 .gnosi-remote-image-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .gnosi-remote-image-action { appearance: none; border: 1px solid #94a3b8; border-radius: 7px; padding: 5px 9px; color: #334155; background: #fff; font: inherit; font-weight: 600; cursor: pointer; }
-.gnosi-remote-image-action:hover { border-color: #3b82f6; color: #2563eb; }
+.gnosi-remote-image-action:hover { border-color: #0066ff; color: #0066ff; }
 .gnosi-remote-image-action:disabled { cursor: wait; opacity: .65; }
 .gnosi-remote-image-alt { max-width: 320px; color: #334155; font-weight: 600; overflow-wrap: anywhere; }
 .gnosi-remote-image-detail { max-width: 320px; opacity: .8; }
@@ -44,7 +44,7 @@ img { max-width: 100% !important; height: auto !important; display: inline-block
 table { max-width: 100% !important; border-collapse: collapse; }
 td, th { word-break: break-word; color: inherit; }
 pre, code { white-space: pre-wrap; word-break: break-word; background: #2a2a2a !important; color: #e6e6e6 !important; }
-a { color: #6ea8fe !important; }
+a { color: #93c5fd !important; }
 blockquote { border-left: 3px solid #444; color: #c0c0c0 !important; }
 hr { border-color: #444; }
 * { box-sizing: border-box; }

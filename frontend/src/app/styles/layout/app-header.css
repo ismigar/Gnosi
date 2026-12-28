@@ -137,7 +137,7 @@
 .gnosi-visit-buttons button:has(span),
 .gnosi-visit-buttons button:hover:not(:disabled) {
   color: var(--focus-outline-color);
-  background: color-mix(in srgb, var(--gnosi-primary) 9%, transparent);
+  background: var(--sidebar-item-active);
 }
 .gnosi-visit-buttons span {
   overflow: hidden;

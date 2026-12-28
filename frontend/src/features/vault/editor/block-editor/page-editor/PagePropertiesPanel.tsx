@@ -151,7 +151,7 @@ export function PagePropertiesPanel({ context }: { context: PageEditorController
                   onKeyDown={e => { if (e.key === 'Enter') handleAddAdhocProperty(); }}
                   onBlur={() => { if (!newPropName) setIsAddingProp(false); }}
                 />
-                <button onClick={handleAddAdhocProperty} className="p-1.5 bg-[var(--gnosi-action-bg)] text-white rounded-lg hover:brightness-110 transition-all"><Plus size={16} /></button>
+                <button onClick={handleAddAdhocProperty} className="p-1.5 bg-[var(--gnosi-action-bg)] text-white rounded-lg hover:brightness-95 transition-all"><Plus size={16} /></button>
                 <button onClick={() => { setIsAddingProp(false); setNewPropName(""); }} className="p-1.5 text-[var(--text-tertiary)] hover:text-[var(--status-error)] transition-all"><X size={16} /></button>
               </div>
             ))}
