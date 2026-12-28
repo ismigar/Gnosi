@@ -288,9 +288,9 @@ export function useMailPageController(): MailPageController {
   }), [executeUndo]);
 
   useEffect(() => subscribeWindowEvent('keydown', (event) => {
-    if (event.key === 'Escape' && !isComposing && selectedMail) {
-      setSelectedMail(null);
-    }
+    // A popup can consume Escape during capture. Only a fresh press closes the reader.
+    if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.isComposing) return;
+    if (!isComposing && selectedMail) setSelectedMail(null);
   }), [isComposing, selectedMail, setSelectedMail]);
 
   const handleMailRead = useCallback((mail: MailIdentityMessage) => {

@@ -104,11 +104,14 @@ test('complete conversation opens the newest sent body and refreshes after a rep
   for (const action of await secondary.all()) await action.click({ trial: true });
   await page.keyboard.press('Escape');
   await expect(secondary.first()).toBeHidden();
+  await expect(more).toBeFocused();
+  await expect(viewer).toBeVisible();
   await page.setViewportSize({ width: 1224, height: 838 });
   for (const name of ['Labels', 'Move to folder', 'Snooze']) {
     await more.click();
     const anchor = (await more.boundingBox())!;
-    await page.locator('.mail-reader__actions').getByRole('button', { name, exact: true }).click();
+    const action = page.locator('.mail-reader__actions').getByRole('button', { name, exact: true });
+    await action.click();
     await expect(more).toHaveAttribute('aria-expanded', 'false');
     const panel = name === 'Labels' ? page.locator('body > div[style*="position: fixed"]').filter({ hasText: 'No tags' }) : page.locator('.mail-reader__popup');
     await expect(panel).toBeVisible();
@@ -116,6 +119,16 @@ test('complete conversation opens the newest sent body and refreshes after a rep
     expect((await panel.boundingBox())!.y).toBeGreaterThan(anchor.y);
     await page.mouse.click(700, 720);
     await expect(panel).toBeHidden();
+
+    await more.click();
+    await action.click();
+    await expect(panel).toBeVisible();
+    await page.keyboard.down('Escape');
+    await expect(panel).toBeHidden();
+    // Holding the same key must not also dismiss the conversation.
+    await page.keyboard.down('Escape');
+    await page.keyboard.up('Escape');
+    await expect(viewer.getByText('My latest sent reply is visible', { exact: true })).toBeVisible();
   }
   await viewer.getByRole('button', { name: /Participant 1/ }).click();
   await expect(viewer.getByText('Body for imap_102', { exact: true })).toBeVisible();
@@ -133,6 +146,13 @@ test('complete conversation opens the newest sent body and refreshes after a rep
   });
   await page.setViewportSize({ width: 1440, height: 838 });
   await expect.poll(async () => (await geometry()).height).toBeGreaterThan(800);
+  // At this width Snooze is a direct toolbar action, outside More.
+  await page.locator('.mail-reader__actions').getByRole('button', { name: 'Snooze', exact: true }).click();
+  const snooze = page.locator('.mail-reader__popup');
+  await expect(snooze).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(snooze).toBeHidden();
+  await expect(frame).toBeVisible();
   const wide = await geometry();
   expect(wide.excess).toBeLessThanOrEqual(1);
   await expect(frame.contentFrame().getByText('footer', { exact: true })).toBeVisible();
@@ -186,6 +206,8 @@ test('complete conversation opens the newest sent body and refreshes after a rep
   expect(replyPayload).toContain('<blockquote type="cite"');
   expect(replyPayload).toMatch(/<strong>From:<\/strong>.*?<br><strong>Date:<\/strong>.*?<br><strong>Subject:<\/strong>/);
   expect(listReads).toBeGreaterThan(readsBeforeReply);
+  await page.keyboard.press('Escape');
+  await expect(viewer).toBeHidden();
   expect(errors).toEqual([]);
   expect(audit.externalRequests).toEqual([]);
   expect(audit.unknownApiRequests).toEqual([]);
