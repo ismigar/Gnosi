@@ -4339,6 +4339,18 @@
     "undo_error": "Could not undo",
     "undo_label_trashed": "Deleted",
     "undo_label_archived": "Archived",
+    "manage_tags": "Manage",
+    "no_destinations": "No other folders",
+    "tag_colors": [
+      "Red",
+      "Orange",
+      "Yellow",
+      "Green",
+      "Blue",
+      "Violet",
+      "Pink",
+      "Grey"
+    ],
     "tag_name_placeholder": "Tag name...",
     "no_tags": "No tags",
     "delete_tag_tooltip": "Delete tag",

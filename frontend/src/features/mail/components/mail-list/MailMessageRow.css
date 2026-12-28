@@ -24,7 +24,15 @@
   pointer-events: auto;
 }
 
+.mail-message-row__actions:focus-within ~ .mail-message-row__star {
+  visibility: hidden;
+}
+
 @media (hover: hover) {
+  .mail-message-row:hover .mail-message-row__actions ~ .mail-message-row__star {
+    visibility: hidden;
+  }
+
   .mail-message-row:hover .mail-message-row__actions {
     opacity: 1;
     pointer-events: auto;
@@ -61,6 +69,10 @@
     padding-inline: 4px;
     border-radius: var(--radius-sm);
     background: var(--bg-secondary);
+  }
+
+  .mail-message-row .mail-message-row__meta:not(:hover, :focus-within) .mail-message-row__actions ~ .mail-message-row__star {
+    visibility: visible;
   }
 
   .mail-message-row .mail-message-row__meta:not(:hover, :focus-within) .mail-message-row__actions {

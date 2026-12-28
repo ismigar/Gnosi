@@ -60,6 +60,10 @@ interface MailPageViewProps {
 
 export function MailPageView({ controller }: MailPageViewProps) {
   const { t } = useTranslation();
+  const selectedIdentity = controller.selectedMail ? mailMessageIdentity(controller.selectedMail) : undefined;
+  const selectedRow = selectedIdentity
+    ? controller.messages.find(row => mailMessageIdentity(row) === selectedIdentity)
+    : undefined;
   const hasDetail = controller.selectedMail !== null || controller.isComposing;
 
   useCloseActiveSurface(() => {
@@ -158,13 +162,12 @@ export function MailPageView({ controller }: MailPageViewProps) {
               activeView={controller.activeView}
               activeTagId={controller.activeTagId}
               onSelectMail={controller.handleMailSelected}
-              selectedMailIdentity={controller.selectedMail
-                ? mailMessageIdentity(controller.selectedMail)
-                : undefined}
+              selectedMailIdentity={selectedIdentity}
               isComposing={controller.isComposing}
               searchQuery={controller.searchQuery}
               onMessagesLoaded={controller.setMessages}
               onMailRead={controller.handleMailRead}
+              onCompose={controller.handleCompose}
               onBatchDone={controller.refreshCounts}
               showMailboxSidebar={controller.showMailboxSidebar}
               onToggleMailboxSidebar={() => {
@@ -206,6 +209,7 @@ export function MailPageView({ controller }: MailPageViewProps) {
               <MailViewer
                   account={controller.selectedAccount}
                   mail={controller.selectedMail}
+                  listStarred={selectedRow?.is_starred}
                   onClose={() => {
                     controller.setSelectedMail(null);
                   }}

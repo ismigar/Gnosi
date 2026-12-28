@@ -7,6 +7,7 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import type { MailView } from '../../../../shared/api/mail';
+import { MailComposeButton } from '../MailComposeButton';
 import type { MailListController } from './useMailListController';
 
 
@@ -14,6 +15,7 @@ interface MailListHeaderProps {
   readonly activeView: MailView | null;
   readonly controller: MailListController;
   readonly folder: string | null;
+  readonly onCompose?: () => void;
   readonly onToggleMailboxSidebar: () => void;
   readonly showMailboxSidebar: boolean;
 }
@@ -23,6 +25,7 @@ export function MailListHeader({
   activeView,
   controller,
   folder,
+  onCompose,
   onToggleMailboxSidebar,
   showMailboxSidebar,
 }: MailListHeaderProps) {
@@ -82,6 +85,7 @@ export function MailListHeader({
         <div className="w-px h-4 bg-[var(--border-primary)] mx-1" />
         <RefreshButton label={t('common.refresh')} loading={controller.loading || controller.syncing} onClick={() => { controller.fetchMessages({ force: true }); }} />
       </div>
+      {!showMailboxSidebar && onCompose && <MailComposeButton onCompose={onCompose} />}
     </div>
   );
 }
