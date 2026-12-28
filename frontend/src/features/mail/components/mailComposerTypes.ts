@@ -37,6 +37,7 @@ export interface MailComposerProps {
   readonly onSent?: () => void;
   readonly quotedHtml?: string;
   readonly replyToMessageId?: string | null;
+  readonly sourceAccount?: string;
   readonly sourceFolder?: string;
 }
 

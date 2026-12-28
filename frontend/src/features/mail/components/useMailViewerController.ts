@@ -266,11 +266,13 @@ export function useMailViewerController({
     const subjectPrefix = mode === 'forward' ? 'Fwd' : 'Re';
     onCompose?.({
       initialCc: mode === 'reply_all' ? mailData.recipient || '' : undefined,
-      initialSubject: `${subjectPrefix}: ${mailData.subject || ''}`,
+      initialSubject: mode !== 'forward' && mailData.subject && /^re:/i.test(mailData.subject)
+        ? mailData.subject : `${subjectPrefix}: ${mailData.subject || ''}`,
       initialTo: mode === 'forward' ? '' : mailData.sender || '',
       mode,
       quotedHtml: buildQuotedMailHtml(mailData, account?.email || '', t),
       replyToMessageId: mailData.id,
+      sourceAccount: mailData.account || effectiveEmail,
       sourceFolder: mailData.imap_folder || '',
     });
   };

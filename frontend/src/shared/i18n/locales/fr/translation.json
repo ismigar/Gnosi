@@ -2877,6 +2877,7 @@
     "availability_inserted": "Disponibilité insérée",
     "sent_ok": "Envoyé avec succès !",
     "send_error": "Erreur lors de l'envoi",
+    "send_partial": "Le serveur a accepté le message pour certains destinataires seulement. Le brouillon est conservé. Vérifiez les destinataires avant un nouvel envoi pour éviter les doublons.",
     "send_unknown": "L’envoi n’a pas pu être confirmé. Le message et les pièces jointes sont conservés ici. Vérifiez les messages envoyés avant de réessayer pour éviter un doublon.",
     "send_in_progress": "Ce compte envoie encore un message. Patientez et vérifiez les messages envoyés avant de réessayer.",
     "archive_ok": "Email archivé",

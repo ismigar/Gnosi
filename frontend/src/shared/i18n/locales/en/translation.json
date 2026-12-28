@@ -4153,6 +4153,7 @@
     "availability_inserted": "Availability inserted",
     "sent_ok": "Sent successfully!",
     "send_error": "The message could not be sent.",
+    "send_partial": "The server accepted the message for only some recipients. Your draft is still here. Check the recipients before sending again to avoid duplicates.",
     "send_unknown": "Delivery could not be confirmed. Your message and attachments are still here. Check Sent before trying again to avoid sending a duplicate.",
     "send_in_progress": "This account is still sending a message. Wait and check Sent before trying again.",
     "archive_ok": "Email archived",

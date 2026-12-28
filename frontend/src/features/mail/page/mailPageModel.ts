@@ -48,6 +48,7 @@ export interface MailComposeData {
   readonly mode?: 'forward' | 'reply' | 'reply_all' | null;
   readonly quotedHtml?: string;
   readonly replyToMessageId?: string | null;
+  readonly sourceAccount?: string;
   readonly sourceFolder?: string;
 }
 

@@ -4121,6 +4121,7 @@
     "availability_inserted": "Disponibilidad insertada",
     "sent_ok": "¡Enviado correctamente!",
     "send_error": "No se ha podido enviar el mensaje.",
+    "send_partial": "El servidor solo ha aceptado el mensaje para algunos destinatarios. Se conserva el borrador. Comprueba los destinatarios antes de volver a enviarlo para evitar duplicados.",
     "send_unknown": "No se ha podido confirmar el envío. El mensaje y los adjuntos se conservan aquí. Comprueba Enviados antes de volver a intentarlo para evitar duplicados.",
     "send_in_progress": "Esta cuenta todavía está enviando un mensaje. Espera y comprueba Enviados antes de volver a intentarlo.",
     "archive_ok": "Correo archivado",

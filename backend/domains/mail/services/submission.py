@@ -16,6 +16,10 @@ _owners: set[tuple[str, str]] = set()
 _owners_lock = threading.Lock()
 
 
+class MailDeliveryPartial(Exception):
+    """The provider accepted DATA but refused some envelope recipients."""
+
+
 class MailDeliveryUnknown(Exception):
     """The transport did not establish whether the provider accepted the message."""
 
@@ -87,6 +91,8 @@ async def submit_mail(email: str, operation: Callable[[], Awaitable[bool]]) -> b
         return await asyncio.wait_for(asyncio.shield(worker), timeout=SUBMISSION_TIMEOUT_S)
     except HTTPException:
         raise
+    except MailDeliveryPartial as exc:
+        raise HTTPException(502, detail={"code": "mail_delivery_partial"}) from exc
     except (TimeoutError, MailDeliveryUnknown) as exc:
         raise HTTPException(504, detail={"code": "mail_delivery_unknown"}) from exc
     except Exception as exc:

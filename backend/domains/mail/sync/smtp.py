@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Callable
-from email.errors import InvalidHeaderDefect
+from email.errors import HeaderParseError, InvalidHeaderDefect
 from email.headerregistry import Address, AddressHeader
 from email.message import EmailMessage, Message
 from email.utils import formataddr
@@ -66,7 +66,7 @@ def _deliver_smtp(
     import ssl
 
     from backend.domains.mail.services.submission import (
-        MailDeliveryUnknown, in_submission, transport_timeout,
+        MailDeliveryPartial, MailDeliveryUnknown, in_submission, transport_timeout,
     )
 
     server: Any = None
@@ -92,9 +92,13 @@ def _deliver_smtp(
         del wire_message["Bcc"]
         del wire_message["Resent-Bcc"]
         transmitting = True
-        server.sendmail(sender, recipients, wire_message.as_bytes())
+        refused = server.sendmail(sender, recipients, wire_message.as_bytes())
         accepted = True
+        if refused and in_submission():
+            raise MailDeliveryPartial()
         return True
+    except MailDeliveryPartial:
+        raise
     except Exception as error:
         if transmitting and not accepted and not isinstance(
             error, (smtplib.SMTPRecipientsRefused, smtplib.SMTPSenderRefused, smtplib.SMTPDataError),
@@ -190,9 +194,11 @@ def imap_smtp_send(
             encoded, addresses = _mailboxes(value or "")
             msg[key] = encoded
             recipients.extend(addresses)
-    except ValueError:
+    except (ValueError, HeaderParseError, IndexError):
+        # The stdlib address parser can also raise IndexError on a dangling '<'.
         log.warning("Invalid SMTP recipient list")
         return False
+    recipients = list(dict.fromkeys(recipients))
 
     access_token = _smtp_oauth_token(account_email) if is_oauth else None
     if is_oauth and not access_token:

@@ -134,6 +134,7 @@ export interface MailComposeRequest {
   readonly mode: 'forward' | 'reply' | 'reply_all';
   readonly quotedHtml: string;
   readonly replyToMessageId: string;
+  readonly sourceAccount?: string;
   readonly sourceFolder: string;
 }
 

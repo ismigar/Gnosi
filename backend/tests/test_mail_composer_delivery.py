@@ -7,6 +7,7 @@ from email.parser import BytesParser
 from unittest.mock import Mock
 
 import pytest
+from fastapi import HTTPException
 
 from backend.api import mail_routes as _mail_routes  # noqa: F401
 from backend.domains.mail.routes import compose
@@ -71,7 +72,7 @@ def test_imap_reply_uses_the_selected_mailbox_and_internet_message_id(delivery, 
 
 
 @pytest.mark.parametrize("recipient", [
-    "lost address", "one@example.test, broken", "good@example.test\r\nBcc: other@example.test",
+    "Bad, Èlia <one@example.test>, <", "lost address", "one@example.test, broken", "good@example.test\r\nBcc: other@example.test",
 ])
 def test_bad_address_cannot_cause_partial_submission(delivery, recipient):
     sender, server = delivery
@@ -79,3 +80,16 @@ def test_bad_address_cannot_cause_partial_submission(delivery, recipient):
         {"email": sender, "smtp_host": "mail.invalid"}, recipient, "Hi", "Hello",
     )
     server.sendmail.assert_not_called()
+
+def test_partial_acceptance_is_not_success_and_never_automatically_retried(delivery):
+    sender, server = delivery
+    server.sendmail.return_value = {"second@example.test": (550, b"Unavailable")}
+    with pytest.raises(HTTPException) as failure:
+        asyncio.run(compose.send_mail(
+            email=sender, to="First <first@example.test>, second@example.test",
+            cc="first@example.test", bcc=None,
+            subject="Plans", body="<p>Hi</p>", attachments=[], from_email=None, from_name=None,
+        ))
+    assert failure.value.detail == {"code": "mail_delivery_partial"}
+    server.sendmail.assert_called_once()
+    assert server.sendmail.call_args.args[1] == ["first@example.test", "second@example.test"]
