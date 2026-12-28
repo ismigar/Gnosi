@@ -75,10 +75,12 @@ function importedReplyHeader(element: Element): boolean {
 /** Remove indentation copied from mail clients, including inside inline formatting. */
 function alignQuotedParagraphs(quote: Element): void {
   // BlockNote also converts divs and bare text separated by breaks into paragraphs.
+  const boundaries = new Set(['P', 'DIV', 'BR', 'BLOCKQUOTE', 'HR']);
   const walker = quote.ownerDocument.createTreeWalker(quote, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
   let atStart = true;
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (['P', 'DIV', 'BR', 'BLOCKQUOTE', 'HR'].includes(node.nodeName)) atStart = true;
+    // A bare text node can follow the closing tag of a header or paragraph.
+    if (boundaries.has(node.nodeName) || boundaries.has(node.previousSibling?.nodeName ?? '')) atStart = true;
     if (['IMG', 'CODE', 'PRE'].includes(node.nodeName)) atStart = false;
     if (atStart && node.nodeType === Node.TEXT_NODE && !node.parentElement?.closest('pre, code')) {
       node.textContent = node.textContent?.replace(/^[ \t\n\r\u00a0]+/, '') ?? '';

@@ -25,11 +25,13 @@ describe('mailBlockNoteAdapter', () => {
 
     it('aligns direct text and divs that become paragraphs without stripping inline spaces', () => {
         const editor = BlockNoteEditor.create();
-        const body = '<blockquote>&nbsp; First<br>&nbsp; Next<div>&nbsp; <em>Other</em> words</div></blockquote>';
+        const body = '<blockquote><p><strong>From:</strong> A<br><strong>Subject:</strong> Hello</p>'
+            + '&nbsp; First<br>&nbsp; Next<div>&nbsp; <em>Other</em> words</div>'
+            + '<p><span>&nbsp; Last paragraph</span></p></blockquote>';
         editor.replaceBlocks(editor.document, parseMailHtml(editor, body));
         const doc = new DOMParser().parseFromString(exportMailHtml(editor), 'text/html');
         const paragraphs = [...doc.querySelectorAll('blockquote p')];
-        expect(paragraphs.map(p => p.textContent)).toEqual(['FirstNext', 'Other words']);
+        expect(paragraphs.map(p => p.textContent)).toEqual(['From: ASubject: Hello', 'FirstNext', 'Other words', 'Last paragraph']);
     });
 
     it('reopens a legacy draft with editable nested replies and serializes each level once', () => {
