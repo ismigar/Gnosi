@@ -4,6 +4,7 @@ import host from './zotero-host.html?raw';
 
 interface ReaderOptions {
   sidebarOpen?: boolean;
+  onOpenContextMenu: (params: { itemGroups: unknown[][] }) => void;
   onToggleSidebar: (open: boolean) => void;
 }
 
@@ -79,6 +80,17 @@ describe('Zotero PDF host', () => {
     tools.click();
     resize(false);
     expect(tools.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('dismisses the palette on an outside pointer press without requiring a mouse event', async () => {
+    const { doc, options } = await loadReader(true);
+    const menu = doc.getElementById('gnosi-ctx-menu');
+    if (!menu) throw new Error('Missing context menu');
+    options.onOpenContextMenu({ itemGroups: [] });
+    menu.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(menu.classList.contains('hidden')).toBe(false);
+    doc.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(menu.classList.contains('hidden')).toBe(true);
   });
 
   it('leaves other reader types on the native layout', async () => {

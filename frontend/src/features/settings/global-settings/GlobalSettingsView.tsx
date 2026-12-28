@@ -175,7 +175,7 @@ export function GlobalSettingsView({ context }: { context: SettingsController })
                     </div>
                     <button
                       onClick={() => { window.location.href = googleSignInPath('calendar'); }}
-                      style={{ padding: '8px 16px', fontSize: '0.82rem', borderRadius: '10px', border: 'none', background: '#4285f4', color: 'white', cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}
+                      style={{ padding: '8px 16px', fontSize: '0.82rem', borderRadius: '10px', border: 'none', background: 'var(--gnosi-action-bg)', color: 'white', cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}
                     >
                       {t('settings.calendar.reconnect_google') || 'Reconnecta Google'}
                     </button>

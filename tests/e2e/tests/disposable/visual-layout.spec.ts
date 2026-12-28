@@ -98,6 +98,16 @@ test.describe('phone note', () => {
     });
   }
 
+  test('the highlighted quick-open result uses a readable accent in dark mode', async ({ context, page }) => {
+    await context.addInitScript(() => localStorage.setItem('db-theme', 'dark'));
+    await openNote(context, page);
+    await page.locator('.vault-document-tabs--in-header > button[aria-expanded]').tap();
+    const popover = page.locator('[data-vault-quick-open]');
+    const input = popover.getByPlaceholder('Cerca pàgines i taules...');
+    await input.fill('La vida de les places');
+    await expect(popover.getByText('La vida de les places', { exact: true })).toHaveCSS('color', 'rgb(147, 197, 253)');
+  });
+
   test('the viewport is unscaled and both page actions have separate touch targets', async ({ context, page }) => {
     await openNote(context, page);
     expect(await page.evaluate(() => [window.innerWidth, document.documentElement.scrollWidth, visualViewport?.scale])).toEqual([390, 390, 1]);
@@ -125,8 +135,7 @@ test.describe('phone note', () => {
   });
 });
 
-test('a saved wide title does not cover the active field when the table narrows', async ({ context, page }) => {
-  await page.setViewportSize({ width: 650, height: 844 });
+async function openTable(context: BrowserContext, page: Page, enableSubitems = false) {
   await installDisposableNetwork(context);
   await seedDisposableBrowser(context);
   const rows = ['Mercat', 'Tallers'].map((title, index) => ({
@@ -138,7 +147,7 @@ test('a saved wide title does not cover the active field when the table narrows'
     tables: [{ id: 'events', name: 'Activitats', properties: [
       { id: 'place', name: 'Lloc', type: 'text' }, { id: 'day', name: 'Dia', type: 'text' },
     ] }],
-    views: [{ id: 'main', table_id: 'events', type: 'table', name: 'Activitats', is_main: true, columnWidths: { title: 560 } }],
+    views: [{ id: 'main', table_id: 'events', type: 'table', name: 'Activitats', is_main: true, enableSubitems, columnWidths: { title: 560 } }],
   } }));
   await context.route('**/api/vault/pages/by-table/events**', route => route.fulfill({
     json: new URL(route.request().url()).pathname.endsWith('/events')
@@ -150,6 +159,18 @@ test('a saved wide title does not cover the active field when the table narrows'
   await expect(title).toBeVisible({ timeout: 15_000 });
   const close = page.getByRole('button', { name: /close release notes|tanca les notes|cerrar las notas|fermer les notes/i });
   if (await close.count()) await close.click();
+  return { grid, title };
+}
+
+test('creating a subitem uses the same primary fill as other solid actions', async ({ context, page }) => {
+  await openTable(context, page, true);
+  await page.getByRole('button', { name: /Afegir subitem/i }).first().click();
+  await expect(page.getByRole('button', { name: 'Crear', exact: true })).toHaveCSS('background-color', 'rgb(29, 78, 216)');
+});
+
+test('a saved wide title does not cover the active field when the table narrows', async ({ context, page }) => {
+  await page.setViewportSize({ width: 650, height: 844 });
+  const { grid, title } = await openTable(context, page);
   await title.click();
   const savedWidth = (await title.boundingBox())!.width;
   expect(savedWidth).toBeGreaterThanOrEqual(560);

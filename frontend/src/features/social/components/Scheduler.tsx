@@ -57,13 +57,13 @@ export default function Scheduler({ onCancel, onSchedule }: SchedulerProps) {
   return (
     <div className="bg-black/80 backdrop-blur-xl p-5 rounded-xl border border-white/10 mt-3 shadow-2xl">
       <h4 className="text-sm font-semibold mb-3 text-zinc-200 flex items-center gap-2">
-        <Calendar className="text-primary" size={16} />
+        <Calendar className="text-[var(--gnosi-link)]" size={16} />
         <span>{t('social.scheduler_title', 'Schedule Post')}</span>
       </h4>
       <div className="flex flex-wrap gap-2 mb-4">
         {QUICK_OPTIONS.map((option) => (
           <button
-            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-white/5 text-zinc-400 hover:bg-primary/20 hover:text-primary transition-all border border-white/5 hover:border-primary/20"
+            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-white/5 text-zinc-400 hover:bg-primary/20 hover:text-[var(--gnosi-link)] transition-all border border-white/5 hover:border-primary/20"
             key={option.label}
             onClick={() => {
               applyQuickOption(option);
@@ -104,7 +104,7 @@ export default function Scheduler({ onCancel, onSchedule }: SchedulerProps) {
       </div>
       {date && time && (
         <div className="text-xs text-zinc-400 mb-4 p-3 bg-primary/10 border border-primary/20 rounded-lg flex items-center gap-2">
-          <Clock className="text-primary" size={14} />
+          <Clock className="text-[var(--gnosi-link)]" size={14} />
           <span>
             {t('social.scheduler_will_publish', 'It will publish on:')}{' '}
             <strong className="text-zinc-200">

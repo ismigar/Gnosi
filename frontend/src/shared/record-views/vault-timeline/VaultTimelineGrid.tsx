@@ -117,7 +117,7 @@ export function VaultTimelineGrid({ controller, onNoteSelect }: TimelineGridProp
                             {note.isParent ? <button type="button" className="grid size-6 shrink-0 place-items-center rounded hover:bg-[var(--bg-tertiary)]" aria-expanded={!controller.collapsedIds.has(note.id)} aria-label={t('timeline.toggle_group', 'Expand or collapse phase')} onClick={() => { controller.toggleCollapsed(note.id); }}>
                                 {controller.collapsedIds.has(note.id) ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
                             </button> : compact ? null : <span className="w-6 shrink-0" />}
-                            {!compact || controller.selectedIds.size > 0 ? <input type="checkbox" checked={selected} onChange={toggleSelection} aria-label={t('timeline.select_task', 'Select task')} className="h-3.5 w-3.5 shrink-0 accent-[var(--gnosi-primary)]" /> : null}
+                            {!compact || controller.selectedIds.size > 0 ? <input type="checkbox" checked={selected} onChange={toggleSelection} aria-label={t('timeline.select_task', 'Select task')} className="size-6 shrink-0 accent-[var(--gnosi-action-bg)]" /> : null}
                             <div className="min-w-0 flex-1">
                                 <div className="flex min-w-0 items-center gap-1">
                                 <button type="button" className={`block min-w-0 flex-1 truncate text-left text-xs text-[var(--text-primary)] hover:text-[var(--gnosi-primary)] ${note.isParent ? 'font-bold' : 'font-medium'}`}

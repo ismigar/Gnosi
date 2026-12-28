@@ -60,6 +60,16 @@
                 flex-wrap: wrap; justify-content: center; gap: 2px; padding-block: 4px;
             }
             .gnosi-compact .toolbar > :is(.center, .end) button { height: 36px; }
+            .gnosi-compact .find-popup {
+                inset-inline: 8px; width: auto; max-height: calc(100% - 24px); overflow: auto;
+            }
+            .gnosi-compact .find-popup .row.input .input-box { min-width: 0; }
+            .gnosi-compact .find-popup .row.input input { width: 100%; min-width: 0; }
+            .gnosi-compact .find-popup .row.input .group { flex-shrink: 0; }
+            .gnosi-compact .find-popup .row.options {
+                height: auto; flex-wrap: wrap; gap: 4px 12px;
+            }
+            .gnosi-compact .find-popup .row.options .option { min-height: 24px; }
             .gnosi-compact:not(.gnosi-show-tools) .toolbar > :is(.center, .end) { display: none; }
         }
 
@@ -514,8 +524,8 @@
             menuEl.style.top = Math.max(8, y) + 'px';
         }
 
-        // Tancar al click fora (capture per agafar el primer click) o Esc.
-        document.addEventListener('mousedown', (e) => {
+        // Touch interactions can suppress the compatibility mouse event.
+        document.addEventListener('pointerdown', (e) => {
             if (!menuEl.classList.contains('hidden') && !menuEl.contains(e.target)) {
                 closeContextMenu();
             }

@@ -168,7 +168,7 @@ export default function AddStreamModal({
                   <SocialNetworkIcon network={network.id} size={22} />
                   <span className="font-medium">{network.name}</span>
                   {selectedNetwork.id === network.id && (
-                    <Check className="ml-auto text-primary" size={16} />
+                    <Check className="ml-auto text-[var(--gnosi-link)]" size={16} />
                   )}
                 </button>
               ))}
