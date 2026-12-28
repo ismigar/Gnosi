@@ -29,7 +29,7 @@ export function MailListHeader({
   const { t } = useTranslation();
 
   return (
-    <div className="px-4 py-4 flex items-center justify-between border-b border-[var(--border-primary)] min-h-[72px] gap-2">
+    <div className="mail-list-header px-4 py-4 flex items-center justify-between border-b border-[var(--border-primary)] min-h-[72px] gap-2">
       <button
         onClick={onToggleMailboxSidebar}
         title={showMailboxSidebar

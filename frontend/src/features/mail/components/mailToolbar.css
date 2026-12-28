@@ -37,8 +37,6 @@ body:has(.mail-compose) :is(.gnosi-floating-dock-toggle, .gnosi-floating-action)
 }
 
 @container mail-compose (max-width: 539px) {
-  .mail-compose__fields { padding: 18px 16px; }
-
   .mail-compose__bar {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -62,6 +60,23 @@ body:has(.mail-compose) :is(.gnosi-floating-dock-toggle, .gnosi-floating-action)
   .mail-compose__snippets { left: 50%; translate: -50% 0; }
 }
 
+/* Match the reader toolbar when the list and message are side by side. */
+.mail-workspace__list--with-detail:has(+ .mail-workspace__detail .mail-reader) .mail-list-header {
+  min-height: 3.5rem;
+  padding-block: 0.5rem;
+}
+
+.mail-thread {
+  padding-bottom: 2rem;
+}
+
+/* Leave the last disclosure reachable above the floating chat control. */
+@media (max-width: 768px) {
+  .mail-thread {
+    padding-bottom: calc(var(--floating-action-size) + max(16px, env(safe-area-inset-bottom)) + 12px);
+  }
+}
+
 .mail-reader__bar { padding-inline-start: 12px; }
 .mail-reader__more,
 .mail-reader__vault-label { display: none; }
@@ -82,7 +97,7 @@ body:has(.mail-compose) :is(.gnosi-floating-dock-toggle, .gnosi-floating-action)
   .mail-reader__vault-label { display: inline; }
 }
 
-@container mail-reader (max-width: 559px) {
+@container mail-reader (width < 560px) {
   .mail-reader__bar { padding-inline-start: 0; }
   .mail-reader__main { justify-content: space-evenly; }
   .mail-reader__main > div[aria-hidden] { display: none; }
@@ -101,7 +116,21 @@ body:has(.mail-compose) :is(.gnosi-floating-dock-toggle, .gnosi-floating-action)
     min-height: 44px;
     min-width: 44px;
   }
+}
 
+@container mail-reader (min-width: 560px) and (max-width: 730px) {
+  .mail-reader__main { gap: 10px; }
+  .mail-reader__more {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding-inline: 10px;
+    font-size: 14px;
+  }
+}
+
+@container mail-reader (max-width: 730px) {
   .mail-reader__actions { display: none; }
 
   .mail-reader__more[aria-expanded=true] + .mail-reader__actions {

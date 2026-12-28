@@ -17,7 +17,7 @@ test('complete conversation opens the newest sent body and refreshes after a rep
   let listReads = 0;
   const selected = {
     id: 'imap_42', imap_uid: '42', source: 'imap', account, imap_folder: 'INBOX',
-    thread_id: 'imap_42', subject: 'Synthetic complete conversation',
+    thread_id: 'imap_42', subject: 'Synthetic complete conversation with a long subject that fills the split inbox row',
     sender: 'Ada <ada@example.test>', recipient: account, type: 'Received',
     is_read: true, is_starred: false, timestamp: 1789034400, snippet: 'Latest received message',
   };
@@ -83,9 +83,40 @@ test('complete conversation opens the newest sent body and refreshes after a rep
   const closeNotes = page.getByRole('button', { name: 'Close release notes' });
   await closeNotes.waitFor({ state: 'visible', timeout: 2_000 }).then(() => closeNotes.click()).catch(() => {});
   await page.getByText(selected.subject, { exact: true }).first().click({ timeout: 30_000 });
+  const original = page.viewportSize()!;
   const viewer = page.locator('[data-role="mail-viewer-scroll"]');
   await expect(viewer.getByText('My latest sent reply is visible', { exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(viewer.getByText('5 messages', { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 1224, height: 838 });
+  await expect(page.locator('.mail-list-header')).toHaveCSS('height', '56px');
+  await expect(page.locator('.mail-reader__bar')).toHaveCSS('height', '56px');
+  const subject = page.locator('.mail-message-row__subject').filter({ hasText: selected.subject }).first();
+  await expect.poll(() => subject.evaluate(node => node.clientWidth / node.parentElement!.clientWidth)).toBeGreaterThan(0.95);
+  const more = page.locator('.mail-reader__more');
+  await expect(more).toBeVisible();
+  // The split layout gives the reader a fractional width just below 560px.
+  await page.setViewportSize({ width: 1182, height: 838 });
+  await expect.poll(() => page.locator('.mail-reader__bar').evaluate(el => el.getBoundingClientRect().width))
+    .toBeCloseTo(559.4, 0);
+  await more.click();
+  const secondary = page.locator('.mail-reader__actions button');
+  await expect(secondary.first()).toBeVisible();
+  for (const action of await secondary.all()) await action.click({ trial: true });
+  await page.keyboard.press('Escape');
+  await expect(secondary.first()).toBeHidden();
+  await page.setViewportSize({ width: 1224, height: 838 });
+  for (const name of ['Labels', 'Move to folder', 'Snooze']) {
+    await more.click();
+    const anchor = (await more.boundingBox())!;
+    await page.locator('.mail-reader__actions').getByRole('button', { name, exact: true }).click();
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+    const panel = name === 'Labels' ? page.locator('body > div[style*="position: fixed"]').filter({ hasText: 'No tags' }) : page.locator('.mail-reader__popup');
+    await expect(panel).toBeVisible();
+    await expect.poll(async () => (await panel.boundingBox())!.x).toBeGreaterThanOrEqual(anchor.x - 1);
+    expect((await panel.boundingBox())!.y).toBeGreaterThan(anchor.y);
+    await page.mouse.click(700, 720);
+    await expect(panel).toBeHidden();
+  }
   await viewer.getByRole('button', { name: /Participant 1/ }).click();
   await expect(viewer.getByText('Body for imap_102', { exact: true })).toBeVisible();
   await viewer.getByRole('button', { name: /Participant 3/ }).click();
@@ -100,7 +131,6 @@ test('complete conversation opens the newest sent body and refreshes after a rep
       height: node.clientHeight,
     };
   });
-  const original = page.viewportSize()!;
   await page.setViewportSize({ width: 1440, height: 838 });
   await expect.poll(async () => (await geometry()).height).toBeGreaterThan(800);
   const wide = await geometry();
@@ -115,6 +145,15 @@ test('complete conversation opens the newest sent body and refreshes after a rep
   await frame.hover({ position: { x: 45, y: 125 } });
   await page.mouse.wheel(0, 360);
   await expect.poll(() => viewer.evaluate(node => node.scrollTop)).toBeGreaterThan(before);
+  // The floating chat control must not intercept the last disclosure.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await viewer.evaluate(node => { node.scrollTop = node.scrollHeight; });
+  const lastArrow = viewer.locator('.mail-thread > div:last-child > button .ms-auto svg');
+  await expect.poll(() => lastArrow.evaluate(icon => {
+    const rect = icon.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    return hit?.closest('button') === icon.closest('button');
+  })).toBe(true);
   await page.setViewportSize(original);
   await viewer.getByRole('button', { name: /Participant 3/ }).click();
   const readsBeforeReply = listReads;

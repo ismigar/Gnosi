@@ -58,11 +58,15 @@ function ToolbarButton({
 
 
 export function MailViewerToolbar({ controller }: MailViewerToolbarProps) {
-  const { moveButtonRef, t } = controller;
+  const { t } = controller;
   const [expanded, setExpanded] = useState(false);
   const disclosure = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const actionsId = useId();
+  // Once the disclosure closes, its items have no layout box. Anchor
+  // follow-up panels to the persistent trigger, or to the direct action.
+  const popupAnchor = (button: HTMLButtonElement): DOMRect =>
+    (trigger.current?.offsetWidth ? trigger.current : button).getBoundingClientRect();
   useEffect(() => {
     if (!expanded) return;
     const dismissOutside = (event: Event): void => {
@@ -103,7 +107,6 @@ export function MailViewerToolbar({ controller }: MailViewerToolbarProps) {
             className="mail-reader__more rounded-xl text-sm text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]"
             onClick={() => { setExpanded(!expanded); }}
             ref={trigger}
-            title={t('views_header.more_actions')}
             type="button"
           >
             <Ellipsis size={16} /><span>{t('shell.view_more')}</span>
@@ -142,7 +145,7 @@ export function MailViewerToolbar({ controller }: MailViewerToolbarProps) {
               <button
                 className={`p-2 rounded-xl transition-all flex items-center gap-1.5 ${controller.activeTagIds.length > 0 ? 'text-[var(--gnosi-blue)] bg-[var(--sidebar-item-active)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]'}`}
                 onClick={(event) => {
-                  controller.setTagPickerAnchor(event.currentTarget.getBoundingClientRect());
+                  controller.setTagPickerAnchor(popupAnchor(event.currentTarget));
                   controller.setShowTagPicker(!controller.showTagPicker);
                 }}
                 title={t('mail.labels', 'Labels')}
@@ -168,8 +171,7 @@ export function MailViewerToolbar({ controller }: MailViewerToolbarProps) {
               <button
                 className="p-2 hover:bg-[var(--bg-secondary)] rounded-xl text-[var(--text-secondary)] transition-all"
                 disabled={controller.moving}
-                onClick={() => { void controller.openMove(); }}
-                ref={moveButtonRef}
+                onClick={(event) => { void controller.openMove(popupAnchor(event.currentTarget)); }}
                 title={t('mail.move_to_folder_title', 'Move to folder')}
                 type="button"
               >
@@ -197,7 +199,7 @@ export function MailViewerToolbar({ controller }: MailViewerToolbarProps) {
               <button
                 className="p-2 hover:bg-[var(--bg-secondary)] rounded-xl text-[var(--text-secondary)] transition-all flex items-center gap-1"
                 onClick={(event) => {
-                  const rect = event.currentTarget.getBoundingClientRect();
+                  const rect = popupAnchor(event.currentTarget);
                   controller.setSnoozeMenuPos({ x: Math.min(rect.left, window.innerWidth - 200), y: Math.min(rect.bottom + 4, window.innerHeight - 170) });
                   controller.setShowSnooze(!controller.showSnooze);
                 }}

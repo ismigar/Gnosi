@@ -113,12 +113,12 @@ export function MailMessageRow({
 
         <div className="mail-message-row__content flex items-center gap-2 min-w-0">
           <div className="flex-1 flex items-center gap-2 min-w-0">
-            <span className={`text-[13.5px] text-[var(--text-primary)] truncate shrink-0 ${showSnippet ? 'max-w-[70%]' : 'max-w-full'} ${unread ? 'font-bold' : ''}`}>
+            <span className={`mail-message-row__subject text-[13.5px] text-[var(--text-primary)] truncate shrink-0 ${showSnippet ? 'max-w-[70%]' : 'max-w-full'} ${unread ? 'font-bold' : ''}`}>
               {message.subject || `(${t('common.untitled')})`}
             </span>
             {showSnippet && (
-              <span className="text-[13px] text-[var(--text-secondary)] truncate">
-                {message.snippet}
+              <span className="mail-message-row__preview min-w-0 flex-1">
+                <span className="block truncate text-[13px] text-[var(--text-secondary)]">{message.snippet}</span>
               </span>
             )}
           </div>

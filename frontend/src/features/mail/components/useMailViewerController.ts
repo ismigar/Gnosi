@@ -68,7 +68,6 @@ export function useMailViewerController({
   const [moveMenuPos, setMoveMenuPos] = useState({ x: 0, y: 0 });
   const [moveFolders, setMoveFolders] = useState<MailFolders['folders']>([]);
   const [moving, setMoving] = useState(false);
-  const moveButtonRef = useRef<HTMLButtonElement | null>(null);
   const [calendarPickerEvent, setCalendarPickerEvent] = useState<MailExtractedEvent | null>(null);
   const [availableCalendars, setAvailableCalendars] = useState<CalendarListItem[]>([]);
   const [showTagPicker, setShowTagPicker] = useState(false);
@@ -344,10 +343,9 @@ export function useMailViewerController({
       });
   };
 
-  const openMove = async (): Promise<void> => {
+  const openMove = async (rect: DOMRect): Promise<void> => {
     if (!effectiveEmail) return;
-    const rect = moveButtonRef.current?.getBoundingClientRect();
-    if (rect) setMoveMenuPos({ x: Math.min(rect.left, window.innerWidth - 216), y: Math.min(rect.bottom + 4, window.innerHeight - 240) });
+    setMoveMenuPos({ x: Math.min(rect.left, window.innerWidth - 216), y: Math.min(rect.bottom + 4, window.innerHeight - 240) });
     setShowMove((value) => !value);
     if (moveFolders.length > 0) return;
     try {
@@ -431,7 +429,6 @@ export function useMailViewerController({
     mailData: displayMailData,
     messageError,
     mailTags,
-    moveButtonRef,
     moveFolders,
     moveMenuPos,
     moveToFolder,

@@ -31,7 +31,19 @@
   }
 }
 
+/* Let the subject use the full line in a split inbox. Avoid showing a
+   second ellipsis when there is too little space for a readable preview. */
+.mail-message-row__preview {
+  container: mail-preview / inline-size;
+}
+
+@container mail-preview (max-width: 55px) {
+  .mail-message-row__preview > span { display: none; }
+}
+
 @container mail-list (max-width: 640px) {
+  .mail-message-row__subject { max-width: 100%; }
+
   .mail-message-row {
     grid-template-columns: 16px 28px minmax(0, 1fr) max-content;
   }

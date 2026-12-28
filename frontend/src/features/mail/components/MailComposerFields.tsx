@@ -75,10 +75,10 @@ export function MailComposerFields({ controller }: MailComposerFieldsProps) {
   };
 
   return (
-    <div className="mail-compose__fields flex-1 space-y-0 overflow-y-auto p-8">
+    <div className="mail-compose__fields flex-1 space-y-0 overflow-y-auto p-4">
       <div className="mx-auto max-w-[800px]">
         <div className="flex items-center border-b border-[var(--border-primary)] py-2">
-          <span className="w-20 shrink-0 text-[13px] font-bold uppercase text-[var(--text-secondary)]">
+          <span className="w-20 shrink-0 pe-2 text-[13px] font-medium text-[var(--text-secondary)]">
             {t('mail.from_label')}:
           </span>
           <select
@@ -133,7 +133,7 @@ export function MailComposerFields({ controller }: MailComposerFieldsProps) {
         )}
 
         <div className="flex items-center border-b border-[var(--border-primary)] py-2">
-          <span className="w-20 shrink-0 text-[13px] font-bold uppercase text-[var(--text-secondary)]">
+          <span className="w-20 shrink-0 pe-2 text-[13px] font-medium text-[var(--text-secondary)]">
             {t('mail.subject_label')}:
           </span>
           <input
