@@ -205,7 +205,12 @@
 
                 const res = await fetch(pdfUrl, { credentials: 'same-origin' });
                 if (!res.ok) throw new Error('Document fetch failed: HTTP ' + res.status);
-                const buf = new Uint8Array(await res.arrayBuffer());
+                // Embedded Zotero switches ArrayBuffer to window.top.ArrayBuffer in
+                // createReader. epub.js treats a foreign buffer as options, not a book.
+                const bytes = await res.arrayBuffer();
+                const buf = kind === 'epub' && window.frameElement && !(bytes instanceof window.top.ArrayBuffer)
+                    ? new window.top.Uint8Array(new Uint8Array(bytes))
+                    : new Uint8Array(bytes);
 
                 const opts = options || {};
                 const docType = kind || 'pdf';
