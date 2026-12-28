@@ -118,7 +118,8 @@ describe('MailViewer', () => {
     const mail = message('actions');
     mocks.fetchMessage.mockResolvedValue(mail);
     await render({ mail });
-    const more = action('views_header.more_actions');
+    const more = container.querySelector<HTMLButtonElement>('button[aria-label="views_header.more_actions"]');
+    if (!more) throw new Error('Missing more actions button');
     act(() => { more.click(); });
     expect(more.getAttribute('aria-expanded')).toBe('true');
     act(() => {

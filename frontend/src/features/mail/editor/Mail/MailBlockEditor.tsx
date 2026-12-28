@@ -210,6 +210,9 @@ export default function MailBlockEditor({
                     font-size: 0.9rem;
                     line-height: 1.5;
                 }
+                .mail-block-editor .bn-editor .bn-block-content:has(.ProseMirror-trailingBreak:only-child)::after {
+                    color: var(--text-secondary) !important;
+                }
                 .mail-block-editor .bn-toolbar {
                     background: var(--bg-secondary) !important;
                     border-bottom: 1px solid var(--border-primary) !important;
@@ -243,6 +246,7 @@ export default function MailBlockEditor({
                     content: none;
                 }
                 .mail-block-editor [data-content-type="quote"] blockquote {
+                    color: var(--text-secondary);
                     border: 0 !important;
                     padding: 0 !important;
                     margin: 0;

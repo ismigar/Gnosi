@@ -140,11 +140,11 @@ export function AddressInput({
 
   return (
     <div className="relative flex items-center border-b border-[var(--border-primary)] py-2">
-      <span className="text-[13px] font-bold text-[var(--text-secondary)] uppercase w-20 shrink-0">
+      <span className="w-20 shrink-0 pe-2 text-[13px] font-medium text-[var(--text-secondary)]">
         {label}:
       </span>
       <input
-        className="flex-1 bg-transparent border-none text-[15px] text-[var(--text-primary)] focus:ring-0 placeholder:text-[var(--text-secondary)] font-medium outline-none"
+        className="min-w-0 flex-1 bg-transparent border-none text-[15px] text-[var(--text-primary)] focus:ring-0 placeholder:text-[var(--text-secondary)] font-medium outline-none"
         onBlur={() => {
           setTimeout(() => {
             setShowDropdown(false);
