@@ -6157,6 +6157,7 @@
       "show_semantic_hint": "Propositions en attente du Connaissance ; elles ne modifient pas les notes."
     },
     "controls": {
+      "minimap": "Mini-carte",
       "fullscreen": "Plein écran",
       "recenter": "Recentrer",
       "zoom_in": "Zoom avant",

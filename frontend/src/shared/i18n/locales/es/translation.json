@@ -6157,6 +6157,7 @@
       "show_semantic_hint": "Propuestas pendientes del Conocimiento; no modifican las notas."
     },
     "controls": {
+      "minimap": "Minimapa",
       "fullscreen": "Pantalla Completa",
       "recenter": "Recentrar",
       "zoom_in": "Acercar",

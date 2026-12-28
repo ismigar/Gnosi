@@ -18,6 +18,12 @@ import type { TableController } from './useTableController';
 
 export function TableLayout({ model }: { model: TableController; }) {
   const pointerSelection = useTablePointerSelection(model);
+  // A lone title absorbs spare width instead of stretching the row controls.
+  // Keep the saved title width as a minimum, including in narrow embeds.
+  const titleOnly = !model.isListView && model.gridColumns.length === 1;
+  const tableMinWidth = titleOnly
+    ? `max(100%, calc(var(--vault-table-row-gutter-width) + ${String(model.columnWidths.title || 250)}px))`
+    : '100%';
   const {
     maxHeight,
     isEmbedded,
@@ -131,7 +137,7 @@ export function TableLayout({ model }: { model: TableController; }) {
             onDragCancel={suppressNextHeaderClick}
           >
             <SortableContext items={columnSortableIds} strategy={horizontalListSortingStrategy}>
-              <table className="text-left text-sm text-[var(--text-secondary)] whitespace-nowrap" style={{ tableLayout: 'fixed', width: isEmbedded ? '100%' : 'max-content', minWidth: '100%' }}>
+              <table className="text-left text-sm text-[var(--text-secondary)] whitespace-nowrap" style={{ tableLayout: 'fixed', width: isEmbedded || titleOnly ? '100%' : 'max-content', minWidth: tableMinWidth }}>
                 {!isListView && (
                   <TableHeader model={model} />
                 )}

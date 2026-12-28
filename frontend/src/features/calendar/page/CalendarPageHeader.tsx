@@ -5,7 +5,7 @@ import type { CalendarPageController } from './useCalendarPage';
 
 export function CalendarPageHeader({ controller }: {controller: CalendarPageController}) {
     const { t, currentTitle, showLeftSidebar, setShowLeftSidebar, showRightSidebar, setShowRightSidebar, isCompact, calendarRef, aiMeetingsEnabled, remindersEnabled, remindersLead, saveReminderSettings, handlePrev, handleNext, handleToday, handleViewChange, activeView } = controller;
-    const btnClass = "flex items-center justify-center h-7 px-3 rounded-md text-[11px] font-bold tracking-tight uppercase transition-all border";
+    const btnClass = "flex items-center justify-center h-7 px-2.5 rounded-md text-[13px] font-semibold tracking-tight transition-all border";
     const [showOptions, setShowOptions] = useState(false);
     const optionsId = useId();
     const views = [
@@ -15,7 +15,7 @@ export function CalendarPageHeader({ controller }: {controller: CalendarPageCont
         { id: 'timeGridDay', label: t('calendar.view_day') },
     ];
     const title = currentTitle
-        ? <><span className={isCompact ? 'sr-only' : undefined}>{t('calendar.title')} - </span>{currentTitle}</>
+        ? <><span className="sr-only">{t('calendar.title')} - </span>{currentTitle}</>
         : t('calendar.title');
     const options = (
         <>
@@ -83,13 +83,13 @@ export function CalendarPageHeader({ controller }: {controller: CalendarPageCont
         <AppHeader icon={Calendar} title={title}>
             <div className={isCompact
                 ? 'grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2'
-                : 'flex min-w-0 flex-wrap items-center gap-4'}>
+                : 'flex min-w-0 flex-wrap items-center justify-end gap-2'}>
                 {!isCompact && <>{options}<div className="w-px h-6 bg-[var(--border-primary)]" /></>}
                 <div className="flex items-center gap-1 bg-[var(--bg-secondary)] p-0.5 rounded-lg border border-[var(--border-primary)]">
                     <button onClick={handlePrev} className="p-1 text-[var(--text-secondary)] hover:text-[var(--gnosi-primary)] hover:bg-[var(--bg-tertiary)] rounded transition-colors" title={t('common.previous')}>
                         <ChevronLeft size={16} strokeWidth={2.5} />
                     </button>
-                    <button onClick={handleToday} className="px-1 lg:px-3 text-[11px] font-bold lg:uppercase tracking-tight text-[var(--text-primary)] hover:text-[var(--gnosi-primary)] hover:bg-[var(--bg-tertiary)] rounded transition-colors">
+                    <button onClick={handleToday} className="px-1 lg:px-2.5 text-[13px] font-semibold tracking-tight text-[var(--text-primary)] hover:text-[var(--gnosi-primary)] hover:bg-[var(--bg-tertiary)] rounded transition-colors">
                         {t('calendar.today')}
                     </button>
                     <button onClick={handleNext} className="p-1 text-[var(--text-secondary)] hover:text-[var(--gnosi-primary)] hover:bg-[var(--bg-tertiary)] rounded transition-colors" title={t('common.next')}>

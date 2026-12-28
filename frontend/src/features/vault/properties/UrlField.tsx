@@ -31,7 +31,7 @@ function UrlLink({ value, field, thumbnail = false, attachment = false }: { valu
     if (image && thumbnail) return <ImageHoverPreview src={image} alt={field} href={href} />;
     const link = <a href={href} target="_blank" rel="noopener noreferrer" title={value}
         onClick={event => { event.stopPropagation(); }}
-        className={attachment ? attachmentLabelClass : 'flex min-w-0 items-center gap-1 text-[var(--gnosi-primary)] hover:underline'}>
+        className={`gnosi-content-link ${attachment ? attachmentLabelClass : 'flex min-w-0 items-center gap-1 text-[var(--gnosi-primary)] hover:underline'}`}>
         {!attachment && <LinkIcon size={12} aria-hidden="true" />}<span className="truncate">{value}</span>
     </a>;
     return image ? (

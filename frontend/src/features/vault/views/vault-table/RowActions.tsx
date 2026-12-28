@@ -33,12 +33,12 @@ export function RowActions({ model, note, isChild }: { model: TableController, n
     i18n,
     onDeletePage,
   } = model;
-  return (<td className={`vault-table-row-gutter px-1.5 sticky left-0 z-20 hover:z-50 text-center align-top pt-2.5 ${isSelected(note.id) ? 'bg-indigo-50 dark:bg-indigo-950' : isChild ? 'bg-[var(--bg-secondary)]' : 'bg-[var(--bg-primary)]'}`}>
+  return (<td className={`vault-table-row-gutter px-0.5 sticky left-0 z-20 hover:z-50 text-center align-top pt-2.5 ${isSelected(note.id) ? 'bg-indigo-50 dark:bg-indigo-950' : isChild ? 'bg-[var(--bg-secondary)]' : 'bg-[var(--bg-primary)]'}`}>
     {!isListView && <span className="block text-[10px] tabular-nums text-[var(--text-tertiary)]" data-row-number>{(model.navRowIndexById.get(note.id) ?? 0) + 1}</span>}
-    <div className="flex items-center justify-center gap-1" onClick={event => { event.stopPropagation(); }}>
+    <div className="flex items-center justify-center gap-0.5" onClick={event => { event.stopPropagation(); }}>
       {/* Selection checkbox */}
       <label
-        className={`cursor-pointer inline-flex items-center shrink-0 ${isSelected(note.id) || selectedIds.size > 0 ? 'opacity-100' : 'opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100'}`}
+        className={`cursor-pointer inline-flex h-6 w-6 items-center justify-center shrink-0 ${isSelected(note.id) || selectedIds.size > 0 ? 'opacity-100' : 'opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100'}`}
         onClick={(e) => { e.stopPropagation(); }}
       >
         <input
@@ -46,12 +46,12 @@ export function RowActions({ model, note, isChild }: { model: TableController, n
           aria-label={t('table.select_row', { title: pageReferenceTitle(note.id, {}, note.title) })}
           checked={isSelected(note.id)}
           onChange={(e) => { toggleSelect(note.id, { shiftKey: 'shiftKey' in e && Boolean(e.shiftKey) }); }}
-          className="w-3.5 h-3.5 rounded border-[var(--border-primary)] text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+          className="w-3.5 h-3.5 rounded border-[var(--border-primary)] text-[var(--gnosi-primary)] focus:ring-[var(--gnosi-primary)] cursor-pointer"
         />
       </label>
       <button
         onClick={(e) => { e.stopPropagation(); onNoteSelect(note.id, { returnFocusId: note.id }); }}
-        className={`relative shrink-0 p-1 text-[var(--text-tertiary)] hover:text-indigo-600 transition-colors ${selectedIds.size > 0 ? 'hidden' : 'block'}`}
+        className={`relative shrink-0 h-6 w-6 p-1 [&>svg]:mx-auto text-[var(--text-tertiary)] hover:text-[var(--gnosi-primary)] transition-colors ${selectedIds.size > 0 ? 'hidden' : 'block'}`}
         aria-label={t('common.open')}
       >
         <ExternalLink size={14} />
@@ -75,7 +75,7 @@ export function RowActions({ model, note, isChild }: { model: TableController, n
             e.stopPropagation();
             onDeletePage(note.id, note.title);
           }}
-          className="relative shrink-0 p-1 text-[var(--text-tertiary)] hover:text-red-500 transition-colors opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100"
+          className="relative shrink-0 h-6 w-6 p-1 [&>svg]:mx-auto text-[var(--text-tertiary)] hover:text-red-500 transition-colors opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100"
           aria-label={t('table.delete')}
         >
           <Trash2 size={14} />
