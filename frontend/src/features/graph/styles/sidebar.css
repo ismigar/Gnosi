@@ -58,3 +58,41 @@
   outline-offset: 2px;
 }
 #side-panel input[type="range"] { accent-color: var(--gnosi-primary); }
+
+#side-panel .graph-search {
+  position: sticky;
+  top: -12px;
+  z-index: 5;
+  background: var(--bg-side);
+  padding: 10px 0;
+}
+
+#side-panel .graph-advanced > summary {
+  padding: 12px 4px;
+  font-weight: 600;
+  color: var(--gnosi-link);
+  cursor: pointer;
+}
+
+#side-panel .graph-advanced > summary:focus-visible {
+  outline: 2px solid var(--gnosi-primary);
+  outline-offset: 2px;
+}
+
+/* Preserve the full canvas until a node or advanced controls need the sidebar. */
+@media (min-width: 768px) and (min-height: 480px) {
+  #main-content:has(> #side-panel > .graph-advanced:not([open])):not(:has(#depth-controls)) {
+    grid-template-columns: minmax(0, 1fr) 0;
+  }
+
+  #side-panel:has(> .graph-advanced:not([open])):not(:has(#depth-controls)) {
+    position: absolute;
+    inset-block-start: 12px;
+    inset-inline-end: 12px;
+    z-index: 12;
+    width: 256px;
+    padding-block: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+  }
+}

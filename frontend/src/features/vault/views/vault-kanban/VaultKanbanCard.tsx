@@ -11,6 +11,7 @@ import { formatDate, resolveFieldFormat } from '../../../../shared/records/model
 import { RelationItem } from '../../properties/RelationItem';
 import { unlinkRelationFromRecord } from '../../properties/relationItemUtils';
 import { getFieldConfig } from '../../../../shared/records/model/schemaUtils';
+import { RecordOptionLabel } from '../RecordOptionLabel';
 import type {
     KanbanCardField,
     KanbanMetadataValue,
@@ -112,9 +113,7 @@ function renderCardValue(
         return <span className="tabular-nums"><NumberValue value={value} format={format} /></span>;
     }
     if (type === 'status' || type === 'select') {
-        return <span className="rounded border border-[var(--border-primary)] bg-[var(--bg-tertiary)] px-1.5 py-0.5 text-[var(--text-secondary)]">
-            {stringifyCardValue(value)}
-        </span>;
+        return <RecordOptionLabel options={getFieldConfig(schema, field).options}>{stringifyCardValue(value)}</RecordOptionLabel>;
     }
     if (type === 'multi_select') {
         const items = normalizeCardRelations(value);
@@ -176,7 +175,7 @@ export function VaultKanbanCard(props: VaultKanbanCardProps) {
     return <div
         data-record-id={note.id}
         tabIndex={-1}
-        className={`focus:outline-2 focus:outline-[var(--gnosi-primary)] group relative cursor-pointer rounded-xl border bg-[var(--bg-primary)] p-4 shadow-sm transition-all hover:shadow-md ${canDrag ? 'active:cursor-grabbing' : ''} ${isSelected ? 'border-[var(--gnosi-primary)] shadow-indigo-500/5 ring-2 ring-[var(--gnosi-primary)]/20' : 'border-[var(--border-primary)] hover:border-[var(--gnosi-primary)]/50'}`}
+        className={`focus:outline-2 focus:outline-[var(--gnosi-primary)] group relative cursor-pointer rounded-[var(--radius-md)] border bg-[var(--bg-primary)] p-4 transition-colors ${canDrag ? 'active:cursor-grabbing' : ''} ${isSelected ? 'border-[var(--gnosi-primary)] ring-2 ring-[var(--gnosi-primary)]/20' : 'border-[var(--border-primary)] hover:border-[var(--gnosi-primary)]/50'}`}
         draggable={canDrag}
         onClick={() => {
             if (selectedCount > 0) onToggleSelect(note.id, false);
@@ -191,7 +190,7 @@ export function VaultKanbanCard(props: VaultKanbanCardProps) {
         } : undefined}
     >
         <label
-            className={`absolute left-2 top-2 z-10 cursor-pointer ${isSelected || selectedCount > 0 ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
+            className={`absolute left-2 top-2 z-10 cursor-pointer ${isSelected || selectedCount > 0 ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'}`}
             onClick={(event) => { event.stopPropagation(); }}
         >
             <input
@@ -207,17 +206,17 @@ export function VaultKanbanCard(props: VaultKanbanCardProps) {
             onOpenParallel={onOpenParallel}
             onDelete={onDeletePage ? () => { onDeletePage(note.id, note.title); } : undefined}
         />
-        <h4 className="mb-2 flex items-start gap-2 pr-8 text-sm font-semibold leading-snug text-[var(--text-primary)] transition-colors group-hover:text-[var(--gnosi-primary)]">
+        <h4 className="mb-2 flex items-start gap-2 pr-12 text-sm font-semibold leading-snug text-[var(--text-primary)] transition-colors group-hover:text-[var(--gnosi-primary)]">
             <FileText className="mt-0.5 shrink-0 text-[var(--text-tertiary)] group-hover:text-[var(--gnosi-primary)]/70" size={16} />
-            <span className="min-w-0 flex-1" {...titlePreviewProps}>{note.title || untitledLabel}</span>
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]" {...titlePreviewProps}>{note.title || untitledLabel}</span>
             <RecordSubitemAction recordId={note.id} />
         </h4>
-        {fields.length > 0 ? <div className="mt-2 flex flex-col gap-1 text-[10px]">
+        {fields.length > 0 ? <div className="mt-2 flex flex-col gap-1 text-xs">
             {fields.map(({ field, type }) => {
                 const { metadataKey, value } = readKanbanCardValue(note, field);
                 if (value === undefined || value === null || value === '') return null;
                 return <div className="flex min-h-[16px] items-center gap-1.5 overflow-hidden" key={field}>
-                    <span className="max-w-[45%] shrink-0 truncate font-medium uppercase tracking-wider text-[var(--text-tertiary)]">
+                    <span className="max-w-[45%] shrink-0 truncate font-medium text-[var(--text-secondary)]">
                         {field}
                     </span>
                     <div className="min-w-0 flex-1 text-[var(--text-secondary)]">
@@ -226,7 +225,7 @@ export function VaultKanbanCard(props: VaultKanbanCardProps) {
                 </div>;
             })}
         </div> : null}
-        <div className="mt-2 flex items-center gap-1 border-t border-[var(--border-primary)]/50 pt-2 text-[10px] text-[var(--text-tertiary)]">
+        <div className="mt-3 flex items-center gap-1 text-xs text-[var(--text-secondary)]">
             <Clock size={12} />
             <span>{kanbanModifiedDate(note.last_modified)}</span>
         </div>

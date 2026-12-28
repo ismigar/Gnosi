@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { useEffect, type RefObject } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -22,13 +22,27 @@ export function GraphCanvasView({
   graphViewerRef,
 }: GraphCanvasViewProps) {
   const { t } = useTranslation();
+  const renderer = controller.rendererInstance;
+  useEffect(() => {
+    // Opening the inspector resizes the canvas without resizing the window.
+    if (!renderer || typeof ResizeObserver === 'undefined') return;
+    const canvas = renderer.getContainer();
+    const observer = new ResizeObserver(() => {
+      const { width, height } = renderer.getDimensions();
+      if (canvas.offsetWidth && canvas.offsetHeight && (canvas.offsetWidth !== width || canvas.offsetHeight !== height)) {
+        renderer.scheduleRender();
+      }
+    });
+    observer.observe(canvas);
+    return () => { observer.disconnect(); };
+  }, [renderer]);
   const skippedFolders = controller.graphData?.skipped_dirs ?? [];
   const count = skippedFolders.length;
   const selectedAttributes = controller.selectedNode && controller.graphInstance
     ? controller.graphInstance.getNodeAttributes(controller.selectedNode)
     : null;
   return (
-    <div style={{ height: '100%', position: 'relative', minHeight: '600px' }}>
+    <div style={{ height: '100%', position: 'relative' }}>
       {controller.graphData?.partial && (
         <div
           className="absolute top-4 left-1/2 -translate-x-1/2 z-30 max-w-xl px-4 py-2 bg-amber-50 dark:bg-amber-900/40 border border-amber-300 dark:border-amber-700 rounded-lg shadow-md flex items-center gap-3"

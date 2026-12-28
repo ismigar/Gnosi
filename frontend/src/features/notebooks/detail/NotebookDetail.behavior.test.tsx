@@ -74,6 +74,7 @@ afterEach(() => {
     removeStorage(testSessionsKey);
     delete reactGlobal.IS_REACT_ACT_ENVIRONMENT;
     vi.useRealTimers();
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
 });
 
@@ -109,6 +110,7 @@ async function changeSelect(selector: string, value: string, scope: ParentNode =
     });
 }
 
+const desktopSettingsButton = 'button[aria-controls="notebook-settings-panel"]:not([role="tab"])';
 const addResourcesDialog = '[role="dialog"][aria-labelledby="notebook-add-resources-title"]';
 
 describe('NotebookDetail behavior', () => {
@@ -151,8 +153,26 @@ describe('NotebookDetail behavior', () => {
         expect(element('input[aria-label="source-a"]', HTMLInputElement).checked).toBe(false);
     });
 
-    it('moves focus between tabs using arrows, Home and End', async () => {
+    it('opens and closes desktop settings without remounting the conversation or changing source selections', async () => {
         await renderDetail();
+        const toggle = element(desktopSettingsButton, HTMLButtonElement);
+        const settings = element('#notebook-settings-panel', HTMLElement);
+        const chat = element('[data-chat]', HTMLElement);
+        expect(settings.hidden).toBe(true);
+        await click('input[aria-label="source-a"]');
+        act(() => { toggle.click(); });
+        expect(toggle.getAttribute('aria-expanded')).toBe('true');
+        expect(settings.hidden).toBe(false);
+        act(() => { toggle.click(); });
+        expect(settings.hidden).toBe(true);
+        expect(element('[data-chat]', HTMLElement)).toBe(chat);
+        expect(element('input[aria-label="source-a"]', HTMLInputElement).checked).toBe(false);
+    });
+
+    it('moves focus between compact tabs using arrows, Home and End', async () => {
+        vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+        await renderDetail();
+        expect(container.querySelector(desktopSettingsButton)).toBeNull();
         const keys = [['sources', 'ArrowLeft', 'settings'], ['settings', 'Home', 'sources'], ['sources', 'End', 'settings']];
         for (const [from, key, to] of keys) {
             await act(async () => {
@@ -161,6 +181,7 @@ describe('NotebookDetail behavior', () => {
             });
             expect(element(`#notebook-${to ?? ''}-tab`, HTMLButtonElement).getAttribute('aria-selected')).toBe('true');
             expect(document.activeElement).toBe(element(`#notebook-${to ?? ''}-tab`, HTMLElement));
+            expect(element('#notebook-settings-panel', HTMLElement).hidden).toBe(to !== 'settings');
         }
     });
 
@@ -195,6 +216,7 @@ describe('NotebookDetail behavior', () => {
     it('patches settings and reports recoverable errors', async () => {
         vi.mocked(api.updateNotebook).mockRejectedValueOnce(new Error('offline'));
         await renderDetail();
+        await click(desktopSettingsButton);
         await changeSelect('#notebook-settings-panel select', 'workspace');
         expect(api.updateNotebook).toHaveBeenCalledWith('notebook-1', { visibility: 'workspace' });
         expect(toast.error).toHaveBeenCalledWith('Notebook settings could not be saved.');
@@ -204,6 +226,7 @@ describe('NotebookDetail behavior', () => {
         seedConversation();
         await renderDetail();
         const initialMounts = chatMount.mock.calls.length;
+        await click(desktopSettingsButton);
         await click('.notebook-clear-conversation');
         await click('[role="dialog"] .mt-2 button:last-child', document.body);
         expect(transportFetch).toHaveBeenCalledWith('/api/chat/sessions/gnosy/session%20%2F%20one?notebook_id=notebook-1', { method: 'DELETE' });
@@ -225,6 +248,7 @@ describe('NotebookDetail behavior', () => {
         await click('input[aria-label="source-a"]');
         vi.mocked(api.fetchNotebookChatSources).mockResolvedValue({ ...chatSourcesFixture(), active_revision: 2, sources: chatSourcesFixture().sources.filter((source) => source.source_id !== 'source-c') });
         vi.mocked(api.updateNotebook).mockResolvedValue(notebookFixture({ active_revision: 2 }));
+        await click(desktopSettingsButton);
         await changeSelect('#notebook-settings-panel select', 'workspace');
         const context = element('[data-chat]', HTMLElement).dataset.context ?? '';
         expect(context).toContain('source-b');
@@ -254,6 +278,7 @@ describe('NotebookDetail behavior', () => {
         vi.mocked(transportFetch).mockResolvedValue(new Response(null, { status: 500 }));
         await renderDetail();
         const initialMounts = chatMount.mock.calls.length;
+        await click(desktopSettingsButton);
         await click('.notebook-clear-conversation');
         await click('[role="dialog"] .mt-2 button:last-child', document.body);
         expect(toast.error).toHaveBeenCalledWith('The conversation could not be cleared.');

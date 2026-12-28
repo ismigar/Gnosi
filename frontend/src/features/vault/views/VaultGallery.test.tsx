@@ -209,6 +209,23 @@ describe('VaultGallery', () => {
         expect(container.querySelector('.h-16')).not.toBeNull();
     });
 
+    it('omits empty covers without suppressing the metadata or real covers of other cards', () => {
+        act(() => {
+            root.render(<VaultGallery activeView={{ galleryPreview: 'cover', visibleProperties: ['Status'] }}
+                notes={[
+                    { id: 'plain', title: 'No picture', metadata: { Status: 'In progress' } },
+                    { id: 'photo', title: 'Landscape', metadata: { cover: 'https://example.test/cover.png' } },
+                ]}
+                schema={{ Status: 'status' }}
+                searchTerm="" />);
+        });
+        const plain = container.querySelector<HTMLElement>('[data-pane-focus-return="plain"]');
+        expect(plain?.textContent).toContain('In progress');
+        expect(plain?.style.minHeight).toBe('');
+        expect(plain?.querySelector('[style*="background-image"]')).toBeNull();
+        expect(container.querySelector('[data-pane-focus-return="photo"] [style*="background-image"]')).not.toBeNull();
+    });
+
     it('starts groups collapsed and mounts cards on expansion without layout measurements', () => {
         act(() => {
             root.render(<VaultGallery activeView={{ groupBy: 'Status', galleryPreview: 'none' }}

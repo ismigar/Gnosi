@@ -6947,6 +6947,8 @@
     "runtime_unavailable_tools_help_many": "Hay {{count}} herramientas asignadas no disponibles en este entorno.",
     "runtime_review_settings": "Revisar configuración",
     "expand_chat": "Expandir chat",
+    "dock": "Acoplar el asistente a un lado",
+    "undock": "Mostrar el asistente en una ventana flotante",
     "minimize_chat": "Minimizar chat",
     "close_chat": "Cerrar chat",
     "sessions": "Sesiones",

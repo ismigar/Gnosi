@@ -131,7 +131,7 @@
   color-scheme: dark;
 
   /* Sidebar Dark */
-  --sidebar-bg: #000000;
+  --sidebar-bg: var(--surface-elevated);
   --sidebar-border: #1c1c1f;
   --sidebar-item-hover: rgba(255, 255, 255, 0.05);
   --sidebar-item-active: rgba(0, 102, 255, 0.15);

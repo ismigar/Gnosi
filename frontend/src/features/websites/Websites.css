@@ -32,6 +32,7 @@ textarea.websites-input{resize:vertical;min-height:80px}
 .websites-notice{background:var(--bg-secondary)}
 .websites-error{color:var(--status-error,#c44);border-color:var(--status-error,#c44)}
 .websites-empty{padding:32px 16px;text-align:center;color:var(--text-secondary);border:1px dashed var(--border-primary);border-radius:12px}
+.websites-welcome{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:16px}
 .websites-preview{background:var(--bg-tertiary);border:1px solid var(--border-primary);border-radius:10px;padding:12px;overflow:auto;max-width:100%}
 .websites-preview iframe{display:block;margin:0 auto;border:0;background:white;width:100%;min-height:650px;max-width:100%;transition:max-width .15s}
 .websites-preview[data-width=mobile] iframe{max-width:375px}

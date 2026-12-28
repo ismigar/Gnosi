@@ -1,0 +1,83 @@
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { installDisposableNetwork, seedDisposableBrowser } from '../../support/disposable-web.ts';
+
+async function openNote(context: BrowserContext, page: Page) {
+  const note = {
+    id: 'synthetic-page', title: 'La vida de les places', folder: '', metadata: { id: 'synthetic-page' },
+    is_database: false, content: 'Notes de camp',
+  };
+  await installDisposableNetwork(context, { sidebarTree: [note] });
+  await seedDisposableBrowser(context);
+  await context.route('**/api/**/pages', route => route.fulfill({ json: [note] }));
+  await context.route('**/pages/synthetic-page', route => route.fulfill({ json: note }));
+  await page.goto('/@synthetic/knowledge/page/synthetic-page');
+  await expect(page.locator('.vault-page-body')).toContainText(note.content, { timeout: 15_000 });
+  const close = page.getByRole('button', { name: /close release notes|tanca les notes|cerrar las notas|fermer les notes/i });
+  if (await close.count()) await close.click();
+}
+
+test('the note title can use the space occupied by its actions on hover and keyboard focus', async ({ context, page }) => {
+  await openNote(context, page);
+  const row = page.locator('[data-vault-page-id="synthetic-page"]');
+  if (!await row.isVisible()) await page.locator('.vault-sidebar').getByText(/^wiki$/i).click();
+  const title = row.getByText('La vida de les places', { exact: true });
+  const actions = row.locator('.vault-page-row__actions');
+  await page.mouse.move(900, 600);
+  await expect(title).toBeVisible();
+  expect(await title.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  for (const method of ['hover', 'focus']) {
+    if (method === 'hover') await row.hover();
+    else {
+      await page.mouse.move(900, 600);
+      await actions.locator('button').first().focus();
+    }
+    await expect(actions).toHaveCSS('opacity', '1');
+    const titleBox = await title.boundingBox();
+    const box = await actions.boundingBox();
+    expect(titleBox!.x + titleBox!.width).toBeLessThanOrEqual(box!.x);
+    expect(box!.width).toBeGreaterThanOrEqual(48);
+  }
+  await page.keyboard.press('Tab');
+  await expect(actions.locator('button').nth(1)).toBeFocused();
+});
+
+test('docking the assistant reserves space, including after resizing or minimizing', async ({ context, page }) => {
+  await page.setViewportSize({ width: 1360, height: 850 });
+  await page.route('**/api/vault/plugins', route => route.fulfill({
+    json: { disabled: [], enabled_builtin: ['ai-platform'], enabled_third_party: [], settings: {} },
+  }));
+  await openNote(context, page);
+  await page.locator('.gnosi-floating-dock-toggle').click();
+  await page.locator('.premium-chat-trigger').click();
+  await page.getByRole('button', { name: 'Acobla l’assistent al costat' }).click();
+  const pane = page.locator('.gnosi-docked-chat');
+  const content = page.locator('.gnosi-app-content');
+  await expect(pane).toBeVisible();
+  const area = await content.boundingBox();
+  expect(area!.x + area!.width).toBeLessThanOrEqual((await pane.boundingBox())!.x);
+  await page.setViewportSize({ width: 850, height: 850 });
+  await expect(pane).toHaveCount(0);
+  await expect(page.locator('.gnosi-floating-panel--chat')).toBeVisible();
+  await page.setViewportSize({ width: 1360, height: 850 });
+  await pane.getByRole('button', { name: 'Minimitza el xat' }).click();
+  await expect(pane).toHaveCount(0);
+  expect((await content.boundingBox())!.width).toBeGreaterThan(area!.width);
+});
+
+test.describe('phone note', () => {
+  test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
+  test('the viewport is unscaled and both page actions have separate touch targets', async ({ context, page }) => {
+    await openNote(context, page);
+    expect(await page.evaluate(() => [window.innerWidth, document.documentElement.scrollWidth, visualViewport?.scale])).toEqual([390, 390, 1]);
+    const actions = page.locator('.vault-page-cover-action');
+    await expect(actions).toHaveCount(2);
+    const boxes = await actions.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
+    for (const box of boxes) {
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    expect(boxes[0].right).toBeLessThanOrEqual(boxes[1].left);
+    await page.getByRole('button', { name: 'Enllaços i mencions', exact: false }).tap();
+    await expect(page.locator('.vault-page-summary-grid')).toHaveAttribute('data-expanded', 'true');
+  });
+});

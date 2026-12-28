@@ -6392,6 +6392,8 @@
     "runtime_unavailable_tools_help_other": "{{count}} assigned tools are unavailable in this runtime.",
     "runtime_review_settings": "Review settings",
     "expand_chat": "Expand chat",
+    "dock": "Dock assistant to the side",
+    "undock": "Float assistant",
     "minimize_chat": "Minimize chat",
     "close_chat": "Close chat",
     "sessions": "Sessions",

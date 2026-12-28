@@ -143,13 +143,39 @@
     padding: 8px 14px;
 }
 
+.literature-source-picker__header {
+    color: var(--gnosi-link);
+    cursor: pointer;
+    list-style: none;
+}
+
+.literature-source-picker__header::-webkit-details-marker {
+    display: none;
+}
+
+.literature-source-picker[open] > summary > svg:first-child {
+    transform: rotate(90deg);
+}
+
 .literature-source-picker__header strong {
     font-size: 12px;
 }
 
 .literature-source-picker__header span {
-    color: var(--text-tertiary);
-    font-size: 11px;
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.literature-source-picker__names {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.literature-source-picker[open] .literature-source-picker__names {
+    visibility: hidden;
 }
 
 .literature-source-picker__items {
@@ -180,6 +206,12 @@
 
 .literature-source-chip.is-unavailable {
     border-style: dashed;
+}
+
+.literature-source-chip:focus-within,
+.literature-source-picker__header:focus-visible {
+    outline: 2px solid var(--gnosi-primary);
+    outline-offset: 2px;
 }
 
 .literature-source-chip input {

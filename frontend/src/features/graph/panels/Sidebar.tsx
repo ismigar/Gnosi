@@ -12,6 +12,7 @@ interface GraphPathResult {
 interface SidebarProps {
     readonly afterWidgets?: ReactNode;
     readonly children?: ReactNode;
+    readonly filters?: ReactNode;
     readonly colorMode: string;
     readonly getNodeLabel: (nodeId: string) => string;
     readonly hasClusterData?: boolean;
@@ -67,6 +68,7 @@ export function Sidebar({
     onClearPath,
     getNodeLabel,
     children,
+    filters,
     afterWidgets
 }: SidebarProps) {
     const { t } = useTranslation();
@@ -75,11 +77,12 @@ export function Sidebar({
     };
     return (
         <>
-            <div className="section">
+            <div className="section graph-search">
 
                 <input
                     type="search"
                     id="search-input"
+                    aria-label={t('search_placeholder')}
                     placeholder={t('search_placeholder')}
                     value={searchTerm}
                     onChange={(event) => {
@@ -96,6 +99,12 @@ export function Sidebar({
 
             {children}
 
+            <details className="graph-advanced">
+                <summary>
+                    {t('settings.navigation.advanced', 'Advanced')}
+                    {isPathfindingMode && <span> · {t('graph.sidebar.pathfinding_title', 'Path search')}</span>}
+                </summary>
+                {filters}
             {/* --- COLOR SELECTOR --- */}
             {hasClusterData && <div className="section">
                 <h2 className="filter-title gnosi-sidebar-section-title">{t('graph.sidebar.color_by', "Color by")}</h2>
@@ -247,6 +256,7 @@ export function Sidebar({
                 </GraphToggleRow>
             </div>
             {afterWidgets}
+            </details>
         </>
     );
 }

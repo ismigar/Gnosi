@@ -6,9 +6,9 @@ export function CalendarPageHeader({ controller }: {controller: CalendarPageCont
  const { t, currentTitle, showLeftSidebar, setShowLeftSidebar, showRightSidebar, setShowRightSidebar, isCompact, calendarRef, aiMeetingsEnabled, remindersEnabled, remindersLead, saveReminderSettings, handlePrev, handleNext, handleToday, handleViewChange, activeView } = controller;
  const btnClass = "flex items-center justify-center h-7 px-3 rounded-md text-[11px] font-bold tracking-tight uppercase transition-all border";
  return <>            <AppHeader icon={Calendar} title={`${t('calendar.title')} ${currentTitle ? `- ${currentTitle}` : ''}`}>
-                <div className="flex items-center gap-4">
+                <div className="flex min-w-0 flex-wrap items-center gap-2 lg:gap-4">
                     {/* Side Panel Toggles */}
-                    <div className="flex items-center gap-1 bg-[var(--bg-secondary)] p-0.5 rounded-lg border border-[var(--border-primary)] shadow-sm">
+                    <div className="flex items-center gap-1 bg-[var(--bg-secondary)] p-0.5 rounded-lg border border-[var(--border-primary)]">
                         <button
                             onClick={() => {
                                 const next = !showLeftSidebar;
@@ -41,7 +41,7 @@ export function CalendarPageHeader({ controller }: {controller: CalendarPageCont
                     </div>
 
                     {/* AI meeting notifier */}
-                    {aiMeetingsEnabled && <div className="flex items-center gap-1 bg-[var(--bg-secondary)] p-0.5 rounded-lg border border-[var(--border-primary)] shadow-sm">
+                    {aiMeetingsEnabled && <div className="flex items-center gap-1 bg-[var(--bg-secondary)] p-0.5 rounded-lg border border-[var(--border-primary)]">
                         <button
                             onClick={() => { void saveReminderSettings({ enabled: !remindersEnabled }); }}
                             className={`flex items-center gap-1 p-1.5 rounded transition-all ${remindersEnabled ? 'text-[var(--gnosi-primary)] bg-[var(--gnosi-primary)]/10' : 'text-[var(--text-tertiary)] hover:bg-[var(--bg-tertiary)]'}`}
@@ -64,10 +64,10 @@ export function CalendarPageHeader({ controller }: {controller: CalendarPageCont
                         )}
                     </div>}
 
-                    <div className="w-px h-6 bg-[var(--border-primary)]" />
+                    <div className="hidden lg:block w-px h-6 bg-[var(--border-primary)]" />
 
                     {/* Navigation Controls */}
-                    <div className="flex items-center gap-1 bg-[var(--bg-secondary)] p-0.5 rounded-lg border border-[var(--border-primary)] shadow-sm">
+                    <div className="flex items-center gap-1 bg-[var(--bg-secondary)] p-0.5 rounded-lg border border-[var(--border-primary)]">
                         <button onClick={handlePrev} className="p-1 text-[var(--text-secondary)] hover:text-[var(--gnosi-primary)] hover:bg-[var(--bg-tertiary)] rounded transition-colors" title={t('common.previous')}>
                             <ChevronLeft size={16} strokeWidth={2.5} />
                         </button>
@@ -80,7 +80,7 @@ export function CalendarPageHeader({ controller }: {controller: CalendarPageCont
                     </div>
 
                     {/* View Toggles */}
-                    <div className="flex items-center gap-1 bg-[var(--bg-secondary)] p-1 rounded-lg border border-[var(--border-primary)] shadow-sm">
+                    <div className="flex items-center gap-1 bg-[var(--bg-secondary)] p-1 rounded-lg border border-[var(--border-primary)]">
                         {[
                             { id: 'multiMonthYear', label: t('calendar.view_year', "Year") },
                             { id: 'dayGridMonth', label: t('calendar.view_month') },
@@ -92,7 +92,7 @@ export function CalendarPageHeader({ controller }: {controller: CalendarPageCont
                                 onClick={() => { handleViewChange(view.id); }}
                                 aria-pressed={activeView === view.id}
                                 className={`${btnClass} ${activeView === view.id
-                                    ? 'bg-[var(--bg-primary)] text-[var(--sidebar-item-active-text)] border-[var(--border-primary)] shadow-sm'
+                                    ? 'bg-[var(--bg-primary)] text-[var(--sidebar-item-active-text)] border-[var(--border-primary)]'
                                     : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--gnosi-primary)] hover:bg-[var(--bg-tertiary)]'
                                     }`}
                             >

@@ -119,8 +119,14 @@ body[data-gnosi-floating-panel] .gnosi-floating-dock-toggle {
   max-height: min(70vh, calc(100vh - 160px));
 }
 
-@media (min-width: 1024px) {
-  .vault-page-summary-grid:not([data-expanded="true"]) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (max-width: 768px) {
+  .vault-document-tabs .group button {
+    min-width: var(--control-height-touch);
+    min-height: var(--control-height-touch);
+    opacity: 1;
+  }
+
+  .vault-document-tabs .group {
+    min-width: min(12rem, 100%);
   }
 }

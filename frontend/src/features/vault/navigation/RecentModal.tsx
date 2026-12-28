@@ -140,14 +140,14 @@ export function RecentModal({
     };
 
     return (
-        <ModalPortal><div className="fixed inset-0 z-[150] flex items-start justify-center pt-[15vh] px-4 sm:p-0">
+        <ModalPortal><div className="fixed inset-0 z-[150] flex items-start justify-center pt-[10dvh] px-4">
             {/* Overlay */}
             <div
                 className="fixed inset-0 bg-black/40 backdrop-blur-sm transition-opacity"
             ></div>
 
             {/* Modal */}
-            <div ref={panelRef} className="relative bg-[var(--bg-primary)] rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col font-sans border border-[var(--border-primary)]" role="dialog" aria-modal="true" aria-labelledby="recent-modal-title">
+            <div ref={panelRef} className="relative bg-[var(--bg-primary)] rounded-xl shadow-2xl w-full max-w-2xl max-h-[80dvh] overflow-hidden flex flex-col font-sans border border-[var(--border-primary)]" role="dialog" aria-modal="true" aria-labelledby="recent-modal-title">
                 <div className="flex items-center px-4 py-3 border-b border-[var(--border-primary)] bg-[var(--bg-secondary)]">
                     <Clock size={20} className="text-[var(--text-tertiary)]/70 shrink-0 mr-3" />
                     <h2 id="recent-modal-title" className="text-lg font-bold text-[var(--text-primary)] flex-1">{t('vault.recent.title')}</h2>

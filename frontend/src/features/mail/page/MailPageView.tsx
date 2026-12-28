@@ -72,7 +72,7 @@ export function MailPageView({ controller }: MailPageViewProps) {
       <AppHeader icon={Inbox} title={t('sidebar.nav_mail', 'Mail')}>
         <button
           type="button"
-          className="gnosi-icon-button md:hidden"
+          className="gnosi-icon-button min-[769px]:hidden"
           onClick={() => {
             controller.setShowMailboxSidebar((open) => !open);
           }}

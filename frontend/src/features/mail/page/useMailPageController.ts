@@ -124,15 +124,9 @@ export interface MailPageController {
 }
 
 
-function initialMailboxSidebar(): boolean {
-  return typeof window === 'undefined'
-    || !window.matchMedia('(max-width: 767px)').matches;
-}
-
-
 export function useMailPageController(): MailPageController {
   const { t } = useTranslation();
-  const isCompact = useMediaQuery('(max-width: 767px)');
+  const isCompact = useMediaQuery('(max-width: 768px)');
   const [messageKey, setMessageKey] = useVisitState<string | null>('mail.selection', null);
   const [openedMail, setOpenedMail] = useState<MailPageMessage | null>(null);
   const setSelectedMail = useCallback((mail: MailPageMessage | null) => {
@@ -173,7 +167,7 @@ export function useMailPageController(): MailPageController {
   useEffect(() => { writeStorage(hiddenAccountsKey, hiddenAccounts); }, [hiddenAccounts]);
   const [sidebarState, setSidebarState] = useState<MailboxSidebarState>(() => ({
     compact: isCompact,
-    open: initialMailboxSidebar(),
+    open: !isCompact,
   }));
   const [removedMail, setRemovedMail] = useState<MailIdentityMessage | null>(null);
   const [readMail, setReadMail] = useState<MailIdentityMessage | null>(null);

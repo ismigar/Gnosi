@@ -214,12 +214,12 @@ export default function MailSidebar({
           )}
         </div>
         <div className="px-3 pb-3">
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]" size={13} />
+          <div className="workspace-list-search">
+            <Search size={14} aria-hidden="true" />
             <input
-              className="w-full bg-[var(--bg-secondary)] border border-transparent focus:border-[var(--border-primary)] focus:bg-[var(--bg-primary)] text-[13px] text-[var(--text-primary)] placeholder-[var(--text-secondary)] pl-7 pr-3 py-1.5 rounded-lg outline-none transition-all"
               onChange={handleSearchChange}
               placeholder={t('mail.search')}
+              aria-label={t('mail.search')}
               type="text"
               value={searchValue}
             />

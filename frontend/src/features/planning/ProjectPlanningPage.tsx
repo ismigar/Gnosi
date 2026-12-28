@@ -245,13 +245,29 @@ function ProjectPlanningProject({
             </AppHeader>
         <div className="mx-auto w-full max-w-7xl flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
             {(error || loadError) && <p className="rounded border border-red-400 p-3 text-sm text-red-700 dark:text-red-300" role="alert">{error || t('planning_page.load_error', 'Could not load the project schedule.')}</p>}
-            <section className="grid gap-4 md:grid-cols-3">
-                <article className="gnosi-panel p-4"><Route size={18} /><p className="mt-2 text-sm text-[var(--text-tertiary)]">{t('planning_page.critical_tasks', 'Critical tasks')}</p><strong className="text-2xl">{schedule?.criticalTaskIds.length ?? 0}</strong></article>
-                <article className="gnosi-panel p-4"><Wallet size={18} /><p className="mt-2 text-sm text-[var(--text-tertiary)]">{t('planning_page.estimated_cost', 'Estimated cost')}</p><strong className="text-2xl">{allocation?.total_estimated_cost ?? '—'}</strong></article>
-                <article className="gnosi-panel p-4"><AlertTriangle size={18} /><p className="mt-2 text-sm text-[var(--text-tertiary)]">{t('planning_page.warnings', 'Warnings')}</p><strong className="text-2xl">{diagnostics.length + (allocation?.warnings.length ?? 0)}</strong></article>
-            </section>
+            <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm text-[var(--text-secondary)]">
+                {[
+                    { icon: Route, label: t('planning_page.critical_tasks', 'Critical tasks'), value: schedule?.criticalTaskIds.length ?? 0 },
+                    { icon: Wallet, label: t('planning_page.estimated_cost', 'Estimated cost'), value: allocation?.total_estimated_cost ?? '—' },
+                    { icon: AlertTriangle, label: t('planning_page.warnings', 'Warnings'), value: diagnostics.length + (allocation?.warnings.length ?? 0) },
+                ].map(({ icon: Icon, label, value }) => (
+                    <div className="flex items-center gap-2 min-w-0" key={label}>
+                        <dt className="flex items-center gap-2"><Icon size={16} aria-hidden="true" />{label}</dt>
+                        <dd className="font-semibold tabular-nums text-[var(--text-primary)]">{value}</dd>
+                    </div>
+                ))}
+            </dl>
+            {tasks.length > 0 && (
+                <section className="gnosi-panel h-[clamp(320px,55vh,620px)] overflow-hidden">
+                    <PlanningTimeline
+                        notes={ganttNotes}
+                        schema={{ Schedule: 'period' }}
+                        activeView={{ dateField: 'Schedule', endDateField: 'Schedule' }}
+                        idToTitle={Object.fromEntries(tasks.map((task) => [task.id, pageReferenceTitle(task.id, {}, task.title)]))}
+                    />
+                </section>
+            )}
             <section className="gnosi-panel p-4"><h2 className="mb-3 text-lg font-medium">{t('planning_page.schedule', 'Schedule')}</h2>{loading ? <p role="status" aria-live="polite"><LoadingIndicator announce={false}>{t('common.loading', 'Loading...')}</LoadingIndicator></p> : <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead><tr className="border-b"><th className="p-2">{t('planning_page.task', 'Task')}</th><th className="p-2">{t('planning_page.start', 'Start')}</th><th className="p-2">{t('planning_page.finish', 'Finish')}</th><th className="p-2">{t('planning_page.slack', 'Slack')}</th></tr></thead><tbody>{tasks.map((task) => <tr className="border-b" key={task.id}><td className={task.critical ? 'p-2 font-semibold text-red-600' : 'p-2'}>{task.title}</td><td className="p-2">{task.start}</td><td className="p-2">{task.end}</td><td className="p-2">{task.freeSlackMinutes}</td></tr>)}</tbody></table></div>}</section>
-            {tasks.length > 0 && <section className="h-[620px] overflow-hidden rounded border bg-[var(--bg-primary)]"><PlanningTimeline notes={ganttNotes} schema={{ Schedule: 'period' }} activeView={{ dateField: 'Schedule', endDateField: 'Schedule' }} idToTitle={Object.fromEntries(tasks.map((task) => [task.id, pageReferenceTitle(task.id, {}, task.title)]))} /></section>}
             <section className="grid gap-4 lg:grid-cols-2"><article className="gnosi-panel p-4"><h2 className="mb-3 text-lg font-medium">{t('planning_page.baselines', 'Baselines')}</h2><div className="flex flex-wrap gap-2"><input value={baselineName} onChange={(event) => {
                 setBaselineName(event.target.value);
             }} placeholder={t('planning_page.baseline_name', 'Baseline name')} aria-label={t('planning_page.baseline_name', 'Baseline name')} className="min-h-10 min-w-0 flex-1 rounded border bg-[var(--bg-primary)] px-2" /><button disabled={!projectReady || mutationPending || scheduleQuery.isFetching} onClick={() => void createBaseline()} className="gnosi-button gnosi-button--secondary">{t('planning_page.create', 'Create')}</button></div><ul className="mt-3 text-sm">{baselines.map((baseline) => <li key={baseline.id}>{baseline.name} · r{baseline.scheduleRevision}</li>)}</ul></article><article className="gnosi-panel p-4"><h2 className="mb-3 text-lg font-medium">{t('planning_page.worklogs', 'Work logs')}</h2><div className="grid grid-cols-1 gap-2 sm:grid-cols-3"><select value={worklog.task_id} onChange={(event) => {

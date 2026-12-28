@@ -122,33 +122,37 @@ export function NewRecordMenu({
     };
 
     return (
-        <div ref={newMenuRef} className="relative inline-flex shadow-md rounded-xl">
-            <button
-                onClick={() => {
-                    onCreateRecord?.();
-                }}
-                className="btn-gnosi btn-gnosi-primary !px-3 !py-1.5 !text-xs !gap-1.5 !shadow-none !rounded-r-none active:scale-95"
-            >
-                <Plus size={14} />
-                <span className="hidden sm:inline">{t('views_header.new_action')}</span>
-            </button>
-            <button
-                type="button"
-                onClick={() => {
-                    if (showNewMenu) {
-                        closeNewMenus();
-                    } else {
-                        updateNewMenuHeight();
-                        setShowNewMenu(true);
-                    }
-                }}
-                aria-label={t('views_header.new_options', 'Creation options')}
-                aria-haspopup="menu"
-                aria-expanded={showNewMenu}
-                className="btn-gnosi btn-gnosi-primary !px-2 !py-1.5 !shadow-none !rounded-l-none border-l border-white/20 hover:text-white/80 active:scale-95"
-            >
-                <ChevronDown size={14} />
-            </button>
+        <div ref={newMenuRef} className="relative inline-flex">
+            <div className="vault-new-split">
+                <button
+                    type="button"
+                    aria-label={t('views_header.new_action')}
+                    onClick={() => {
+                        onCreateRecord?.();
+                    }}
+                    className="vault-new-split__create"
+                >
+                    <Plus size={14} />
+                    <span className="hidden sm:inline">{t('views_header.new_action')}</span>
+                </button>
+                <button
+                    type="button"
+                    onClick={() => {
+                        if (showNewMenu) {
+                            closeNewMenus();
+                        } else {
+                            updateNewMenuHeight();
+                            setShowNewMenu(true);
+                        }
+                    }}
+                    aria-label={t('views_header.new_options', 'Creation options')}
+                    aria-haspopup="menu"
+                    aria-expanded={showNewMenu}
+                    className="vault-new-split__menu"
+                >
+                    <ChevronDown size={14} />
+                </button>
+            </div>
             {showNewMenu && (
                 <div
                     className="vault-new-record-menu absolute top-full right-0 mt-1 w-56 border rounded-lg shadow-xl py-1 !text-xs animate-in fade-in zoom-in-95 duration-100"

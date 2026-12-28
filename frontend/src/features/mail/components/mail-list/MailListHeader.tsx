@@ -38,7 +38,7 @@ export function MailListHeader({
         aria-label={showMailboxSidebar
           ? t('mail.hide_mailbox', 'Hide mailbox')
           : t('mail.show_mailbox', 'Show mailbox')}
-        className="hidden p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] rounded-lg transition-colors shrink-0 md:inline-flex"
+        className="hidden p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] rounded-lg transition-colors shrink-0 min-[769px]:inline-flex"
       >
         <PanelLeft size={16} />
       </button>

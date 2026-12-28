@@ -1,5 +1,230 @@
 [
   {
+    "file": "src/app/styles/layout/app-header.css",
+    "before": ".gnosi-visit-buttons button:hover:not(:disabled) {\n  color: var(--gnosi-primary);\n  background: color-mix(in srgb, var(--gnosi-primary) 9%, transparent);\n",
+    "after": ".gnosi-visit-buttons button:hover:not(:disabled) {\n  color: var(--focus-outline-color);\n  background: color-mix(in srgb, var(--gnosi-primary) 9%, transparent);\n"
+  },
+  {
+    "file": "src/app/styles/layout/app-header.css",
+    "before": "@media (pointer: coarse) {\n  .gnosi-visit-buttons button { min-width: 40px; min-height: 40px; }\n}\n",
+    "after": "@media (pointer: coarse) {\n  .gnosi-visit-buttons button { min-width: var(--control-height-touch); min-height: var(--control-height-touch); }\n}\n"
+  },
+  {
+    "file": "src/app/styles/layout/app-header.css",
+    "before": ".settings-sidebar-header .gnosi-visit-buttons span { max-width: 154px; }\n",
+    "after": ".settings-sidebar-header .gnosi-visit-buttons span { max-width: 154px; }\n\n@media (max-width: 768px) {\n  .app-header__title-row {\n    flex-wrap: wrap;\n    gap: 0.125rem 0.5rem;\n  }\n\n  .app-header__title-row .gnosi-vault-badge {\n    max-width: 100%;\n    border: 0;\n    background: none;\n    padding: 0;\n    min-height: 1rem;\n    color: var(--text-secondary);\n    font-weight: 400;\n  }\n}\n"
+  },
+  {
+    "file": "src/app/styles/layout/app-sidebar.css",
+    "before": "  height: 38px;\n  background: linear-gradient(135deg, #0066ff, #00d4ff);\n  color: white;\n",
+    "after": "  height: 38px;\n  background: var(--gnosi-action-bg);\n  color: white;\n"
+  },
+  {
+    "file": "src/app/styles/layout/app-sidebar.css",
+    "before": "  font-size: 1.1rem;\n  box-shadow: 0 4px 12px rgba(0, 102, 255, 0.3);\n  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);\n",
+    "after": "  font-size: 1.1rem;\n  box-shadow: none;\n  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);\n"
+  },
+  {
+    "file": "src/app/styles/layout/app-sidebar.css",
+    "before": "  justify-content: center;\n  border-radius: 50%;\n  color: var(--sidebar-text);\n",
+    "after": "  justify-content: center;\n  border-radius: var(--radius-md);\n  color: var(--sidebar-text);\n"
+  },
+  {
+    "file": "src/app/styles/layout/app-sidebar.css",
+    "before": "  text-decoration: none;\n}\n",
+    "after": "  text-decoration: none;\n}\n\n.app-sidebar__item svg {\n  stroke-width: 1.75;\n}\n"
+  },
+  {
+    "file": "src/app/styles/layout/mobile.css",
+    "before": "    padding-top: 5.25rem;\n  }\n\n  .vault-page-overview--bare.vault-page-overview--without-icon {\n    padding-top: 3.75rem;\n  }\n",
+    "after": "    padding-top: 5.25rem;\n  }\n"
+  },
+  {
+    "file": "src/app/styles/layout/mobile.css",
+    "before": "  .vault-page-summary-meta {\n    display: none;\n  }\n",
+    "after": "  .vault-page-summary-meta {\n    position: absolute;\n    clip-path: inset(50%);\n    width: 1px;\n    height: 1px;\n  }\n"
+  },
+  {
+    "file": "src/app/styles/layout/sidebar-type.css",
+    "before": "  font-family: inherit;\n  font-size: 11px;\n  font-weight: 700;\n  letter-spacing: 0.05em;\n  line-height: 1.5;\n  text-transform: uppercase;\n}\n",
+    "after": "  font-family: inherit;\n  font-size: 0.75rem;\n  font-weight: 600;\n  letter-spacing: normal;\n  line-height: 1.5;\n  text-transform: none;\n}\n"
+  },
+  {
+    "file": "src/app/styles/layout/sidebar-type.css",
+    "before": "}\n",
+    "after": "}\n\n.vault-page-row__actions:not([hidden]) {\n  display: flex;\n}\n\n/* Return the unused action space to the title. Keeping actions in normal\n   flow when visible also handles read-only rows and arbitrary indentation. */\n@media (hover: hover) and (pointer: fine) and (min-width: 769px) {\n  .vault-page-row .vault-page-row__expand {\n    min-width: 1.5rem;\n  }\n\n  .vault-page-row:not(:hover, :focus-within) .vault-page-row__actions:not([data-open=\"true\"]) {\n    width: 0;\n    overflow: hidden;\n    opacity: 0;\n    pointer-events: none;\n  }\n}\n"
+  },
+  {
+    "file": "src/features/literature/styles/filters-sources.css",
+    "before": "\n.literature-source-picker__header strong {\n",
+    "after": "\n.literature-source-picker__header {\n    color: var(--gnosi-link);\n    cursor: pointer;\n    list-style: none;\n}\n\n.literature-source-picker__header::-webkit-details-marker {\n    display: none;\n}\n\n.literature-source-picker[open] > summary > svg:first-child {\n    transform: rotate(90deg);\n}\n\n.literature-source-picker__header strong {\n"
+  },
+  {
+    "file": "src/features/literature/styles/filters-sources.css",
+    "before": ".literature-source-picker__header span {\n    color: var(--text-tertiary);\n    font-size: 11px;\n}\n",
+    "after": ".literature-source-picker__header span {\n    color: var(--text-secondary);\n    font-size: 12px;\n}\n\n.literature-source-picker__names {\n    flex: 1;\n    min-width: 0;\n    overflow: hidden;\n    text-overflow: ellipsis;\n    white-space: nowrap;\n}\n\n.literature-source-picker[open] .literature-source-picker__names {\n    visibility: hidden;\n}\n"
+  },
+  {
+    "file": "src/features/literature/styles/filters-sources.css",
+    "before": "\n.literature-source-chip input {\n",
+    "after": "\n.literature-source-chip:focus-within,\n.literature-source-picker__header:focus-visible {\n    outline: 2px solid var(--gnosi-primary);\n    outline-offset: 2px;\n}\n\n.literature-source-chip input {\n"
+  },
+  {
+    "file": "src/features/settings/styles/modal-controls.css",
+    "before": "\n/* Sidebar Item Improvements */\n.settings-sidebar__item {\n    padding: 12px 16px !important;\n    border-radius: 14px !important;\n    font-weight: 700 !important;\n    font-size: 0.92rem !important;\n    gap: 12px !important;\n    white-space: nowrap !important;\n}\n\n.settings-sidebar__item.active {\n    background: var(--gnosi-action-bg) !important;\n    color: white !important;\n    box-shadow: 0 8px 16px -4px color-mix(in srgb, var(--gnosi-primary) 30%, transparent) !important;\n}\n",
+    "after": "\n/* Keep the selected destination visible without lifting it off the rail. */\n.settings-modal .settings-sidebar__item {\n    padding: 8px 12px;\n    min-height: 40px;\n    border-radius: var(--radius-sm);\n    font-weight: 500;\n    font-size: 0.875rem;\n    gap: 12px;\n    white-space: normal;\n    opacity: 1;\n}\n\n.settings-modal .settings-sidebar__item.active {\n    background: var(--sidebar-item-active) !important;\n    color: var(--sidebar-item-active-text) !important;\n    font-weight: 600;\n}\n"
+  },
+  {
+    "file": "src/features/settings/styles/modal-controls.css",
+    "before": ".settings-sidebar__item.active svg {\n    opacity: 1 !important;\n}\n",
+    "after": ".settings-sidebar__item.active svg {\n    color: inherit;\n    opacity: 1;\n}\n"
+  },
+  {
+    "file": "src/features/settings/styles/modal-controls.css",
+    "before": "\n    .settings-sidebar__item {\n        min-height: var(--control-height-touch);\n",
+    "after": "\n    .settings-modal .settings-sidebar__item {\n        min-height: var(--control-height-touch);\n"
+  },
+  {
+    "file": "src/features/settings/styles/modal-shell.css",
+    "before": ".app-menu-settings__icon { width: 34px; height: 34px; flex: 0 0 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--sidebar-item-active); color: var(--sidebar-item-active-text); }\n.app-menu-settings__status { padding: 4px 9px; border-radius: 999px; background: var(--settings-sidebar-bg); color: var(--text-secondary); font-size: 0.72rem; font-weight: 700; }\n.app-menu-settings__actions { display: flex; align-items: center; gap: 3px; }\n",
+    "after": ".app-menu-settings__icon { width: 34px; height: 34px; flex: 0 0 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--sidebar-item-active); color: var(--sidebar-item-active-text); }\n.app-menu-settings__status { padding: 4px 9px; border-radius: 999px; background: var(--sidebar-bg); color: var(--text-secondary); font-size: 0.72rem; font-weight: 700; }\n.app-menu-settings__actions { display: flex; align-items: center; gap: 3px; }\n"
+  },
+  {
+    "file": "src/features/settings/styles/modal-shell.css",
+    "before": "    background: rgba(0, 0, 0, 0.2);\n    backdrop-filter: blur(12px);\n    z-index: var(--z-modal);\n",
+    "after": "    background: rgba(0, 0, 0, 0.2);\n    backdrop-filter: blur(4px);\n    z-index: var(--z-modal);\n"
+  },
+  {
+    "file": "src/features/settings/styles/modal-shell.css",
+    "before": "    background: var(--settings-bg);\n    border-radius: 40px;\n    z-index: var(--z-modal);\n",
+    "after": "    background: var(--settings-bg);\n    border-radius: var(--radius-xl);\n    z-index: var(--z-modal);\n"
+  },
+  {
+    "file": "src/features/settings/styles/modal-shell.css",
+    "before": "    overflow: hidden;\n    box-shadow: 0 40px 100px -20px rgba(0, 0, 0, 0.15);\n    border: 1px solid var(--settings-border);\n    backdrop-filter: blur(40px);\n    opacity: 0;\n",
+    "after": "    overflow: hidden;\n    box-shadow: var(--shadow-raised);\n    border: 1px solid var(--settings-border);\n    opacity: 0;\n"
+  },
+  {
+    "file": "src/features/settings/styles/modal-shell.css",
+    "before": "    border-inline-end: 1px solid var(--settings-border);\n    padding: 40px 20px;\n    display: flex;\n",
+    "after": "    border-inline-end: 1px solid var(--settings-border);\n    padding: 20px;\n    display: flex;\n"
+  },
+  {
+    "file": "src/features/settings/styles/modal-shell.css",
+    "before": ".settings-sidebar-header {\n    padding: 0 10px 32px 10px;\n}\n",
+    "after": ".settings-sidebar-header {\n    padding: 0 10px 12px;\n}\n"
+  },
+  {
+    "file": "src/features/settings/styles/modal-shell.css",
+    "before": ".settings-sidebar-title {\n    font-size: 1.5rem;\n    font-weight: 800;\n    margin: 0;\n",
+    "after": ".settings-sidebar-title {\n    font-size: 1.3125rem;\n    font-weight: 650;\n    margin: 0;\n"
+  },
+  {
+    "file": "src/features/settings/styles/modal-shell.css",
+    "before": "    margin: 0 auto;\n    padding: 80px 40px;\n}\n",
+    "after": "    margin: 0 auto;\n    padding: 28px 64px 48px 40px;\n}\n"
+  },
+  {
+    "file": "src/features/settings/styles/modal-shell.css",
+    "before": "    position: absolute;\n    top: 32px;\n    inset-inline-end: 32px;\n    z-index: 100;\n",
+    "after": "    position: absolute;\n    top: 20px;\n    inset-inline-end: 16px;\n    z-index: 100;\n"
+  },
+  {
+    "file": "src/features/settings/styles/modal-shell.css",
+    "before": ".settings-section {\n    margin-bottom: 64px;\n}\n",
+    "after": ".settings-section {\n    margin-bottom: 2rem;\n}\n"
+  },
+  {
+    "file": "src/features/settings/styles/modal-shell.css",
+    "before": "    align-items: center;\n    margin-bottom: 32px;\n}\n",
+    "after": "    align-items: center;\n    margin-bottom: 20px;\n    flex-wrap: wrap;\n    gap: 12px;\n}\n"
+  },
+  {
+    "file": "src/features/settings/styles/modal-shell.css",
+    "before": ".settings-section-icon-wrap {\n    color: var(--gnosi-primary);\n    display: flex;\n    padding: 10px;\n    background: color-mix(in srgb, var(--gnosi-primary) 8%, transparent);\n    border-radius: 14px;\n}\n",
+    "after": ".settings-section-icon-wrap {\n    color: var(--text-secondary);\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    width: 24px;\n    flex-shrink: 0;\n}\n"
+  },
+  {
+    "file": "src/features/settings/styles/modal-shell.css",
+    "before": "    margin: 0;\n    font-size: 1.4rem;\n    font-weight: 800;\n    letter-spacing: -0.02em;\n",
+    "after": "    margin: 0;\n    font-size: 1.3125rem;\n    font-weight: 650;\n    letter-spacing: -0.02em;\n"
+  },
+  {
+    "file": "src/features/settings/styles/modal-shell.css",
+    "before": "    display: flex;\n    gap: 6px;\n",
+    "after": "    display: flex;\n    flex-wrap: wrap;\n    gap: 6px;\n"
+  },
+  {
+    "file": "src/features/settings/styles/modal-shell.css",
+    "before": "    background: color-mix(in srgb, var(--gnosi-primary) 10%, transparent);\n    color: var(--gnosi-primary);\n}\n",
+    "after": "    background: color-mix(in srgb, var(--gnosi-primary) 10%, transparent);\n    color: var(--focus-outline-color);\n}\n"
+  },
+  {
+    "file": "src/features/vault/styles/vault-floating.css",
+    "before": "\n@media (min-width: 1024px) {\n  .vault-page-summary-grid:not([data-expanded=\"true\"]) {\n    grid-template-columns: repeat(2, minmax(0, 1fr));\n  }\n",
+    "after": "\n@media (max-width: 768px) {\n  .vault-document-tabs .group button {\n    min-width: var(--control-height-touch);\n    min-height: var(--control-height-touch);\n    opacity: 1;\n  }\n\n  .vault-document-tabs .group {\n    min-width: min(12rem, 100%);\n  }\n"
+  },
+  {
+    "file": "src/features/vault/styles/vault-page.css",
+    "before": "  font-size: clamp(2rem, 2.5vw, 2.375rem);\n  font-weight: 750;\n  line-height: 1.12;\n",
+    "after": "  font-size: clamp(2rem, 2.5vw, 2.375rem);\n  font-weight: 680;\n  line-height: 1.12;\n"
+  },
+  {
+    "file": "src/features/vault/styles/vault-page.css",
+    "before": ".vault-page-overview--bare.vault-page-overview--without-icon {\n  /* Bare pages keep cover actions above the title on the left and the floating\n     page-actions capsule on the right; reserve compact vertical room for both. */\n  padding-top: 3.5rem;\n}\n",
+    "after": ".vault-page-overview--bare.vault-page-overview--without-icon {\n  padding-top: 0.5rem;\n  padding-bottom: 0;\n}\n"
+  },
+  {
+    "file": "src/features/vault/styles/vault-page.css",
+    "before": "  border-radius: var(--radius-md);\n  background: var(--gnosi-primary);\n  color: #fff;\n",
+    "after": "  border-radius: var(--radius-md);\n  background: var(--gnosi-action-bg);\n  box-shadow: none;\n  color: #fff;\n"
+  },
+  {
+    "file": "src/features/vault/views/styles/vault-feed-card.css",
+    "before": "\n.vault-feed-card__date {\n  color: color-mix(in srgb, var(--text-secondary) 78%, transparent);\n  font-size: 0.6875rem;\n  font-weight: 500;\n  letter-spacing: 0.01em;\n}\n",
+    "after": "\n.vault-feed-card__date {\n  color: var(--text-secondary);\n  font-size: 0.75rem;\n  font-weight: 400;\n  letter-spacing: 0.01em;\n}\n"
+  },
+  {
+    "file": "src/features/vault/views/styles/vault-feed-card.css",
+    "before": "  color: var(--text-secondary);\n}\n\n.vault-feed-card__pills > :not(button) {\n  filter: saturate(0.82);\n}\n",
+    "after": "  color: var(--text-secondary);\n}\n"
+  },
+  {
+    "file": "src/features/vault/views/styles/vault-feed.css",
+    "before": "@media (max-width: 960px) { .vault-feed-card--adaptive .vault-feed-card__body { padding: 1rem; gap: 0.625rem; } .vault-feed-card--adaptive .vault-feed-card__preview { max-height: 4.875rem; } .vault-feed-card--adaptive .vault-feed-card__title { font-size: 1.0625rem; } }\n.vault-feed-card.is-read { opacity: 0.72; }\n.vault-feed.is-focus .vault-feed-card__date, .vault-feed.is-focus .vault-feed-card__pills, .vault-feed.is-focus .vault-feed-card__preview, .vault-feed.is-focus .vault-feed-card__open { display: none; }\n",
+    "after": "@media (max-width: 960px) { .vault-feed-card--adaptive .vault-feed-card__body { padding: 1rem; gap: 0.625rem; } .vault-feed-card--adaptive .vault-feed-card__preview { max-height: 4.875rem; } .vault-feed-card--adaptive .vault-feed-card__title { font-size: 1.0625rem; } }\n.vault-feed-card.is-read .vault-feed-card__title { font-weight: 550; color: var(--text-secondary); }\n.vault-feed.is-focus .vault-feed-card__date, .vault-feed.is-focus .vault-feed-card__pills, .vault-feed.is-focus .vault-feed-card__preview, .vault-feed.is-focus .vault-feed-card__open { display: none; }\n"
+  },
+  {
+    "file": "src/features/workspaces/styles/workspaces.css",
+    "before": ".contacts-split {\n",
+    "after": ".workspace-list-search {\n  position: relative;\n  display: flex;\n  align-items: center;\n  color: var(--text-secondary);\n}\n\n.workspace-list-search > svg {\n  position: absolute;\n  inset-inline-start: 10px;\n  pointer-events: none;\n}\n\n.workspace-list-search > input {\n  width: 100%;\n  min-width: 0;\n  min-height: var(--control-height-sm);\n  padding: 6px 10px;\n  padding-inline-start: 32px;\n  border: 1px solid var(--border-primary);\n  border-radius: var(--radius-sm);\n  background: var(--bg-secondary);\n  color: var(--text-primary);\n  font-size: 0.8125rem;\n}\n\n.workspace-list-search > input::placeholder {\n  color: var(--text-secondary);\n}\n\n.workspace-list-search > input:focus {\n  border-color: var(--focus-outline-color);\n  background: var(--bg-primary);\n}\n\n.contacts-split {\n"
+  },
+  {
+    "file": "src/features/workspaces/styles/workspaces.css",
+    "before": "\n.mail-workspace__list {\n",
+    "after": "\n.mail-workspace__content {\n  container: mail-content / inline-size;\n}\n\n.mail-workspace__list {\n"
+  },
+  {
+    "file": "src/features/workspaces/styles/workspaces.css",
+    "before": "}\n",
+    "after": "}\n\n@container mail-content (max-width: 700px) {\n  .mail-workspace__list--with-detail {\n    display: none;\n  }\n}\n"
+  },
+  {
+    "file": "src/shared/styles/base/buttons.css",
+    "before": "  background-color: var(--gnosi-action-bg);\n  color: white !important;\n  box-shadow: 0 4px 12px rgba(var(--gnosi-action-rgb), 0.25);\n}\n\n",
+    "after": "  background-color: var(--gnosi-action-bg);\n  color: white !important;\n  box-shadow: none;\n}\n\n"
+  },
+  {
+    "file": "src/shared/styles/base/buttons.css",
+    "before": "  background-color: var(--gnosi-action-bg);\n  color: white !important;\n  box-shadow: 0 4px 12px rgba(var(--gnosi-action-rgb), 0.25);\n}\n",
+    "after": "  background-color: var(--gnosi-action-bg);\n  color: white !important;\n  box-shadow: none;\n}\n"
+  },
+  {
+    "file": "src/shared/styles/tokens/theme.css",
+    "before": "  /* Sidebar Dark */\n  --sidebar-bg: #000000;\n  --sidebar-border: #1c1c1f;\n",
+    "after": "  /* Sidebar Dark */\n  --sidebar-bg: var(--surface-elevated);\n  --sidebar-border: #1c1c1f;\n"
+  },
+  {
     "file": "src/app/styles/layout/mobile.css",
     "before": "  .vault-page-overview--bare.vault-page-overview--with-icon {\n    padding-top: 5.75rem;\n  }\n\n  .vault-page-overview--bare.vault-page-overview--without-icon {\n    padding-top: 5.75rem;\n  }\n",
     "after": "  .vault-page-overview--bare.vault-page-overview--with-icon {\n    padding-top: 5.25rem;\n  }\n\n  .vault-page-overview--bare.vault-page-overview--without-icon {\n    padding-top: 3.75rem;\n  }\n"

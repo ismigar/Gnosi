@@ -1,6 +1,8 @@
 [data-vault-table-scroll] {
     /* Leave room for the checkbox, open button, options menu and delete button. */
     --vault-table-row-gutter-width: 7rem;
+    container: vault-table / inline-size;
+    overscroll-behavior-inline: contain;
 }
 
 [data-vault-table-scroll] .vault-table-row-gutter {
@@ -9,6 +11,32 @@
 
 [data-vault-table-scroll] .vault-table-sticky-title {
     left: var(--vault-table-row-gutter-width);
+}
+
+/* Preserve the row actions, but let the title scroll out of a narrow pane.
+   Otherwise the two pinned columns obscure nearly all of a phone screen. */
+@container vault-table (max-width: 36rem) {
+    [data-vault-table-scroll] .vault-table-sticky-title {
+        position: relative;
+        left: auto;
+        z-index: auto;
+    }
+}
+
+[data-vault-table-scroll] > table > thead > tr > th {
+    padding-block: 0.5625rem;
+    background-color: var(--bg-secondary);
+    color: var(--text-secondary);
+    font-size: 0.8125rem;
+    font-weight: 560;
+}
+
+[data-vault-table-scroll] > table > thead > tr > th:hover {
+    background-color: var(--bg-tertiary);
+}
+
+[data-vault-table-scroll][data-list-view="false"] td[data-grid-field]:not(.vault-table-sticky-title) {
+    border-inline-end: 1px solid color-mix(in srgb, var(--border-primary) 50%, transparent);
 }
 
 /* An opaque, theme-aware fill keeps selected sticky cells and ranges visible. */

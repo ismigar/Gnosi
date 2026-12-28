@@ -1,4 +1,5 @@
 import { UrlFieldValue } from '../properties/UrlField';
+import { RecordOptionLabel } from './RecordOptionLabel';
 import { ImageHoverPreview } from '../../../shared/ui/previews/ImageHoverPreview';
 import { formatUnifiedDate } from '../../../shared/dates/unifiedDate';
 import { pageReferenceTitle } from '../../../shared/records/pageReferenceTitle';
@@ -129,7 +130,7 @@ export function useVaultFeedPills({
       const text = feedValueString(value).trim();
       const option = normalizeOptions(getFieldConfig(schema, field).options)
         .find((candidate) => candidate.name === text);
-      return <span className="rounded border px-2 py-0.5 text-xs font-semibold" style={optionChipStyle(option?.color || autoColorFor(text)) ?? undefined}>{text}</span>;
+      return <RecordOptionLabel color={option?.color || autoColorFor(text)}>{text}</RecordOptionLabel>;
     }
     if (type === 'multi_select') {
       const items = Array.isArray(value)

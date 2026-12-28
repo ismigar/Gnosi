@@ -1,3 +1,4 @@
+import '../../shared/ui/public-form.css';
 import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
@@ -94,8 +95,8 @@ function BookingContent({ token }: { token: string }) {
 
   const locked = sending || hasRequest;
   const loading = loadingInfo || loadingSlots;
-  return <main className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)] p-6">
-    <section className="max-w-xl mx-auto space-y-5 rounded-xl border border-[var(--border-primary)] p-6">
+  return <main className="gnosi-public-form">
+    <section className="gnosi-public-form__content space-y-6">
       <div className="flex items-center justify-between gap-3"><h1 className="text-2xl font-semibold">{info?.title ?? t('booking.publicHeading', 'Book a time')}</h1>{info && !locked && <RefreshButton loading={loading} onClick={refreshSlots} />}</div>
       {loading && <p role="status"><LoadingIndicator announce={false}>{t('booking.loading', 'Checking availability…')}</LoadingIndicator></p>}
       {error && <p role="alert" className="text-sm">{error}</p>}
@@ -103,22 +104,22 @@ function BookingContent({ token }: { token: string }) {
         <p className="font-medium">{reservation.status === 'confirmed' ? t('booking.confirmed', 'Your reservation is confirmed.') : reservation.status === 'pending' ? t('booking.pending', 'Your request is recorded but calendar confirmation is pending. This time remains reserved; please contact the organizer before making another booking.') : t('booking.failed', 'The calendar rejected the reservation. Please contact the organizer.')}</p>
         {info && <p>{formatSlot(reservation.start, reservation.end, info.timezone, i18n.language)}</p>}
         {reservation.status === 'pending' && <button className="btn" disabled={sending} onClick={() => { void reserve(); }}>{t('booking.checkRequest', 'Check this request')}</button>}
-      </div> : info && <form className="space-y-5" onSubmit={event => { event.preventDefault(); void reserve(); }}>
+      </div> : info && <form className="space-y-6" onSubmit={event => { event.preventDefault(); void reserve(); }}>
         <p className="text-sm text-[var(--text-secondary)]">{t('booking.publicDuration', '{{minutes}} minutes · {{timezone}}', { minutes: info.duration_minutes, timezone: info.timezone })}</p>
-        <label className="block text-sm" htmlFor={`${id}-date`}>{t('booking.date', 'Date')}
+        <label className="block text-sm font-medium" htmlFor={`${id}-date`}>{t('booking.date', 'Date')}
           <input id={`${id}-date`} className={bookingInputClass} type="date" min={info.first_date} max={info.last_date} value={date} disabled={locked} onChange={event => { setDate(event.target.value); setError(''); refreshSlots(); }} required />
         </label>
         {slots?.slots.length === 0 && <p>{t('booking.noSlots', 'No available times on this date.')}</p>}
         <fieldset disabled={locked} className="space-y-2"><legend className="text-sm mb-2">{t('booking.chooseTime', 'Choose a time')}</legend>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{slots?.slots.map(slot => <button key={slot.start} type="button" aria-pressed={start === slot.start} className={`btn ${start === slot.start ? 'btn-gnosi-primary' : ''}`} onClick={() => { setStart(slot.start); }}>{formatSlot(slot.start, slot.end, info.timezone, i18n.language)}</button>)}</div>
         </fieldset>
-        <label className="block text-sm" htmlFor={`${id}-name`}>{t('booking.name', 'Your name')}
+        <label className="block text-sm font-medium" htmlFor={`${id}-name`}>{t('booking.name', 'Your name')}
           <input id={`${id}-name`} className={bookingInputClass} value={name} maxLength={120} autoComplete="name" disabled={locked} onChange={event => { setName(event.target.value); }} required />
         </label>
-        <label className="block text-sm" htmlFor={`${id}-email`}>{t('booking.email', 'Email')}
+        <label className="block text-sm font-medium" htmlFor={`${id}-email`}>{t('booking.email', 'Email')}
           <input id={`${id}-email`} className={bookingInputClass} type="email" value={email} maxLength={254} autoComplete="email" disabled={locked} onChange={event => { setEmail(event.target.value); }} required />
         </label>
-        <button className="btn btn-gnosi-primary w-full" disabled={sending || (!start && !hasRequest)}>{hasRequest ? t('booking.retry', 'Retry the same request') : t('booking.reserve', 'Confirm reservation')}</button>
+        <button type="submit" className="btn btn-gnosi-primary" disabled={sending || (!start && !hasRequest)}>{hasRequest ? t('booking.retry', 'Retry the same request') : t('booking.reserve', 'Confirm reservation')}</button>
       </form>}
     </section>
   </main>;

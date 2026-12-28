@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -13,6 +14,7 @@ interface HeaderTitleProps {
     readonly recordCount: number;
     readonly referenceTableId?: string | null;
     readonly tableName: string;
+    readonly titleActions?: ReactNode;
     readonly viewRecordCount: number;
 }
 
@@ -25,18 +27,19 @@ export function HeaderTitle({
     recordCount,
     referenceTableId,
     tableName,
+    titleActions,
     viewRecordCount,
 }: HeaderTitleProps) {
     const { t } = useTranslation();
 
     return (
-        <div className="flex flex-wrap items-start justify-between gap-2 px-2 pt-vault-header-top pb-1.5 md:px-4 md:pb-2">
-            <div className="flex items-center gap-3">
-                <h1 className="text-xl md:text-2xl font-bold text-[var(--text-primary)] flex items-center gap-2 md:gap-3 mt-0 leading-none">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-2 pt-vault-header-top pb-1.5 md:px-4 md:pb-2">
+            <div className="flex min-w-0 flex-auto flex-wrap items-center gap-x-3 gap-y-1">
+                <h1 className="min-w-0 text-xl md:text-2xl font-bold text-[var(--text-primary)] mt-0 leading-tight [overflow-wrap:anywhere]">
                     {tableName}
                 </h1>
                 <span
-                    className="text-[10px] md:text-xs font-medium text-[var(--text-tertiary)] bg-[var(--bg-tertiary)] px-2 py-0.5 rounded-full border border-[var(--border-primary)]"
+                    className="text-xs text-[var(--text-secondary)]"
                     title={isFilteredView
                         ? t('views_header.records_count_in_view_hint', {
                             count: viewRecordCount,
@@ -52,7 +55,7 @@ export function HeaderTitle({
                         : t('views_header.records_count', { count: recordCount })}
                 </span>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 empty:hidden">
                 {brainTableId && (
                     <BrainTools noteIds={noteIds} key={brainTableId} tableId={brainTableId} onChanged={onReferencesImported ? () => {
                         onReferencesImported();
@@ -66,6 +69,7 @@ export function HeaderTitle({
                         } : undefined}
                     />
                 )}
+                {titleActions}
                 {onClose && (
                     <button
                         onClick={() => {

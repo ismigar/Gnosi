@@ -83,11 +83,13 @@ vi.mock('./panels/Sidebar', () => ({
     afterWidgets,
     children,
     colorMode,
+    filters,
     onSearchSubmit,
   }: {
     afterWidgets?: ReactNode;
     children?: ReactNode;
     colorMode: string;
+    filters?: ReactNode;
     onSearchSubmit?: (term: string) => void;
   }) => (
     <div data-testid="sidebar" data-color-mode={colorMode}>
@@ -98,6 +100,7 @@ vi.mock('./panels/Sidebar', () => ({
         Search target
       </button>
       {children}
+      {filters}
       {afterWidgets}
     </div>
   ),

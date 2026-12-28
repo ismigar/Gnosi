@@ -43,6 +43,7 @@ export function VaultViewsHeader({
     setSearchScope,
     setSearchTerm,
     tableName,
+    titleActions,
     templates = [],
     views,
 }: VaultViewsHeaderProps) {
@@ -91,6 +92,7 @@ export function VaultViewsHeader({
                 recordCount={recordCount}
                 referenceTableId={referenceTableId}
                 tableName={tableName}
+                titleActions={titleActions}
                 viewRecordCount={viewRecordCount}
             />
             <ViewTabs

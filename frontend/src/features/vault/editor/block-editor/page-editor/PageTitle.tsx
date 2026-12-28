@@ -2,7 +2,7 @@ import type { PageEditorController } from './usePageEditorController';
 
 export function PageTitle({ context }: { context: PageEditorController }) {
   const { titleInputRef, metadata, handleTitleChange, openPropertiesNav, propertiesHeaderRef, linksHeaderRef, focusBody, t } = context;
-  return (<div className="group/title mb-6">
+  return (<div className="group/title mb-1">
     <textarea
       ref={titleInputRef}
       rows={1}

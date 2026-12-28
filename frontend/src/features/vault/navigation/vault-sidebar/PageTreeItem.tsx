@@ -56,7 +56,7 @@ export const PageTreeItem = (props: PageTreeItemProps) => {
             <div
                 data-vault-page-id={page.id}
                 title={page.title}
-                className={`vault-sidebar__navigation-row group flex items-center gap-1 rounded-md transition-colors cursor-pointer ${isActive ? 'bg-[var(--bg-secondary)] text-[var(--text-primary)] font-medium' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]/50'} ${isDropTarget ? 'ring-2 ring-[var(--gnosi-primary)]/50 bg-[var(--gnosi-primary)]/10' : ''}`}
+                className={`vault-sidebar__navigation-row vault-page-row group flex items-center gap-1 rounded-md transition-colors cursor-pointer ${isActive ? 'bg-[var(--sidebar-item-active)] text-[var(--sidebar-item-active-text)] font-semibold' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]/50'} ${isDropTarget ? 'ring-2 ring-[var(--gnosi-primary)]/50 bg-[var(--gnosi-primary)]/10' : ''}`}
                 style={{ paddingLeft: `${String(depth * 12 + 8)}px`, paddingRight: '8px' }}
                 onClick={() => {
                     if (!isRenaming) onPageSelect(page.id);
@@ -112,7 +112,7 @@ export const PageTreeItem = (props: PageTreeItemProps) => {
                 onDragEnd={() => { setIsDropTarget(false); }}
             >
                 <button
-                    className="vault-sidebar-icon-action p-0.5 hover:bg-[var(--bg-secondary)] rounded shrink-0 mr-1 text-[var(--text-secondary)]/60"
+                    className="vault-sidebar-icon-action p-0.5 hover:bg-[var(--bg-secondary)] rounded shrink-0 vault-page-row__expand text-[var(--text-secondary)]"
                     onClick={(e) => {
                         e.stopPropagation();
                         if (onToggleExpand) onToggleExpand(page.id);
@@ -129,9 +129,9 @@ export const PageTreeItem = (props: PageTreeItemProps) => {
                 </button>
 
                 {page.metadata?.icon ? (
-                    <IconRenderer icon={page.metadata.icon} size={16} className="mr-1 mt-0.5" />
+                    <IconRenderer icon={page.metadata.icon} size={16} className="mr-0.5 mt-0.5" />
                 ) : (
-                    <FileText size={14} className={`shrink-0 mr-1 mt-0.5 ${isActive ? 'text-gnosi' : 'text-[var(--text-secondary)]/60'}`} />
+                    <FileText size={14} className={`shrink-0 mr-0.5 mt-0.5 ${isActive ? 'text-gnosi' : 'text-[var(--text-secondary)]/60'}`} />
                 )}
 
                 {isRenaming ? (
@@ -155,10 +155,9 @@ export const PageTreeItem = (props: PageTreeItemProps) => {
                     <span className="truncate flex-1">{page.title}</span>
                 )}
 
-                {/* Hover actions to add child pages or context menu */}
-                <div className={`ml-auto flex items-center justify-end w-12 shrink-0 transition-opacity ${isMenuOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} bg-transparent pl-1`}>
+                <div hidden={isRenaming} data-open={isMenuOpen} className="vault-page-row__actions ml-auto shrink-0">
                     <button
-                        className="vault-sidebar-icon-action p-0.5 hover:bg-[var(--bg-secondary)] rounded text-[var(--text-secondary)]/60"
+                        className="vault-sidebar-icon-action p-0.5 hover:bg-[var(--bg-secondary)] rounded text-[var(--text-secondary)]"
                         onClick={(e) => {
                             e.stopPropagation();
                             if (isMenuOpen) {
@@ -187,7 +186,7 @@ export const PageTreeItem = (props: PageTreeItemProps) => {
                     </button>
                     {canCreateChild && isEditor && (
                         <button
-                            className="vault-sidebar-icon-action p-0.5 hover:bg-[var(--bg-secondary)] rounded text-[var(--text-secondary)]/60"
+                            className="vault-sidebar-icon-action p-0.5 hover:bg-[var(--bg-secondary)] rounded text-[var(--text-secondary)]"
                             onClick={(e) => { e.stopPropagation(); onCreatePage(page.id); }}
                             title={t('sidebar.add_child_page')}
                         >

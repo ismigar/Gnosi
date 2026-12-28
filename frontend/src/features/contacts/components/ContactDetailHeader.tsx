@@ -35,15 +35,13 @@ export function ContactDetailHeader({
             >
                 <ArrowLeft size={16} /> {t('common.back', 'Back')}
             </button>
-            <div className="contact-detail__header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '48px' }}>
-                <div className="contact-detail__identity" style={{ display: 'flex', alignItems: 'center', gap: '28px' }}>
+            <div className="contact-detail__header" style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'center', justifyContent: 'space-between', marginBottom: '48px' }}>
+                <div className="contact-detail__identity" style={{ display: 'flex', alignItems: 'center', gap: '28px', minWidth: 0, overflowWrap: 'anywhere' }}>
                     <ContactAvatar
                         name={contact.name}
                         email={contact.email}
                         photoUrl={contact.photo_url}
                         size={72}
-                        borderRadius={16}
-                        style={{ border: '1px solid var(--border-primary)' }}
                     />
                     <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>

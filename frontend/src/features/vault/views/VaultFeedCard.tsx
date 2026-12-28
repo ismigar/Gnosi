@@ -116,7 +116,7 @@ export function VaultFeedCard({
         data-record-id={note.id}
         tabIndex={-1}
       data-feed-note-id={note.id}
-      className={`focus:outline-2 focus:outline-[var(--gnosi-primary)] vault-feed-card ${density === 'compact' ? 'vault-feed-card--compact' : ''} ${density === 'adaptive' ? 'vault-feed-card--adaptive' : ''} ${isRead ? 'is-read' : ''} group relative flex flex-col overflow-hidden rounded-2xl border bg-[var(--bg-primary)] shadow-sm transition-all hover:shadow-md ${isSelected ? 'border-[var(--gnosi-primary)] ring-2 ring-[var(--gnosi-primary)]/20' : 'border-[var(--border-primary)] hover:border-[var(--gnosi-primary)]/40'}`}
+      className={`focus:outline-2 focus:outline-[var(--gnosi-primary)] vault-feed-card ${density === 'compact' ? 'vault-feed-card--compact' : ''} ${density === 'adaptive' ? 'vault-feed-card--adaptive' : ''} ${isRead ? 'is-read' : ''} group relative flex flex-col overflow-hidden rounded-xl border bg-[var(--bg-primary)] transition-colors ${isSelected ? 'border-[var(--gnosi-primary)] ring-2 ring-[var(--gnosi-primary)]/20' : 'border-[var(--border-primary)] hover:border-[var(--gnosi-primary)]/40'}`}
     >
       <GalleryOpenButton
         pageId={note.id}
@@ -154,7 +154,31 @@ export function VaultFeedCard({
       <div className="vault-feed-card__body flex flex-col gap-3 p-6">
         <div className="vault-feed-card__header flex items-start justify-between gap-3">
           <div className="vault-feed-card__identity min-w-0">
-            <div className="vault-feed-card__date mb-1.5 flex items-center gap-1.5 text-xs font-medium text-[var(--text-tertiary)]">
+            <h2 className="min-w-0 flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={selectionActive}
+                aria-label={displayTitle}
+                {...titlePreviewProps}
+                className={`vault-feed-card__title flex min-w-0 items-center gap-2 text-left text-xl font-bold leading-tight text-[var(--text-primary)] transition-colors ${selectionActive ? 'cursor-default' : 'cursor-pointer hover:text-[var(--gnosi-link)]'}`}
+                title={title}
+              >
+                {icon && (
+                  <span className="inline-flex shrink-0">
+                    <IconRenderer icon={icon} size={24} />
+                  </span>
+                )}
+                <span className="min-w-0">
+                  {splitFeedHighlight(displayTitle, searchTerm).map((part, index) => (
+                    part.highlighted
+                      ? <mark key={`${part.text}-${String(index)}`} className="vault-feed-search-match">{part.text}</mark>
+                      : <Fragment key={`${part.text}-${String(index)}`}>{part.text}</Fragment>
+                  ))}
+                </span>
+              </button>
+              <RecordSubitemAction recordId={note.id} />
+            </h2>
+            <div className="vault-feed-card__date mt-1 flex items-center gap-1.5">
               <Clock size={12} />
               <span>
                 {t('feed.updated_at', {
@@ -177,30 +201,6 @@ export function VaultFeedCard({
                 })}
               </span>
             </div>
-            <h2 className="min-w-0 flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={selectionActive}
-                aria-label={displayTitle}
-                {...titlePreviewProps}
-                className={`vault-feed-card__title flex min-w-0 items-center gap-2 text-left text-xl font-bold leading-tight text-[var(--text-primary)] transition-colors ${selectionActive ? 'cursor-default' : 'cursor-pointer hover:text-[var(--gnosi-primary)]'}`}
-                title={title}
-              >
-                {icon && (
-                  <span className="inline-flex shrink-0">
-                    <IconRenderer icon={icon} size={24} />
-                  </span>
-                )}
-                <span className="min-w-0">
-                  {splitFeedHighlight(displayTitle, searchTerm).map((part, index) => (
-                    part.highlighted
-                      ? <mark key={`${part.text}-${String(index)}`} className="vault-feed-search-match">{part.text}</mark>
-                      : <Fragment key={`${part.text}-${String(index)}`}>{part.text}</Fragment>
-                  ))}
-                </span>
-              </button>
-              <RecordSubitemAction recordId={note.id} />
-            </h2>
           </div>
           {!selectionActive && (
             <button

@@ -91,7 +91,8 @@ export function VaultGalleryCard({
 }: VaultGalleryCardProps) {
     const { t } = useTranslation();
     const coverUrl = resolveCoverUrl(note, coverField);
-    const showCover = previewMode === 'cover';
+    const showCover = previewMode === 'cover' && Boolean(coverUrl);
+    const missingCover = previewMode === 'cover' && !coverUrl;
     const showContent = previewMode === 'content';
     const showProperties = previewMode === 'cover' || previewMode === 'properties';
     const embeddedPreview = showContent || showProperties;
@@ -99,8 +100,8 @@ export function VaultGalleryCard({
     return (
         <div
             data-pane-focus-return={note.id}
-            style={showProperties && !fullWidth ? { minHeight: showCover ? (cardSize === 'small' ? '13rem' : cardSize === 'large' ? '21rem' : '17rem') : '9rem' } : undefined}
-            className={`group relative flex flex-col ${fullWidth ? 'overflow-clip' : 'overflow-hidden'} rounded-xl border bg-[var(--bg-primary)] shadow-sm outline-none transition-all hover:shadow-md focus:border-[var(--gnosi-primary)] focus:ring-2 focus:ring-[var(--gnosi-primary)] ${embeddedPreview ? galleryCardHeightClass(cardSize) : ''} ${isSelected ? 'border-[var(--gnosi-primary)] ring-2 ring-[var(--gnosi-primary)]/20' : 'border-[var(--border-primary)] hover:border-[var(--gnosi-primary)]/50'}`}
+            style={showProperties && !fullWidth && !missingCover ? { minHeight: showCover ? (cardSize === 'small' ? '13rem' : cardSize === 'large' ? '21rem' : '17rem') : '9rem' } : undefined}
+            className={`group relative flex flex-col ${fullWidth ? 'overflow-clip' : 'overflow-hidden'} rounded-xl border bg-[var(--bg-primary)] outline-none transition-colors focus:border-[var(--gnosi-primary)] focus:ring-2 focus:ring-[var(--gnosi-primary)] ${embeddedPreview && !missingCover ? galleryCardHeightClass(cardSize) : 'h-auto self-start w-full'} ${isSelected ? 'border-[var(--gnosi-primary)] ring-2 ring-[var(--gnosi-primary)]/20' : 'border-[var(--border-primary)] hover:border-[var(--gnosi-primary)]/50'}`}
             onClick={() => {
                 if (selectedCount > 0) toggleSelect(note.id);
             }}
@@ -117,7 +118,7 @@ export function VaultGalleryCard({
                 onDelete={onDeletePage ? () => { onDeletePage(note.id, note.title); } : undefined}
             />
             <label
-                className={`absolute left-2 top-2 z-20 cursor-pointer ${isSelected || selectedCount > 0 ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
+                className={`absolute left-2 top-2 z-20 cursor-pointer ${isSelected || selectedCount > 0 ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'}`}
                 onClick={(event) => {
                     event.stopPropagation();
                 }}
@@ -132,10 +133,10 @@ export function VaultGalleryCard({
                 />
             </label>
             {showCover ? <div className={`${galleryCoverHeightClass(cardSize)} relative shrink-0 border-b border-[var(--border-primary)] bg-[var(--bg-secondary)]`}>
-                {coverUrl ? <div
+                <div
                     className={`absolute inset-0 bg-center bg-no-repeat ${coverFitClass}`}
                     style={{ backgroundImage: `url("${coverUrl}")` }}
-                /> : <div className="absolute inset-0 bg-gradient-to-br from-[var(--bg-tertiary)] to-[var(--gnosi-primary)]/10" />}
+                />
                 <div className="absolute -bottom-5 left-4 z-10 flex h-10 w-10 items-center justify-center overflow-hidden rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] shadow-sm transition-transform group-hover:scale-110">
                     <IconRenderer
                         icon={typeof note.metadata?.icon === 'string'
@@ -145,9 +146,9 @@ export function VaultGalleryCard({
                     />
                 </div>
             </div> : null}
-            <div className={`flex min-w-0 flex-col p-4 ${fullWidth ? 'overflow-x-clip' : 'min-h-0 flex-1 overflow-x-hidden'} ${showCover ? 'pt-6' : ''}`} style={showProperties && !fullWidth ? { minHeight: '9rem' } : undefined}>
+            <div className={`flex min-w-0 flex-col p-4 ${fullWidth ? 'overflow-x-clip' : 'min-h-0 flex-1 overflow-x-hidden'} ${showCover ? 'pt-6' : ''}`} style={showProperties && !fullWidth && !missingCover ? { minHeight: '9rem' } : undefined}>
                 <h3
-                    className={`mb-2 flex items-center gap-2 ${fullWidth ? '' : 'truncate'} text-sm font-semibold text-[var(--text-primary)] transition-colors group-hover:text-[var(--gnosi-primary)] ${embeddedPreview && !showCover ? 'pr-8' : ''}`}
+                    className={`mb-2 flex items-center gap-2 ${fullWidth ? '' : 'truncate'} text-sm font-semibold text-[var(--text-primary)] transition-colors group-hover:text-[var(--gnosi-primary)] ${!showCover ? 'pr-12' : ''}`}
                     title={note.title == null || typeof note.title === 'boolean'
                         ? undefined : String(note.title)}
                 >
@@ -176,7 +177,7 @@ export function VaultGalleryCard({
                     />
                 </div> : null}
                 {showProperties ? <div
-                    className={`flex min-w-0 cursor-auto flex-col gap-1.5 pr-1 ${fullWidth ? 'overflow-x-clip' : 'custom-scrollbar flex-1 overflow-y-auto overflow-x-hidden overscroll-contain'}`}
+                    className={`flex min-w-0 cursor-auto flex-col gap-1.5 pr-1 ${missingCover && !fullWidth ? 'max-h-48' : ''} ${fullWidth ? 'overflow-x-clip' : 'custom-scrollbar flex-1 overflow-y-auto overflow-x-hidden overscroll-contain'}`}
                     onClick={(event) => {
                         event.stopPropagation();
                     }}
@@ -191,7 +192,7 @@ export function VaultGalleryCard({
                             key={field}
                             className="flex min-h-[18px] items-center gap-2 overflow-hidden text-[var(--text-secondary)]"
                         >
-                            <span className="w-16 shrink-0 truncate text-[10px] font-medium uppercase tracking-wider text-[var(--text-tertiary)]">
+                            <span className="w-16 shrink-0 truncate text-xs font-medium text-[var(--text-secondary)]">
                                 {field}
                             </span>
                             <div className="min-w-0 flex-1">

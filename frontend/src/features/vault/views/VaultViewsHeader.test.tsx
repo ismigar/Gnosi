@@ -259,6 +259,21 @@ describe('VaultViewsHeader navigation and actions', () => {
         expect(onViewSelect).toHaveBeenCalledWith('default');
     });
 
+    it('keeps table actions, active view selection and view menus independent', () => {
+        const open = vi.fn();
+        const onViewSelect = vi.fn();
+        const { container } = renderHeader({
+            titleActions: <button type="button" aria-label="Public forms" onClick={open} />,
+            onViewSelect,
+        });
+        click(requiredButton(container, 'button[aria-label="Public forms"]'));
+        expect(open).toHaveBeenCalledOnce();
+        expect(requiredButton(container, 'button[aria-current="page"]').textContent).toContain('Completed');
+        click(requiredButton(container, 'button[aria-label="More actions · Completed"]'));
+        expect(container.querySelector('[role=menu]')?.textContent).toContain('views_header.configure');
+        expect(onViewSelect).not.toHaveBeenCalled();
+    });
+
     it.each(['view', 'table'] as const)('counts search matches in scope %s and exposes the selector', scope => {
         const setSearchScope = vi.fn();
         const { container } = renderHeader({ searchTerm: 'Todo', searchScope: scope, setSearchScope });

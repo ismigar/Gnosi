@@ -16,10 +16,6 @@
     padding-top: 5.25rem;
   }
 
-  .vault-page-overview--bare.vault-page-overview--without-icon {
-    padding-top: 3.75rem;
-  }
-
   .vault-page-overview,
   .vault-page-body {
     padding-inline: 1rem !important;
@@ -154,7 +150,10 @@
   }
 
   .vault-page-summary-meta {
-    display: none;
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
   }
 
   .vault-page-summary-badges {

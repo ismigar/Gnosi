@@ -1,0 +1,58 @@
+.mail-message-list {
+  container: mail-list / inline-size;
+}
+
+.mail-message-row {
+  display: grid;
+  grid-template-columns: 16px 28px clamp(140px, 18%, 196px) minmax(0, 1fr) max-content;
+  gap: 1px 8px;
+}
+
+.mail-message-row__meta {
+  grid-column: -2;
+  grid-row: 1;
+}
+
+/* Keep the action strip in its own space on wide lists. */
+.mail-message-row__actions {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mail-message-row__actions:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: hover) {
+  .mail-message-row:hover .mail-message-row__actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@container mail-list (max-width: 640px) {
+  .mail-message-row {
+    grid-template-columns: 16px 28px minmax(0, 1fr) max-content;
+  }
+
+  .mail-message-row__content {
+    grid-column: 3 / -1;
+    grid-row: 2;
+  }
+
+  /* Only reveal quick actions over the sender when targeting the time.
+     Moving across the subject should always let the reader open the mail. */
+  .mail-message-row__actions {
+    position: absolute;
+    inset-inline-end: 100%;
+    padding-inline: 4px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-secondary);
+  }
+
+  .mail-message-row .mail-message-row__meta:not(:hover, :focus-within) .mail-message-row__actions {
+    opacity: 0;
+    pointer-events: none;
+  }
+}

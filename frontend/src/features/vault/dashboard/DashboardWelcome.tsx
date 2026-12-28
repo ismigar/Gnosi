@@ -20,7 +20,7 @@ export function DashboardWelcome({ t, onCreatePage, onCreateDatabase }: Dashboar
       <button onClick={onCreatePage} className="btn btn-gnosi-primary">
         {t('vault_welcome_create_page', 'Create a page')}
       </button>
-      <button onClick={onCreateDatabase} className="btn btn-gnosi-primary">
+      <button onClick={onCreateDatabase} className="btn border border-[var(--border-primary)] text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]">
         {t('vault_welcome_create_db', 'Create a DB')}
       </button>
     </div>

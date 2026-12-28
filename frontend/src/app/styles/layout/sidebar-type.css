@@ -2,11 +2,11 @@
 .gnosi-sidebar-section-title {
   color: var(--text-secondary);
   font-family: inherit;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: normal;
   line-height: 1.5;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 /* Canonical type scale for Vault sidebar navigation. Keep it independent of
@@ -65,4 +65,23 @@
   font-family: var(--font-sans);
   font-size: var(--vault-sidebar-row-font-size, 0.875rem);
   line-height: var(--vault-sidebar-row-line-height, 1.25rem);
+}
+
+.vault-page-row__actions:not([hidden]) {
+  display: flex;
+}
+
+/* Return the unused action space to the title. Keeping actions in normal
+   flow when visible also handles read-only rows and arbitrary indentation. */
+@media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+  .vault-page-row .vault-page-row__expand {
+    min-width: 1.5rem;
+  }
+
+  .vault-page-row:not(:hover, :focus-within) .vault-page-row__actions:not([data-open="true"]) {
+    width: 0;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
 }

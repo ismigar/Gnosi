@@ -22,11 +22,11 @@ export interface SortableDocumentTabProps {
 
 function tabClassName(isActive: boolean, isSplit: boolean, compact: boolean): string {
     const sizing = compact
-        ? 'min-w-[104px] max-w-[188px] flex-1 basis-[156px] px-2.5 py-1 text-xs'
+        ? 'min-w-[104px] max-w-[188px] flex-1 basis-[156px] px-2.5 py-1 text-[13px]'
         : 'min-w-[108px] max-w-[192px] flex-1 basis-[168px] px-3 py-1.5 text-sm';
-    const base = `group flex ${sizing} cursor-pointer select-none items-center gap-1.5 rounded-t-md border-b-2 font-medium transition-colors `;
+    const base = `group flex ${sizing} cursor-pointer select-none items-center gap-1.5 border-b-2 font-medium transition-colors `;
     if (isActive) {
-        return `${base}border-[var(--gnosi-blue)] bg-[var(--bg-primary)] text-[var(--sidebar-item-active-text)] shadow-sm`;
+        return `${base}border-[var(--sidebar-item-active-text)] text-[var(--sidebar-item-active-text)]`;
     }
     if (isSplit) return `${base}border-purple-400 bg-purple-50/10 text-purple-700 dark:text-purple-300`;
     return `${base}border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)]`;

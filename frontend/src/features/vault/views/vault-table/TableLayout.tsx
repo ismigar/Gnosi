@@ -81,6 +81,7 @@ export function TableLayout({ model }: { model: TableController; }) {
         <div
           ref={tableContainerRef}
           data-vault-table-scroll
+          data-list-view={isListView}
           tabIndex={-1}
           onFocus={claimKeyboard}
           onKeyDown={event => {

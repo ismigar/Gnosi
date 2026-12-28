@@ -136,7 +136,7 @@
 }
 .gnosi-visit-buttons button:has(span),
 .gnosi-visit-buttons button:hover:not(:disabled) {
-  color: var(--gnosi-primary);
+  color: var(--focus-outline-color);
   background: color-mix(in srgb, var(--gnosi-primary) 9%, transparent);
 }
 .gnosi-visit-buttons span {
@@ -151,7 +151,24 @@
   .gnosi-visit-buttons span { display: none; }
 }
 @media (pointer: coarse) {
-  .gnosi-visit-buttons button { min-width: 40px; min-height: 40px; }
+  .gnosi-visit-buttons button { min-width: var(--control-height-touch); min-height: var(--control-height-touch); }
 }
 .settings-sidebar-header .gnosi-visit-buttons { margin-bottom: 12px; }
 .settings-sidebar-header .gnosi-visit-buttons span { max-width: 154px; }
+
+@media (max-width: 768px) {
+  .app-header__title-row {
+    flex-wrap: wrap;
+    gap: 0.125rem 0.5rem;
+  }
+
+  .app-header__title-row .gnosi-vault-badge {
+    max-width: 100%;
+    border: 0;
+    background: none;
+    padding: 0;
+    min-height: 1rem;
+    color: var(--text-secondary);
+    font-weight: 400;
+  }
+}

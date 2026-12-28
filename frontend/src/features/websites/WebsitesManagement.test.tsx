@@ -81,6 +81,18 @@ describe('Website and hosting management', () => {
     expect(api.saveSite).not.toHaveBeenCalled();
   });
 
+  it('offers creation at the welcome message without an empty site selector', async () => {
+    vi.mocked(api.listSites).mockResolvedValue([]);
+    const view = mountTestComponent(<WebsitesPage />); await settle();
+    const welcome = view.container.querySelector<HTMLElement>('.websites-welcome');
+    if (!welcome) throw new Error('Missing website welcome message');
+    expect(welcome.textContent).toContain('websites.noSites');
+    expect(view.container.querySelector('select')).toBeNull();
+    act(() => { button(welcome, 'websites.createSite').click(); }); await settle();
+    expect(document.body.querySelector('[role="dialog"][aria-label="websites.createSite"]')).not.toBeNull();
+    expect(api.createSite).not.toHaveBeenCalled();
+  });
+
   it('selects a remaining website after removing the selected website', async () => {
     const other = { ...structuredClone(base), id: 'other-site', name: 'Other website' };
     vi.mocked(api.listSites).mockResolvedValue([structuredClone(base), other]);

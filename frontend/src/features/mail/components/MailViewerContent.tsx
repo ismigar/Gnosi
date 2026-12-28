@@ -13,7 +13,7 @@ export function MailViewerContent({ controller }: { readonly controller: MailVie
   return (
     <div className="flex-1 overflow-y-auto overflow-x-hidden scrollbar-hide" data-role="mail-viewer-scroll">
       <div className="max-w-5xl mx-auto px-6 lg:px-12 pt-8">
-        <h1 className="text-2xl font-extrabold text-[var(--text-primary)] leading-tight mb-3 tracking-tight">{controller.mailData?.subject}</h1>
+        <h1 className="text-2xl font-extrabold text-[var(--text-primary)] leading-tight mb-3 tracking-tight [overflow-wrap:anywhere]">{controller.mailData?.subject}</h1>
         <div className="flex flex-wrap gap-2 items-center mb-6">
           <div className="flex items-center gap-1.5 bg-[var(--bg-secondary)] px-2 py-1 rounded-lg border border-[var(--border-primary)]">
             <Tag className="text-[var(--text-secondary)]" size={11} />

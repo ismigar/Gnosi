@@ -4,8 +4,7 @@ import { RefreshButton } from '../../../shared/ui/actions/RefreshButton';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
-import { Bot, Settings2 } from 'lucide-react';
-import { SettingsSectionTabs } from '../../../shared/ui/settings/SettingsSectionTabs';
+import { ShieldCheck } from 'lucide-react';
 import { fetchConfiguration } from '../../../shared/api/configuration';
 import { useActiveVaultId } from '../../../shared/hooks/useActiveVaultId';
 import { useAIResources } from './useAIResources';
@@ -68,11 +67,22 @@ export function AIActivityPanel({ tab, aiEnabled, automationsEnabled, canEdit, s
     const openRuns = (id: string) => { setParams({ tab: 'history', automation: id }, { replace: true }); };
     const available = aiEnabled && automationsEnabled;
     return <div className="ai-activity-panel ai-resources-panel">
+        {aiEnabled && tab !== 'approvals' && !resources.loading && !resources.error && !resources.resourceErrors.approvals && resources.approvals.length > 0 && (
+            <button type="button" className="btn-gnosi btn-gnosi-secondary self-start" onClick={() => { setParams({ tab: 'approvals' }, { replace: true }); }}>
+                <ShieldCheck size={16} aria-hidden="true" />
+                {t('activity.approvals')} ({resources.approvals.length})
+            </button>
+        )}
         {tab === 'schedulers' && <>
-            <SettingsSectionTabs activeId={kind} ariaLabel={t('activity.origin')} items={[
-                ...(available ? [{ id: 'personal', icon: Bot, label: t('activity.personal') }] : []),
-                ...(automationsEnabled ? [{ id: 'system', icon: Settings2, label: t('activity.system') }] : []),
-            ]} onChange={value => { setParams({ tab, kind: value }, { replace: true }); }} />
+            {available ? (
+                <label className="activity-origin">
+                    {t('activity.origin')}
+                    <select className="gnosi-select" value={kind} onChange={event => { setParams({ tab, kind: event.target.value }, { replace: true }); }}>
+                        <option value="personal">{t('activity.personal')}</option>
+                        <option value="system">{t('activity.system')}</option>
+                    </select>
+                </label>
+            ) : automationsEnabled && <h3>{t('activity.system')}</h3>}
             {kind === 'system' ? (automationsEnabled ? systemPanel : <p>{t('activity.plugins_required')}</p>) : <>
                 {!available ? <p>{t('activity.plugins_required')}</p> : <>
                     <CatalogError error={resources.error || resources.resourceErrors.automations || configError} onRetry={async () => { setConfigVersion(value => value + 1); await resources.reload(); }} />

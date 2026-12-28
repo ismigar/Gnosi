@@ -61,7 +61,6 @@ export function ViewTabs({
 }: ViewTabsProps) {
     const { t } = useTranslation();
     const containerRef = useRef<HTMLDivElement>(null);
-    const actionsRef = useRef<HTMLDivElement>(null);
     const addViewButtonRef = useRef<HTMLButtonElement>(null);
     const [visibleCount, setVisibleCount] = useState(views.length || 1);
     const [showOverflow, setShowOverflow] = useState(false);
@@ -106,13 +105,15 @@ export function ViewTabs({
         if (!container) return undefined;
         return observeElementResize(container, (entries) => {
             for (const entry of entries) {
-                const actionsWidth = actionsRef.current?.offsetWidth ?? 210;
-                const availableForTabs = entry.contentRect.width - actionsWidth - 40;
-                const count = Math.max(1, Math.floor((availableForTabs - 60) / 184));
+                // Observe the actual tab strip. Search and creation controls may wrap
+                // onto a separate line or resize while the pane width stays fixed.
+                const tabWidth = 144 + 4; // tab and gap
+                const controls = 2 * (44 + 4); // overflow and add, including touch targets
+                const count = Math.max(1, Math.floor((entry.contentRect.width - controls) / tabWidth));
                 setVisibleCount(count);
             }
         });
-    }, [actionsRef, tabViews.length]);
+    }, []);
 
     const handleDragEnd = (event: DragEndEvent): void => {
         const { active, over } = event;
@@ -126,17 +127,14 @@ export function ViewTabs({
     const displayViews = displayedTabViews(tabViews, activeViewId, visibleCount);
 
     return (
-        <div
-            className="flex items-end justify-between px-2 md:px-4 min-w-0"
-            ref={containerRef}
-        >
-            <div className="flex items-center flex-1 min-w-0 pr-2 md:pr-4">
+        <div className="flex flex-wrap-reverse items-end justify-between gap-x-2 gap-y-1 px-2 md:px-4 min-w-0">
+            <div className="flex items-center grow basis-[240px] min-w-0" ref={containerRef}>
                 <DndContext
                     sensors={sensors}
                     collisionDetection={closestCenter}
                     onDragEnd={handleDragEnd}
                 >
-                    <div className="flex items-end gap-1 flex-1 pb-0 relative min-w-0">
+                    <div className="flex items-center gap-1 flex-1 relative min-w-0">
                         <SortableContext
                             items={displayViews.map((view) => view.id)}
                             strategy={horizontalListSortingStrategy}
@@ -145,6 +143,7 @@ export function ViewTabs({
                                 <SortableTab
                                     key={view.id}
                                     view={view}
+                                    single={visibleCount === 1}
                                     tableViews={views}
                                     isActive={activeViewId === view.id}
                                     onSelect={onViewSelect}
@@ -158,8 +157,9 @@ export function ViewTabs({
                                     onClick={() => {
                                         setShowOverflow((visible) => !visible);
                                     }}
-                                    className={`p-1 mb-2 rounded transition-colors ${showOverflow
-                                        ? 'bg-[var(--bg-tertiary)] text-[var(--gnosi-blue)]'
+                                    aria-expanded={showOverflow}
+                                    className={`vault-view-action shrink-0 ${showOverflow
+                                        ? 'bg-[var(--bg-tertiary)] text-[var(--gnosi-link)]'
                                         : 'text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]'}`}
                                     title={t('views_header.more_views')}
                                 >
@@ -171,7 +171,7 @@ export function ViewTabs({
                                             className="fixed inset-0 z-40"
                                             onClick={closeOverflow}
                                         />
-                                        <div className="absolute top-full left-0 mt-1 w-60 bg-[var(--bg-primary)] border border-[var(--border-primary)] rounded-lg shadow-xl z-50 py-1 animate-in fade-in zoom-in-95 duration-100">
+                                        <div className="absolute top-full right-0 mt-1 w-60 max-w-[calc(100vw-2rem)] bg-[var(--bg-primary)] border border-[var(--border-primary)] rounded-lg shadow-xl z-50 py-1 animate-in fade-in zoom-in-95 duration-100">
                                             <div className="px-3 py-1.5 text-[10px] font-semibold text-[var(--text-tertiary)] uppercase tracking-wider">
                                                 {t('views_header.other_views')}
                                             </div>
@@ -206,17 +206,14 @@ export function ViewTabs({
                             aria-label={t('views_header.add_view')}
                             aria-haspopup="dialog"
                             aria-expanded={isAddingView}
-                            className="p-1 ml-1 mb-2 rounded text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] transition-colors"
+                            className="vault-view-action shrink-0"
                         >
                             <Plus size={16} />
                         </button>
                     </div>
                 </DndContext>
             </div>
-            <div
-                className="flex items-center gap-1 md:gap-2 mb-2 shrink-0 ml-1 md:ml-2"
-                ref={actionsRef}
-            >
+            <div className="ml-auto mb-1 flex max-w-full flex-wrap items-center justify-end gap-1 md:gap-2">
                 {actions}
             </div>
             {isAddingView && viewPopoverLayout && (

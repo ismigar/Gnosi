@@ -8,6 +8,7 @@ import {
   type SocialStream,
 } from '../../../shared/api/social';
 import AddStreamModal from './AddStreamModal';
+import Column from './Column';
 import Composer from './Composer';
 import PostCard from './PostCard';
 import Scheduler from './Scheduler';
@@ -133,6 +134,19 @@ function setInputValue(input: HTMLTextAreaElement, value: string): void {
 
 
 describe('social controls', () => {
+  it('identifies an empty stream once and keeps refresh available', () => {
+    const refresh = vi.fn();
+    act(() => {
+      root.render(<Column network="scheduled" title="Scheduled" icon={<span data-stream-icon />} onRefresh={refresh} />);
+    });
+    expect(container.querySelectorAll('[data-stream-icon]')).toHaveLength(1);
+    expect(container.textContent).toContain('No recent posts');
+    const button = container.querySelector<HTMLButtonElement>('[aria-label="Refresh"]');
+    if (!button) throw new Error('Refresh is missing');
+    act(() => { button.click(); });
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
   it('turns a quick schedule option into the same local date and time', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 7, 29, 10, 0, 0));

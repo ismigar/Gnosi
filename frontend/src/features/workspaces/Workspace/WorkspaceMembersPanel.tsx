@@ -230,7 +230,7 @@ export function WorkspaceMembersPanel({
                         onClick={() => {
                             setShowAddForm(true);
                         }}
-                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-md bg-[var(--gnosi-primary)] text-white hover:opacity-90"
+                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-md bg-[var(--gnosi-action-bg)] text-white hover:opacity-90"
                     >
                         <UserPlus size={13} />
                         {t('workspace.invite', { defaultValue: "Invite" })}
@@ -263,7 +263,7 @@ export function WorkspaceMembersPanel({
                     <LoadingIndicator>{t('common.loading', { defaultValue: "Loading..." })}</LoadingIndicator>
                 </div>
             ) : (
-                <div className="rounded-md border border-[var(--border-primary)] overflow-hidden">
+                <div className="rounded-md border border-[var(--border-primary)] overflow-x-auto">
                     <table className="w-full text-sm">
                         <thead className="bg-[var(--bg-secondary)]/40 text-xs text-[var(--text-secondary)] uppercase">
                             <tr>

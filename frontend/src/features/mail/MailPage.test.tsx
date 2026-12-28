@@ -111,11 +111,6 @@ vi.mock('react-i18next', () => ({
 }));
 
 
-vi.mock('../../shared/hooks/useMediaQuery', () => ({
-  useMediaQuery: (): boolean => mocks.compact,
-}));
-
-
 vi.mock('./hooks/useMailTags', () => ({
   MailTagsProvider: ({ children }: { readonly children: ReactNode }) => children,
 }));
@@ -305,12 +300,11 @@ beforeEach(() => {
     INBOX: { total: 5, unread: 2 },
   });
   mocks.moveMailMessage.mockResolvedValue({ status: 'success' });
-  Object.defineProperty(window, 'matchMedia', {
-    configurable: true,
-    value: (query: string) => ({
-      matches: mocks.compact && query === '(max-width: 767px)',
-    }),
-  });
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: mocks.compact && query === '(max-width: 768px)',
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -322,6 +316,7 @@ afterEach(() => {
     root.unmount();
   });
   container.remove();
+  vi.unstubAllGlobals();
 });
 
 

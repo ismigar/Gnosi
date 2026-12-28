@@ -109,12 +109,14 @@ export function TablePane({ dashboard: d, tableId, mode }: Props) {
     onEditSchema={editBodySchema}
   />);
   const wrapper = VIEW_WRAPPERS[view.type];
+  const tableName = table?.title || table?.name || d.t('common.table');
   return <div className={inline ? 'flex-1 flex flex-col overflow-hidden min-w-0 bg-[var(--bg-primary)]'
     : split ? 'h-full flex flex-col bg-white border-l border-slate-200 shadow-xl overflow-hidden min-w-[350px]'
       : 'h-full flex flex-col bg-white'}>
     <VaultViewsHeader
       {...headerExtra}
-      tableName={table?.title || table?.name || d.t('common.table')}
+      tableName={tableName}
+      titleActions={<TableFormsButton tableId={tableId} tableName={tableName} />}
       recordCount={current?.total ?? 0}
       filteredRecords={results}
       notes={bodyNotes}
@@ -154,7 +156,6 @@ export function TablePane({ dashboard: d, tableId, mode }: Props) {
       templates={templates}
       {...(split ? { onClose: () => { d.setSplitTableIds(previous => previous.filter(id => id !== tableId)); } } : {})}
     />
-    <TableFormsButton tableId={tableId} tableName={table?.title || table?.name || d.t('common.table')} />
     <ExposedFilters controls={exposedFilters} schema={mergedSchema} disabled={wholeTable} />
     {failed ? <div role="alert">{d.t('errors.load_view', 'Error loading the view')}
       <RefreshButton label={d.t('common.retry', 'Retry')} onClick={() => { void d.fetchPagesByTable(tableId); }} />

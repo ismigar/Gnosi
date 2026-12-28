@@ -10,7 +10,7 @@ import i18n from '../../../shared/i18n/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ConfigurationDocument } from '../../../shared/api/configuration';
 
-import type { MinimapRenderer } from '../../../shared/graph/minimap/minimapRuntime';
+import type { ViewerRenderer } from '../../../shared/graph/viewer/types';
 import { useConfigChanged } from '../../../shared/platform/configEvents';
 import { logError, notifyError } from '../../../shared/notifications/notifyError';
 import type { VaultGlobalIndex, VaultRegistryRecord } from '../../../shared/api/vaults';
@@ -89,7 +89,7 @@ export function useGraphPageController() {
   const refetchConfiguration = configurationQuery.refetch;
   const refetchGraph = graphQuery.refetch;
   const [graphInstance, setGraphInstance] = useState<GraphPageGraph | null>(null);
-  const [rendererInstance, setRendererInstance] = useState<MinimapRenderer | null>(null);
+  const [rendererInstance, setRendererInstance] = useState<ViewerRenderer | null>(null);
   const [isDarkMode, setIsDarkMode] = useState(
     () => document.documentElement.classList.contains('dark'),
   );

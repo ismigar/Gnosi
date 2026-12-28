@@ -44,9 +44,9 @@ export function MailThread({ controller }: { readonly controller: MailViewerCont
           : '';
         return (
           <div className={`rounded-xl overflow-hidden border transition-all ${sent ? 'border-[var(--gnosi-blue)]/40 bg-[var(--sidebar-item-active)]/40' : 'border-[var(--border-primary)] bg-[var(--bg-primary)]'}`} key={identity}>
-            <button className="w-full flex items-center gap-3 px-4 py-3 hover:bg-[var(--bg-secondary)]/60 transition-colors text-left" onClick={() => { controller.toggleThreadMessage(message); }} type="button">
-              <ContactAvatar name={cleanMailAddress(message.sender)} email={message.sender} borderRadius={12} />
-              <div className="flex-1 min-w-0">
+            <button className="w-full flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-[var(--bg-secondary)]/60 transition-colors text-left" onClick={() => { controller.toggleThreadMessage(message); }} type="button">
+              <ContactAvatar name={cleanMailAddress(message.sender)} email={message.sender} />
+              <div className="grow basis-40 min-w-0 [overflow-wrap:anywhere]">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className={`text-[13px] font-bold ${sent ? 'text-[var(--gnosi-blue)]' : 'text-[var(--text-primary)]'}`}>{sender}</span>
                   {sent && <span className="text-[10px] font-bold text-[var(--gnosi-blue)]/60 uppercase tracking-wider">{t('mail.sent_badge', 'sent')}</span>}
@@ -59,7 +59,7 @@ export function MailThread({ controller }: { readonly controller: MailViewerCont
                   </div>
                 )}
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="ms-auto flex items-center gap-2 shrink-0">
                 <span className="text-[11px] text-[var(--text-secondary)] font-medium">{date}</span>
                 <ChevronDown className={`text-[var(--text-secondary)] transition-transform ${expanded ? 'rotate-180' : ''}`} size={14} />
               </div>

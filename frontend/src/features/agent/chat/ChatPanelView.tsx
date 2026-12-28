@@ -1,5 +1,6 @@
 import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
+import { useMediaQuery } from '../../../shared/hooks/useMediaQuery';
 import { AgentWorkspacePanel } from '../../agent-workspace';
 import { PromptQueue } from './QueuedPromptsPanel';
 import { ConversationLearning } from '../../agent-learning';
@@ -34,6 +35,10 @@ export function ChatPanelView({ controller }: { controller: ReturnType<typeof us
         pendingConfirmation, cancelPendingAction, confirmPendingAction, pendingRewindIndex,
         confirmConversationRewind
     } = controller;
+    const [dockRequested, setDockRequested] = useState(false);
+    const wideWindow = useMediaQuery('(min-width: 1152px)');
+    const canDock = !embedded && !isMinimized && wideWindow;
+    const docked = canDock && dockRequested;
     const learningVisible = showLearning && !notebookId && !readOnly;
     const learningButton = useRef<HTMLButtonElement>(null);
     const latestSpeech = spokenReply(messages);
@@ -44,26 +49,27 @@ export function ChatPanelView({ controller }: { controller: ReturnType<typeof us
 
     return (
         <div
-            className={embedded ? 'gnosi-embedded-chat' : 'gnosi-floating-panel gnosi-floating-panel--chat'}
+            className={embedded ? 'gnosi-embedded-chat' : docked ? 'gnosi-docked-chat' : 'gnosi-floating-panel gnosi-floating-panel--chat'}
             tabIndex={0}
             onKeyDown={learningVisible ? undefined : handleChatKeyDown}
             style={{
-            position: embedded ? 'relative' : 'fixed',
+            position: docked ? 'static' : embedded ? 'relative' : 'fixed',
+            flex: docked ? '0 0 min(30vw, 400px)' : undefined,
             bottom: embedded ? 'auto' : 'max(16px, env(safe-area-inset-bottom))',
             right: embedded ? 'auto' : 'max(16px, env(safe-area-inset-right))',
-            zIndex: embedded ? 'auto' : 'var(--z-floating)',
+            zIndex: embedded || docked ? 'auto' : 'var(--z-floating)',
             width: embedded ? '100%' : (isMinimized ? '200px' : 'min(400px, calc(100vw - 2rem))'),
-            height: embedded ? '100%' : (isMinimized ? '50px' : '600px'),
+            height: embedded || docked ? '100%' : (isMinimized ? '50px' : '600px'),
             minHeight: embedded ? '420px' : undefined,
-            maxHeight: embedded ? 'none' : 'calc(100vh - 100px)',
+            maxHeight: embedded || docked ? 'none' : 'calc(100vh - 100px)',
             backgroundColor: 'var(--bg-primary, white)',
-            borderRadius: embedded ? '14px' : '20px', boxShadow: embedded ? 'none' : '0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04)',
+            borderRadius: docked ? 0 : embedded ? '14px' : '20px', boxShadow: embedded || docked ? 'none' : '0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04)',
             display: 'flex', flexDirection: 'column', overflow: 'hidden',
             border: '1px solid var(--settings-border, #e5e7eb)',
-            transition: 'all 0.3s ease-in-out'
+            transition: docked ? 'none' : 'height 0.3s ease-in-out'
             }}
         >
-            <ChatHeader embedded={embedded} isMinimized={isMinimized} isLoading={isLoading || isRewinding || readOnly || isUploadingAttachment} runtimeLimited={runtimeLimited} agentHasModel={agentHasModel} agentIcon={agentIcon} agentName={agentName} selectedAgentId={selectedProfileId} runtimeStatusLabel={runtimeStatusLabel} agentModel={agentModel} runtimeStatusHelp={runtimeStatusHelp} agentList={agentList} archiveCurrentSession={archiveCurrentSession} setIsMinimized={setIsMinimized} setSelectedAgentId={setSelectedAgentId} setShowSessionsView={setShowSessionsView} setIsOpen={setIsOpen} />
+            <ChatHeader docked={docked} onToggleDock={canDock ? () => { setDockRequested(value => !value); } : undefined} embedded={embedded} isMinimized={isMinimized} isLoading={isLoading || isRewinding || readOnly || isUploadingAttachment} runtimeLimited={runtimeLimited} agentHasModel={agentHasModel} agentIcon={agentIcon} agentName={agentName} selectedAgentId={selectedProfileId} runtimeStatusLabel={runtimeStatusLabel} agentModel={agentModel} runtimeStatusHelp={runtimeStatusHelp} agentList={agentList} archiveCurrentSession={archiveCurrentSession} setIsMinimized={setIsMinimized} setSelectedAgentId={setSelectedAgentId} setShowSessionsView={setShowSessionsView} setIsOpen={setIsOpen} />
 
             {!isMinimized && (
                 <>

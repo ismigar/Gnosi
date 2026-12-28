@@ -81,13 +81,21 @@ describe('graph Sidebar', () => {
             throw new Error('Expected graph sidebar controls were not rendered');
         }
 
+        const advanced = semantic.closest('details');
+        const summary = advanced?.querySelector('summary');
+        if (!advanced || !summary) throw new Error('Missing advanced graph controls');
+        expect(advanced.open).toBe(false);
+        expect(advanced.contains(search)).toBe(false);
+        expect(summary.textContent).toContain('Path search');
         act(() => {
             search.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }));
+            summary.click();
             pathButton.click();
             clearButton.click();
             semantic.click();
         });
 
+        expect(advanced.open).toBe(true);
         expect(onSearchSubmit).toHaveBeenCalledWith('research');
         expect(onPathfindingModeChange).toHaveBeenCalledWith(false);
         expect(onClearPath).toHaveBeenCalledOnce();

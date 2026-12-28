@@ -294,11 +294,11 @@ function OpenGlobalSearchModal({
   const isSaved = saved.some((entry) => entry.query === query.trim());
 
   return (
-    <ModalPortal layer="command"><div className="fixed inset-0 z-[var(--z-command)] flex items-start justify-center pt-[15vh] px-4 sm:p-0">
-      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity" />
+    <ModalPortal layer="command"><div className="fixed inset-0 z-[var(--z-command)] flex items-start justify-center pt-[10dvh] px-4">
+      <div className="fixed inset-0 bg-black/40 backdrop-blur-sm transition-opacity" />
       <div
         ref={panelRef}
-        className="relative bg-[var(--bg-primary)] rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col font-sans border border-[var(--border-primary)]"
+        className="relative bg-[var(--bg-primary)] rounded-xl shadow-2xl w-full max-w-2xl max-h-[80dvh] overflow-hidden flex flex-col font-sans border border-[var(--border-primary)]"
         role="dialog"
         aria-modal="true"
         aria-label={t('common.search', 'Search')}

@@ -13,7 +13,7 @@
 .app-menu-settings__row:hover { background: var(--sidebar-item-hover); }
 .app-menu-settings__identity { min-width: 0; display: flex; align-items: center; gap: 12px; color: var(--text-primary); font-weight: 650; }
 .app-menu-settings__icon { width: 34px; height: 34px; flex: 0 0 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--sidebar-item-active); color: var(--sidebar-item-active-text); }
-.app-menu-settings__status { padding: 4px 9px; border-radius: 999px; background: var(--settings-sidebar-bg); color: var(--text-secondary); font-size: 0.72rem; font-weight: 700; }
+.app-menu-settings__status { padding: 4px 9px; border-radius: 999px; background: var(--sidebar-bg); color: var(--text-secondary); font-size: 0.72rem; font-weight: 700; }
 .app-menu-settings__actions { display: flex; align-items: center; gap: 3px; }
 .app-menu-settings__actions button { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 9px; background: transparent; color: var(--text-secondary); cursor: pointer; }
 .app-menu-settings__actions button:hover:not(:disabled) { background: var(--sidebar-item-active); color: var(--text-primary); }
@@ -36,7 +36,7 @@
     width: 100vw;
     height: 100vh;
     background: rgba(0, 0, 0, 0.2);
-    backdrop-filter: blur(12px);
+    backdrop-filter: blur(4px);
     z-index: var(--z-modal);
     display: none;
     opacity: 0;
@@ -59,14 +59,13 @@
     max-width: 1240px;
     height: 88vh;
     background: var(--settings-bg);
-    border-radius: 40px;
+    border-radius: var(--radius-xl);
     z-index: var(--z-modal);
     display: none;
     flex-direction: column;
     overflow: hidden;
-    box-shadow: 0 40px 100px -20px rgba(0, 0, 0, 0.15);
+    box-shadow: var(--shadow-raised);
     border: 1px solid var(--settings-border);
-    backdrop-filter: blur(40px);
     opacity: 0;
     pointer-events: none;
     transition: all 0.5s cubic-bezier(0.19, 1, 0.22, 1);
@@ -91,7 +90,7 @@
     min-height: 0;
     background: var(--settings-sidebar-bg);
     border-inline-end: 1px solid var(--settings-border);
-    padding: 40px 20px;
+    padding: 20px;
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -101,7 +100,7 @@
 }
 
 .settings-sidebar-header {
-    padding: 0 10px 32px 10px;
+    padding: 0 10px 12px;
 }
 
 .settings-sidebar-brand {
@@ -123,8 +122,8 @@
 }
 
 .settings-sidebar-title {
-    font-size: 1.5rem;
-    font-weight: 800;
+    font-size: 1.3125rem;
+    font-weight: 650;
     margin: 0;
     color: var(--text-primary);
     letter-spacing: -0.03em;
@@ -187,41 +186,44 @@
 .settings-content-wrap {
     max-width: 860px;
     margin: 0 auto;
-    padding: 80px 40px;
+    padding: 28px 64px 48px 40px;
 }
 
 /* Close Button Positioning */
 .settings-close-btn {
     position: absolute;
-    top: 32px;
-    inset-inline-end: 32px;
+    top: 20px;
+    inset-inline-end: 16px;
     z-index: 100;
 }
 
 /* Section Styling */
 .settings-section {
-    margin-bottom: 64px;
+    margin-bottom: 2rem;
 }
 
 .settings-section-title-wrap {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 32px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 12px;
 }
 
 .settings-section-icon-wrap {
-    color: var(--gnosi-primary);
+    color: var(--text-secondary);
     display: flex;
-    padding: 10px;
-    background: color-mix(in srgb, var(--gnosi-primary) 8%, transparent);
-    border-radius: 14px;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    flex-shrink: 0;
 }
 
 .settings-section-title {
     margin: 0;
-    font-size: 1.4rem;
-    font-weight: 800;
+    font-size: 1.3125rem;
+    font-weight: 650;
     letter-spacing: -0.02em;
     color: var(--text-primary);
 }
@@ -234,6 +236,7 @@
 
 .settings-filter-tabs {
     display: flex;
+    flex-wrap: wrap;
     gap: 6px;
     margin: -6px 0 14px;
 }
@@ -253,7 +256,7 @@
 .settings-filter-tabs button.is-active {
     border-color: var(--gnosi-primary);
     background: color-mix(in srgb, var(--gnosi-primary) 10%, transparent);
-    color: var(--gnosi-primary);
+    color: var(--focus-outline-color);
 }
 
 .social-network-tabs {

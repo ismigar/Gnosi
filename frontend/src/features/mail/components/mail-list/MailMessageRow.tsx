@@ -1,7 +1,6 @@
 import {
   Archive,
   FolderInput,
-  MoreVertical,
   Paperclip,
   Star,
   Tag,
@@ -21,6 +20,7 @@ import {
 import type { MailListMessage } from './mailListTypes';
 import type { MailListController } from './useMailListController';
 import type { MailMessagePreviewController } from './useMailMessagePreview';
+import './MailMessageRow.css';
 
 
 interface MailMessageRowProps {
@@ -47,6 +47,8 @@ export function MailMessageRow({
   const messageIdentity = mailListMessageIdentity(message);
   const isFocused = controller.focusedIndex === index;
   const isSelected = controller.selectedIds.has(messageIdentity);
+  const unread = message.thread_unread ?? (message.is_read ? 0 : 1);
+  const showSnippet = controller.effectiveConfig.showSnippet && Boolean(message.snippet);
   const assignedTagIds = controller.messageTags[messageIdentity] ?? [];
 
   return (
@@ -70,12 +72,12 @@ export function MailMessageRow({
           y: event.clientY,
         });
       }}
-      className={`group flex items-center px-4 py-2 cursor-pointer border-b border-[var(--border-primary)] transition-colors
+      className={`group px-4 py-2 cursor-pointer border-b border-[var(--border-primary)] transition-colors
         ${isFocused ? 'ring-1 ring-inset ring-[var(--gnosi-blue)]' : ''}
         ${selectedMailIdentity === messageIdentity || isSelected ? 'bg-[var(--mail-row-selected)]' : isFocused ? 'bg-[var(--bg-secondary)]' : 'hover:bg-[var(--bg-secondary)]'}`}
     >
-      <div className="flex items-center gap-3 w-full relative">
-        <div className="flex items-center gap-2 min-w-[200px] max-w-[260px]">
+      <div className="mail-message-row items-center">
+        <div className="grid place-items-center">
           <input
             type="checkbox"
             checked={isSelected}
@@ -88,13 +90,16 @@ export function MailMessageRow({
             aria-label={t('mail.select_message', 'Select message {{subject}}', {
               subject: message.subject || t('common.untitled'),
             })}
-            className={`w-4 h-4 rounded border-[var(--border-primary)] text-[var(--gnosi-blue)] focus:ring-[var(--gnosi-blue)] transition-opacity shrink-0 ${isSelected || isFocused ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
+            aria-description={unread ? t('home_canvas.apps.mail.count', { count: unread }) : undefined}
+            className={`peer col-start-1 row-start-1 w-4 h-4 rounded border-[var(--border-primary)] text-[var(--gnosi-blue)] focus:ring-[var(--gnosi-blue)] transition-opacity ${isSelected || isFocused ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'}`}
           />
-          {Boolean(message.thread_unread) && !isSelected && (
-            <div className="w-1.5 h-1.5 rounded-full bg-[var(--gnosi-blue)] shrink-0 group-hover:hidden" />
+          {unread > 0 && !isSelected && !isFocused && (
+            <span aria-hidden="true" className="pointer-events-none col-start-1 row-start-1 w-1.5 h-1.5 rounded-full bg-[var(--gnosi-blue)] group-hover:hidden peer-focus:hidden" />
           )}
-          <ContactAvatar name={cleanMailSender(message.sender)} email={message.sender} size={28} />
-          <span className={`text-[13.5px] truncate ${message.thread_unread ? 'font-bold text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'}`}>
+        </div>
+        <ContactAvatar name={cleanMailSender(message.sender)} email={message.sender} size={28} />
+        <div className="flex items-center gap-2 min-w-0">
+          <span className={`text-[13.5px] truncate ${unread ? 'font-bold text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'}`}>
             {message.thread_senders && message.thread_senders.length > 1
               ? `${message.thread_senders.slice(0, 2).join(', ')}${message.thread_senders.length > 2 ? '…' : ''}`
               : cleanMailSender(message.sender) || t('mail.unknown_sender', 'Unknown')}
@@ -106,36 +111,38 @@ export function MailMessageRow({
           )}
         </div>
 
-        <div className="flex-1 flex items-center gap-3 min-w-0">
-          <span className={`text-[13.5px] truncate shrink-0 max-w-[220px] ${!message.is_read ? 'font-bold text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'}`}>
-            {message.subject || `(${t('common.untitled')})`}
-          </span>
-          {controller.effectiveConfig.showSnippet && (
-            <span className="text-[13px] text-[var(--text-secondary)] truncate opacity-70">
-              {message.snippet}
+        <div className="mail-message-row__content flex items-center gap-2 min-w-0">
+          <div className="flex-1 flex items-center gap-2 min-w-0">
+            <span className={`text-[13.5px] text-[var(--text-primary)] truncate shrink-0 ${showSnippet ? 'max-w-[70%]' : 'max-w-full'} ${unread ? 'font-bold' : ''}`}>
+              {message.subject || `(${t('common.untitled')})`}
             </span>
-          )}
-        </div>
-
-        {assignedTagIds.length > 0 && (
-          <div className="flex items-center gap-1 shrink-0 max-w-[140px] overflow-hidden">
-            {assignedTagIds.slice(0, 2).map((tagId) => {
-              const tag = controller.tags.find((candidate) => candidate.id === tagId);
-              return tag ? <TagPill key={tagId} tag={tag} /> : null;
-            })}
-            {assignedTagIds.length > 2 && (
-              <span style={{ color: 'var(--text-secondary)', fontSize: 10 }}>
-                +{assignedTagIds.length - 2}
+            {showSnippet && (
+              <span className="text-[13px] text-[var(--text-secondary)] truncate">
+                {message.snippet}
               </span>
             )}
           </div>
-        )}
 
-        <div className="flex items-center gap-3 shrink-0 ml-4">
+          {assignedTagIds.length > 0 && (
+            <div className="flex items-center gap-1 shrink-0 max-w-[min(140px,35%)] overflow-hidden">
+              {assignedTagIds.slice(0, 2).map((tagId) => {
+                const tag = controller.tags.find((candidate) => candidate.id === tagId);
+                return tag ? <TagPill key={tagId} tag={tag} /> : null;
+              })}
+              {assignedTagIds.length > 2 && (
+                <span style={{ color: 'var(--text-secondary)', fontSize: 10 }}>
+                  +{assignedTagIds.length - 2}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="mail-message-row__meta relative flex items-center gap-1">
           {message.has_attachments && (
             <Paperclip size={14} className="text-[var(--text-secondary)]" />
           )}
-          <div className={`flex items-center gap-0.5 transition-opacity ${(selectedMailIdentity || isComposing) ? 'opacity-0 pointer-events-none' : 'opacity-0 group-hover:opacity-100'}`}>
+          <div className={selectedMailIdentity || isComposing ? 'hidden' : 'mail-message-row__actions flex items-center gap-0.5'}>
             <button
               title={message.is_starred
                 ? t('mail.unstar', 'Remove star')
@@ -236,14 +243,10 @@ export function MailMessageRow({
             />
           )}
           {controller.effectiveConfig.showTimestamp && (
-            <span className="text-[12px] font-medium text-[var(--text-secondary)] min-w-[42px] text-right">
+            <span className="text-[12px] font-medium text-[var(--text-secondary)] whitespace-nowrap text-end">
               {formatMailListTimestamp(message.timestamp)}
             </span>
           )}
-          <MoreVertical
-            size={15}
-            className={`text-[var(--text-secondary)] transition-opacity ${selectedMailIdentity ? 'opacity-0' : 'opacity-0 group-hover:opacity-100'}`}
-          />
         </div>
       </div>
     </div>

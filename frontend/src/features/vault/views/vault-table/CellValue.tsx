@@ -12,6 +12,7 @@ import { resolveFieldFormat } from '../../../../shared/records/model/formatUtils
 import { ImageHoverPreview } from '../../../../shared/ui/previews/ImageHoverPreview';
 import { optionChipStyle } from '../../../../shared/records/model/optionCatalogUtils';
 import { RelationItem } from '../../properties/RelationItem';
+import { RecordOptionLabel } from '../RecordOptionLabel';
 import { displayString, getTableFieldConfig } from './fieldConfig';
 import { normalizeRelationValues as normalizeTableRelations } from '../../properties/relationItemUtils';
 import { cellNode, tableText } from './cellValues';
@@ -71,15 +72,10 @@ export function CellValue({ model, value, type, noteId, field, originalMetaKey }
     }
     case 'status':
     case 'select': {
-      const chipStyle = optionChipStyle(getOptionColorMap(field)[displayString(value)]);
+      const label = typeof value === 'boolean' ? displayString(value) : cellNode(value);
       return (
         <div className="flex items-center gap-1.5">
-          <span
-            className={`px-2 py-0.5 rounded-md text-xs font-semibold border ${chipStyle ? '' : 'bg-[var(--bg-tertiary)] text-[var(--text-secondary)] border-[var(--border-primary)]'}`}
-            style={chipStyle || undefined}
-          >
-            {cellNode(value)}
-          </span>
+          <RecordOptionLabel color={getOptionColorMap(field)[displayString(label)]}>{label}</RecordOptionLabel>
           {Boolean(isManual) && <Unlock size={10} className="text-amber-500 opacity-60" {...{ title: t('table.manual_value') }} />}
         </div>
       );

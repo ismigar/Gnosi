@@ -49,12 +49,18 @@ export function SourcePicker({
   const [expanded, setExpanded] = useState(false);
   const automated = sources.filter((source) => source.automated && !source.hidden);
   const visible = expanded ? automated : automated.slice(0, 12);
+  const selectedSources = automated.filter(source => selected.has(source.id));
+  const names = selectedSources.map(source => source.name).join(' · ');
   return (
-    <div className="literature-source-picker">
-      <div className="literature-source-picker__header">
+    <details className="literature-source-picker">
+      <summary className="literature-source-picker__header">
+        <ChevronRight size={14} aria-hidden="true" />
         <strong>{t('literature.search.sources')}</strong>
+        <span className="literature-source-picker__names" title={names}>{names}</span>
+        {selectedSources.some(source => statuses?.[source.id]?.state === 'running') && <BusySpinner size={12} />}
+        {selectedSources.some(source => statuses?.[source.id]?.state === 'failed') && <CircleAlert size={14} />}
         <span>{t('literature.search.sources_selected', { count: selected.size })}</span>
-      </div>
+      </summary>
       <div className="literature-source-picker__items">
         {visible.map((source) => {
           const status = statuses?.[source.id];
@@ -107,7 +113,7 @@ export function SourcePicker({
           </button>
         )}
       </div>
-    </div>
+    </details>
   );
 }
 

@@ -109,7 +109,7 @@ export function GalleryOpenButton({ pageId, onOpen, onOpenParallel, onDelete }: 
                         onOpen(pageId);
                     }
                 }}
-                className="absolute right-2 top-2 z-20 inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-primary)] bg-[var(--bg-primary)]/90 text-[var(--text-tertiary)] opacity-80 shadow-sm backdrop-blur-sm transition hover:text-[var(--gnosi-primary)] hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gnosi-primary)]"
+                className="absolute right-2 top-2 z-20 inline-flex h-7 w-7 items-center justify-center rounded-md bg-[var(--bg-primary)]/90 text-[var(--text-secondary)] transition hover:text-[var(--gnosi-primary)] hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gnosi-primary)]"
             >
                 <ExternalLink size={13} aria-hidden="true" />
             </a>
@@ -124,7 +124,7 @@ export function GalleryOpenButton({ pageId, onOpen, onOpenParallel, onDelete }: 
             onClick={(event) => { event.stopPropagation(); }}
             onMouseDown={(event) => { event.stopPropagation(); }}
         >
-            <div className="inline-flex h-7 items-center overflow-hidden rounded-md border border-[var(--border-primary)] bg-[var(--bg-primary)]/90 text-[var(--text-tertiary)] opacity-85 shadow-sm backdrop-blur-sm transition hover:opacity-100">
+            <div className="inline-flex h-7 items-center overflow-hidden rounded-md bg-[var(--bg-primary)]/90 text-[var(--text-secondary)] transition hover:opacity-100">
                 <a
                     href={getGalleryPageUrl(pageId)}
                     target="_blank"
@@ -154,7 +154,7 @@ export function GalleryOpenButton({ pageId, onOpen, onOpenParallel, onDelete }: 
                         event.stopPropagation();
                         setAnchor(menuOpen ? null : event.currentTarget.getBoundingClientRect());
                     }}
-                    className="inline-flex h-full w-5 items-center justify-center border-l border-[var(--border-primary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--gnosi-primary)]"
+                    className="inline-flex h-full w-6 items-center justify-center transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--gnosi-primary)]"
                 >
                     <ChevronDown size={11} aria-hidden="true" />
                 </button>
