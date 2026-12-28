@@ -75,6 +75,39 @@ describe('MailBody', () => {
       .toBeGreaterThan(source.indexOf('body{background:#000}'));
   });
 
+  it('follows the app theme in an open message and respects stored overrides', async () => {
+    const classes = document.documentElement.classList;
+    const original = classes.contains('dark');
+    const expectTheme = (theme: string) => {
+      expect(container.querySelector('iframe')?.srcdoc).toContain(`data-gnosi-mail-theme="${theme}"`);
+    };
+    try {
+      classes.add('dark');
+      act(() => { root.render(<MailBody bodyHtml="<p>Hello</p>" />); });
+      await settleIframe();
+      expectTheme('dark');
+      classes.remove('dark');
+      await settleIframe();
+      expectTheme('light');
+      classes.add('dark');
+      await settleIframe();
+      expectTheme('dark');
+      act(() => {
+        writeStorage(MAIL_DARK_BODY_KEY, '0');
+        emitAppEvent(MAIL_DARK_BODY_EVENT);
+      });
+      expectTheme('light');
+      act(() => {
+        removeStorage(MAIL_DARK_BODY_KEY);
+        emitAppEvent(MAIL_DARK_BODY_EVENT);
+      });
+      expectTheme('dark');
+    } finally {
+      classes.toggle('dark', original);
+      await settleIframe();
+    }
+  });
+
   it('updates the isolated canvas when the mail theme changes', async () => {
     act(() => { root.render(<MailBody bodyHtml="<p>Hello</p>" />); });
     await settleIframe();

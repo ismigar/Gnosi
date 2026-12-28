@@ -37,14 +37,18 @@ a { color: #3b82f6; }
 .gnosi-remote-image-alt { max-width: 320px; color: #334155; font-weight: 600; overflow-wrap: anywhere; }
 .gnosi-remote-image-detail { max-width: 320px; opacity: .8; }
 `;
+// In the first cascade layer, important reader colors take priority over
+// sender stylesheets without rewriting their layout or inverting images.
 const EMAIL_CSS_DARK = `
+@layer {
 html, body { margin: 0; padding: 16px; font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 14px; line-height: 1.6; color: #e6e6e6 !important; background: #1a1a1a !important; color-scheme: dark; }
-body :where(address, article, aside, blockquote, div, footer, h1, h2, h3, h4, h5, h6, header, li, main, ol, p, section, span, table, tbody, td, tfoot, th, thead, tr, ul) { background-color: transparent !important; color: inherit !important; }
+body :where(address, article, aside, b, blockquote, center, cite, dd, del, div, dl, dt, em, figcaption, figure, font, footer, h1, h2, h3, h4, h5, h6, header, i, ins, li, main, mark, ol, p, s, section, small, span, strong, sub, sup, table, tbody, td, tfoot, th, thead, tr, u, ul) { background-color: transparent !important; background-image: none !important; color: inherit !important; }
+body, body * { -webkit-text-fill-color: currentColor !important; }
 img { max-width: 100% !important; height: auto !important; display: inline-block; }
 table { max-width: 100% !important; border-collapse: collapse; }
 td, th { word-break: break-word; color: inherit; }
 pre, code { white-space: pre-wrap; word-break: break-word; background: #2a2a2a !important; color: #e6e6e6 !important; }
-a { color: #6ea8fe !important; }
+a { background-color: transparent !important; background-image: none !important; color: #6ea8fe !important; }
 blockquote { border-left: 3px solid #444; color: #c0c0c0 !important; }
 hr { border-color: #444; }
 * { box-sizing: border-box; }
@@ -55,6 +59,7 @@ hr { border-color: #444; }
 .gnosi-remote-image-action:disabled { cursor: wait; opacity: .65; }
 .gnosi-remote-image-alt { max-width: 320px; color: #e2e8f0 !important; font-weight: 600; overflow-wrap: anywhere; }
 .gnosi-remote-image-detail { max-width: 320px; opacity: .8; }
+}
 `;
 
 
@@ -119,14 +124,20 @@ export function MailBody({
   }, [bodyHtml, darkBody, email, folder, messageId]);
 
   useEffect(() => {
+    if (!bodyHtml) return;
     const update = (): void => { setDarkBody(readMailDarkBody()); };
+    // Observe the effective app theme, including changes made by the OS.
+    const theme = new MutationObserver(update);
+    theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    update();
     const unsubscribeTheme = subscribeAppSignal(MAIL_DARK_BODY_EVENT, update);
     const unsubscribeStorage = subscribeWindowEvent('storage', update);
     return () => {
+      theme.disconnect();
       unsubscribeTheme();
       unsubscribeStorage();
     };
-  }, []);
+  }, [bodyHtml]);
 
   useEffect(() => {
     const iframe = iframeRef.current;
