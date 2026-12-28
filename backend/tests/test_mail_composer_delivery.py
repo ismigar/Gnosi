@@ -109,3 +109,54 @@ def test_imap_lookup_failure_is_known_to_precede_submission(delivery, monkeypatc
     server.sendmail.assert_not_called()
     assert failure.value.status_code == 503
     assert failure.value.detail == {"code": "mail_original_unavailable"}
+
+
+@pytest.mark.parametrize("outcome", ["found", "delayed", "missing", "offline", "rejected"])
+def test_verify_gmail_smtp_copy_once_per_submission(delivery, monkeypatch, outcome):
+    from contextlib import nullcontext
+    from backend.services.imap_mail_sync_service import imap_sync_service
+
+    sender, server = delivery
+    integration_manager.get_mail_account(sender)["smtp_host"] = "smtp.gmail.com"
+    imap = Mock()
+    monkeypatch.setattr(imap_sync_service, "_connect", lambda address: nullcontext(
+        imap if address == sender and outcome != "offline" else None
+    ))
+    imap.list.return_value = ("OK", [
+        rb'(\HasNoChildren) "/" "Clients/Sent"',
+        rb'(\Noselect \Sent) "/" "Unavailable"',
+        rb'(\HasNoChildren \Sent) "/" "[Gmail]/Correu enviat"',
+    ])
+    imap.select.return_value = ("OK", [b"31"])
+    if outcome == "rejected":
+        server.sendmail.side_effect = smtplib.SMTPDataError(550, b"rejected")
+
+    def search(command, charset, criterion, header, value):
+        raw = server.sendmail.call_args.args[2]
+        mid = BytesParser(policy=policy.default).parsebytes(raw)["Message-ID"]
+        assert mid and str(mid) == value.strip('"')
+        assert (command.lower(), charset, criterion.lower(), header.lower()) == (
+            "search", None, "header", "message-id"
+        )
+        if outcome == "missing" or (outcome == "delayed" and imap.uid.call_count == 1):
+            return "OK", [b""]
+        return "OK", [b"402"]
+
+    imap.uid.side_effect = search
+    operation = compose.send_mail(
+        email=sender, to="recipient@example.test", subject="Same subject", body="Hi",
+        attachments=[], cc=None, bcc=None, from_email=None, from_name=None,
+    )
+    if outcome in ("found", "delayed"):
+        assert asyncio.run(operation) == {"status": "success"}
+        imap.select.assert_called_once_with('"[Gmail]/Correu enviat"', readonly=True)
+        assert imap.uid.call_count == (2 if outcome == "delayed" else 1)
+    else:
+        with pytest.raises(HTTPException) as exc:
+            asyncio.run(operation)
+        if outcome == "rejected":
+            assert exc.value.status_code == 500
+            imap.uid.assert_not_called()
+        else:
+            assert exc.value.detail == {"code": "mail_delivery_unknown"}
+    server.sendmail.assert_called_once()

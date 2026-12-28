@@ -161,6 +161,9 @@ def imap_smtp_send(
     """
     from backend.services.integration_manager import integration_manager
     from backend.services.mail_inline_images import build_mail_content
+    from backend.domains.mail.services.submission import in_submission
+    from backend.domains.mail.services.sent_confirmation import confirm_gmail_imap
+    from uuid import uuid4
 
     # Resolve defaults (Google → smtp.gmail.com, etc.)
     account = integration_manager.resolve_imap_defaults(account)
@@ -212,9 +215,15 @@ def imap_smtp_send(
         elif smtp_user and smtp_pass:
             server.login(smtp_user, smtp_pass)
 
+    # Gmail files SMTP submissions in Sent. Ordinary SMTP servers may not.
+    verify = in_submission() and smtp_host.lower() in {"smtp.gmail.com", "smtp.googlemail.com"}
+    if verify:
+        msg["Message-ID"] = f"<{uuid4().hex}@gnosi.local>"
     success = _deliver_smtp(
         smtp_host, smtp_port, smtp_enc, _authenticate, sender_email, recipients, msg,
     )
+    if success and verify:
+        confirm_gmail_imap(account_email, str(msg["Message-ID"]))
     if success:
         log.info(f"[SMTP{'-XOAUTH2' if is_oauth else ''}] Message sent from {sender_email} to {to}")
     return success
