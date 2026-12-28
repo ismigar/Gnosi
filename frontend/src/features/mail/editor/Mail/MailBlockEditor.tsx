@@ -6,9 +6,9 @@ import {
     type DragEvent,
     type RefObject,
 } from 'react';
-import type { BlockNoteEditor, PartialBlock } from '@blocknote/core';
+import { mailSchema, noticeStyle, type MailEditor } from './mailSchema';
 import { BlockNoteView } from '@blocknote/mantine';
-import { GridSuggestionMenuController, SuggestionMenuController, useCreateBlockNote } from '@blocknote/react';
+import { blockTypeSelectItems, FormattingToolbar, FormattingToolbarController, GridSuggestionMenuController, SuggestionMenuController, useCreateBlockNote } from '@blocknote/react';
 import type { Transaction } from '@tiptap/pm/state';
 import '@blocknote/mantine/style.css';
 import '@blocknote/core/fonts/inter.css';
@@ -26,7 +26,7 @@ import { blockHasContent, exportMailHtml, parseMailHtml } from './mailBlockNoteA
 
 interface MailBlockEditorProps {
     readonly autoFocus?: boolean;
-    readonly editorRef?: RefObject<BlockNoteEditor | null>;
+    readonly editorRef?: RefObject<MailEditor | null>;
     readonly initialContent?: string;
     readonly minHeight?: string;
     readonly placeholder?: string;
@@ -47,6 +47,18 @@ async function uploadFileToVault(file: File): Promise<string> {
     return (await uploadVaultAsset(file)).url;
 }
 
+
+function MailFormattingToolbar() {
+    const { t, i18n } = useTranslation();
+    const items = blockTypeSelectItems(resolveBlockNoteDictionary(i18n.resolvedLanguage || i18n.language));
+    const paragraph = items.find(item => item.type === 'paragraph');
+    if (paragraph) items.splice(1, 0, {
+        name: t('settings.accounts.signature_notice'),
+        type: 'signatureNotice',
+        icon: paragraph.icon,
+    });
+    return <FormattingToolbar blockTypeSelectItems={items} />;
+}
 
 export default function MailBlockEditor({
     initialContent,
@@ -70,6 +82,7 @@ export default function MailBlockEditor({
     }, [onAttachFile]);
 
     const editor = useCreateBlockNote({
+        schema: mailSchema,
         dictionary: {
             ...locale,
             placeholders: { ...locale.placeholders, default: placeholder ?? locale.placeholders.default },
@@ -98,9 +111,9 @@ export default function MailBlockEditor({
             editor.replaceBlocks(editor.document, blocks);
             const currentFirstBlock = editor.document[0];
             if (prependEmptyLinesRef.current > 0 && currentFirstBlock) {
-                const emptyBlocks: PartialBlock[] = Array.from(
+                const emptyBlocks = Array.from(
                     { length: prependEmptyLinesRef.current },
-                    () => ({ type: 'paragraph', content: [] }),
+                    () => ({ type: 'paragraph' as const, content: [] }),
                 );
                 editor.insertBlocks(emptyBlocks, currentFirstBlock, 'before');
             }
@@ -183,9 +196,11 @@ export default function MailBlockEditor({
                     onChange(html);
                 }}
                 theme={effectiveTheme}
+                formattingToolbar={false}
                 slashMenu={false}
                 emojiPicker={false}
             >
+                <FormattingToolbarController formattingToolbar={MailFormattingToolbar} />
                 <SuggestionMenuController
                     triggerCharacter="/"
                     shouldOpen={tr => atWordBoundary(tr) && !tr.selection.$from.parent.type.isInGroup('tableContent')}
@@ -250,6 +265,11 @@ export default function MailBlockEditor({
                 }
                 .mail-block-editor [data-content-type="quote"] blockquote:has(strong ~ br ~ strong) {
                     margin-bottom: ${quoteHeaderGap};
+                }
+                .mail-block-editor [data-content-type="signatureNotice"] {
+                    font-size: ${noticeStyle.fontSize};
+                    line-height: ${noticeStyle.lineHeight};
+                    color: ${effectiveTheme === 'dark' ? 'var(--text-secondary)' : noticeStyle.color};
                 }
                 .mail-block-editor a {
                     color: var(--gnosi-blue) !important;

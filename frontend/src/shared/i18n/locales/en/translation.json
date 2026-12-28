@@ -1665,6 +1665,7 @@
       "alias_name_placeholder": "Name (optional)",
       "signature": "Signature",
       "sig_abbr": "Sig",
+      "signature_notice": "Email signature privacy notice",
       "alias_signature": "Alias signature",
       "add_alias": "+ Add alias",
       "certificate_placeholder": "/path/to/certificate.crt"

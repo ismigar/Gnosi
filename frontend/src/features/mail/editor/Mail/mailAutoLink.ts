@@ -26,7 +26,7 @@ export function completedLink(before: string) {
 }
 
 /** Run before BlockNote splits the paragraph on Enter, keeping the delimiter outside the mark. */
-export function linkBeforeCursor(editor: BlockNoteEditor): void {
+export function linkBeforeCursor(editor: Pick<BlockNoteEditor, 'transact' | 'pmSchema'>): void {
     editor.transact(transaction => {
         const { $from, empty } = transaction.selection;
         const { link, code } = editor.pmSchema.marks;

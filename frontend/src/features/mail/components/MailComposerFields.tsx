@@ -174,7 +174,7 @@ export function MailComposerFields({ controller }: MailComposerFieldsProps) {
         {!isReplyOrForward && signatureHtml && (
           <div className="mt-3 border-t border-[var(--border-primary)] pt-3">
             <div
-              className="text-[13px] leading-relaxed text-[var(--text-secondary)] [&_a]:text-[var(--gnosi-blue)]"
+              className="text-[13px] leading-relaxed text-[var(--text-secondary)] [&_a]:text-[var(--gnosi-blue)] [.dark_&_[data-mail-notice]]:!text-[var(--text-secondary)]"
               dangerouslySetInnerHTML={{ __html: signatureHtml }}
             />
           </div>

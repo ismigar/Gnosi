@@ -1679,6 +1679,7 @@
       "alias_name_placeholder": "Nom (opcional)",
       "signature": "Signatura",
       "sig_abbr": "Sig",
+      "signature_notice": "LOPD signatura correu",
       "alias_signature": "Signatura de l'àlies",
       "add_alias": "+ Afegir àlies",
       "certificate_placeholder": "/ruta/al/certificat.crt"

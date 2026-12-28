@@ -1,4 +1,4 @@
-import type { BlockNoteEditor } from '@blocknote/core';
+import type { MailEditor } from '../editor/Mail/mailSchema';
 import type FullCalendar from '@fullcalendar/react';
 import type { RefObject } from 'react';
 
@@ -72,6 +72,6 @@ export interface MailAvailabilitySelection {
 
 export interface MailComposerRefs {
   readonly calendar: RefObject<FullCalendar | null>;
-  readonly editor: RefObject<BlockNoteEditor | null>;
+  readonly editor: RefObject<MailEditor | null>;
   readonly fileInput: RefObject<HTMLInputElement | null>;
 }

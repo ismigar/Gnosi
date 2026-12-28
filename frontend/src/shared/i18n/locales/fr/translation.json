@@ -1750,6 +1750,7 @@
       "alias_name_placeholder": "Nom (facultatif)",
       "signature": "Signature",
       "sig_abbr": "Sig",
+      "signature_notice": "Confidentialité de la signature e-mail",
       "alias_signature": "Signature de l'alias",
       "add_alias": "+ Ajouter un alias",
       "certificate_placeholder": "/chemin/vers/certificat.crt"

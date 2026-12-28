@@ -1,6 +1,8 @@
-import type { Block, BlockNoteEditor, PartialBlock } from '@blocknote/core';
-
 import { normalizeMailQuotes, quoteHtml } from '../../mailQuotes';
+import type { mailSchema, MailEditor } from './mailSchema';
+
+type Block = typeof mailSchema.Block;
+type PartialBlock = typeof mailSchema.PartialBlock;
 
 
 interface MailHtmlParser {
@@ -50,7 +52,7 @@ export function parseMailHtml(editor: MailHtmlParser, html: string): PartialBloc
 }
 
 /** Batch ordinary siblings so that BlockNote still handles consecutive list items. */
-export function exportMailHtml(editor: Pick<BlockNoteEditor, 'blocksToHTMLLossy' | 'document'>): string {
+export function exportMailHtml(editor: Pick<MailEditor, 'blocksToHTMLLossy' | 'document'>): string {
     function render(blocks: Block[], depth: number): string {
         const output: string[] = [];
         let ordinary: Block[] = [];

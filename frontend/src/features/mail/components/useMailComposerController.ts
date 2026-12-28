@@ -1,4 +1,4 @@
-import type { BlockNoteEditor } from '@blocknote/core';
+import type { MailEditor } from '../editor/Mail/mailSchema';
 import type FullCalendar from '@fullcalendar/react';
 import { format } from 'date-fns';
 import { ca } from 'date-fns/locale';
@@ -119,7 +119,7 @@ export function useMailComposerController({
     tables: [],
   });
   const [, setCalendarTitle] = useState('');
-  const editorRef = useRef<BlockNoteEditor | null>(null);
+  const editorRef = useRef<MailEditor | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const calendarRef = useRef<FullCalendar | null>(null);
   const draftIdRef = useRef(_draftId);

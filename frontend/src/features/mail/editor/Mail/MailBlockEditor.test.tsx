@@ -74,6 +74,7 @@ vi.mock('../../../../shared/api/vault-specialized', () => ({
 }));
 
 vi.mock('@blocknote/react', () => ({
+    FormattingToolbarController: () => null,
     SuggestionMenuController: () => null,
     GridSuggestionMenuController: () => null,
     useCreateBlockNote: (options: UploadOptions) => {

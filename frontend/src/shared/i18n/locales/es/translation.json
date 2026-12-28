@@ -1625,6 +1625,7 @@
       "alias_name_placeholder": "Nombre (opcional)",
       "signature": "Firma",
       "sig_abbr": "Sig",
+      "signature_notice": "LOPD firma de correo",
       "alias_signature": "Firma del alias",
       "add_alias": "+ Añadir alias",
       "certificate_placeholder": "/ruta/al/certificado.crt"
