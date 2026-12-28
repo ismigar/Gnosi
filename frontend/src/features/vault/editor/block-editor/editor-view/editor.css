@@ -22,10 +22,9 @@
     background: transparent !important;
 }
 
-/* Separate prose paragraphs by more than one text line. The
-   paragraph block type excludes headings and list items. */
+/* BlockNote adds its own vertical padding around each paragraph. */
 .bn-editor .bn-block-content[data-content-type="paragraph"] {
-    margin-bottom: 26.5px !important;
+    margin-bottom: 0.5rem !important;
 }
 
 .bn-editor [data-content-type="heading"] h1,
@@ -225,13 +224,6 @@
     text-decoration-line: underline !important;
     text-decoration-color: color-mix(in srgb, var(--gnosi-link) 55%, transparent) !important;
     text-underline-offset: 3px !important;
-}
-
-.bn-editor .bn-inline-content a[href^="http"]:not([href*="localhost:5173"]):not([href*="127.0.0.1:5173"]):not([href*="localhost:4771"]):not([href*="gnosi-cite.local"])::after,
-.bn-container .bn-inline-content a[href^="http"]:not([href*="localhost:5173"]):not([href*="127.0.0.1:5173"]):not([href*="localhost:4771"]):not([href*="gnosi-cite.local"])::after {
-    content: " ↗";
-    font-size: 0.8em;
-    opacity: 0.8;
 }
 
 .bn-toggle summary::-webkit-details-marker { display: none; }

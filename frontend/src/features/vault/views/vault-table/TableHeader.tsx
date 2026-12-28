@@ -50,7 +50,7 @@ export function TableHeader({ model }: { model: TableController; }) {
         return (
           <th
             aria-sort={activeSort.field === 'title' ? activeSort.direction === 'asc' ? 'ascending' : 'descending' : 'none'}
-            style={{ width: columnWidths['title'] || 250 }}
+            style={{ width: !dynamicColumns.length && !showModifiedColumn ? 'auto' : columnWidths['title'] || 250 }}
             className="py-3 px-4 sticky vault-table-sticky-title bg-[var(--bg-secondary)] z-40 border-r border-[var(--border-primary)] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.05)] hover:bg-[var(--bg-tertiary)] transition-colors group relative"
           >
             <div className="flex items-center justify-between cursor-pointer overflow-hidden text-[var(--text-secondary)]" {...headerProps('title', titleKey === 'title' ? t('table.note_name') : titleKey)}>

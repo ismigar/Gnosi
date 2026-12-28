@@ -12,12 +12,14 @@ import type {
 
 
 interface GraphCanvasViewProps {
+  readonly showMinimap: boolean;
   readonly controller: GraphPageController;
   readonly graphViewerRef: RefObject<GraphViewerHandle | null>;
 }
 
 
 export function GraphCanvasView({
+  showMinimap,
   controller,
   graphViewerRef,
 }: GraphCanvasViewProps) {
@@ -36,6 +38,7 @@ export function GraphCanvasView({
     observer.observe(canvas);
     return () => { observer.disconnect(); };
   }, [renderer]);
+  useEffect(() => { renderer?.scheduleRender(); }, [renderer, showMinimap]);
   const skippedFolders = controller.graphData?.skipped_dirs ?? [];
   const count = skippedFolders.length;
   const selectedAttributes = controller.selectedNode && controller.graphInstance
@@ -90,7 +93,7 @@ export function GraphCanvasView({
         strongGravityMode={controller.strongGravityMode}
         outboundAttractionDistribution={controller.outboundAttractionDistribution}
       />
-      <Minimap
+      {showMinimap && <Minimap
         graph={controller.graphInstance}
         mainRenderer={controller.rendererInstance}
         isDarkMode={controller.isDarkMode}
@@ -101,7 +104,7 @@ export function GraphCanvasView({
           graphViewerRef.current?.panToNode(nodeId, ratio);
         }}
         onCenter={() => { graphViewerRef.current?.center(); }}
-      />
+      />}
       <NodeDetailsPanel
         nodeId={controller.selectedNode}
         initialData={selectedAttributes}

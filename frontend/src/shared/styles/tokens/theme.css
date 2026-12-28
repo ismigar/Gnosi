@@ -21,6 +21,7 @@
   --gnosi-blue: var(--gnosi-primary);
   --gnosi-link: var(--gnosi-primary);
   --accent-primary: var(--gnosi-blue);
+  --gnosi-external-link: #006b60;
   --border-color: var(--border-primary);
   --surface-elevated: #ffffff;
   --surface-muted: #f3f4f6;
@@ -171,6 +172,7 @@
 
   /* Foreground accents on dark surfaces need a lighter value. */
   --gnosi-primary: #93c5fd;
+  --gnosi-external-link: #5eead4;
   --gnosi-blue: var(--gnosi-primary);
   --gnosi-link: var(--gnosi-primary);
   --accent-primary: var(--gnosi-primary);

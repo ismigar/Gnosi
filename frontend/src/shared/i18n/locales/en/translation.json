@@ -5610,6 +5610,7 @@
       "show_semantic_hint": "Pending Knowledge proposals; they do not modify notes."
     },
     "controls": {
+      "minimap": "Minimap",
       "fullscreen": "Fullscreen",
       "recenter": "Recenter",
       "zoom_in": "Zoom in",

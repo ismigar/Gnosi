@@ -23,7 +23,10 @@ for (const theme of ['light', 'dark']) {
     const ink = theme === 'dark' ? 'rgb(147, 197, 253)' : 'rgb(0, 102, 255)';
     for (const label of ['Arxiu', 'Web', 'Mapa']) {
       const link = page.locator('.bn-inline-content').getByText(label, { exact: true }).first();
-      await expect(link).toHaveCSS('color', ink);
+      const external = label === 'Web';
+      const urlInk = theme === 'dark' ? 'rgb(94, 234, 212)' : 'rgb(0, 107, 96)';
+      await expect(link).toHaveCSS('color', external ? urlInk : ink);
+      expect(await link.evaluate(el => getComputedStyle(el, '::after').content.includes('↗'))).toBe(external);
       await expect(link).toHaveCSS('text-decoration-line', 'underline');
     }
     expect(await page.locator('html').evaluate(node => node.classList.contains('dark'))).toBe(theme === 'dark');
@@ -222,4 +225,29 @@ test('a scheduled post remains readable on a narrow phone and a wide calendar', 
   await page.setViewportSize({ width: 1360, height: 850 });
   await expect(post).toBeInViewport();
   expect(await post.evaluate(el => el.clientHeight >= el.scrollHeight && el.clientWidth >= el.scrollWidth)).toBe(true);
+});
+
+test('a lone title takes the spare space without crowding the row actions', async ({ context, page }) => {
+  await page.setViewportSize({ width: 1224, height: 838 });
+  await page.route('**/api/vault/registry', route => route.fulfill({ json: {
+    databases: [],
+    tables: [{ id: 'events', name: 'Activitats', properties: [{ id: 'place', name: 'Lloc', type: 'text' }] }],
+    views: [{ id: 'main', table_id: 'events', type: 'table', name: 'Activitats', is_main: true, visibleProperties: ['title'] }],
+  } }));
+  const { grid, title } = await openTable(context, page);
+  await expect(grid.locator('thead th')).toHaveCount(2);
+  const gutter = grid.locator('td.vault-table-row-gutter').filter({ has: page.getByRole('checkbox') }).first();
+  expect((await gutter.boundingBox())!.width).toBeLessThanOrEqual(113);
+  expect((await title.boundingBox())!.width).toBeGreaterThan(500);
+  await page.setViewportSize({ width: 768, height: 844 });
+  await gutter.hover();
+  const select = gutter.locator('label');
+  const open = gutter.getByRole('button', { name: 'Obre', exact: true });
+  for (const control of [select, open]) {
+    await expect(control).toBeVisible();
+    const box = await control.boundingBox();
+    expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(24);
+  }
+  await select.click({ position: { x: 2, y: 2 } });
+  await expect(gutter.getByRole('checkbox')).toBeChecked();
 });
