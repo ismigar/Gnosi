@@ -93,10 +93,6 @@
     overflow-x: auto;
   }
 
-  .vault-view-result-count {
-    display: none;
-  }
-
   .vault-feed-card__open {
     display: none;
   }

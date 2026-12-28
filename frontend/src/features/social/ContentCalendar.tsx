@@ -53,19 +53,20 @@ export default function ContentCalendar() {
   };
 
   return (
-    <div className="h-full flex flex-col p-6 overflow-hidden">
+    <div className="h-full flex flex-col p-3 sm:p-6 overflow-hidden">
       <div className="flex items-center gap-4 mb-4 shrink-0">
-        <div className="flex items-center gap-2 bg-[var(--bg-secondary)] rounded-lg p-1 border border-[var(--border-primary)]">
+        <div className="flex w-full sm:w-auto justify-between items-center gap-2 bg-[var(--bg-secondary)] rounded-lg p-1 border border-[var(--border-primary)]">
           <button
             type="button"
+            aria-label={t('content_calendar.previous_week', 'Previous week')}
             onClick={() => {
               navigateWeek(-1);
             }}
-            className="p-1.5 hover:bg-[var(--bg-tertiary)] rounded-md transition-colors text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            className="grid place-items-center size-11 shrink-0 hover:bg-[var(--bg-tertiary)] rounded-md transition-colors text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           >
             <ChevronLeft size={18} />
           </button>
-          <span className="font-semibold text-sm w-36 text-center text-[var(--text-primary)]">
+          <span className="font-semibold text-sm sm:min-w-48 text-center text-[var(--text-primary)]">
             {weekDays.at(0)?.toLocaleDateString(i18n.language, {
               day: 'numeric',
               month: 'short',
@@ -78,66 +79,67 @@ export default function ContentCalendar() {
           </span>
           <button
             type="button"
+            aria-label={t('content_calendar.next_week', 'Next week')}
             onClick={() => {
               navigateWeek(1);
             }}
-            className="p-1.5 hover:bg-[var(--bg-tertiary)] rounded-md transition-colors text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            className="grid place-items-center size-11 shrink-0 hover:bg-[var(--bg-tertiary)] rounded-md transition-colors text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           >
             <ChevronRight size={18} />
           </button>
         </div>
       </div>
 
-      <div className="flex-1 overflow-hidden flex flex-col">
+      <div className="@container min-h-0 flex-1 overflow-hidden flex flex-col">
         {isLoading
           ? (
-              <div className="flex flex-col justify-center items-center h-full text-zinc-500 gap-4">
+              <div className="flex flex-col justify-center items-center h-full text-[var(--text-secondary)] gap-4">
                 <LoadingIndicator>{t('content_calendar.loading', 'Loading calendar...')}</LoadingIndicator>
               </div>
             )
           : (
-              <div className="grid grid-cols-7 gap-4 flex-1 min-h-0">
+              <div className="flex flex-col overflow-y-auto pb-16 @min-[1080px]:grid @min-[1080px]:grid-cols-7 @min-[1080px]:grid-rows-1 @min-[1080px]:gap-2.5 @min-[1080px]:pb-0 flex-1 min-h-0">
                 {weekDays.map((day) => {
                   const dayPosts = postsForLocalDay(scheduledPosts, day);
                   const today = isLocalToday(day);
                   return (
                     <div
                       key={day.toISOString()}
-                      className={`flex flex-col rounded-xl overflow-hidden transition-all duration-300 ${today ? 'glass-panel border-primary/50 bg-primary/10 shadow-lg shadow-primary/10' : 'glass-card hover:bg-white/5 border-white/5'}`}
+                      className="grid shrink-0 grid-cols-[3.5rem_minmax(0,1fr)] border-t border-[var(--border-primary)] bg-[var(--bg-primary)] @min-[1080px]:flex @min-[1080px]:flex-col @min-[1080px]:rounded-xl @min-[1080px]:border @min-[1080px]:overflow-hidden"
                     >
-                      <div className={`p-3 text-center border-b flex flex-col items-center gap-1 ${today ? 'border-primary/20 bg-primary/20' : 'border-white/5 bg-white/5'}`}>
-                        <div className={`text-xs font-semibold uppercase tracking-wider ${today ? 'text-blue-200' : 'text-zinc-500'}`}>
+                      <div className="flex flex-col items-center justify-center self-start py-2 @min-[1080px]:flex-row @min-[1080px]:self-stretch @min-[1080px]:gap-2 @min-[1080px]:bg-[var(--bg-secondary)] @min-[1080px]:border-b border-[var(--border-primary)]">
+                        <div className="text-xs font-semibold uppercase text-[var(--text-secondary)]">
                           {day.toLocaleDateString(i18n.language, { weekday: 'short' })}
                         </div>
-                        <div className={`text-2xl font-bold ${today ? 'text-white' : 'text-zinc-300'}`}>
+                        <div aria-current={today ? 'date' : undefined} className={`grid size-8 place-items-center rounded-full font-semibold ${today ? 'bg-[var(--gnosi-action-bg)] text-white' : 'text-[var(--text-primary)]'}`}>
                           {day.getDate()}
                         </div>
                       </div>
 
-                      <div className="flex-1 p-2 space-y-2 overflow-y-auto scrollbar-thin scrollbar-thumb-zinc-700">
+                      <div className="min-w-0 flex-1 py-2 space-y-2 @min-[1080px]:px-2 @min-[1080px]:overflow-y-auto">
                         {dayPosts.length === 0
                           ? (
-                              <div className="text-xs text-zinc-600 text-center py-8 flex flex-col items-center gap-2 opacity-50">
+                              <div className="text-sm text-[var(--text-secondary)] p-3 @min-[1080px]:text-center">
                                 <span>—</span>
                               </div>
                             )
                           : dayPosts.map((post) => (
                               <div
                                 key={post.id}
-                                className="group relative p-3 bg-black/20 hover:bg-black/40 border border-white/5 hover:border-white/10 rounded-lg transition-all"
+                                className="relative p-2.5 rounded-lg border border-[var(--border-primary)] border-l-3 border-l-[var(--gnosi-action-bg)] [overflow-wrap:anywhere]"
                               >
-                                <div className="flex items-center gap-1.5 text-xs font-medium text-blue-400 mb-1.5">
+                                <div className="flex items-center gap-1 pr-7 text-xs font-semibold text-[var(--gnosi-link)] mb-2">
                                   <Clock size={12} />
                                   {formatScheduledTime(post.scheduled_time)}
                                 </div>
-                                <div className="text-sm text-zinc-300 line-clamp-3 mb-2 leading-relaxed">
+                                <div className="text-sm text-[var(--text-primary)] mb-2">
                                   {post.content}
                                 </div>
                                 <div className="flex gap-1 flex-wrap">
                                   {post.networks.map((network) => (
                                     <span
                                       key={network}
-                                      className="px-1.5 py-0.5 bg-white/10 text-zinc-400 rounded text-[10px] uppercase font-bold tracking-wider"
+                                      className="min-w-0 text-[var(--text-secondary)] text-xs font-medium"
                                     >
                                       {network}
                                     </span>
@@ -148,7 +150,7 @@ export default function ContentCalendar() {
                                   onClick={() => {
                                     setConfirmTarget(post.id);
                                   }}
-                                  className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 p-1 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded transition-all"
+                                  className="absolute top-0 right-0 grid size-8 place-items-center rounded text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)] hover:text-[var(--status-error-text)] pointer-coarse:size-11"
                                   title={t(
                                     'content_calendar.cancel_post_button',
                                     'Cancel',

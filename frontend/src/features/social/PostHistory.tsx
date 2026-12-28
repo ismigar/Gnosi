@@ -77,11 +77,11 @@ export default function PostHistory() {
       </div>
       <div className="max-w-3xl mx-auto space-y-6 pb-12">
         {loading ? (
-          <div className="flex flex-col justify-center items-center h-64 text-zinc-500 gap-4">
+          <div className="flex flex-col justify-center items-center h-64 text-[var(--text-secondary)] gap-4">
             <LoadingIndicator>{t('social.history_loading', 'Loading history...')}</LoadingIndicator>
           </div>
         ) : history.length === 0 ? (
-          <div className="flex flex-col items-center justify-center p-12 text-zinc-500 bg-white/5 rounded-2xl border border-white/5">
+          <div className="flex flex-col items-center justify-center p-12 text-[var(--text-secondary)] bg-white/5 rounded-2xl border border-white/5">
             <div className="text-4xl mb-4 opacity-50">📜</div>
             <p>{t('social.history_empty', 'No posts in the history yet.')}</p>
           </div>
@@ -95,7 +95,7 @@ export default function PostHistory() {
             >
               <div className={`absolute left-0 top-0 bottom-0 w-1 ${config.background.replace('/10', '/50')}`} />
               <div className="flex justify-between items-start mb-3 pl-2">
-                <div className="flex items-center gap-2 text-sm text-zinc-500">
+                <div className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
                   <Calendar size={14} />
                   {formatHistoryDate(post.published_at)}
                 </div>

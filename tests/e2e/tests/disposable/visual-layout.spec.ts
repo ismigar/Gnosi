@@ -1,17 +1,17 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { installDisposableNetwork, seedDisposableBrowser } from '../../support/disposable-web.ts';
 
-async function openNote(context: BrowserContext, page: Page) {
+async function openNote(context: BrowserContext, page: Page, links = '') {
   const note = {
     id: 'synthetic-page', title: 'La vida de les places', folder: '', metadata: { id: 'synthetic-page' },
-    is_database: false, content: 'Notes de camp',
+    is_database: false, content: 'Notes de camp' + links,
   };
   await installDisposableNetwork(context, { sidebarTree: [note] });
   await seedDisposableBrowser(context);
   await context.route('**/api/**/pages', route => route.fulfill({ json: [note] }));
   await context.route('**/pages/synthetic-page', route => route.fulfill({ json: note }));
   await page.goto('/@synthetic/knowledge/page/synthetic-page');
-  await expect(page.locator('.vault-page-body')).toContainText(note.content, { timeout: 15_000 });
+  await expect(page.locator('.vault-page-body')).toContainText('Notes de camp', { timeout: 15_000 });
   const close = page.getByRole('button', { name: /close release notes|tanca les notes|cerrar las notas|fermer les notes/i });
   if (await close.count()) await close.click();
 }
@@ -19,7 +19,13 @@ async function openNote(context: BrowserContext, page: Page) {
 for (const theme of ['light', 'dark']) {
   test(`the Gnosi mark and primary actions keep their colors in the ${theme} theme`, async ({ context, page }) => {
     await context.addInitScript(value => localStorage.setItem('db-theme', value), theme);
-    await openNote(context, page);
+    await openNote(context, page, '\n\n[Arxiu](/@synthetic/knowledge/page/other) i [Web](https://example.test/) i [[Mapa]]');
+    const ink = theme === 'dark' ? 'rgb(147, 197, 253)' : 'rgb(0, 102, 255)';
+    for (const label of ['Arxiu', 'Web', 'Mapa']) {
+      const link = page.locator('.bn-inline-content').getByText(label, { exact: true }).first();
+      await expect(link).toHaveCSS('color', ink);
+      await expect(link).toHaveCSS('text-decoration-line', 'underline');
+    }
     expect(await page.locator('html').evaluate(node => node.classList.contains('dark'))).toBe(theme === 'dark');
     await expect(page.locator('.app-sidebar__logo')).toHaveCSS('background-image',
       'linear-gradient(135deg, rgb(0, 102, 255), rgb(0, 212, 255))');
@@ -189,4 +195,31 @@ test('a saved wide title does not cover the active field when the table narrows'
   await page.setViewportSize({ width: 1360, height: 844 });
   await expect(title).toHaveCSS('position', 'sticky');
   expect((await title.boundingBox())!.width).toBeGreaterThanOrEqual(savedWidth);
+});
+
+test('a scheduled post remains readable on a narrow phone and a wide calendar', async ({ context, page }) => {
+  await installDisposableNetwork(context);
+  await seedDisposableBrowser(context);
+  await context.addInitScript(() => localStorage.setItem('db-theme', 'light'));
+  await page.route('**/api/vault/plugins', route => route.fulfill({
+    json: { disabled: [], enabled_builtin: ['social-publishing'], enabled_third_party: [], settings: {} },
+  }));
+  const content = 'Taller de fotografia. Retrobarem racons del barri.';
+  await page.route('**/api/social/scheduled*', route => route.fulfill({
+    json: [{ id: 'pending', content, scheduled_time: new Date().toISOString(), networks: ['mastodon'], status: 'scheduled' }],
+  }));
+  await page.setViewportSize({ width: 320, height: 790 });
+  await page.goto('/@synthetic/social');
+  const close = page.getByRole('button', { name: /close release notes|tanca les notes/i });
+  const calendar = page.getByRole('button', { name: 'Calendari', exact: true }).first();
+  await expect(calendar).toBeVisible();
+  if (await close.count()) await close.click();
+  await calendar.click();
+  const post = page.getByText(content, { exact: true });
+  await expect(post).toBeVisible();
+  await expect(post).toHaveCSS('color', 'rgb(17, 24, 39)');
+  expect((await post.boundingBox())!.width).toBeGreaterThan(180);
+  await page.setViewportSize({ width: 1360, height: 850 });
+  await expect(post).toBeInViewport();
+  expect(await post.evaluate(el => el.clientHeight >= el.scrollHeight && el.clientWidth >= el.scrollWidth)).toBe(true);
 });

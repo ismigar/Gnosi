@@ -255,8 +255,8 @@
 
 .settings-filter-tabs button.is-active {
     border-color: var(--gnosi-primary);
-    background: color-mix(in srgb, var(--gnosi-primary) 10%, transparent);
-    color: var(--focus-outline-color);
+    background: var(--sidebar-item-active);
+    color: var(--gnosi-link);
 }
 
 .social-network-tabs {

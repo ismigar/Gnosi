@@ -259,6 +259,8 @@ describe('embedded record and view actions', () => {
         expect(container.querySelector('[data-testid="body"]')).toBeNull();
         expect(container.textContent).toContain('No matches in this view. Its filters still apply.');
         expect(container.querySelector('[role="status"]')?.textContent).toContain('0 of 2 records');
+        expect(container.textContent).not.toContain('views_header.records_count');
+        expect(container.querySelector('.vault-view-actions')?.textContent).not.toContain('0 of 2 records');
         await click(button('Search the entire table'));
         expect(scope?.value).toBe('table');
         expect(fixture.body?.notes?.map(note => note.id)).toEqual(['a']);

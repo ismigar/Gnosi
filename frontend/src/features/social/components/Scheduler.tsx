@@ -13,6 +13,7 @@ interface QuickScheduleOption {
   readonly hour?: number;
   readonly hours?: number;
   readonly label: string;
+  readonly key: string;
   readonly tomorrow?: boolean;
 }
 
@@ -24,10 +25,10 @@ function toLocalDateString(date: Date): string {
 
 
 const QUICK_OPTIONS: readonly QuickScheduleOption[] = [
-  { hours: 1, label: '+1 hour' },
-  { hours: 3, label: '+3 hours' },
-  { hour: 9, label: 'Tomorrow 9:00', tomorrow: true },
-  { hour: 18, label: 'Tomorrow 18:00', tomorrow: true },
+  { hours: 1, key: 'social.schedule_hour', label: '+1 hour' },
+  { hours: 3, key: 'social.schedule_three_hours', label: '+3 hours' },
+  { hour: 9, key: 'social.schedule_morning', label: 'Tomorrow 9:00', tomorrow: true },
+  { hour: 18, key: 'social.schedule_evening', label: 'Tomorrow 18:00', tomorrow: true },
 ];
 
 
@@ -64,12 +65,12 @@ export default function Scheduler({ onCancel, onSchedule }: SchedulerProps) {
         {QUICK_OPTIONS.map((option) => (
           <button
             className="px-3 py-1.5 text-xs font-medium rounded-lg bg-[var(--bg-primary)] text-[var(--text-secondary)] hover:bg-[var(--sidebar-item-active)] hover:text-[var(--gnosi-link)] transition-all border border-[var(--border-primary)] hover:border-[var(--gnosi-link)]"
-            key={option.label}
+            key={option.key}
             onClick={() => {
               applyQuickOption(option);
             }}
           >
-            {option.label}
+            {t(option.key, option.label)}
           </button>
         ))}
       </div>

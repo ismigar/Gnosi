@@ -178,7 +178,6 @@ export default function ContactForm({
                             alignItems: 'center',
                             justifyContent: 'center',
                             gap: '10px',
-                            boxShadow: '0 4px 20px rgba(59, 130, 246, 0.25)',
                             transition: 'all 0.2s',
                         }}
                     >

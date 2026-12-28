@@ -78,7 +78,7 @@ export function ContactDetailHeader({
                             event.preventDefault();
                             onDelete(contact.id);
                         }}
-                        style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 20px', background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', borderRadius: '10px', border: '1px solid rgba(239, 68, 68, 0.2)', fontWeight: '600', fontSize: '0.875rem', cursor: 'pointer', transition: 'all 0.2s' }}
+                        style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 20px', background: 'rgba(239, 68, 68, 0.05)', color: 'var(--status-error-text)', borderRadius: '10px', border: '1px solid rgba(239, 68, 68, 0.2)', fontWeight: '600', fontSize: '0.875rem', cursor: 'pointer', transition: 'all 0.2s' }}
                     >
                         <Trash2 size={16} /> {t('common.btn.delete', "Delete")}
                     </button>

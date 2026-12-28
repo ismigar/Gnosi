@@ -16,7 +16,7 @@ export function EventForm(props: EventFormProps) {
  const controller = useEventForm(props);
  const { saving, deleting, saveError, createdId, isDeleteConfirmOpen, setIsDeleteConfirmOpen, isRecurrenceDeleteOpen, setIsRecurrenceDeleteOpen, isRecurrenceModifyOpen, setIsRecurrenceModifyOpen, t, mode, eventData, onClose, handleSubmit, handleDelete, flushSave, isDeletableGoogleEvent} = controller;
     return (
-        <div className="flex flex-col h-full">
+        <div className="calendar-event-editor flex flex-col h-full">
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-primary)] bg-[var(--bg-tertiary)]">
                 <div className="flex items-center gap-2">
@@ -47,8 +47,8 @@ export function EventForm(props: EventFormProps) {
 
             {/* Footer */}
             <div className="px-4 py-2 border-t border-[var(--border-primary)] bg-[var(--bg-tertiary)] flex items-center justify-between gap-2">
-                <div className={`text-[10px] italic ${saveError ? 'text-red-500' : 'text-[var(--text-tertiary)]'}`}>
-                    {saving || deleting ? <LoadingIndicator>{t(saving ? 'calendar.saving' : 'calendar.deleting')}</LoadingIndicator> : saveError ? '⚠ Error desant' : <SavedFeedback>{t('calendar.saved', "Saved")}</SavedFeedback>}
+                <div className={`text-xs ${saveError ? 'text-[var(--status-error-text)]' : 'text-[var(--text-secondary)]'}`}>
+                    {saving || deleting ? <LoadingIndicator>{t(saving ? 'calendar.saving' : 'calendar.deleting')}</LoadingIndicator> : saveError ? '⚠ Error desant' : <SavedFeedback className="text-[var(--text-secondary)]!">{t('calendar.saved', "Saved")}</SavedFeedback>}
                 </div>
                 <div className="flex gap-1.5">
                     {mode !== 'view' && ((mode === 'edit' && eventData?.id) || createdId || isDeletableGoogleEvent) && (
@@ -56,7 +56,7 @@ export function EventForm(props: EventFormProps) {
                             type="button"
                             onClick={() => { setIsDeleteConfirmOpen(true); }}
                             disabled={deleting || saving}
-                            className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-lg border border-red-500/40 text-red-500 hover:bg-red-500/10 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                            className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-lg border border-red-500/40 bg-red-500/5 text-[var(--status-error-text)] hover:bg-red-500/10 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
                         >
                             <Trash2 size={12} />
                             {t('common.delete', "Delete")}

@@ -28,28 +28,28 @@ export function ContactDetailInfo({ contact }: ContactDetailInfoProps) {
     const phones = contactFieldItems(contact.phones);
     const addresses = contactFieldItems(contact.addresses);
     return (
-        <div style={{ background: 'var(--bg-secondary)', padding: '28px', borderRadius: '20px', border: '1px solid var(--border-primary)', boxShadow: '0 4px 20px rgba(0,0,0,0.1)' }}>
-            <h3 style={{ margin: '0 0 24px 0', fontSize: '11px', fontWeight: '700', color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.1em', display: 'flex', alignItems: 'center', gap: '8px', opacity: 0.6 }}>
+        <div style={{ background: 'var(--bg-secondary)', padding: '28px', borderRadius: '20px', border: '1px solid var(--border-primary)' }}>
+            <h3 style={{ margin: '0 0 24px 0', fontSize: '11px', fontWeight: '700', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.1em', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Globe size={14} /> {t('contacts.info_section', "Contact Information")}
             </h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
                 <div style={{ display: 'flex', gap: '14px' }}>
-                    <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: 'rgba(59,130,246,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--gnosi-blue)' }}>
+                    <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: 'var(--sidebar-item-active)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--gnosi-blue)' }}>
                         <Mail size={16} />
                     </div>
                     <div style={{ flex: 1 }}>
-                        <span style={{ display: 'block', fontSize: '11px', color: 'var(--text-tertiary)', marginBottom: '8px', textTransform: 'uppercase', fontWeight: '700', opacity: 0.7 }}>{t('contacts.email_label', "Email")}</span>
+                        <span style={{ display: 'block', fontSize: '11px', color: 'var(--text-secondary)', marginBottom: '8px', textTransform: 'uppercase', fontWeight: '700' }}>{t('contacts.email_label', "Email")}</span>
                         {emails.length > 0 ? (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                                 {emails.map((email, index) => (
                                     <div key={index} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: index === 0 ? 'rgba(255,255,255,0.02)' : 'transparent', padding: index === 0 ? '4px 0' : '0' }}>
-                                        <a href={`mailto:${email.value}`} style={{ color: index === 0 ? 'var(--text-primary)' : 'var(--text-secondary)', textDecoration: 'none', fontSize: index === 0 ? '14px' : '13px', fontWeight: index === 0 ? '600' : 'normal' }}>{email.value}</a>
-                                        <span style={{ fontSize: '10px', color: 'var(--text-tertiary)', background: 'rgba(255,255,255,0.05)', padding: '2px 6px', borderRadius: '4px', fontWeight: '700', textTransform: 'uppercase' }}><ContactValueLabel item={email} /></span>
+                                        <a href={`mailto:${email.value}`} style={{ color: 'var(--gnosi-link)', textDecoration: 'underline', textUnderlineOffset: '3px', fontSize: index === 0 ? '14px' : '13px', fontWeight: index === 0 ? '600' : 'normal' }}>{email.value}</a>
+                                        <span style={{ fontSize: '10px', color: 'var(--text-secondary)', background: 'rgba(255,255,255,0.05)', padding: '2px 6px', borderRadius: '4px', fontWeight: '700', textTransform: 'uppercase' }}><ContactValueLabel item={email} /></span>
                                     </div>
                                 ))}
                             </div>
                         ) : (
-                            <a href={`mailto:${contact.email}`} style={{ color: 'var(--text-primary)', textDecoration: 'none', fontSize: '14px', fontWeight: '600' }}>{contact.email}</a>
+                            <a href={`mailto:${contact.email}`} style={{ color: 'var(--gnosi-link)', textDecoration: 'underline', textUnderlineOffset: '3px', fontSize: '14px', fontWeight: '600' }}>{contact.email}</a>
                         )}
                     </div>
                 </div>
@@ -58,20 +58,20 @@ export function ContactDetailInfo({ contact }: ContactDetailInfoProps) {
                         <Phone size={16} />
                     </div>
                     <div style={{ flex: 1 }}>
-                        <span style={{ display: 'block', fontSize: '11px', color: 'var(--text-tertiary)', marginBottom: '8px', textTransform: 'uppercase', fontWeight: '700', opacity: 0.7 }}>{t('contacts.phone_label', "Phone")}</span>
+                        <span style={{ display: 'block', fontSize: '11px', color: 'var(--text-secondary)', marginBottom: '8px', textTransform: 'uppercase', fontWeight: '700' }}>{t('contacts.phone_label', "Phone")}</span>
                         {phones.length > 0 ? (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                                 {phones.map((phone, index) => (
                                     <div key={index} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: index === 0 ? 'rgba(255,255,255,0.02)' : 'transparent', padding: index === 0 ? '4px 0' : '0' }}>
-                                        <a href={`tel:${phone.value}`} style={{ color: index === 0 ? 'var(--text-primary)' : 'var(--text-secondary)', textDecoration: 'none', fontSize: index === 0 ? '14px' : '13px', fontWeight: index === 0 ? '600' : 'normal' }}>{phone.value}</a>
-                                        <span style={{ fontSize: '10px', color: 'var(--text-tertiary)', background: 'rgba(255,255,255,0.05)', padding: '2px 6px', borderRadius: '4px', fontWeight: '700', textTransform: 'uppercase' }}><ContactValueLabel item={phone} /></span>
+                                        <a href={`tel:${phone.value}`} style={{ color: 'var(--gnosi-link)', textDecoration: 'underline', textUnderlineOffset: '3px', fontSize: index === 0 ? '14px' : '13px', fontWeight: index === 0 ? '600' : 'normal' }}>{phone.value}</a>
+                                        <span style={{ fontSize: '10px', color: 'var(--text-secondary)', background: 'rgba(255,255,255,0.05)', padding: '2px 6px', borderRadius: '4px', fontWeight: '700', textTransform: 'uppercase' }}><ContactValueLabel item={phone} /></span>
                                     </div>
                                 ))}
                             </div>
                         ) : contact.phone ? (
-                            <a href={`tel:${contact.phone}`} style={{ color: 'var(--text-primary)', textDecoration: 'none', fontSize: '14px', fontWeight: '600' }}>{contact.phone}</a>
+                            <a href={`tel:${contact.phone}`} style={{ color: 'var(--gnosi-link)', textDecoration: 'underline', textUnderlineOffset: '3px', fontSize: '14px', fontWeight: '600' }}>{contact.phone}</a>
                         ) : (
-                            <span style={{ color: 'var(--text-tertiary)', fontSize: '13px', fontStyle: 'italic' }}>{t('common.none', "None")}</span>
+                            <span style={{ color: 'var(--text-secondary)', fontSize: '13px', fontStyle: 'italic' }}>{t('common.none', "None")}</span>
                         )}
                     </div>
                 </div>
@@ -80,12 +80,12 @@ export function ContactDetailInfo({ contact }: ContactDetailInfoProps) {
                         <MapPin size={16} />
                     </div>
                     <div style={{ flex: 1 }}>
-                        <span style={{ display: 'block', fontSize: '11px', color: 'var(--text-tertiary)', marginBottom: '8px', textTransform: 'uppercase', fontWeight: '700', opacity: 0.7 }}>{t('contacts.address_label', "Address")}</span>
+                        <span style={{ display: 'block', fontSize: '11px', color: 'var(--text-secondary)', marginBottom: '8px', textTransform: 'uppercase', fontWeight: '700' }}>{t('contacts.address_label', "Address")}</span>
                         {addresses.length > 0 ? (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                                 {addresses.map((address, index) => (
                                     <div key={index} style={{ display: 'flex', flexDirection: 'column', gap: '2px', background: index === 0 ? 'rgba(255,255,255,0.02)' : 'transparent', padding: index === 0 ? '4px 0' : '0' }}>
-                                        <span style={{ fontSize: '10px', color: 'var(--text-tertiary)', fontWeight: '700', textTransform: 'uppercase' }}><ContactValueLabel item={address} /></span>
+                                        <span style={{ fontSize: '10px', color: 'var(--text-secondary)', fontWeight: '700', textTransform: 'uppercase' }}><ContactValueLabel item={address} /></span>
                                         <span style={{ color: index === 0 ? 'var(--text-primary)' : 'var(--text-secondary)', fontSize: index === 0 ? '14px' : '13px', fontWeight: index === 0 ? '600' : 'normal' }}>{address.value}</span>
                                     </div>
                                 ))}
@@ -93,7 +93,7 @@ export function ContactDetailInfo({ contact }: ContactDetailInfoProps) {
                         ) : contact.address ? (
                             <span style={{ color: 'var(--text-primary)', fontSize: '14px', fontWeight: '600' }}>{contact.address}</span>
                         ) : (
-                            <span style={{ color: 'var(--text-tertiary)', fontSize: '13px', fontStyle: 'italic' }}>{t('common.none', "None")}</span>
+                            <span style={{ color: 'var(--text-secondary)', fontSize: '13px', fontStyle: 'italic' }}>{t('common.none', "None")}</span>
                         )}
                     </div>
                 </div>

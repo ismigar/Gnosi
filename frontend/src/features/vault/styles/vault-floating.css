@@ -102,6 +102,7 @@ body[data-gnosi-floating-panel] .gnosi-floating-action {
   pointer-events: none;
 }
 
+body:has(.calendar-event-editor) :is(.gnosi-floating-dock-toggle, .gnosi-floating-action),
 body[data-gnosi-floating-panel] .gnosi-floating-dock-toggle {
   visibility: hidden;
   opacity: 0;
