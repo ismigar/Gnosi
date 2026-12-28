@@ -107,12 +107,12 @@ describe('CommandPalette', () => {
     it('rebinds the palette immediately and runs assigned commands from the same registry', () => {
         act(() => { saveHotkeyBindings({ 'command-palette': 'Mod+Shift+k', 'nav-home': 'Mod+Alt+h' }); });
         openPalette();
-        expect(container.querySelector('input')).toBeNull();
+        expect(document.querySelector('[data-gnosi-modal-layer="command"] input')).toBeNull();
         act(() => { dispatchWindowEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, shiftKey: true, cancelable: true })); });
-        expect(container.querySelector('input')).not.toBeNull();
+        expect(document.querySelector('[data-gnosi-modal-layer="command"] input')).not.toBeNull();
         act(() => { dispatchWindowEvent(new KeyboardEvent('keydown', { key: 'h', metaKey: true, altKey: true, cancelable: true })); });
         expect(mocks.navigate).toHaveBeenLastCalledWith('/');
-        expect(container.querySelector('input')).toBeNull();
+        expect(document.querySelector('[data-gnosi-modal-layer="command"] input')).toBeNull();
     });
 
     it('ignores disabled plugin actions, repeated keys and composition', () => {
@@ -126,7 +126,7 @@ describe('CommandPalette', () => {
     });
 
     function commandRow(label: string): HTMLLIElement {
-        const row = Array.from(container.querySelectorAll<HTMLLIElement>('[data-idx]'))
+        const row = Array.from(document.querySelectorAll<HTMLLIElement>('[data-gnosi-modal-layer="command"] [data-idx]'))
             .find((candidate) => candidate.textContent.includes(label));
         if (!row) throw new Error(`Command not rendered: ${label}`);
         return row;
@@ -137,7 +137,7 @@ describe('CommandPalette', () => {
         const unsubscribe = subscribeAppEvent('gnosi:open-settings', onSettings);
         openPalette();
 
-        expect(container.querySelector('input')).not.toBeNull();
+        expect(document.querySelector('[data-gnosi-modal-layer="command"] input')).not.toBeNull();
         act(() => {
             commandRow('command_palette.open_settings').dispatchEvent(new MouseEvent(
                 'mousedown',
@@ -146,7 +146,7 @@ describe('CommandPalette', () => {
         });
 
         expect(onSettings).toHaveBeenCalledOnce();
-        expect(container.querySelector('input')).toBeNull();
+        expect(document.querySelector('[data-gnosi-modal-layer="command"] input')).toBeNull();
         unsubscribe();
     });
 
@@ -160,7 +160,7 @@ describe('CommandPalette', () => {
         });
         openPalette();
 
-        expect(container.textContent).not.toContain('Invalid action');
+        expect(document.querySelector('[data-gnosi-modal-layer="command"]')?.textContent).not.toContain('Invalid action');
         act(() => {
             commandRow('Plugin action').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
         });

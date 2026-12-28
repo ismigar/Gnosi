@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 from fastapi import BackgroundTasks
 
 from backend.domains.vault.registry.records import RecordReader
-from backend.domains.vault.schemas.pages import PageSaveRequest
+from backend.domains.vault.schemas.pages import PagePatchRequest, PageSaveRequest
 from backend.domains.vault.translation.adapters import DetectLanguage
 from backend.domains.vault.translation.types import Metadata, Result, TranslateText
 
@@ -152,6 +152,21 @@ async def _create_translation_page(request: PageSaveRequest, tasks: BackgroundTa
     return await create_service.create_page(request, tasks, None, core_routes._CREATE_PAGE_DEPENDENCIES)
 
 
+async def _patch_translation_page(
+    page_id: str, request: PagePatchRequest, tasks: BackgroundTasks,
+) -> RecordReader:
+    """Update an existing child with the authenticated caller, outside FastAPI injection."""
+    from backend.domains.vault.pages import patch_service, preview_routes
+    from backend.services.agent_execution_scope import current_scope
+
+    handler = _legacy.patch_page
+    if handler is not preview_routes.patch_page:
+        return await handler(page_id, request, tasks)
+    return await patch_service.patch_page(
+        page_id, request, tasks, current_scope().user_id, preview_routes._PATCH_PAGE_DEPENDENCIES,
+    )
+
+
 _ROW_TRANSLATION_DEPENDENCIES = _legacy.translation_row_service.RowTranslationDependencies(
     find_page=lambda page_id: _legacy.find_page_path(page_id),
     parse_frontmatter=lambda raw, path: _legacy.parse_frontmatter(raw, path),
@@ -197,7 +212,7 @@ _ROW_TRANSLATION_DEPENDENCIES = _legacy.translation_row_service.RowTranslationDe
         origin_id, language
     ),
     create_page=lambda request, tasks: _create_translation_page(request, tasks),
-    patch_page=lambda page_id, request, tasks: _legacy.patch_page(page_id, request, tasks),
+    patch_page=_patch_translation_page,
     load_markdown_translator=lambda: _legacy.translation_adapters.load_translate_page_skill(
         _legacy.log
     )[0],
@@ -211,7 +226,7 @@ _PAGE_TRANSLATION_DEPENDENCIES = _legacy.translation_page_service.PageTranslatio
     detect_record_source_lang=lambda metadata: _legacy.detect_record_source_lang(metadata),
     existing_translations=lambda origin_id: _legacy._get_existing_translations(origin_id),
     create_page=lambda request, tasks: _create_translation_page(request, tasks),
-    patch_page=lambda page_id, request, tasks: _legacy.patch_page(page_id, request, tasks),
+    patch_page=_patch_translation_page,
     logger=_legacy.log,
 )
 

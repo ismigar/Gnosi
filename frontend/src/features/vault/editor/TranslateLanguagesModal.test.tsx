@@ -31,6 +31,7 @@ vi.mock('../../../shared/records/model/schemaUtils', () => ({
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({
+        i18n: { resolvedLanguage: 'ca' },
         t: (
             key: string,
             fallback?: string | { count?: number; defaultValue?: string },
@@ -83,11 +84,18 @@ function checkboxFor(language: string): HTMLInputElement | undefined {
 
 
 describe('TranslateLanguagesModal', () => {
-    it('hides the detected source language for a single row', () => {
+    it('omits the source language and its explanation for a single record', () => {
         render(<TranslateLanguagesModal isOpen noteId="row-1" onClose={vi.fn()} />);
 
         expect(checkboxFor('Castellà')).toBeUndefined();
         expect(checkboxFor('Català')).toBeDefined();
+        expect(document.body.textContent).not.toContain('The original language');
+    });
+
+    it('keeps the source language explanation when translating a page', () => {
+        render(<TranslateLanguagesModal isOpen mode="page" noteId="page-1" onClose={vi.fn()} />);
+
+        expect(checkboxFor('Castellà')).toBeUndefined();
         expect(document.body.textContent).toContain('The original language');
     });
 

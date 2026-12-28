@@ -4,6 +4,8 @@ import importlib as _legacy_importlib
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from backend.services.library_paths import is_library_path
+
 if TYPE_CHECKING:
     from backend.api import vault_routes as _legacy
 else:
@@ -482,7 +484,7 @@ def _refresh_option_rewrite_cache(
 ) -> None:
     """Refresh the existing page-index owner after an option row rewrite."""
     vault_path = _legacy.get_active_vault_path()
-    if not vault_path:
+    if not vault_path or is_library_path(vault_path, file_path):
         return
     vault_key = str(vault_path)
     stat_result = file_path.stat()

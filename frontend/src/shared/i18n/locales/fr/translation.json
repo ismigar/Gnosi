@@ -1,4 +1,20 @@
 {
+  "navigation": {
+    "pages": "Pages",
+    "tables": "Tableaux",
+    "choose_database": "Choisir une base de données",
+    "return": "Revenir à {{destination}}",
+    "forward": "Avancer vers {{destination}}",
+    "models": "Modèles d’IA",
+    "load_failed": "Certains réglages n’ont pas pu être chargés. Réessayez pour pouvoir les modifier.",
+    "save_failed": "Impossible d’enregistrer les modifications. Réessayez avant de quitter.",
+    "go": "Aller à",
+    "knowledge": "Connaissance et lecture",
+    "organize": "Organisation et communication",
+    "publish": "Publication",
+    "ai": "IA",
+    "compose": "Rédiger une publication"
+  },
   "agent_reliability": {
     "trend_title": "Hausse des erreurs ou limitations sur les 10 derniers tours évalués par rapport aux 10 précédents",
     "trend_model": "Modèle",
@@ -2774,7 +2790,7 @@
     "plugin_required_option": "Cette option est nécessaire pour le plugin. Vous pouvez la renommer, mais pas la supprimer."
   },
   "translate": {
-    "title": "Traduire la ligne",
+    "title": "Traduire l’enregistrement",
     "intro": "Choisis les langues cible. Pour chaque langue, un sous-élément sera créé avec la traduction des champs marqués comme traduisibles.",
     "submit": "Traduire",
     "success": "Traduction lancée — les sous-éléments apparaîtront bientôt.",
@@ -3370,7 +3386,7 @@
     "nav_social": "Social",
     "nav_media": "Photos",
     "nav_planning": "Planification",
-    "nav_dashboard": "Tableau de bord",
+    "nav_dashboard": "Centre de contrôle",
     "dashboards": "Tableaux de bord",
     "no_dashboard_pages": "Aucun tableau de bord",
     "nav_settings": "Paramètres",

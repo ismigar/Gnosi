@@ -1,3 +1,9 @@
+import { flushSync } from 'react-dom';
+import { ModalPortal } from '../../shared/ui/ModalPortal';
+import { useSurfaceCommands } from '../../shared/commands/surfaceCommands';
+import { canUseCommand, destinations, knowledgeCommands, menuGroups, type MenuGroup } from '../../shared/commands/navigationCatalog';
+import { useVisits } from '../../shared/routing/visits';
+import { useDesktopCommands } from '../desktop/useDesktopCommands';
 import {
     Fragment,
     useCallback,
@@ -13,19 +19,17 @@ import { useTranslation } from 'react-i18next';
 import {
     BookOpen,
     Calendar,
-    Clock,
+    ChevronLeft, ChevronRight,
     Command,
     FileText,
     Hash,
     Image as ImageIcon,
     LayoutPanelLeft,
     Mail,
-    MessageSquare,
     Monitor,
     Moon,
     Network,
     Plus,
-    Presentation,
     Puzzle,
     Search,
     Settings,
@@ -50,18 +54,13 @@ import {
 } from '../../shared/platform/browser-storage';
 import { subscribeWindowEvent } from '../../shared/platform/browser-events';
 import { commandHotkey, hotkeyFromEvent, useHotkeyBindings } from '../../shared/commands/hotkeys';
-import { hasOpenModal } from '../../shared/hooks/useModalKeyboard';
+import { hasOpenModal, useModalKeyboard } from '../../shared/hooks/useModalKeyboard';
 import { resetCustomAppearance } from '../../shared/theme/customAppearance';
 
 
 type ThemePreference = 'dark' | 'light' | 'system';
-type DeferredPaletteEvent =
-    | 'gnosi:open-search'
-    | 'gnosi:open-tags'
-    | 'gnosi:open-workspaces';
-
-
 interface PaletteCommand {
+    readonly group?: MenuGroup;
     readonly icon: LucideIcon;
     readonly id: string;
     readonly kw: readonly string[];
@@ -80,13 +79,6 @@ function setTheme(preference: ThemePreference): void {
 }
 
 
-function emitSoon(name: DeferredPaletteEvent): void {
-    setTimeout(() => {
-        emitAppEvent(name);
-    }, 60);
-}
-
-
 function isUsablePluginCommand(
     command: PluginCommandContribution,
 ): command is PluginCommandContribution & { readonly id: string; readonly title: string } {
@@ -94,9 +86,11 @@ function isUsablePluginCommand(
 }
 
 
-export default function CommandPalette() {
+export default function CommandPalette({ role, organization = false }: { role?: string; organization?: boolean }) {
+    const surface = useSurfaceCommands();
+    const visits = useVisits();
     const navigate = useNavigate();
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
     const [highlighted, setHighlighted] = useState(0);
@@ -110,6 +104,8 @@ export default function CommandPalette() {
         setQuery('');
         setHighlighted(0);
     }, []);
+    const paletteRef = useRef<HTMLDivElement>(null);
+    useModalKeyboard({ isOpen: open, containerRef: paletteRef, onClose: close, trapFocus: true });
     const go = useCallback((path: string): void => {
         void navigate(path);
     }, [navigate]);
@@ -153,7 +149,19 @@ export default function CommandPalette() {
         }
     }, [go]);
 
+    const knowledge = useCallback((id: string) => {
+        if (id === 'new-notebook') {
+            emitAppEvent('gnosi:create-notebook', { resourceIds: [] });
+            return;
+        }
+        visits?.commands.knowledge(id, ticket => {
+            void navigate(vaultPath('knowledge'), { state: { knowledgeCommand: ticket } });
+        });
+    }, [navigate, visits]);
+
     const commands = useMemo<PaletteCommand[]>(() => [
+        { id: 'nav-back', title: t('shell.go_back'), icon: ChevronLeft, kw: ['back'], section: t('command_palette.section_nav'), run: () => { visits?.move(-1); } },
+        { id: 'nav-forward', title: t('shell.go_forward'), icon: ChevronRight, kw: ['forward'], section: t('command_palette.section_nav'), run: () => { visits?.move(1); } },
         { id: 'nav-home', title: t('command_palette.nav_home'), section: t('command_palette.section_nav'), icon: Command, kw: ['inici', 'home', 'casa'], run: () => { go('/'); } },
         { id: 'nav-vault', title: t('command_palette.nav_vault'), section: t('command_palette.section_nav'), icon: FileText, kw: ['coneixement', 'vault', 'notes'], run: () => { go(vaultPath('knowledge')); } },
         { id: 'nav-graph', title: t('command_palette.nav_graph'), section: t('command_palette.section_nav'), icon: Network, kw: ['graf', 'graph'], run: () => { go(vaultPath('graph')); } },
@@ -163,20 +171,33 @@ export default function CommandPalette() {
         { id: 'nav-reader', pluginId: 'feeds-reader', title: t('command_palette.nav_reader'), section: t('command_palette.section_nav'), icon: BookOpen, kw: ['lector', 'reader', 'rss'], run: () => { go(vaultPath('reader')); } },
         { id: 'nav-social', pluginId: 'social-publishing', title: t('command_palette.nav_social'), section: t('command_palette.section_nav'), icon: Share2, kw: ['social', 'xarxes'], run: () => { go(vaultPath('social')); } },
         { id: 'nav-media', pluginId: 'social-publishing', title: t('command_palette.nav_media'), section: t('command_palette.section_nav'), icon: ImageIcon, kw: ['fotos', 'media', 'imatges'], run: () => { go(vaultPath('media')); } },
-        { id: 'nav-scheduler', pluginId: 'automations', title: t('command_palette.nav_scheduler'), section: t('command_palette.section_nav'), icon: Clock, kw: ['planificador', 'scheduler', 'tasques'], run: () => { go(vaultPath('automations')); } },
+        ...(surface.length ? [{ id: 'act-present', title: t('command_palette.presentation_mode'), section: t(menuGroups.view),
+            icon: Monitor, kw: ['presentació', 'presentation', 'slides'], run: () => { emitAppEvent('gnosi:present'); } }] : []),
+        ...knowledgeCommands.map(item => ({
+            id: item.id, group: item.group, title: t(item.title), section: t(menuGroups[item.group]), icon: FileText,
+            kw: item.keywords ?? [], pluginId: item.pluginId, run: () => { knowledge(item.id); },
+        })),
+        ...destinations.map(({ id, title, group, pluginId, keywords, target }): PaletteCommand => ({
+            id, group, pluginId, title: group === 'plugins' ? t('settings.plugins.configure') + ' · ' + t(title) : t(title),
+            section: t(menuGroups[group]), icon: group === 'plugins' ? Puzzle : group === 'settings' ? Settings : Command,
+            kw: [t(menuGroups[group]).toLowerCase(), ...(keywords ?? [])],
+            run: () => {
+                if ('tab' in target) emitAppEvent('open-settings', target);
+                else go('path' in target ? target.path : vaultPath(target.app, target.subpath));
+            },
+        })),
         { id: 'act-newnote', title: t('command_palette.new_note'), section: t('command_palette.section_actions'), icon: Plus, kw: ['nova', 'nota', 'crear', 'new', 'note'], run: createNote },
-        { id: 'act-search', title: t('command_palette.global_search'), section: t('command_palette.section_actions'), icon: Search, kw: ['cerca', 'search', 'buscar'], run: () => { go(vaultPath('knowledge')); emitSoon('gnosi:open-search'); } },
-        { id: 'act-tags', pluginId: 'tags-page', title: t('command_palette.tags'), section: t('command_palette.section_actions'), icon: Hash, kw: ['etiquetes', 'tags', 'tag', '#'], run: () => { go(vaultPath('knowledge')); emitSoon('gnosi:open-tags'); } },
-        { id: 'act-present', title: t('command_palette.presentation_mode'), section: t('command_palette.section_actions'), icon: Presentation, kw: ['presentació', 'presentation', 'slides', 'diapositives'], run: () => { emitAppEvent('gnosi:present'); } },
+        { id: 'act-search', title: t('command_palette.global_search'), section: t('command_palette.section_actions'), icon: Search, kw: ['cerca', 'search', 'buscar'], run: () => { knowledge('act-search'); } },
+        { id: 'act-tags', pluginId: 'tags-page', title: t('command_palette.tags'), section: t('command_palette.section_actions'), icon: Hash, kw: ['etiquetes', 'tags', 'tag', '#'], run: () => { knowledge('act-tags'); } },
         { id: 'act-import', title: t('command_palette.import_notes'), section: t('command_palette.section_actions'), icon: Upload, kw: ['importa', 'import', 'markdown', 'obsidian', 'md'], run: importNotes },
-        { id: 'act-comments', pluginId: 'page-comments', title: t('command_palette.page_comments'), section: t('command_palette.section_actions'), icon: MessageSquare, kw: ['comentaris', 'comments', 'comentar'], run: () => { emitAppEvent('gnosi:toggle-comments'); } },
-        { id: 'act-workspaces', title: t('command_palette.workspaces'), section: t('command_palette.section_actions'), icon: LayoutPanelLeft, kw: ['espais', 'workspace', 'layout', 'disposició', 'pestanyes'], run: () => { go(vaultPath('knowledge')); emitSoon('gnosi:open-workspaces'); } },
+        { id: 'act-workspaces', title: t('command_palette.workspaces'), section: t('command_palette.section_actions'), icon: LayoutPanelLeft, kw: ['espais', 'workspace', 'layout', 'disposició', 'pestanyes'], run: () => { knowledge('act-workspaces'); } },
         { id: 'theme-light', title: t('command_palette.theme_light'), section: t('command_palette.section_appearance'), icon: Sun, kw: ['tema', 'clar', 'light', 'theme'], run: () => { setTheme('light'); } },
         { id: 'theme-dark', title: t('command_palette.theme_dark'), section: t('command_palette.section_appearance'), icon: Moon, kw: ['tema', 'fosc', 'dark', 'theme'], run: () => { setTheme('dark'); } },
         { id: 'theme-system', title: t('command_palette.theme_system'), section: t('command_palette.section_appearance'), icon: Monitor, kw: ['tema', 'sistema', 'system', 'auto'], run: () => { setTheme('system'); } },
         { id: 'appearance-reset', title: t('settings.custom_appearance.reset'), section: t('command_palette.section_appearance'), icon: Monitor, kw: ['css', 'reset', 'theme'], run: () => { resetCustomAppearance(); } },
         { id: 'act-settings', title: t('command_palette.open_settings'), section: t('command_palette.section_actions'), icon: Settings, kw: ['configuració', 'settings', 'preferències', 'ajustos'], run: () => { emitAppEvent('gnosi:open-settings'); } },
-    ].filter((command) => !command.pluginId || isEnabled(command.pluginId)), [createNote, go, importNotes, isEnabled, t]);
+    ].filter(command => (!command.pluginId || isEnabled(command.pluginId))
+        && canUseCommand(command.id, isEnabled, role, organization)), [createNote, go, importNotes, isEnabled, knowledge, organization, role, surface.length, t, visits]);
 
     const { commands: pluginCommands } = usePluginHost();
     const allCommands = useMemo<PaletteCommand[]>(() => {
@@ -190,8 +211,33 @@ export default function CommandPalette() {
                 runCommand(command.pluginId, command.id);
             },
         }));
-        return [...commands, ...extra];
-    }, [commands, pluginCommands, t]);
+        const active = surface.map(item => ({
+            ...item, group: 'page' as const, section: t(menuGroups.page), icon: FileText, kw: [],
+        }));
+        return [...commands, ...active, ...extra];
+    }, [commands, pluginCommands, surface, t]);
+
+    const overlay = visits?.current.overlay;
+    const execute = useCallback((command: string) => {
+        // Release the palette's keyboard scope before asking the underlying
+        // Settings dialog to select a tab or flush and leave.
+        if (open) flushSync(close);
+        const controls = overlay?.actions;
+        if (hasOpenModal() && !controls?.active()) return;
+        if (command === 'command-palette') {
+            if (!open) setOpen(true);
+            return;
+        }
+        const item = allCommands.find(candidate => candidate.id === command);
+        if (!item) return;
+        const run = () => { void item.run(); };
+        if (controls && item.group && ['ai', 'settings', 'plugins'].includes(item.group)) {
+            const target = destinations.find(candidate => candidate.id === command)?.target;
+            if (target && 'tab' in target) controls.select(target);
+        } else if (controls && !['nav-back', 'nav-forward', 'act-settings'].includes(command)) controls.leave(run);
+        else run();
+    }, [allCommands, close, open, overlay]);
+    useDesktopCommands(allCommands, i18n, execute);
 
     const filtered = useMemo(() => {
         const normalizedQuery = query.trim().toLowerCase();
@@ -203,21 +249,16 @@ export default function CommandPalette() {
     }, [allCommands, query]);
 
     useEffect(() => subscribeWindowEvent('keydown', (event) => {
-        if (event.defaultPrevented || event.repeat || event.isComposing || event.getModifierState('AltGraph') || hasOpenModal()) return;
+        if (event.defaultPrevented || event.repeat || event.isComposing || event.getModifierState('AltGraph')) return;
         if (event.target instanceof Element && event.target.closest('[data-hotkey-recorder]')) return;
         const binding = hotkeyFromEvent(event);
         if (!binding) return;
-        if (binding === commandHotkey('command-palette', hotkeys)) {
-            event.preventDefault();
-            setOpen((value) => !value);
-            return;
-        }
-        const command = allCommands.find(candidate => commandHotkey(candidate.id, hotkeys) === binding);
-        if (!command) return;
+        const id = binding === commandHotkey('command-palette', hotkeys) ? 'command-palette'
+            : allCommands.find(candidate => commandHotkey(candidate.id, hotkeys) === binding)?.id;
+        if (!id || (!open && hasOpenModal() && !overlay?.actions?.active())) return;
         event.preventDefault();
-        close();
-        void command.run();
-    }), [allCommands, close, hotkeys]);
+        execute(id);
+    }), [allCommands, execute, hotkeys, open, overlay]);
 
     useEffect(() => {
         if (!open) return undefined;
@@ -231,10 +272,8 @@ export default function CommandPalette() {
 
     const runAt = useCallback((index: number): void => {
         const command = filtered[index];
-        if (!command) return;
-        close();
-        void command.run();
-    }, [close, filtered]);
+        if (command) execute(command.id);
+    }, [execute, filtered]);
 
     const onInputKey = (event: ReactKeyboardEvent<HTMLInputElement>): void => {
         if (event.key === 'ArrowDown') {
@@ -261,7 +300,7 @@ export default function CommandPalette() {
     if (!open) return null;
 
     let lastSection: string | null = null;
-    return <div
+    return <ModalPortal layer="command"><div ref={paletteRef} role="dialog" aria-modal="true" aria-label={t('command_palette.title')}
         className="fixed inset-0 z-[var(--z-command)] flex items-start justify-center bg-black/30 pt-[12vh]"
         onMouseDown={(event: ReactMouseEvent<HTMLDivElement>) => {
             if (event.target === event.currentTarget) close();
@@ -314,5 +353,5 @@ export default function CommandPalette() {
                 })}
             </ul>
         </div>
-    </div>;
+    </div></ModalPortal>;
 }

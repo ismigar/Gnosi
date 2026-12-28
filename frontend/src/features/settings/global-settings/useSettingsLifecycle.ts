@@ -1,5 +1,6 @@
+import { activityDestination } from '../../../shared/commands/navigationCatalog';
 import { canKeyboardScroll } from '../../../shared/hooks/keyboardScroll';
-import { useEffect, useEffectEvent, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { subscribeDocumentEvent, subscribeWindowEvent } from '../../../shared/platform/browser-events';
 import type { SettingsState } from './stateTypes';
 import type { useSettingsLoaders } from './useSettingsLoaders';
@@ -16,6 +17,7 @@ export function useSettingsLifecycle(state: Input) {
   const loadedSections = useRef(new Set<string>());
   const { initialAgentId } = state;
   const hydratedOpen = useRef(false);
+  const [attempt, setAttempt] = useState(0);
   const { loaded: pluginsLoaded, isEnabled } = usePlugins();
   const { activeTab, checkGoogleAuth, configLoadedRef, hydrationGenerationRef, identityLoadedRef, initialPluginId, initialTab, integrationsLoadedRef, isOpen, lastSavedDataRef, loadAiRegistry, loadConfig, loadIdentity, loadIntegrations, loadNewsletterAccount, loadNewsletterSources, loadSocialSettings, loadTablesAndDatabases, setAccountEditorTarget, setActiveTab, setAddAccountType, setAiSection, setAgentEditorTarget, setEditingAccountId, setEditingAgent, setEditingSnippetId, setEditingTableColor, setIsAddingTable, setIsAdvancedOpen, setReaderSection, setSnippetEditorTarget, setTableColorEditorTarget } = state;
   const requestedPluginTab = useEffectEvent(() => (
@@ -27,13 +29,14 @@ export function useSettingsLifecycle(state: Input) {
     const requestedTab = pluginTab ?? (initialTab === 'newsletters' ? 'reader' : (initialTab ?? 'general'));
     setActiveTab(['automations', 'voice'].includes(requestedTab) ? 'ai' : requestedTab);
     if (requestedTab === 'ai' && initialAgentId) setAiSection('agents');
+    else if (requestedTab === 'ai' && state.initialAiSection) setAiSection(state.initialAiSection);
     if (requestedTab === 'automations') setAiSection('automations');
     if (requestedTab === 'voice') setAiSection('voice');
     if (initialTab === 'newsletters') setReaderSection('subscriptions');
     if (['api', 'plugins'].includes(requestedTab) || pluginForSettingsTab(requestedTab) || initialPluginId) {
       setIsAdvancedOpen(true);
     }
-  }, [initialAgentId, initialPluginId, initialTab, isOpen, pluginsLoaded, setActiveTab, setAiSection, setIsAdvancedOpen, setReaderSection]);
+  }, [initialAgentId, state.initialAiSection, initialPluginId, initialTab, isOpen, pluginsLoaded, setActiveTab, setAiSection, setIsAdvancedOpen, setReaderSection]);
 
   useEffect(() => {
     setEditingAgent(null);
@@ -60,12 +63,16 @@ export function useSettingsLifecycle(state: Input) {
       integrationsLoadedRef.current = false;
       identityLoadedRef.current = false;
       lastSavedDataRef.current = null; // Reset baseline to avoid spurious saves
-      void loadConfig(hydrationGeneration);
-      void loadIntegrations(hydrationGeneration);
-      void loadIdentity(hydrationGeneration);
+      state.setHydration('loading');
+      void Promise.all([loadConfig(hydrationGeneration), loadIntegrations(hydrationGeneration), loadIdentity(hydrationGeneration)])
+        .then(() => {
+          if (hydrationGeneration !== hydrationGenerationRef.current) return;
+          const ready = configLoadedRef.current && integrationsLoadedRef.current && identityLoadedRef.current;
+          state.setHydration(ready ? 'ready' : 'error');
+        });
     }
   });
-  useEffect(() => { hydrate(); }, [isOpen]);
+  useEffect(() => { hydrate(); }, [isOpen, attempt]);
 
   const loadSection = useEffectEvent(() => {
     if (!isOpen) return;
@@ -185,5 +192,9 @@ export function useSettingsLifecycle(state: Input) {
       stopKeys();
     };
   }, [isOpen]);
-  return {};
+  const retryHydration = () => {
+    hydratedOpen.current = false;
+    setAttempt(value => value + 1);
+  };
+  return { retryHydration, activityPath: activityDestination(isEnabled) };
 }

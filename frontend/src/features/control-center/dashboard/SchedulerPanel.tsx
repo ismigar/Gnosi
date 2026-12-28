@@ -11,7 +11,7 @@ const selectedTask = params.get('task');
 const visibleSchedulers = selectedTask ? schedulers.filter(task => task.name === selectedTask) : schedulers;
 return <>{automationsEnabled && selectedControlTab === 'schedulers' && (
                     <div className="w-full">
-                        {selectedTask && <div className="ai-resource-card__actions"><button type="button" onClick={() => { setParams({ tab: 'schedulers', kind: 'system' }); }}>{t('activity.show_all_services')}</button></div>}
+                        {selectedTask && <div className="ai-resource-card__actions"><button type="button" onClick={() => { setParams({ tab: 'schedulers', kind: 'system' }, { replace: true }); }}>{t('activity.show_all_services')}</button></div>}
                         {schedulerError && <div role="alert">{t('dashboard.scheduler_load_error')}: {schedulerError}<button type="button" onClick={() => { void fetchSchedulers(); }}>{t('common.retry')}</button></div>}
                         {schedulerLoading ? (
                             <p className="text-[var(--text-secondary)] py-4 text-center"><LoadingIndicator>{t('dashboard.loading_tasks')}</LoadingIndicator></p>

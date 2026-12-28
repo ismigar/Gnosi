@@ -157,6 +157,12 @@ The home layout belongs to the authenticated member in the current workspace and
 
 The Knowledge blocks select pages through `/api/vault/home-knowledge-catalog`. This reads cached navigation metadata and reports whether it covers the whole Vault. Opening Home can use locally indexed entries while other documents are offline. For the graph, `/api/vault/link-neighborhood` reads outgoing links from the center note and uses incoming links only from the active Vault’s index. The reverse index uses the same file as navigation when two files share a page ID. The block indicates when incoming links are incomplete. Reader playback uses the episode identifier from `/api/reader/podcast/info` so its resume position follows the selected file revision.
 
+Back and Forward restore view selections from memory for up to 100 visits. Settings handles these commands while it is open. An active table leaves keyboard shortcuts to the dialog above it.
+
+The index reads Markdown without front matter without rewriting the file. The root `Library` folder holds attachments and stays outside the note and link indexes. Home filters the shared catalog for knowledge items. If the result is empty and incomplete after a calendar sync, Home requests a background refresh and retries the catalog up to six times.
+
+When a translation already exists, the page service patches it under the caller’s identity. For ordinary prose the row translator extracts the text from structured agent replies. It leaves replies to fenced code or JSON input intact.
+
 ## Complete content search and composition
 
 `GET /api/vault/search` reads the authorized active Vault's complete Markdown

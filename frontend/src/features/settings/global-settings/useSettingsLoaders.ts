@@ -17,16 +17,14 @@ export function useSettingsLoaders(state: Input) {
   const loadIdentity = async (hydrationGeneration: number | null = null) => {
     try {
       const identity = await fetchIdentity();
+      if (hydrationGeneration !== null && hydrationGeneration !== hydrationGenerationRef.current) return;
       setDraft(prev => ({ ...prev, identity: { ...prev.identity, ...identity } }));
     } catch (error) {
       console.error("Error loading identity:", error);
-    } finally {
-      if (
-        hydrationGeneration === null
-        || hydrationGeneration === hydrationGenerationRef.current
-      ) {
-        identityLoadedRef.current = true;
-      }
+      return;
+    }
+    if (hydrationGeneration === null || hydrationGeneration === hydrationGenerationRef.current) {
+      identityLoadedRef.current = true;
     }
   };
 
@@ -40,6 +38,7 @@ export function useSettingsLoaders(state: Input) {
   const loadConfig = async (hydrationGeneration: number | null = null) => {
     try {
       const cfg = await fetchEditorConfiguration();
+      if (hydrationGeneration !== null && hydrationGeneration !== hydrationGenerationRef.current) return;
       setDraft(prev => hydrateDraft(prev, cfg));
       // Sync the backend-persisted theme into the browser persistence channel the
       // theme engine reads, so the saved preference survives a reload.
@@ -49,29 +48,24 @@ export function useSettingsLoaders(state: Input) {
       }
     } catch (err) {
       console.error("Error loading config:", err);
-    } finally {
-      if (
-        hydrationGeneration === null
-        || hydrationGeneration === hydrationGenerationRef.current
-      ) {
-        configLoadedRef.current = true;
-      }
+      return;
+    }
+    if (hydrationGeneration === null || hydrationGeneration === hydrationGenerationRef.current) {
+      configLoadedRef.current = true;
     }
   };
 
   const loadIntegrations = async (hydrationGeneration: number | null = null) => {
     try {
       const data = await fetchIntegrations();
+      if (hydrationGeneration !== null && hydrationGeneration !== hydrationGenerationRef.current) return;
       setIntegrations(settingsIntegrations(data));
     } catch (err) {
       console.error("Error loading integrations:", err);
-    } finally {
-      if (
-        hydrationGeneration === null
-        || hydrationGeneration === hydrationGenerationRef.current
-      ) {
-        integrationsLoadedRef.current = true;
-      }
+      return;
+    }
+    if (hydrationGeneration === null || hydrationGeneration === hydrationGenerationRef.current) {
+      integrationsLoadedRef.current = true;
     }
   };
 

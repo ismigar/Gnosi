@@ -22,7 +22,7 @@ try {
 
 let { autoUpdater } = require('electron-updater');
 const { SparkleUpdater } = require('./sparkle-updater');
-const { createApplicationMenuTemplate, normalizeMenuLabels, routeEditHistory, documentationUrl } = require('./application-menu');
+const { createApplicationMenuTemplate, routeEditHistory, documentationUrl } = require('./application-menu');
 const {
   getPackagedBackendEnvironment,
   getPackagedBackendExecutable,
@@ -320,11 +320,11 @@ function closeTargetWindow(targetWindow) {
   }
 }
 
-function sendDocumentCommand(targetWindow, channel) {
+function sendDocumentCommand(targetWindow, channel, ...payload) {
   const window = targetWindow || getPreferredMainWindow();
   if (window && mainWindows.has(window) && !window.isDestroyed()
       && !window.webContents.isLoading() && !window.webContents.isCrashed()) {
-    window.webContents.send(channel);
+    window.webContents.send(channel, ...payload);
   }
 }
 
@@ -347,7 +347,8 @@ function installApplicationMenu(labels, locale = app.getLocale()) {
     });
   };
   const template = createApplicationMenuTemplate({
-    labels: normalizeMenuLabels(labels),
+    labels,
+    onMenuCommand: (window, id) => sendDocumentCommand(window, 'menu-command', id),
     isDev,
     onCheckForUpdates: checkForUpdatesFromMenu,
     onNewPage: targetWindow => sendDocumentCommand(targetWindow, 'new-page'),

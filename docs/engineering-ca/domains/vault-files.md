@@ -154,6 +154,12 @@ La disposició de l’inici pertany al membre autenticat en el seu espai de treb
 
 Els blocs de Coneixement seleccionen les pàgines mitjançant `/api/vault/home-knowledge-catalog`. La consulta llegeix les metadades de navegació desades i indica si cobreixen tot el Vault. L’inici pot mostrar entrades indexades localment encara que altres documents siguin fora de línia. Per al graf, `/api/vault/link-neighborhood` llegeix els enllaços sortints de la nota central i consulta els entrants a l’índex del Vault actiu. Quan dos fitxers comparteixen l’identificador de pàgina, l’índex d’enllaços entrants tria el mateix fitxer que la navegació. El bloc indica quan aquests enllaços són incomplets. El reproductor del Lector utilitza l’identificador d’episodi que retorna `/api/reader/podcast/info` i associa el punt de represa a aquella versió del fitxer.
 
+Enrere i Endavant recuperen de la memòria les seleccions de les últimes 100 visites com a màxim. Mentre la configuració és oberta, gestiona aquestes ordres. Si s’obre un diàleg sobre una taula activa, el diàleg té prioritat per a les dreceres de teclat.
+
+L’índex llegeix els fitxers Markdown sense capçalera de metadades i en conserva el contingut original. La carpeta `Library` de l’arrel conté adjunts i queda fora dels índexs de notes i enllaços. Inici filtra el catàleg compartit per mostrar els elements de coneixement. Si el resultat és buit i incomplet després de sincronitzar el calendari, Inici demana una actualització en segon pla i torna a consultar el catàleg fins a sis vegades.
+
+Quan ja existeix una traducció, el servei de pàgines l’actualitza amb la identitat de qui ho ha sol·licitat. Per als textos en prosa, el traductor de registres extreu el text de les respostes estructurades de l’agent. Si l’entrada és un bloc de codi delimitat o un document JSON, en conserva la resposta íntegra.
+
 ## Cerca de contingut complet i composició
 
 `GET /api/vault/search` llegeix els cossos Markdown complets, títols, àlies, etiquetes i propietats del Vault actiu autoritzat. Exclou fitxers ocults, historial, paperera, taulers i rutes que es resolen fora del Vault. Els resultats inclouen fragments de context, línia d’origen, total i paginació estable (50 per defecte, màxim 100). Les desades actualitzen la memòria cau de contingut existent; els canvis externs segueixen la invalidació existent per observador/TTL.

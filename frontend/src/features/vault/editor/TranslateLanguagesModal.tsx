@@ -51,7 +51,8 @@ function TranslateLanguagesModalContent({
     recordMetadata = null,
     schema = {},
 }: TranslateLanguagesModalProps) {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const locale = i18n.resolvedLanguage || i18n.language;
     const [selected, setSelected] = useState<readonly string[]>([]);
     const [submitting, setSubmitting] = useState(false);
     const containerRef = useRef<HTMLDivElement | null>(null);
@@ -63,10 +64,12 @@ function TranslateLanguagesModalContent({
             recordMetadata || {},
             schema,
         )), [isBulk, recordMetadata, schema]);
-    const languages = useMemo(
-        () => visibleTranslationLanguages(sourceLanguage),
-        [sourceLanguage],
-    );
+    const languages = useMemo(() => {
+        const collator = new Intl.Collator(locale, { sensitivity: 'base' });
+        return visibleTranslationLanguages(sourceLanguage)
+            .map(({ code, label }) => ({ code, label: t(`translate.lang_${code}`, label) }))
+            .sort((a, b) => collator.compare(a.label, b.label));
+    }, [locale, sourceLanguage, t]);
     const title = isBulk
         ? t('translate.title_bulk', {
             count: noteIds.length,
@@ -74,7 +77,7 @@ function TranslateLanguagesModalContent({
         })
         : isPage
             ? t('translate.title_page', 'Translate page')
-            : t('translate.title', 'Translate row');
+            : t('translate.title', 'Translate record');
 
     const submit = async (): Promise<void> => {
         if (selected.length === 0) {
@@ -173,13 +176,13 @@ function TranslateLanguagesModalContent({
                                 }}
                                 type="checkbox"
                             />
-                            <span className="flex-1">{t(`translate.lang_${language.code}`, language.label)}</span>
+                            <span className="flex-1">{language.label}</span>
                             <span className="text-[10px] uppercase text-[var(--text-tertiary)]">{language.code}</span>
                         </label>;
                     })}
                 </div>
 
-                {sourceLanguage ? <p className="text-[10px] text-[var(--text-secondary)]/60">
+                {isPage && sourceLanguage ? <p className="text-[10px] text-[var(--text-secondary)]/60">
                     {t('translate.source_hidden', {
                         defaultValue: "The original language ({{lang}}) is hidden: it's the translation source.",
                         lang: t(

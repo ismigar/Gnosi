@@ -1,3 +1,4 @@
+import { canUseCommand } from '../../../shared/commands/navigationCatalog';
 import { useMemo, useState } from 'react';
 import { Keyboard, RotateCcw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +8,7 @@ import { usePlugins } from '../../../shared/plugins/usePlugins';
 import { Section } from '../../../shared/ui/settings/SettingsPrimitives';
 import './customization.css';
 
-export function HotkeysPanel() {
+export function HotkeysPanel({ role, organization }: { role?: string; organization?: boolean }) {
     const { t } = useTranslation();
     const bindings = useHotkeyBindings();
     const [error, setError] = useState('');
@@ -15,10 +16,11 @@ export function HotkeysPanel() {
     const { commands: pluginCommands } = usePluginHost();
     const { isEnabled } = usePlugins();
     const commands = useMemo(() => [
-        ...Object.entries(BUILTIN_COMMAND_TITLES).filter(([id]) => !COMMAND_PLUGINS[id] || isEnabled(COMMAND_PLUGINS[id])).map(([id, title]) => ({ id, title: t(title) })),
+        ...Object.entries(BUILTIN_COMMAND_TITLES).filter(([id]) =>
+            canUseCommand(id, isEnabled, role, organization) && (!COMMAND_PLUGINS[id] || isEnabled(COMMAND_PLUGINS[id]))).map(([id, title]) => ({ id, title: t(title) })),
         ...pluginCommands.flatMap(command => typeof command.id === 'string' && typeof command.title === 'string'
             ? [{ id: `plugin:${command.pluginId}:${command.id}`, title: command.title }] : []),
-    ], [isEnabled, pluginCommands, t]);
+    ], [isEnabled, organization, pluginCommands, role, t]);
     const setBinding = (id: string, binding: string) => {
         const conflict = hotkeyConflict(id, binding, bindings, [...commands.map(command => command.id), ...Object.keys(bindings)]);
         if (conflict) { setError(t('settings.hotkeys.conflict', { command: commands.find(command => command.id === conflict)?.title ?? conflict })); return; }

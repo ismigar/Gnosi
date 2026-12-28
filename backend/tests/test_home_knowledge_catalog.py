@@ -67,12 +67,12 @@ def test_first_get_cold_partial_and_fully_indexed_empty_vault(home_vault):
     get_cached_page_entries(search_paths=[calendar.parent], force_refresh=True)
     with source_reads(vault) as opened:
         partial = client.get("/api/vault/home-knowledge-catalog").json()
-        assert partial["complete"] is False and [row["id"] for row in partial["pages"]] == ["appointment"]
+        assert partial["complete"] is False and partial["pages"] == []
         assert not opened
     get_cached_page_entries(force_refresh=True)
     with source_reads(vault) as opened:
         full = client.get("/api/vault/home-knowledge-catalog").json()
-        assert full["complete"] and {row["id"] for row in full["pages"]} == {"local", "appointment"}
+        assert full["complete"] and {row["id"] for row in full["pages"]} == {"local"}
         assert not opened
     local.unlink()
     calendar.unlink()
@@ -201,3 +201,154 @@ def test_warm_graph_and_incremental_updates_follow_canonical_duplicate_notes(hom
     for copy in [old_center, old_source]:
         reverse_index.update_link_index_for_page(copy, state, ports)
         assert_current()
+
+
+@pytest.mark.parametrize(
+    "content", ["Transcript\n" * 10000, "\n# Una nota\n\n---\nText", "", "  \n"],
+    ids=["transcript", "markdown", "empty", "whitespace"],
+)
+def test_plain_markdown_recovers_in_catalog_without_rewriting_source(home_vault, content):
+    from backend.domains.vault.pages.index_service import get_cached_page_entries
+    from backend.domains.vault.pages.state import page_state
+
+    vault, client = home_vault
+    path = vault / "Apunts.md"
+    path.write_text(content, encoding="utf-8")
+    before = path.stat().st_mtime_ns
+    get_cached_page_entries(force_refresh=True)
+    entry = page_state.index_entries[str(vault)][str(path)]
+    with source_reads(vault) as opened:
+        catalog = client.get("/api/vault/home-knowledge-catalog").json()
+        assert catalog["complete"]
+        assert [(p["id"], p["title"]) for p in catalog["pages"]] == [("Apunts", "Apunts")]
+        assert not opened
+    assert entry["metadata"]["description"] == (content.strip()[:500] if content else None)
+    assert path.read_text(encoding="utf-8") == content
+    assert path.stat().st_mtime_ns == before
+
+
+def test_unreadable_markdown_stays_pending_until_successful_read(home_vault, monkeypatch):
+    from backend.domains.vault.pages.index_service import get_cached_page_entries
+
+    vault, client = home_vault
+    path = vault / "Draft.md"
+    path.write_text("A draft", encoding="utf-8")
+    original = Path.open
+
+    def denied(source, *args, **kwargs):
+        if source == path:
+            raise PermissionError("offline")
+        return original(source, *args, **kwargs)
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(Path, "open", denied)
+        get_cached_page_entries(force_refresh=True)
+        assert client.get("/api/vault/home-knowledge-catalog").json() == {"pages": [], "complete": False}
+    get_cached_page_entries(force_refresh=True)
+    result = client.get("/api/vault/home-knowledge-catalog").json()
+    assert result["complete"] and [page["id"] for page in result["pages"]] == ["Draft"]
+
+
+def test_library_is_attachment_only_even_on_cold_or_scoped_scan(home_vault):
+    from backend.domains.vault.pages import index_service, resolver
+    from backend.services.path_resolver import path_resolver
+
+    vault, client = home_vault
+    attachment = note(vault, "Library/course/Lecture.md", "attachment-id", "[[lesson]]")
+    plain = vault / "Library" / "Transcript.md"
+    plain.write_text("Transcript without frontmatter", encoding="utf-8")
+    nested = vault / "Wiki" / "Library" / "Lesson.md"
+    nested.parent.mkdir(parents=True)
+    nested.write_text("# Notes", encoding="utf-8")
+
+    assert resolver.find_page_path("attachment-id") is None
+    assert set(path_resolver.list_all_files(vault)) == {nested}
+    for scope in (None, [attachment.parent], [plain.parent]):
+        index_service.get_cached_page_entries(search_paths=scope, force_refresh=True)
+        catalog = client.get("/api/vault/home-knowledge-catalog").json()
+        assert catalog["complete"]
+        assert [p["title"] for p in catalog["pages"]] == ["Lesson"]
+    assert client.get("/api/vault/pages/attachment-id").status_code == 404
+    assert client.get("/api/vault/library/course/Lecture.md").content == attachment.read_bytes()
+    assert client.get("/api/vault/library/Transcript.md").content == plain.read_bytes()
+
+
+def test_old_library_rows_cannot_hide_notes_or_mark_catalog_incomplete(home_vault):
+    from backend.domains.vault.pages import index_service, runtime
+    from backend.domains.vault.pages.state import page_state
+
+    vault, client = home_vault
+    key = str(vault)
+    real = note(vault, "Wiki/Real.md", "shared")
+    index_service.get_cached_page_entries(force_refresh=True)
+    attachment = note(vault, "Library/Copy.md", "shared", when=1800000000)
+    old = page_state.index_entries[key]
+    old[str(attachment)] = dict(old[str(real)], path=str(attachment), title="Copy",
+                                mtime=1800000000, _navigation_pending=True)
+    runtime._save_page_index_to_disk(key)
+    assert runtime._load_page_index_from_disk(key)
+    assert set(page_state.index_entries[key]) == {str(real)}
+    assert page_state.id_to_path[key]["shared"] == str(real)
+    with source_reads(vault) as opened:
+        catalog = client.get("/api/vault/home-knowledge-catalog").json()
+        assert catalog["complete"] and [p["title"] for p in catalog["pages"]] == ["Real"]
+        assert not opened
+
+
+def test_registering_an_attachment_does_not_replace_a_real_note(home_vault):
+    from backend.domains.vault.files.route_composition import _add_page_to_index_cache
+    from backend.domains.vault.links.runtime import _compute_id_title_index, register_page_in_index
+    from backend.domains.vault.pages import index_service, resolver
+
+    vault, client = home_vault
+    real = note(vault, "Wiki/Original.md", "shared")
+    index_service.get_cached_page_entries(force_refresh=True)
+    copy = note(vault, "Library/Copy.md", "shared", when=1800000000)
+    _add_page_to_index_cache(copy)
+    register_page_in_index(copy)
+    index_service.refresh_page_index_entry(copy, {"id": "shared"}, "Transcript")
+    assert resolver.find_page_path("shared") == real
+    assert _compute_id_title_index() == {"shared": "Original"}
+    result = client.get("/api/vault/home-knowledge-catalog").json()
+    assert result["complete"] and [page["title"] for page in result["pages"]] == ["Original"]
+
+
+def test_knowledge_projection_keeps_resources_in_general_cache(home_vault):
+    from backend.domains.vault.pages import index_service
+    from backend.domains.vault.pages.state import page_state
+
+    vault, client = home_vault
+    resources = ["Contacts", "Calendar", "Templates", "Images"]
+    for folder in resources:
+        note(vault, f"{folder}/nested/Example.md", folder)
+    note(vault, ".Dashboards/Home.md", "home")
+    daily = note(vault, "Daily Notes/2026-12-27.md", "daily")
+    daily.write_text("---\nid: daily\ndate: 2026-12-27\nnote_type: daily\n---\nHello")
+    note(vault, "Wiki/Templates/Example.md", "nested")
+    rows = index_service.get_cached_page_entries(force_refresh=True)
+    assert set(resources) <= {row["id"] for row in rows}
+    cache = page_state.index_entries[str(vault)]
+    cache[str(vault / "Images/nested/Example.md")]["_navigation_pending"] = True
+    with source_reads(vault) as opened:
+        catalog = client.get("/api/vault/home-knowledge-catalog").json()
+        assert catalog["complete"]
+        assert {p["id"] for p in catalog["pages"]} == {"home", "daily", "nested"}
+        notes, complete = index_service.cached_navigation_entries(vault, include_boards=False)
+        assert complete and set(notes) == {"daily", "nested"}
+        assert not opened
+
+
+def test_full_request_recovers_after_calendar_only_sync(home_vault, monkeypatch):
+    import time
+    from backend.domains.vault.pages import index_service
+    from backend.domains.vault.pages.state import page_state
+
+    vault, client = home_vault
+    note(vault, "Calendar/Appointment.md", "appointment")
+    note(vault, "Daily Notes/Day.md", "day")
+    index_service.get_cached_page_entries(search_paths=[vault / "Calendar"], force_refresh=True)
+    monkeypatch.setattr(page_state, "last_vault_sync_time", time.monotonic())
+    assert client.get("/api/vault/home-knowledge-catalog").json() == {"pages": [], "complete": False}
+    assert client.get("/api/vault/pages?limit=1").status_code == 200
+    catalog = client.get("/api/vault/home-knowledge-catalog").json()
+    assert catalog["complete"] and [p["id"] for p in catalog["pages"]] == ["day"]

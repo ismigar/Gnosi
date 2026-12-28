@@ -1,3 +1,4 @@
+import { useVisitState } from '../../shared/routing/visits';
 import {
   useEffect,
   useMemo,
@@ -46,13 +47,11 @@ function describeError(error: unknown): string {
 /** Coordinate the contact master list, details, and editor panes. */
 export default function ContactsPage() {
   const { t } = useTranslation();
-  const [selection, setSelection] = useState<{ id: string; contact: Contact | null } | null>(() => {
-    const id = new URLSearchParams(window.location.search).get('contact');
-    return id ? { id, contact: null } : null;
-  });
+  const [selectedId, setSelectedId] = useVisitState('contacts.id', () => new URLSearchParams(window.location.search).get('contact'));
+  const [selection, setSelection] = useState<Contact | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
-  const [filter, setFilter] = useState<ContactQuery>({ search: '', type: '' });
+  const [filter, setFilter] = useVisitState<ContactQuery>('contacts.filter', { search: '', type: '' });
   const [deleteModal, setDeleteModal] = useState<DeleteContactState>({
     contactId: null,
     isOpen: false,
@@ -67,9 +66,9 @@ export default function ContactsPage() {
     [integrationsQuery.data],
   );
   const contacts = contactsQuery.data ?? [];
-  const selectedContact = contacts.find(contact => contact.id === selection?.id) ?? selection?.contact ?? null;
+  const selectedContact = contacts.find(contact => contact.id === selectedId) ?? (selection?.id === selectedId ? selection : null);
   const displayedContact = selectedContact;
-  const setSelectedContact = (contact: Contact | null): void => { setSelection(contact ? { id: contact.id, contact } : null); };
+  const setSelectedContact = (contact: Contact | null): void => { setSelectedId(contact?.id ?? null); setSelection(contact); };
   const hasActivePane = isEditing || selectedContact !== null;
 
   useEffect(() => {

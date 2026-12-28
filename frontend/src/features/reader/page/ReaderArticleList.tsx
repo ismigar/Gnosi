@@ -81,7 +81,7 @@ export function ReaderArticleList({
                 </div>
             </div>
         </div>
-        <div className="overflow-y-auto flex-1">
+        <div data-visit-scroll="articles" className="overflow-y-auto flex-1">
             {totalArticles === 0 && !articlesLoading ? <div className="px-6 py-12 text-sm text-[var(--text-tertiary)]">
                 {selectedSource
                     ? t('reader_no_articles_source', { source: selectedSource.name })

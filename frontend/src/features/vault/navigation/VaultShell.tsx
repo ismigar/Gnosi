@@ -1,3 +1,5 @@
+import { subscribeAppEvent } from '../../../shared/platform/app-events';
+import { useVisits } from '../../../shared/routing/visits';
 import React, {
     useCallback,
     useEffect,
@@ -50,6 +52,9 @@ export const VaultShell = ({
     children,
 }: VaultShellProps) => {
     const { t } = useTranslation();
+    const visits = useVisits();
+    const before = visits?.previous?.overlay.place?.label ?? visits?.previous?.label;
+    const after = visits?.suspended?.label ?? visits?.next?.overlay.place?.label ?? visits?.next?.label;
     const isCompact = useMediaQuery('(max-width: 768px)');
     const isUltraCompact = useMediaQuery('(max-width: 359px)');
     const isNarrow = useMediaQuery('(max-width: 1023px)');
@@ -73,6 +78,9 @@ export const VaultShell = ({
             };
         });
     }, [isNarrow, sidebarMode]);
+    useEffect(() => subscribeAppEvent('gnosi:knowledge-sidebar', section => {
+        setIsSidebarOpen(open => section === 'toggle' ? !open : true);
+    }), [setIsSidebarOpen]);
 
     const visibleBreadcrumbs = isCompact ? [] : breadcrumbs;
     const staleCheckout = import.meta.env.DEV
@@ -159,7 +167,7 @@ export const VaultShell = ({
                                     onClick={onBack}
                                     disabled={!canGoBack}
                                     className={`vault-shell__icon-button p-1 rounded transition-colors ${canGoBack ? 'text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)]' : 'opacity-20 cursor-not-allowed'}`}
-                                    title={t('shell.go_back')}
+                                    title={before ? t('navigation.return', { destination: t(before) }) : t('shell.go_back')}
                                     aria-label={t('shell.go_back')}
                                 >
                                     <ChevronLeft size={17} />
@@ -170,7 +178,7 @@ export const VaultShell = ({
                                     onClick={onForward}
                                     disabled={!canGoForward}
                                     className={`vault-shell__icon-button p-1 rounded transition-colors ${canGoForward ? 'text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)]' : 'opacity-20 cursor-not-allowed'}`}
-                                    title={t('shell.go_forward')}
+                                    title={after ? t('navigation.forward', { destination: t(after) }) : t('shell.go_forward')}
                                     aria-label={t('shell.go_forward')}
                                 >
                                     <ChevronRight size={17} />

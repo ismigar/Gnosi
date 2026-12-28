@@ -22,7 +22,9 @@ export function isCalendarPage(page: unknown): boolean {
         || metadata.table_id
         || metadata.database_table_id;
     const folder = scalarText(page.folder);
-    const isEntry = hasDate
+    const daily = scalarText(metadata.note_type).trim().toLowerCase() === 'daily'
+        || folder === 'Daily Notes' || folder.startsWith('Daily Notes/');
+    const isEntry = !daily && hasDate
         && (source === 'gnosi' || source === 'gnosi vault' || !tableId);
     const isInFolder = folder === 'Calendar' || folder.startsWith('Calendar/');
     return isEntry || isInFolder;

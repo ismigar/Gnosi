@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useVisits } from '../../../shared/routing/visits';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Bell, CheckCheck, Settings } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -18,6 +19,13 @@ const MAX_ITEMS = 20;
 export function NotificationBellMenu() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const visits = useVisits();
+  const openRoute = (route: string) => {
+    const controls = visits?.current.overlay.actions;
+    if (controls) controls.leave(() => { void navigate(route); });
+    else void navigate(route);
+  };
+  const openIncoming = useEffectEvent(openRoute);
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<readonly SystemNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -65,7 +73,7 @@ export function NotificationBellMenu() {
           webNotif.onclick = () => {
             window.focus();
             const route = resolveNotificationRoute(incoming.action_target);
-            if (route) void navigate(route);
+            if (route) openIncoming(route);
             webNotif.close();
           };
         }
@@ -84,7 +92,7 @@ export function NotificationBellMenu() {
         }
       }
       const route = resolveNotificationRoute(detail.actionTarget);
-      if (route) void navigate(route);
+      if (route) openIncoming(route);
     });
 
     return () => {
@@ -107,7 +115,7 @@ export function NotificationBellMenu() {
     };
   }, [open]);
 
-  const handleOpenItem = async (item: SystemNotification) => {
+  const handleOpenItem = (item: SystemNotification) => {
     if (!item.is_read) {
       setItems((current) =>
         current.map((candidate) => (candidate.id === item.id ? { ...candidate, is_read: true } : candidate)),
@@ -118,7 +126,7 @@ export function NotificationBellMenu() {
     setOpen(false);
     const route = resolveNotificationRoute(item.action_target);
     if (route) {
-      await navigate(route);
+      openRoute(route);
     }
   };
 
@@ -248,7 +256,7 @@ export function NotificationBellMenu() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => { void handleOpenItem(item); }}
+                  onClick={() => { handleOpenItem(item); }}
                   style={{
                     width: '100%',
                     textAlign: 'left',

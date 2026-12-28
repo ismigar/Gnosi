@@ -1,4 +1,20 @@
 {
+  "navigation": {
+    "pages": "Pages",
+    "tables": "Tables",
+    "choose_database": "Choose a database",
+    "return": "Back to {{destination}}",
+    "forward": "Forward to {{destination}}",
+    "models": "AI models",
+    "load_failed": "Some settings could not be loaded. Try again to enable editing.",
+    "save_failed": "Changes could not be saved. Try again before leaving.",
+    "go": "Go",
+    "knowledge": "Knowledge and reading",
+    "organize": "Organization and communication",
+    "publish": "Publishing",
+    "ai": "AI",
+    "compose": "Compose a post"
+  },
   "agent_reliability": {
     "trend_title": "More errors or limitations in the last 10 evaluated turns compared with the previous 10",
     "trend_model": "Model",
@@ -601,7 +617,7 @@
     "nav_social": "Social",
     "nav_media": "Photos",
     "nav_planning": "Planning",
-    "nav_dashboard": "Dashboard",
+    "nav_dashboard": "Control Center",
     "nav_settings": "Settings",
     "nav_documentation": "Engineering documentation",
     "favorites": "Favorites",
@@ -4046,7 +4062,7 @@
     "plugin_required_option": "This option is required by the plugin. You can rename it, but cannot delete it."
   },
   "translate": {
-    "title": "Translate row",
+    "title": "Translate record",
     "intro": "Pick the target languages. For each language, a subitem will be created with the translation of the fields marked as translatable.",
     "submit": "Translate",
     "success": "Translation started — subitems will appear shortly.",

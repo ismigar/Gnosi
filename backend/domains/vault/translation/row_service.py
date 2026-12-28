@@ -435,9 +435,9 @@ async def translate_row(
     if not file_path or not file_path.exists():
         raise HTTPException(status_code=404, detail=f"Page not found (ID: {item_id})")
     raw_content = await read_vault_text_async(file_path, root=active_vault_path.get())
-    metadata, body = dependencies.parse_frontmatter(raw_content, file_path)
+    metadata, body = await asyncio.to_thread(dependencies.parse_frontmatter, raw_content, file_path)
     table_id = dependencies.table_id(metadata)
-    table = dependencies.table_by_id(table_id) if table_id else None
+    table = await asyncio.to_thread(dependencies.table_by_id, table_id) if table_id else None
     if not table:
         raise HTTPException(status_code=400, detail="Row is not part of a table")
     if not table.get("translation_enabled"):

@@ -1,3 +1,4 @@
+import { VisitButtons } from '../../routing/VisitHistory';
 import type { ComponentType, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -29,6 +30,7 @@ export function AppHeader({
     return (
         <header className={`app-header ${children ? 'app-header--with-actions' : ''}`}>
             <div className="app-header__identity">
+                <VisitButtons />
                 {Icon && (
                     <span className="app-header__icon" aria-hidden="true">
                         <Icon size={18} strokeWidth={1.8} />

@@ -151,6 +151,7 @@ export interface GnosiElectronApi {
   readonly removeUpdateListener: () => void;
   readonly onNewPage: (callback: () => void) => DesktopSubscription;
   readonly onNewTab: (callback: () => void) => DesktopSubscription;
+  readonly onMenuCommand: (callback: (id: string) => void) => DesktopSubscription;
   readonly onOpenSettings: (callback: () => void) => DesktopSubscription;
   readonly removeOpenSettingsListener: () => void;
   readonly onCloseActiveTab: (callback: () => void) => DesktopSubscription;

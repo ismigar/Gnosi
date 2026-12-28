@@ -42,6 +42,7 @@ export type OpenSettingsEventDetail =
   | string
   | {
       readonly agentId?: string;
+      readonly aiSection?: string;
       readonly pluginId?: string;
       readonly tab: string;
     };
@@ -111,6 +112,7 @@ export interface AppEventMap {
   readonly 'gnosi:open-search': null;
   readonly 'gnosi:open-settings': null;
   readonly 'gnosi:open-tags': null;
+  readonly 'gnosi:knowledge-sidebar': 'toggle' | 'nav-bookmarks' | 'nav-boards' | 'nav-tables' | 'nav-pages';
   readonly 'gnosi:open-workspaces': null;
   readonly 'gnosi:new-page': null;
   readonly 'gnosi:quick-open-document': null;

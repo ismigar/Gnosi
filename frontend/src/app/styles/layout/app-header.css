@@ -111,3 +111,47 @@
   padding-inline-start: 8px;
   border-inline-start: 1px solid var(--border-primary);
 }
+
+.gnosi-visit-buttons {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+  color: var(--text-secondary);
+}
+.gnosi-visit-buttons button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: .79rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.gnosi-visit-buttons button:has(span),
+.gnosi-visit-buttons button:hover:not(:disabled) {
+  color: var(--gnosi-primary);
+  background: color-mix(in srgb, var(--gnosi-primary) 9%, transparent);
+}
+.gnosi-visit-buttons span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: min(18vw, 220px);
+  padding-inline: 3px 6px;
+}
+.gnosi-visit-buttons button:disabled { opacity: .35; cursor: default; }
+@media (max-width: 1000px) {
+  .gnosi-visit-buttons span { display: none; }
+}
+@media (pointer: coarse) {
+  .gnosi-visit-buttons button { min-width: 40px; min-height: 40px; }
+}
+.settings-sidebar-header .gnosi-visit-buttons { margin-bottom: 12px; }
+.settings-sidebar-header .gnosi-visit-buttons span { max-width: 154px; }

@@ -1,3 +1,5 @@
+import { useVisits } from '../../../shared/routing/visits';
+import { vaultPath } from '../../../shared/routing/vaultRouting';
 import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { useMemo } from 'react';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
@@ -132,6 +134,7 @@ export function ZoteroReaderTab({
 
 export function ZoteroReaderPage() {
   const navigate = useNavigate();
+  const history = useVisits();
   const routeLocation = useLocation();
   const params = useMemo(
     () => new URLSearchParams(routeLocation.search),
@@ -149,7 +152,9 @@ export function ZoteroReaderPage() {
       kind={kindParam}
       location={readerLocation}
       onClose={() => {
-        void navigate(-1);
+        if (history?.previous) history.move(-1);
+        else if (history) void navigate(vaultPath('knowledge'), { replace: true });
+        else void navigate(-1);
       }}
       src={rawSrc}
     />

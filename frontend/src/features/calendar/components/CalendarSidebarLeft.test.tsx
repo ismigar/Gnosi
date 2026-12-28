@@ -145,7 +145,7 @@ describe('CalendarSidebarLeft', () => {
         expect(onSetDefaultCalendar).toHaveBeenCalledWith('work');
     });
 
-    it('opens integration settings through the real typed event adapter', async () => {
+    it('opens calendar account settings through the real typed event adapter', async () => {
         await renderSidebar();
         const events: AppEvent<'open-settings'>[] = [];
         const stop = subscribeAppEvent('open-settings', (_detail, event) => { events.push(event); });
@@ -154,7 +154,7 @@ describe('CalendarSidebarLeft', () => {
             expect(events).toHaveLength(1);
             expect(events[0]).toBeInstanceOf(Event);
             expect(events[0]?.type).toBe('open-settings');
-            expect(events[0]?.detail).toBe('integrations');
+            expect(events[0]?.detail).toBe('calendar');
         } finally { stop(); }
     });
 });

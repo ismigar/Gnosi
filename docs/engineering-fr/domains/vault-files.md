@@ -154,6 +154,12 @@ La disposition de l’accueil appartient au membre authentifié dans le Vault et
 
 Les blocs de connaissances sélectionnent les pages via `/api/vault/home-knowledge-catalog`. Cette requête lit les métadonnées de navigation en cache et indique si elles couvrent tout le Vault. L’accueil peut afficher les entrées indexées sur l’appareil lorsque d’autres documents sont hors ligne. Pour le graphe, `/api/vault/link-neighborhood` lit les liens sortants de la note centrale et consulte les liens entrants dans l’index du Vault actif. Lorsque deux fichiers partagent le même identifiant de page, l’index des liens entrants retient le même fichier que la navigation. Le bloc signale quand ces liens sont incomplets. Le Lecteur utilise l’identifiant d’épisode fourni par `/api/reader/podcast/info` et associe la position de reprise à cette version du fichier.
 
+Les commandes Précédent et Suivant rétablissent les sélections conservées en mémoire pour les 100 dernières visites au maximum. Lorsque les paramètres sont ouverts, ils gèrent ces commandes. Une boîte de dialogue ouverte au-dessus d’un tableau actif a la priorité pour les raccourcis clavier.
+
+L’index lit les fichiers Markdown sans en-tête de métadonnées et préserve leur contenu. Le dossier `Library` à la racine contient des pièces jointes et reste en dehors des index de notes et de liens. L’accueil filtre le catalogue partagé pour afficher les éléments de connaissance. Si le résultat est vide et incomplet après la synchronisation du calendrier, l’accueil demande une actualisation en arrière-plan et consulte à nouveau le catalogue jusqu’à six fois.
+
+Lorsqu’une traduction existe déjà, le service de pages la met à jour sous l’identité de la personne qui en a fait la demande. Pour un texte en prose, le traducteur de fiches extrait le texte des réponses structurées de l’agent. Si la source est un bloc de code délimité ou un document JSON, il conserve la réponse intégrale.
+
 ## Recherche du contenu complet et composition
 
 `GET /api/vault/search` lit les corps Markdown complets, titres, alias, étiquettes et propriétés du Vault actif autorisé. Les fichiers cachés, historiques, corbeilles, tableaux de bord et chemins résolus hors du Vault sont exclus. Les résultats incluent extraits contextuels, ligne source, total et pagination stable (50 par défaut, maximum 100). Les sauvegardes mettent à jour le cache existant ; les changements externes suivent son invalidation par observateur/TTL.

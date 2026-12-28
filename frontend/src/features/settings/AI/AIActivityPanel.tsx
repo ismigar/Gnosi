@@ -39,7 +39,7 @@ export function AIActivityPanel({ tab, aiEnabled, automationsEnabled, canEdit, s
     const [configVersion, setConfigVersion] = useState(0);
     const [configError, setConfigError] = useState('');
     const [params, setParams] = useSearchParams();
-    const kind = params.get('kind') === 'system' ? 'system' : 'personal';
+    const kind = params.get('kind') === 'system' || (!aiEnabled && automationsEnabled) ? 'system' : 'personal';
     const { refreshApprovals } = resources;
     useEffect(() => {
         if (!aiEnabled || tab !== 'approvals') return;
@@ -65,14 +65,14 @@ export function AIActivityPanel({ tab, aiEnabled, automationsEnabled, canEdit, s
         }).catch((error: unknown) => { if (active) setConfigError(String(error)); });
         return () => { active = false; };
     }, [aiEnabled, vaultId, configVersion]);
-    const openRuns = (id: string) => { setParams({ tab: 'history', automation: id }); };
+    const openRuns = (id: string) => { setParams({ tab: 'history', automation: id }, { replace: true }); };
     const available = aiEnabled && automationsEnabled;
     return <div className="ai-activity-panel ai-resources-panel">
         {tab === 'schedulers' && <>
             <SettingsSectionTabs activeId={kind} ariaLabel={t('activity.origin')} items={[
-                { id: 'personal', icon: Bot, label: t('activity.personal') },
-                { id: 'system', icon: Settings2, label: t('activity.system') },
-            ]} onChange={value => { setParams({ tab, kind: value }); }} />
+                ...(available ? [{ id: 'personal', icon: Bot, label: t('activity.personal') }] : []),
+                ...(automationsEnabled ? [{ id: 'system', icon: Settings2, label: t('activity.system') }] : []),
+            ]} onChange={value => { setParams({ tab, kind: value }, { replace: true }); }} />
             {kind === 'system' ? (automationsEnabled ? systemPanel : <p>{t('activity.plugins_required')}</p>) : <>
                 {!available ? <p>{t('activity.plugins_required')}</p> : <>
                     <CatalogError error={resources.error || resources.resourceErrors.automations || configError} onRetry={async () => { setConfigVersion(value => value + 1); await resources.reload(); }} />
@@ -81,7 +81,7 @@ export function AIActivityPanel({ tab, aiEnabled, automationsEnabled, canEdit, s
                 </>}
             </>}
         </>}
-        {tab === 'history' && <ActivityHistory key={`${vaultId}:${params.get('automation') || ''}`} aiEnabled={aiEnabled} canEdit={canEdit} resources={resources} agents={agents} systemHistory={systemHistory} systemHistoryMore={systemHistoryMore} systemDiagnostics={systemDiagnostics} systemHistoryError={systemHistoryError} />}
+        {tab === 'history' && <ActivityHistory key={`${vaultId}:${params.get('automation') || ''}`} aiEnabled={aiEnabled} automationsEnabled={automationsEnabled} canEdit={canEdit} resources={resources} agents={agents} systemHistory={systemHistory} systemHistoryMore={systemHistoryMore} systemDiagnostics={systemDiagnostics} systemHistoryError={systemHistoryError} />}
         {tab === 'approvals' && <>
             {aiEnabled && <div className="flex justify-end"><RefreshButton disabled={resources.loading} onClick={() => { void refreshApprovals(); }} /></div>}
             {!aiEnabled ? <p>{t('activity.ai_required')}</p> : <>

@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeGuard, TypedDict
 
+from backend.services.library_paths import is_library_path
 from backend.domains.vault.pages.foundation_values import PageMetadata
 
 
@@ -81,7 +82,7 @@ def _vault_documents(dependencies: DocumentInventoryDependencies) -> list[Linkab
         return []
     documents: list[LinkableDocument] = []
     for file_path in _markdown_files(vault_path, dependencies):
-        if ".history" in file_path.parts or ".trash" in file_path.parts:
+        if is_library_path(vault_path, file_path) or ".history" in file_path.parts or ".trash" in file_path.parts:
             continue
         try:
             parsed = dependencies.parsed_document(file_path)

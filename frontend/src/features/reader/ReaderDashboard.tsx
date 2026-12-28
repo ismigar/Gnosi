@@ -1,3 +1,4 @@
+import { useVisitState } from '../../shared/routing/visits';
 import { RefreshButton } from '../../shared/ui/actions/RefreshButton';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Menu, } from 'lucide-react';
@@ -49,11 +50,12 @@ function ReaderDashboardContent({ context }: { readonly context: RequestContext 
     const { isEnabled } = usePlugins();
     const podcastEnabled = isEnabled('ai-platform');
     const locale = getIntlLocale(i18n.resolvedLanguage || i18n.language);
+    const [articleKey, setArticleKey] = useVisitState<number | null | undefined>('reader.article', undefined);
     const [selectedArticle, setSelectedArticle] = useState<ReaderArticle | null>(null);
     const [selectedArticleIsSummary, setSelectedArticleIsSummary] = useState(false);
     const [syncing, setSyncing] = useState(false);
     const [generatingPodcast, setGeneratingPodcast] = useState(false);
-    const [selectedSourceId, setSelectedSourceId] = useState<number | null>(null);
+    const [selectedSourceId, setSelectedSourceId] = useVisitState<number | null>('reader.selectedSourceId', null);
     const readingIds = useRef(new Set<number>());
     const [collapsedCategories, setCollapsedCategories] = useState<ReadonlySet<string>>(
         () => new Set(),
@@ -77,13 +79,14 @@ function ReaderDashboardContent({ context }: { readonly context: RequestContext 
     const podcastInfo = podcastInfoQuery.data?.exists ? podcastInfoQuery.data : null;
 
     useEffect(() => {
+        if (articleKey === null || (articleKey !== undefined && selectedArticle?.id === articleKey)) return;
         const canonicalMatch = window.location.pathname.match(
             /^\/@[^/]+\/reader\/article\/([^/]+)\/?$/,
         );
         const encodedArticleId = canonicalMatch?.[1];
-        const articleId = encodedArticleId
+        const articleId = articleKey ?? (encodedArticleId
             ? decodeURIComponent(encodedArticleId)
-            : new URLSearchParams(window.location.search).get('article');
+            : new URLSearchParams(window.location.search).get('article'));
         if (!articleId) return undefined;
         const numericArticleId = Number(articleId);
         let active = true;
@@ -109,7 +112,7 @@ function ReaderDashboardContent({ context }: { readonly context: RequestContext 
                 ));
             });
         return () => { active = false; };
-    }, [t]);
+    }, [articleKey, selectedArticle?.id, t]);
 
     useEffect(() => {
         emitAppEvent('gnosi:module-context', [{
@@ -130,6 +133,7 @@ function ReaderDashboardContent({ context }: { readonly context: RequestContext 
     }, []);
 
     const handleOpenArticle = (article: ReaderArticle): void => {
+        setArticleKey(article.id);
         setSelectedArticle(article);
         setSelectedArticleIsSummary(true);
         if (article.is_read || readingIds.current.has(article.id)) return;
@@ -241,13 +245,13 @@ function ReaderDashboardContent({ context }: { readonly context: RequestContext 
     );
     const handleSelectSource = (sourceId: number | null): void => {
         setSelectedSourceId(sourceId);
-        setSelectedArticle(null);
+        setArticleKey(null); setSelectedArticle(null);
         setMobileChannelsOpen(false);
     };
 
     useCloseActiveSurface(() => {
         if (!selectedArticle) return false;
-        setSelectedArticle(null);
+        setArticleKey(null); setSelectedArticle(null);
         return true;
     }, selectedArticle !== null);
     const handleToggleCategory = (category: string): void => {
@@ -294,12 +298,12 @@ function ReaderDashboardContent({ context }: { readonly context: RequestContext 
                 selectedSource={selectedSource}
                 totalArticles={articles.length}
             />
-            <div key={selectedArticle?.id} className={`flex-1 bg-[var(--bg-primary)] h-full overflow-y-auto ${selectedArticle ? 'block' : 'hidden md:block'}`}>
+            <div key={selectedArticle?.id} data-visit-scroll={selectedArticle ? "article-" + String(selectedArticle.id) : undefined} className={`flex-1 bg-[var(--bg-primary)] h-full overflow-y-auto ${selectedArticle ? 'block' : 'hidden md:block'}`}>
                 {selectedArticle ? <ReaderArticleContent
                     article={selectedArticle}
                     loadFullContent={selectedArticleIsSummary}
                     locale={locale}
-                    onBack={() => { setSelectedArticle(null); }}
+                    onBack={() => { setArticleKey(null); setSelectedArticle(null); }}
                 /> : <div className="h-full flex items-center justify-center"><p className="text-sm text-[var(--text-tertiary)]">{t('reader_select_article')}</p></div>}
             </div>
         </div>

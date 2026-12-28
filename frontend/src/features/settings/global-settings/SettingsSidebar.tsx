@@ -12,12 +12,13 @@ import { User } from 'lucide-react';
 import { Users } from 'lucide-react';
 import type { SettingsController } from './useGlobalSettingsController';
 
-type Props = { context: Pick<SettingsController, 'activeTab' | 'isAdvancedOpen' | 'isOpen' | 'setActiveTab' | 'setAddAccountType' | 'setIsAdvancedOpen' | 'sidebarNavigation' | 't'> };
+type Props = { navigation?: React.ReactNode; context: Pick<SettingsController, 'activeTab' | 'isAdvancedOpen' | 'isOpen' | 'setActiveTab' | 'setAddAccountType' | 'setIsAdvancedOpen' | 'sidebarNavigation' | 't'> };
 
-export function SettingsSidebar({ context }: Props) {
+export function SettingsSidebar({ context, navigation }: Props) {
   const { activeTab, isAdvancedOpen, setActiveTab, setAddAccountType, setIsAdvancedOpen, sidebarNavigation, t } = context;
   return (<aside className="settings-sidebar gnosi-modal-scroll">
     <div className="settings-sidebar-header">
+      {navigation}
       <div className="settings-sidebar-brand">
         <div className="settings-section-icon-wrap">
           <SettingsIcon size={20} strokeWidth={2} />

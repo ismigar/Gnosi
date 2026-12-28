@@ -1,3 +1,4 @@
+import { useVisitState } from '../../../shared/routing/visits';
 import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { loadGenogramsConfig } from '../../genograms';
 import {
@@ -73,10 +74,10 @@ export function PluginsSettingsView({
         normalizeBuiltinPlugins(builtins.length > 0 ? builtins : BUILTIN_PLUGINS),
         pluginName, i18n.resolvedLanguage ?? i18n.language,
     );
-    const [openedPluginIds, setOpenedPluginIds] = useState<ReadonlySet<string>>(() => new Set());
-    const [expandedPluginId, setExpandedPluginId] = useState<string | null>(null);
-    const [section, setSection] = useState<PluginSection>('installed');
-    const [installedFilter, setInstalledFilter] = useState<InstalledFilter>('all');
+    const [openedPluginIds, setOpenedPluginIds] = useVisitState<ReadonlySet<string>>('settings.plugins.opened', () => new Set());
+    const [expandedPluginId, setExpandedPluginId] = useVisitState<string | null>('settings.plugins.expanded', null);
+    const [section, setSection] = useVisitState<PluginSection>('settings.plugins.section', 'installed');
+    const [installedFilter, setInstalledFilter] = useVisitState<InstalledFilter>('settings.plugins.filter', 'all');
     const [pendingLifecycle, setPendingLifecycle] = useState<PendingLifecycle | null>(null);
     const [busyPluginIds, setBusyPluginIds] = useState<ReadonlySet<string>>(() => new Set());
     const pendingPluginRequest = useRef<string | null>(null);
@@ -111,7 +112,7 @@ export function PluginsSettingsView({
             clearTimeout(stateTimer);
             clearTimeout(scrollTimer);
         };
-    }, [configurationPluginId, initialPluginId, loaded]);
+    }, [configurationPluginId, initialPluginId, loaded, setInstalledFilter, setSection]);
 
     const markBusy = (pluginId: string, busy: boolean): void => {
         setBusyPluginIds((current) => {

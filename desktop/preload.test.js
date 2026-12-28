@@ -43,7 +43,7 @@ test('exposes only the named application methods, never generic IPC primitives',
   const { api } = loadBridge();
   assert.deepEqual(Object.keys(api).sort(), [
     'chooseVaultContainer', 'closeWindow', 'downloadUpdate', 'getAppVersion', 'getBackendStatus', 'getBackendURL',
-    'getUpdateStatus', 'installUpdate', 'onCloseActiveTab', 'onNavigateNotification', 'onNewPage', 'onNewTab', 'onOpenSettings', 'onUpdateStatus',
+    'getUpdateStatus', 'installUpdate', 'onMenuCommand', 'onCloseActiveTab', 'onNavigateNotification', 'onNewPage', 'onNewTab', 'onOpenSettings', 'onUpdateStatus',
     'openFormFiller', 'pickFilesystem', 'removeCloseActiveTabListener', 'removeNavigateNotificationListener', 'removeOpenSettingsListener', 'removeUpdateListener',
     'setApplicationMenu', 'workspaceOperation',
   ].sort());
@@ -197,3 +197,13 @@ for (const [method, channel, legacyRemove, payload] of [
     assert.equal(ipc.listenerCount(channel), 0);
   });
 }
+
+test('menu subscriptions expose only command IDs and detach independently', () => {
+  const { api, ipc } = loadBridge();
+  const actual = [];
+  const remove = api.onMenuCommand((...args) => actual.push(args));
+  for (const arg of [{ sender: {} }, 'invalid id', 'ai-models']) ipc.emit('menu-command', privilegedEvent, arg);
+  remove();
+  ipc.emit('menu-command', privilegedEvent, 'nav-back');
+  assert.deepEqual(actual, [['ai-models']]);
+});
