@@ -26,8 +26,8 @@ describe('mailBlockNoteAdapter', () => {
     it('reopens a legacy draft with editable nested replies and serializes each level once', () => {
         const original = '<p>My response</p><p><strong>From:</strong> A &lt;a@example.org&gt; &nbsp;|&nbsp; '
             + '<strong>Date:</strong> Today &nbsp;|&nbsp; <strong>Subject:</strong> Plans | Update</p><hr>'
-            + '<p>Latest</p><div id="divRplyFwdMsg">Previous</div><div>Details'
-            + '<blockquote><p>First</p><p><a href="https://example.org">Link</a></p></blockquote></div>';
+            + '<p>&nbsp; First <em>two words</em><br>&nbsp; Next</p><div id="divRplyFwdMsg">Previous</div><div>Details'
+            + '<blockquote><p><strong>&nbsp; Nested</strong> text</p><p><a href="https://example.org">Link</a></p></blockquote></div>';
         const roundTrip = (html: string) => {
             const editor = BlockNoteEditor.create();
             editor.replaceBlocks(editor.document, parseMailHtml(editor, html));
@@ -39,6 +39,9 @@ describe('mailBlockNoteAdapter', () => {
         expect(new Set(quotes.map(quote => quote.style.borderLeftColor)).size).toBe(3);
         expect(doc.body.firstElementChild?.textContent).toBe('My response');
         expect(doc.querySelector('blockquote > p')?.querySelectorAll('br')).toHaveLength(2);
+        expect(doc.querySelector('blockquote > p')?.getAttribute('style')).toContain('8px');
+        expect(doc.querySelector('blockquote > p + p')?.textContent).toBe('First two wordsNext');
+        expect(quotes[2]?.firstElementChild?.textContent).toBe('Nested text');
         expect(doc.body.textContent).toContain('Plans | Update');
         expect(doc.body.textContent.match(/Details/g)).toHaveLength(1);
         expect(doc.querySelector('blockquote blockquote blockquote a')?.getAttribute('href')).toBe('https://example.org');

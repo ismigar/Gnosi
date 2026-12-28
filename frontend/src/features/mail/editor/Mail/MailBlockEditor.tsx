@@ -19,6 +19,7 @@ import { useTheme } from '../../../../shared/hooks/useTheme';
 import { logError } from '../../../../shared/notifications/notifyError';
 import { toast } from '../../../../shared/notifications/toast';
 import { uploadVaultAsset } from '../../../../shared/api/vault-specialized';
+import { quoteHeaderGap } from '../../mailQuotes';
 import { linkBeforeCursor } from './mailAutoLink';
 import { blockHasContent, exportMailHtml, parseMailHtml } from './mailBlockNoteAdapter';
 
@@ -246,6 +247,9 @@ export default function MailBlockEditor({
                     border: 0 !important;
                     padding: 0 !important;
                     margin: 0;
+                }
+                .mail-block-editor [data-content-type="quote"] blockquote:has(strong ~ br ~ strong) {
+                    margin-bottom: ${quoteHeaderGap};
                 }
                 .mail-block-editor a {
                     color: var(--gnosi-blue) !important;

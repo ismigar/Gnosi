@@ -5,7 +5,13 @@ function quoteColor(depth: number): string {
   return quoteColors[depth % quoteColors.length] ?? quoteColors[0];
 }
 
+export const quoteHeaderGap = '8px';
+
 export function quoteHtml(content: string, depth = 0): string {
+  // A soft break separates the labels. Keep the space below them out of the text.
+  if (/^<p><strong>[^<]+<\/strong>[^<]*<br\s*\/?><strong>/i.test(content)) {
+    content = content.replace('<p>', `<p style="margin:0 0 ${quoteHeaderGap}">`);
+  }
   const color = quoteColor(depth);
   return `<blockquote type="cite" style="border-left:3px solid ${color};margin:8px 0;padding-left:12px;overflow-wrap:anywhere">${content}</blockquote>`;
 }
@@ -66,6 +72,21 @@ function importedReplyHeader(element: Element): boolean {
     && labels.some(label => /^(?:Subject|Assumpte|Asunto|Objet)\s*:/i.test(label));
 }
 
+/** Remove indentation copied from mail clients, including inside inline formatting. */
+function alignQuotedParagraph(paragraph: Element): void {
+  if (paragraph.closest('pre, code')) return;
+  const walker = paragraph.ownerDocument.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  let atStart = true;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.nodeName === 'BR') atStart = true;
+    if (['IMG', 'CODE', 'PRE'].includes(node.nodeName)) atStart = false;
+    if (atStart && node.nodeType === Node.TEXT_NODE) {
+      node.textContent = node.textContent?.replace(/^[ \t\n\r\u00a0]+/, '') ?? '';
+      if (node.textContent) atStart = false;
+    }
+  }
+}
+
 /** Outlook uses a header followed by siblings instead of a containing blockquote. */
 export function normalizeMailQuotes(root: ParentNode): void {
   for (const header of Array.from(root.querySelectorAll('p, div')).reverse()) {
@@ -75,7 +96,12 @@ export function normalizeMailQuotes(root: ParentNode): void {
       wrapRemainder(header);
     }
   }
+  root.querySelectorAll('blockquote p').forEach(alignQuotedParagraph);
   for (const quote of root.querySelectorAll('blockquote')) {
+    const header = quote.firstElementChild;
+    if (header?.matches('p') && header.querySelector('strong ~ br ~ strong')) {
+      (header as HTMLParagraphElement).style.marginBottom = quoteHeaderGap;
+    }
     let depth = 0;
     for (let parent = quote.parentElement?.closest('blockquote'); parent; parent = parent.parentElement?.closest('blockquote')) depth++;
     quote.style.borderLeft = `3px solid ${quoteColor(depth)}`;
