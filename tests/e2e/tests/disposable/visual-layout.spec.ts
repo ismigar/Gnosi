@@ -77,7 +77,62 @@ test.describe('phone note', () => {
       expect(box.height).toBeGreaterThanOrEqual(44);
     }
     expect(boxes[0].right).toBeLessThanOrEqual(boxes[1].left);
+    await page.getByRole('button', { name: 'Opcions de pàgina', exact: true }).tap();
+    const menu = page.getByRole('menu', { name: 'Opcions de pàgina' });
+    await expect(menu.getByText('Afegir icona', { exact: true })).toBeVisible();
+    await expect(menu.getByText('Afegir portada', { exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Enllaços i mencions', exact: false }).tap();
     await expect(page.locator('.vault-page-summary-grid')).toHaveAttribute('data-expanded', 'true');
+    await page.getByRole('button', { name: 'Mostrar barra lateral' }).tap();
+    const row = page.locator('[data-vault-page-id="synthetic-page"]');
+    if (!await row.isVisible()) await page.locator('.vault-sidebar').getByText(/^wiki$/i).tap();
+    const title = row.getByText('La vida de les places', { exact: true });
+    await expect(title).toBeVisible();
+    expect(await title.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
   });
+});
+
+test('a saved wide title does not cover the active field when the table narrows', async ({ context, page }) => {
+  await page.setViewportSize({ width: 650, height: 844 });
+  await installDisposableNetwork(context);
+  await seedDisposableBrowser(context);
+  const rows = ['Mercat', 'Tallers'].map((title, index) => ({
+    id: 'r' + index, title, table_id: 'events', folder: '', content: '',
+    metadata: { table_id: 'events', place: 'Ateneu', day: 'Dijous' },
+  }));
+  await context.route('**/api/vault/registry', route => route.fulfill({ json: {
+    databases: [],
+    tables: [{ id: 'events', name: 'Activitats', properties: [
+      { id: 'place', name: 'Lloc', type: 'text' }, { id: 'day', name: 'Dia', type: 'text' },
+    ] }],
+    views: [{ id: 'main', table_id: 'events', type: 'table', name: 'Activitats', is_main: true, columnWidths: { title: 560 } }],
+  } }));
+  await context.route('**/api/vault/pages/by-table/events**', route => route.fulfill({
+    json: new URL(route.request().url()).pathname.endsWith('/events')
+      ? rows : { table_id: 'events', pages: rows, raw_count: 2, visible_count: 2, templates: [] },
+  }));
+  await page.goto('/@synthetic/knowledge/table/events');
+  const grid = page.locator('[data-vault-table-scroll]');
+  const title = grid.locator('td[data-title-cell]').nth(1);
+  await expect(title).toBeVisible({ timeout: 15_000 });
+  const close = page.getByRole('button', { name: /close release notes|tanca les notes|cerrar las notas|fermer les notes/i });
+  if (await close.count()) await close.click();
+  await title.click();
+  const savedWidth = (await title.boundingBox())!.width;
+  expect(savedWidth).toBeGreaterThanOrEqual(560);
+  for (const direction of ['ArrowRight', 'ArrowRight', 'ArrowLeft']) {
+    await page.keyboard.press(direction);
+    const cell = grid.locator('td[data-active-cell="true"]');
+    await expect(cell).not.toHaveAttribute('data-grid-field', 'title');
+    const box = await cell.boundingBox();
+    const gutter = await grid.locator('th.vault-table-row-gutter').boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(gutter!.x + gutter!.width - 1);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(651);
+  }
+  await page.keyboard.press('ArrowLeft');
+  await expect(title).toHaveAttribute('data-active-cell', 'true');
+  await page.setViewportSize({ width: 1360, height: 844 });
+  await expect(title).toHaveCSS('position', 'sticky');
+  expect((await title.boundingBox())!.width).toBeGreaterThanOrEqual(savedWidth);
 });

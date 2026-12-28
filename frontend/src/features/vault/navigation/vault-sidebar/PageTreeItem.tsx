@@ -152,7 +152,7 @@ export const PageTreeItem = (props: PageTreeItemProps) => {
                         onClick={(e) => { e.stopPropagation(); }}
                     />
                 ) : (
-                    <span className="truncate flex-1">{page.title}</span>
+                    <span className="vault-page-row__title truncate flex-1">{page.title}</span>
                 )}
 
                 <div hidden={isRenaming} data-open={isMenuOpen} className="vault-page-row__actions ml-auto shrink-0">

@@ -1,5 +1,15 @@
 [
   {
+    "file": "src/app/styles/layout/sidebar-type.css",
+    "before": "}\n",
+    "after": "}\n\n@media (hover: none), (max-width: 768px) {\n  .vault-page-row__title {\n    white-space: normal;\n    overflow-wrap: anywhere;\n    padding-block: 0.25rem;\n  }\n}\n"
+  },
+  {
+    "file": "src/features/vault/styles/vault-floating.css",
+    "before": "@media (max-width: 768px) {\n  .vault-document-tabs .group button {\n",
+    "after": "@media (max-width: 768px) {\n  .vault-shell__header .vault-shell__icon-button:disabled {\n    display: none;\n  }\n\n  .vault-document-tabs > button,\n  .vault-document-tabs .group button {\n"
+  },
+  {
     "file": "src/app/styles/layout/app-header.css",
     "before": ".gnosi-visit-buttons button:hover:not(:disabled) {\n  color: var(--gnosi-primary);\n  background: color-mix(in srgb, var(--gnosi-primary) 9%, transparent);\n",
     "after": ".gnosi-visit-buttons button:hover:not(:disabled) {\n  color: var(--focus-outline-color);\n  background: color-mix(in srgb, var(--gnosi-primary) 9%, transparent);\n"

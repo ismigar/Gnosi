@@ -120,6 +120,11 @@ body[data-gnosi-floating-panel] .gnosi-floating-dock-toggle {
 }
 
 @media (max-width: 768px) {
+  .vault-shell__header .vault-shell__icon-button:disabled {
+    display: none;
+  }
+
+  .vault-document-tabs > button,
   .vault-document-tabs .group button {
     min-width: var(--control-height-touch);
     min-height: var(--control-height-touch);

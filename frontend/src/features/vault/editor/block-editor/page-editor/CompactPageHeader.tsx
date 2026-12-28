@@ -2,7 +2,7 @@ import { BusySpinner } from '../../../../../shared/ui/loading/ActivityIndicator'
 import { SavedFeedback } from '../../../../../shared/editor/SavedFeedback';
 import { emitAppEvent } from '../../../../../shared/platform/app-events';
 import { readablePageTitle } from '../../../../../shared/records/pageReferenceTitle';
-import { CheckSquare, FileText, Link2, PanelBottomOpen, Settings, Sparkles, SpellCheck2, X } from 'lucide-react';
+import { CheckSquare, FileText, LayoutPanelLeft, Link2, PanelBottomOpen, Settings, Smile, Sparkles, SpellCheck2, X } from 'lucide-react';
 import { IconRenderer } from '../../../../../shared/ui/previews/IconRenderer';
 import { CollaborationPresence } from '../../CollaborationPresence';
 import { PageActionsBar } from '../../PageActionsBar';
@@ -178,6 +178,16 @@ export function CompactPageHeader({ context }: { context: PageEditorController }
           pageActions={isActivePage ? pageActions : null}
           containerWidth={contentWidth}
           compactOverflowItems={isActivePage ? [{
+            key: 'icon',
+            Icon: Smile,
+            label: metadata.icon ? t('common.icon') : t('editor.add_icon'),
+            onClick: () => { setIsIconPickerOpen(true); },
+          }, {
+            key: 'cover',
+            Icon: LayoutPanelLeft,
+            label: metadata.cover ? t('editor.change_cover') : t('editor.add_cover'),
+            onClick: () => { context.setIsCoverPickerOpen(true); },
+          }, {
             key: 'spellcheck',
             Icon: SpellCheck2,
             active: spellEnabled,
