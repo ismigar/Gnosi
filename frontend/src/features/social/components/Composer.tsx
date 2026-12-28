@@ -133,7 +133,7 @@ export default function Composer() {
   const overLimit = content.length > effectiveLimit;
 
   return (
-    <div className="glass-panel p-6 rounded-2xl shadow-[var(--shadow-soft)] border border-[var(--border-primary)] relative z-10 backdrop-blur-xl">
+    <div className="bg-[var(--bg-primary)] p-4 sm:p-6 rounded-2xl border border-[var(--border-primary)] relative z-10 backdrop-blur-xl">
       <div className="mb-4 flex flex-wrap gap-2">
         {networks.map((network) => {
           const isSelected = selectedNetworks.includes(network.id);
@@ -144,7 +144,7 @@ export default function Composer() {
               onClick={() => {
                 toggleNetwork(network.id);
               }}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all duration-200 flex items-center gap-1.5 border ${isSelected ? `${network.color} text-white border-transparent shadow-lg shadow-black/20 transform -translate-y-0.5` : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] border-[var(--border-primary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)]'}`}
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all duration-200 flex items-center gap-1.5 border ${isSelected ? `${network.color} text-white border-transparent` : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] border-[var(--border-primary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)]'}`}
             >
               <span className="text-sm">{network.icon}</span>
               <span>{network.name}</span>
@@ -218,14 +218,14 @@ export default function Composer() {
         </div>
       )}
 
-      <div className="flex justify-between items-center mt-4">
+      <div className="flex flex-wrap justify-between items-center gap-2 mt-4">
         <button
           type="button"
           onClick={() => {
             setShowScheduler((current) => !current);
           }}
           disabled={!content || selectedNetworks.length === 0}
-          className={`px-4 py-2 rounded-lg font-medium transition-all flex items-center gap-2 text-sm ${showScheduler ? 'bg-[var(--sidebar-item-active)] text-[var(--gnosi-blue)] border border-[var(--gnosi-blue)]/20' : 'border border-[var(--border-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]'} disabled:opacity-50 disabled:cursor-not-allowed`}
+          className={`flex-1 sm:flex-none justify-center min-h-11 px-2 sm:px-4 py-2 rounded-lg font-medium transition-all flex items-center gap-2 text-sm ${showScheduler ? 'bg-[var(--sidebar-item-active)] text-[var(--gnosi-blue)] border border-[var(--gnosi-blue)]/20' : 'border border-[var(--border-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]'} disabled:opacity-50 disabled:cursor-not-allowed`}
         >
           <CalendarIcon size={18} />
           <span>{t('social.schedule_button', 'Schedule')}</span>
@@ -237,7 +237,7 @@ export default function Composer() {
             void handlePost(scheduledTime === null);
           }}
           disabled={!content || selectedNetworks.length === 0 || isPosting}
-          className="bg-[var(--gnosi-action-bg)] hover:opacity-90 disabled:bg-[var(--bg-tertiary)] disabled:text-[var(--text-secondary)] text-white px-6 py-2 rounded-lg font-medium transition-all shadow-lg flex items-center gap-2 transform hover:scale-105 active:scale-95 duration-200"
+          className="bg-[var(--gnosi-action-bg)] hover:opacity-90 disabled:bg-[var(--bg-tertiary)] disabled:text-[var(--text-secondary)] text-white flex-1 sm:flex-none justify-center min-h-11 px-2 sm:px-5 py-2 rounded-lg font-medium transition-colors flex items-center gap-2"
         >
           {isPosting
             ? <BusySpinner size={18} />

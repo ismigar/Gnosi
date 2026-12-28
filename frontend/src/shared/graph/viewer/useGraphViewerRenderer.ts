@@ -4,6 +4,7 @@ import Sigma from 'sigma';
 import { logError } from '../../notifications/notifyError';
 import { openBrowserWindow } from '../../platform/browser-events';
 import { getVisibleHoverNeighborhood } from '../filtering/graphFilters';
+import { createLabelLayout, isSmallGraph } from '../model/smallGraph';
 import { createSettings } from './graphViewerSettings';
 import { attachSemanticOverlay } from './graphViewerOverlay';
 import { publishRenderer } from './graphViewerRuntime';
@@ -43,7 +44,22 @@ export function useGraphViewerRenderer(containerRef: ContainerRef, runtimeRef: R
         };
         state.clearHover = clearHover;
         state.renderer?.kill();
-        const renderer = new Sigma(graph, element, createSettings(options, hover, initial));
+        const settings = createSettings(options, hover, initial);
+        // Sigma's grid selects candidates but adjacent cells can still have
+        // overlapping titles. Keep the standard label position and hover.
+        const labels = isSmallGraph(graph.order) ? createLabelLayout() : null;
+        if (labels) {
+            settings.defaultDrawNodeLabel = (ctx, data, style) => {
+                if (!data.label) return;
+                const x = data.x + data.size + 3;
+                ctx.font = `${style.labelWeight} ${String(style.labelSize)}px ${style.labelFont}`;
+                if (!labels.reserve(x, data.y, ctx.measureText(data.label).width, style.labelSize)) return;
+                ctx.fillStyle = style.labelColor.color ?? data.color;
+                ctx.fillText(data.label, x, data.y + style.labelSize / 3);
+            };
+        }
+        const renderer = new Sigma(graph, element, settings);
+        if (labels) renderer.on('beforeRender', () => { labels.reset(); });
         publishRenderer(renderer);
         state.renderer = renderer;
         initial.setRendererInstance?.(renderer);

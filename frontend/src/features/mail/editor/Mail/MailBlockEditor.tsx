@@ -13,6 +13,7 @@ import '@blocknote/mantine/style.css';
 import '@blocknote/core/fonts/inter.css';
 import { useTranslation } from 'react-i18next';
 
+import { resolveBlockNoteDictionary } from '../../../../shared/editor/locales/registry';
 import { useTheme } from '../../../../shared/hooks/useTheme';
 import { logError } from '../../../../shared/notifications/notifyError';
 import { toast } from '../../../../shared/notifications/toast';
@@ -26,6 +27,7 @@ interface MailBlockEditorProps {
     readonly editorRef?: RefObject<BlockNoteEditor | null>;
     readonly initialContent?: string;
     readonly minHeight?: string;
+    readonly placeholder?: string;
     readonly onAttachFile?: (file: File) => void;
     readonly onChange?: (html: string) => void;
     readonly prependEmptyLines?: number;
@@ -42,11 +44,13 @@ export default function MailBlockEditor({
     onChange,
     editorRef,
     minHeight = '200px',
+    placeholder,
     onAttachFile,
     autoFocus = false,
     prependEmptyLines = 0,
 }: MailBlockEditorProps) {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const locale = resolveBlockNoteDictionary(i18n.resolvedLanguage || i18n.language);
     const { effectiveTheme } = useTheme();
     const onAttachFileRef = useRef(onAttachFile);
     const initialContentRef = useRef(initialContent);
@@ -57,6 +61,10 @@ export default function MailBlockEditor({
     }, [onAttachFile]);
 
     const editor = useCreateBlockNote({
+        dictionary: {
+            ...locale,
+            placeholders: { ...locale.placeholders, default: placeholder ?? locale.placeholders.default },
+        },
         uploadFile: async (file: File): Promise<string> => {
             if (!file.type.startsWith('image/') && onAttachFileRef.current) {
                 onAttachFileRef.current(file);

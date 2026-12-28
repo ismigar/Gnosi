@@ -345,7 +345,7 @@ export function useMailViewerController({
   const openMove = async (): Promise<void> => {
     if (!effectiveEmail) return;
     const rect = moveButtonRef.current?.getBoundingClientRect();
-    if (rect) setMoveMenuPos({ x: rect.left, y: rect.bottom + 4 });
+    if (rect) setMoveMenuPos({ x: Math.min(rect.left, window.innerWidth - 216), y: Math.min(rect.bottom + 4, window.innerHeight - 240) });
     setShowMove((value) => !value);
     if (moveFolders.length > 0) return;
     try {

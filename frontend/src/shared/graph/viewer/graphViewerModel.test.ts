@@ -1,4 +1,5 @@
 import Graph from 'graphology';
+import { createLabelLayout } from '../model/smallGraph';
 import { describe, expect, it } from 'vitest';
 import { seededUnitInterval, stringToColor, transportAttributes } from './graphViewerModel';
 import { filterProjection, rebuildProjection } from './graphViewerProjection';
@@ -8,6 +9,14 @@ import { createSettings } from './graphViewerSettings';
 import { fixtureData, fixtureEdge, fixtureNode, fixtureOptions } from './graphViewerFixtures';
 import type { ViewerGraph, ViewerNode } from './types';
 describe('GraphViewer projection and filters', () => {
+    it('culls overlapping titles until the layout changes on the next frame', () => {
+        const labels = createLabelLayout();
+        expect(labels.reserve(20, 20, 200, 14)).toBe(true);
+        expect(labels.reserve(170, 24, 120, 14)).toBe(false);
+        expect(labels.reserve(170, 44, 120, 14)).toBe(true);
+        labels.reset();
+        expect(labels.reserve(170, 24, 120, 14)).toBe(true);
+    });
     it('preserves transport identity, metadata and numeric IDs while seeding deterministically', () => {
         const graph: ViewerGraph = new Graph<ViewerNode>();
         const data = fixtureData();

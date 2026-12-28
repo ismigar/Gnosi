@@ -1,5 +1,15 @@
 [
   {
+    "file": "src/features/literature/styles/responsive.css",
+    "before": "",
+    "after": "\n/* The enclosing search control already indicates input focus. */\n.literature-page .literature-search-box > input:focus {\n    box-shadow: none !important;\n}\n\n.literature-page .literature-empty {\n    align-content: center;\n    gap: 12px;\n}\n\n@media (max-width: 900px) {\n    .literature-page .literature-search-box {\n        display: grid;\n        grid-template-columns: repeat(2, minmax(0, 1fr));\n        padding: 10px;\n    }\n    .literature-search-box > svg,\n    .literature-search-box > input {\n        grid-area: 1 / 1 / 2 / -1;\n        align-self: center;\n    }\n    .literature-search-box > svg {\n        margin-inline-start: 4px;\n        pointer-events: none;\n    }\n    .literature-search-box > input {\n        min-width: 0;\n        min-height: 34px;\n        padding-inline-start: 34px;\n        font-size: 16px;\n    }\n    .literature-search-box > button {\n        justify-content: center;\n        min-height: var(--control-height-touch);\n    }\n}\n\n@media (max-width: 768px) {\n    .literature-page .app-header__actions {\n        margin-inline-start: -60px;\n        flex: 1 0 calc(100% + 60px);\n        max-width: none;\n        gap: 4px;\n    }\n    .literature-page .literature-page__tabs {\n        flex: 1;\n        display: grid;\n        grid-auto-columns: minmax(max-content, 1fr);\n        grid-auto-flow: column;\n    }\n    .literature-page__tabs button {\n        padding: 0 4px;\n        justify-content: center;\n        min-height: var(--control-height-touch);\n        font-size: 13px;\n    }\n    .literature-page__tabs button svg { display: none; }\n    .literature-page .app-header__actions > button {\n        flex: none;\n        width: var(--control-height-touch);\n        height: var(--control-height-touch);\n    }\n    .literature-page .literature-page__content { padding: 16px 2px; }\n    .literature-page .literature-search-panel { padding: 14px; box-shadow: none; }\n    .literature-page .literature-empty:not(.compact) { min-height: 205px; padding: 20px; }\n}\n"
+  },
+  {
+    "file": "src/app/styles/layout/mobile.css",
+    "before": "",
+    "after": "\n@media (max-width: 360px) {\n  .app-header .app-header__icon,\n  .app-header .app-header__title-row .gnosi-vault-badge,\n  .app-header .app-header__subtitle { display: none; }\n\n  .app-header .app-header__title {\n    max-width: 100%;\n    white-space: normal;\n    overflow-wrap: anywhere;\n  }\n}\n"
+  },
+  {
     "file": "src/app/styles/layout/mobile.css",
     "before": "    overflow-x: auto;\n  }\n\n  .vault-view-result-count {\n    display: none;\n  }\n",
     "after": "    overflow-x: auto;\n  }\n"

@@ -1,3 +1,4 @@
+import { useMediaQuery } from '../../../shared/hooks/useMediaQuery';
 import { pluginForSettingsTab } from './pluginSettingsNavigation';
 import { ChevronDown } from 'lucide-react';
 import { ChevronRight } from 'lucide-react';
@@ -15,6 +16,7 @@ import type { SettingsController } from './useGlobalSettingsController';
 type Props = { navigation?: React.ReactNode; context: Pick<SettingsController, 'activeTab' | 'isAdvancedOpen' | 'isOpen' | 'setActiveTab' | 'setAddAccountType' | 'setIsAdvancedOpen' | 'sidebarNavigation' | 't'> };
 
 export function SettingsSidebar({ context, navigation }: Props) {
+  const compact = useMediaQuery('(max-width: 700px)');
   const { activeTab, isAdvancedOpen, setActiveTab, setAddAccountType, setIsAdvancedOpen, sidebarNavigation, t } = context;
   return (<aside className="settings-sidebar gnosi-modal-scroll">
     <div className="settings-sidebar-header">
@@ -28,7 +30,22 @@ export function SettingsSidebar({ context, navigation }: Props) {
 
     </div>
 
-    <div className="settings-sidebar-nav">
+    {compact ? (
+      <select className="gnosi-input" aria-label={t('settings.title')}
+        value={activeTab}
+        onChange={event => {
+          const tab = event.currentTarget.value;
+          setActiveTab(tab);
+          setIsAdvancedOpen(tab === 'plugins' || tab === 'api');
+          setAddAccountType(null);
+        }}>
+        {pluginForSettingsTab(activeTab) && <option hidden value={activeTab}>{t('settings.tabs.plugins')}</option>}
+        {['general', 'appearance', 'hotkeys', 'notifications', 'menu', 'language',
+          'profile', 'account', 'workspace', 'graph', 'plugins', 'api']
+          .filter(tab => tab !== 'menu' || sidebarNavigation)
+          .map(tab => <option key={tab} value={tab}>{t(`settings.tabs.${tab}`)}</option>)}
+      </select>
+    ) : <div className="settings-sidebar-nav">
       <SettingsNavGroup label={t('settings.navigation.basic')}>
         <SidebarItem id="general" icon={SettingsIcon} label={t('settings.tabs.general') || 'General'} active={activeTab === 'general'} onClick={() => { setActiveTab('general'); setAddAccountType(null); }} />
         <SidebarItem id="appearance" icon={Palette} label={t('settings.tabs.appearance') || 'Aparença'} active={activeTab === 'appearance'} onClick={() => { setActiveTab('appearance'); setAddAccountType(null); }} />
@@ -59,7 +76,7 @@ export function SettingsSidebar({ context, navigation }: Props) {
           </div>
         )}
       </section>
-    </div>
+    </div>}
 
   </aside>);
 }

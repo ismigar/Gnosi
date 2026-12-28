@@ -114,6 +114,25 @@ afterEach(() => {
 
 
 describe('MailViewer', () => {
+  it('dismisses the extra actions on Escape and delegates the selected action', async () => {
+    const mail = message('actions');
+    mocks.fetchMessage.mockResolvedValue(mail);
+    await render({ mail });
+    const more = action('views_header.more_actions');
+    act(() => { more.click(); });
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    act(() => {
+      action('Smart analysis').focus();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(more);
+    act(() => { more.click(); });
+    await runSmartAnalysis();
+    expect(mocks.extractEntities).toHaveBeenCalledTimes(1);
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('renders the selected summary while the local detail request is pending', async () => {
     let resolveDetail: (value: MailMessage) => void = () => undefined;
     mocks.fetchMessage.mockImplementationOnce(() => new Promise((resolve) => {

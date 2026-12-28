@@ -52,6 +52,7 @@ const editor = {
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({
+        i18n: { language: 'ca' },
         t: (key: string, fallback?: string) => fallback ?? key,
     }),
 }));

@@ -1,3 +1,4 @@
+import { useMediaQuery } from '../../../shared/hooks/useMediaQuery';
 import { FolderOpen } from 'lucide-react';
 import { useState } from 'react';
 import { FormGroup } from '../../../shared/ui/settings/SettingsPrimitives';
@@ -12,6 +13,7 @@ import type { SettingsController } from './useGlobalSettingsController';
 type Props = { context: Pick<SettingsController, 'activeTab' | 'draft' | 'generalSection' | 'setDraft' | 'setGeneralSection' | 'handleClose' | 'tn'> };
 
 export function GeneralPanel({ context }: Props) {
+  const compact = useMediaQuery('(max-width: 700px)');
   const { activeTab, draft, generalSection, setDraft, setGeneralSection, handleClose, tn } = context;
   const [folderError, setFolderError] = useState('');
   const chooseContainer = async () => {
@@ -30,8 +32,8 @@ export function GeneralPanel({ context }: Props) {
         activeId={generalSection}
         onChange={setGeneralSection}
         items={[
-          { id: 'system', icon: SettingsIcon, label: tn('general.system_title') },
-          { id: 'files', icon: FolderOpen, label: tn('general.files_structure') },
+          { id: 'system', icon: SettingsIcon, label: compact ? tn('general.system_short') : tn('general.system_title') },
+          { id: 'files', icon: FolderOpen, label: compact ? tn('general.files_short') : tn('general.files_structure') },
         ]}
       />
       {generalSection === 'system' && (

@@ -20,7 +20,7 @@ import { ResourceProcessingMonitor } from '../features/literature';
 import { NotebookCreateDialog } from '../features/notebooks';
 import { MeetingRecorder, MeetingReminderWatcher } from '../features/meetings';
 
-import { Toaster } from '../shared/notifications/toast';
+import { Toaster as ToastHost } from '../shared/notifications/toast';
 import { AgentChatLauncher } from '../features/agent/AgentChatLauncher';
 
 import PageOutline from './outline/PageOutline';
@@ -48,6 +48,17 @@ import {
   vaultAppFromPath,
   vaultPath,
 } from '../shared/routing/vaultRouting';
+
+function Toaster({ floating = false }: { floating?: boolean }) {
+  return <ToastHost
+    position="bottom-right"
+    containerStyle={{ zIndex: 'var(--z-toast)', bottom: floating ? 'calc(76px + env(safe-area-inset-bottom))' : undefined }}
+    toastOptions={{ style: {
+      color: 'var(--text-primary)', background: 'var(--bg-secondary)',
+      border: '1px solid var(--border-primary)', borderRadius: '12px',
+    } }}
+  />;
+}
 
 interface ModuleContextOverride {
   readonly locationKey: string;
@@ -238,7 +249,7 @@ function ApplicationShell() {
         <ApplicationRoutes />
       </main>
       {/* Toasts use the registered global notification layer. */}
-      <Toaster position="bottom-right" containerStyle={{ zIndex: 'var(--z-toast)' }} />
+      <Toaster floating />
       <Suspense fallback={null}>
         <ResourceProcessingMonitor key={`processing-${String(vaultRevision)}-${user?.id || 'personal'}`} />
       </Suspense>
@@ -279,7 +290,7 @@ export default function App() {
   useInterfaceCopy();
   const location = useLocation();
   if (isPublicTokenPath(location.pathname)) {
-    return <><SharedRoutes /><Toaster position="bottom-right" /></>;
+    return <><SharedRoutes /><Toaster /></>;
   }
   return <ApplicationShell />;
 }

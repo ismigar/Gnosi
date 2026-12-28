@@ -1,0 +1,141 @@
+.mail-compose { container: mail-compose / inline-size; }
+.mail-reader { container: mail-reader / inline-size; }
+
+/* Keep the entire floating stack clear of the composer footer. */
+body:has(.mail-compose) :is(.gnosi-floating-dock-toggle, .gnosi-floating-action) {
+  translate: 0 -82px;
+}
+
+@media (max-width: 1240px) {
+  body:has(.mail-compose) :is(.gnosi-floating-dock-toggle, .gnosi-floating-action) {
+    translate: 0 -130px;
+  }
+}
+
+@media (max-width: 768px) {
+  body:has(.mail-compose) :is(.gnosi-floating-dock-toggle, .gnosi-floating-action) {
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+
+.mail-compose__bar {
+  padding-inline: 16px;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.mail-compose__bar > div > button:first-child {
+  padding-inline: 10px;
+  font-size: 14px;
+}
+
+.mail-compose__snippets {
+  max-height: 45dvh;
+  overflow-y: auto;
+  white-space: normal;
+}
+
+@container mail-compose (max-width: 539px) {
+  .mail-compose__fields { padding: 18px 16px; }
+
+  .mail-compose__bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 10px 12px max(14px, env(safe-area-inset-bottom));
+  }
+
+  .mail-compose__bar > div {
+    gap: 2px;
+    justify-content: space-between;
+  }
+
+  .mail-compose__bar > div > button,
+  .mail-compose__bar > div > div > button:is([title], [data-gnosi-tooltip]) {
+    min-height: 44px;
+    min-width: 44px;
+    padding-inline: 8px;
+  }
+
+  .mail-compose__bar > div > div { position: static; }
+  .mail-compose__bar > div { position: relative; }
+  .mail-compose__snippets { left: 50%; translate: -50% 0; }
+}
+
+.mail-reader__bar { padding-inline-start: 12px; }
+.mail-reader__more,
+.mail-reader__vault-label { display: none; }
+
+.mail-reader__actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mail-reader__popup {
+  overflow-y: auto;
+  max-height: min(230px, 60dvh);
+  overflow-wrap: anywhere;
+}
+
+@container mail-reader (min-width: 780px) {
+  .mail-reader__vault-label { display: inline; }
+}
+
+@container mail-reader (max-width: 559px) {
+  .mail-reader__bar { padding-inline-start: 0; }
+  .mail-reader__main { justify-content: space-evenly; }
+  .mail-reader__main > div[aria-hidden] { display: none; }
+
+  .mail-reader__bar > div {
+    gap: 0;
+    padding-inline: 0;
+  }
+
+  .mail-reader__bar > div > button,
+  .mail-reader__more {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .mail-reader__actions { display: none; }
+
+  .mail-reader__more[aria-expanded=true] + .mail-reader__actions {
+    display: block;
+    position: absolute;
+    inset-inline-end: 8px;
+    top: calc(100% + 4px);
+    width: min(280px, 94%);
+    max-height: 56dvh;
+    overflow-y: auto;
+    padding: 4px;
+    border-radius: 12px;
+    border: 1px solid var(--border-primary);
+    background: var(--bg-primary);
+    box-shadow: var(--shadow-soft);
+  }
+
+  .mail-reader__actions button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    text-align: start;
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .mail-reader__actions button::after { content: attr(title); }
+  /* GlobalTooltip moves native titles to its data attribute on mount. */
+  .mail-reader__actions button[data-gnosi-tooltip]::after { content: attr(data-gnosi-tooltip); }
+  .mail-reader__actions svg { flex-shrink: 0; }
+}
+
+@container mail-reader (max-width: 355px) {
+  .mail-reader__more span { display: none; }
+}
