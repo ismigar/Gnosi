@@ -736,7 +736,11 @@ async def reply_message(
             # An IMAP UID is meaningful only inside its mailbox. It is not a
             # Gmail API thread ID. Keep the RFC Message-ID for threading.
             account = integration_manager.get_mail_account(email)
-            original = imap_get_message(email, message_id.removeprefix("imap_"), folder or "INBOX")
+            try:
+                original = imap_get_message(email, message_id.removeprefix("imap_"), folder or "INBOX")
+            except RuntimeError as exc:
+                # The read-only lookup failed before any SMTP submission.
+                raise HTTPException(503, detail={"code": "mail_original_unavailable"}) from exc
             if not account or not original or not to:
                 raise HTTPException(status_code=400, detail="Missing original message or recipient")
             subject = str(original.get("subject") or "")

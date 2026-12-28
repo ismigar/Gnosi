@@ -93,3 +93,19 @@ def test_partial_acceptance_is_not_success_and_never_automatically_retried(deliv
     assert failure.value.detail == {"code": "mail_delivery_partial"}
     server.sendmail.assert_called_once()
     assert server.sendmail.call_args.args[1] == ["first@example.test", "second@example.test"]
+
+
+def test_imap_lookup_failure_is_known_to_precede_submission(delivery, monkeypatch):
+    sender, server = delivery
+    original = Mock(side_effect=RuntimeError("Mail content connection is temporarily unavailable"))
+    monkeypatch.setattr(hybrid_mail_service, "imap_get_message", original)
+    with pytest.raises(HTTPException) as failure:
+        asyncio.run(compose.reply_message(
+            "imap_123", sender, "Archive", "<p>Reply</p>", "Riera, Júlia <julia@example.test>",
+            None, None, [],
+        ))
+    original.assert_called_once_with(sender, "123", "Archive")
+    compose.send_reply.assert_not_called()
+    server.sendmail.assert_not_called()
+    assert failure.value.status_code == 503
+    assert failure.value.detail == {"code": "mail_original_unavailable"}
