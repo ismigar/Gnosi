@@ -31,7 +31,7 @@ export function EventDates({controller}: {controller: EventFormController}) {
                             setAllDay(!allDay);
                             setTimeout(() => { handleFieldBlur(); }, 100);
                         }}
-                        className={`relative w-9 h-5 rounded-full transition-colors ${allDay ? 'bg-[var(--gnosi-primary)]' : 'bg-[var(--bg-tertiary)] border border-[var(--border-primary)]'}`}
+                        className={`relative w-9 h-5 rounded-full transition-colors ${allDay ? 'bg-[var(--gnosi-action-bg)]' : 'bg-[var(--bg-tertiary)] border border-[var(--border-primary)]'}`}
                     >
                         <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-transform ${allDay ? 'left-[18px]' : 'left-0.5'}`} />
                     </button>

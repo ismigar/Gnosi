@@ -7,6 +7,8 @@ import type { CalendarEvent, CalendarEventsQuery } from '../../../shared/api/cal
 import type { VaultPageSummary } from '../../../shared/api/vaults';
 import type { IntegrationsDocument } from '../../../shared/api/integrations';
 import { CalendarPageWorkspace } from './CalendarPageWorkspace';
+import { CalendarPageHeader } from './CalendarPageHeader';
+import { useMediaQuery } from '../../../shared/hooks/useMediaQuery';
 import { useCalendarPage, type CalendarPageController } from './useCalendarPage';
 import { externalEvent } from '../components/calendar-sidebar-right/calendarTestFixtures';
 import { calendarQueryKeys } from '../../../shared/api/useCalendarData';
@@ -25,7 +27,8 @@ vi.mock('../../../shared/api/vaults', () => api);
 vi.mock('../../../shared/api/calendar', () => api);
 vi.mock('../../../shared/api/integrations', () => api);
 vi.mock('../../../shared/plugins/usePlugins', () => ({ usePlugins: () => ({ isEnabled: () => false }) }));
-vi.mock('../../../shared/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }));
+vi.mock('../../../shared/hooks/useMediaQuery', () => ({ useMediaQuery: vi.fn(() => false) }));
+vi.mock('../../../shared/hooks/useActiveVaultName', () => ({ useActiveVaultName: () => 'Fixture' }));
 vi.mock('../../../shared/editor/useTitlePreview', () => ({
     useTitlePreview: () => ({ openHover: vi.fn(), scheduleClose: vi.fn(), preview: null }),
 }));
@@ -45,7 +48,7 @@ let client: QueryClient;
 function Harness() {
     const value = useCalendarPage();
     useLayoutEffect(() => { controller = value; });
-    return <CalendarPageWorkspace controller={value} />;
+    return <>{value.isCompact && <CalendarPageHeader controller={value} />}<CalendarPageWorkspace controller={value} /></>;
 }
 function deferred<T>() {
     let resolve!: (value: T) => void;
@@ -80,6 +83,7 @@ function canvas() { return host.querySelector('.calendar-workspace__canvas'); }
 function grid() { return host.querySelector('.fc')?.parentElement?.parentElement?.parentElement; }
 
 beforeEach(() => {
+    vi.mocked(useMediaQuery).mockReturnValue(false);
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     host = document.createElement('div'); document.body.append(host); root = createRoot(host);
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -90,6 +94,30 @@ beforeEach(() => {
     api.fetchCalendarEvents.mockImplementation((query = {}) => Promise.resolve(eventsForRange(query)));
 });
 afterEach(async () => { await update(() => { root.unmount(); }); client.clear(); host.remove(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
+
+it('changes the real compact calendar view and reveals the drawer controls on demand', async () => {
+    vi.mocked(useMediaQuery).mockReturnValue(true);
+    await mount('/@fixture/calendar?date=2026-10-25');
+    await ready(() => { expect(controller.currentTitle).toBeTruthy(); });
+    expect(host.querySelector('h1')?.textContent.split(controller.currentTitle)).toHaveLength(2);
+    const view = host.querySelector<HTMLSelectElement>('select[aria-label="Calendar view"]');
+    const options = host.querySelector<HTMLButtonElement>('button[aria-label="More calendar options"]');
+    const panel = host.querySelector<HTMLButtonElement>('button[aria-label="Show left sidebar"]');
+    if (!view || !options || !panel) throw new Error('Missing calendar controls');
+    expect(panel.closest('[hidden]')).not.toBeNull();
+    expect(view.value).toBe('timeGridDay');
+    await update(() => {
+        view.value = 'timeGridWeek';
+        view.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(controller.calendarRef.current?.getApi().view.type).toBe('timeGridWeek');
+    await update(() => { options.click(); });
+    expect(options.getAttribute('aria-expanded')).toBe('true');
+    expect(panel.closest('[hidden]')).toBeNull();
+    await update(() => { panel.click(); });
+    expect(controller.showLeftSidebar).toBe(true);
+    expect(controller.showRightSidebar).toBe(false);
+});
 
 it('disables the source controls while their drawer is closed', async () => {
     await mount();

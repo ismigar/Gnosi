@@ -51,6 +51,26 @@ async function enterReservation() {
 }
 
 describe('public reservation form', () => {
+  it('marks only the chosen slot and keeps its complete range visible when switching', async () => {
+    vi.mocked(fetchBookingSlots).mockResolvedValueOnce({
+      date: '2026-10-14', timezone: 'UTC',
+      slots: [
+        { start: '2026-10-14T09:00:00Z', end: '2026-10-14T09:30:00Z' },
+        { start: '2026-10-14T10:00:00Z', end: '2026-10-14T10:30:00Z' },
+      ],
+    });
+    await render();
+    expect(container.querySelector('fieldset [aria-pressed="true"]')).toBeNull();
+    await click('09:00');
+    expect(container.querySelector('fieldset [aria-pressed="true"]')?.textContent).toMatch(/09:00.*UTC.*09:30.*UTC/);
+    await click('10:00');
+    expect(container.querySelectorAll('fieldset [aria-pressed="true"]')).toHaveLength(1);
+    expect(container.querySelector('fieldset [aria-pressed="true"]')?.textContent).toMatch(/10:00.*UTC.*10:30.*UTC/);
+    expect(container.querySelector('fieldset [aria-pressed="true"] svg')).not.toBeNull();
+    expect(container.querySelector('fieldset [aria-pressed="false"] svg')).toBeNull();
+    expect(submitBooking).not.toHaveBeenCalled();
+  });
+
   it('retries an unknown response with the same key and frozen payload', async () => {
     vi.mocked(submitBooking).mockRejectedValueOnce(new Error('network response lost'));
     await render(); await enterReservation(); await click('Confirm reservation');

@@ -11,6 +11,7 @@ import { MailViewerEmpty } from '../components/MailViewerEmpty';
 import type { MailView } from '../../../shared/api/mail';
 import type { MailPageController } from './useMailPageController';
 import { mailMessageIdentity } from '../mailIdentity';
+import './MailPageView.css';
 import type {
   MailAccount,
   MailComposeData,
@@ -68,7 +69,7 @@ export function MailPageView({ controller }: MailPageViewProps) {
   }, !controller.isComposing && controller.selectedMail !== null);
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[var(--bg-primary)]">
+    <div className="mail-page flex h-full min-h-0 flex-col overflow-hidden bg-[var(--bg-primary)]">
       <AppHeader icon={Inbox} title={t('sidebar.nav_mail', 'Mail')}>
         <button
           type="button"

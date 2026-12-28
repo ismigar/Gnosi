@@ -272,13 +272,18 @@ select {
 /* 🎛️ Controls del graf */
 /* ───────────────────────────────────────────── */
 .graph-controls {
+  --graph-dock-step: calc(var(--floating-action-size) + var(--floating-action-gap));
   position: absolute;
-  bottom: 16px;
-  right: 16px;
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--graph-dock-step));
+  right: max(16px, env(safe-area-inset-right));
   display: flex;
   flex-direction: column;
   gap: 8px;
   z-index: 15;
+}
+
+body[data-gnosi-floating-dock="open"] .graph-controls {
+  right: calc(max(16px, env(safe-area-inset-right)) + var(--graph-dock-step));
 }
 
 .graph-legend-control {

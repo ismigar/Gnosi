@@ -114,6 +114,34 @@ const desktopSettingsButton = 'button[aria-controls="notebook-settings-panel"]:n
 const addResourcesDialog = '[role="dialog"][aria-labelledby="notebook-add-resources-title"]';
 
 describe('NotebookDetail behavior', () => {
+    it('opens the first source picker in an empty notebook without claiming indexing is in progress', async () => {
+        vi.mocked(api.fetchNotebook).mockResolvedValue(notebookFixture({
+            chat_ready: false, resource_count: 0, groups: [],
+            source_counts: { total: 0, available: 0, stale: 0, error: 0 },
+        }));
+        vi.mocked(api.fetchNotebookSources).mockResolvedValue({ ...sourcesFixture(), items: [], total: 0 });
+        await renderDetail();
+        expect(container.textContent).toContain('This notebook has no sources yet.');
+        expect(container.textContent).toContain('No sources are available yet');
+        expect(container.querySelector('#notebook-chat-panel .gnosi-busy-spinner')).toBeNull();
+        const action = '#notebook-sources-panel .notebook-source-list button';
+        expect(element(action, HTMLButtonElement).textContent).toContain('Add the first source');
+        await click(action);
+        expect(document.body.querySelector(addResourcesDialog)).not.toBeNull();
+    });
+
+    it('keeps an empty notebook read-only for a viewer', async () => {
+        vi.mocked(api.fetchNotebook).mockResolvedValue(notebookFixture({
+            can_manage: false, chat_ready: false, resource_count: 0, groups: [],
+            source_counts: { total: 0, available: 0, stale: 0, error: 0 },
+        }));
+        vi.mocked(api.fetchNotebookSources).mockResolvedValue({ ...sourcesFixture(), items: [], total: 0 });
+        await renderDetail();
+        expect(container.textContent).toContain('This notebook has no sources yet.');
+        expect(container.textContent).not.toContain('Add the first source');
+        expect(container.querySelector('button[aria-label="Add Resources"]')).toBeNull();
+    });
+
     it('reconciles source revisions before publishing detail and retains page parameters', async () => {
         vi.mocked(api.fetchNotebookSources).mockResolvedValueOnce({ ...sourcesFixture(), active_revision: 0 });
         await renderDetail();
@@ -258,12 +286,14 @@ describe('NotebookDetail behavior', () => {
 
     it('polls indexing every 1500 ms only while the document is visible', async () => {
         vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-        vi.mocked(api.fetchNotebook).mockResolvedValue(notebookFixture({ progress: {
+        vi.mocked(api.fetchNotebook).mockResolvedValue(notebookFixture({ chat_ready: false, progress: {
             state: 'indexing', processed: 0, total: 2, percent: 0, revision: 2, cancellable: true,
             cancel_requested_at: null, current_resource_id: null, current_resource_title: null, error: null, job_id: 'job',
         } }));
         const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
         await renderDetail();
+        expect(container.textContent).toContain('Preparing the first sources');
+        expect(container.querySelector('#notebook-chat-panel .gnosi-busy-spinner')).not.toBeNull();
         const initialCalls = vi.mocked(api.fetchNotebook).mock.calls.length;
         await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
         expect(api.fetchNotebook).toHaveBeenCalledTimes(initialCalls + 1);

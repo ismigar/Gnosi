@@ -29,7 +29,7 @@ interface GlobalSearchResultsProps {
 
 
 function FolderIcon({ folder }: { readonly folder: string }): React.JSX.Element {
-  const iconClassName = 'text-[var(--text-tertiary)]';
+  const iconClassName = 'text-[var(--text-secondary)]';
   if (folder === 'Tasques') {
     return <Hash size={16} className={iconClassName} />;
   }
@@ -72,9 +72,9 @@ export function GlobalSearchResults({
               hoveredIndex.current = index;
               onHover(index);
             }}
-            className={`w-full flex items-center justify-between p-3 rounded-lg text-left transition-colors ${isSelected ? 'bg-[var(--gnosi-primary)]/10' : 'hover:bg-[var(--bg-secondary)]'}`}
+            className={`w-full flex items-center justify-between p-3 rounded-lg text-left transition-colors ${isSelected ? 'bg-[var(--sidebar-item-active)]' : 'hover:bg-[var(--bg-secondary)]'}`}
           >
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 items-center gap-3 [overflow-wrap:anywhere]">
               {item.icon ? (
                 <IconRenderer
                   icon={item.icon}
@@ -84,12 +84,12 @@ export function GlobalSearchResults({
               ) : (
                 <FolderIcon folder={item.folder} />
               )}
-              <div>
-                <h3 className={`text-sm font-medium ${isSelected ? 'text-[var(--gnosi-primary)]' : 'text-[var(--text-primary)]'}`}>
+              <div className="min-w-0">
+                <h3 className={`text-sm font-medium ${isSelected ? 'text-[var(--gnosi-link)]' : 'text-[var(--text-primary)]'}`}>
                   {item.title}
                 </h3>
                 {item.excerpt ? <p className="mt-1 whitespace-pre-wrap text-xs text-[var(--text-secondary)]">{item.excerpt}</p> : null}
-                <div className="flex items-center gap-2 mt-0.5 opacity-70">
+                <div className="flex flex-wrap items-center gap-2 mt-0.5">
                   {item.sourceDb ? (
                     <span className="inline-flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded bg-[var(--bg-tertiary)] text-[var(--text-secondary)]">
                       <Database size={10} className="shrink-0" />
@@ -103,7 +103,7 @@ export function GlobalSearchResults({
                   {item.tags.map((tag) => (
                     <span
                       key={tag}
-                      className="text-[11px] text-[var(--text-tertiary)]"
+                      className="text-[11px] text-[var(--text-secondary)]"
                     >
                       #{tag}
                     </span>

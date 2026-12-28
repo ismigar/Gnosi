@@ -112,7 +112,7 @@
 .settings-brand-icon-wrap {
     width: 36px;
     height: 36px;
-    background: var(--gnosi-primary);
+    background: var(--gnosi-action-bg);
     color: white;
     border-radius: 12px;
     display: flex;

@@ -118,30 +118,6 @@ export function VaultFeedCard({
       data-feed-note-id={note.id}
       className={`focus:outline-2 focus:outline-[var(--gnosi-primary)] vault-feed-card ${density === 'compact' ? 'vault-feed-card--compact' : ''} ${density === 'adaptive' ? 'vault-feed-card--adaptive' : ''} ${isRead ? 'is-read' : ''} group relative flex flex-col overflow-hidden rounded-xl border bg-[var(--bg-primary)] transition-colors ${isSelected ? 'border-[var(--gnosi-primary)] ring-2 ring-[var(--gnosi-primary)]/20' : 'border-[var(--border-primary)] hover:border-[var(--gnosi-primary)]/40'}`}
     >
-      <GalleryOpenButton
-        pageId={note.id}
-        onOpen={onOpen}
-        onOpenParallel={onOpenParallel}
-        onDelete={onDeletePage ? () => { onDeletePage(note.id, title); } : undefined}
-      />
-      <label
-        className={`absolute left-3 top-3 z-20 cursor-pointer ${isSelected || selectionActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
-        onClick={(event) => { event.stopPropagation(); }}
-      >
-        <input
-          type="checkbox"
-          checked={isSelected}
-          onChange={(event) => {
-            const shiftKey = event.nativeEvent instanceof globalThis.MouseEvent
-              ? event.nativeEvent.shiftKey
-              : false;
-            onToggleSelect(note.id, shiftKey);
-          }}
-          aria-label={t('feed.select_record', { title: displayTitle })}
-          className="h-4 w-4 cursor-pointer rounded border-[var(--border-primary)] bg-[var(--bg-secondary)]/90 text-[var(--gnosi-primary)] shadow-sm focus:ring-[var(--gnosi-primary)]"
-        />
-      </label>
-
       {coverUrl && (
         <div className="relative h-48 w-full flex-shrink-0 bg-[var(--bg-tertiary)] sm:h-64">
           <div
@@ -152,67 +128,95 @@ export function VaultFeedCard({
       )}
 
       <div className="vault-feed-card__body flex flex-col gap-3 p-6">
-        <div className="vault-feed-card__header flex items-start justify-between gap-3">
-          <div className="vault-feed-card__identity min-w-0">
-            <h2 className="min-w-0 flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={selectionActive}
-                aria-label={displayTitle}
-                {...titlePreviewProps}
-                className={`vault-feed-card__title flex min-w-0 items-center gap-2 text-left text-xl font-bold leading-tight text-[var(--text-primary)] transition-colors ${selectionActive ? 'cursor-default' : 'cursor-pointer hover:text-[var(--gnosi-link)]'}`}
-                title={title}
-              >
-                {icon && (
-                  <span className="inline-flex shrink-0">
-                    <IconRenderer icon={icon} size={24} />
+        <div className="vault-feed-card__header flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-[1_1_11rem] items-center gap-2">
+            <label
+              className={`inline-flex shrink-0 cursor-pointer items-center justify-center max-[769px]:size-[var(--control-height-touch)] ${isSelected || selectionActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100 max-[769px]:opacity-100'}`}
+              onClick={(event) => { event.stopPropagation(); }}
+            >
+              <input
+                type="checkbox"
+                checked={isSelected}
+                onChange={(event) => {
+                  const shiftKey = event.nativeEvent instanceof globalThis.MouseEvent
+                    ? event.nativeEvent.shiftKey
+                    : false;
+                  onToggleSelect(note.id, shiftKey);
+                }}
+                aria-label={t('feed.select_record', { title: displayTitle })}
+                className="h-4 w-4 max-[769px]:size-5 cursor-pointer rounded border-[var(--border-primary)] bg-[var(--bg-secondary)]/90 text-[var(--gnosi-primary)] shadow-sm focus:ring-[var(--gnosi-primary)]"
+              />
+            </label>
+            <div className="vault-feed-card__identity min-w-0">
+              <h2 className="min-w-0 flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={selectionActive}
+                  aria-label={displayTitle}
+                  {...titlePreviewProps}
+                  className={`vault-feed-card__title flex min-w-0 items-center gap-2 text-left text-xl font-bold leading-tight text-[var(--text-primary)] transition-colors ${selectionActive ? 'cursor-default' : 'cursor-pointer hover:text-[var(--gnosi-link)]'}`}
+                  title={title}
+                >
+                  {icon && (
+                    <span className="inline-flex shrink-0">
+                      <IconRenderer icon={icon} size={24} />
+                    </span>
+                  )}
+                  <span className="min-w-0">
+                    {splitFeedHighlight(displayTitle, searchTerm).map((part, index) => (
+                      part.highlighted
+                        ? <mark key={`${part.text}-${String(index)}`} className="vault-feed-search-match">{part.text}</mark>
+                        : <Fragment key={`${part.text}-${String(index)}`}>{part.text}</Fragment>
+                    ))}
                   </span>
-                )}
-                <span className="min-w-0">
-                  {splitFeedHighlight(displayTitle, searchTerm).map((part, index) => (
-                    part.highlighted
-                      ? <mark key={`${part.text}-${String(index)}`} className="vault-feed-search-match">{part.text}</mark>
-                      : <Fragment key={`${part.text}-${String(index)}`}>{part.text}</Fragment>
-                  ))}
+                </button>
+                <RecordSubitemAction recordId={note.id} />
+              </h2>
+              <div className="vault-feed-card__date mt-1 flex items-center gap-1.5">
+                <Clock size={12} />
+                <span>
+                  {t('feed.updated_at', {
+                    date: modified.toLocaleDateString(i18n.language, {
+                      day: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      month: 'short',
+                    }),
+                    defaultValue: 'Updated {{date}}',
+                  })}
                 </span>
-              </button>
-              <RecordSubitemAction recordId={note.id} />
-            </h2>
-            <div className="vault-feed-card__date mt-1 flex items-center gap-1.5">
-              <Clock size={12} />
-              <span>
-                {t('feed.updated_at', {
-                  date: modified.toLocaleDateString(i18n.language, {
+                <span className="sr-only">
+                  {modified.toLocaleDateString(i18n.language, {
                     day: 'numeric',
                     hour: '2-digit',
                     minute: '2-digit',
-                    month: 'short',
-                  }),
-                  defaultValue: 'Updated {{date}}',
-                })}
-              </span>
-              <span className="sr-only">
-                {modified.toLocaleDateString(i18n.language, {
-                  day: 'numeric',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                  month: 'long',
-                  year: 'numeric',
-                })}
-              </span>
+                    month: 'long',
+                    year: 'numeric',
+                  })}
+                </span>
+              </div>
             </div>
           </div>
-          {!selectionActive && (
-            <button
-              type="button"
-              onClick={previewNote}
-              className="rounded-md p-1.5 text-[var(--text-tertiary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--gnosi-primary)]"
-              title={t('feed.open_reading_pane', 'Open reading pane')}
-              aria-label={t('feed.open_reading_pane', 'Open reading pane')}
-            >
-              <PanelRight size={16} />
-            </button>
-          )}
+          <div className="vault-feed-card__actions ms-auto flex shrink-0 items-center gap-1">
+            {!selectionActive && (
+              <button
+                type="button"
+                onClick={previewNote}
+                className="rounded-md p-1.5 text-[var(--text-tertiary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--gnosi-primary)]"
+                title={t('feed.open_reading_pane', 'Open reading pane')}
+                aria-label={t('feed.open_reading_pane', 'Open reading pane')}
+              >
+                <PanelRight size={16} />
+              </button>
+            )}
+            <GalleryOpenButton
+              inline
+              pageId={note.id}
+              onOpen={onOpen}
+              onOpenParallel={onOpenParallel}
+              onDelete={onDeletePage ? () => { onDeletePage(note.id, title); } : undefined}
+            />
+          </div>
         </div>
 
         {pills.length > 0 && (

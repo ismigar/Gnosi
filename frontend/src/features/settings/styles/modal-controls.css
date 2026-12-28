@@ -161,6 +161,13 @@
         padding: 14px 54px 10px 14px;
         overflow-x: auto;
         overflow-y: hidden;
+        /* Local covers hide each scroll shadow when that edge is reached. */
+        background:
+            linear-gradient(to right, var(--settings-sidebar-bg) 55%, transparent) left / 36px 100% no-repeat local,
+            linear-gradient(to left, var(--settings-sidebar-bg) 55%, transparent) right / 36px 100% no-repeat local,
+            linear-gradient(to right, color-mix(in srgb, var(--text-primary) 16%, transparent), transparent) left / 14px 100% no-repeat scroll,
+            linear-gradient(to left, color-mix(in srgb, var(--text-primary) 16%, transparent), transparent) right / 14px 100% no-repeat scroll,
+            var(--settings-sidebar-bg);
         border-inline-end: 0;
         border-bottom: 1px solid var(--settings-border);
     }

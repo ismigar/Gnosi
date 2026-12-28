@@ -31,7 +31,7 @@ export function suggestPastedFrame(event: ClipboardEvent<HTMLDivElement>, { edit
                     : t('editor.paste_video_detected', { defaultValue: 'Video detected. Do you want to see it embedded as a frame?' })}
             </div>
             <button onClick={() => { insertFrame(); toast.dismiss(notification.id); }}
-                className="px-3 py-1.5 rounded-md bg-[var(--gnosi-primary)] text-white text-xs font-medium hover:opacity-90 shrink-0">
+                className="px-3 py-1.5 rounded-md bg-[var(--gnosi-action-bg)] text-white text-xs font-medium hover:opacity-90 shrink-0">
                 {t('editor.paste_convert_frame', { defaultValue: 'Insert frame' })}
             </button>
             <button onClick={() => { toast.dismiss(notification.id); }}

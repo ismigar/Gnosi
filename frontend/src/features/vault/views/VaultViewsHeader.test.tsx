@@ -259,6 +259,27 @@ describe('VaultViewsHeader navigation and actions', () => {
         expect(onViewSelect).toHaveBeenCalledWith('default');
     });
 
+    it('offers the remaining views independently from actions for the current view', () => {
+        const onViewSelect = vi.fn();
+        vi.stubGlobal('ResizeObserver', class extends TestResizeObserver {
+            constructor(private readonly callback: (entries: { contentRect: { width: number } }[]) => void) {
+                super();
+            }
+            observe() { this.callback([{ contentRect: { width: 310 } }]); }
+        });
+        const { container } = renderHeader({ onViewSelect });
+        vi.stubGlobal('ResizeObserver', TestResizeObserver);
+        const overflow = requiredButton(container, 'button[aria-label="views_header.more_views"]');
+        click(overflow);
+        expect(overflow.getAttribute('aria-expanded')).toBe('true');
+        expect(container.querySelector('[role=menu]')).toBeNull();
+        const main = container.querySelector('span[title="Main Table"]')?.closest('button');
+        if (!main) throw new Error('Missing main view');
+        click(main);
+        expect(onViewSelect).toHaveBeenCalledExactlyOnceWith('default');
+        expect(overflow.getAttribute('aria-expanded')).toBe('false');
+    });
+
     it('keeps table actions, active view selection and view menus independent', () => {
         const open = vi.fn();
         const onViewSelect = vi.fn();

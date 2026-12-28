@@ -157,6 +157,27 @@
 .settings-sidebar-header .gnosi-visit-buttons span { max-width: 154px; }
 
 @media (max-width: 768px) {
+  .app-header.app-header--inline-actions {
+    flex-wrap: nowrap;
+  }
+
+  .app-header--inline-actions .app-header__icon {
+    display: none;
+  }
+
+  .app-header--inline-actions .app-header__title,
+  .app-header--inline-actions .gnosi-vault-badge {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .app-header--inline-actions .app-header__actions {
+    flex: none;
+    width: auto;
+    padding-bottom: 0;
+  }
+
   .app-header__title-row {
     flex-wrap: wrap;
     gap: 0.125rem 0.5rem;

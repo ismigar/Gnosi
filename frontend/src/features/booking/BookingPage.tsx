@@ -3,6 +3,7 @@ import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Check } from 'lucide-react';
 import { fetchBookingInfo, fetchBookingSlots, submitBooking, type BookingInfo, type BookingReservation, type BookingReservationInput, type BookingSlots } from '../../shared/api/booking';
 import { GnosiApiError } from '../../shared/api/errors';
 import { RefreshButton } from '../../shared/ui/actions/RefreshButton';
@@ -111,7 +112,23 @@ function BookingContent({ token }: { token: string }) {
         </label>
         {slots?.slots.length === 0 && <p>{t('booking.noSlots', 'No available times on this date.')}</p>}
         <fieldset disabled={locked} className="space-y-2"><legend className="text-sm mb-2">{t('booking.chooseTime', 'Choose a time')}</legend>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{slots?.slots.map(slot => <button key={slot.start} type="button" aria-pressed={start === slot.start} className={`btn ${start === slot.start ? 'btn-gnosi-primary' : ''}`} onClick={() => { setStart(slot.start); }}>{formatSlot(slot.start, slot.end, info.timezone, i18n.language)}</button>)}</div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {slots?.slots.map(slot => {
+              const selected = start === slot.start;
+              return (
+                <button
+                  key={slot.start}
+                  type="button"
+                  aria-pressed={selected}
+                  className={`gnosi-button min-w-0 justify-center py-2 ${selected ? 'gnosi-button--primary' : ''}`}
+                  onClick={() => { setStart(slot.start); }}
+                >
+                  {selected && <Check size={18} className="shrink-0" aria-hidden="true" />}
+                  <span className="whitespace-normal tabular-nums">{formatSlot(slot.start, slot.end, info.timezone, i18n.language)}</span>
+                </button>
+              );
+            })}
+          </div>
         </fieldset>
         <label className="block text-sm font-medium" htmlFor={`${id}-name`}>{t('booking.name', 'Your name')}
           <input id={`${id}-name`} className={bookingInputClass} value={name} maxLength={120} autoComplete="name" disabled={locked} onChange={event => { setName(event.target.value); }} required />

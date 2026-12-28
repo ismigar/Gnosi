@@ -121,7 +121,7 @@ export default function Scheduler({ onCancel, onSchedule }: SchedulerProps) {
           {t('common.cancel', 'Cancel')}
         </button>
         <button
-          className="px-4 py-2 bg-primary hover:bg-blue-600 disabled:bg-zinc-700 disabled:text-zinc-500 text-white rounded-lg font-medium transition-all shadow-lg shadow-primary/20 flex items-center gap-1.5 transform active:scale-95"
+          className="px-4 py-2 bg-[var(--gnosi-action-bg)] hover:brightness-110 disabled:bg-zinc-700 disabled:text-zinc-500 text-white rounded-lg font-medium transition-all shadow-lg shadow-primary/20 flex items-center gap-1.5 transform active:scale-95"
           disabled={!date || !time}
           onClick={handleSchedule}
         >

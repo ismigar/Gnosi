@@ -68,7 +68,7 @@ export function TableHeader({ model }: { model: TableController; }) {
                       setOpenHeaderHelp((prev) => ({ ...prev, [titleKey]: !prev[titleKey] }));
                     }}
                     className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[9px] font-bold leading-none transition-colors ${isTitleHelpOpen
-                        ? 'border-[var(--gnosi-primary)] bg-[var(--gnosi-primary)] text-white'
+                        ? 'border-[var(--gnosi-primary)] bg-[var(--gnosi-action-bg)] text-white'
                         : 'border-[var(--border-primary)] text-[var(--text-tertiary)] hover:border-[var(--gnosi-primary)] hover:text-[var(--gnosi-primary)]'
                       }`}
                   >
@@ -143,7 +143,7 @@ export function TableHeader({ model }: { model: TableController; }) {
                     setOpenHeaderHelp((prev) => ({ ...prev, [key]: !prev[key] }));
                   }}
                   className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[9px] font-bold leading-none transition-colors ${isHelpOpen
-                      ? 'border-[var(--gnosi-primary)] bg-[var(--gnosi-primary)] text-white'
+                      ? 'border-[var(--gnosi-primary)] bg-[var(--gnosi-action-bg)] text-white'
                       : 'border-[var(--border-primary)] text-[var(--text-tertiary)] hover:border-[var(--gnosi-primary)] hover:text-[var(--gnosi-primary)]'
                     }`}
                 >

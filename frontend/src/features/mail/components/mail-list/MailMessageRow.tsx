@@ -94,7 +94,7 @@ export function MailMessageRow({
             className={`peer col-start-1 row-start-1 w-4 h-4 rounded border-[var(--border-primary)] text-[var(--gnosi-blue)] focus:ring-[var(--gnosi-blue)] transition-opacity ${isSelected || isFocused ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'}`}
           />
           {unread > 0 && !isSelected && !isFocused && (
-            <span aria-hidden="true" className="pointer-events-none col-start-1 row-start-1 w-1.5 h-1.5 rounded-full bg-[var(--gnosi-blue)] group-hover:hidden peer-focus:hidden" />
+            <span aria-hidden="true" className="pointer-events-none col-start-1 row-start-1 w-1.5 h-1.5 rounded-full bg-[var(--gnosi-action-bg)] group-hover:hidden peer-focus:hidden" />
           )}
         </div>
         <ContactAvatar name={cleanMailSender(message.sender)} email={message.sender} size={28} />

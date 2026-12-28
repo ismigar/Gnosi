@@ -252,7 +252,7 @@ function MailViewEditorBody({
                         <button
                             className={`px-3 py-1.5 rounded-lg text-[12px] font-medium border transition-all ${
                                 form.actions.includes(action.value)
-                                    ? 'bg-[var(--gnosi-blue)] text-white border-[var(--gnosi-blue)]'
+                                    ? 'bg-[var(--gnosi-action-bg)] text-white border-[var(--gnosi-blue)]'
                                     : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] border-[var(--border-primary)] hover:border-[var(--gnosi-blue)]'
                             }`}
                             key={action.value}
@@ -378,7 +378,7 @@ export default function MailViewEditor({
                             {t('common.cancel', 'Cancel')}
                         </button>
                         <button
-                            className="px-4 py-2 text-[13px] font-semibold rounded-lg bg-[var(--gnosi-blue)] text-white hover:opacity-90 transition-opacity disabled:opacity-50"
+                            className="px-4 py-2 text-[13px] font-semibold rounded-lg bg-[var(--gnosi-action-bg)] text-white hover:opacity-90 transition-opacity disabled:opacity-50"
                             disabled={saving}
                             type="submit"
                         >

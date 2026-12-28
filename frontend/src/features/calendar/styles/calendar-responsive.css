@@ -1,4 +1,10 @@
 @media (max-width: 1023px) {
+  .calendar-page .app-header__title {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   .calendar-workspace__sidebar,
   .calendar-workspace__sidebar--left.is-open,
   .calendar-workspace__sidebar--right.is-open {
@@ -49,5 +55,15 @@
     border: 0;
     background: rgba(15, 23, 42, 0.42);
     backdrop-filter: blur(2px);
+  }
+}
+
+@media (max-width: 768px) {
+  .calendar-page > .app-header {
+    padding-inline-start: 16px;
+  }
+
+  .calendar-page .app-header__identity {
+    padding-inline-start: 48px;
   }
 }

@@ -64,7 +64,7 @@ export function MailComposerToolbar({ controller }: MailComposerToolbarProps) {
         >
           <Paperclip size={18} />
           {attachments.length > 0 && (
-            <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--gnosi-blue)] text-[9px] font-bold text-white">
+            <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--gnosi-action-bg)] text-[9px] font-bold text-white">
               {attachments.length}
             </span>
           )}
@@ -138,7 +138,7 @@ export function MailComposerToolbar({ controller }: MailComposerToolbarProps) {
         type="button"
         onClick={() => { void handleSend(); }}
         disabled={sending}
-        className="flex items-center gap-2 rounded-2xl bg-[var(--gnosi-blue)] px-8 py-3 font-bold text-white shadow-lg transition-all hover:opacity-90 active:scale-95 disabled:opacity-50"
+        className="flex items-center gap-2 rounded-2xl bg-[var(--gnosi-action-bg)] px-8 py-3 font-bold text-white shadow-lg transition-all hover:opacity-90 active:scale-95 disabled:opacity-50"
       >
         {sending
           ? <BusySpinner size={18} />

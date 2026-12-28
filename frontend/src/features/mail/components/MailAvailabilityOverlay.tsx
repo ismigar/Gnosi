@@ -29,7 +29,7 @@ export function MailAvailabilityOverlay({
       <div className="flex h-full max-h-[800px] w-full max-w-5xl animate-in flex-col overflow-hidden rounded-3xl border border-[var(--border-primary)] bg-[var(--bg-primary)] shadow-2xl zoom-in-95 duration-300">
         <div className="flex h-20 items-center justify-between border-b border-[var(--border-primary)] bg-[var(--bg-secondary)]/50 px-8">
           <h3 className="flex items-center gap-3 text-xl font-bold text-[var(--text-primary)]">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--gnosi-blue)] text-white shadow-lg">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--gnosi-action-bg)] text-white shadow-lg">
               <Calendar size={20} />
             </span>
             {t('mail.availability_modal_title', 'Choose your availability')}

@@ -6,7 +6,9 @@ import { VaultTimeline } from './VaultTimeline';
 import type { TimelineNote, TimelinePatch, VaultTimelineProps } from './vault-timeline/types';
 
 vi.mock('react-i18next', () => ({
-    useTranslation: () => ({ t: (key: string, fallback?: string) => fallback ?? key }),
+    useTranslation: () => ({ t: (key: string, fallback?: string | { defaultValue?: string }) => (
+        typeof fallback === 'string' ? fallback : fallback?.defaultValue ?? key
+    ) }),
     Trans: () => null,
 }));
 vi.mock('../i18n/useLocaleSettings', () => ({ useLocaleSettings: () => ({ dateFormat: 'YYYY-MM-DD', dateLocale: 'ca-ES' }) }));
@@ -46,6 +48,17 @@ describe('interactive timeline and its shared table records', () => {
         if (!element) throw new Error(`Missing ${selector}`);
         return element;
     }
+    function measureTimeline(width: number) {
+        let resize: (width: number) => void = () => { throw new Error('Missing timeline observer'); };
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(callback: (entries: { contentRect: { width: number } }[]) => void) {
+                resize = next => { callback([{ contentRect: { width: next } }]); };
+            }
+            observe() { resize(width); }
+            disconnect() { /* No real observation in jsdom. */ }
+        });
+        return (next: number) => { act(() => { resize(next); }); };
+    }
     async function drag(selector: string, days: number, target?: HTMLElement) {
         const element = find(selector);
         const track = element.closest<HTMLElement>('[data-timeline-track]');
@@ -67,7 +80,97 @@ describe('interactive timeline and its shared table records', () => {
     });
     afterEach(() => {
         act(() => { root.unmount(); }); container.remove();
-        Reflect.deleteProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT'); vi.restoreAllMocks();
+        Reflect.deleteProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT'); vi.restoreAllMocks(); vi.unstubAllGlobals();
+    });
+    it('keeps task dates and tracks visible in a narrow pane and restores the resized desktop column', () => {
+        const resize = measureTimeline(1000);
+        act(() => { root.render(<Harness />); });
+        const separator = find('[role="separator"]');
+        act(() => { separator.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); });
+        resize(356);
+        const body = find('.custom-scrollbar');
+        const row = find('[data-timeline-row="a"]');
+        expect(row.firstElementChild).toHaveProperty('style.width', '164px');
+        expect(find('[data-timeline-track]', row).style.width).toBe('192px');
+        expect(body.style.overflowX).toBe('auto');
+        expect(find('button[title^="2026-01-02"]', row).textContent).toMatch(/2\s*–\s*4.*gen/);
+        resize(286);
+        expect(Number.parseFloat(find('[data-timeline-track]', row).style.width)).toBeGreaterThan(140);
+        resize(1000);
+        expect(row.firstElementChild).toHaveProperty('style.width', '340px');
+        expect(body.style.overflowX).toBe('hidden');
+    });
+    it('can pan a zoomed read-only schedule without skipping an entire mobile viewport', () => {
+        measureTimeline(356);
+        act(() => { root.render(<VaultTimeline activeView={{ dateField: 'Start', endDateField: 'End' }}
+            notes={initial} schema={{ Start: 'date', End: 'date' }} searchTerm="" />); });
+        const body = find('.custom-scrollbar');
+        const scrollBy = vi.fn<(options: ScrollToOptions) => void>();
+        Object.defineProperty(body, 'scrollBy', { value: scrollBy });
+        const zoom = [...container.querySelectorAll('button')].find(button => button.textContent === 'day');
+        if (!zoom) throw new Error('Missing day zoom');
+        act(() => { zoom.click(); });
+        expect(Number.parseFloat(find('[data-timeline-track]').style.width)).toBeGreaterThan(192);
+        act(() => { find('button[aria-label="Next period"]').click(); });
+        expect(scrollBy.mock.calls[0]?.[0].left).toBeGreaterThan(0);
+        expect(scrollBy.mock.calls[0]?.[0].left).toBeLessThan(192);
+        expect(find('[data-timeline-footer]').textContent).not.toContain('Drag tasks');
+        act(() => { find('[data-timeline-row="a"] [aria-haspopup="dialog"]').click(); });
+        const dialog = find('[role="dialog"]', document.body);
+        expect(dialog.textContent).toContain('Research');
+        expect(dialog.textContent).toContain('2026-01-02');
+        expect(dialog.querySelector('[aria-label="timeline.move_down"]')).toBeNull();
+    });
+    it('keeps selection, focus and hierarchy commands accessible in the compact row actions', async () => {
+        measureTimeline(356);
+        act(() => { root.render(<Harness />); });
+        const open = (id: string) => {
+            const trigger = find(`[data-timeline-row="${id}"] button[aria-haspopup="dialog"]`);
+            act(() => { trigger.focus(); trigger.click(); });
+            return trigger;
+        };
+        open('a');
+        const select = find('[role="dialog"] [aria-pressed="false"]', document.body);
+        expect(document.activeElement).toBe(select);
+        act(() => { select.click(); });
+        const trigger = open('b');
+        const dialog = find('[role="dialog"]', document.body);
+        act(() => { find('button[data-autofocus]', dialog).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
+        expect(document.activeElement).toBe(trigger);
+        expect(find('[data-timeline-row="a"] input[type="checkbox"]')).toHaveProperty('checked', true);
+        act(() => { find('[data-timeline-row="b"] input[type="checkbox"]').click(); });
+        expect(container.querySelectorAll('input:checked')).toHaveLength(2);
+        open('b');
+        await act(async () => { find('[role="dialog"] [aria-label="timeline.move_indent"]', document.body).click(); await Promise.resolve(); });
+        expect(writes[0]).toMatchObject({ id: 'b', patch: { metadata: { parent_id: 'a' } } });
+        expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+    });
+    it('moves keyboard focus into the predecessor picker from the compact actions and cancels without writes', () => {
+        measureTimeline(356);
+        act(() => { root.render(<Harness />); });
+        const trigger = find('[data-timeline-row="b"] button[aria-haspopup="dialog"]');
+        act(() => { trigger.focus(); trigger.click(); });
+        const add = [...find('[role="dialog"]', document.body).querySelectorAll('button')]
+            .find(button => button.textContent === 'Add predecessor');
+        if (!add) throw new Error('Missing predecessor action');
+        act(() => { add.focus(); add.click(); });
+        const picker = find('[role="dialog"][aria-label="Select a Predecessor"]', document.body);
+        expect(picker.contains(document.activeElement)).toBe(true);
+        act(() => { document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
+        expect(document.activeElement).toBe(trigger);
+        expect(document.querySelector('[role="dialog"]')).toBeNull();
+        expect(writes).toHaveLength(0);
+    });
+    it('omits the truncated caption on short bars without losing the accessible title or the date range', () => {
+        act(() => { root.render(<Harness notes={[
+            ...initial, { id: 'long', title: 'Release', metadata: { Start: '2026-01-05', End: '2026-02-02' } },
+        ]} />); });
+        const short = find('[data-timeline-task="b"] [role="button"]');
+        expect(short.textContent).toBe('');
+        expect(short.getAttribute('aria-label')).toContain('Draft');
+        expect(find('[data-timeline-row="b"] button[title="Draft"]').textContent).toBe('Draft');
+        expect(find('[data-timeline-task="long"] [role="button"]').textContent).toBe('Release');
+        expect(find('[data-timeline-row="long"] button[title^="2026-01-05"]').textContent).toMatch(/gen.*febr/);
     });
     it('moves a task, preserves its duration and propagates dates into the table, including hidden successors', async () => {
         act(() => { root.render(<Harness visibleIds={['a']} />); });

@@ -381,7 +381,7 @@ describe('VaultTimeline', () => {
             addButton.click();
         });
 
-        const candidate = Array.from(container.querySelectorAll<HTMLButtonElement>('button'))
+        const candidate = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'))
             .find((button) => button.textContent.includes('Predecessor'));
         if (!candidate) throw new Error('Predecessor candidate not rendered');
         await act(async () => {

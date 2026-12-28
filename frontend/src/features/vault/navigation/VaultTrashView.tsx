@@ -285,7 +285,7 @@ export function VaultTrashView({ onAfterChange }: VaultTrashViewProps) {
                                         <button
                                             type="button"
                                             onClick={() => { void handleRestore(item.id); }}
-                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-md bg-[var(--gnosi-primary)] text-white hover:opacity-90"
+                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-md bg-[var(--gnosi-action-bg)] text-white hover:opacity-90"
                                             title={t('trash.restore_button', 'Restore')}
                                         >
                                             <Undo2 size={12} />

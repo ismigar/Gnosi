@@ -213,7 +213,7 @@ export default function AddStreamModal({
             </div>
           </div>
           <button
-            className="w-full bg-primary hover:bg-blue-600 text-white font-medium py-3 rounded-xl transition-all shadow-lg shadow-primary/20 flex items-center justify-center gap-2 mt-4"
+            className="w-full bg-[var(--gnosi-action-bg)] hover:brightness-110 text-white font-medium py-3 rounded-xl transition-all shadow-lg shadow-primary/20 flex items-center justify-center gap-2 mt-4"
             data-autofocus="true"
             type="submit"
           >

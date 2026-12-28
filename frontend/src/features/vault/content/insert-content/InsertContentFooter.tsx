@@ -89,7 +89,7 @@ function ModeSelector({ modal }: FooterProps) {
                     <button
                         className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                             modal.state.mode === mode
-                                ? 'bg-[var(--gnosi-primary)] text-white'
+                                ? 'bg-[var(--gnosi-action-bg)] text-white'
                                 : 'bg-[var(--bg-secondary)] hover:bg-[var(--bg-secondary)]/70 text-[var(--text-primary)]'
                         } disabled:opacity-40 disabled:cursor-not-allowed`}
                         disabled={disabled}
@@ -167,7 +167,7 @@ function FooterActions({ modal, onClose }: FooterProps) {
             </button>
             <button
                 ref={confirmRef}
-                className="px-4 py-2 rounded-lg text-sm bg-[var(--gnosi-primary)] text-white hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2"
+                className="px-4 py-2 rounded-lg text-sm bg-[var(--gnosi-action-bg)] text-white hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2"
                 disabled={!modal.canInsert || modal.state.busy}
                 onClick={() => {
                     void modal.actions.confirm();

@@ -16,7 +16,7 @@ import {
   type ZoteroReaderTabProps,
 } from './zoteroReaderModel';
 
-const HOST_URL = '/zotero-reader/host.html?v=20260802-citation-highlights-2';
+const HOST_URL = '/zotero-reader/host.html?v=20261228-compact-tools';
 
 function displayedFilename(
   rawSrc: string,
@@ -64,6 +64,7 @@ export function ZoteroReaderTab({
     language: zoteroLanguage,
     location: locationProp,
     loadErrorMessage: t('media.reader_load_error', 'The PDF reader could not load. Update Gnosi and try again.'),
+    moreToolsLabel: t('pdf.more_tools', 'More reader tools'),
     noSourceMessage: t('pdf.no_src', { defaultValue: 'There is no PDF to display' }),
     rawSrc,
   });

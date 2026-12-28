@@ -304,7 +304,7 @@ function OpenGlobalSearchModal({
         aria-label={t('common.search', 'Search')}
       >
         <div className="flex items-center px-4 py-3 border-b border-[var(--border-primary)]">
-          <Search size={20} className="text-[var(--text-tertiary)] shrink-0" />
+          <Search size={20} className="text-[var(--text-secondary)] shrink-0" />
           <input
             ref={inputRef}
             type="text"
@@ -316,7 +316,7 @@ function OpenGlobalSearchModal({
               'globalsearch.search_placeholder',
               'Search notes…  content:text  tag:a/b  "exact phrase"',
             )}
-            className="w-full bg-transparent border-none focus:ring-0 text-lg px-3 py-1 outline-none text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)]"
+            className="w-full bg-transparent border-none focus:ring-0 text-lg px-3 py-1 outline-none text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
           />
           {query.trim() ? (
             <button
@@ -324,18 +324,18 @@ function OpenGlobalSearchModal({
               title={isSaved
                 ? t('globalsearch.search_saved', 'Search saved')
                 : t('globalsearch.save_search', 'Save this search')}
-              className={`shrink-0 mr-2 p-1 rounded hover:bg-[var(--bg-secondary)] ${isSaved ? 'text-[var(--gnosi-primary)]' : 'text-[var(--text-tertiary)]'}`}
+              className={`shrink-0 mr-2 p-1 rounded hover:bg-[var(--bg-secondary)] ${isSaved ? 'text-[var(--gnosi-link)]' : 'text-[var(--text-secondary)]'}`}
             >
               <Star size={16} fill={isSaved ? 'currentColor' : 'none'} />
             </button>
           ) : null}
-          <kbd className="hidden sm:inline-flex items-center gap-1 text-[10px] font-medium text-[var(--text-tertiary)] bg-[var(--bg-secondary)] px-2 py-1 rounded border border-[var(--border-primary)]">
+          <kbd className="hidden sm:inline-flex items-center gap-1 text-[10px] font-medium text-[var(--text-secondary)] bg-[var(--bg-secondary)] px-2 py-1 rounded border border-[var(--border-primary)]">
             ESC
           </kbd>
           <button
             type="button"
             onClick={onClose}
-            className="ml-2 rounded p-1 text-[var(--text-tertiary)] hover:bg-[var(--bg-secondary)] hover:text-[var(--text-primary)]"
+            className="ml-2 rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)] hover:text-[var(--text-primary)]"
             aria-label={t('common.close', 'Close')}
           >
             <X size={16} />
@@ -349,7 +349,7 @@ function OpenGlobalSearchModal({
             <div className="px-4 py-6">
               {saved.length > 0 ? (
                 <>
-                  <div className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+                  <div className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                     {t('globalsearch.saved_searches_heading', 'Saved searches')}
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -359,7 +359,7 @@ function OpenGlobalSearchModal({
                         className="group inline-flex items-center gap-1.5 rounded-full border border-[var(--border-primary)] bg-[var(--bg-secondary)] py-1 pl-3 pr-1.5 text-sm"
                       >
                         <button
-                          className="text-[var(--text-secondary)] hover:text-[var(--gnosi-primary)]"
+                          className="text-[var(--text-secondary)] hover:text-[var(--gnosi-link)]"
                           onClick={() => {
                             updateQuery(entry.query);
                           }}
@@ -367,7 +367,7 @@ function OpenGlobalSearchModal({
                           {entry.label}
                         </button>
                         <button
-                          className="rounded-full p-0.5 text-[var(--text-tertiary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--gnosi-danger,#dc2626)]"
+                          className="rounded-full p-0.5 text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--gnosi-danger,#dc2626)]"
                           onClick={() => {
                             removeSaved(entry.query);
                           }}
@@ -385,19 +385,19 @@ function OpenGlobalSearchModal({
                     'globalsearch.operators_hint',
                     'Search titles and complete notes, or use operators:',
                   )}{' '}
-                  <code className="text-[var(--gnosi-primary)]">tag:</code>{' '}
-                  <code className="text-[var(--gnosi-primary)]">path:</code>{' '}
-                  <code className="text-[var(--gnosi-primary)]">title:</code>{' '}
-                  <code className="text-[var(--gnosi-primary)]">content:</code>{' '}
-                  <code className="text-[var(--gnosi-primary)]">task:</code>{' '}
-                  <code className="text-[var(--gnosi-primary)]">/regex/</code>
+                  <code className="text-[var(--gnosi-link)]">tag:</code>{' '}
+                  <code className="text-[var(--gnosi-link)]">path:</code>{' '}
+                  <code className="text-[var(--gnosi-link)]">title:</code>{' '}
+                  <code className="text-[var(--gnosi-link)]">content:</code>{' '}
+                  <code className="text-[var(--gnosi-link)]">task:</code>{' '}
+                  <code className="text-[var(--gnosi-link)]">/regex/</code>
                 </div>
               )}
             </div>
           ) : search.error ? (
             <div className="px-6 py-8 text-sm text-[var(--text-secondary)]" role="alert">
               <p>{t(search.error === 'query' ? 'globalsearch.invalid_query' : 'globalsearch.search_failed')}</p>
-              <button type="button" onClick={search.retry} className="mt-2 text-[var(--gnosi-primary)]">{t('common.retry', 'Retry')}</button>
+              <button type="button" onClick={search.retry} className="mt-2 text-[var(--gnosi-link)]">{t('common.retry', 'Retry')}</button>
             </div>
           ) : search.loading && filteredNotes.length === 0 ? (
             <p role="status" className="px-6 py-8 text-sm text-[var(--text-secondary)]"><LoadingIndicator announce={false}>{t('globalsearch.searching', 'Searching notes…')}</LoadingIndicator></p>
@@ -429,7 +429,7 @@ function OpenGlobalSearchModal({
         {query.trim() && !search.error && filteredNotes.length > 0 ? (
           <div className="flex items-center justify-between border-t border-[var(--border-primary)] px-4 py-2 text-xs text-[var(--text-secondary)]" aria-live="polite">
             <span>{t('globalsearch.result_count', '{{count}} notes', { count: search.total })}</span>
-            {filteredNotes.length < search.total ? <button type="button" disabled={search.loading} onClick={search.loadMore} className="text-[var(--gnosi-primary)]">{t('globalsearch.load_more', 'More results')}</button> : null}
+            {filteredNotes.length < search.total ? <button type="button" disabled={search.loading} onClick={search.loadMore} className="text-[var(--gnosi-link)]">{t('globalsearch.load_more', 'More results')}</button> : null}
           </div>
         ) : null}
       </div>

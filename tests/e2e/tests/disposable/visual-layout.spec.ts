@@ -16,6 +16,21 @@ async function openNote(context: BrowserContext, page: Page) {
   if (await close.count()) await close.click();
 }
 
+for (const theme of ['light', 'dark']) {
+  test(`the Gnosi mark and primary actions keep their colors in the ${theme} theme`, async ({ context, page }) => {
+    await context.addInitScript(value => localStorage.setItem('db-theme', value), theme);
+    await openNote(context, page);
+    expect(await page.locator('html').evaluate(node => node.classList.contains('dark'))).toBe(theme === 'dark');
+    await expect(page.locator('.app-sidebar__logo')).toHaveCSS('background-image',
+      'linear-gradient(135deg, rgb(0, 102, 255), rgb(0, 212, 255))');
+    await page.getByRole('button', { name: 'Configuració', exact: true }).first().click();
+    const settings = page.locator('.settings-sidebar');
+    await expect(page.getByRole('button', { name: 'Ús Personal', exact: true })).toHaveCSS('background-color', 'rgb(29, 78, 216)');
+    await expect(settings.getByText('Perfil de l’assistent', { exact: true })).toBeVisible();
+    await expect(settings.getByText('Dades del compte', { exact: true })).toBeVisible();
+  });
+}
+
 test('the note title can use the space occupied by its actions on hover and keyboard focus', async ({ context, page }) => {
   await openNote(context, page);
   const row = page.locator('[data-vault-page-id="synthetic-page"]');
@@ -66,6 +81,23 @@ test('docking the assistant reserves space, including after resizing or minimizi
 
 test.describe('phone note', () => {
   test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
+  for (const width of [320, 390]) {
+    test(`a new tab is directly reachable and distinct from note search at ${width}px`, async ({ context, page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await openNote(context, page);
+      const plus = page.locator('.vault-document-tabs--in-header > button[aria-expanded]');
+      await expect(plus).toBeInViewport({ ratio: 1 });
+      const rect = await plus.boundingBox();
+      expect(rect!.width).toBeGreaterThanOrEqual(44);
+      expect(rect!.height).toBeGreaterThanOrEqual(44);
+      await plus.tap({ position: { x: 40, y: 22 } });
+      await expect(page.getByPlaceholder('Cerca pàgines i taules...')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Cerca ràpida', exact: true }).tap();
+      await expect(page.getByPlaceholder(/^Cerca a les notes/)).toBeVisible();
+    });
+  }
+
   test('the viewport is unscaled and both page actions have separate touch targets', async ({ context, page }) => {
     await openNote(context, page);
     expect(await page.evaluate(() => [window.innerWidth, document.documentElement.scrollWidth, visualViewport?.scale])).toEqual([390, 390, 1]);

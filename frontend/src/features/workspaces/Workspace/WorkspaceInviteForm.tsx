@@ -59,7 +59,7 @@ export function WorkspaceInviteForm({
             </select>
             <button
                 onClick={onSubmit}
-                className="px-3 py-1 text-xs rounded-md bg-[var(--gnosi-primary)] text-white"
+                className="px-3 py-1 text-xs rounded-md bg-[var(--gnosi-action-bg)] text-white"
             >
                 {t('workspace.ok', 'OK')}
             </button>

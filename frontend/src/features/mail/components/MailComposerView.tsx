@@ -45,7 +45,7 @@ export function MailComposerView({ controller }: MailComposerViewProps) {
     >
       <div className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[var(--border-primary)] bg-[var(--bg-primary)]/80 px-6 backdrop-blur-md">
         <div className="flex items-center gap-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--gnosi-blue)] text-white">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--gnosi-action-bg)] text-white">
             {heading.icon}
           </div>
           <h2 className="font-bold text-[var(--text-primary)]">{heading.label}</h2>

@@ -1,5 +1,100 @@
 [
   {
+    "file": "src/app/styles/index.tailwind.css",
+    "before": "  --color-surfaceHighlight: #27272a;\n  --color-primary: #3b82f6;\n  --color-secondary: #71717a;\n",
+    "after": "  --color-surfaceHighlight: #27272a;\n  --color-primary: var(--gnosi-action-bg);\n  --color-secondary: #71717a;\n"
+  },
+  {
+    "file": "src/app/styles/layout/app-header.css",
+    "before": "@media (max-width: 768px) {\n  .app-header__title-row {\n",
+    "after": "@media (max-width: 768px) {\n  .app-header.app-header--inline-actions {\n    flex-wrap: nowrap;\n  }\n\n  .app-header--inline-actions .app-header__icon {\n    display: none;\n  }\n\n  .app-header--inline-actions .app-header__title,\n  .app-header--inline-actions .gnosi-vault-badge {\n    max-width: 100%;\n    white-space: normal;\n    overflow-wrap: anywhere;\n  }\n\n  .app-header--inline-actions .app-header__actions {\n    flex: none;\n    width: auto;\n    padding-bottom: 0;\n  }\n\n  .app-header__title-row {\n"
+  },
+  {
+    "file": "src/app/styles/layout/app-sidebar.css",
+    "before": "  height: 38px;\n  background: var(--gnosi-action-bg);\n  color: white;\n",
+    "after": "  height: 38px;\n  background: var(--gnosi-logo-gradient);\n  color: white;\n"
+  },
+  {
+    "file": "src/app/styles/layout/app-sidebar.css",
+    "before": "  font-size: 1.1rem;\n  box-shadow: none;\n  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);\n",
+    "after": "  font-size: 1.1rem;\n  box-shadow: var(--gnosi-logo-shadow);\n  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);\n"
+  },
+  {
+    "file": "src/features/calendar/styles/calendar-responsive.css",
+    "before": "@media (max-width: 1023px) {\n  .calendar-workspace__sidebar,\n",
+    "after": "@media (max-width: 1023px) {\n  .calendar-page .app-header__title {\n    max-width: 100%;\n    white-space: normal;\n    overflow-wrap: anywhere;\n  }\n\n  .calendar-workspace__sidebar,\n"
+  },
+  {
+    "file": "src/features/calendar/styles/calendar-responsive.css",
+    "before": "}\n",
+    "after": "}\n\n@media (max-width: 768px) {\n  .calendar-page > .app-header {\n    padding-inline-start: 16px;\n  }\n\n  .calendar-page .app-header__identity {\n    padding-inline-start: 48px;\n  }\n}\n"
+  },
+  {
+    "file": "src/features/settings/styles/modal-controls.css",
+    "before": "        overflow-y: hidden;\n        border-inline-end: 0;\n",
+    "after": "        overflow-y: hidden;\n        /* Local covers hide each scroll shadow when that edge is reached. */\n        background:\n            linear-gradient(to right, var(--settings-sidebar-bg) 55%, transparent) left / 36px 100% no-repeat local,\n            linear-gradient(to left, var(--settings-sidebar-bg) 55%, transparent) right / 36px 100% no-repeat local,\n            linear-gradient(to right, color-mix(in srgb, var(--text-primary) 16%, transparent), transparent) left / 14px 100% no-repeat scroll,\n            linear-gradient(to left, color-mix(in srgb, var(--text-primary) 16%, transparent), transparent) right / 14px 100% no-repeat scroll,\n            var(--settings-sidebar-bg);\n        border-inline-end: 0;\n"
+  },
+  {
+    "file": "src/features/settings/styles/modal-shell.css",
+    "before": "    height: 36px;\n    background: var(--gnosi-primary);\n    color: white;\n",
+    "after": "    height: 36px;\n    background: var(--gnosi-action-bg);\n    color: white;\n"
+  },
+  {
+    "file": "src/features/settings/styles/settings-controls.css",
+    "before": ".gnosi-toggle.active {\n    background: var(--gnosi-primary);\n}\n",
+    "after": ".gnosi-toggle.active {\n    background: var(--gnosi-action-bg);\n}\n"
+  },
+  {
+    "file": "src/shared/styles/tokens/theme.css",
+    "before": "  --border-primary: #e5e7eb;\n  --gnosi-blue: #3b82f6;\n  --gnosi-action-bg: #1d4ed8;\n  --gnosi-link: var(--focus-outline-color);\n  --gnosi-action-rgb: 29, 78, 216;\n  --accent-primary: var(--gnosi-blue);\n",
+    "after": "  --border-primary: #e5e7eb;\n  --gnosi-logo-gradient: linear-gradient(135deg, #0066ff, #00d4ff);\n  --gnosi-logo-shadow: 0 4px 12px rgba(0, 102, 255, 0.3);\n  /* Solid controls keep white lettering in both themes. */\n  --gnosi-action-rgb: 29, 78, 216;\n  --gnosi-action-bg: rgb(var(--gnosi-action-rgb));\n  --gnosi-primary-rgb: var(--gnosi-action-rgb);\n  --gnosi-primary: var(--gnosi-action-bg);\n  --gnosi-blue: var(--gnosi-primary);\n  --gnosi-link: var(--gnosi-primary);\n  --accent-primary: var(--gnosi-blue);\n"
+  },
+  {
+    "file": "src/shared/styles/tokens/theme.css",
+    "before": "  --shadow-raised: 0 16px 40px rgba(15, 23, 42, 0.12);\n  --focus-outline-color: #1d4ed8;\n  --focus-ring: 0 0 0 3px var(--focus-outline-color);\n",
+    "after": "  --shadow-raised: 0 16px 40px rgba(15, 23, 42, 0.12);\n  --focus-outline-color: var(--gnosi-link);\n  --focus-ring: 0 0 0 3px var(--focus-outline-color);\n"
+  },
+  {
+    "file": "src/shared/styles/tokens/theme.css",
+    "before": "  --sidebar-item-hover: rgba(0, 0, 0, 0.05);\n  --sidebar-item-active: rgba(59, 130, 246, 0.1);\n  --sidebar-item-active-text: #1d4ed8;\n  --sidebar-text: #64748b;\n",
+    "after": "  --sidebar-item-hover: rgba(0, 0, 0, 0.05);\n  --sidebar-item-active: rgba(var(--gnosi-action-rgb), 0.1);\n  --sidebar-item-active-text: var(--gnosi-link);\n  --sidebar-text: #64748b;\n"
+  },
+  {
+    "file": "src/shared/styles/tokens/theme.css",
+    "before": "  --settings-title: #111827;\n  --settings-sidebar-active: rgba(59, 130, 246, 0.1);\n  --settings-sidebar-active-text: var(--gnosi-link);\n",
+    "after": "  --settings-title: #111827;\n  --settings-sidebar-active: var(--sidebar-item-active);\n  --settings-sidebar-active-text: var(--gnosi-link);\n"
+  },
+  {
+    "file": "src/shared/styles/tokens/theme.css",
+    "before": "  --reply-box-bg: #fbfcff;\n  --mail-row-selected: rgba(59, 130, 246, 0.05);\n  --mail-row-hover: rgba(249, 250, 251, 0.8);\n",
+    "after": "  --reply-box-bg: #fbfcff;\n  --mail-row-selected: rgba(var(--gnosi-action-rgb), 0.05);\n  --mail-row-hover: rgba(249, 250, 251, 0.8);\n"
+  },
+  {
+    "file": "src/shared/styles/tokens/theme.css",
+    "before": "  /* Brand Colors */\n  --gnosi-primary: #3b82f6;\n  --gnosi-primary-rgb: 59, 130, 246;\n\n",
+    "after": "  /* Brand Colors */\n\n"
+  },
+  {
+    "file": "src/shared/styles/tokens/theme.css",
+    "before": "  --sidebar-item-hover: rgba(255, 255, 255, 0.05);\n  --sidebar-item-active: rgba(0, 102, 255, 0.15);\n  --sidebar-item-active-text: #93c5fd;\n  --sidebar-text: #939393;\n",
+    "after": "  --sidebar-item-hover: rgba(255, 255, 255, 0.05);\n  --sidebar-item-active: rgba(var(--gnosi-action-rgb), 0.2);\n  --sidebar-item-active-text: var(--gnosi-link);\n  --sidebar-text: #939393;\n"
+  },
+  {
+    "file": "src/shared/styles/tokens/theme.css",
+    "before": "  --settings-title: #f4f4f5;\n  --settings-sidebar-active: rgba(59, 130, 246, 0.1);\n  --settings-sidebar-active-text: #60a5fa;\n",
+    "after": "  --settings-title: #f4f4f5;\n  --settings-sidebar-active: var(--sidebar-item-active);\n  --settings-sidebar-active-text: #60a5fa;\n"
+  },
+  {
+    "file": "src/shared/styles/tokens/theme.css",
+    "before": "  --reply-box-bg: #1c1c1f;\n  --mail-row-selected: rgba(59, 130, 246, 0.08);\n  --mail-row-hover: rgba(24, 24, 27, 0.8);\n",
+    "after": "  --reply-box-bg: #1c1c1f;\n  --mail-row-selected: rgba(var(--gnosi-action-rgb), 0.08);\n  --mail-row-hover: rgba(24, 24, 27, 0.8);\n"
+  },
+  {
+    "file": "src/shared/styles/tokens/theme.css",
+    "before": "  /* Brand Colors Dark Overrides (if any) */\n  --gnosi-primary: #3b82f6;\n  --gnosi-primary-rgb: 59, 130, 246;\n  --focus-outline-color: #93c5fd;\n\n",
+    "after": "  /* Brand Colors Dark Overrides (if any) */\n  /* Foreground accents on dark surfaces need a lighter value. */\n  --gnosi-primary: #93c5fd;\n  --gnosi-blue: var(--gnosi-primary);\n  --gnosi-link: var(--gnosi-primary);\n  --accent-primary: var(--gnosi-primary);\n  --focus-outline-color: var(--gnosi-link);\n  --settings-sidebar-active-text: var(--gnosi-link);\n\n"
+  },
+  {
     "file": "src/app/styles/layout/sidebar-type.css",
     "before": "}\n",
     "after": "}\n\n@media (hover: none), (max-width: 768px) {\n  .vault-page-row__title {\n    white-space: normal;\n    overflow-wrap: anywhere;\n    padding-block: 0.25rem;\n  }\n}\n"

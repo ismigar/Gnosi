@@ -8,6 +8,7 @@ import SocialDashboard from './SocialDashboard';
 const socialState = vi.hoisted(() => ({
   mutateAsync: vi.fn().mockResolvedValue(undefined),
   refetch: vi.fn().mockResolvedValue(undefined),
+  secondStream: 'empty',
 }));
 
 
@@ -23,6 +24,11 @@ vi.mock('../../shared/api/useSocialData', () => ({
     data: [],
     isLoading: false,
     refetch: socialState.refetch,
+  }, {
+    data: socialState.secondStream === 'populated' ? [{ id: 'one', content: 'A new post' }] : [],
+    isLoading: socialState.secondStream === 'loading',
+    isError: socialState.secondStream === 'error',
+    refetch: socialState.refetch,
   }],
   useSocialStreams: () => ({
     data: [{
@@ -30,6 +36,10 @@ vi.mock('../../shared/api/useSocialData', () => ({
       id: 'mastodon-home',
       network: 'mastodon',
       title: 'Mastodon Home',
+    }, {
+      id: 'bluesky-home',
+      network: 'bluesky',
+      title: 'Bluesky Home',
     }],
     isLoading: false,
   }),
@@ -51,8 +61,8 @@ vi.mock('./publishing/PublishSocialModal', () => ({
 
 
 vi.mock('./components/AddStreamModal', () => ({ default: () => null }));
-vi.mock('./components/Column', () => ({
-  default: ({ title }: { readonly title: ReactNode }) => <div>{title}</div>,
+vi.mock('./components/PostCard', () => ({
+  default: ({ post }: { readonly post: { content: string } }) => <article>{post.content}</article>,
 }));
 vi.mock('./components/Composer', () => ({ default: () => <div>Composer</div> }));
 vi.mock('./ContentCalendar', () => ({ default: () => <div>Calendar content</div> }));
@@ -70,6 +80,8 @@ let root: Root;
 
 
 beforeEach(() => {
+  socialState.secondStream = 'empty';
+  socialState.refetch.mockClear();
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -93,6 +105,30 @@ function buttonWithText(text: string): HTMLButtonElement {
 
 
 describe('SocialDashboard', () => {
+  it('announces an empty dashboard once, keeping both streams and refresh actions', () => {
+    act(() => { root.render(<SocialDashboard />); });
+    expect(container.querySelector('[role="status"]')?.textContent).toBe('No recent posts');
+    expect(container.textContent.match(/No recent posts/g)).toHaveLength(1);
+    const refresh = container.querySelectorAll<HTMLButtonElement>('[aria-label="Refresh"]');
+    expect(refresh).toHaveLength(2);
+    act(() => { refresh[1]?.click(); });
+    expect(socialState.refetch).toHaveBeenCalledOnce();
+  });
+
+  it('keeps per-stream notices when another stream is loading, unavailable or populated', () => {
+    socialState.secondStream = 'loading';
+    act(() => { root.render(<SocialDashboard />); });
+    expect(container.querySelector('[role="status"]')?.textContent).toContain('Loading streams');
+    socialState.secondStream = 'error';
+    act(() => { root.render(<SocialDashboard />); });
+    expect(container.textContent).toContain('This stream could not be loaded.');
+    socialState.secondStream = 'populated';
+    act(() => { root.render(<SocialDashboard />); });
+    expect(container.querySelector('[role="status"]')).toBeNull();
+    expect(container.textContent.match(/No recent posts/g)).toHaveLength(1);
+    expect(container.querySelector('article')?.textContent).toBe('A new post');
+  });
+
   it('renders stream data and switches between calendar and history tabs', () => {
     act(() => {
       root.render(<SocialDashboard />);

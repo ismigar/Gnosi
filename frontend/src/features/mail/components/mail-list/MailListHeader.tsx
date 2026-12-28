@@ -69,7 +69,7 @@ export function MailListHeader({
           onClick={() => {
             controller.setUnreadOnly(!controller.unreadOnly);
           }}
-          className={`p-2 rounded-xl transition-all ${controller.unreadOnly ? 'bg-[var(--gnosi-blue)] text-white shadow-lg' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]'}`}
+          className={`p-2 rounded-xl transition-all ${controller.unreadOnly ? 'bg-[var(--gnosi-action-bg)] text-white shadow-lg' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]'}`}
           title={controller.unreadOnly
             ? t('mail.show_all', 'Show all')
             : t('mail.filter_unread', 'Filter unread')}

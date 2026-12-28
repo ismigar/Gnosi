@@ -67,7 +67,7 @@ export function BudgetExtension({ resume, gapUsd, rate, money, currencySymbol, b
             })}</p>}
             <button type="button" disabled={busy || !valid}
                 onClick={() => { if (valid && !busy) authorize(usd(cents)); }}
-                className="rounded bg-[var(--gnosi-primary)] px-2.5 py-1.5 font-medium text-white disabled:opacity-50">
+                className="rounded bg-[var(--gnosi-action-bg)] px-2.5 py-1.5 font-medium text-white disabled:opacity-50">
                 {busy ? t('llm_wiki.budget_extend_busy', 'Authorizing…') : resume
                     ? t('llm_wiki.forecast_extend', 'Increase budget and continue')
                     : t('llm_wiki.budget_extend_action', 'Authorize extension')}

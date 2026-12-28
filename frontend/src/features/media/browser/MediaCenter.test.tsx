@@ -53,6 +53,18 @@ beforeEach(() => {
 });
 afterEach(async () => {await run(() => {root.unmount();}); container.remove(); vi.useRealTimers();});
 describe('MediaCenter complete behavior', () => {
+    it('does not describe a populated folder as empty when a filename does not match', async () => {
+        await run(() => {root.render(<MediaCenter/>);});
+        const search = container.querySelector<HTMLInputElement>('input[aria-label="media.search_placeholder"]');
+        if (!search) throw new Error('Missing media search');
+        await run(() => {
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(search, 'no-such-file');
+            search.dispatchEvent(new Event('input', {bubbles: true}));
+        });
+        expect(container.textContent).toContain('media.no_files');
+        expect(container.textContent).toContain('media.try_other_filter');
+        expect(container.textContent).not.toContain('media.folder_empty');
+    });
     it('offers the next page when an entire index window contains deleted files', async () => {
         vi.mocked(api.fetchMediaPage).mockResolvedValueOnce({items: [], total: 100, limit: 50, offset: 0, root: 'images', indexState: 'fresh', indexRevision: 'same', nextOffset: 50});
         await run(() => {root.render(<MediaCenter/>);});
@@ -69,7 +81,8 @@ describe('MediaCenter complete behavior', () => {
         vi.mocked(api.fetchMediaPage).mockResolvedValueOnce({items: [], total: 0, limit: 50, offset: 0, root: 'images', indexState: 'refreshing', indexRevision: 'old'});
         await run(() => {root.render(<MediaCenter/>);});
         expect(container.querySelector('[role="status"]')?.textContent).toContain('media.index_updating');
-        expect(container.textContent).toContain('media.no_files');
+        expect(container.textContent).toContain('media.folder_empty');
+        expect(container.textContent).not.toContain('media.no_files');
         expect(container.textContent).not.toContain('media.indexing');
         let finish: ((page: api.MediaPage) => void) | undefined;
         vi.mocked(api.fetchMediaPage).mockReturnValueOnce(new Promise(resolve => {finish = resolve;}));

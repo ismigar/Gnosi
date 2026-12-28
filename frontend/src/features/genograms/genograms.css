@@ -93,6 +93,16 @@
 }
 
 .genogram-workspace > svg { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
+@media screen {
+  .dark .genogram-workspace { background: var(--bg-secondary); }
+  .dark .genogram-workspace > svg {
+    inset: 0.75rem;
+    width: calc(100% - 1.5rem);
+    height: calc(100% - 1.5rem);
+    border-radius: var(--radius-sm);
+    outline: 1px solid var(--border-primary);
+  }
+}
 @media (max-width: 768px) {
   .genogram-view { --genogram-control-height: var(--control-height-touch); padding: 0.5rem; }
   .genogram-toolbar select, .genogram-toolbar input { font-size: 1rem; }

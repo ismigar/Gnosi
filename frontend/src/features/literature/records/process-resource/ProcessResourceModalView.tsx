@@ -378,7 +378,7 @@ interface FooterProps {
 }
 
 const SECONDARY_BTN = 'px-3 py-2 border border-[var(--border-primary)] rounded-md text-sm font-bold text-[var(--text-secondary)]/80 hover:bg-[var(--bg-primary)] transition-colors whitespace-nowrap';
-const PRIMARY_BTN = 'px-3 py-2 rounded-md text-sm font-bold text-white bg-[var(--gnosi-primary)] hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap';
+const PRIMARY_BTN = 'px-3 py-2 rounded-md text-sm font-bold text-white bg-[var(--gnosi-action-bg)] hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap';
 
 function ProcessResourceFooter({
     canStart, canStartFromScratch, fresh, hasFollowupPrimaryAction, incompatible, manualReview,

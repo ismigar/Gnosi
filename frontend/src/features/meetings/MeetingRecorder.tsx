@@ -39,7 +39,7 @@ export default function MeetingRecorder() {
           onClick={recorder.openPanel}
           title={t('meeting.launcher_title')}
           aria-label={t('meeting.launcher_title')}
-          className="gnosi-floating-action gnosi-floating-action--meeting flex items-center justify-center rounded-full bg-[var(--gnosi-blue)] text-white shadow-sm transition hover:brightness-95"
+          className="gnosi-floating-action gnosi-floating-action--meeting flex items-center justify-center rounded-full bg-[var(--gnosi-action-bg)] text-white shadow-sm transition hover:brightness-95"
         >
           {recorder.phase === 'recording'
             ? <span className="h-2.5 w-2.5 rounded-full bg-red-400 animate-pulse" />
@@ -52,7 +52,7 @@ export default function MeetingRecorder() {
       {recorder.open && (
         <div className="gnosi-floating-panel gnosi-floating-panel--meeting w-[340px] max-w-[calc(100vw-2rem)] rounded-xl border border-[var(--border-color)] bg-[var(--bg-primary)] text-[var(--text-primary)] shadow-2xl">
           <div className="flex items-center gap-2 border-b border-[var(--border-color)] px-4 py-3">
-            <Mic size={18} className="text-blue-500" />
+            <Mic size={18} className="text-[var(--gnosi-link)]" />
             <span className="font-medium">{t('meeting.panel_title')}</span>
             <button
               type="button"
@@ -74,7 +74,7 @@ export default function MeetingRecorder() {
                     recorder.setTitle(event.target.value);
                   }}
                   placeholder={t('meeting.title_placeholder')}
-                  className="w-full rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] px-3 py-2 text-sm outline-none focus:border-blue-500"
+                  className="w-full rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] px-3 py-2 text-sm outline-none focus:border-[var(--gnosi-primary)]"
                 />
                 <label className="flex flex-col gap-1 text-sm">
                   {t('meeting.language')}
@@ -98,7 +98,7 @@ export default function MeetingRecorder() {
                       onClick={() => {
                         recorder.setMode(id);
                       }}
-                      className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-sm ${recorder.mode === id ? 'border-blue-500 bg-blue-500/10 text-blue-600 dark:text-blue-300' : 'border-[var(--border-color)] text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]'}`}
+                      className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-sm ${recorder.mode === id ? 'border-[var(--gnosi-primary)] bg-[var(--gnosi-action-bg)]/10 text-[var(--gnosi-link)]' : 'border-[var(--border-color)] text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]'}`}
                     >
                       {id === 'presencial'
                         ? <Users size={15} />
@@ -116,7 +116,7 @@ export default function MeetingRecorder() {
                 <button
                   type="button"
                   onClick={() => void recorder.startRecording()}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--gnosi-action-bg)] px-4 py-2 text-sm font-medium text-white hover:brightness-110"
                 >
                   <Mic size={16} />
                   {t('meeting.start')}
@@ -151,7 +151,7 @@ export default function MeetingRecorder() {
 
             {(recorder.phase === 'uploading' || recorder.phase === 'processing') && (
               <div className="flex flex-col items-center gap-2 py-4 text-center">
-                <BusySpinner size={22} className="text-blue-500" />
+                <BusySpinner size={22} className="text-[var(--gnosi-link)]" />
                 <div className="text-sm">
                   {recorder.phase === 'uploading'
                     ? t('meeting.uploading')
@@ -172,7 +172,7 @@ export default function MeetingRecorder() {
                     type="button"
                     onClick={recorder.openMinutes}
                     disabled={!recorder.pageId}
-                    className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                    className="inline-flex items-center gap-2 rounded-lg bg-[var(--gnosi-action-bg)] px-4 py-2 text-sm font-medium text-white hover:brightness-110 disabled:opacity-50"
                   >
                     <FileText size={15} />
                     {t('meeting.open_minutes')}
@@ -197,7 +197,7 @@ export default function MeetingRecorder() {
                 <button
                   type="button"
                   onClick={recorder.retryUpload}
-                  className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                  className="rounded-lg bg-[var(--gnosi-action-bg)] px-4 py-2 text-sm font-medium text-white hover:brightness-110"
                 >
                   {t('common.retry')}
                 </button>

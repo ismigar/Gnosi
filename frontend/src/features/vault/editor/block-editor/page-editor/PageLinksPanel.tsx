@@ -57,7 +57,7 @@ export function PageLinksPanel({ context }: { context: PageEditorController }) {
                 {t('editor.links_graph')}
               </div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-[var(--text-tertiary)]">
-                <span className="flex items-center gap-1"><span className="size-2 rounded-full bg-[var(--gnosi-primary)]" />{t('editor.outgoing')}</span>
+                <span className="flex items-center gap-1"><span className="size-2 rounded-full bg-[var(--gnosi-action-bg)]" />{t('editor.outgoing')}</span>
                 <span className="flex items-center gap-1"><span className="size-2 rounded-full bg-[var(--text-secondary)]" />{t('editor.incoming')}</span>
                 <span className="flex items-center gap-1"><span className="size-2 rounded-full bg-[#6366f1]" />{t('editor.relations')}</span>
               </div>

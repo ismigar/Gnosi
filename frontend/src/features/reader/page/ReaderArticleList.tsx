@@ -100,8 +100,8 @@ export function ReaderArticleList({
                         className={`relative block w-full px-6 py-4 border-t border-[var(--border-primary)] cursor-pointer text-left transition-colors ${selected ? 'bg-[var(--sidebar-item-active)]' : 'hover:bg-[var(--bg-secondary)]'}`}
                         type="button"
                     >
-                        {selected ? <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-[var(--gnosi-blue)]" aria-hidden="true" /> : null}
-                        {!read ? <span className="absolute left-2.5 top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-[var(--gnosi-blue)]" aria-hidden="true" /> : null}
+                        {selected ? <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-[var(--gnosi-action-bg)]" aria-hidden="true" /> : null}
+                        {!read ? <span className="absolute left-2.5 top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-[var(--gnosi-action-bg)]" aria-hidden="true" /> : null}
                         <span className="block text-xs text-[var(--text-secondary)] mb-1.5 truncate">
                             {readerArticleMeta(article, dateFormatter)}
                         </span>

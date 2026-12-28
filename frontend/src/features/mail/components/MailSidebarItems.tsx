@@ -58,7 +58,7 @@ export function SidebarNavItem({
       </span>
       <span className="flex-1">{item.label}</span>
       {unread > 0 && (
-        <span className="ml-auto text-[11px] font-bold bg-[var(--gnosi-blue)] text-white rounded-full px-1.5 py-0.5 min-w-[18px] text-center leading-none">
+        <span className="ml-auto text-[11px] font-bold bg-[var(--gnosi-action-bg)] text-white rounded-full px-1.5 py-0.5 min-w-[18px] text-center leading-none">
           {unread > 99 ? '99+' : unread}
         </span>
       )}

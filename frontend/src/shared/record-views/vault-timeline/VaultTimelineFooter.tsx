@@ -25,7 +25,7 @@ export function VaultTimelineFooter({ controller }: { readonly controller: Timel
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--border-primary)] bg-[var(--bg-primary)] px-3 py-2 text-[10px] font-medium text-[var(--text-tertiary)]">
             <div className="flex items-center gap-4">
                 <div className="flex items-center gap-1.5">
-                    <div className="h-2.5 w-2.5 rounded bg-[var(--gnosi-primary)]" />
+                    <div className="h-2.5 w-2.5 rounded bg-[var(--gnosi-action-bg)]" />
                     <span>{t('timeline.legend_page', 'Page / Task')}</span>
                 </div>
                 <div className="flex items-center gap-1.5 font-bold text-[var(--gnosi-primary)]">
@@ -37,12 +37,12 @@ export function VaultTimelineFooter({ controller }: { readonly controller: Timel
                     )}</span>
                 </div>
             </div>
-            <div>
+            {controller.canEditDates ? <div>
                 {t(
                     'timeline.footer_hint',
                     'Drag tasks to move them, their edges to resize them, and the connection point to link a successor.',
                 )}
-            </div>
+            </div> : null}
         </div>
     </div>;
 }

@@ -155,9 +155,9 @@
   "vault_add_local_property": "Afegir propietat local",
   "vault_manage_fields": "Gestionar camps",
   "vault_welcome_title": "Hola",
-  "vault_welcome_subtitle": "Selecciona una pàgina o",
+  "vault_welcome_subtitle": "Selecciona una pàgina o crea’n una",
   "vault_welcome_create_page": "Crea una pàgina",
-  "vault_welcome_create_db": "Crea una DB",
+  "vault_welcome_create_db": "Crea una base de dades",
   "autoria": {
     "first_name": "Nom",
     "surname1": "Cognom 1",
@@ -515,7 +515,9 @@
     "close_panel": "Tancar panell",
     "calendar_color_updated_success": "Color del calendari actualitzat",
     "calendar_color_update_error": "No s'ha pogut actualitzar el color del calendari",
-    "error_deleting_event": "No s'ha pogut eliminar l'esdeveniment"
+    "error_deleting_event": "No s'ha pogut eliminar l'esdeveniment",
+    "choose_view": "Vista del calendari",
+    "more_controls": "Més opcions del calendari"
   },
   "sidebar": {
     "main_navigation": "Navegació principal",
@@ -2044,8 +2046,8 @@
       "ai": "Intel·ligència Artificial",
       "notion": "Importar Notion",
       "translate": "Traducció",
-      "profile": "Perfil",
-      "account": "Compte",
+      "profile": "Perfil de l’assistent",
+      "account": "Dades del compte",
       "hotkeys": "Dreceres de teclat",
       "notifications": "Notificacions"
     },
@@ -5299,7 +5301,8 @@
     "no_src": "No hi ha cap PDF per mostrar",
     "open_external": "Obre amb l'app del sistema",
     "open_external_error": "No s'ha pogut obrir externament: {{message}}",
-    "cite_no_doc": "El recurs no té cap document per obrir a la cita."
+    "cite_no_doc": "El recurs no té cap document per obrir a la cita.",
+    "more_tools": "Més eines del lector"
   },
   "pdf_quotes": {
     "copied": "Quote copiada al portaretalls. Pega-la al document.",
@@ -5408,7 +5411,8 @@
         "label": "Etiqueta",
         "desc": "Segueix etiquetes concretes"
       }
-    }
+    },
+    "stream_error": "No s’ha pogut carregar aquesta columna."
   },
   "model_comparison": {
     "additional_offers_one": "{{count}} oferta més",
@@ -6478,7 +6482,7 @@
   "composer": {
     "title": "Combina i extreu notes",
     "subtitle": "Crea i programa contingut per a les teves xarxes socials.",
-    "social_dashboard_title": "Social Dashboard",
+    "social_dashboard_title": "Tauler de xarxes socials",
     "social_dashboard_desc": "Gestiona els teus streams i feeds de xarxes socials.",
     "save_error": "Desa correctament els canvis pendents abans de combinar o extreure notes.",
     "preview_error": "No s’ha pogut preparar la previsualització. Desa els canvis pendents i torna-ho a provar.",
@@ -6754,7 +6758,9 @@
     "search_failed": "No s’ha pogut cercar al Vault. Torna-ho a provar.",
     "searching": "Cercant a les notes…",
     "load_more": "Més resultats",
-    "result_count": "{{count}} notes"
+    "result_count_one": "{{count}} nota",
+    "result_count_other": "{{count}} notes",
+    "result_count_many": "{{count}} notes"
   },
   "chat": {
     "current_source_context": "Context de {{source}}",
@@ -7241,7 +7247,8 @@
     "new_workspace": "Nou Workspace",
     "workspaces_save_placeholder": "Desa les {{count}} pestanyes obertes com a…",
     "workspaces_empty": "Cap espai desat encara.",
-    "workspace_restore_error": "No s'ha pogut restaurar l'espai de treball. Pot ser que algun document no estigui disponible. Es conserven les pestanyes obertes."
+    "workspace_restore_error": "No s'ha pogut restaurar l'espai de treball. Pot ser que algun document no estigui disponible. Es conserven les pestanyes obertes.",
+    "open_tabs": "Pestanyes obertes"
   },
   "drawings": {
     "load_error": "Error carregant dibuixos",
@@ -7841,7 +7848,10 @@
     "group_name_placeholder": "Ex: Fonts principals",
     "move_to_group": "Moure al grup...",
     "ungrouped": "Sense grup",
-    "group_empty": "No hi ha fonts en aquest grup."
+    "group_empty": "No hi ha fonts en aquest grup.",
+    "empty_sources": "Aquest quadern encara no té cap font.",
+    "add_first_source": "Afegeix la primera font",
+    "chat_unavailable_title": "Encara no hi ha fonts disponibles"
   },
   "release_notes": {
     "title": "Novetats de Gnosi",

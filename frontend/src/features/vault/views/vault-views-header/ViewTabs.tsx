@@ -6,7 +6,7 @@ import {
     type CSSProperties,
     type ReactNode,
 } from 'react';
-import { MoreHorizontal, Plus } from 'lucide-react';
+import { ChevronDown, LayoutGrid, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
     closestCenter,
@@ -154,16 +154,19 @@ export function ViewTabs({
                         {tabViews.length > visibleCount && (
                             <div className="relative">
                                 <button
+                                    type="button"
+                                    aria-label={t('views_header.more_views')}
                                     onClick={() => {
                                         setShowOverflow((visible) => !visible);
                                     }}
                                     aria-expanded={showOverflow}
-                                    className={`vault-view-action shrink-0 ${showOverflow
+                                    className={`vault-view-action min-w-10 shrink-0 gap-0.5 ${showOverflow
                                         ? 'bg-[var(--bg-tertiary)] text-[var(--gnosi-link)]'
                                         : 'text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]'}`}
                                     title={t('views_header.more_views')}
                                 >
-                                    <MoreHorizontal size={15} />
+                                    <LayoutGrid size={15} aria-hidden="true" />
+                                    <ChevronDown size={12} aria-hidden="true" />
                                 </button>
                                 {showOverflow && (
                                     <>

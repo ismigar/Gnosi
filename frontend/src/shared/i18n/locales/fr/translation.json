@@ -318,9 +318,9 @@
   "vault_add_local_property": "Ajouter une propriété locale",
   "vault_manage_fields": "Gérer les champs",
   "vault_welcome_title": "Bienvenue",
-  "vault_welcome_subtitle": "Sélectionne une page de connaissance ou",
+  "vault_welcome_subtitle": "Sélectionnez une page ou créez-en une",
   "vault_welcome_create_page": "Crée une page",
-  "vault_welcome_create_db": "Crée une BD",
+  "vault_welcome_create_db": "Créer une base de données",
   "fs_picker": {
     "title_any": "Sélectionner un fichier ou un dossier",
     "title_file": "Sélectionner un fichier",
@@ -2100,7 +2100,7 @@
     "tabs": {
       "social": "Social",
       "general": "Général",
-      "profile": "Profil",
+      "profile": "Profil de l’assistant",
       "workspace": "Espace de travail",
       "references": "Références",
       "api": "API et jetons",
@@ -2117,7 +2117,7 @@
       "ai": "Intelligence Artificielle",
       "notion": "Importer Notion",
       "translate": "Traduction",
-      "account": "Compte",
+      "account": "Informations du compte",
       "hotkeys": "Raccourcis clavier",
       "notifications": "Notifications"
     },
@@ -3845,7 +3845,9 @@
     "close_panel": "Fermer le panneau",
     "calendar_color_updated_success": "Couleur du calendrier mise à jour",
     "calendar_color_update_error": "Impossible de mettre à jour la couleur du calendrier",
-    "error_deleting_event": "Impossible de supprimer l'événement"
+    "error_deleting_event": "Impossible de supprimer l'événement",
+    "choose_view": "Vue du calendrier",
+    "more_controls": "Plus d’options du calendrier"
   },
   "share": {
     "title": "Partager par lien…",
@@ -5299,7 +5301,8 @@
     "no_src": "Aucun PDF à afficher",
     "open_external": "Ouvrir avec l'application système",
     "open_external_error": "Impossible d'ouvrir en externe : {{message}}",
-    "cite_no_doc": "La ressource ne contient aucun document à ouvrir pour la citation."
+    "cite_no_doc": "La ressource ne contient aucun document à ouvrir pour la citation.",
+    "more_tools": "Autres outils de lecture"
   },
   "pdf_quotes": {
     "copied": "Citation copiée dans le presse-papiers. Collez-la dans le document.",
@@ -5408,7 +5411,8 @@
         "label": "Hashtag",
         "desc": "Suivre des tags spécifiques"
       }
-    }
+    },
+    "stream_error": "Impossible de charger cette colonne."
   },
   "model_comparison": {
     "additional_offers_one": "{{count}} offre supplémentaire",
@@ -6478,7 +6482,7 @@
   "composer": {
     "title": "Combiner et extraire des notes",
     "subtitle": "Créez et planifiez du contenu pour vos réseaux sociaux.",
-    "social_dashboard_title": "Tableau de bord social",
+    "social_dashboard_title": "Tableau de bord des réseaux sociaux",
     "social_dashboard_desc": "Gérez vos flux et streams de réseaux sociaux.",
     "save_error": "Enregistrez les modifications en attente avant de combiner ou d’extraire des notes.",
     "preview_error": "L’aperçu n’a pas pu être préparé. Enregistrez les modifications en attente et réessayez.",
@@ -6754,7 +6758,10 @@
     "search_failed": "La recherche dans le Vault a échoué. Réessayez.",
     "searching": "Recherche dans les notes…",
     "load_more": "Plus de résultats",
-    "result_count": "{{count}} notes"
+    "result_count_one": "{{count}} note",
+    "result_count_other": "{{count}} notes",
+    "result_count_many": "{{count}} notes",
+    "result_count_zero": "{{count}} notes"
   },
   "chat": {
     "current_source_context": "Contexte de {{source}}",
@@ -7241,7 +7248,8 @@
     "new_workspace": "Nouvel espace de travail",
     "workspaces_save_placeholder": "Enregistrer les {{count}} onglets ouverts sous…",
     "workspaces_empty": "Aucun espace enregistré pour l'instant.",
-    "workspace_restore_error": "Impossible de restaurer l'espace de travail. Un document est peut-être indisponible. Vos onglets ouverts sont conservés."
+    "workspace_restore_error": "Impossible de restaurer l'espace de travail. Un document est peut-être indisponible. Vos onglets ouverts sont conservés.",
+    "open_tabs": "Onglets ouverts"
   },
   "drawings": {
     "load_error": "Erreur lors du chargement des dessins",
@@ -7841,7 +7849,10 @@
     "group_name_placeholder": "Ex: Sources principales",
     "move_to_group": "Déplacer vers le groupe...",
     "ungrouped": "Non groupé",
-    "group_empty": "Aucune source dans ce groupe."
+    "group_empty": "Aucune source dans ce groupe.",
+    "empty_sources": "Ce carnet ne contient encore aucune source.",
+    "add_first_source": "Ajouter la première source",
+    "chat_unavailable_title": "Aucune source n’est disponible pour le moment"
   },
   "release_notes": {
     "title": "Nouveautés de Gnosi",

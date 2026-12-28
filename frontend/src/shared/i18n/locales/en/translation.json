@@ -155,9 +155,9 @@
   "vault_add_local_property": "Add local property",
   "vault_manage_fields": "Manage fields",
   "vault_welcome_title": "Welcome",
-  "vault_welcome_subtitle": "Select a knowledge page or",
+  "vault_welcome_subtitle": "Select a page or create one",
   "vault_welcome_create_page": "Create a page",
-  "vault_welcome_create_db": "Create a DB",
+  "vault_welcome_create_db": "Create a database",
   "vault": {
     "history": {
       "title": "Version History",
@@ -564,7 +564,9 @@
     "close_panel": "Close panel",
     "calendar_color_updated_success": "Calendar color updated",
     "calendar_color_update_error": "Could not update the calendar color",
-    "error_deleting_event": "Could not delete the event"
+    "error_deleting_event": "Could not delete the event",
+    "choose_view": "Calendar view",
+    "more_controls": "More calendar options"
   },
   "sidebar": {
     "main_navigation": "Main navigation",
@@ -2030,8 +2032,8 @@
       "ai": "Artificial Intelligence",
       "notion": "Import Notion",
       "translate": "Translation",
-      "profile": "Profile",
-      "account": "Account",
+      "profile": "Assistant profile",
+      "account": "Account details",
       "hotkeys": "Keyboard shortcuts",
       "notifications": "Notifications"
     },
@@ -5266,7 +5268,8 @@
     "no_src": "There is no PDF to display",
     "open_external": "Open with the system app",
     "open_external_error": "Could not open externally: {{message}}",
-    "cite_no_doc": "The resource has no document to open at the citation."
+    "cite_no_doc": "The resource has no document to open at the citation.",
+    "more_tools": "More reader tools"
   },
   "pdf_quotes": {
     "copied": "Quote copied to the clipboard. Paste it into the document.",
@@ -5374,7 +5377,8 @@
         "label": "Hashtag",
         "desc": "Track specific tags"
       }
-    }
+    },
+    "stream_error": "This stream could not be loaded."
   },
   "tags": {
     "empty": "No tags yet. Add some via the \"tags\" property.",
@@ -6201,7 +6205,8 @@
     "search_failed": "Could not search the Vault. Please try again.",
     "searching": "Searching notes…",
     "load_more": "More results",
-    "result_count": "{{count}} notes"
+    "result_count_one": "{{count}} note",
+    "result_count_other": "{{count}} notes"
   },
   "chat": {
     "current_source_context": "{{source}} context",
@@ -6679,7 +6684,8 @@
     "new_workspace": "New Workspace",
     "workspaces_save_placeholder": "Save the {{count}} open tabs as…",
     "workspaces_empty": "No saved workspaces yet.",
-    "workspace_restore_error": "The workspace could not be restored. A document may be unavailable. Your open tabs are kept."
+    "workspace_restore_error": "The workspace could not be restored. A document may be unavailable. Your open tabs are kept.",
+    "open_tabs": "Open tabs"
   },
   "drawings": {
     "load_error": "Error loading drawings",
@@ -7780,7 +7786,10 @@
     "group_name_placeholder": "e.g. Primary sources",
     "move_to_group": "Move to group...",
     "ungrouped": "Ungrouped",
-    "group_empty": "No sources in this group."
+    "group_empty": "No sources in this group.",
+    "empty_sources": "This notebook has no sources yet.",
+    "add_first_source": "Add the first source",
+    "chat_unavailable_title": "No sources are available yet"
   },
   "release_notes": {
     "title": "What's new in Gnosi",

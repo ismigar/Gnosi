@@ -155,9 +155,9 @@
   "vault_add_local_property": "Añadir propiedad local",
   "vault_manage_fields": "Gestionar campos",
   "vault_welcome_title": "Hola",
-  "vault_welcome_subtitle": "Selecciona una página o",
+  "vault_welcome_subtitle": "Selecciona una página o crea una nueva",
   "vault_welcome_create_page": "Crea una página",
-  "vault_welcome_create_db": "Crea una DB",
+  "vault_welcome_create_db": "Crear una base de datos",
   "autoria": {
     "first_name": "Nombre",
     "surname1": "Apellido 1",
@@ -515,7 +515,9 @@
     "close_panel": "Cerrar panel",
     "calendar_color_updated_success": "Color del calendario actualizado",
     "calendar_color_update_error": "No se pudo actualizar el color del calendario",
-    "error_deleting_event": "No se pudo eliminar el evento"
+    "error_deleting_event": "No se pudo eliminar el evento",
+    "choose_view": "Vista del calendario",
+    "more_controls": "Más opciones del calendario"
   },
   "sidebar": {
     "main_navigation": "Navegación principal",
@@ -1990,8 +1992,8 @@
       "ai": "Inteligencia Artificial",
       "notion": "Importar Notion",
       "translate": "Traducción",
-      "profile": "Perfil",
-      "account": "Cuenta",
+      "profile": "Perfil del asistente",
+      "account": "Datos de la cuenta",
       "hotkeys": "Atajos de teclado",
       "notifications": "Notificaciones"
     },
@@ -5299,7 +5301,8 @@
     "no_src": "No hay ningún PDF para mostrar",
     "open_external": "Abrir con la app del sistema",
     "open_external_error": "No se ha podido abrir externamente: {{message}}",
-    "cite_no_doc": "El recurso no tiene ningún documento que abrir en la cita."
+    "cite_no_doc": "El recurso no tiene ningún documento que abrir en la cita.",
+    "more_tools": "Más herramientas del lector"
   },
   "pdf_quotes": {
     "copied": "Cita copiada al portapapeles. Pégala en el documento.",
@@ -5408,7 +5411,8 @@
         "label": "Etiqueta",
         "desc": "Sigue etiquetas concretas"
       }
-    }
+    },
+    "stream_error": "No se ha podido cargar esta columna."
   },
   "model_comparison": {
     "additional_offers_one": "{{count}} oferta más",
@@ -6478,7 +6482,7 @@
   "composer": {
     "title": "Combina y extrae notas",
     "subtitle": "Crea y programa contenido para tus redes sociales.",
-    "social_dashboard_title": "Panel Social",
+    "social_dashboard_title": "Panel de redes sociales",
     "social_dashboard_desc": "Gestiona tus streams y feeds de redes sociales.",
     "save_error": "Guarda correctamente los cambios pendientes antes de combinar o extraer notas.",
     "preview_error": "No se pudo preparar la vista previa. Guarda los cambios pendientes e inténtalo de nuevo.",
@@ -6754,7 +6758,9 @@
     "search_failed": "No se ha podido buscar en el Vault. Inténtalo de nuevo.",
     "searching": "Buscando en las notas…",
     "load_more": "Más resultados",
-    "result_count": "{{count}} notas"
+    "result_count_one": "{{count}} nota",
+    "result_count_other": "{{count}} notas",
+    "result_count_many": "{{count}} notas"
   },
   "chat": {
     "current_source_context": "Contexto de {{source}}",
@@ -7241,7 +7247,8 @@
     "new_workspace": "Nuevo Workspace",
     "workspaces_save_placeholder": "Guardar las {{count}} pestañas abiertas como…",
     "workspaces_empty": "Aún no hay espacios guardados.",
-    "workspace_restore_error": "No se ha podido restaurar el espacio de trabajo. Puede que algún documento no esté disponible. Se conservan las pestañas abiertas."
+    "workspace_restore_error": "No se ha podido restaurar el espacio de trabajo. Puede que algún documento no esté disponible. Se conservan las pestañas abiertas.",
+    "open_tabs": "Pestañas abiertas"
   },
   "drawings": {
     "load_error": "Error al cargar dibujos",
@@ -7841,7 +7848,10 @@
     "group_name_placeholder": "Ej: Fuentes principales",
     "move_to_group": "Mover al grupo...",
     "ungrouped": "Sin grupo",
-    "group_empty": "No hay fuentes en este grupo."
+    "group_empty": "No hay fuentes en este grupo.",
+    "empty_sources": "Este cuaderno todavía no tiene fuentes.",
+    "add_first_source": "Añade la primera fuente",
+    "chat_unavailable_title": "Todavía no hay fuentes disponibles"
   },
   "release_notes": {
     "title": "Novedades de Gnosi",

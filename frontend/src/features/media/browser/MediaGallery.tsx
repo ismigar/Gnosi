@@ -8,6 +8,8 @@ import type {MediaCenterState} from './useMediaCenter';
 export function MediaGallery({state}: {state: MediaCenterState}) {
 const scrollRoot = useRef<HTMLDivElement>(null);
 const {media, loading, hasSnapshot, indexState, indexError, indexPollingPaused, indexRetryBlocked, activeAlbum, total, hasMore, hasActiveFilters, fetchMedia, handlePhotoClick, t, viewMode, filteredMedia} = state;
+const emptyPage = media.length === 0 && hasMore;
+const filtered = hasActiveFilters || state.searchTerm.length > 0;
 const loadMore = hasMore && (
                 <div className="flex justify-center mt-8">
                   <button
@@ -58,12 +60,10 @@ return <><div ref={scrollRoot} className="flex-1 overflow-y-auto p-6 scrollbar-t
           ) : filteredMedia.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-[var(--text-tertiary)]">
               <ImageIcon size={64} className="mb-4 opacity-10" />
-              <p className="text-lg font-medium">{t(media.length === 0 && hasMore ? 'media.no_files_in_page' : 'media.no_files')}</p>
-              {(media.length > 0 || !hasMore) && <p className="text-sm">
-                {hasActiveFilters
-                  ? t('media.try_other_filter')
-                  : t('media.folder_empty')}
-              </p>}
+              <p className="text-lg font-medium text-[var(--text-secondary)]">
+                {t(emptyPage ? 'media.no_files_in_page' : filtered ? 'media.no_files' : 'media.folder_empty')}
+              </p>
+              {!emptyPage && filtered && <p className="text-sm">{t('media.try_other_filter')}</p>}
               {loadMore}
             </div>
           ) : (

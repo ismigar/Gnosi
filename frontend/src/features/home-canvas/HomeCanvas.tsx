@@ -98,7 +98,8 @@ export default function HomeCanvas({ preferences, onSave, onReload }: Props) {
         <HomeHeader>
             {editing && <button type="button" className="btn-gnosi home-button" aria-expanded={catalog}
                 aria-controls="home-block-catalog" onClick={() => { setCatalog(!catalog); }}><Plus size={16} />{t('home_canvas.add')}</button>}
-            <div ref={editToggleRef} data-testid="home-edit">
+            <div ref={editToggleRef} data-testid="home-edit" className="inline-flex items-center gap-2 text-sm text-[var(--text-secondary)]">
+                <span aria-hidden="true">{t('home_canvas.edit')}</span>
                 <GnosiToggle active={editing} onChange={() => { toggleEditing(!editing); }} label={t('home_canvas.edit')} />
             </div>
         </HomeHeader>

@@ -107,7 +107,7 @@ export const RenamePromptModal = ({ isOpen, type, defaultValue, onClose, onConfi
                         type="button"
                         onClick={() => { void submit(); }}
                         disabled={isSubmitting || !value.trim()}
-                        className="px-4 py-2 font-medium rounded-lg text-white shadow-sm transition-colors focus:ring-2 focus:ring-offset-1 outline-none bg-[var(--gnosi-blue)] hover:opacity-90 focus:ring-[var(--gnosi-blue)]/50 disabled:opacity-50"
+                        className="px-4 py-2 font-medium rounded-lg text-white shadow-sm transition-colors focus:ring-2 focus:ring-offset-1 outline-none bg-[var(--gnosi-action-bg)] hover:opacity-90 focus:ring-[var(--gnosi-blue)]/50 disabled:opacity-50"
                     >
                         {isSubmitting ? '...' : t('common.save', "Save")}
                     </button>

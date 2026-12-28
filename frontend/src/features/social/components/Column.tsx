@@ -8,6 +8,7 @@ import { isKnownSocialNetwork } from './network/social/socialNetworkModel';
 import type { SocialPost } from '../../../shared/api/social';
 
 export interface SocialColumnProps {
+    readonly emptyMessage?: ReactNode;
     readonly icon?: ReactNode;
     readonly network: string;
     readonly onDelete?: () => void;
@@ -17,6 +18,7 @@ export interface SocialColumnProps {
 }
 
 const Column = ({
+    emptyMessage,
     title,
     icon,
     network,
@@ -64,9 +66,9 @@ const Column = ({
                     posts.map((post) => (
                         <PostCard key={post.id} post={post} />
                     ))
-                ) : (
+                ) : emptyMessage !== null && (
                     <p className="py-6 text-center text-sm text-[var(--text-secondary)]">
-                        {t('social.column_empty', 'No recent posts')}
+                        {emptyMessage ?? t('social.column_empty', 'No recent posts')}
                     </p>
                 )}
             </div>

@@ -38,7 +38,7 @@ export const AliasEditor = ({ aliases, onChange }: { aliases: MailAlias[]; onCha
               type="button"
               title={t('settings.accounts.signature')}
               onClick={() => { setExpandedIdx(expandedIdx === i ? null : i); }}
-              style={{ padding: '6px 8px', border: '1px solid var(--settings-border)', borderRadius: '6px', background: expandedIdx === i ? 'var(--gnosi-primary)' : 'transparent', color: expandedIdx === i ? '#fff' : 'var(--text-secondary)', cursor: 'pointer', fontSize: '0.75rem', fontWeight: '700' }}
+              style={{ padding: '6px 8px', border: '1px solid var(--settings-border)', borderRadius: '6px', background: expandedIdx === i ? 'var(--gnosi-action-bg)' : 'transparent', color: expandedIdx === i ? '#fff' : 'var(--text-secondary)', cursor: 'pointer', fontSize: '0.75rem', fontWeight: '700' }}
             >
               {t('settings.accounts.sig_abbr')}
             </button>

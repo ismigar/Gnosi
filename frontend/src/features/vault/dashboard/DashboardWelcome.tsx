@@ -14,14 +14,13 @@ export function DashboardWelcome({ t, onCreatePage, onCreateDatabase }: Dashboar
       className="mb-4 text-[var(--bg-tertiary)]"
       strokeWidth={1}
     />
-    <h2 className="text-xl font-medium text-[var(--text-secondary)]">{t('vault_welcome_title', 'Welcome')}</h2>
-    <p className="mt-2 max-w-md text-center">{t('vault_welcome_subtitle', 'Select a knowledge page or')}</p>
+    <h2 className="max-w-md text-center text-xl font-medium text-[var(--text-primary)]">{t('vault_welcome_subtitle', 'Select a page or create one')}</h2>
     <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
       <button onClick={onCreatePage} className="btn btn-gnosi-primary">
         {t('vault_welcome_create_page', 'Create a page')}
       </button>
       <button onClick={onCreateDatabase} className="btn border border-[var(--border-primary)] text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]">
-        {t('vault_welcome_create_db', 'Create a DB')}
+        {t('vault_welcome_create_db', 'Create a database')}
       </button>
     </div>
   </div>;

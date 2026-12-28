@@ -83,7 +83,7 @@
 .notebook-resource-row:hover,
 .notebook-resource-row.is-selected { background: color-mix(in srgb, var(--gnosi-primary) 8%, var(--bg-secondary)); }
 .notebook-resource-row__check { width: 1.2rem; height: 1.2rem; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border-primary); border-radius: .35rem; color: white; }
-.notebook-resource-row.is-selected .notebook-resource-row__check { border-color: var(--gnosi-primary); background: var(--gnosi-primary); }
+.notebook-resource-row.is-selected .notebook-resource-row__check { border-color: var(--gnosi-primary); background: var(--gnosi-action-bg); }
 .notebook-resource-row__text { display: grid; min-width: 0; }
 .notebook-resource-row__text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .79rem; }
 .notebook-resource-row__text small { color: var(--text-secondary); font-size: .68rem; }
@@ -104,7 +104,7 @@
 .notebook-progress__summary button:disabled { cursor: wait; opacity: .55; }
 .notebook-progress__resource { overflow: hidden; color: var(--text-secondary); font-size: .68rem; text-overflow: ellipsis; white-space: nowrap; }
 .notebook-progress__track { height: 4px; border-radius: 99px; background: var(--border-primary); overflow: hidden; }
-.notebook-progress__track span { display: block; height: 100%; border-radius: inherit; background: var(--gnosi-primary); transition: width .3s ease; }
+.notebook-progress__track span { display: block; height: 100%; border-radius: inherit; background: var(--gnosi-action-bg); transition: width .3s ease; }
 .notebook-warning { display: flex; align-items: center; gap: .5rem; padding: .55rem 1.2rem; border-bottom: 1px solid color-mix(in srgb, #f59e0b 25%, var(--border-primary)); background: color-mix(in srgb, #f59e0b 10%, var(--bg-primary)); color: var(--text-secondary); font-size: .74rem; }
 .notebook-workspace { min-height: 0; flex: 1; display: grid; grid-template-columns: minmax(250px, 320px) minmax(380px, 1fr) minmax(220px, 270px); gap: .75rem; padding: .75rem; }
 .notebook-workspace:has(.notebook-settings-panel[hidden]) { grid-template-columns: minmax(250px, 320px) minmax(0, 1fr); }

@@ -97,6 +97,35 @@ export function VaultGalleryCard({
     const showProperties = previewMode === 'cover' || previewMode === 'properties';
     const embeddedPreview = showContent || showProperties;
     const fullWidth = cardSize === 'full';
+    const title = note.title == null || typeof note.title === 'boolean' ? undefined : String(note.title);
+    const icon = typeof note.metadata?.icon === 'string' ? note.metadata.icon : undefined;
+    const actions = (
+        <GalleryOpenButton
+            inline={!showCover}
+            pageId={note.id}
+            onOpen={onNoteSelect}
+            onOpenParallel={onOpenParallel}
+            onDelete={onDeletePage ? () => { onDeletePage(note.id, note.title); } : undefined}
+        />
+    );
+    const selection = (
+        <label
+            className={`${showCover ? 'absolute left-2 top-2 z-20' : 'inline-flex shrink-0 items-center'} cursor-pointer ${isSelected || selectedCount > 0 ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100 max-[769px]:opacity-100'}`}
+            onClick={(event) => {
+                event.stopPropagation();
+            }}
+        >
+            <input
+                aria-label={t('feed.select_record', { title: title || t('common.untitled', 'Untitled') })}
+                checked={isSelected}
+                className="h-4 w-4 cursor-pointer rounded border-[var(--border-primary)] bg-[var(--bg-secondary)]/90 text-[var(--gnosi-primary)] shadow-sm"
+                onChange={() => {
+                    toggleSelect(note.id, false);
+                }}
+                type="checkbox"
+            />
+        </label>
+    );
     return (
         <div
             data-pane-focus-return={note.id}
@@ -111,60 +140,33 @@ export function VaultGalleryCard({
             ref={registerCard}
             tabIndex={-1}
         >
-            <GalleryOpenButton
-                pageId={note.id}
-                onOpen={onNoteSelect}
-                onOpenParallel={onOpenParallel}
-                onDelete={onDeletePage ? () => { onDeletePage(note.id, note.title); } : undefined}
-            />
-            <label
-                className={`absolute left-2 top-2 z-20 cursor-pointer ${isSelected || selectedCount > 0 ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'}`}
-                onClick={(event) => {
-                    event.stopPropagation();
-                }}
-            >
-                <input
-                    checked={isSelected}
-                    className="h-4 w-4 cursor-pointer rounded border-[var(--border-primary)] bg-[var(--bg-secondary)]/90 text-[var(--gnosi-primary)] shadow-sm"
-                    onChange={() => {
-                        toggleSelect(note.id, false);
-                    }}
-                    type="checkbox"
-                />
-            </label>
+            {showCover ? <>{selection}{actions}</> : null}
             {showCover ? <div className={`${galleryCoverHeightClass(cardSize)} relative shrink-0 border-b border-[var(--border-primary)] bg-[var(--bg-secondary)]`}>
                 <div
                     className={`absolute inset-0 bg-center bg-no-repeat ${coverFitClass}`}
                     style={{ backgroundImage: `url("${coverUrl}")` }}
                 />
                 <div className="absolute -bottom-5 left-4 z-10 flex h-10 w-10 items-center justify-center overflow-hidden rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] shadow-sm transition-transform group-hover:scale-110">
-                    <IconRenderer
-                        icon={typeof note.metadata?.icon === 'string'
-                            ? note.metadata.icon
-                            : undefined}
-                        size={24}
-                    />
+                    <IconRenderer icon={icon} size={24} />
                 </div>
             </div> : null}
-            <div className={`flex min-w-0 flex-col p-4 ${fullWidth ? 'overflow-x-clip' : 'min-h-0 flex-1 overflow-x-hidden'} ${showCover ? 'pt-6' : ''}`} style={showProperties && !fullWidth && !missingCover ? { minHeight: '9rem' } : undefined}>
-                <h3
-                    className={`mb-2 flex items-center gap-2 ${fullWidth ? '' : 'truncate'} text-sm font-semibold text-[var(--text-primary)] transition-colors group-hover:text-[var(--gnosi-primary)] ${!showCover ? 'pr-12' : ''}`}
-                    title={note.title == null || typeof note.title === 'boolean'
-                        ? undefined : String(note.title)}
-                >
-                    {!showCover ? <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
-                        <IconRenderer
-                            icon={typeof note.metadata?.icon === 'string'
-                                ? note.metadata.icon
-                                : undefined}
-                            size={18}
-                        />
-                    </span> : null}
-                    <span className={fullWidth ? 'min-w-0 flex-1 whitespace-normal break-words' : 'min-w-0 flex-1 truncate'} {...titlePreviewProps}>
-                        {note.title || t('common.untitled', { defaultValue: 'Untitled' })}
-                    </span>
-                    <RecordSubitemAction recordId={note.id} />
-                </h3>
+            <div className={`@container flex min-w-0 flex-col ${fullWidth ? 'overflow-x-clip' : 'min-h-0 flex-1 overflow-x-hidden'} ${showCover ? 'p-4 pt-6' : 'px-2 py-3'}`} style={showProperties && !fullWidth && !missingCover ? { minHeight: '9rem' } : undefined}>
+                <div className={showCover ? 'mb-2' : 'grid min-h-10 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 @max-[180px]:grid-cols-[auto_1fr] @max-[180px]:gap-x-0 @max-[180px]:gap-y-1'}>
+                    {!showCover && selection}
+                    <h3
+                        className={`flex min-w-0 items-center gap-2 text-sm font-semibold text-[var(--text-primary)] transition-colors group-hover:text-[var(--gnosi-primary)] ${showCover ? '' : '@max-[180px]:order-last @max-[180px]:col-span-full'}`}
+                        title={title}
+                    >
+                        {!showCover && icon ? <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
+                            <IconRenderer icon={icon} size={18} />
+                        </span> : null}
+                        <span className={`min-w-0 flex-1 whitespace-normal [overflow-wrap:anywhere] ${fullWidth ? '' : 'line-clamp-2'}`} {...titlePreviewProps}>
+                            {note.title || t('common.untitled', { defaultValue: 'Untitled' })}
+                        </span>
+                        <RecordSubitemAction recordId={note.id} />
+                    </h3>
+                    {!showCover && actions}
+                </div>
                 {showContent ? <div className={`relative min-w-0 ${fullWidth ? 'overflow-x-clip' : 'min-h-0 flex-1 overflow-x-hidden'}`}>
                     <GalleryContentPreview
                         scrollMode={fullWidth ? 'page' : 'card'}

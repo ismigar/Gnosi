@@ -118,7 +118,7 @@ function TagCreateForm({ onCancel, onSave }: TagCreateFormProps) {
         </button>
         <button
           disabled={!name.trim()}
-          style={{ background: '#3b82f6', border: 'none', borderRadius: 4, color: '#fff', cursor: 'pointer', fontSize: 12, padding: '3px 10px' }}
+          style={{ background: 'var(--gnosi-action-bg)', border: 'none', borderRadius: 4, color: '#fff', cursor: 'pointer', fontSize: 12, padding: '3px 10px' }}
           type="submit"
         >
           {t('common.create', 'Create')}

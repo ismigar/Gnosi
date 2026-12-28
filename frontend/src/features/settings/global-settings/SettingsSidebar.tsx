@@ -36,8 +36,8 @@ export function SettingsSidebar({ context, navigation }: Props) {
         <SidebarItem id="notifications" icon={Bell} label={t('settings.tabs.notifications', 'Notifications')} active={activeTab === 'notifications'} onClick={() => { setActiveTab('notifications'); setAddAccountType(null); }} />
         {sidebarNavigation && <SidebarItem id="menu" icon={PanelLeft} label={t('settings.tabs.menu', 'Menú')} active={activeTab === 'menu'} onClick={() => { setActiveTab('menu'); setAddAccountType(null); }} />}
         <SidebarItem id="language" icon={Globe} label={t('settings.tabs.language') || 'Idioma i Regió'} active={activeTab === 'language'} onClick={() => { setActiveTab('language'); setAddAccountType(null); }} />
-        <SidebarItem id="profile" icon={User} label={t('settings.tabs.profile') || 'Perfil'} active={activeTab === 'profile'} onClick={() => { setActiveTab('profile'); setAddAccountType(null); }} />
-        <SidebarItem id="account" icon={UserCog} label={t('settings.tabs.account', 'Compte')} active={activeTab === 'account'} onClick={() => { setActiveTab('account'); setAddAccountType(null); }} />
+        <SidebarItem id="profile" icon={User} label={t('settings.tabs.profile', 'Assistant profile')} active={activeTab === 'profile'} onClick={() => { setActiveTab('profile'); setAddAccountType(null); }} />
+        <SidebarItem id="account" icon={UserCog} label={t('settings.tabs.account', 'Account details')} active={activeTab === 'account'} onClick={() => { setActiveTab('account'); setAddAccountType(null); }} />
         <SidebarItem id="workspace" icon={Users} label={t('settings.tabs.workspace') || 'Workspace'} active={activeTab === 'workspace'} onClick={() => { setActiveTab('workspace'); setAddAccountType(null); }} />
         <SidebarItem id="graph" icon={Share2} label={t('settings.tabs.graph') || 'Grafe'} active={activeTab === 'graph'} onClick={() => { setActiveTab('graph'); setAddAccountType(null); }} />
       </SettingsNavGroup>

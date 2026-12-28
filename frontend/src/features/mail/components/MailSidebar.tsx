@@ -141,7 +141,7 @@ export default function MailSidebar({
               setShowAccountSelector((visible) => !visible);
             }}
           >
-            <div className="w-5 h-5 rounded bg-[var(--gnosi-blue)] flex items-center justify-center text-white text-[10px] font-bold shrink-0">
+            <div className="w-5 h-5 rounded bg-[var(--gnosi-action-bg)] flex items-center justify-center text-white text-[10px] font-bold shrink-0">
               {accountInitial}
             </div>
             <span className="text-[13px] font-medium text-[var(--text-primary)] truncate">
@@ -174,7 +174,7 @@ export default function MailSidebar({
                   setShowAccountSelector(false);
                 }}
               >
-                <div className={`w-2 h-2 rounded-full ${selectedAccount === null ? 'bg-[var(--gnosi-blue)]' : 'bg-[var(--border-primary)]'}`} />
+                <div className={`w-2 h-2 rounded-full ${selectedAccount === null ? 'bg-[var(--gnosi-action-bg)]' : 'bg-[var(--border-primary)]'}`} />
                 {t('mail.all_accounts')}
               </button>
               {accounts.map((account) => {
@@ -195,7 +195,7 @@ export default function MailSidebar({
                         setShowAccountSelector(false);
                       }}
                     >
-                      <div className={`w-2 h-2 rounded-full shrink-0 ${isSelected ? 'bg-[var(--gnosi-blue)]' : 'bg-[var(--border-primary)]'}`} />
+                      <div className={`w-2 h-2 rounded-full shrink-0 ${isSelected ? 'bg-[var(--gnosi-action-bg)]' : 'bg-[var(--border-primary)]'}`} />
                       <span className="truncate" title={address}>{address}</span>
                     </button>
                     {onToggleAccountVisibility && (

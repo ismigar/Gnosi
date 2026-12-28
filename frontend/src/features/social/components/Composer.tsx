@@ -133,7 +133,7 @@ export default function Composer() {
   const overLimit = content.length > effectiveLimit;
 
   return (
-    <div className="glass-panel p-6 rounded-2xl shadow-xl border border-[var(--border-primary)] relative z-10 backdrop-blur-xl">
+    <div className="glass-panel p-6 rounded-2xl shadow-[var(--shadow-soft)] border border-[var(--border-primary)] relative z-10 backdrop-blur-xl">
       <div className="mb-4 flex flex-wrap gap-2">
         {networks.map((network) => {
           const isSelected = selectedNetworks.includes(network.id);
@@ -237,7 +237,7 @@ export default function Composer() {
             void handlePost(scheduledTime === null);
           }}
           disabled={!content || selectedNetworks.length === 0 || isPosting}
-          className="bg-[var(--gnosi-blue)] hover:opacity-90 disabled:bg-[var(--bg-tertiary)] disabled:text-[var(--text-secondary)] text-white px-6 py-2 rounded-lg font-medium transition-all shadow-lg flex items-center gap-2 transform hover:scale-105 active:scale-95 duration-200"
+          className="bg-[var(--gnosi-action-bg)] hover:opacity-90 disabled:bg-[var(--bg-tertiary)] disabled:text-[var(--text-secondary)] text-white px-6 py-2 rounded-lg font-medium transition-all shadow-lg flex items-center gap-2 transform hover:scale-105 active:scale-95 duration-200"
         >
           {isPosting
             ? <BusySpinner size={18} />

@@ -96,7 +96,7 @@ export function MailAttachments({
                 <button
                   type="button"
                   onClick={() => { setPreviewIndex(isActive ? null : index); }}
-                  className={`shrink-0 rounded-xl border px-2 py-2 text-[11px] font-bold transition-all ${isActive ? 'border-[var(--gnosi-blue)] bg-[var(--gnosi-blue)] text-white' : 'border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[var(--gnosi-blue)] hover:bg-[var(--sidebar-item-active)]'}`}
+                  className={`shrink-0 rounded-xl border px-2 py-2 text-[11px] font-bold transition-all ${isActive ? 'border-[var(--gnosi-blue)] bg-[var(--gnosi-action-bg)] text-white' : 'border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[var(--gnosi-blue)] hover:bg-[var(--sidebar-item-active)]'}`}
                   title={t('mail.preview_attachment', 'Preview')}
                 >{isActive ? '▲' : '▼'}</button>
               )}

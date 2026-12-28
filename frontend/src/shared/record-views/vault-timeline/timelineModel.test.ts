@@ -203,9 +203,9 @@ describe('timelineModel', () => {
         }));
         const resolver = buildBarColorResolver({}, field, { ...readers, fieldConfig });
         expect(fieldConfig).toHaveBeenCalledWith({}, 'Status');
-        expect(resolver({ ...chartNote('note'), metadata: null })).toBe('var(--gnosi-primary)');
+        expect(resolver({ ...chartNote('note'), metadata: null })).toBe('var(--gnosi-action-bg)');
         expect(resolver({ ...chartNote('note'), metadata: { Status: 'Done' } }))
-            .not.toBe('var(--gnosi-primary)');
+            .not.toBe('var(--gnosi-action-bg)');
         expect(() => buildBarColorResolver({}, Symbol('field'), readers)).toThrow(TypeError);
     });
 });

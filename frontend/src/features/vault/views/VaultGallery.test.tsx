@@ -112,6 +112,27 @@ describe('VaultGallery', () => {
         expect(mocks.onNoteSelect).toHaveBeenCalledExactlyOnceWith('page-1');
     });
 
+    it('keeps the complete title and separate selection and open actions on cards without artwork', () => {
+        const title = 'Presentation of the neighbourhood project';
+        act(() => {
+            root.render(<VaultGallery activeView={{ galleryPreview: 'cover' }}
+                notes={[{ id: 'page-1', title, metadata: {} }]} onNoteSelect={mocks.onNoteSelect} />);
+        });
+        const heading = container.querySelector('h3');
+        expect(heading?.title).toBe(title);
+        expect(heading?.textContent).toBe(title);
+        const row = heading?.parentElement;
+        const selection = row?.querySelector<HTMLInputElement>('input[type="checkbox"][aria-label]');
+        const open = row?.querySelector<HTMLButtonElement>('[aria-label="Open record"]');
+        if (!selection || !open) throw new Error('Gallery action missing');
+        act(() => { selection.click(); });
+        expect(selection.checked).toBe(true);
+        expect(mocks.onNoteSelect).not.toHaveBeenCalled();
+        act(() => { open.click(); });
+        expect(mocks.onNoteSelect).toHaveBeenCalledExactlyOnceWith('page-1');
+        expect(selection.checked).toBe(true);
+    });
+
     it('keeps record creation separate from view settings', () => {
         const onCreateRecord = vi.fn();
         act(() => {
