@@ -195,6 +195,15 @@ function buttonContaining(container: HTMLElement, text: string): HTMLButtonEleme
     return button;
 }
 
+async function dispatchSend(container: HTMLElement): Promise<void> {
+    await act(async () => {
+        buttonContaining(container, 'mail.send_btn')
+            .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        await Promise.resolve();
+        await Promise.resolve();
+    });
+}
+
 describe('MailComposer shared Mail API migration', () => {
     it.each([
         ['blind@example.test', 'blind@example.test'],
@@ -371,9 +380,7 @@ describe('MailComposer shared Mail API migration', () => {
             onDraftSaved,
             onSent,
         });
-        const body = container.querySelector<HTMLTextAreaElement>(
-            'textarea[aria-label="mail-body"]',
-        );
+        const body = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="mail-body"]');
         const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]');
         if (!body || !fileInput) throw new Error('Mail body or attachment input is missing.');
         const attachment = new File(['engine'], 'engine.txt', { type: 'text/plain' });
@@ -386,12 +393,7 @@ describe('MailComposer shared Mail API migration', () => {
             });
             fileInput.dispatchEvent(new Event('change', { bubbles: true }));
         });
-        await act(async () => {
-            buttonContaining(container, 'mail.send_btn')
-                .dispatchEvent(new MouseEvent('click', { bubbles: true }));
-            await Promise.resolve();
-            await Promise.resolve();
-        });
+        await dispatchSend(container);
 
         expect(mocks.sendMailMultipart).toHaveBeenCalledOnce();
         const sendCall = mocks.sendMailMultipart.mock.calls.at(0);
@@ -465,9 +467,7 @@ describe('MailComposer shared Mail API migration', () => {
             replyToMessageId: 'message/42',
             sourceFolder: 'Sent Items',
         });
-        const body = container.querySelector<HTMLTextAreaElement>(
-            'textarea[aria-label="mail-body"]',
-        );
+        const body = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="mail-body"]');
         if (!body) throw new Error('Mail body input is missing.');
 
         await act(async () => {
@@ -482,12 +482,7 @@ describe('MailComposer shared Mail API migration', () => {
             'Create a professional draft about: Meeting',
         );
 
-        await act(async () => {
-            buttonContaining(container, 'mail.send_btn')
-                .dispatchEvent(new MouseEvent('click', { bubbles: true }));
-            await Promise.resolve();
-            await Promise.resolve();
-        });
+        await dispatchSend(container);
 
         expect(mocks.replyMailMultipart).toHaveBeenCalledOnce();
         const replyCall = mocks.replyMailMultipart.mock.calls.at(0);

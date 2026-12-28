@@ -29,6 +29,7 @@ import { TestApiProvider } from '../../../tests/TestApiProvider';
 import LiteraturePage from './LiteraturePage';
 import {
     buttonContaining,
+    click,
     configurationFixture,
     createdReview,
     emptyImport,
@@ -40,6 +41,7 @@ import {
     requiredTextarea,
     search,
     source,
+    submit,
     typeInto,
     work,
 } from './LiteraturePage.test-helpers';
@@ -178,20 +180,6 @@ async function renderPage(): Promise<void> {
         await Promise.resolve();
     });
     await act(async () => {
-        await Promise.resolve();
-    });
-}
-
-async function click(element: HTMLElement): Promise<void> {
-    await act(async () => {
-        element.click();
-        await Promise.resolve();
-    });
-}
-
-async function submit(form: HTMLFormElement): Promise<void> {
-    await act(async () => {
-        form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
         await Promise.resolve();
     });
 }
