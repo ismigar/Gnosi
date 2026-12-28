@@ -87,12 +87,6 @@ body:has(.mail-compose) :is(.gnosi-floating-dock-toggle, .gnosi-floating-action)
   gap: 4px;
 }
 
-.mail-reader__popup {
-  overflow-y: auto;
-  max-height: min(230px, 60dvh);
-  overflow-wrap: anywhere;
-}
-
 @container mail-reader (min-width: 780px) {
   .mail-reader__vault-label { display: inline; }
 }

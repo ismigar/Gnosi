@@ -16,9 +16,9 @@ import {
   emptyMailFolder,
   fetchMailFolders,
   moveMailMessage,
-  starMailMessage,
   trashMailMessage,
 } from '../../../../shared/api/mail';
+import { saveMailStar } from '../../mailStars';
 import { filterOutMailThread, mailListMessageIdentity } from './mailListModel';
 import type {
   BatchMoveMenuState,
@@ -124,6 +124,7 @@ export function useMailListActions({
   const [confirmConfig, setConfirmConfig] = useState<MailListConfirmation>({
     isOpen: false,
   });
+  const pendingStars = useRef(new Set<string>());
   const [moveMenu, setMoveMenu] = useState<MoveMenuState | null>(null);
   const [batchMoveMenu, setBatchMoveMenu] = useState<BatchMoveMenuState | null>(null);
   const foldersCacheRef = useRef<Record<string, readonly MailFolder[]>>({});
@@ -249,13 +250,16 @@ export function useMailListActions({
     const email = account?.email || message.account;
     if (!email) return;
     if (action === 'star') {
-      const starred = !message.is_starred;
-      setMessages((current) => current.map((candidate) => (
-        mailListMessageIdentity(candidate) === mailListMessageIdentity(message)
-          ? { ...candidate, is_starred: starred }
-          : candidate
-      )));
-      await starMailMessage(message.id, email, starred).catch(() => undefined);
+      const identity = mailListMessageIdentity(message);
+      if (pendingStars.current.has(identity)) return;
+      pendingStars.current.add(identity);
+      try {
+        await saveMailStar(message, email, !message.is_starred);
+      } catch {
+        toast.error(t('mail.mark_error', 'Error marking'));
+      } finally {
+        pendingStars.current.delete(identity);
+      }
     } else if (action === 'archive' || action === 'trash') {
       try {
         if (action === 'archive') {

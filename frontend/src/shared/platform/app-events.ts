@@ -96,6 +96,11 @@ export interface AppEventMap {
   readonly 'db-theme-changed': null;
   readonly 'gnosi:hotkeys-changed': null;
   readonly 'gnosi:appearance-changed': null;
+  readonly 'gnosi-mail-star-changed': {
+    readonly scope: string;
+    readonly identity: string;
+    readonly starred: boolean;
+  };
   readonly 'gnosi-mail-dark-body-changed': null;
   readonly 'gnosi:config-changed': null;
   readonly 'gnosi:create-notebook': {

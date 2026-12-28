@@ -242,6 +242,9 @@ export function MailMessageRow({
               }}
             />
           )}
+          {message.is_starred && (
+            <Star aria-hidden="true" className="mail-message-row__star shrink-0 text-[var(--status-warning)]" fill="currentColor" size={14} />
+          )}
           {controller.effectiveConfig.showTimestamp && (
             <span className="text-[12px] font-medium text-[var(--text-secondary)] whitespace-nowrap text-end">
               {formatMailListTimestamp(message.timestamp)}

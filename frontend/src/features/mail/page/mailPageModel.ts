@@ -30,6 +30,7 @@ export interface MailPageMessage {
   readonly id: string;
   readonly imap_folder?: string | null;
   readonly imap_uid?: string | null;
+  readonly is_starred?: boolean | null;
   readonly recipient?: string | readonly string[] | null;
   readonly source?: string | null;
   readonly subject?: string | null;

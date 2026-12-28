@@ -1,4 +1,4 @@
-import { LoadingIndicator, BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { createPortal } from 'react-dom';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { subscribeDocumentEvent } from '../../../shared/platform/browser-events';
@@ -21,7 +21,9 @@ import {
 } from 'lucide-react';
 
 import MailTagPicker from './MailTagPicker';
-import { translateFolderName } from './mailFolderUtils';
+import { MailFolderPopup, MailPopup } from './MailPopup';
+import { navigateMailActions } from './navigateMailActions';
+import { useModalKeyboard } from '../../../shared/hooks/useModalKeyboard';
 import type { MailViewerController } from './useMailViewerController';
 
 
@@ -63,10 +65,20 @@ export function MailViewerToolbar({ controller }: MailViewerToolbarProps) {
   const disclosure = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const actionsId = useId();
+  const actions = useRef<HTMLDivElement>(null);
+  useModalKeyboard({
+    isOpen: expanded,
+    containerRef: actions,
+    trapFocus: true,
+    onClose: () => { setExpanded(false); trigger.current?.focus(); },
+  });
   // Once the disclosure closes, its items have no layout box. Anchor
   // follow-up panels to the persistent trigger, or to the direct action.
-  const popupAnchor = (button: HTMLButtonElement): DOMRect =>
-    (trigger.current?.offsetWidth ? trigger.current : button).getBoundingClientRect();
+  const popupAnchor = (button: HTMLButtonElement): DOMRect => {
+    const anchor = trigger.current?.offsetWidth ? trigger.current : button;
+    anchor.focus({ preventScroll: true });
+    return anchor.getBoundingClientRect();
+  };
   useEffect(() => {
     if (!expanded) return;
     const dismissOutside = (event: Event): void => {
@@ -74,14 +86,7 @@ export function MailViewerToolbar({ controller }: MailViewerToolbarProps) {
     };
     const stopPointer = subscribeDocumentEvent('pointerdown', dismissOutside);
     const stopFocus = subscribeDocumentEvent('focusin', dismissOutside);
-    const stopEscape = subscribeDocumentEvent('keydown', (event) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        setExpanded(false);
-        trigger.current?.focus();
-      }
-    }, true);
-    return () => { stopPointer(); stopFocus(); stopEscape(); };
+    return () => { stopPointer(); stopFocus(); };
   }, [expanded]);
   const toggleTag = (tagId: string): void => {
     const next = controller.activeTagIds.includes(tagId)
@@ -114,6 +119,8 @@ export function MailViewerToolbar({ controller }: MailViewerToolbarProps) {
           <div
             className="mail-reader__actions"
             id={actionsId}
+            onKeyDown={expanded ? navigateMailActions : undefined}
+            ref={actions}
             onClickCapture={(event) => {
               if (expanded && event.target instanceof Element && event.target.closest('button')) {
                 setExpanded(false);
@@ -124,6 +131,7 @@ export function MailViewerToolbar({ controller }: MailViewerToolbarProps) {
             <button
               className="p-2 hover:bg-[var(--sidebar-item-active)] rounded-xl text-[var(--text-secondary)] hover:text-[var(--gnosi-blue)] transition-all flex items-center gap-2 text-sm font-medium"
               onClick={() => { void controller.addToVault(); }}
+              aria-label={t('mail.add_to_vault')}
               title={t('mail.add_to_vault')}
               type="button"
             >
@@ -178,20 +186,13 @@ export function MailViewerToolbar({ controller }: MailViewerToolbarProps) {
                 {controller.moving ? <BusySpinner /> : <FolderInput size={16} />}
               </button>
               {controller.showMove && createPortal((
-                <>
-                  <button aria-label={t('common.close')} className="fixed inset-0" onClick={() => { controller.setShowMove(false); }} style={{ zIndex: 'var(--z-overlay)' }} type="button" />
-                  <div className="mail-reader__popup fixed bg-[var(--bg-primary)] border border-[var(--border-primary)] rounded-xl shadow-lg py-1 w-52 animate-in fade-in zoom-in-95 duration-150" style={{ left: controller.moveMenuPos.x, top: controller.moveMenuPos.y, zIndex: 'var(--z-popover)' }}>
-                    <div className="px-3 py-1.5 text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">{t('mail.move_to_ellipsis', 'Move to...')}</div>
-                    {controller.moveFolders.length === 0 ? (
-                      <div className="px-3 py-2 text-[13px] text-[var(--text-secondary)]"><LoadingIndicator>{t('common.loading', 'Loading...')}</LoadingIndicator></div>
-                    ) : controller.moveFolders.filter((folder) => folder.name !== controller.mailData?.imap_folder).map((folder) => (
-                      <button className="w-full text-left px-3 py-2 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors flex items-center gap-2" key={folder.name} onClick={() => { void controller.moveToFolder(folder.name); }} type="button">
-                        <span className="text-[var(--text-secondary)] text-[10px] font-mono uppercase opacity-60 w-14 shrink-0">{folder.type}</span>
-                        {translateFolderName(folder.name, t)}
-                      </button>
-                    ))}
-                  </div>
-                </>
+                <MailFolderPopup
+                  current={controller.mailData?.imap_folder}
+                  folders={controller.moveFolders}
+                  onClose={() => { controller.setShowMove(false); }}
+                  onMove={controller.moveToFolder}
+                  position={controller.moveMenuPos}
+                />
               ), document.body)}
             </div>
 
@@ -200,22 +201,25 @@ export function MailViewerToolbar({ controller }: MailViewerToolbarProps) {
                 className="p-2 hover:bg-[var(--bg-secondary)] rounded-xl text-[var(--text-secondary)] transition-all flex items-center gap-1"
                 onClick={(event) => {
                   const rect = popupAnchor(event.currentTarget);
-                  controller.setSnoozeMenuPos({ x: Math.min(rect.left, window.innerWidth - 200), y: Math.min(rect.bottom + 4, window.innerHeight - 170) });
+                  controller.setSnoozeMenuPos({ x: Math.max(12, Math.min(rect.left, window.innerWidth - 258)), y: Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - 184)) });
                   controller.setShowSnooze(!controller.showSnooze);
                 }}
                 title={t('mail.snooze')}
                 type="button"
               ><Clock size={16} /></button>
               {controller.showSnooze && createPortal((
-                <>
-                  <button aria-label={t('common.close')} className="fixed inset-0" onClick={() => { controller.setShowSnooze(false); }} style={{ zIndex: 'var(--z-overlay)' }} type="button" />
-                  <div className="mail-reader__popup fixed bg-[var(--bg-primary)] border border-[var(--border-primary)] rounded-xl shadow-lg py-1 w-48 animate-in fade-in zoom-in-95 duration-150" style={{ left: controller.snoozeMenuPos.x, top: controller.snoozeMenuPos.y, zIndex: 'var(--z-popover)' }}>
-                    <div className="px-3 py-1.5 text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">{t('mail.snooze')}</div>
-                    {(['1h', 'tomorrow', 'next_week'] as const).map((option) => (
-                      <button className="w-full text-left px-3 py-2 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors" key={option} onClick={() => { void controller.snooze(option); }} type="button">{t(`mail.snooze_${option}`)}</button>
-                    ))}
-                  </div>
-                </>
+                <MailPopup
+                  className="mail-reader__popup"
+                  label={t('mail.snooze')}
+                  onClose={() => { controller.setShowSnooze(false); }}
+                  style={{ left: controller.snoozeMenuPos.x, top: controller.snoozeMenuPos.y }}
+                >
+                  {(['1h', 'tomorrow', 'next_week'] as const).map((option) => (
+                    <button className="mail-popup__row" key={option} onClick={() => { void controller.snooze(option); }} type="button">
+                      {t(`mail.snooze_${option}`)}
+                    </button>
+                  ))}
+                </MailPopup>
               ), document.body)}
             </div>
 
@@ -225,7 +229,16 @@ export function MailViewerToolbar({ controller }: MailViewerToolbarProps) {
         </div>
       </div>
       <div className="flex items-center gap-1 shrink-0 px-2 border-l border-[var(--border-primary)]">
-        <button className={`p-2 rounded-xl transition-all ${controller.mailData?.is_starred ? 'text-[var(--status-warning)] bg-[var(--bg-secondary)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]'}`} onClick={controller.toggleStar} title={controller.mailData?.is_starred ? t('mail.unstar') : t('mail.star_action')} type="button"><Star fill={controller.mailData?.is_starred ? 'currentColor' : 'none'} size={16} /></button>
+        <button
+          aria-pressed={controller.isStarred}
+          className={`p-2 rounded-xl transition-all ${controller.isStarred ? 'text-[var(--status-warning)] bg-[var(--bg-secondary)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]'}`}
+          disabled={controller.starring}
+          onClick={controller.toggleStar}
+          title={controller.isStarred ? t('mail.unstar') : t('mail.star_action')}
+          type="button"
+        >
+          <Star fill={controller.isStarred ? 'currentColor' : 'none'} size={16} />
+        </button>
         <ToolbarButton className="active:scale-90" onClick={() => { controller.onClose?.(); }} title={t('common.close')}><X size={16} /></ToolbarButton>
       </div>
     </div>

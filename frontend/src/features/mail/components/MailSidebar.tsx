@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 
 import { GnosiToggle } from '../../../shared/ui/settings/SettingsPrimitives';
 import '../../settings/styles/settings-controls.css';
+import { MailComposeButton } from './MailComposeButton';
 import { useMailTags } from '../hooks/useMailTags';
 import { useMailViews } from '../hooks/useMailViews';
 import type {
@@ -153,13 +154,7 @@ export default function MailSidebar({
               size={13}
             />
           </button>
-          <button
-            className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors shrink-0"
-            onClick={onCompose}
-            title={t('mail.compose', 'Compose')}
-          >
-            <Plus size={18} />
-          </button>
+          <MailComposeButton onCompose={onCompose} />
           {showAccountSelector && (
             <div className="absolute top-14 left-2 right-2 z-[var(--z-modal-dropdown)] max-h-[60vh] overflow-y-auto bg-[var(--bg-primary)] border border-[var(--border-primary)] rounded-xl shadow-lg py-1 animate-in fade-in zoom-in-95 duration-150">
               <div className="px-3 py-1.5 text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">

@@ -154,6 +154,26 @@ describe('MailList data loading', () => {
     expect(harness.container.textContent).toContain('Second account item');
   });
 
+  it.each([true, false])('keeps a confirmed star (%s) when a slower account settles until a new fetch', async (starred) => {
+    let finishSecond!: (value: MailMessages) => void;
+    const pending = new Promise<MailMessages>((resolve) => { finishSecond = resolve; });
+    const first = { ...message('same-id'), is_starred: !starred };
+    const second = { ...first, account: 'two@example.com', subject: 'Another account' };
+    mocks.fetchMessages.mockImplementation(query => (
+      query.email === account.email ? Promise.resolve(response([first])) : pending
+    ));
+    await harness.render({ account: null, accounts: [account, { email: second.account }] });
+    const indicators = () => harness.container.querySelectorAll('.mail-message-row__star').length;
+    await harness.click(harness.button(starred ? 'Mark as starred' : 'Remove star'));
+    expect(mocks.star).toHaveBeenCalledWith(first.id, account.email, starred);
+    expect(indicators()).toBe(Number(starred));
+    await act(async () => { finishSecond(response([second])); await pending; });
+    expect(harness.container.textContent).toContain(second.subject);
+    expect(indicators()).toBe(1);
+    await harness.click(harness.button('common.refresh'));
+    expect(indicators()).toBe(starred ? 0 : 2);
+  });
+
   it('keeps successful aggregate rows when another synthetic account fails', async () => {
     mocks.fetchMessages.mockImplementation((query) =>
       query.email === account.email
