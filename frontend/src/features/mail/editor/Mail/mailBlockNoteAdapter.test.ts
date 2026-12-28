@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BlockNoteEditor, type PartialBlock } from '@blocknote/core';
 
+import { plainQuotedBody } from '../../mailQuotes';
 import { blockHasContent, exportMailHtml, parseMailHtml } from './mailBlockNoteAdapter';
 
 
@@ -35,6 +36,14 @@ describe('mailBlockNoteAdapter', () => {
         expect(paragraphs[1]?.textContent).toBe('FirstNext');
         expect(paragraphs[2]?.textContent).toMatch(/^Other words\s+After the div$/);
         expect(paragraphs[3]?.textContent).toBe('Last paragraph');
+    });
+
+    it('aligns paragraphs that resume at an outer quotation level', () => {
+        const editor = BlockNoteEditor.create();
+        const body = plainQuotedBody(' A\n&gt;   B\n\u00a0 C');
+        editor.replaceBlocks(editor.document, parseMailHtml(editor, `<blockquote><p>Header</p>${body}</blockquote>`));
+        const doc = new DOMParser().parseFromString(exportMailHtml(editor), 'text/html');
+        expect([...doc.querySelectorAll('blockquote p')].map(p => p.textContent)).toEqual(['Header', 'A', 'B', 'C']);
     });
 
     it('reopens a legacy draft with editable nested replies and serializes each level once', () => {
