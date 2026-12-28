@@ -259,7 +259,7 @@ export function useMailComposerController({
         to,
       });
       const smtpEmail = fromAccount.smtp_email || fromAccount.email;
-      const result = mode && replyToMessageId
+      const result = mode && mode !== 'forward' && replyToMessageId
         ? await replyMailMultipart(
           replyToMessageId,
           smtpEmail,

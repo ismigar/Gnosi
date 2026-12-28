@@ -311,6 +311,22 @@ describe('MailComposer shared Mail API migration', () => {
         });
     });
 
+    it('sends a forward to its new recipient without replying to the original sender', async () => {
+        const { container } = renderComposer({
+            initialSubject: 'Fwd: Plans', initialTo: 'new@example.test',
+            mode: 'forward', replyToMessageId: 'imap_51',
+        });
+        const body = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="mail-body"]');
+        if (!body) throw new Error('Missing mail body');
+        act(() => { changeValue(body, '<p>FYI</p><blockquote>Message</blockquote>'); });
+        await act(async () => { buttonContaining(container, 'mail.send_btn').click(); await Promise.resolve(); });
+        expect(mocks.replyMailMultipart).not.toHaveBeenCalled();
+        const form = mocks.sendMailMultipart.mock.calls[0]?.[1];
+        expect(form?.get('to')).toBe('new@example.test');
+        expect(form?.get('subject')).toBe('Fwd: Plans');
+        expect(form?.get('body')).toContain('<blockquote>Message</blockquote>');
+    });
+
     it('sends the original FormData and clears the saved draft after success', async () => {
         const onClose = vi.fn();
         const onDraftSaved = vi.fn();
