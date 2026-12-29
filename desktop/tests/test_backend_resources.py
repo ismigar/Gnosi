@@ -804,7 +804,8 @@ elif args[:2] == ['-m', 'PyInstaller']:
     sys.path.insert(0, str(Path(os.environ['FIXTURE_HELPER']).parent))
     import backend_resources
     plan = backend_resources.build_plan(Path(os.environ['FIXTURE_REPOSITORY']))
-    bundle = Path.cwd() / 'dist/cervell_backend/_internal'
+    dist = Path(args[args.index('--distpath') + 1]) if '--distpath' in args else Path.cwd() / 'dist'
+    bundle = dist / 'cervell_backend/_internal'
     for name in plan.resources:
         output = bundle / name
         output.parent.mkdir(parents=True, exist_ok=True)
@@ -900,6 +901,7 @@ def test_real_shell_with_simulated_build_commands_and_paths_with_spaces(
     python_calls = [entry[1] for entry in events if entry[0] == "python"]
     smoke = [args for args in python_calls if args[0].endswith("smoke-packaged-backend.py")]
     assert not list(temp.iterdir()), "unique temporary build environment was not cleaned"
+    assert not (desktop / "python-build/dist").exists()
     if failure:
         assert result.returncode != 0, result.stdout + result.stderr
         assert not smoke

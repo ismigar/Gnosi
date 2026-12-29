@@ -588,3 +588,24 @@ Unexpected or interrupted quarantine contents are retained for investigation;
 never sweep these directories blindly. All installers must honor the shared lock;
 this helper is not a security boundary against arbitrary code running as the same
 user. Do not run an independent recursive cache or backup purge around this procedure.
+
+## Local macOS temporary files
+
+PyInstaller's intermediate collection lives inside the build's disposable
+environment. The verified bundle in `desktop/dist-python` remains available to
+Electron after the build.
+
+For a developer Mac with the checkout at `~/Projectes/Gnosi`, run
+`python3.11 -I desktop/scripts/local_temp_retention.py` for a dry run. The same
+command with `--apply` can run daily as a user LaunchAgent from an independent
+copy of the script. It takes the installer lock and checks local process activity
+before deletion. It leaves registered preview records, logs, captures, release
+history, install stages, rollback archives and packaged installers in place.
+
+Only inactive generated web output (public and empty work directories) is
+eligible one day after preview expiry. Interrupted previews need a matching
+service descriptor and three days of inactivity. Old backend and frontend
+build outputs must be Git-ignored, untracked and inactive for three days.
+Only the main checkout and its registered worktrees in `.tmp/worktrees`
+or `~/.codex/worktrees/*/Gnosi` participate. Rebuild before packaging again.
+The separate installation retention procedure above still applies.
