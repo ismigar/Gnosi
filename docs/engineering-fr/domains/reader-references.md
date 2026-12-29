@@ -2,6 +2,10 @@
 status: implemented
 last_verified: 2026-10-17
 source_paths:
+  - backend/domains/vault/citations/apple_books_api.py
+  - backend/domains/vault/citations/apple_reading.py
+  - backend/services/resource_kind.py
+  - backend/tests/test_apple_books.py
   - backend/services/podcast_brief_review.py
   - backend/services/podcast_automatic.py
   - backend/services/podcast_brief_edits.py
@@ -668,3 +672,7 @@ Chaque décision du réviseur correspond à un passage. Gnosi enregistre chaque 
 ### Modifier un index de ressource généré
 
 L’éditeur visuel affiche les titres, les idées et les sous-notes de l’index sous forme de blocs modifiables. Le chevron déplie les sous-notes sans ouvrir la vue code. L’enregistrement préserve le Markdown, les liens et les citations. Les plans personnalisés qui ne peuvent pas être représentés sans risque restent affichés dans l’aperçu et peuvent être modifiés dans la vue code. Cela modifie le texte de l’index, pas les notes de lecture liées.
+
+### Importation depuis Apple Books
+
+Sous macOS, l’application de bureau peut afficher les fichiers et les achats sans les importer. Choisissez une référence ou une copie pour les éléments sélectionnés. Avant l’enregistrement, Gnosi vérifie à nouveau la table de ressources active et applique le modèle du type détecté. La copie des livres protégés est impossible. Le suivi de lecture nécessite une ressource liée. Si la vérification en arrière-plan ne peut pas lire les métadonnées locales, elle signale leur indisponibilité.

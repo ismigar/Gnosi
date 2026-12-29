@@ -2,6 +2,9 @@
 status: implemented
 last_verified: 2026-10-30
 source_paths:
+  - backend/domains/agent/operation_graph.py
+  - backend/agent/behavior/operations/editing/SKILL.md
+  - frontend/src/features/vault/editor/articleBold.test.tsx
   - backend/services/workspace_speech.py
   - backend/domains/agent/routes/workspace_speech.py
   - frontend/src/shared/speech
@@ -1816,3 +1819,7 @@ In `adaptive` model-routing mode, `backend/services/agent_model_strategy.py` res
 An action request can propose a write. The agent needs a tool result to report success. For `bulk_apply_template`, the index narrows the search. Gnosi checks the selected rows against the current files and presents a confirmation tied to the template and row revisions, including sidecar flags.
 
 Execution checks the revisions again. The writer compares the template it actually reads and checks each row under its write lock using `expected_etags`. A changed template stops the operation. A concurrent row edit is preserved and reported as a conflict. Other rows may succeed. Review the results and refresh the selection before retrying.
+
+### Emphasizing an article
+
+The Editor profile can use an ordered list of models. For bold emphasis, the model chooses identifiers for passages from the article. The editor previews the selection in source order and applies formatting to the original text. The 15–20% target guides selection. Check that the highlighted passages convey complete ideas and the underlying text stays intact.

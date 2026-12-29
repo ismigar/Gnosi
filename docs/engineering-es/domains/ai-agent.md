@@ -2,6 +2,9 @@
 status: implemented
 last_verified: 2026-10-30
 source_paths:
+  - backend/domains/agent/operation_graph.py
+  - backend/agent/behavior/operations/editing/SKILL.md
+  - frontend/src/features/vault/editor/articleBold.test.tsx
   - backend/services/workspace_speech.py
   - backend/domains/agent/routes/workspace_speech.py
   - frontend/src/shared/speech
@@ -1925,3 +1928,7 @@ En modo de enrutamiento de modelos `adaptive`, `backend/services/agent_model_str
 Una orden puede generar una propuesta de escritura. Para afirmar que ha tenido éxito, el agente necesita el resultado de una herramienta. Para `bulk_apply_template`, el índice acota la búsqueda. Gnosi comprueba las filas seleccionadas en los archivos actuales y vincula la confirmación a las revisiones de la plantilla y las filas, incluidos los indicadores de los metadatos auxiliares.
 
 Al ejecutar la orden se vuelven a comprobar las revisiones. El servicio compara la plantilla que lee y comprueba cada fila bajo el bloqueo de escritura con `expected_etags`. Si cambia la plantilla, la operación se detiene. Una edición concurrente se conserva y se comunica como conflicto. Las demás filas pueden actualizarse. Revise los resultados y actualice la selección antes de volver a intentarlo.
+
+### Ideas en negrita en un artículo
+
+El perfil Editor puede utilizar una lista ordenada de modelos. Para destacar ideas en negrita, el modelo elige identificadores de pasajes del artículo. El editor muestra la selección en el orden original y aplica el formato al texto de partida. El objetivo del 15–20 % orienta la selección. Comprueba que los pasajes destacados expresen ideas completas y que el texto se conserve íntegro.

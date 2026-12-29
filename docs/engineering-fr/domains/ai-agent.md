@@ -2,6 +2,9 @@
 status: implemented
 last_verified: 2026-10-30
 source_paths:
+  - backend/domains/agent/operation_graph.py
+  - backend/agent/behavior/operations/editing/SKILL.md
+  - frontend/src/features/vault/editor/articleBold.test.tsx
   - backend/services/workspace_speech.py
   - backend/domains/agent/routes/workspace_speech.py
   - frontend/src/shared/speech
@@ -1951,3 +1954,7 @@ En mode de routage de modèles `adaptive`, `backend/services/agent_model_strateg
 Une demande peut déclencher une proposition d’écriture. L’agent doit disposer du résultat d’un outil pour annoncer la réussite. Pour `bulk_apply_template`, l’index limite la recherche. Gnosi vérifie les lignes sélectionnées dans les fichiers actuels et lie la confirmation aux versions du modèle et des lignes, y compris les indicateurs des métadonnées annexes.
 
 Les versions sont vérifiées à nouveau lors de l’exécution. Le service compare le modèle lu et vérifie chaque ligne sous verrou d’écriture avec `expected_etags`. Une modification du modèle arrête l’opération. Une modification concurrente reste intacte et donne lieu à un conflit. Les autres lignes peuvent être mises à jour. Vérifiez les résultats et actualisez la sélection avant de réessayer.
+
+### Mise en gras dans un article
+
+Le profil Editor peut utiliser une liste ordonnée de modèles. Pour la mise en gras, le modèle choisit des identifiants de passages de l’article. L’éditeur présente la sélection dans l’ordre du texte original et applique la mise en forme à ce texte. La cible de 15 à 20 % guide la sélection. Vérifiez que les passages en gras expriment des idées complètes et que le texte reste intact.

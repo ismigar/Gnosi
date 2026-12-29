@@ -2,6 +2,10 @@
 status: implemented
 last_verified: 2026-10-17
 source_paths:
+  - backend/domains/vault/citations/apple_books_api.py
+  - backend/domains/vault/citations/apple_reading.py
+  - backend/services/resource_kind.py
+  - backend/tests/test_apple_books.py
   - backend/services/podcast_brief_review.py
   - backend/services/podcast_automatic.py
   - backend/services/podcast_brief_edits.py
@@ -623,3 +627,7 @@ Cada decisión del revisor corresponde a un pasaje. Gnosi guarda cada observaci�
 ### Editar un índice de recurso generado
 
 El editor visual muestra los títulos, las ideas y las subnotas del índice como bloques editables. La flecha despliega las subnotas sin abrir la vista de código. Al guardar se conservan Markdown, los enlaces y las citas. Los esquemas personalizados que no se pueden representar con seguridad se muestran en la vista previa y se pueden editar en la vista de código. Esto modifica el texto del índice, no las notas de lectura enlazadas.
+
+### Importación desde Apple Books
+
+En macOS, la aplicación de escritorio puede listar archivos y compras sin importarlos. Para los elementos seleccionados puedes elegir entre una referencia y una copia. Antes de guardar, Gnosi vuelve a comprobar la tabla de Recursos activa y aplica la plantilla del tipo detectado. Los libros protegidos no se pueden copiar. Para actualizar la lectura hace falta un recurso vinculado. Si la comprobación en segundo plano no puede leer los metadatos locales, indica que no están disponibles.

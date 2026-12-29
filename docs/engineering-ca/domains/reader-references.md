@@ -2,6 +2,10 @@
 status: implemented
 last_verified: 2026-10-17
 source_paths:
+  - backend/domains/vault/citations/apple_books_api.py
+  - backend/domains/vault/citations/apple_reading.py
+  - backend/services/resource_kind.py
+  - backend/tests/test_apple_books.py
   - backend/services/podcast_brief_review.py
   - backend/services/podcast_automatic.py
   - backend/services/podcast_brief_edits.py
@@ -674,3 +678,7 @@ Cada decisió del revisor correspon a un passatge. Gnosi desa cada observació n
 ### Editar un índex de recurs generat
 
 L’editor visual mostra els títols, les idees i les subnotes de l’índex generat com a blocs editables. La fletxa desplega les subnotes sense obrir la vista codi. En desar es conserven el Markdown, els enllaços i les cites. Els esquemes personalitzats que no es poden representar amb seguretat continuen a la previsualització i es poden editar en vista codi. Això modifica el text de l’índex, no les fitxes de lectura enllaçades.
+
+### Importació des d’Apple Books
+
+Al macOS, l’aplicació d’escriptori pot llistar fitxers i compres sense importar-los. Per als elements seleccionats pots triar entre una referència i una còpia. Abans de desar-los, Gnosi torna a comprovar la taula de Recursos activa i aplica la plantilla del tipus detectat. Els llibres protegits no es poden copiar. Per actualitzar la lectura cal un recurs vinculat. Si la comprovació en segon pla no pot llegir les metadades locals, indica que no estan disponibles.
