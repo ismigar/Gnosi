@@ -215,7 +215,7 @@ describe('MetadataLookupModal', () => {
         expect(lookupMetadata).not.toHaveBeenCalled();
     });
 
-    it('forwards the resolved ISBN metadata with the original PDF', async () => {
+    it.each(['pdf', 'epub'])('forwards the resolved ISBN metadata with the original %s', async extension => {
         const isbn = '9780306406157';
         recognizePdf.mockResolvedValue({
             error: null, identifiers: { isbn }, source: 'openlibrary',
@@ -225,7 +225,8 @@ describe('MetadataLookupModal', () => {
         await render(<MetadataLookupModal isOpen mode="create" onCreate={onCreate} />);
         const input = document.body.querySelector<HTMLInputElement>('input[type="file"]');
         if (!input) throw new Error('Missing PDF input');
-        const file = new File(['pdf'], 'report.pdf', { type: 'application/pdf' });
+        expect(input.accept.split(',')).toContain(`.${extension}`);
+        const file = new File([extension], `report.${extension}`, { type: extension === 'pdf' ? 'application/pdf' : 'application/epub+zip' });
         Object.defineProperty(input, 'files', { value: [file] });
         await act(async () => {
             input.dispatchEvent(new Event('change', { bubbles: true }));

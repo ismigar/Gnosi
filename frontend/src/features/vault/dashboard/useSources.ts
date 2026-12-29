@@ -75,7 +75,8 @@ export function useSources(context: Context) {
                 const targetName = typeof fileConfig.name_pattern === 'string'
                     ? interpolateNamePattern(fileConfig.name_pattern, initialMeta)
                     : '';
-                toast.loading(t('metadata_lookup.saving_file', { defaultValue: 'Saving the PDF…' }), { id: progressId });
+                const isEpub = /\.epub$/i.test(sourceFile.name) || sourceFile.type === 'application/epub+zip';
+                toast.loading(t('metadata_lookup.saving_file', { defaultValue: 'Saving the file…' }), { id: progressId });
                 const uploaded = await uploadVaultInsertFile(sourceFile, {
                     propertyName: fileFieldName,
                     storageFolder,
@@ -83,7 +84,7 @@ export function useSources(context: Context) {
                     targetName,
                 });
                 initialMeta[fileFieldName] = uploaded.url || uploaded.path;
-                if (!initialMeta.cover) {
+                if (!initialMeta.cover && !isEpub) {
                     try {
                         toast.loading(t('metadata_lookup.creating_cover', { defaultValue: 'Creating the cover…' }), { id: progressId });
                         const { createPdfCover } = await import('../../../shared/resources/pdfCover');

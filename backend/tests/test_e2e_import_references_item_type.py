@@ -138,3 +138,46 @@ def test_zotero_import_retains_collection_paths_in_the_saved_resource(client, ta
     assert repeat.status_code == 200, repeat.text
     assert repeat.json()["created"] == 0
     assert repeat.json()["skipped"] == 1
+
+
+def test_import_applies_matching_template(client, table):
+    template = client.post("/api/vault/pages", json={
+        "title": "Book model", "content": "## Reading notes",
+        "metadata": {"table_id": table["id"], "database_table_id": table["id"],
+                     "is_template": True, "Item Type": "Llibre", "icon": "📚"},
+    })
+    assert template.status_code == 200, template.text
+    result = client.post(
+        f"/api/vault/import-references?table_id={table['id']}&fmt=auto",
+        files={"file": ("sample.bib", b"@book{newbook, title={Example volume}}", "text/plain")},
+    ).json()
+    assert result["created"] == 1, result
+    page = client.get("/api/vault/pages/" + result["items"][0]["id"]).json()
+    assert page["content"].strip() == "## Reading notes", page
+    assert page["metadata"]["icon"] == "📚"
+    assert not page["metadata"].get("is_template")
+
+
+def test_upload_recognizes_report_and_epub(client, table, tmp_path):
+    from pypdf import PdfWriter
+
+    from backend.tests.test_apple_books import package
+    from backend.domains.vault.citations.apple_books import inspect_book
+    from backend.services.csl_type_resolver import resolve_zotero_type
+
+    pdf = PdfWriter()
+    pdf.add_blank_page(120, 160)
+    pdf.add_metadata({"/Title": "Informe anual de mobilitat"})
+    pdf.write(tmp_path / "edition.pdf")
+    package(tmp_path / "edition.epub")
+    for filename, media, kind in (("edition.pdf", "application/pdf", "report"),
+                                  ("edition.epub", "application/epub+zip", "book")):
+        inspected = inspect_book("example", tmp_path / filename, copy=True)
+        assert inspected.item_type == kind
+        result = client.post("/api/vault/recognize-pdf", files={"file": (filename, inspected.content, media)})
+        assert result.status_code == 200, result.text
+        suggestion = result.json()["suggested"]
+        assert resolve_zotero_type(suggestion["Item Type"]) == kind
+        assert suggestion["Title"] == inspected.title
+        if kind == "book":
+            assert suggestion["ISBN"] == "9780306406157"

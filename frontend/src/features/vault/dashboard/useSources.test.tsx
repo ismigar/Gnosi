@@ -87,7 +87,7 @@ describe('source resource creation', () => {
         const creating = controller.handleCreateFromSource('references', { Title: 'Report' }, sourceFile);
         expect(toast.loading).toHaveBeenLastCalledWith('Preparing the resource…');
         catalog.resolve([]);
-        await vi.waitFor(() => { expect(toast.loading).toHaveBeenLastCalledWith('Saving the PDF…', { id: 'creation-progress' }); });
+        await vi.waitFor(() => { expect(toast.loading).toHaveBeenLastCalledWith('Saving the file…', { id: 'creation-progress' }); });
         upload.resolve({ url: 'Assets/Files/report.pdf', path: 'Assets/Files/report.pdf' });
         await vi.waitFor(() => { expect(createPdfCover).toHaveBeenCalled(); });
         expect(toast.loading).toHaveBeenLastCalledWith('Creating the cover…', { id: 'creation-progress' });
@@ -152,6 +152,20 @@ describe('source resource creation', () => {
             });
         },
     );
+
+    it('attaches an EPUB using its typed template without rendering a PDF cover', async () => {
+        vi.mocked(fetchVaultPagesByTable).mockResolvedValue([template('book', 'Llibre')]);
+        vi.mocked(fetchVaultPage).mockResolvedValue({
+            id: 'book', title: 'Book', content: '## Notes', folder: '', etag: 'etag', metadata: {},
+        });
+        vi.mocked(uploadVaultInsertFile).mockResolvedValue({ path: 'Library/book.epub', url: null });
+        await controller.handleCreateFromSource('references', { Title: 'Example', 'Item Type': 'book' },
+            new File(['epub'], 'book.epub'));
+        expect(createPdfCover).not.toHaveBeenCalled();
+        expect(vi.mocked(createVaultPage).mock.calls[0]?.[0]).toMatchObject({
+            content: '## Notes', metadata: { PDF: 'Library/book.epub', 'Item Type': 'book' },
+        });
+    });
 
     it('attaches the PDF and saves its rendered cover before creating the page', async () => {
         await controller.handleCreateFromSource('references', { Title: 'Report' }, sourceFile);

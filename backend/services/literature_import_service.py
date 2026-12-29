@@ -314,7 +314,8 @@ async def import_works(
     context: WorkspaceContext, *, notebook_id: str = "", notebook_title: str = "",
 ) -> dict[str, Any]:
     """Deduplicate and import selected works inside one per-process atomic lock."""
-    from backend.api.vault_routes import create_page, ensure_reference_table_schema, get_reference_table_id
+    from backend.api.vault_routes import _REFERENCES_IO_DEPENDENCIES, create_page, ensure_reference_table_schema, get_reference_table_id
+    from backend.domains.vault.citations.import_templates import ImportTemplates
     from backend.domains.vault.schemas.pages import PageSaveRequest
     from backend.services.notebook_service import add_resources, create_notebook
 
@@ -348,6 +349,10 @@ async def import_works(
             # Keep strict deduplication: unavailable metadata is not evidence of absence.
             existing = await asyncio.to_thread(_existing_resources, table_id)
             await asyncio.to_thread(ensure_schema, table_id)
+            deps = _REFERENCES_IO_DEPENDENCIES
+            registry = await asyncio.to_thread(deps.load_registry)
+            table = next((t for t in registry.get("tables", []) if t.get("id") == table_id), {"id": table_id})
+            templates = ImportTemplates(table, deps, deps.item_type_catalog_names(table, registry))
             for work in selected:
                 key = deterministic_key(work)
                 if key and key in existing:
@@ -357,7 +362,10 @@ async def import_works(
                         resource_ids.append(str(row["resource_id"]))
                     continue
                 metadata = work_to_resources(work)
-                created = await save_page(PageSaveRequest(title=str(work.get("title") or "Untitled academic work")[:500], content=str(work.get("abstract") or ""), metadata={"database_table_id": table_id, "table_id": table_id, **metadata}), background_tasks, context)
+                page = PageSaveRequest(title=str(work.get("title") or "Untitled academic work")[:500],
+                                       content=str(work.get("abstract") or ""),
+                                       metadata={**metadata, "database_table_id": table_id, "table_id": table_id})
+                created = await save_page(await asyncio.to_thread(templates.apply, page), background_tasks, context)
                 row = {"work_id": work.get("id"), "resource_id": created.get("id"), "title": created.get("title") or work.get("title"), "created": True}
                 imported.append(row)
                 if key:
