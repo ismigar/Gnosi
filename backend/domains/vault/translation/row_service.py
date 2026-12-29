@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 from fastapi import BackgroundTasks, HTTPException
 
+from backend.domains.vault.translation.metadata_io import source_appearance
 from backend.domains.vault.registry.records import is_record
 from backend.domains.vault.schemas.pages import PagePatchRequest, PageSaveRequest
 from backend.domains.vault.translation.adapters import DetectLanguage
@@ -547,6 +548,7 @@ async def translate_row(
             fields,
             title_is_translatable,
         )
+        fields.metadata.update(source_appearance(metadata))
         fields.metadata["translation_provider"] = (
             "mixed" if len(fields.providers) > 1 else next(iter(fields.providers), "placeholder")
         )

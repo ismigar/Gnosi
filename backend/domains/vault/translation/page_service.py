@@ -10,6 +10,7 @@ from pathlib import Path
 
 from fastapi import BackgroundTasks, HTTPException
 
+from backend.domains.vault.translation.metadata_io import source_appearance
 from backend.domains.vault.registry.records import is_object_list
 from backend.domains.vault.schemas.pages import PagePatchRequest, PageSaveRequest
 from backend.domains.vault.translation.adapters import DetectLanguage
@@ -89,12 +90,14 @@ def _translate_content(
 
 
 def _translation_metadata(
+    source: Metadata,
     page_id: str,
     source_language: str,
     target_language: str,
     providers: set[str],
 ) -> Metadata:
     return {
+        **source_appearance(source),
         "translation_lang": target_language,
         "translation_source_lang": source_language,
         "translation_origin_id": page_id,
@@ -207,6 +210,7 @@ async def translate_page(
                 body=translated_body,
                 providers=providers,
                 metadata=_translation_metadata(
+                    metadata,
                     page_id,
                     source_language,
                     language,
