@@ -6,6 +6,7 @@ import asyncio
 import os
 import stat
 import sys
+from collections.abc import Callable
 from contextlib import ExitStack
 from contextvars import ContextVar
 from functools import lru_cache
@@ -266,7 +267,7 @@ class NativeStampBatch(ExitStack):
 
 
 @lru_cache(maxsize=1)
-def _generation_reader():
+def _generation_reader() -> Callable[..., int]:
     import ctypes
     return ctypes.CDLL(None).getattrlistat
 

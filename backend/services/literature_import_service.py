@@ -33,6 +33,7 @@ from backend.services.workspace_service import WorkspaceContext
 
 
 if TYPE_CHECKING:
+    from backend.domains.vault.citations.export_contracts import ReferenceTable
     from backend.domains.vault.pages.index_service import PageCacheEntry
 
 
@@ -351,7 +352,8 @@ async def import_works(
             await asyncio.to_thread(ensure_schema, table_id)
             deps = _REFERENCES_IO_DEPENDENCIES
             registry = await asyncio.to_thread(deps.load_registry)
-            table = next((t for t in registry.get("tables", []) if t.get("id") == table_id), {"id": table_id})
+            fallback: ReferenceTable = {"id": table_id}
+            table = next((t for t in registry.get("tables", []) if t.get("id") == table_id), fallback)
             templates = ImportTemplates(table, deps, deps.item_type_catalog_names(table, registry))
             for work in selected:
                 key = deterministic_key(work)
