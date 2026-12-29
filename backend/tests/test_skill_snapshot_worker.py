@@ -295,11 +295,7 @@ def test_stop_while_the_new_child_is_being_registered(provider, monkeypatch, fin
     asyncio.run(scenario())
 
 
-def test_acquisition_reuses_workers_but_rereads_replaced_metadata(provider, monkeypatch):
-    from dataclasses import replace
-    from types import SimpleNamespace
-    from backend.domains.vault.citations import bookshop_api
-    from backend.tests.test_citation_io_response_contract import _dependencies
+def test_resource_reads_reuse_workers_but_reread_replaced_metadata(provider, monkeypatch):
     from backend.utils import metadata_io
 
     root = provider.parent.resolve()
@@ -307,19 +303,19 @@ def test_acquisition_reuses_workers_but_rereads_replaced_metadata(provider, monk
     for path in paths.values():
         path.write_text("9780306406157")
     monkeypatch.setattr(metadata_io, "is_native_vault_file", lambda *args: True)
-    pages = [SimpleNamespace(id=key, path=str(path), resolved_table_id="refs", metadata={"Title": key})
-             for key, path in paths.items()]
-    deps = replace(_dependencies(root), page_snapshot=lambda: pages, find_page=paths.get,
-                   parse_frontmatter=lambda text, path: ({"Title": path.stem, "ISBN": text}, ""),
-                   load_registry=lambda: {"tables": [{"id": "refs", "properties": []}]})
-    assert bookshop_api.shelf(deps, "refs", fresh=True).books[0].isbn == "9780306406157"
+
+    def read_batch():
+        with snapshots.reads.metadata_batch():
+            return [metadata_io.read_vault_text(path, root=root) for path in paths.values()]
+
+    assert read_batch() == ["9780306406157"] * len(paths)
     target = paths["0"]
     before = target.stat()
     replacement = root / "new"
     replacement.write_text("9780140328721")
     os.utime(replacement, ns=(before.st_atime_ns, before.st_mtime_ns))
     replacement.replace(target)
-    assert bookshop_api.shelf(deps, "refs", fresh=True).books[0].isbn == "9780140328721"
+    assert read_batch()[0] == "9780140328721"
     assert 1 <= len(_events(root, "worker")) <= 2
     assert not _events(root, "cli")
     assert not coordinated.batch_snapshots.get()

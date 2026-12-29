@@ -83,6 +83,7 @@ class Matches:
         self.bound: set[str] = set()
 
     def add(self, data: Metadata, page_id: str = "") -> None:
+        # Existing resources may have secondary ISBNs and an exact store identity.
         editions = data.get("bookshop_editions")
         if isinstance(editions, list):
             for entry in editions:

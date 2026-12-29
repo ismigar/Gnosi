@@ -183,7 +183,7 @@ def test_upload_recognizes_report_and_epub(client, table, tmp_path):
             assert suggestion["ISBN"] == "9780306406157"
 
 
-def test_books_and_bookshop_select_templates_before_creating_records(client, table, tmp_path, monkeypatch):
+def test_apple_books_selects_templates_before_creating_records(client, table, tmp_path, monkeypatch):
     from types import SimpleNamespace
 
     from pypdf import PdfWriter
@@ -224,15 +224,15 @@ def test_books_and_bookshop_select_templates_before_creating_records(client, tab
     assert imported.json()[0]["outcome"] == "reference"
     assert client.post("/api/vault/apple-books", json=selection, headers=headers).json()[0]["outcome"] == "duplicate"
 
-    acquisition = {"table_id": table["id"], "edition": {
-        "title": "The estuary", "author": "A Writer", "year": "2024", "isbn": "9780140328721",
-        "vendor": "Other", "format": "paper", "code": "edition1",
-    }}
-    endpoint = "/api/vault/bookshop/acquisitions"
-    result = client.post(endpoint, json=acquisition)
+    from backend.tests.test_apple_books import package
+
+    package(tmp_path / "reading.epub")
+    selection["selected"] = [key for key, path in apple_books.inventory().items() if path.name == "reading.epub"]
+    result = client.post("/api/vault/apple-books", json=selection, headers=headers)
     assert result.status_code == 200, result.text
-    assert client.post(endpoint, json=acquisition).json()["id"] == result.json()["id"]
-    for title, label, content in (("The estuary", "Llibre", "## Reading notes"),
+    assert result.json()[0]["outcome"] == "reference"
+    assert client.post("/api/vault/apple-books", json=selection, headers=headers).json()[0]["outcome"] == "duplicate"
+    for title, label, content in (("La plaça", "Llibre", "## Reading notes"),
                                   ("Informe de mobilitat", "Informe", "## Findings")):
         record, = [item for item in _frontmatters() if item.get("title") == title]
         assert record["Item Type"] == label

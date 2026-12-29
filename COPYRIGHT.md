@@ -1,34 +1,12 @@
-# Copyright and external bookshops
+# Copyright and library imports
 
-Gnosi is a research workspace. The licence for its source code does not grant
-rights to third-party books, covers or other material. Use authorised sources,
-respect access conditions and only import files you have the right to use.
-A store listing or a purchase does not automatically grant the right to
-download, copy, redistribute or bypass protection on a file.
+The licence for Gnosi's source code does not grant rights to third-party books,
+covers or other material. Only import files you are authorised to use. Check
+the terms for the specific edition before saving or sharing it.
 
-## Choose a bookshop
-
-In **Resources → Bookshop → My bookshops**, add a web shortcut or choose an
-integrated catalogue. A new profile starts with neither. You can still record
-a purchase, open an existing resource and import your own authorised files.
-The Apple Books library import in **Acquisitions** is separate from search.
-
-- **Web shortcut.** Search an authorised site in your browser. Copy its HTTPS
-  search URL, replacing the search text with the literal token `{query}`.
-  For example, `https://example.org/search?q={query}` illustrates the syntax
-  using a reserved example domain. Use the actual search address of your
-  local bookshop, library or publisher. A fixed URL opens unchanged. For an
-  edition you can also use `{titol}`, `{autor}` and `{isbn}` for its title, author
-  and ISBN. Do not include passwords, access tokens or private links.
-  Check the destination domain before you click. The link opens in the browser,
-  where the destination receives the values in the URL and its own terms apply.
-- **Integrated catalogue.** Pressing Search sends the query through the Gnosi
-  backend to the catalogues you have enabled. Choosing only web shortcuts
-  keeps this search out of the catalogue API.
-- **Personal settings.** The list is stored in this app or browser on this
-  device, scoped to the current account and workspace. It is not a shared
-  directory. Anyone with access to the same unlocked profile may see it.
-  Disabling or removing a source leaves saved books and reading data intact.
+Apple Books import on macOS works with your local library. A reference records
+metadata without copying the book. Importing an accessible file creates a copy
+in Resources. Respect content protections and the terms of access.
 
 ## Report a concern
 
@@ -43,7 +21,7 @@ The Apple Books library import in **Acquisitions** is separate from search.
   information. Read [GitHub's instructions](https://docs.github.com/en/site-policy/content-removal-policies/guide-to-submitting-a-dmca-takedown-notice)
   before submitting.
 - For a file or page on a third-party website, contact the site's operator.
-  Gnosi maintainers cannot remotely inspect or remove a personal shortcut.
+  Maintainers cannot remove material hosted by other services.
 
 ## Maintainer review
 

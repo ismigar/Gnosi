@@ -197,6 +197,20 @@ async function submit(form: HTMLFormElement): Promise<void> {
 }
 
 describe('LiteraturePage', () => {
+    it('offers bibliographic research and reviews, with manual capture on return', async () => {
+        await renderPage();
+        const page = requiredContainer();
+        const tabs = Array.from(page.querySelectorAll<HTMLButtonElement>('.literature-page__tabs button'));
+        expect(tabs.map(tab => tab.textContent.trim())).toEqual([
+            'literature.tabs.search', 'literature.tabs.reviews',
+        ]);
+        await act(async () => { tabs[1]?.click(); await Promise.resolve(); });
+        expect(tabs[1]?.classList.contains('is-active')).toBe(true);
+        await act(async () => { tabs[0]?.click(); await Promise.resolve(); });
+        expect(tabs[0]?.classList.contains('is-active')).toBe(true);
+        expect(requiredInput(page, 'input[aria-label="literature.manual.value"]').value).toBe('');
+    });
+
     it('localizes a catalog failure during manual ISBN capture', async () => {
         vi.mocked(captureLiteratureWork).mockRejectedValueOnce(new GnosiApiError(
             new Response(null, { status: 404 }), { detail: 'isbn_lookup_unavailable' },

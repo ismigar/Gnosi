@@ -14,7 +14,6 @@ from pydantic import BaseModel
 
 from backend.api.literature_pdf_routes import router as result_pdf_router
 from backend.api.literature_research_routes import register_research_routes
-from backend.domains.literature import bookshop
 from backend.domains.literature.schemas import (
     ActivityRequest,
     AiOperationRequest,
@@ -65,14 +64,6 @@ from backend.services.workspace_service import WorkspaceContext, require_role
 
 router = APIRouter(prefix="/api/vault/literature", tags=["Literature"])
 ResponseModelT = TypeVar("ResponseModelT", bound=BaseModel)
-
-
-# The scoped client must fail closed on older servers that ignore extra fields.
-@router.post("/bookshop/search")
-@router.post("/bookshop")
-async def search_bookshop(payload: bookshop.BookQuery,
-                          context: WorkspaceContext = Depends(require_role("viewer"))) -> bookshop.BookSearch:
-    return await bookshop.search(payload.query, payload.sources)
 
 
 class CitationNeighborOptions(TypedDict, total=False):

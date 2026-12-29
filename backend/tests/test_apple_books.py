@@ -1,6 +1,7 @@
 """Desktop book discovery and selection with a disposable reference table."""
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import io
 import zipfile
@@ -9,6 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
 from fastapi import APIRouter, BackgroundTasks, FastAPI
 from fastapi.testclient import TestClient
 from PIL import Image
@@ -243,3 +245,38 @@ def test_library_aliases_do_not_escape_or_shadow_existing_files(tmp_path):
     assert _renamed_epub(root, "b.epub") == "b.epub"
     (root / "a.epub").touch()
     assert _renamed_epub(root, "a.epub") == "a.epub"
+
+
+def test_apple_import_matches_secondary_edition_and_binds_only_exact_store_id(monkeypatch, tmp_path):
+    from backend.domains.vault.api import pages_queries
+    from backend.domains.vault.citations import apple_books_api as apple
+    from backend.domains.vault.pages import preview_routes
+
+    data = {"Title": "A", "ISBN": "9780306406157", "bookshop_editions": [
+        {"title": "B", "isbn": "9780140328721", "vendor": "Apple Books", "code": "12345"}]}
+    matches = apple.Matches()
+    matches.add(data, "one")
+    assert matches.has(apple.library.Book("new", "new.epub", "A", "local", isbn="9780140328721"))
+    assert not matches.link_target("12346")
+    assert matches.link_target("12345") == "one"
+    matches.add(data, "other")
+    assert not matches.link_target("12345")
+    calls = []
+
+    async def get_page(page_id):
+        return dict(id=page_id, resolved_table_id="refs", metadata=data, etag="before")
+
+    async def patch_page(page_id, request, tasks, context):
+        calls.append((page_id, request.expected_etag, request.metadata))
+
+    monkeypatch.setattr(pages_queries, "get_page", get_page)
+    monkeypatch.setattr(preview_routes, "patch_page", patch_page)
+    asset = apple.reading.Asset("local-key", "", "", "B", "", "12345", None, None)
+    args = ("one", "refs", asset, BackgroundTasks(), WorkspaceContext("ws", "user", "editor", tmp_path))
+    asyncio.run(apple._link_purchase(*args))
+    assert calls == [("one", "before", {"apple_books_source": "Apple Books · local-key",
+                                       "apple_books_asset": "local-key", "apple_books_store": "12345"})]
+    data["apple_books_reading"] = {"asset": "another", "annotations": [{"note": "prior"}]}
+    with pytest.raises(ValueError):
+        asyncio.run(apple._link_purchase(*args))
+    assert len(calls) == 1

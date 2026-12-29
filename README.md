@@ -164,10 +164,9 @@ source import, evidence traceability, synthesis, or citation. Open a
 or see the [contribution guide](CONTRIBUTING.md). Maintainers can use the
 ready-to-publish [community release kit](docs/community/community-release.md).
 
-## Bookshops and copyright
+## Copyright
 
-Bookshop search starts with no sources selected. Choose your own web shortcuts
-or enable individual catalogues. See [setting up bookshops, copyright and reporting](COPYRIGHT.md).
+See [library imports, copyright and reporting](COPYRIGHT.md).
 
 ## License
 

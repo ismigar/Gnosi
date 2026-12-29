@@ -972,7 +972,7 @@ export interface paths {
          * Generate Content
          * @description One-shot AI text generation to insert into Vault pages.
          *
-         *     The principal executor applies the assigned writing or translation skill,
+         *     The executor applies the assigned writing, editing or translation skill,
          *     model policy and scoped memory, and records the resulting activity.
          */
         post: operations["generate_content_api_ai_generate_post"];
@@ -6668,40 +6668,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/vault/bookshop/acquisitions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Acquire */
-        post: operations["acquire_api_vault_bookshop_acquisitions_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vault/bookshop/shelf": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Books */
-        get: operations["list_books_api_vault_bookshop_shelf_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/vault/brain-table": {
         parameters: {
             query?: never;
@@ -8269,40 +8235,6 @@ export interface paths {
         put?: never;
         /** Run Ai Operation */
         post: operations["run_ai_operation_api_vault_literature_ai_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vault/literature/bookshop": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Search Bookshop */
-        post: operations["search_bookshop_api_vault_literature_bookshop_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vault/literature/bookshop/search": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Search Bookshop */
-        post: operations["search_bookshop_api_vault_literature_bookshop_search_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13323,12 +13255,6 @@ export interface components {
             /** Text */
             text?: string | null;
         };
-        /** Acquisition */
-        Acquisition: {
-            edition: components["schemas"]["Edition"];
-            /** Table Id */
-            table_id: string;
-        };
         /** ActionConfirmationRequest */
         ActionConfirmationRequest: {
             /** Agent Id */
@@ -15405,35 +15331,6 @@ export interface components {
              */
             mode: "manual" | "alpha-asc" | "alpha-desc" | "recent" | "oldest";
         };
-        /** BookOffer */
-        BookOffer: {
-            /** Author */
-            author: string;
-            /** Code */
-            code: string;
-            /** Ebook */
-            ebook: boolean;
-            /** Isbn */
-            isbn: string;
-            /** Price */
-            price: number | null;
-            /**
-             * Source
-             * @enum {string}
-             */
-            source: "Apple Books" | "Google Books" | "Open Library";
-            /** Title */
-            title: string;
-            /** Year */
-            year: string;
-        };
-        /** BookQuery */
-        BookQuery: {
-            /** Query */
-            query: string;
-            /** Sources */
-            sources?: ("Apple Books" | "Google Books" | "Open Library")[];
-        };
         /** BookResult */
         BookResult: {
             /** Author */
@@ -15456,13 +15353,6 @@ export interface components {
             title: string;
             /** Watch Id */
             watch_id?: string | null;
-        };
-        /** BookSearch */
-        BookSearch: {
-            /** Offers */
-            offers: components["schemas"]["BookOffer"][];
-            /** Unavailable */
-            unavailable: ("Apple Books" | "Google Books" | "Open Library")[];
         };
         /** BooksSelection */
         BooksSelection: {
@@ -17834,26 +17724,6 @@ export interface components {
             supports_cancel: boolean;
             /** Supports Resume */
             supports_resume: boolean;
-        };
-        /** Edition */
-        Edition: {
-            /** Author */
-            author: string;
-            /** Code */
-            code: string;
-            /**
-             * Format
-             * @enum {string}
-             */
-            format: "EPUB" | "PDF" | "Kindle" | "ebook" | "paper" | "unknown";
-            /** Isbn */
-            isbn: string;
-            /** Title */
-            title: string;
-            /** Vendor */
-            vendor: string;
-            /** Year */
-            year: string;
         };
         /** EditorialExcludedNote */
         EditorialExcludedNote: {
@@ -27767,28 +27637,6 @@ export interface components {
         ShareListResponse: {
             /** Shares */
             shares: components["schemas"]["ShareLinkResponse"][];
-        };
-        /** Shelf */
-        Shelf: {
-            /** Books */
-            books: components["schemas"]["ShelfBook"][];
-            /** Table Id */
-            table_id: string;
-        };
-        /** ShelfBook */
-        ShelfBook: {
-            /** Apple */
-            apple: string;
-            /** Author */
-            author: string;
-            /** Editions */
-            editions: components["schemas"]["Edition"][];
-            /** Id */
-            id: string;
-            /** Isbn */
-            isbn: string;
-            /** Title */
-            title: string;
         };
         /** SidebarPageInfo */
         SidebarPageInfo: {
@@ -46680,82 +46528,6 @@ export interface operations {
             };
         };
     };
-    acquire_api_vault_bookshop_acquisitions_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-                "x-user-id"?: string | null;
-                "x-vault-id"?: string | null;
-                "x-workspace-id"?: string | null;
-            };
-            path?: never;
-            cookie?: {
-                gnosi_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Acquisition"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShelfBook"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_books_api_vault_bookshop_shelf_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-                "x-user-id"?: string | null;
-                "x-vault-id"?: string | null;
-                "x-workspace-id"?: string | null;
-            };
-            path?: never;
-            cookie?: {
-                gnosi_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Shelf"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_brain_table_api_vault_brain_table_get: {
         parameters: {
             query?: never;
@@ -49937,86 +49709,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiteratureAiResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    search_bookshop_api_vault_literature_bookshop_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-                "x-user-id"?: string | null;
-                "x-vault-id"?: string | null;
-                "x-workspace-id"?: string | null;
-            };
-            path?: never;
-            cookie?: {
-                gnosi_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BookQuery"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BookSearch"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    search_bookshop_api_vault_literature_bookshop_search_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-                "x-user-id"?: string | null;
-                "x-vault-id"?: string | null;
-                "x-workspace-id"?: string | null;
-            };
-            path?: never;
-            cookie?: {
-                gnosi_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BookQuery"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BookSearch"];
                 };
             };
             /** @description Validation Error */

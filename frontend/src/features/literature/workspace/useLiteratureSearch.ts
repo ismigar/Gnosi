@@ -64,7 +64,7 @@ interface UseLiteratureSearchOptions {
 }
 
 export function useLiteratureSearch({ t }: UseLiteratureSearchOptions) {
-  const [tab, setTab] = useVisitState<'reviews' | 'search' | 'bookshop'>('references.tab', 'search');
+  const [tab, setTab] = useVisitState<'reviews' | 'search'>('references.tab', 'search');
   const [configuration, setConfiguration] = useState(EMPTY_CONFIGURATION);
   const [aiAgentId, setAiAgentId] = useState('');
   const [query, setQuery] = useVisitState('references.query', '');

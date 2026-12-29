@@ -5,9 +5,15 @@ from __future__ import annotations
 import argparse
 import logging
 import subprocess
+import sys
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts.check_public_edition import check_tree
 
 LOG = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parents[1]
@@ -106,6 +112,8 @@ def main() -> int:
         if not entries:
             raise ValueError("Public runtime source set is empty")
         issues = violations(entries)
+        if not issues:
+            check_tree(None, root=args.repository)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         LOG.error("Public runtime check failed: %s", error)
         return 1
