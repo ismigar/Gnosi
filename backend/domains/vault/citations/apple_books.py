@@ -8,6 +8,7 @@ import re
 import stat
 import unicodedata
 import zipfile
+from collections.abc import Callable
 from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
@@ -163,6 +164,38 @@ def uploaded_epub(name: str, raw: bytes) -> Book:
     return book
 
 
+def _epub_cover(book: Book, opf: ET.Element, location: str, read: Callable[[str, int], bytes]) -> None:
+    ids = {m.get("content") for m in opf.findall(".//{*}meta") if m.get("name") == "cover"}
+    for item in opf.findall(".//{*}manifest/{*}item"):
+        href = unquote(item.get("href", ""))
+        if item.get("media-type", "").startswith("image/") and (
+            item.get("id", "") in ids or "cover-image" in item.get("properties", "")
+            or "cover" in href.lower() or "cover" in item.get("id", "").lower()
+        ):
+            try:
+                book.cover = _thumbnail(read(os.path.normpath(str(Path(location).parent / href)), 12582912))
+                break
+            except (KeyError, OSError, ValueError, Image.DecompressionBombError):
+                continue
+
+
+def _package_folder(book: Book, names: set[str], read: Callable[[str, int], bytes], copy: bool) -> None:
+    digest = hashlib.sha256()
+    remaining = MAX_BYTES
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as out:
+        for name in ["mimetype", *sorted(names - {"mimetype"})]:
+            member = read(name, remaining)
+            remaining -= len(member)
+            digest.update(name.encode() + b"\0" + hashlib.sha256(member).digest())
+            if copy:
+                # A stable timestamp makes the package byte-identical across retries.
+                out.writestr(zipfile.ZipInfo(name), member)
+    book.digest = digest.hexdigest()
+    if copy:
+        book.content = buffer.getvalue()
+
+
 def _parse_epub(book: Book, raw: bytes, members: dict[str, Path], copy: bool, cover: bool, download: bool) -> None:
     archive = None
     if not members:
@@ -194,38 +227,14 @@ def _parse_epub(book: Book, raw: bytes, members: dict[str, Path], copy: bool, co
             book.status = "protected"
             return
     if cover:
-        ids = {m.get("content") for m in opf.findall(".//{*}meta") if m.get("name") == "cover"}
-        for item in opf.findall(".//{*}manifest/{*}item"):
-            href = unquote(item.get("href", ""))
-            if item.get("media-type", "").startswith("image/") and (
-                item.get("id", "") in ids or "cover-image" in item.get("properties", "")
-                or "cover" in href.lower() or "cover" in item.get("id", "").lower()
-            ):
-                try:
-                    book.cover = _thumbnail(read(os.path.normpath(str(Path(location).parent / href)), 12582912))
-                    break
-                except (KeyError, OSError, ValueError, Image.DecompressionBombError):
-                    continue
+        _epub_cover(book, opf, location, read)
     if read("mimetype").strip() != b"application/epub+zip":
         raise ValueError("Invalid EPUB")
     if archive:
         if copy:
             book.content = raw
         return
-    digest = hashlib.sha256()
-    remaining = MAX_BYTES
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as out:
-        for name in ["mimetype", *sorted(names - {"mimetype"})]:
-            member = read(name, remaining)
-            remaining -= len(member)
-            digest.update(name.encode() + b"\0" + hashlib.sha256(member).digest())
-            if copy:
-                # A stable timestamp makes the package byte-identical across retries.
-                out.writestr(zipfile.ZipInfo(name), member)
-    book.digest = digest.hexdigest()
-    if copy:
-        book.content = buffer.getvalue()
+    _package_folder(book, names, read, copy)
 
 
 def _pdf(book: Book, data: bytes, copy: bool, cover: bool) -> None:

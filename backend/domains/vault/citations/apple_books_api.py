@@ -232,15 +232,7 @@ async def _link_purchase(page_id: str, table_id: str, asset: reading.Asset,
     }), tasks, context)
 
 
-async def run(selection: BooksSelection, deps: ReferencesIoDependencies,
-              tasks: BackgroundTasks, context: WorkspaceContext) -> list[BookResult]:
-    root = deps.active_vault_path()
-    registry = await asyncio.to_thread(deps.load_registry)
-    table = next((t for t in registry.get("tables", []) if t.get("id") == selection.table_id), None)
-    if not root or not table:
-        raise HTTPException(404, "Reference table not found")
-    if selection.inventory and selection.selected:
-        raise HTTPException(422, "Inventory cannot import books")
+async def _inventory(selection: BooksSelection) -> tuple[dict[str, Path], dict[str, reading.Asset]]:
     # Manual previews hide overlapping files. Store-only snapshots and explicit
     # store references must remain independent of download state.
     store_only = selection.inventory == "purchases" or (
@@ -257,6 +249,19 @@ async def run(selection: BooksSelection, deps: ReferencesIoDependencies,
         extra = await asyncio.to_thread(reading.store_books, paths) if selection.catalog or selection.inventory == "purchases" else {}
     except reading.ReadingUnavailable as error:
         raise HTTPException(409, "Apple Books catalog unavailable") from error
+    return paths, extra
+
+
+async def run(selection: BooksSelection, deps: ReferencesIoDependencies,
+              tasks: BackgroundTasks, context: WorkspaceContext) -> list[BookResult]:
+    root = deps.active_vault_path()
+    registry = await asyncio.to_thread(deps.load_registry)
+    table = next((t for t in registry.get("tables", []) if t.get("id") == selection.table_id), None)
+    if not root or not table:
+        raise HTTPException(404, "Reference table not found")
+    if selection.inventory and selection.selected:
+        raise HTTPException(422, "Inventory cannot import books")
+    paths, extra = await _inventory(selection)
     # Poll names only. Downloads and metadata edits change the import token, not the baseline.
     if selection.inventory == "files":
         return [BookResult(source=source, title="", author="", kind=path.suffix.lower()[1:],
