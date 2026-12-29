@@ -100,6 +100,8 @@ def profile_defaults(owner: str, profile_id: str = "") -> str:
     identifier = owner.removeprefix("builtin:") if owner.startswith("builtin:") else "principal"
     if profile_id == "builtin.llm-wiki.reviewer" and owner == "builtin:llm-wiki":
         identifier = "llm-wiki-reviewer"
+    if profile_id == "builtin.ai-platform.editor" and owner == "builtin:ai-platform":
+        identifier = "ai-platform-editor"
     path = ROOT / "agents" / f"{identifier}.md"
     return path.read_text(encoding="utf-8").strip() if path.is_file() else ""
 

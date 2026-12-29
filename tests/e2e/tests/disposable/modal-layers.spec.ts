@@ -201,8 +201,8 @@ test('article editing previews bold changes before applying them', async ({ page
   let requests = 0;
   await page.route('**/api/ai/generate', async route => {
     requests += 1;
-    expect(route.request().postDataJSON()).toMatchObject({ context: 'Text original', mode: 'free' });
-    await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ content: '**Text original**', provider: 'fixture' }) });
+    expect(route.request().postDataJSON()).toMatchObject({ context: 'Text original que volem conservar íntegrament després de destacar les idees.', mode: 'bold' });
+    await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ content: JSON.stringify({ passages: ['Text original'] }), provider: 'fixture' }) });
   });
   await page.getByRole('button', { name: 'edit-article', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit with AI…', exact: true });
@@ -214,6 +214,6 @@ test('article editing previews bold changes before applying them', async ({ page
   await page.screenshot({ path: testInfo.outputPath('article-edit-preview.png') });
   await dialog.getByRole('button', { name: 'Apply edit', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByTestId('saved-draft')).toHaveText('**Text original**');
+  await expect(page.getByTestId('saved-draft')).toHaveText('**Text original** que volem conservar íntegrament després de destacar les idees.');
   expect(requests).toBe(1);
 });

@@ -6,7 +6,7 @@ import type { RequestContext } from '../../../../shared/api/request-context';
 import { patchEditedPage } from '../patchEditedPage';
 import { GnosiApiError } from '../../../../shared/api/errors';
 import { notifyError, logError } from '../../../../shared/notifications/notifyError';
-import { blocksToRichMarkdown } from '../../../../shared/editor/markdown-mapper';
+import { articleMarkdown } from './articleSource';
 import { SAVED_FEEDBACK_DURATION_MS } from '../../../../shared/editor/SavedFeedback';
 import { inFlightSaves } from '../editorState';
 import { extractOutgoingPageLinks } from './outgoingLinks';
@@ -93,7 +93,7 @@ export function useEditorPersistence({ editor, noteFilename, isParsing, editorRe
         const savedStatusScope = savedStatusScopeRef.current;
         lastSaveFailedRef.current = false;
         try {
-            const content = blocksToRichMarkdown(editor.document);
+            const content = articleMarkdown(editor, noteFilename, true);
             const tracked = contentRef.current;
             if (!force && tracked?.editor === editor && tracked.noteFilename === noteFilename
                 && content === tracked.saved && !inFlightSaves.has(noteFilename)) return;
@@ -149,7 +149,7 @@ export function useEditorPersistence({ editor, noteFilename, isParsing, editorRe
             await handleSave(false);
             cancelPendingSave();
             if (lastSaveFailedRef.current) return false;
-            if (!inFlightSaves.has(noteFilename) && contentRef.current?.saved === blocksToRichMarkdown(editor.document)) return true;
+            if (!inFlightSaves.has(noteFilename) && contentRef.current?.saved === articleMarkdown(editor, noteFilename, true)) return true;
         }
         return false;
     }, [cancelPendingSave, editor, editorReady, handleSave, isParsing, noteFilename]);
@@ -165,12 +165,12 @@ export function useEditorPersistence({ editor, noteFilename, isParsing, editorRe
         // Compare serialized content, not block ids or editor change events:
         // rendering/normalization can emit events without changing the page.
         if (contentRef.current?.editor !== editor || contentRef.current.noteFilename !== noteFilename) {
-            const content = blocksToRichMarkdown(editor.document);
+            const content = articleMarkdown(editor, noteFilename, true);
             contentRef.current = { editor, noteFilename, saved: content, observed: content };
         }
         const tracked = contentRef.current;
         const subscription = editor.onChange((_editor, info) => {
-            const content = blocksToRichMarkdown(editor.document);
+            const content = articleMarkdown(editor, noteFilename, true);
             if (content === tracked.observed) return;
             tracked.observed = content;
             if (isEditable && (!isPersonalChange || isPersonalChange(info))) tracked.personalEditAt = Date.now();
@@ -197,7 +197,7 @@ export function useEditorPersistence({ editor, noteFilename, isParsing, editorRe
             if (!saveTimerRef.current) return;
             clearTimeout(saveTimerRef.current);
             saveTimerRef.current = null;
-            const content = blocksToRichMarkdown(editor.document);
+            const content = articleMarkdown(editor, noteFilename, true);
             if (content === tracked.saved && !inFlightSaves.has(noteFilename)) return;
             const { data, promise } = savePage(scope, noteFilename, content, readMetadata(), t('editor.untitled'));
             const editedAt = tracked.personalEditAt;

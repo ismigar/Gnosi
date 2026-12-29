@@ -39,18 +39,29 @@ def agent():
 
 
 @pytest.fixture
-def graph(monkeypatch, tmp_path):
+def graph(monkeypatch, tmp_path, request):
     scope = ExecutionScope(user_id="test", workspace_id="fixture", vault_path=str(tmp_path), role="owner")
     routes = registry()
-    profile, = validate_model_strategies([agent()], routes)
+    operation = getattr(request, "param", "translation")
+    config = agent()
+    if operation == "editing":
+        from backend.services.plugin_agent_profiles import reconcile
+
+        routes = [dict(provider=p, model_id=m, enabled=True, tags=["tools"], context_window=64000)
+                  for p, m in [("openrouter", "nvidia/nemotron-3.5-super-vl:free"), ("openai", "gpt-5.6-luna")]]
+        seed = {"agents": [{"id": "personal", "provider": "openai", "model": "other"}], "models": routes}
+        reconcile(seed, {"schema_version": 2, "enabled_builtin": ["ai-platform"], "enabled_third_party": []})
+        config = select_profile(seed, skill_id(operation))
+    profile, = validate_model_strategies([config], routes)
     ai = {"agents": [profile], "active_agent_id": profile["id"]}
     sent = []
+    answers = []
     statuses = [402, 200]
 
     @dataclass
     class Runtime:
-        active_skill_ids: tuple = (skill_id("translation"),)
-        instructions: tuple = ("Translate into English.",)
+        active_skill_ids: tuple = (skill_id(operation),)
+        instructions: tuple = (config["persona"] if operation == "editing" else "Translate into English.",)
         catalog_revision: str = "1"
         tools: tuple = ()
         tool_descriptors: tuple = ()
@@ -61,7 +72,7 @@ def graph(monkeypatch, tmp_path):
         status = statuses.pop(0)
         if status != 200:
             return httpx.Response(status, json={"error": {"message": "No credits remaining", "code": status}})
-        answer = '{"ok":true}' if "response_format" in body else "Good morning"
+        answer = answers.pop(0) if answers else '{"ok":true}' if "response_format" in body else "Good morning"
         return httpx.Response(200, json={"id": "fixture", "object": "chat.completion", "model": body["model"],
             "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": answer}}]})
 
@@ -86,14 +97,36 @@ def graph(monkeypatch, tmp_path):
     monkeypatch.setattr(workflow_setup, "current_routing_limits", lambda: ({}, {}))
 
     def run(text="Bon dia", behavior=None, **kwargs):
-        selected = select_profile(ai, skill_id("translation"))
+        selected = select_profile(ai, skill_id(operation))
         snapshot = AgentExecutionSnapshot(scope=scope, behavior_resources=behavior or {}, agent_id=profile["id"], profile=selected,
             skill_ids=profile["skill_ids"], instructions=list(Runtime.instructions), catalog_revision="1", revision="v1")
-        request = AgentOperation(skill_id=skill_id("translation"), operation="translation", input=text, **kwargs)
+        request = AgentOperation(skill_id=skill_id(operation), operation=operation, input=text, **kwargs)
         with execution_scope(scope):
             return asyncio.run(execution.execute_operation(request, snapshot=snapshot))
-    yield SimpleNamespace(run=run, sent=sent, statuses=statuses, ai=ai, profile=profile, routes=routes, runtime=Runtime())
+    yield SimpleNamespace(answers=answers, run=run, sent=sent, statuses=statuses, ai=ai, profile=profile, routes=routes, runtime=Runtime())
     provider_health.reset()
+
+
+@pytest.mark.parametrize("graph", ["editing"], indirect=True)
+def test_article_editor_uses_luna_after_nemotron_is_unavailable(graph):
+    graph.answers.append("**Bon dia**")
+    row = graph.run(text="", data={"task": "editing.format", "data": {"text": "Bon dia", "request": "Use bold"}})
+    assert row.result == "**Bon dia**"
+    assert [(host, body["model"]) for host, body in graph.sent] == [
+        ("openrouter.invalid", "nvidia/nemotron-3.5-super-vl:free"), ("openai.invalid", "gpt-5.6-luna")]
+    assert graph.sent[0][1].get("reasoning") == {"enabled": False}
+    assert "reasoning" not in graph.sent[1][1]
+    assert row.model_calls == 2 and row.provider == "openai"
+
+
+@pytest.mark.parametrize("graph", ["editing"], indirect=True)
+def test_editor_bold_disables_optional_reasoning_on_first_request(graph):
+    graph.statuses[:] = [200]
+    graph.answers.append('{"passages":["Bon dia"]}')
+    row = graph.run(text="", data={"task": "editing.bold", "data": {"text": "Bon dia"}})
+    assert row.model_calls == 1
+    assert graph.sent[0][1].get("reasoning") == {"enabled": False}
+    assert json.loads(row.result) == {"passages": ["Bon dia"]}
 
 
 def test_ordered_translation_preserves_fixed_upstream_and_reports_actual_provider(graph):

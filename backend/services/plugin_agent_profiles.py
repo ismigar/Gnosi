@@ -19,7 +19,7 @@ PROFILE_NAMES = {
 def declarations() -> dict[str, dict[str, Any]]:
     result = {}
     for plugin, name in PROFILE_NAMES.items():
-        skills = list(dict.fromkeys(skill_id(key) for key, (owner, _, _) in OPERATIONS.items() if owner == plugin and key != "reading-review"))
+        skills = list(dict.fromkeys(skill_id(key) for key, (owner, _, _) in OPERATIONS.items() if owner == plugin and default_profile_id(key) == f"builtin.{plugin}.default"))
         if plugin == "llm-wiki":
             from backend.services.llm_wiki_agent import LLM_WIKI_SKILL_IDS
             skills = list(dict.fromkeys([*skills, *LLM_WIKI_SKILL_IDS]))
@@ -30,6 +30,10 @@ def declarations() -> dict[str, dict[str, Any]]:
 
 def declared_profiles() -> dict[str, list[dict[str, Any]]]:
     profiles = {plugin: [template] for plugin, template in declarations().items()}
+    profiles["ai-platform"].append({
+        "id": default_profile_id("editing"), "name": "Editor",
+        "managed_by": "builtin:ai-platform", "skill_ids": [skill_id("editing")],
+    })
     profiles["llm-wiki"].append({
         "id": default_profile_id("reading-review"), "name": "Reading reviewer",
         "managed_by": "builtin:llm-wiki", "skill_ids": [skill_id("reading-review")],
@@ -51,6 +55,27 @@ def _new_profile(template: dict[str, Any], default: dict[str, Any]) -> dict[str,
     return current
 
 
+def _configure_editor(profile: dict[str, Any], ai: dict[str, Any]) -> None:
+    """Seed only enabled models without changing a local-only setup."""
+    from backend.services.agent_model_strategy import is_local_provider, resolve_model_strategy
+
+    if not profile["provider"] or is_local_provider(profile["provider"]):
+        return
+    registry = ai.get("models") or []
+    enabled = {(row["provider"], row["model_id"]) for row in registry
+               if isinstance(row, dict) and row.get("enabled") is True and row.get("provider") and row.get("model_id")}
+    routes = [dict(provider=provider, model=model) for provider, model in (
+        ("openrouter", "nvidia/nemotron-3.5-super-vl:free"), ("openai", "gpt-5.6-luna")
+    ) if (provider, model) in enabled]
+    if routes:
+        profile.update(routes[0])
+    if len(routes) > 1:
+        strategy = profile["model_strategy"]
+        strategy.update(mode="ordered", allowed_models=routes[1:])
+        if resolve_model_strategy(profile, registry)["rejected_models"]:
+            strategy.update(mode="pinned", allowed_models=[])
+
+
 def reconcile(ai: dict[str, Any], state: dict[str, Any]) -> bool:
     """Seed defaults once; plugin updates never overwrite user configuration."""
     agents = ai.setdefault("agents", [])
@@ -69,6 +94,8 @@ def reconcile(ai: dict[str, Any], state: dict[str, Any]) -> bool:
                 if not enabled:
                     continue
                 current = _new_profile(template, default)
+                if template["id"] == default_profile_id("editing"):
+                    _configure_editor(current, ai)
                 agents.append(current)
                 changed = True
             if current.get("managed_by") != template["managed_by"]:

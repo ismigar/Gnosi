@@ -181,3 +181,21 @@ def test_workflow_route_application_preserves_model_setup_and_matches_metadata()
     assert routed.llm.extra_body['provider'] == metadata['provider_routing']
     assert apply_provider_route({**profile(), 'model': 'other'}, model) == (model, {})
     assert client.extra_body is None
+
+
+def test_editor_reasoning_is_scoped_to_its_nemotron_route_and_preserves_privacy():
+    from backend.domains.agent.provider_routing import apply_provider_route
+    from backend.domains.agent.workflow_setup import ModelSetup
+    name = 'nvidia/nemotron-3.5-super-vl:free'
+    client = ChatOpenAI(model=name, api_key='fixture', extra_body={'provider': {'data_collection': 'deny'}})
+    model = ModelSetup(llm=client, provider_name='openrouter', model_name=name,
+                       strategy={'mode': 'pinned'}, fallback_metadata=[])
+    editor = {'id': 'builtin.ai-platform.editor', 'provider': 'openrouter', 'model': name}
+    routed, metadata = apply_provider_route(editor, model)
+    assert metadata == {}
+    assert routed.llm.extra_body == {'provider': {'data_collection': 'deny'}, 'reasoning': {'enabled': False}}
+    assert client.extra_body == {'provider': {'data_collection': 'deny'}}
+    assert apply_provider_route({**editor, 'id': 'builtin.ai-platform.corrector'}, model)[0] is model
+    other = ModelSetup(llm=ChatOpenAI(model='other', api_key='fixture'), provider_name='openrouter',
+                       model_name='other', strategy={'mode': 'pinned'}, fallback_metadata=[])
+    assert apply_provider_route({**editor, 'model': 'other'}, other)[0] is other

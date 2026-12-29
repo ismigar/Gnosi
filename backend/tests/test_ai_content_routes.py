@@ -124,3 +124,38 @@ def test_editor_reports_the_specific_principal_configuration_issue(monkeypatch, 
         asyncio.run(generate_content(GeneratePayload(prompt="Write")))
     assert raised.value.status_code == 503
     assert detail in raised.value.detail
+
+
+def test_article_edit_uses_dedicated_editor(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fake_generate(operation: str, prompt: str, user_message: str) -> tuple[str, str]:
+        envelope = json.loads(prompt)
+        assert operation == "editing" and envelope["task"] == "editing.format"
+        assert envelope["data"]["text"] == "Original article"
+        assert envelope["data"]["request"] == user_message == "Use bold"
+        return "**Original** article", "test"
+
+    monkeypatch.setattr(agent_execution, "generate_for", fake_generate)
+    result = asyncio.run(generate_content(GeneratePayload(mode="edit", prompt="Use bold", context="Original article")))
+    assert result["content"] == "**Original** article"
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(generate_content(GeneratePayload(mode="edit", prompt="Use bold")))
+    assert exc.value.status_code == 400
+
+
+def test_bold_requests_only_passages_and_preserves_input(monkeypatch: pytest.MonkeyPatch) -> None:
+    article = "  First line.\nA second line.\n"
+    selection = '{"passages":["First line"]}'
+
+    def fake_generate(operation: str, prompt: str, user_message: str, **kwargs) -> tuple[str, str]:
+        envelope = json.loads(prompt)
+        assert operation == "editing" and envelope["task"] == "editing.bold"
+        assert envelope["data"]["text"] == article
+        assert envelope["data"]["request"] == user_message == "Emphasize the main idea"
+        return selection, "test"
+
+    monkeypatch.setattr(agent_execution, "generate_for", fake_generate)
+    result = asyncio.run(generate_content(GeneratePayload(mode="bold", context=article, prompt="Emphasize the main idea")))
+    assert result == {"content": selection, "provider": "test"}
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(generate_content(GeneratePayload(mode="bold", context=" ")))
+    assert exc.value.status_code == 400
