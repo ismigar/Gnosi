@@ -49,7 +49,7 @@ from backend.domains.agent.runtime_tools import (
 from backend.domains.agent.workflow_nodes import AgentWorkflowNodes
 from backend.domains.agent.team_help import HELP_TOOL, TeamHelp
 from backend.services.agent_model_evaluations import quality_scores
-from backend.services.agent_model_strategy import choose_agent_model, normalize_model_strategy, preferred_role_from_runtime
+from backend.services.agent_model_strategy import choose_agent_model, normalize_model_strategy, preferred_role_from_runtime, profile_model_strategy
 from backend.services.model_reasoning import agent_reasoning_kwargs
 from backend.services.agent_model_decisions import decision_selector
 from backend.services.agent_routing_policy import current_routing_limits
@@ -149,7 +149,7 @@ async def prepare_profile(
     if not agent_data:
         return None
     agent_data = dict(agent_data)
-    agent_data["model_strategy"] = {"schema_version": 1, "mode": "pinned", "decision_engine": "rules", "allowed_models": []}
+    agent_data["model_strategy"] = profile_model_strategy(agent_data)
     target_id = str(agent_data.get("id") or "")
     if resolved_runtime is None:
         resolved_runtime = await preparation_worker(
@@ -206,14 +206,16 @@ def _select_model_route(
     configured_strategy = normalize_model_strategy(profile.agent_data)
     registry = load_registry()
     usage, budget = current_routing_limits()
+    disconnected = set(profile.ai_cfg.get("disconnected_providers") or [])
+    ordered = configured_strategy["mode"] == "ordered"
     strategy = choose_agent_model(
         user_message, profile.agent_data, registry,
-        is_available=lambda provider: dependencies.provider_is_available(
+        is_available=lambda provider: provider not in disconnected and dependencies.provider_is_available(
             provider,
             (profile.providers or {}).get(provider) or {},
         ),
-        quality_scores=quality_scores(), usage=usage, budget=budget,
-        selector=decision_selector(
+        quality_scores={} if ordered else quality_scores(), usage=usage, budget=budget,
+        selector=None if ordered else decision_selector(
             configured_strategy["decision_engine"], profile.providers, budget,
             disconnected=profile.ai_cfg.get("disconnected_providers") or [],
         ),
@@ -264,16 +266,13 @@ def resolve_model(
         timeout=timeout,
         **agent_reasoning_kwargs(profile.agent_data, provider_name, model_name),
     )
-    if not llm and llm_mode == "agent_default":
-        return None, failure
-    if not llm:
+    if not llm and llm_mode != "agent_default":
         llm, fallback_provider, fallback_model = dependencies.get_hybrid_llm(timeout=timeout)
         if llm:
             provider_name = str(fallback_provider or "")
             model_name = str(fallback_model) if fallback_model else None
-    if not llm:
-        return None, {}
-
+    if not llm and strategy.get("mode") != "ordered":
+        return None, failure
     fallback_candidates = dependencies.provider_fallbacks(
         provider_name,
         str(model_name or ""),
@@ -282,14 +281,16 @@ def resolve_model(
         allowed_routes=(strategy.get("fallback_models") if llm_mode == "agent_default" else None),
         llm_factory=dependencies.get_llm,
     )
-    fallback_metadata = [
-        {"provider": provider, "model": model}
-        for provider, model, _candidate in fallback_candidates
-    ]
-    if fallback_candidates:
+    if not llm and fallback_candidates:
+        provider_name, model_name, llm = fallback_candidates.pop(0)
+    if not llm:
+        return None, failure
+    fallback_metadata = [{"provider": p, "model": m} for p, m, _ in fallback_candidates]
+    if fallback_candidates or strategy.get("mode") == "ordered":
         llm = wrap_provider_candidates(
             (provider_name, str(model_name or ""), require_provider_candidate(llm)),
             fallback_candidates,
+            ordered=strategy.get("mode") == "ordered",
         )
     return (
         ModelSetup(

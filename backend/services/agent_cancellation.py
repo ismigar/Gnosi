@@ -14,6 +14,7 @@ import re
 import threading
 import time
 import uuid
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any, Awaitable
 
@@ -27,6 +28,7 @@ class _Registration:
     owner: asyncio.Task[Any] | None
 
 
+_ACTIVE_SIGNAL: ContextVar[threading.Event | None] = ContextVar("agent_cancel_signal", default=None)
 _LOCK = threading.RLock()
 _TOKENS: dict[str, _Registration] = {}
 _STREAMS: dict[tuple[str, str], str] = {}
@@ -205,13 +207,28 @@ def invoke_cancellable(model: Any, prompt: Any, token: str, **kwargs: Any) -> An
     if is_cancelled(token):
         raise AgentTurnCancelled("agent_turn_cancelled")
 
-    if not callable(getattr(model, "ainvoke", None)):
-        return model.invoke(prompt, **kwargs)
-
     with _LOCK:
         registration = _TOKENS.get(token)
         event = registration.event if registration else None
-    operation = model.ainvoke(prompt, **kwargs)
+    # Propagate the signal through both the synchronous JSON adapter and
+    # run_coroutine_threadsafe, without storing request state on a cached client.
+    scope = _ACTIVE_SIGNAL.set(event)
+    try:
+        check_provider_cancellation()
+        if not callable(getattr(model, "ainvoke", None)):
+            return model.invoke(prompt, **kwargs)
+        return _invoke_async(model.ainvoke(prompt, **kwargs), event)
+    finally:
+        _ACTIVE_SIGNAL.reset(scope)
+
+
+def check_provider_cancellation() -> None:
+    event = _ACTIVE_SIGNAL.get()
+    if event is not None and event.is_set():
+        raise AgentTurnCancelled("agent_turn_cancelled")
+
+
+def _invoke_async(operation: Any, event: threading.Event | None) -> Any:
     future = asyncio.run_coroutine_threadsafe(operation, _persistent_async_loop())
     while True:
         if event is not None and event.is_set():

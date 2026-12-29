@@ -1,5 +1,6 @@
 import { detachBotModels } from '../model-comparison/detachBotModels';
-import { modelDisplayName } from '../../../shared/ai/modelDisplayName';
+import { routeLabel } from './modelPriorities';
+import { withBotModel } from '../model-comparison/botModelChoice';
 import { TEAM_SKILL, changeTeamPrincipal } from '../../../shared/ai/agentTeams';
 import { AgentTeamSetup } from './AgentTeamSetup';
 import { AgentModelRecommendation } from './AgentModelRecommendation';
@@ -41,7 +42,7 @@ export function AgentsPanel({ context, onSelectSkill, onOpenActivity, focusedPro
           key={editingAgent.id || 'new-agent'}
           agent={editingAgent}
           bots={draft.ai.agents} principalId={principal?.id}
-          onAssignOtherBot={(id, provider, model) => { setDraft(prev => ({ ...prev, ai: { ...prev.ai, agents: prev.ai.agents.map(bot => bot.id === id ? { ...bot, provider, model, reasoning_effort: null, model_strategy: { schema_version: 1, mode: 'pinned', decision_engine: 'rules', allowed_models: [] } } : bot) } })); }}
+          onAssignOtherBot={(id, provider, model) => { setDraft(prev => ({ ...prev, ai: { ...prev.ai, agents: prev.ai.agents.map(bot => bot.id === id ? withBotModel(bot, provider, model, aiRegistry) : bot) } })); }}
           otherCommands={draft.ai.agents.filter(item => item.id !== editingAgent.id).map(item => item.command || '')}
           purpose={!principal || editingAgent.id === principal.id ? 'principal' : 'profile'}
           onChange={updated => {
@@ -87,7 +88,7 @@ export function AgentsPanel({ context, onSelectSkill, onOpenActivity, focusedPro
             }));
             setEditingAgent(null);
           }}
-          onModelsDetached={routes => { setDraft(prev => ({ ...prev, ai: { ...prev.ai, agents: prev.ai.agents.map(bot => detachBotModels(bot, routes)) } })); }}
+          onModelsDetached={routes => { setDraft(prev => ({ ...prev, ai: { ...prev.ai, agents: prev.ai.agents.map(bot => detachBotModels(bot, routes, aiRegistry)) } })); }}
           aiRegistry={aiRegistry}
           skills={aiResources.skills}
           tools={aiResources.tools}
@@ -132,7 +133,7 @@ export function AgentsPanel({ context, onSelectSkill, onOpenActivity, focusedPro
             <strong>{t(agent.id === principal?.id ? 'settings.ai.assistant.principal_profile' : agent.managed_by ? 'settings.ai.assistant.plugin_profile' : 'settings.ai.assistant.additional_profile')}</strong>
             {agent.managed_by && <p className="settings-desc">{t('settings.ai.assistant.plugin_owner', { name: t(`settings.plugins.catalog.${agent.managed_by.replace(/^(builtin:|plugin:)/, '')}.name`, { defaultValue: agent.managed_by.replace(/^(builtin:|plugin:)/, '') }) })}</p>}
             {agent.id === principal?.id && agent.enabled === false && <p role="status">{t('settings.ai.assistant.restore_help')}</p>}
-            <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: '4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{modelDisplayName(aiRegistry.find(row => row.provider === agent.provider && row.model_id === agent.model)) || agent.model}</div>
+            <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: '4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{routeLabel({ provider: agent.provider || '', model: agent.model || '' }, aiRegistry)}</div>
             <div style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)', marginTop: '5px' }}>
               {t('settings.ai.resources.assigned_skill_count', { count: (agent.skill_ids || []).length })}
             </div>

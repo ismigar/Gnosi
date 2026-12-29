@@ -118,6 +118,13 @@ def _shared_input(content: str) -> list[dict[str, Any]] | None:
 
 def prepare(model: Any, messages: list[BaseMessage], *, enabled: bool = True) -> tuple[Any, list[BaseMessage]]:
     """Keep the selected model/effort/contract and never fall back from Flex."""
+    from backend.agent.provider_resilience import ProviderFallbackModel
+    if not enabled and isinstance(model, ProviderFallbackModel):
+        # Copying the delegated primary client would discard the entire chain.
+        return model.map_candidates(
+            lambda provider, _name, client: prepare(client, messages, enabled=False)[0]
+            if provider == "openai" else client
+        ), messages
     base = getattr(model, "bound", model)
     identifier = str(getattr(base, "model_name", ""))
     base_url = getattr(base, "openai_api_base", None)

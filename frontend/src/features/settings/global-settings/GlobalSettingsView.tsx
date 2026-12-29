@@ -297,11 +297,13 @@ export function GlobalSettingsView({ context }: { context: SettingsController })
         {isModelComparisonOpen && <AIModelComparisonModal
           isOpen={isModelComparisonOpen}
           bots={draft.ai.agents} skillCatalog={context.aiResources.skills} skillCatalogStatus={context.aiResources.loading ? 'loading' : context.aiResources.error ? 'error' : 'ready'} principalId={draft.ai.active_agent_id} saveStatus={context.savingStatus}
-          onModelsDetached={routes => { context.setEditingAgent(current => current ? detachBotModels(current, routes) : current); setDraft(prev => ({ ...prev, ai: { ...prev.ai,
-            agents: prev.ai.agents.map(bot => detachBotModels(bot, routes)),
+          onModelsDetached={routes => { context.setEditingAgent(current => current ? detachBotModels(current, routes, aiRegistry) : current); setDraft(prev => ({ ...prev, ai: { ...prev.ai,
+            agents: prev.ai.agents.map(bot => detachBotModels(bot, routes, aiRegistry)),
           } })); }}
-          onAssignModel={(id, provider, model) => { setDraft(prev => ({ ...prev, ai: { ...prev.ai,
-            agents: prev.ai.agents.map(bot => bot.id === id ? withBotModel(bot, provider, model) : bot),
+          onAssignModel={(id, provider, model) => {
+            context.setEditingAgent(current => current?.id === id ? withBotModel({ ...current, id }, provider, model, aiRegistry) : current);
+            setDraft(prev => ({ ...prev, ai: { ...prev.ai,
+            agents: prev.ai.agents.map(bot => bot.id === id ? withBotModel(bot, provider, model, aiRegistry) : bot),
           } })); }}
           onConfigureBot={id => { setIsModelComparisonOpen(false); openPluginAISettings('agents', id); context.setEditingAgent(draft.ai.agents.find(bot => bot.id === id) ?? null); }}
           onClose={() => { setIsModelComparisonOpen(false); }}

@@ -17,6 +17,7 @@ from backend.services.agent_execution_trace import record
 class JsonToolModel:
     def __init__(self, model: Any, tools: list[Any] | None = None) -> None:
         self.model = model
+        self.gnosi_provider = getattr(model, "gnosi_provider", "")
         self.model_name = str(getattr(model, "model_name", "") or getattr(model, "model", ""))
         self.schemas = [convert_to_openai_tool(tool)["function"] for tool in provider_tool_definitions(tools or [])]
         self.kwargs = {"tools": self.schemas, "transport": "validated-json"}
@@ -44,7 +45,7 @@ class JsonToolModel:
         if snapshot is not None:
             from backend.services.agent_context_budget import messages_budget
             from backend.domains.agent.runtime_tools import _model_context_window
-            budget = messages_budget(transported, self.model_name, _model_context_window(str(snapshot.profile.get("provider") or ""), self.model_name))
+            budget = messages_budget(transported, self.model_name, _model_context_window(str(self.gnosi_provider or snapshot.profile.get("provider") or ""), self.model_name))
             record("context.json_transport_budget", budget)
             if not budget["fits"]:
                 raise RuntimeError("agent_model_context_exceeded")

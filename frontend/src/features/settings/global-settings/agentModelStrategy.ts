@@ -1,9 +1,9 @@
 import type { SettingsModel } from './types';
 
-export interface AgentModelRoute { provider: string; model: string }
+export interface AgentModelRoute { provider: string; model: string; openrouter_route?: { provider: string; model: string } }
 export interface AgentModelStrategy {
   schema_version: 1;
-  mode: 'pinned' | 'resilient' | 'adaptive';
+  mode: 'ordered' | 'pinned' | 'resilient' | 'adaptive';
   decision_engine: 'rules' | 'jev';
   allowed_models: AgentModelRoute[];
 }
@@ -16,15 +16,20 @@ export const modelRouteKey = (route: AgentModelRoute) => `${route.provider}:${ro
 
 export function readModelStrategy(raw: unknown): AgentModelStrategy {
   const data = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
-  const mode = data.mode === 'adaptive' || data.mode === 'resilient' ? data.mode : 'pinned';
+  const mode = data.mode === 'ordered' || data.mode === 'adaptive' || data.mode === 'resilient' ? data.mode : 'pinned';
   const routes: AgentModelRoute[] = [];
   if (Array.isArray(data.allowed_models)) {
     for (const item of data.allowed_models as unknown[]) {
       if (!item || typeof item !== 'object') continue;
       const route = item as Record<string, unknown>;
       if (typeof route.provider !== 'string' || typeof route.model !== 'string') continue;
-      const normalized = { provider: route.provider.trim().toLowerCase(), model: route.model.trim() };
+      const normalized: AgentModelRoute = { provider: route.provider.trim().toLowerCase(), model: route.model.trim() };
       if (!normalized.provider || !normalized.model || routes.some(existing => modelRouteKey(existing) === modelRouteKey(normalized))) continue;
+      const pin = route.openrouter_route;
+      if (mode === 'ordered' && normalized.provider === 'openrouter' && pin && typeof pin === 'object'
+        && 'model' in pin && pin.model === normalized.model && 'provider' in pin && typeof pin.provider === 'string') {
+        normalized.openrouter_route = { model: normalized.model, provider: pin.provider };
+      }
       routes.push(normalized);
     }
   }

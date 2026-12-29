@@ -64,7 +64,7 @@ async function click(text: string) {
 
 it('keeps legacy agents fixed and retains their instructions and capabilities on save', () => {
   render();
-  expect(host.querySelector('select[aria-label="settings.ai.assistant.profile_model"]')).toBeNull();
+  expect(host.querySelector<HTMLSelectElement>('select[aria-label="settings.ai.assistant.priority"]')?.value).toBe('alpha:small');
   expect(host.querySelector('[role="switch"]')).toBeNull();
   select('profile_model', 'alpha||small');
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ ...agent,
@@ -73,7 +73,7 @@ it('keeps legacy agents fixed and retains their instructions and capabilities on
 
 it('removes legacy model alternatives and saves exactly one selected LLM', () => {
   render({ ...agent, model_strategy: { schema_version: 1, mode: 'adaptive', decision_engine: 'jev', allowed_models: [{ provider: 'beta', model: 'large' }] } });
-  expect(host.querySelectorAll('select')).toHaveLength(0);
+  expect(host.querySelector('select[aria-label="settings.ai.assistant.reasoning_effort"]')).toBeNull();
   select('profile_model', 'ollama||local');
   expect(onSave.mock.calls[0]?.[0]).toMatchObject({ provider: 'ollama', model: 'local', model_strategy: { schema_version: 1, mode: 'pinned', decision_engine: 'rules', allowed_models: [] } });
 });
@@ -168,7 +168,7 @@ it('loads direct OpenAI efforts and saves high on the selected Sol profile', asy
 it('does not invent choices for a model without effort metadata', async () => {
   vi.mocked(fetchAiModelReasoning).mockResolvedValue({ supported_efforts: [], default_effort: null, source: 'openrouter' });
   await act(async () => { render(luna, reasoningModels); await Promise.resolve(); });
-  expect(host.querySelectorAll('select')).toHaveLength(0);
+  expect(host.querySelector('select[aria-label="settings.ai.assistant.reasoning_effort"]')).toBeNull();
 });
 
 it('saves reasoning when creating an assistant', async () => {
@@ -185,7 +185,7 @@ it('ignores a late metadata response after the user changes model', async () => 
   render(luna, reasoningModels);
   select('profile_model', 'beta||large');
   await act(async () => { resolve({ supported_efforts: ['medium'], default_effort: 'medium', source: 'openrouter' }); await Promise.resolve(); });
-  expect(host.querySelectorAll('select')).toHaveLength(0);
+  expect(host.querySelector('select[aria-label="settings.ai.assistant.reasoning_effort"]')).toBeNull();
 });
 
 function enterUpstream(value: string) {
@@ -233,4 +233,53 @@ it('persists the selected upstream when creating a bot', async () => {
   expect(onSave).not.toHaveBeenCalled();
   await click('settings.ai.assistant.create_profile');
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ openrouter_route: { model: luna.model, provider: 'deepinfra' } }));
+});
+
+it('orders provider/model pairs, keeps OpenRouter pins attached and reloads a plugin profile', async () => {
+  const models = [
+    { provider: 'openrouter', model_id: 'openai/luna', alias: 'Luna', enabled: true, tags: ['tools'] },
+    { provider: 'openai', model_id: 'luna', alias: 'Luna', enabled: true, tags: ['tools'] },
+    ...registry,
+  ] as SettingsModel[];
+  const translation = { ...agent, id: 'translator', managed_by: 'builtin:translation',
+    provider: 'openrouter', model: 'openai/luna', openrouter_route: { model: 'openai/luna', provider: 'openai' } };
+  await act(async () => { render(translation, models); await Promise.resolve(); });
+  const rows = () => [...host.querySelectorAll<HTMLSelectElement>('select[aria-label="settings.ai.assistant.priority"]')];
+  const add = host.querySelector<HTMLSelectElement>('select[aria-label="settings.ai.assistant.priority_add"]');
+  expect(rows()[0]?.selectedOptions[0]?.textContent).toBe('OpenRouter · Luna');
+  expect(add?.textContent).toContain('OpenAI · Luna');
+  expect([...add?.options ?? []].map(option => option.value)).toEqual(['', 'openai:luna', 'alpha:small', 'beta:large']);
+  select('priority_add', 'openai:luna');
+  select('priority_add', 'alpha:small');
+  expect(rows().map(row => row.value)).toEqual(['openrouter:openai/luna', 'openai:luna', 'alpha:small']);
+  await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="settings.ai.assistant.priority_down"]')?.click(); await Promise.resolve(); });
+  const saved = onSave.mock.calls.at(-1)?.[0];
+  expect(saved).toMatchObject({ provider: 'openai', model: 'luna', openrouter_route: null, managed_by: 'builtin:translation',
+    model_strategy: { mode: 'ordered', allowed_models: [
+      { provider: 'openrouter', model: 'openai/luna', openrouter_route: translation.openrouter_route },
+      { provider: 'alpha', model: 'small' },
+    ] } });
+  act(() => { root.render(null); });
+  await act(async () => { render(saved, models); await Promise.resolve(); });
+  expect(rows().map(row => row.value)).toEqual(['openai:luna', 'openrouter:openai/luna', 'alpha:small']);
+  enterCommand('/translate');
+  expect(onSave.mock.calls.at(-1)?.[0].model_strategy).toEqual(saved?.model_strategy);
+  await click('settings.ai.model_tier_standard');
+  expect(rows()).toHaveLength(0);
+  await click('settings.ai.model_tier_pinned');
+  expect(rows()).toHaveLength(3);
+  const removeLast = () => { [...host.querySelectorAll<HTMLButtonElement>('button[aria-label="settings.ai.assistant.priority_remove"]')].at(-1)?.click(); };
+  act(removeLast);
+  act(removeLast);
+  expect(onSave.mock.calls.at(-1)?.[0].model_strategy).toMatchObject({ mode: 'pinned', allowed_models: [] });
+});
+
+it('creates an agent with explicit priorities and allows changing the provider directly', async () => {
+  render({ ...agent, id: undefined });
+  select('priority', 'beta:large');
+  select('priority_add', 'alpha:small');
+  expect(onSave).not.toHaveBeenCalled();
+  await click('settings.ai.assistant.create_profile');
+  expect(onSave.mock.calls[0]?.[0]).toMatchObject({ provider: 'beta', model: 'large',
+    model_strategy: { mode: 'ordered', allowed_models: [{ provider: 'alpha', model: 'small' }] } });
 });

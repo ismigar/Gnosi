@@ -1,7 +1,7 @@
 import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { detachBotModels } from '../model-comparison/detachBotModels';
 import AIModelComparisonModal from '../AIModelComparisonModal';
-import { modelDisplayName } from '../../../shared/ai/modelDisplayName';
+import { withBotModel } from '../model-comparison/botModelChoice';
 import { profileDisplayName } from '../../../shared/ai/assistantProfiles';
 import type { AgentDraft, SettingsAgent, SettingsModel } from './types';
 import type { NormalizedSkill, NormalizedTool } from '../AI/aiSettingsUtils';
@@ -13,30 +13,31 @@ import { FormGroup, GnosiToggle } from '../../../shared/ui/settings/SettingsPrim
 
 import { MODEL_FAULT_REASONS } from '../AI/modelReliability';
 import { findModelFault } from '../AI/modelReliability';
-import { useEffect, useMemo } from 'react';
+import { useEffect } from 'react';
 import { fetchAiModelReasoning, type AiModelReasoning } from '../../../shared/api/ai';
 import { useModelReliability } from '../AI/modelReliability';
 import { useState } from 'react';
 import { AgentBehaviorInspection } from '../AI/AgentBehaviorInspection';
 import { InstructionMarkdownEditor } from '../../../shared/editor/InstructionMarkdownEditor';
 import { useTranslation } from 'react-i18next';
-import { AgentProviderRouteField } from './AgentProviderRouteField';
-import { validProviderRoute } from './agentProviderRoute';
+import { AgentPriorities } from './AgentPriorities';
+import { profileStrategy, validPriorities } from './modelPriorities';
 
 export function AIAgentForm({ agent, otherCommands = [], purpose = 'profile', onSave, onChange, aiRegistry, skills, tools, onSelectSkill, onModelsDetached, bots = [], principalId, onAssignOtherBot }: { agent: AgentDraft; otherCommands?: string[]; purpose?: 'principal' | 'profile'; onChange?: (agent: AgentDraft) => void; bots?: readonly SettingsAgent[]; principalId?: string; onAssignOtherBot?: (id: string, provider: string, model: string) => void; onModelsDetached?: (routes: readonly { provider: string; model: string }[]) => void; onSelectSkill?: (id: string) => void; onSave: (agent: AgentDraft) => Promise<void>; aiRegistry: SettingsModel[]; skills: NormalizedSkill[]; tools: NormalizedTool[] }) {
   const { t } = useTranslation();
   const [choosingModel, setChoosingModel] = useState(false);
   const [form, setForm] = useState({
-    ...agent, command: agent.command || '', name: agent.name || '', provider: agent.provider || '', model: agent.model || '',
+    ...agent, model_strategy: profileStrategy(agent.model_strategy), command: agent.command || '', name: agent.name || '', provider: agent.provider || '', model: agent.model || '',
     icon: agent.icon === 'Bot' ? 'lucide:Bot:default' : agent.icon || 'lucide:Bot:default', persona: agent.persona || '', out_of_scope: agent.out_of_scope || '', context: agent.context || '',
     context_refs: agent.context_refs || [], skill_ids: agent.skill_ids || [],
     model_tier: agent.model_tier ?? '', model_tier_fallback: Boolean(agent.model_tier_fallback),
   });
-  const incomingRoute = JSON.stringify([agent.provider, agent.model, agent.reasoning_effort, agent.openrouter_route]);
+  const incomingRoute = JSON.stringify([agent.provider, agent.model, agent.reasoning_effort, agent.openrouter_route, agent.model_strategy, agent.model_tier, agent.model_tier_fallback]);
   const [modelIdentity, setModelIdentity] = useState(incomingRoute);
   if (modelIdentity !== incomingRoute) {
     setModelIdentity(incomingRoute);
-    setForm(previous => ({ ...previous, provider: agent.provider || '', model: agent.model || '', reasoning_effort: agent.reasoning_effort, openrouter_route: agent.openrouter_route }));
+    setForm(previous => ({ ...previous, provider: agent.provider || '', model: agent.model || '', reasoning_effort: agent.reasoning_effort, openrouter_route: agent.openrouter_route,
+      model_strategy: profileStrategy(agent.model_strategy), model_tier: agent.model_tier ?? '', model_tier_fallback: Boolean(agent.model_tier_fallback) }));
   }
   const { name, command, provider, model, icon, persona, out_of_scope: outOfScope, context, context_refs: contextRefs, skill_ids: selectedSkillIds, model_tier: modelTier, model_tier_fallback: modelTierFallback } = form;
   const [section, setSection] = useState('instructions');
@@ -47,17 +48,6 @@ export function AIAgentForm({ agent, otherCommands = [], purpose = 'profile', on
   const [savingAgent, setSavingAgent] = useState(false);
   const [saveError, setSaveError] = useState(false);
 
-  // Keep provider/model identities independent from their visible aliases. Rows carry
-  // {provider, model_id, ...}; we keep first-seen order of providers.
-  const grouped = useMemo(() => {
-    const map = new Map<string, string[]>();
-    for (const row of aiRegistry) {
-      if (row.enabled !== true || !row.provider || !row.model_id) continue;
-      if (!map.has(row.provider)) map.set(row.provider, []);
-      map.get(row.provider)?.push(row.model_id);
-    }
-    return map;
-  }, [aiRegistry]);
   const commandError = (value: string) => {
     const normalized = value.trim().toLowerCase();
     if (normalized && !/^\/[a-z][a-z0-9_-]{0,31}$/.test(normalized)) return 'agent_command_invalid';
@@ -69,13 +59,13 @@ export function AIAgentForm({ agent, otherCommands = [], purpose = 'profile', on
     const next = { ...form, ...patch };
     setForm(next);
     if (agent.id && !commandError(next.command) && next.name.trim()
-      && (next.provider !== 'openrouter' || validProviderRoute(next.openrouter_route && next.openrouter_route.model === next.model ? next.openrouter_route.provider : null))) {
-      onChange?.({ ...next, model_strategy: { schema_version: 1, mode: 'pinned', decision_engine: 'rules', allowed_models: [] } });
+      && validPriorities(next)) {
+      onChange?.(next);
     }
   };
   // Keep reasoning metadata tied to the exact provider/model route.
   const selectedKey = (provider && model) ? `${provider}||${model}` : '';
-  const registryEmpty = grouped.size === 0;
+  const registryEmpty = !aiRegistry.some(row => row.enabled && row.provider && row.model_id);
   const [reasoning, setReasoning] = useState<{ key: string; options: AiModelReasoning } | null>(null);
   useEffect(() => {
     if (!model || (provider !== 'openai' && provider !== 'openrouter')) return;
@@ -129,15 +119,16 @@ export function AIAgentForm({ agent, otherCommands = [], purpose = 'profile', on
         </FormGroup>
 
         <FormGroup label={t('settings.ai.assistant.profile_model')}>
+          {modelTier ? <p className="settings-desc">{t('settings.ai.assistant.priority_tier')}</p>
+            : <AgentPriorities agent={form} registry={aiRegistry} onChange={update} />}
           <button type="button" className="btn-gnosi btn-gnosi-secondary" onClick={() => { setChoosingModel(true); }}>
             {t('model_comparison.choose_bot_model')}
           </button>
-          <p>{modelDisplayName(aiRegistry.find(row => row.provider === provider && row.model_id === model)) || model || t('settings.ai.select_model_option')}</p>
           {choosingModel && <AIModelComparisonModal isOpen onClose={() => { setChoosingModel(false); }}
             bots={[...bots.filter(bot => bot.id !== agent.id), { ...form, id: agent.id || 'new-agent', name: form.name || t('settings.ai.assistant.new_profile') }]} skillCatalog={skills} principalId={principalId}
             initialBotId={agent.id || 'new-agent'}
-            onAssignModel={(id, nextProvider, nextModel) => { if (id === (agent.id || 'new-agent')) update({ provider: nextProvider, model: nextModel, reasoning_effort: null, openrouter_route: null }); else onAssignOtherBot?.(id, nextProvider, nextModel); setChoosingModel(false); }}
-            onModelsDetached={routes => { onModelsDetached?.(routes); update(detachBotModels({ ...form, id: agent.id || 'new-agent' }, routes)); }} />}
+            onAssignModel={(id, nextProvider, nextModel) => { if (id === (agent.id || 'new-agent')) update({ openrouter_route: null, ...withBotModel({ ...form, id }, nextProvider, nextModel, aiRegistry), id: agent.id }); else onAssignOtherBot?.(id, nextProvider, nextModel); setChoosingModel(false); }}
+            onModelsDetached={routes => { onModelsDetached?.(routes); update(detachBotModels(form, routes, aiRegistry)); }} />}
           {registryEmpty && (
             <div style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)', marginTop: 6 }}>
               {t('settings.ai.model_registry_empty')}
@@ -161,13 +152,6 @@ export function AIAgentForm({ agent, otherCommands = [], purpose = 'profile', on
             </div>
           )}
         </FormGroup>
-
-
-
-        <AgentProviderRouteField provider={provider}
-          value={form.openrouter_route && form.openrouter_route.model === model ? form.openrouter_route.provider : null}
-          onChange={upstream => { update({ openrouter_route: upstream ? { model, provider: upstream } : null }); }} />
-
         <FormGroup label={t('settings.ai.model_tier_label')} description={t('settings.ai.model_tier_desc')}>
           <div className="flex flex-wrap gap-2" role="group" aria-label={t('settings.ai.model_tier_label')}>
             {(['', 'minimal', 'standard', 'advanced'] as const).map(tier => (
@@ -265,7 +249,7 @@ export function AIAgentForm({ agent, otherCommands = [], purpose = 'profile', on
         <button
           className="btn-gnosi btn-gnosi-primary"
           disabled={Boolean(currentCommandError) || !name || !provider || !model || savingAgent
-            || (provider === 'openrouter' && form.openrouter_route?.model === model && !validProviderRoute(form.openrouter_route.provider))}
+            || !validPriorities(form)}
           onClick={() => {
             void (async () => {
               setSavingAgent(true);
@@ -287,7 +271,7 @@ export function AIAgentForm({ agent, otherCommands = [], purpose = 'profile', on
                   skill_ids: selectedSkillIds,
                   model_tier: modelTier,
                   model_tier_fallback: modelTier ? modelTierFallback : false,
-                  model_strategy: { schema_version: 1, mode: 'pinned', decision_engine: 'rules', allowed_models: [] },
+                  model_strategy: form.model_strategy,
                 });
               } catch {
                 setSaveError(true);

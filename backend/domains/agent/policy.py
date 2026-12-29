@@ -112,7 +112,7 @@ def _invoke_agent_model(model: Any, prompt: Any, state: Any) -> Any:
         from backend.domains.agent.runtime_tools import _model_context_window
         messages = prompt.to_messages() if hasattr(prompt, "to_messages") else prompt
         if isinstance(messages, list):
-            provider = str(snapshot.profile.get("provider") or "")
+            provider = str(getattr(model, "gnosi_provider", "") or snapshot.profile.get("provider") or "")
             model_name = str(getattr(model, "model_name", "") or snapshot.profile.get("model") or "")
             budget = messages_budget(messages, model_name, _model_context_window(provider, model_name), getattr(model, "kwargs", {}).get("tools"))
             record("context.budget", budget)

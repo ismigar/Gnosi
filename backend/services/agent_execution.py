@@ -246,18 +246,19 @@ def before_tool_call(tool_name: str, *, tool_id: str = "", dynamic_context: bool
 
 
 def after_model_call(message: Any) -> None:
-    if getattr(message, "additional_kwargs", {}).get("gnosi_usage_recorded"):
-        return
+    metadata = getattr(message, "additional_kwargs", {})
     run_id = _run.get()
     if not run_id:
         return
     from backend.agent.model_router import record_llm_usage, usage_from_message
-    row = store.read(current_scope(), run_id)
-    usage = usage_from_message(message)
-    fallback = getattr(message, "additional_kwargs", {}).get("gnosi_provider_fallback", {})
+    fallback = metadata.get("gnosi_provider_fallback", {})
     if fallback:
-        row = store.update(current_scope(), run_id, provider=str(fallback.get("to") or row.provider), model=str(fallback.get("model") or row.model))
+        store.update(current_scope(), run_id, provider=str(fallback["to"]), model=str(fallback["model"]))
+    if metadata.get("gnosi_usage_recorded"):
+        return
+    usage = usage_from_message(message)
     if usage:
+        row = store.read(current_scope(), run_id)
         record_llm_usage(row.provider, row.model, usage[0], usage[1])
         store.update(current_scope(), run_id,
                      input_tokens=row.input_tokens + usage[0], output_tokens=row.output_tokens + usage[1], usage_available=True)
@@ -458,11 +459,19 @@ async def _operation_application(request: AgentOperation, snapshot: AgentExecuti
     from backend.services.reading_performance import eligible, output_allowance
     review_output = output_allowance(request)
     classifying_notes = request.operation == "knowledge" and request.data.get("task") == "knowledge.classify"
+    profile = snapshot.profile
+    reading = request.operation == "knowledge.process-source.phase"
+    performance = (reading and request.options.get("reading_performance", True) is True
+                   and eligible(str(profile.get("provider", "")), str(profile.get("model", "")),
+                                ((ai.get("providers") or {}).get("openai") or {}).get("base_url")))
+    if reading and (request.options.get("reading_pinned") or performance) and (profile.get("model_strategy") or {}).get("mode") == "ordered":
+        # Reading grants and cache identities authorize the quoted route only.
+        profile = {**profile, "model_strategy": None}
     workflow, selection = await create_agent_workflow(
         [], None, agent_id=snapshot.agent_id, user_message=operation_input(request),
         timeout=request.timeout_seconds, active_skill_ids=snapshot.skill_ids,
         vault_path=Path(snapshot.scope.vault_path), prepared_ai_cfg=ai,
-        prepared_agent_data=snapshot.profile, runtime_capabilities=runtime,
+        prepared_agent_data=profile, runtime_capabilities=runtime,
         memory_user_id=snapshot.scope.user_id, operation_mode=True,
         operation_read_tools=request.tool_mode == "read",
         # The durable reader owns the book loop. Each phase asks its frozen
@@ -488,10 +497,7 @@ async def _operation_application(request: AgentOperation, snapshot: AgentExecuti
                                  request.operation == "team.plan" and request.options.get("economical_planning"))
             and not validation_retry else None),
         output_schema=request.output_schema,
-        operation_reading_performance=(request.operation == "knowledge.process-source.phase"
-            and request.options.get("reading_performance", True) is True
-            and eligible(str(snapshot.profile.get("provider", "")), str(snapshot.profile.get("model", "")),
-                         ((ai.get("providers") or {}).get("openai") or {}).get("base_url"))),
+        operation_reading_performance=performance,
     )
     if workflow is None:
         raise RuntimeError("principal_agent_model_unavailable")

@@ -79,9 +79,27 @@ def resumed_provider_profile(frozen: dict[str, Any], current: dict[str, Any]) ->
 
 def apply_provider_route(profile: dict[str, Any], model: ModelSetup) -> tuple[ModelSetup, dict[str, Any]]:
     """Apply the explicit upstream and return matching execution metadata."""
-    upstream = selected_upstream(profile, model.provider_name, model.model_name or '')
-    if upstream is None:
+    from backend.agent.provider_resilience import ProviderFallbackModel
+
+    routes = [profile]
+    if model.strategy.get("mode") == "ordered":
+        routes.extend(model.strategy["allowed_models"])
+
+    def pin(provider: str, name: str) -> str | None:
+        route = next((r for r in routes if r.get("provider") == provider and r.get("model") == name), {})
+        return selected_upstream(route, provider, name)
+
+    def bind(provider: str, name: str, client: Any) -> Any:
+        return constrain_provider_route(client, provider, pin(provider, name))
+
+    upstream = pin(model.provider_name, model.model_name or "")
+    if isinstance(model.llm, ProviderFallbackModel):
+        routed = replace(model, llm=model.llm.map_candidates(bind))
+    elif upstream is not None:
+        routed = replace(model, llm=constrain_provider_route(model.llm, model.provider_name, upstream))
+    else:
         return model, {}
-    routed = replace(model, llm=constrain_provider_route(model.llm, model.provider_name, upstream))
+    if upstream is None:
+        return routed, {}
     return routed, {'provider_routing': {'order': [upstream], 'allow_fallbacks': False,
                                         'require_parameters': True}}

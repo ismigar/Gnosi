@@ -198,7 +198,7 @@ def _merge_user_params(
                 route(row) for row in (ai.get("models") or [])
                 if isinstance(row, dict) and row.get("enabled") is False
             }
-            agents, affected, _ = detach_models(ai["agents"], disabled)
+            agents, affected, _ = detach_models(ai["agents"], disabled, ai.get("models") or [])
             if affected:
                 from backend.utils.safe_io import safe_write_text
 

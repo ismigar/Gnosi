@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from typing import Any, Callable, Iterable, Mapping
 
+from backend.domains.configuration.ai.model_bindings import protected_tags
 from backend.services.agent_model_decisions import DecisionSelector, ModelDecision
 from backend.services.agent_routing_policy import eligible_routes
 
 
-VALID_MODES = {"pinned", "resilient", "adaptive"}
+VALID_MODES = {"pinned", "resilient", "adaptive", "ordered"}
 LOCAL_PROVIDERS = {"ollama", "lmstudio", "local", "llama-cpp", "llamacpp", "llama.cpp", "generic"}
 MAX_ALTERNATIVES = 8
 
@@ -41,12 +42,26 @@ def normalize_model_strategy(agent: Mapping[str, Any]) -> dict[str, Any]:
         if not provider or not model or key in seen:
             continue
         seen.add(key)
-        alternatives.append({"provider": provider, "model": model})
+        route: dict[str, Any] = {"provider": provider, "model": model}
+        if mode == "ordered" and provider == "openrouter" and item.get("openrouter_route") is not None:
+            from backend.domains.agent.provider_routing import selected_upstream
+            upstream = selected_upstream(dict(item), provider, model)
+            if upstream:
+                route["openrouter_route"] = {"model": model, "provider": upstream}
+        alternatives.append(route)
         if len(alternatives) >= MAX_ALTERNATIVES:
             break
-    engine = "jev" if raw.get("decision_engine") == "jev" else "rules"
+    engine = "jev" if mode != "ordered" and raw.get("decision_engine") == "jev" else "rules"
     return {"schema_version": 1, "mode": mode, "allowed_models": alternatives,
             "decision_engine": engine}
+
+
+def profile_model_strategy(agent: Mapping[str, Any]) -> dict[str, Any]:
+    """Only explicit priorities may opt a profile out of single-model execution."""
+    strategy = normalize_model_strategy(agent)
+    if strategy["mode"] == "ordered" and strategy["allowed_models"] and not agent.get("model_tier"):
+        return strategy
+    return normalize_model_strategy({})
 
 
 def resolve_model_strategy(
@@ -65,10 +80,7 @@ def resolve_model_strategy(
         if isinstance(row, Mapping) and row.get("enabled") is True
     }
     primary_row = enabled.get(route_key(primary["provider"], primary["model"]), {})
-    protected_tags = {
-        tag for tag in (primary_row.get("tags") or [])
-        if tag in {"tools", "vision"}
-    }
+    required = protected_tags(primary_row)
     primary_local = is_local_provider(primary["provider"])
     eligible = []
     rejected = []
@@ -81,7 +93,7 @@ def resolve_model_strategy(
             reason = "model_not_enabled"
         elif is_local_provider(item["provider"]) != primary_local:
             reason = "trust_boundary_mismatch"
-        elif not protected_tags.issubset(set(enabled[key].get("tags") or [])):
+        elif not required.issubset(protected_tags(enabled[key])):
             reason = "capability_mismatch"
         if reason:
             rejected.append({**item, "reason": reason})
@@ -110,7 +122,7 @@ def validate_model_strategies(
         disabled = {route(dict(row)) for row in rows if row.get("enabled") is False}
         if route(agent) in disabled:
             raise ValueError("A disabled model cannot be assigned to a bot.")
-        _, affected, _ = detach_models([agent], disabled)
+        _, affected, _ = detach_models([agent], disabled, rows)
         if affected:
             raise ValueError("A disabled model cannot be assigned to a bot.")
         resolved = resolve_model_strategy(agent, rows)
@@ -125,14 +137,18 @@ def validate_model_strategies(
             raise ValueError(
                 f"Invalid model strategy for {identifier}: {reasons}."
             )
+        if resolved["mode"] == "ordered":
+            # Never silently truncate a configured chain or discard a route pin.
+            supplied = agent["model_strategy"].get("allowed_models")
+            if not isinstance(supplied, list) or len(supplied) != len(resolved["allowed_models"]):
+                raise ValueError("Invalid or duplicate model priority.")
+            if supplied and not any(route(row) == route(agent) and row.get("enabled") is True for row in rows):
+                raise ValueError("Model priorities require an enabled primary model.")
         agent["model_strategy"] = {
             "schema_version": 1,
             "mode": resolved["mode"],
             "decision_engine": resolved["decision_engine"],
-            "allowed_models": [
-                {"provider": item["provider"], "model": item["model_id"]}
-                for item in resolved["eligible_models"]
-            ],
+            "allowed_models": resolved["allowed_models"],
         }
         validated.append(agent)
     return validated
@@ -164,11 +180,12 @@ def choose_agent_model(
     primary_row = registry_by_key.get(route_key(primary["provider"], primary["model"]), {
         "provider": primary["provider"], "model_id": primary["model"], "enabled": True,
     })
-    candidates.append(primary_row)
+    if resolved["mode"] != "ordered" or route_key(primary["provider"], primary["model"]) in registry_by_key:
+        candidates.append(primary_row)
     required_tags = set(classify_request(message, preferred_role=preferred_role).get("needs") or [])
     candidates.extend(
         row for row in resolved["eligible_models"]
-        if required_tags.issubset(set(row.get("tags") or []))
+        if resolved["mode"] == "ordered" or required_tags.issubset(set(row.get("tags") or []))
     )
     scores = quality_scores or {}
     for row in candidates:
@@ -181,7 +198,7 @@ def choose_agent_model(
     decision_metadata: dict[str, Any] = {"engine": "rules", "status": "not_needed"}
     if resolved["mode"] != "pinned":
         # Tools/vision remain hard requirements even when the cheap model wins.
-        protected = set(primary_row.get("tags") or []) & {"tools", "vision"}
+        protected = protected_tags(primary_row)
         candidates = eligible_routes(
             candidates, is_available=is_available, usage=usage or {}, budget=budget or {},
             required_tags=protected, context_tokens=max(1, len(message) // 3),
@@ -207,14 +224,14 @@ def choose_agent_model(
         )
         if decision_metadata["status"] == "selected":
             reason = "decision_jev"
-    elif resolved["mode"] == "resilient":
+    elif resolved["mode"] in {"resilient", "ordered"}:
         # Never instantiate a disabled, exhausted or over-budget primary.
         first = next((row for row in candidates if route_key(row["provider"], row["model_id"])
                       == route_key(primary["provider"], primary["model"])), candidates[0])
         selected = {"provider": first["provider"], "model": first["model_id"]}
-        reason = "agent_primary_resilient" if selected == primary else "primary_unavailable"
+        reason = f"agent_primary_{resolved['mode']}" if selected == primary else "primary_unavailable"
     fallbacks = []
-    if resolved["mode"] in {"resilient", "adaptive"}:
+    if resolved["mode"] in {"resilient", "adaptive", "ordered"}:
         fallbacks = [
             {"provider": str(row.get("provider")), "model": str(row.get("model_id"))}
             for row in candidates
