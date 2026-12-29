@@ -114,11 +114,11 @@ def build_outputs(repo: Path, now: float):
                     and plain(bundle / "_internal")
                     and {entry.name for entry in bundle.iterdir()} == {"_internal", "cervell_backend"}):
                 if disposable(tree, bundle):
-                    yield bundle, tree if tree != repo else tree / "desktop", now - 3 * DAY
+                    yield bundle, tree, now - 3 * DAY
         frontend = tree / "frontend/dist"
         if regular(frontend / "index.html") and (frontend / "assets").is_dir() and plain(frontend / "assets"):
             if disposable(tree, frontend):
-                yield frontend, tree if tree != repo else tree / "frontend", now - 3 * DAY
+                yield frontend, tree, now - 3 * DAY
 
 
 def activity() -> bytes:
@@ -142,13 +142,16 @@ def old_tree(path: Path, cutoff: float) -> bool:
     return True
 
 
-def remove(path: Path, expected: os.stat_result) -> None:
+def remove(path: Path, expected: os.stat_result, cutoff: float) -> None:
     # Pin every ancestor without following links, including after the age scan.
     with contextlib.ExitStack() as stack:
         parent = None
         for part in path.parent.parts:
             parent = os.open(part, os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
             stack.callback(os.close, parent)
+        # A writer can touch a nested file without changing the root mtime.
+        if not plain(path) or not old_tree(path, cutoff):
+            return
         current = os.stat(path.name, dir_fd=parent, follow_symlinks=False)
         if os.path.samestat(expected, current) and expected.st_mtime_ns == current.st_mtime_ns:
             if path.name == "work":
@@ -166,13 +169,17 @@ def maintain(sites: Path, repo: Path, apply: bool = False) -> list[Path]:
             continue
         identity = path.stat()
         if identity.st_mtime < cutoff and old_tree(path, cutoff):
-            plan.append((path, owner, identity))
+            plan.append((path, owner, identity, cutoff))
     if apply and plan:
         active = activity()
-        for path, owner, identity in plan:
-            if os.fsencode(owner).lower() not in active:
-                remove(path, identity)
-    return [path for path, _, _ in plan]
+        for path, owner, identity, cutoff in plan:
+            if os.fsencode(owner).lower() in active:
+                continue
+            if owner == repo or path.name in ("dist", "dist-python", "cervell_backend"):
+                if not disposable(owner, path):
+                    continue
+            remove(path, identity, cutoff)
+    return [path for path, _, _, _ in plan]
 
 
 def main():

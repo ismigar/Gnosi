@@ -118,3 +118,29 @@ def test_old_registered_builds_only(local):
     assert not (tree / "desktop/dist-python").exists()
     assert archive.exists() and tracked.exists() and (repo / "desktop/dist-python").exists()
     assert (repo / ".tmp/worktrees/unregistered/desktop/dist-python").exists()
+
+
+@pytest.mark.parametrize("event", ["packaging", "rewrite"])
+def test_main_build_activity_during_plan(local, monkeypatch, event):
+    sites, repo = local
+    write(repo / "desktop/build-python.sh")
+    write(repo / ".gitignore", "dist/\n")
+    subprocess.run(["/usr/bin/git", "init", "-q", str(repo)], check=True)
+    dist = repo / "frontend/dist"
+    write(dist / "index.html")
+    asset = write(dist / "assets/test")
+    age(dist)
+    assert retention.maintain(sites, repo) == [dist]
+    calls = []
+
+    def activity():
+        calls.append(True)
+        if len(calls) == 2:
+            if event == "packaging":
+                return os.fsencode(repo / "desktop").lower() + b"\nelectron-builder --mac --publish never"
+            asset.write_text("updated")
+        return b""
+
+    monkeypatch.setattr(retention, "activity", activity)
+    retention.maintain(sites, repo, True)
+    assert asset.exists()
