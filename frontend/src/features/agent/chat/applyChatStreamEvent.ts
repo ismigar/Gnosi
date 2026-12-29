@@ -27,7 +27,7 @@ export function applyChatStreamEvent(state: ChatStreamState, value: unknown, con
     return;
   }
   if (type === 'llm_selected') { state.model = selectedStreamModel(value); return; }
-  if (type === 'agent_runtime') { context.setAgentRuntime(streamRuntime(value)); return; }
+  if (type === 'agent_runtime') { context.setAgentRuntime(streamRuntime(value, state.model)); return; }
   if (type === 'phase' || type === 'progress') { context.setProcessingPhase(stringifyLooseValue(value.phase || 'routing')); return; }
   if (type === 'deadline') { context.setProcessingPhase('synthesis'); return; }
   if (type === 'turn_plan') {

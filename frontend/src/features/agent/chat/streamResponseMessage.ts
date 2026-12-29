@@ -67,12 +67,15 @@ export function streamResponseMessage(previous: readonly StoredChatMessage[], da
 }
 
 /** Runtime configuration has an open payload; only fields consumed by status UI are refined. */
-export function streamRuntime(data: LooseRecord) {
+export function streamRuntime(data: LooseRecord, selection: ChatStreamState['model']) {
+  // A local command reports whether this turn enabled a tool. It never probes the configured model.
+  const localCommand = selection?.provider === 'local' && (selection.mode === 'routine' || selection.mode === 'page_format');
+  const supportsTools = typeof data.supports_tools === 'boolean' ? data.supports_tools : null;
   const strings = (value: unknown) => Array.isArray(value) ? value.filter((item: unknown): item is string => typeof item === 'string') : undefined;
   return {
     ...data,
     active_skill_ids: strings(data.active_skill_ids), missing_skill_ids: strings(data.missing_skill_ids), unavailable_tool_ids: strings(data.unavailable_tool_ids),
-    supports_tools: typeof data.supports_tools === 'boolean' ? data.supports_tools : null,
+    supports_tools: localCommand && supportsTools === false ? null : supportsTools,
     tool_count: typeof data.tool_count === 'number' || typeof data.tool_count === 'string' ? data.tool_count : null,
   };
 }
