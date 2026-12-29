@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from pypdf import PdfWriter
 
+from backend.api import vault_routes  # noqa: F401 - initialize the vault facade before the page runtime
 from backend.domains.vault.citations import apple_books as library
 from backend.domains.vault.citations import apple_books_api as api
 from backend.domains.vault.schemas.pages import PageSaveRequest
