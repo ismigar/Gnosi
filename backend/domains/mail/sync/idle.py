@@ -23,10 +23,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import socket
 import threading
 import time
 from collections import deque
+from collections.abc import Callable
 from contextvars import Context
 from pathlib import Path
 from typing import Any, Deque, Optional
@@ -270,9 +272,12 @@ class ImapIdleManager:
                     except Exception:
                         return
 
-                    imap.select("INBOX")
+                    status, counts = imap.select("INBOX")
+                    if status != "OK" or not counts or counts[-1] is None:
+                        raise OSError("Unable to select INBOX for IDLE")
+                    deliver = self._inbox_listener(email_account, int(counts[-1]))
                     attempt = 0  # reset backoff after successful connection
-                    self._idle_session(imap, email_account, stop)
+                    self._idle_session(imap, email_account, stop, deliver)
             except Exception as e:
                 log.exception(f"[IDLE] Error al worker {email_account}: {e}")
 
@@ -285,33 +290,48 @@ class ImapIdleManager:
             if stop.wait(delay):
                 return
 
-    def _broadcast_idle_line(self: Any, email_account: str, raw_line: str) -> None:
-        event_type = None
-        if " EXISTS" in raw_line:
-            event_type = "new_message"
-            log.info(f"[IDLE] {email_account}: new message ({raw_line})")
-        elif " EXPUNGE" in raw_line:
-            event_type = "message_removed"
-        elif " FETCH" in raw_line:
-            event_type = "flags_changed"
-        if event_type:
-            self._broadcast({"account": email_account, "type": event_type, "raw": raw_line})
-            if event_type == "new_message":
-                try:
-                    from backend.platform.notification_i18n import notification_text
-                    from backend.platform.notifications import notify
+    def _inbox_listener(self, email_account: str, total: int) -> Callable[[str], None]:
+        """Track the selected mailbox across IDLE windows until the next SELECT."""
+        def deliver(raw_line: str) -> None:
+            nonlocal total
+            match = re.match(r"^\* ([0-9]+) (EXISTS|EXPUNGE|FETCH)(?: |$)", raw_line, re.I)
+            if not match:
+                return
+            number, response = match.groups()
+            kind = response.upper()
+            if kind == "EXISTS":
+                previous, total = total, int(number)
+                if total == previous:
+                    return
+                event_type = "new_message" if total > previous else "message_removed"
+            elif kind == "EXPUNGE":
+                # The number is a sequence position. Each EXPUNGE removes one.
+                total = max(0, total - 1)
+                event_type = "message_removed"
+            else:
+                event_type = "flags_changed"
+            self._mail_changed(email_account, event_type, raw_line)
 
-                    notify(
-                        notification_text("mail.new.title", account=email_account),
-                        notification_text("mail.new.body"),
-                        level="INFO",
-                        category="mail",
-                        deliver_os=True,
-                        only_when_unfocused=True,
-                        action_target={"view": "mail", "account": email_account},
-                    )
-                except Exception as exc:  # noqa: BLE001 - notification failure never disrupts IDLE
-                    log.debug("[IDLE] Notification skipped for %s: %s", email_account, exc)
+        return deliver
+
+    def _mail_changed(self, email_account: str, event_type: str, raw_line: str) -> None:
+        self._broadcast({"account": email_account, "type": event_type, "raw": raw_line})
+        if event_type == "new_message":
+            try:
+                from backend.platform.notification_i18n import notification_text
+                from backend.platform.notifications import notify
+
+                notify(
+                    notification_text("mail.new.title", account=email_account),
+                    notification_text("mail.new.body"),
+                    level="INFO",
+                    category="mail",
+                    deliver_os=True,
+                    only_when_unfocused=True,
+                    action_target={"view": "mail", "account": email_account},
+                )
+            except Exception as exc:  # noqa: BLE001 - notification failure never disrupts IDLE
+                log.debug("[IDLE] Notification skipped for %s: %s", email_account, exc)
 
     def _read_idle_lines(
         self: Any,
@@ -319,6 +339,7 @@ class ImapIdleManager:
         email_account: str,
         stop: threading.Event,
         started_at: float,
+        deliver: Callable[[str], None],
     ) -> None:
         while not stop.is_set() and time.monotonic() - started_at <= _IDLE_REFRESH_S:
             try:
@@ -330,9 +351,11 @@ class ImapIdleManager:
                 return
             if not line:
                 return
-            self._broadcast_idle_line(email_account, line.decode("utf-8", errors="replace").strip())
+            deliver(line.decode("utf-8", errors="replace").strip())
 
-    def _idle_session(self: Any, imap: Any, email_account: str, stop: threading.Event) -> None:
+    def _idle_session(
+        self, imap: Any, email_account: str, stop: threading.Event, deliver: Callable[[str], None],
+    ) -> None:
         """An IDLE session: sends IDLE, reads events, exits every ~28 min or on stop."""
         tag = imap._new_tag().decode()  # noqa: SLF001 — internal protocol access
         try:
@@ -359,7 +382,7 @@ class ImapIdleManager:
             log.debug(f"[IDLE] {email_account}: idling…")
             start = time.monotonic()
             sock.settimeout(60)  # timeout for regular polling of the stop event
-            self._read_idle_lines(imap, email_account, stop, start)
+            self._read_idle_lines(imap, email_account, stop, start, deliver)
         finally:
             # DONE to exit IDLE
             try:
