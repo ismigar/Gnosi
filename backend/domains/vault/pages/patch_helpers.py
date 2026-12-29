@@ -305,6 +305,11 @@ def update_patch_caches(
                 vault_key,
                 dependencies,
             )
+            # Attachment columns are user-defined and can be addressed by ID or name.
+            if metadata.get("bookshop_editions") and metadata != original_metadata:
+                from backend.domains.vault.pages.runtime import _save_page_index_to_disk
+
+                _save_page_index_to_disk(vault_key)
     except Exception as exc:
         dependencies.logger().debug(
             "Cache invalidation after PATCH failed: %s",

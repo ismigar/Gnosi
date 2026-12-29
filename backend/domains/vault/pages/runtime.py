@@ -480,6 +480,24 @@ def _load_page_index_from_disk(v_str: str) -> bool:
             data, id_map, files_ordered = prepare_page_index(
                 _legacy.json.loads(raw), _legacy.Path, trashed_ids=confirmed_trash_ids(vault), vault=vault,
             )
+            # A local migration or interrupted metadata sync can predate the
+            # last full scan. Never hydrate cloud placeholders at startup.
+            for filename, entry in data.items():
+                metadata = entry.get("metadata")
+                if not isinstance(metadata, dict) or not metadata.get("apple_books_source"):
+                    continue
+                path = Path(filename)
+                try:
+                    info = path.lstat()
+                    if (info.st_mtime_ns == entry.get("mtime_ns") and info.st_size == entry.get("size")
+                            or getattr(info, "st_flags", 0) & 0x40000000
+                            or not path.is_relative_to(vault) or path.resolve() != path or not path.is_file()):
+                        continue
+                    fresh = _legacy._build_page_cache_entry(path, info)
+                    if not fresh.get("_parse_failed") and fresh.get("id") == entry.get("id"):
+                        data[filename] = fresh
+                except (OSError, ValueError, MetadataUnavailable):
+                    continue
             full = has_full_coverage(cache_path, v_str, raw)
             with _page_index_lock:
                 _page_index_entries[v_str] = data

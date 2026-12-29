@@ -1,0 +1,61 @@
+.bookshop { display: grid; gap: 14px; font-size: 14px; min-width: 0; }
+.bookshop > * { min-width: 0; }
+.bookshop :is(h2,h3,p) { margin: 0; overflow-wrap: anywhere; }
+.bookshop h2 { font-size: 24px; letter-spacing: -.025em; }
+.bookshop h3 { font-size: 16px; }
+.bookshop p { margin: 4px 0; color: var(--text-secondary); }
+.bookshop small { display: block; color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
+.bookshop :is(header,nav,.bookshop-actions,.bookshop-query) { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.bookshop header { justify-content: space-between; }
+.bookshop :is(a,button) { display: inline-flex; gap: 5px; align-items: center; color: var(--gnosi-link); font-size: 13px; font-weight: 550; }
+.bookshop a:hover { text-decoration: underline; }
+.bookshop button { border: 1px solid var(--border-primary); padding: 7px 10px; border-radius: 8px; color: var(--text-primary); cursor: pointer; }
+.bookshop button:hover { background: var(--bg-secondary); }
+.bookshop button:disabled { opacity: .55; cursor: default; }
+.bookshop button[aria-pressed=true] { color: var(--gnosi-link); }
+.bookshop button.bookshop-primary { color: white; background: #2454cf; padding: 9px 18px; border-color: transparent; }
+.bookshop button.bookshop-primary:hover { background: #193fa6; }
+.bookshop-query { border: 1px solid var(--border-primary); padding: 7px 8px 7px 16px; border-radius: 12px; background: var(--bg-secondary); }
+.bookshop-query:focus-within { outline: 2px solid var(--gnosi-link); }
+.bookshop-query input { min-width: 90px; flex: 1; background: transparent; outline: none; color: inherit; }
+.bookshop nav { border-bottom: 1px solid var(--border-primary); }
+.bookshop nav button { border: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 10px 4px; color: var(--text-secondary); }
+.bookshop nav button[aria-pressed=true] { border-color: currentColor; }
+.bookshop nav button:last-child { margin-left: auto; }
+.bookshop article { display: flex; justify-content: space-between; gap: 18px; align-items: center; padding: 18px 0; border-bottom: 1px solid var(--border-primary); }
+.bookshop article > div:first-child { flex: 1; min-width: 0; padding-left: 15px; border-left: 3px solid var(--gnosi-link); }
+.bookshop .bookshop-actions { margin-top: 9px; gap: 12px; }
+.bookshop-offers { width: min(56%, 540px); }
+.bookshop-offers > div:not(.bookshop-actions) { display: grid; align-items: center; grid-template-columns: minmax(100px, 1fr) 1fr auto auto; gap: 12px; margin-bottom: 8px; }
+.bookshop-offers small { overflow-wrap: anywhere; }
+.bookshop-empty { text-align: center; margin: 36px auto; max-width: 440px; line-height: 1.65; }
+.bookshop-empty svg { margin: 0 auto 10px; color: var(--gnosi-link); }
+.bookshop-form, .bookshop-notice { background: var(--bg-secondary); border: 1px solid var(--border-primary); border-radius: 12px; padding: 16px; }
+.bookshop-form fieldset { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,210px),1fr)); gap: 12px; margin: 14px 0; min-width: 0; }
+.bookshop-form label { display: grid; gap: 5px; min-width: 0; font-size: 12px; }
+.bookshop-form :is(select,input) { padding: 8px; min-width: 0; background: var(--bg-primary); color: inherit; border: 1px solid var(--border-primary); border-radius: 6px; }
+.bookshop-form .bookshop-actions { justify-content: flex-end; }
+.bookshop-file { grid-column: 1/-1; }
+.bookshop-file span { display: flex; align-items: center; gap: 4px; }
+@media (max-width: 1040px) {
+    .bookshop article { flex-direction: column; align-items: stretch; }
+    .bookshop-offers { width: 100%; }
+    .literature-page__tabs { flex-wrap: wrap; }
+}
+@media (max-width: 640px) {
+    .bookshop-offers > div:not(.bookshop-actions) { grid-template-columns: 1fr 1fr; }
+}
+.bookshop .bookshop-settings { --settings-border: var(--border-primary); }
+.bookshop-settings header { margin-bottom: 6px; }
+.bookshop-settings form { margin-top: 12px; }
+.bookshop-template { grid-column: 1 / -1; }
+.bookshop .bookshop-source { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border-primary); }
+.bookshop-source > div:nth-child(2) { flex: 1; min-width: 90px; overflow-wrap: anywhere; }
+.bookshop-source > span { display: flex; gap: 5px; margin-inline-start: auto; }
+.bookshop-source > span button { padding: 7px; }
+.bookshop .bookshop-links a { min-width: 0; padding: 6px 12px; border: 1px solid var(--border-primary); border-radius: 8px; overflow-wrap: anywhere; }
+.bookshop-links a svg { flex: none; }
+.bookshop-rights { font-size: 13px; line-height: 1.6; color: var(--text-secondary); }
+.bookshop-rights summary { cursor: pointer; color: var(--gnosi-link); }
+.bookshop .bookshop-empty button { margin-top: 12px; }
+.bookshop-query input[type=search]:focus-visible { outline: none; box-shadow: none; }

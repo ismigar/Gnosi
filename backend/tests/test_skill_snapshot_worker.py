@@ -5,6 +5,7 @@ import os
 import sys
 import tempfile
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from pathlib import Path
 
@@ -292,3 +293,76 @@ def test_stop_while_the_new_child_is_being_registered(provider, monkeypatch, fin
             _reaped(children[0].pid)
 
     asyncio.run(scenario())
+
+
+def test_acquisition_reuses_workers_but_rereads_replaced_metadata(provider, monkeypatch):
+    from dataclasses import replace
+    from types import SimpleNamespace
+    from backend.domains.vault.citations import bookshop_api
+    from backend.tests.test_citation_io_response_contract import _dependencies
+    from backend.utils import metadata_io
+
+    root = provider.parent.resolve()
+    paths = {str(i): root / f"{i}.md" for i in range(6)}
+    for path in paths.values():
+        path.write_text("9780306406157")
+    monkeypatch.setattr(metadata_io, "is_native_vault_file", lambda *args: True)
+    pages = [SimpleNamespace(id=key, path=str(path), resolved_table_id="refs", metadata={"Title": key})
+             for key, path in paths.items()]
+    deps = replace(_dependencies(root), page_snapshot=lambda: pages, find_page=paths.get,
+                   parse_frontmatter=lambda text, path: ({"Title": path.stem, "ISBN": text}, ""),
+                   load_registry=lambda: {"tables": [{"id": "refs", "properties": []}]})
+    assert bookshop_api.shelf(deps, "refs", fresh=True).books[0].isbn == "9780306406157"
+    target = paths["0"]
+    before = target.stat()
+    replacement = root / "new"
+    replacement.write_text("9780140328721")
+    os.utime(replacement, ns=(before.st_atime_ns, before.st_mtime_ns))
+    replacement.replace(target)
+    assert bookshop_api.shelf(deps, "refs", fresh=True).books[0].isbn == "9780140328721"
+    assert 1 <= len(_events(root, "worker")) <= 2
+    assert not _events(root, "cli")
+    assert not coordinated.batch_snapshots.get()
+    assert _read(target)[0] == b"9780140328721"
+    assert len(_events(root, "cli")) == 1
+
+
+def test_competing_metadata_reads_share_process_not_results(provider):
+    source = provider.parent.resolve() / "note.md"
+    source.write_bytes(b"first")
+    with snapshots.reads.metadata_batch():
+        def competing():
+            with snapshots.claim_snapshot(snapshots.reads.request(source, source.stat())) as snapshot:
+                return snapshot.path.read_bytes()
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            assert pool.submit(competing).result() == b"first"
+            source.write_bytes(b"second")
+            assert pool.submit(competing).result() == b"second"
+    assert not _events(source.parent, "cli")
+    assert _read(source)[0] == b"second"
+    assert len(_events(source.parent, "cli")) == 1
+
+
+def test_database_detail_reuses_worker_and_rechecks_native_grants(provider, monkeypatch):
+    from backend.domains.vault.pages.revision import read_page_revision
+    from backend.utils import metadata_io
+
+    root = provider.parent.resolve()
+    path = root / "BD" / "Books" / "entry.md"
+    path.parent.mkdir(parents=True)
+    path.write_text("first")
+    monkeypatch.setattr(metadata_io, "is_native_vault_file", lambda *args: True)
+
+    def read():
+        return read_page_revision(path, lambda text, _: ({}, text), root=root)
+
+    first = read()
+    path.write_text("changed")
+    second = read()
+    assert first[1] == "first" and second[1] == "changed" and first[3] != second[3]
+    assert not _events(root, "cli")
+    (root / "status").write_text("77")
+    with pytest.raises(MetadataUnavailable):
+        read()
+    assert not coordinated.batch_snapshots.get()

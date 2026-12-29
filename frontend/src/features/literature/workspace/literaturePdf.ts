@@ -166,3 +166,58 @@ export async function attachLiteraturePdf(
   }
   return { id: pageId, alreadyAttached: false };
 }
+
+/** Attach an acquired, user-selected book without replacing any existing format. */
+export async function validateBookFile(file: File) {
+  if (file.size > MAX_PDF_BYTES) throw new LiteraturePdfError('size');
+  const epub = /\.epub$/iu.test(file.name);
+  if (epub) {
+    const header = new Uint8Array(await file.slice(0, 64).arrayBuffer());
+    if (header[0] !== 80 || header[1] !== 75 || !new TextDecoder().decode(header).includes('application/epub+zip')) {
+      throw new LiteraturePdfError('invalid');
+    }
+  } else await assertPdf(file);
+  return epub;
+}
+
+export async function attachBookFile(scope: RequestContext, table: string, pageId: string, file: File,
+  checkpoint?: { uploaded?: string; beforeUpload?: () => Promise<void>; save: (path: string) => Promise<void> }) {
+  assertLiteraturePdfScope(scope);
+  const epub = await validateBookFile(file);
+  assertLiteraturePdfScope(scope);
+  const target = await findTarget(scope);
+  if (target.tableId !== table) throw new LiteraturePdfError('target');
+  const load = async () => {
+    const page = await fetchVaultPage(pageId, undefined, scope);
+    assertLiteraturePdfScope(scope);
+    checkPageTable(page, table);
+    const value = getMetaValue(page, target.schema, target.field);
+    const exists = parseFileEntries(value).some(({ target: path }) =>
+      filenameFromTarget(path).toLowerCase().endsWith(epub ? '.epub' : '.pdf'));
+    return { page, paths: fileValues(value), exists };
+  };
+  const initial = await load();
+  if (initial.exists) return false;
+  let path = checkpoint?.uploaded;
+  if (!path) {
+    await checkpoint?.beforeUpload?.();
+    assertLiteraturePdfScope(scope);
+    const uploaded = await uploadVaultInsertFile(file, {
+      propertyName: target.field, tableId: table, storageFolder: target.storageFolder,
+      targetName: typeof target.config.name_pattern === 'string'
+        ? interpolateNamePattern(target.config.name_pattern, {
+          ...initial.page.metadata,
+          Autoria: initial.page.metadata.Autoria || initial.page.metadata.Authors || initial.page.metadata['Autoría'],
+        }).replace(/[#?%]/gu, ' ').replace(/\s+/gu, ' ').trim() : '',
+    });
+    path = uploaded.url || uploaded.path;
+    await checkpoint?.save(path);
+  }
+  assertLiteraturePdfScope(scope);
+  const { page, paths, exists } = await load();
+  if (exists) return false;
+  const field = resolveFieldRef(target.schema, target.field).id ?? target.field;
+  await patchVaultPage(pageId, { expected_etag: page.etag, metadata: { [field]: paths.length ? [...paths, path] : path } },
+    { context: scope, allowLocalSession: true });
+  return true;
+}

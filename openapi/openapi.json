@@ -1,6 +1,24 @@
 {
   "components": {
     "schemas": {
+      "Acquisition": {
+        "properties": {
+          "edition": {
+            "$ref": "#/components/schemas/Edition"
+          },
+          "table_id": {
+            "minLength": 1,
+            "title": "Table Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "table_id",
+          "edition"
+        ],
+        "title": "Acquisition",
+        "type": "object"
+      },
       "ActionConfirmationRequest": {
         "properties": {
           "agent_id": {
@@ -2865,6 +2883,34 @@
         "title": "AnalyticsOverviewResponse",
         "type": "object"
       },
+      "Annotation": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "quote",
+          "note",
+          "location"
+        ],
+        "title": "Annotation",
+        "type": "object"
+      },
       "AppliedAssignmentChangeResponse": {
         "description": "Assignment boundaries changed by an accepted proposal.",
         "properties": {
@@ -4606,6 +4652,193 @@
         "title": "Body_upload_theme_asset_api_vault_sites__site_id__theme_assets_post",
         "type": "object"
       },
+      "BookOffer": {
+        "properties": {
+          "author": {
+            "maxLength": 400,
+            "title": "Author",
+            "type": "string"
+          },
+          "code": {
+            "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "ebook": {
+            "title": "Ebook",
+            "type": "boolean"
+          },
+          "isbn": {
+            "maxLength": 13,
+            "title": "Isbn",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "source": {
+            "enum": [
+              "Apple Books",
+              "Google Books",
+              "Open Library"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "year": {
+            "maxLength": 4,
+            "title": "Year",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "code",
+          "title",
+          "author",
+          "year",
+          "isbn",
+          "price",
+          "ebook"
+        ],
+        "title": "BookOffer",
+        "type": "object"
+      },
+      "BookQuery": {
+        "properties": {
+          "query": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Query",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "enum": [
+                "Apple Books",
+                "Google Books",
+                "Open Library"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "BookQuery",
+        "type": "object"
+      },
+      "BookResult": {
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "duplicate": {
+            "title": "Duplicate",
+            "type": "boolean"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "outcome": {
+            "default": "preview",
+            "enum": [
+              "preview",
+              "duplicate",
+              "reference",
+              "copied",
+              "failed",
+              "changed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "watch_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Watch Id"
+          }
+        },
+        "required": [
+          "source",
+          "title",
+          "author",
+          "kind",
+          "status",
+          "duplicate"
+        ],
+        "title": "BookResult",
+        "type": "object"
+      },
+      "BookSearch": {
+        "properties": {
+          "offers": {
+            "items": {
+              "$ref": "#/components/schemas/BookOffer"
+            },
+            "title": "Offers",
+            "type": "array"
+          },
+          "unavailable": {
+            "items": {
+              "enum": [
+                "Apple Books",
+                "Google Books",
+                "Open Library"
+              ],
+              "type": "string"
+            },
+            "title": "Unavailable",
+            "type": "array"
+          }
+        },
+        "required": [
+          "offers",
+          "unavailable"
+        ],
+        "title": "BookSearch",
+        "type": "object"
+      },
       "BookingAvailabilityRequest": {
         "additionalProperties": false,
         "properties": {
@@ -5251,6 +5484,74 @@
           "mode"
         ],
         "title": "BookmarkSort",
+        "type": "object"
+      },
+      "BooksSelection": {
+        "properties": {
+          "catalog": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalog"
+          },
+          "covers": {
+            "default": true,
+            "title": "Covers",
+            "type": "boolean"
+          },
+          "download": {
+            "default": false,
+            "title": "Download",
+            "type": "boolean"
+          },
+          "inventory": {
+            "anyOf": [
+              {
+                "enum": [
+                  "purchases",
+                  "files"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inventory"
+          },
+          "mode": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "reference",
+              "copy"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "selected": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Selected",
+            "type": "array"
+          },
+          "table_id": {
+            "minLength": 1,
+            "title": "Table Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "table_id"
+        ],
+        "title": "BooksSelection",
         "type": "object"
       },
       "BrainDictationResponse": {
@@ -11613,6 +11914,66 @@
           "supports_cancel"
         ],
         "title": "DurableJobDispatcherResponse",
+        "type": "object"
+      },
+      "Edition": {
+        "properties": {
+          "author": {
+            "maxLength": 400,
+            "title": "Author",
+            "type": "string"
+          },
+          "code": {
+            "pattern": "^[a-zA-Z0-9_-]{0,80}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "format": {
+            "enum": [
+              "EPUB",
+              "PDF",
+              "Kindle",
+              "ebook",
+              "paper",
+              "unknown"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "isbn": {
+            "pattern": "^([0-9]{9}[0-9X]|[0-9]{13})?$",
+            "title": "Isbn",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "vendor": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Vendor",
+            "type": "string"
+          },
+          "year": {
+            "maxLength": 4,
+            "title": "Year",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "author",
+          "year",
+          "isbn",
+          "vendor",
+          "format",
+          "code"
+        ],
+        "title": "Edition",
         "type": "object"
       },
       "EditorialExcludedNote": {
@@ -35101,6 +35462,117 @@
         "title": "ReadingQueueResponse",
         "type": "object"
       },
+      "ReadingRequest": {
+        "properties": {
+          "action": {
+            "enum": [
+              "preview",
+              "open"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "page_id": {
+            "title": "Page Id",
+            "type": "string"
+          },
+          "table_id": {
+            "title": "Table Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "table_id",
+          "page_id",
+          "action"
+        ],
+        "title": "ReadingRequest",
+        "type": "object"
+      },
+      "ReadingResponse": {
+        "properties": {
+          "snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "ready",
+              "opened",
+              "unavailable",
+              "unmatched",
+              "changed",
+              "open_failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "snapshot"
+        ],
+        "title": "ReadingResponse",
+        "type": "object"
+      },
+      "ReadingSnapshot": {
+        "properties": {
+          "annotations": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Annotation"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annotations"
+          },
+          "asset": {
+            "title": "Asset",
+            "type": "string"
+          },
+          "finished": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress"
+          }
+        },
+        "required": [
+          "asset",
+          "progress",
+          "finished",
+          "annotations"
+        ],
+        "title": "ReadingSnapshot",
+        "type": "object"
+      },
       "RecalculatePayload": {
         "description": "Task snapshot used to rebuild one project schedule.",
         "properties": {
@@ -38017,6 +38489,68 @@
           "maximum_cost_usd"
         ],
         "title": "SharedRouteSummary",
+        "type": "object"
+      },
+      "Shelf": {
+        "properties": {
+          "books": {
+            "items": {
+              "$ref": "#/components/schemas/ShelfBook"
+            },
+            "title": "Books",
+            "type": "array"
+          },
+          "table_id": {
+            "title": "Table Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "table_id",
+          "books"
+        ],
+        "title": "Shelf",
+        "type": "object"
+      },
+      "ShelfBook": {
+        "properties": {
+          "apple": {
+            "title": "Apple",
+            "type": "string"
+          },
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "editions": {
+            "items": {
+              "$ref": "#/components/schemas/Edition"
+            },
+            "title": "Editions",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "isbn": {
+            "title": "Isbn",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "author",
+          "isbn",
+          "apple",
+          "editions"
+        ],
+        "title": "ShelfBook",
         "type": "object"
       },
       "SidebarPageInfo": {
@@ -93418,6 +93952,256 @@
         ]
       }
     },
+    "/api/vault/apple-books": {
+      "post": {
+        "operationId": "apple_books_api_vault_apple_books_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-vault-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Vault-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "gnosi_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gnosi Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BooksSelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BookResult"
+                  },
+                  "title": "Response Apple Books Api Vault Apple Books Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apple Books",
+        "tags": [
+          "Vault"
+        ]
+      }
+    },
+    "/api/vault/apple-books/reading": {
+      "post": {
+        "operationId": "apple_reading_api_vault_apple_books_reading_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-vault-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Vault-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "gnosi_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gnosi Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apple Reading",
+        "tags": [
+          "Vault"
+        ]
+      }
+    },
     "/api/vault/assets/upload": {
       "post": {
         "description": "Uploads an image or PDF to Assets/Inline or Assets/Files and returns the URL.\nIf table_id is given, saves to Assets/<DB>/<Table>/Inline/ or .../Files/.\n`target_name` (optional): already-interpolated base name (e.g. \"{title} {index}\")\nto rename the file on disk with; if missing, the original name is used.",
@@ -94814,6 +95598,242 @@
           }
         },
         "summary": "Sort Bookmarks",
+        "tags": [
+          "Vault"
+        ]
+      }
+    },
+    "/api/vault/bookshop/acquisitions": {
+      "post": {
+        "operationId": "acquire_api_vault_bookshop_acquisitions_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-vault-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Vault-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "gnosi_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gnosi Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Acquisition"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShelfBook"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Acquire",
+        "tags": [
+          "Vault"
+        ]
+      }
+    },
+    "/api/vault/bookshop/shelf": {
+      "get": {
+        "operationId": "list_books_api_vault_bookshop_shelf_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-vault-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Vault-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "gnosi_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gnosi Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shelf"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Books",
         "tags": [
           "Vault"
         ]
@@ -104982,6 +106002,252 @@
           }
         },
         "summary": "Run Ai Operation",
+        "tags": [
+          "Literature"
+        ]
+      }
+    },
+    "/api/vault/literature/bookshop": {
+      "post": {
+        "operationId": "search_bookshop_api_vault_literature_bookshop_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-vault-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Vault-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "gnosi_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gnosi Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookSearch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Bookshop",
+        "tags": [
+          "Literature"
+        ]
+      }
+    },
+    "/api/vault/literature/bookshop/search": {
+      "post": {
+        "operationId": "search_bookshop_api_vault_literature_bookshop_search_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-vault-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Vault-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "gnosi_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gnosi Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookSearch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Bookshop",
         "tags": [
           "Literature"
         ]

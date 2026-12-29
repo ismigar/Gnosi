@@ -196,7 +196,73 @@
             return texts.length > 0 ? texts : undefined;
         }
 
-        async function init({ pdfUrl, kind, annotations, options, language, direction, location }) {
+        // Apple sometimes counts whitespace across paragraph boundaries
+        // differently. Accept only a unique quote within the indicated spine.
+        function readingRange(view, item) {
+            const compact = text => text.replace(/\s/gu, '');
+            const quote = compact(item.quote);
+            if (!quote) return;
+            try {
+                const exact = view.getRange(item.location, true)?.toRange();
+                if (exact && compact(exact.toString()) === quote) return exact;
+            } catch { /* Try the section below. */ }
+            const step = Number(/^epubcfi\(\/6\/(\d+)/u.exec(item.location)?.[1]);
+            const body = view._sectionRenderers?.[step / 2 - 1]?.body;
+            if (!body || quote.length < 16) return;
+            const doc = body.ownerDocument;
+            const walker = doc.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+            const nodes = [];
+            let text = '';
+            for (let node; (node = walker.nextNode());) {
+                nodes.push(node);
+                text += compact(node.data);
+            }
+            const start = text.indexOf(quote);
+            if (start < 0 || text.indexOf(quote, start + 1) >= 0) return;
+            const range = doc.createRange();
+            let index = 0;
+            for (const node of nodes) {
+                for (let offset = 0; offset < node.length; offset++) {
+                    if (/\s/u.test(node.data[offset])) continue;
+                    if (index === start) range.setStart(node, offset);
+                    if (++index === start + quote.length) {
+                        range.setEnd(node, offset + 1);
+                        return range;
+                    }
+                }
+            }
+        }
+
+        // A projection of the durable resource snapshot. Never insert copies in
+        // the editable annotation store, even when the reader is reopened.
+        async function restoreReading(instance, kind, reading, resume) {
+            await instance._primaryView.initializedPromise;
+            if (instance !== reader) return;
+            const view = instance._primaryView;
+            const count = view?.pageMapping?.length || instance._state?.primaryViewStats?.pagesCount;
+            if (resume && reading.progress > 0 && count > 1) {
+                await instance.navigate({ pageIndex: Math.round(reading.progress * (count - 1)) });
+            }
+            if (kind !== 'epub') return;
+            const notes = new Map();
+            for (const item of reading.annotations || []) {
+                if (!item.key || !item.quote || !item.location.startsWith('epubcfi(')) continue;
+                try {
+                    const range = readingRange(view, item);
+                    if (!range) continue;
+                    const mark = view.getAnnotationFromRange(range, 'highlight', '#ffd400');
+                    if (!mark) continue;
+                    const id = 'apple-' + reading.asset + '-' + item.key;
+                    notes.set(id, { ...mark, id, comment: item.note, tags: [], readOnly: true,
+                        authorName: 'Apple Books', isAuthorNameAuthoritative: true });
+                } catch {
+                    // Unsupported locations remain available in Resources.
+                }
+            }
+            if (notes.size) instance.setAnnotations([...notes.values()]);
+        }
+
+        async function init({ imported, pdfUrl, kind, annotations, options, language, direction, location }) {
             try {
                 await waitForCreateReader();
                 document.documentElement.lang = language || 'en-US';
@@ -207,6 +273,13 @@
                 if (!res.ok) throw new Error('Document fetch failed: HTTP ' + res.status);
                 const buf = new Uint8Array(await res.arrayBuffer());
 
+                let reading;
+                if (imported && crypto.subtle) {
+                    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
+                    if (Array.from(hash, b => b.toString(16).padStart(2, '0')).join('') === imported.sha) {
+                        reading = imported.reading;
+                    }
+                }
                 const opts = options || {};
                 const docType = kind || 'pdf';
                 // Tradueix els strings del reader. Si la locale demanada
@@ -278,6 +351,10 @@
                     onSetFindState: () => {},
                 });
 
+                if (reading) {
+                    restoreReading(reader, docType, reading, !opts.primaryViewState && !location)
+                        .catch(() => console.warn('Local reading position unavailable'));
+                }
                 scheduleNavigation(location);
                 post({ type: 'ready' });
             } catch (err) {

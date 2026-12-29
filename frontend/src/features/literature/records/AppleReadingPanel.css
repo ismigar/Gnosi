@@ -1,0 +1,38 @@
+.apple-reading {
+    margin: 12px 0;
+    padding: 12px 16px;
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    border-radius: 12px;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+.apple-reading-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.apple-reading-row > strong { margin-right: auto; }
+.apple-reading-row .gnosi-refresh-button { margin-inline-start: 0; }
+.apple-reading-row > span { display: inline-flex; align-items: center; gap: 7px; }
+.apple-reading-row progress { appearance: none; width: 82px; height: 6px; border: 0; }
+.apple-reading-row progress::-webkit-progress-bar { background: var(--border-primary); border-radius: 6px; }
+.apple-reading-row progress::-webkit-progress-value { background: var(--accent-primary); border-radius: 6px; }
+.apple-reading > :is(p, details) { color: var(--text-secondary); margin-top: 8px; }
+.apple-reading > [role="alert"] { color: var(--status-error); }
+.apple-reading summary { cursor: pointer; }
+.apple-reading-list { overflow: auto; max-height: 36vh; }
+.apple-reading article {
+    padding: 12px 0;
+    border-top: 1px solid var(--border-primary);
+    white-space: pre-wrap;
+    color: var(--text-primary);
+}
+.apple-reading article blockquote {
+    margin: 4px 0 8px;
+    padding-left: 12px;
+    border-left: 3px solid var(--text-tertiary);
+}
+.apple-reading article small { color: var(--text-tertiary); }
+.apple-reading-row:not(:first-child) { justify-content: flex-end; margin-top: 12px; }

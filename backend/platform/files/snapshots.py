@@ -9,13 +9,15 @@ import threading
 import time
 import weakref
 from collections import OrderedDict
+from collections.abc import Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import BinaryIO
 
 from .availability import AvailabilityReason, MetadataUnavailable
-from .coordinated import MAX_CAPTURE_SOURCES, MAX_SKILL_BYTES, copy_coordinated, verify_skill_sources
+from .coordinated import MAX_CAPTURE_SOURCES, MAX_SKILL_BYTES, batch_snapshots, copy_coordinated, verify_skill_sources
 
 
 def revision(info: os.stat_result) -> tuple[int, ...]:
@@ -159,6 +161,7 @@ class _Request:
     version: tuple[int, ...] | None
     provider: object | None
     provider_limit: int
+    batch: bool = field(default_factory=batch_snapshots.get)
     running: bool = False
     result: Future[VaultFileSnapshot] = field(default_factory=Future)
     state: _SnapshotState = field(default_factory=_SnapshotState)
@@ -173,6 +176,7 @@ class CoordinatedReads:
     """
 
     def __init__(self, workers: int = 2) -> None:
+        self._metadata_batches = 0
         self._workers = workers
         self._pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="gnosi-file-access")
         self._guard = threading.Lock()
@@ -183,6 +187,19 @@ class CoordinatedReads:
         # download. Hand it its same, verified result on the next HTTP attempt.
         self._handoffs: OrderedDict[Path, tuple[float, VaultFileSnapshot]] = OrderedDict()
         self._expiry: threading.Timer | None = None
+
+    @contextmanager
+    def metadata_batch(self) -> Iterator[None]:
+        """Amortize helper launches for competing metadata reads on the same two slots."""
+        with self._guard:
+            self._metadata_batches += 1
+        token = batch_snapshots.set(True)
+        try:
+            yield
+        finally:
+            batch_snapshots.reset(token)
+            with self._guard:
+                self._metadata_batches -= 1
 
     def can_verify_source(self, path: Path, info: os.stat_result) -> bool:
         version = revision(info)
@@ -288,6 +305,9 @@ class CoordinatedReads:
                 break
             if job.provider is not None and sum(item.provider is job.provider for item in active) >= job.provider_limit:
                 continue
+            # Reuse the process only. Each job still needs its own native grant.
+            if self._metadata_batches and job.path.suffix.lower() in {".md", ".json"}:
+                job.batch = True
             job.running = True
             active.append(job)
             self._pool.submit(self._run, job)
@@ -299,7 +319,11 @@ class CoordinatedReads:
     def _run(self, job: _Request) -> None:
         try:
             try:
-                snapshot = _copy(job.path, job.timeout)
+                token = batch_snapshots.set(job.batch)
+                try:
+                    snapshot = _copy(job.path, job.timeout)
+                finally:
+                    batch_snapshots.reset(token)
             except OSError as exc:
                 raise MetadataUnavailable.from_oserror(job.path, exc) from exc
         except BaseException as error:

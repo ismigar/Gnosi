@@ -10,14 +10,25 @@ import { notifyError } from '../../../../../shared/notifications/notifyError';
 import { useRequestContext } from '../../../../../shared/hooks/useRequestContext';
 import { recordPersonalNoteEdit } from '../../../../../shared/records/personalNoteEdits';
 import { patchEditedPage } from '../../patchEditedPage';
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import { useEffect } from 'react';
 import { withoutRelationValue } from '../../../properties/relationItemUtils';
 import type { usePageEditorState } from './usePageEditorState';
 type Input = Pick<ReturnType<typeof usePageEditorState>, 'allTables' | 'isEditor' | 'noteFilename' | 'metaSaveInFlightRef' | 'pendingMetaRef' | 'pendingRemoveKeysRef' | 'setSaveStatus' | 't' | 'onUpdate' | 'metadataRef' | 'metaSaveTimerRef' | 'setMetadata' | 'onUpdatePageMetadata'>;
 export function usePageMetadata(state: Input) {
   const scope = useRequestContext();
+  const manualReading = useRef<unknown>(undefined);
   const { allTables, isEditor, noteFilename, metaSaveInFlightRef, pendingMetaRef, pendingRemoveKeysRef, setSaveStatus, t, onUpdate, metadataRef, metaSaveTimerRef, setMetadata, onUpdatePageMetadata } = state;
+
+  useEffect(() => subscribeAppEvent('gnosi:apple-reading-updated', ({ id, source, reading }) => {
+    if (noteFilename !== id || metadataRef.current.apple_books_source !== source) return;
+    manualReading.current = undefined;
+    const next = { ...metadataRef.current, apple_books_reading: reading };
+    metadataRef.current = next;
+    if (pendingMetaRef.current) pendingMetaRef.current = { ...pendingMetaRef.current, apple_books_reading: reading };
+    setMetadata(next);
+    onUpdate?.(id, undefined, { title: next.title || t('editor.untitled'), metadata: next });
+  }), [metadataRef, noteFilename, onUpdate, pendingMetaRef, setMetadata, t]);
 
   const _doSaveMetadata = useCallback(async function saveMetadata(currentMetadata: PageMetadata, removeKeys: string[] | null = null): Promise<boolean> {
     if (!noteFilename) return false;
@@ -31,15 +42,21 @@ export function usePageMetadata(state: Input) {
     const runSave = async (meta: PageMetadata, keys: string[] | null) => {
       setSaveStatus('saving');
       try {
+        // Background reading updates can arrive while a different edit is debounced or queued.
+        // Only a deliberate save from the reading panel owns this field.
+        const metadata = { ...meta };
+        const manual = manualReading.current;
+        if (manual === undefined || metadata.apple_books_reading !== manual) delete metadata.apple_books_reading;
         const data: PagePatch & { remove_metadata_keys?: string[] } = {
           title: meta.title || t('editor.untitled'),
-          metadata: meta
+          metadata
         };
         // The PATCH merges on the backend; to REMOVE keys (properties
         // local/ad-hoc) they must be sent explicitly.
         if (keys && keys.length) data.remove_metadata_keys = keys;
         const editedAt = Date.now();
         const page = await patchEditedPage(scope, noteFilename, data);
+        if (metadata.apple_books_reading === manual && manualReading.current === manual) manualReading.current = undefined;
         recordPersonalNoteEdit(scope, page, editedAt);
         setSaveStatus('saved');
         // Notifies the parent so that `tabs[i].title` and the breadcrumb
@@ -136,6 +153,7 @@ export function usePageMetadata(state: Input) {
     // Icon and cover are discrete actions (a single click): skip the
     // debounce and immediately updates the sidebar with an optimistic patch
     // so the new icon appears immediately in the sidebar.
+    if (key === 'apple_books_reading') manualReading.current = value;
     const isDiscrete = key === 'icon' || key === 'cover';
     if (isDiscrete && onUpdatePageMetadata && noteFilename) {
       onUpdatePageMetadata(noteFilename, { [key]: value });

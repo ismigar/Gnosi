@@ -1,3 +1,4 @@
+import { emitAppEvent } from '../../../../../shared/platform/app-events';
 import { act, useRef, useState } from 'react';
 import { createInstance } from 'i18next';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -22,7 +23,7 @@ afterEach(async () => {
 function mountEditor(mode: 'primary' | 'wiki' | 'without-title' = 'primary') {
   const update = vi.fn();
   function Editor() {
-    const [metadata, setMetadata] = useState<PageMetadata>({ title: 'Old', Title: 'Old', ...(mode === 'wiki' ? {} : { table_id: 'table' }), local: false });
+    const [metadata, setMetadata] = useState<PageMetadata>({ title: 'Old', Title: 'Old', ...(mode === 'wiki' ? {} : { table_id: 'table' }), local: false, apple_books_source: 'book.epub', apple_books_reading: { progress: 0.1 } });
     const metadataRef = useRef(metadata);
     const [, setSaveStatus] = useState<SaveStatus>('idle');
     const controller = usePageMetadata({
@@ -36,6 +37,7 @@ function mountEditor(mode: 'primary' | 'wiki' | 'without-title' = 'primary') {
     });
     return <><textarea aria-label="Record title" value={metadata.title} onChange={controller.handleTitleChange} />
       <button onClick={() => { controller.handleMetaChange('fld_title', 'Property rename'); }}>Rename property</button>
+      <button data-field="reading" onClick={() => { controller.handleMetaChange('apple_books_reading', { progress: 0.8 }); }}>Save reading</button>
       {['icon', 'cover', 'localText'].map(key => <button key={key} data-field={key} onClick={() => { controller.handleMetaChange(key, 'Changed'); }}>{key}</button>)}</>;
   }
   const mounted = mountTestComponent(<Editor />); cleanups.push(mounted.unmount);
@@ -82,4 +84,18 @@ it.each(['wiki', 'without-title'] as const)('preserves the header when ordinary 
     expectSaved('Old', { title: 'Old', Title: 'Old', [key]: 'Changed' });
     editor.unmount();
   }
+});
+
+it('keeps new reading progress when a previously queued title change reaches the server', async () => {
+  const editor = mountEditor();
+  editor.rename();
+  act(() => { emitAppEvent('gnosi:apple-reading-updated', { id: 'record', source: 'book.epub', reading: { progress: 0.7 } }); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+  expectSaved('Renamed', { Title: 'Renamed' });
+  expect(patch.mock.lastCall?.[1].metadata).not.toHaveProperty('apple_books_reading');
+  await act(async () => {
+    editor.container.querySelector<HTMLButtonElement>('[data-field="reading"]')?.click();
+    await vi.advanceTimersByTimeAsync(600);
+  });
+  expectSaved('Renamed', { apple_books_reading: { progress: 0.8 } });
 });

@@ -8,6 +8,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from backend.domains.vault.registry.state import RegistryData
+from backend.platform.files.coordinated import batch_snapshots
 from backend.services.page_sidecar import split_metadata
 from backend.utils.metadata_io import read_vault_bytes
 
@@ -29,7 +30,12 @@ def read_page_revision(
     root: Path | None,
 ) -> tuple[RegistryData, str, str, str]:
     """Bind the returned text and token to the same coordinated file read."""
-    raw = read_vault_bytes(path, root=root)
-    text = raw.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
-    metadata, body = parse(text, path)
-    return metadata, body, text, page_revision(raw, metadata)
+    # Detail and PATCH read a record and its sidecar under separate grants.
+    token = batch_snapshots.set(batch_snapshots.get() or (root is not None and "BD" in path.parts))
+    try:
+        raw = read_vault_bytes(path, root=root)
+        text = raw.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+        metadata, body = parse(text, path)
+        return metadata, body, text, page_revision(raw, metadata)
+    finally:
+        batch_snapshots.reset(token)

@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+import { AppleReadingPanel } from '../../../../literature';
 import { CompactPageHeader } from './CompactPageHeader';
 import { PageBody } from './PageBody';
 import { PageHero } from './PageHero';
@@ -37,6 +39,12 @@ export function PageEditorView({ context }: { context: PageEditorController }) {
             </nav>
           )}
           <PageTitle context={context} />
+          {!isFocusMode && context.isReferenceRecord && context.currentTableId && typeof metadata.apple_books_source === 'string' && (
+            <Suspense fallback={null}><AppleReadingPanel pageId={context.noteFilename} tableId={context.currentTableId}
+              library={metadata.apple_books_library} source={metadata.apple_books_source} stored={metadata.apple_books_reading}
+              editable={context.isEditable && context.isEditor && !context.isEditLocked}
+              onSave={context.handleMetaChange} /></Suspense>
+          )}
           {showKnowledgePanels && <div
             className="vault-page-summary-grid items-start px-1 mb-1.5"
             data-expanded={isPropertiesOpen || isLinksInfoOpen}

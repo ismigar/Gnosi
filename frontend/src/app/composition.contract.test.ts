@@ -69,6 +69,7 @@ describe('application composition extraction contracts', () => {
       'features/booking/BookingPage', 'features/calendar/CalendarPage', 'features/contacts/ContactsPage',
       'features/forms/FormPage',
       'features/control-center/Dashboard', 'features/graph/GraphPage', 'features/literature/LiteraturePage',
+      'features/literature/records/AppleReadingPanel', 'features/literature/records/AppleReadingMonitor',
       'features/literature/records/process-resource/ResourceProcessingMonitor',
       'features/mail/MailPage', 'features/media/MediaCenter', 'features/notebooks/NotebooksPage',
       'features/meetings/MeetingRecorder', 'features/meetings/MeetingReminderWatcher',
@@ -85,7 +86,7 @@ describe('application composition extraction contracts', () => {
     expect(eager.filter(path => path.startsWith('../pages/'))).toEqual([]);
   });
 
-  it('guards navigation inside the router before session routing, bypasses authentication for public links and renders App before the tooltip', () => {
+  it('keeps the original private provider order, bypasses authentication for public links and renders App before the tooltip', () => {
     const providers = source('./AppProviders.tsx');
     const app = declaration(providers, 'AppProviders');
     expect(collect(app, node => ts.isJsxOpeningElement(node) ? node.tagName.getText(providers) : undefined))

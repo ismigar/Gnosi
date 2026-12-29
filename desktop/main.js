@@ -38,6 +38,7 @@ const { backendStartupMessage } = require('./startup-errors');
 const { registerRendererRecovery } = require('./renderer-recovery');
 const { proxyBackendRequest } = require('./backend-proxy');
 const { createAgentWorkspace } = require('./agent-workspace');
+const appleBooksSecret = require('node:crypto').randomBytes(32).toString('hex');
 const workspaceSelectionSecret = require('node:crypto').randomBytes(32).toString('hex');
 const agentWorkspace = createAgentWorkspace({ BrowserWindow, dialog, shell, selectionSecret: workspaceSelectionSecret });
 
@@ -194,7 +195,8 @@ function registerAppProtocol() {
       // → infinite loop. Reconstruct explicitly from pathname + search.
       const backendUrl = `${getBackendURL()}${url.pathname}${url.search}`;
       // Use the default session's cookie jar while bounding optional previews.
-      return proxyBackendRequest(request, backendUrl, (url, init) => net.fetch(url, init));
+      return proxyBackendRequest(request, backendUrl, (url, init) => net.fetch(url, init),
+        undefined, process.platform === 'darwin' ? appleBooksSecret : undefined);
     }
 
     // Static asset from frontend/dist.
@@ -232,6 +234,7 @@ async function startBackend() {
   const environment = isDev
     ? { ...process.env, LOGGING_LEVEL: 'info' }
     : getPackagedBackendEnvironment(process.env, app.getPath('userData'), backendPort);
+  if (process.platform === 'darwin') environment.GNOSI_APPLE_BOOKS_SECRET = appleBooksSecret;
   environment.GNOSI_DESKTOP_SELECTION_SECRET = workspaceSelectionSecret;
   const launch = environment => launchBackend({
     executable: isDev ? (process.platform === 'win32' ? 'python' : 'python3') : bundled,

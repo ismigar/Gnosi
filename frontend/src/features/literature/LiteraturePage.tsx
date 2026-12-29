@@ -1,5 +1,5 @@
-import { BookOpenCheck, LibraryBig, Search } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { BookOpenCheck, Store, LibraryBig, Search } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { AppHeader } from '../../shared/ui/layout/AppHeader';
@@ -10,6 +10,8 @@ import { ReviewWorkspace } from './workspace/ReviewWorkspace';
 import { SearchWorkspace } from './workspace/SearchWorkspace';
 import { useLiteratureSearch } from './workspace/useLiteratureSearch';
 import './LiteraturePage.css';
+
+const Bookshop = lazy(() => import('./bookshop/Bookshop'));
 
 function translationLanguage(value: unknown): string {
   if (!value || typeof value !== 'object' || !('language' in value)) return 'en';
@@ -65,12 +67,18 @@ export default function LiteraturePage() {
           >
             <BookOpenCheck size={15} /> {t('literature.tabs.reviews')}
           </button>
+          <button className={state.tab === 'bookshop' ? 'is-active' : ''} type="button"
+            onClick={() => { setters.setTab('bookshop'); }}>
+            <Store size={15} /> {t('bookshop.title')}
+          </button>
         </nav>
         <PrincipalAgentReference operation="literature" compact />
       </AppHeader>
       <div className="literature-page__scroll" ref={scrollContainerRef}>
         <div className="literature-page__content has-[[data-selection-actions]]:!pb-40 md:has-[[data-selection-actions]]:!pb-28">
-          {state.tab === 'reviews' ? (
+          {state.tab === 'bookshop' ? (
+            <Suspense fallback={<p>{t('common.loading')}</p>}><Bookshop /></Suspense>
+          ) : state.tab === 'reviews' ? (
             <ReviewWorkspace
               onClearSearchSelection={controller.actions.clearSelection}
               currentSearch={state.searchResult}

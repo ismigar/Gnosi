@@ -20,3 +20,12 @@ describe('reader positions', () => {
     expect(readerPosition(src, kind).initialOptions()).toEqual({ primaryViewState: state });
   });
 });
+
+it('resumes a renamed EPUB until the new path has its own reading position', () => {
+  const old = '/api/vault/library/old.epub';
+  const next = readerPosition('/api/vault/library/new.epub', 'epub');
+  readerPosition(old, 'epub').save({ cfi: 'old' });
+  expect(next.initialOptions(old)).toEqual({ primaryViewState: { cfi: 'old' } });
+  next.save({ cfi: 'new' });
+  expect(next.initialOptions(old)).toEqual({ primaryViewState: { cfi: 'new' } });
+});

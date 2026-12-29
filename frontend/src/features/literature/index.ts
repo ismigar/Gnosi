@@ -1,5 +1,9 @@
 import { lazy } from 'react';
 
+export const AppleReadingMonitor = lazy(() => import('./records/AppleReadingMonitor'));
+export const AppleReadingPanel = lazy(async () => ({
+    default: (await import('./records/AppleReadingPanel')).AppleReadingPanel,
+}));
 export { ResourceEditorialPreview } from './records/process-resource/ResourceEditorialPreview';
 
 export const LiteraturePage = lazy(() => import('./LiteraturePage'));

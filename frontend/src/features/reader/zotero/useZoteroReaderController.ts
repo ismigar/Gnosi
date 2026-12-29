@@ -7,6 +7,7 @@ import {
   type RefObject,
 } from 'react';
 
+import { localReading } from './localReading';
 import { readerPosition } from './zoteroReaderPosition';
 import { logError } from '../../../shared/notifications/notifyError';
 import { transportFetch } from '../../../shared/api/transports';
@@ -111,7 +112,8 @@ export function useZoteroReaderController({
   noSourceMessage,
   rawSrc,
 }: ZoteroReaderControllerOptions): ZoteroReaderController {
-  const position = useMemo(() => readerPosition(rawSrc, kind), [rawSrc, kind]);
+  const alias = useRef<{ source: string; previous: string } | undefined>(undefined);
+  const position = useCallback(() => readerPosition(alias.current?.source ?? rawSrc, kind), [rawSrc, kind]);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
     const frame = iframeRef.current;
@@ -120,6 +122,7 @@ export function useZoteroReaderController({
   const hostReadyRef = useRef(false);
   const initSentRef = useRef(false);
   const locationRef = useRef<DocumentLocationEventDetail | null>(location);
+  const imported = useRef<Awaited<ReturnType<typeof localReading>>>(undefined);
   const annotationsRef = useRef<ZoteroAnnotation[]>([]);
   const idMapRef = useRef(new Map<string, number>());
   const persistenceState = useMemo<AnnotationPersistenceState>(() => ({
@@ -151,11 +154,11 @@ export function useZoteroReaderController({
   }, []);
 
   const loadAnnotations = useCallback((signal?: AbortSignal) => (
-    fetchPersistedAnnotations(rawSrc, signal, persistenceState)
+    fetchPersistedAnnotations(alias.current?.source ?? rawSrc, signal, persistenceState)
   ), [persistenceState, rawSrc]);
 
   const saveAnnotations = useCallback(async (values: readonly unknown[]) => {
-    await persistSaveAnnotations(values, rawSrc, persistenceState, postToReader);
+    await persistSaveAnnotations(values, alias.current?.source ?? rawSrc, persistenceState, postToReader);
   }, [persistenceState, postToReader, rawSrc]);
 
   const deleteAnnotations = useCallback(async (values: readonly unknown[]) => {
@@ -189,17 +192,26 @@ export function useZoteroReaderController({
     initSentRef.current = false;
     if (!rawSrc) return;
     const controller = new AbortController();
-    void loadAnnotations(controller.signal)
-      .catch((loadError: unknown) => {
-        if (!isAbortError(loadError)) logError('zotero-reader.load-annotations', loadError);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setAnnotationsSource(rawSrc);
-      });
+    imported.current = undefined;
+    alias.current = undefined;
+    const reading = localReading(rawSrc, controller.signal, (source, previous) => {
+      if (!controller.signal.aborted) alias.current = { source, previous };
+    }).then(value => {
+      if (!controller.signal.aborted) imported.current = value;
+    }).catch(() => undefined);
+    // A legacy link and the current file must use the same annotation URI.
+    const resolved = kind === 'epub' ? reading : Promise.resolve();
+    void Promise.allSettled([reading, resolved.then(async () => {
+      if (!controller.signal.aborted) await loadAnnotations(controller.signal);
+    }).catch((loadError: unknown) => {
+      if (!isAbortError(loadError)) logError('zotero-reader.load-annotations', loadError);
+    })]).finally(() => {
+      if (!controller.signal.aborted) setAnnotationsSource(rawSrc);
+    });
     return () => {
       controller.abort();
     };
-  }, [loadAnnotations, rawSrc]);
+  }, [kind, loadAnnotations, rawSrc]);
 
   useEffect(() => {
     if (!rawSrc || readerReady || error) return undefined;
@@ -230,6 +242,7 @@ export function useZoteroReaderController({
     initSentRef.current = true;
     postWindowMessage(iframeWindow, {
       payload: {
+        imported: imported.current,
         annotations: annotationsRef.current,
         direction,
         kind,
@@ -238,7 +251,7 @@ export function useZoteroReaderController({
         options: {
           authorName: 'User',
           readOnly: false,
-          ...(!locationRef.current && position.initialOptions()),
+          ...(!locationRef.current && position().initialOptions(alias.current?.previous)),
         },
         pdfUrl,
       },
@@ -302,7 +315,7 @@ export function useZoteroReaderController({
     } else if (messageType === 'ready') {
       setReadySource(rawSrc);
     } else if (messageType === 'view-state' && initSentRef.current && event.data.primary === true) {
-      position.save(event.data.state);
+      position().save(event.data.state);
     } else if (messageType === 'error') {
       setReaderError({
         source: rawSrc,
@@ -318,7 +331,7 @@ export function useZoteroReaderController({
   }), [deleteAnnotations, position, rawSrc, saveAnnotations, sendInitIfReady]);
 
   const openExternal = useCallback(
-    () => openReaderDocumentExternally(rawSrc),
+    () => openReaderDocumentExternally(alias.current?.source ?? rawSrc),
     [rawSrc],
   );
 

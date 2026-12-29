@@ -8,6 +8,7 @@ import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
+from threading import Event
 from typing import Any, Protocol
 
 from fastapi import FastAPI
@@ -130,7 +131,7 @@ async def _start_agent_runtime(
         log.error("❌ Error during startup: %s", error)
 
 
-def _warm_vault_indexes() -> None:
+def _warm_vault_indexes() -> Path | None:
     """Load persisted Vault indexes and start safe asynchronous refreshes."""
     try:
         from backend.api.vault_routes import (
@@ -144,7 +145,7 @@ def _warm_vault_indexes() -> None:
 
         vault_path = load_current_params(strict_env=False).paths.get("VAULT")
         if not vault_path:
-            return
+            return None
         from backend.services.vault_warmup import kickoff_critical_warmup
 
         kickoff_critical_warmup(str(vault_path))
@@ -162,8 +163,10 @@ def _warm_vault_indexes() -> None:
         log.info("🔗 Link-index rebuild kickstarted at lifespan startup")
 
         log.info("☁️ Critical-vault warmup kicked off for %s", vault_path)
+        return Path(vault_path)
     except Exception as error:
         log.warning("⚠️ Could not launch indexer warmup: %s", error)
+        return None
 
 
 def _load_persistent_document_caches(
@@ -337,10 +340,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     mcp_client = MultiServerMCPClient(MCP_SERVERS)
     await _start_agent_runtime(app, mcp_client, enabled=ai_enabled)
-    _warm_vault_indexes()
+    initial_vault = _warm_vault_indexes()
     _wire_plugin_system()
     _repair_main_views()
     integration_startup_task = None
+    stop = Event()
+    identities = None
+    if initial_vault and os.environ.get("GNOSI_INDEX_WARMUP", "").strip().lower() not in {"0", "false", "off", "no"}:
+        from backend.domains.vault.citations.bookshop_api import prepare_identities
+
+        identities = asyncio.create_task(asyncio.to_thread(prepare_identities, initial_vault, stop))
     try:
         await prepare_application_routes(app)
         integration_startup_task = asyncio.create_task(
@@ -350,6 +359,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
         yield
     finally:
+        stop.set()
+        if identities:
+            identities.cancel()
+            with suppress(asyncio.CancelledError):
+                await identities
         await _shutdown_runtime(app, confirmation_task, integration_startup_task)
 
 

@@ -6441,6 +6441,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vault/apple-books": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apple Books */
+        post: operations["apple_books_api_vault_apple_books_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/apple-books/reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apple Reading */
+        post: operations["apple_reading_api_vault_apple_books_reading_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vault/assets/{asset_path}": {
         parameters: {
             query?: never;
@@ -6627,6 +6661,40 @@ export interface paths {
         get?: never;
         /** Sort Bookmarks */
         put: operations["sort_bookmarks_api_vault_bookmarks_sort_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/bookshop/acquisitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Acquire */
+        post: operations["acquire_api_vault_bookshop_acquisitions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/bookshop/shelf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Books */
+        get: operations["list_books_api_vault_bookshop_shelf_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -8201,6 +8269,40 @@ export interface paths {
         put?: never;
         /** Run Ai Operation */
         post: operations["run_ai_operation_api_vault_literature_ai_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/literature/bookshop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Search Bookshop */
+        post: operations["search_bookshop_api_vault_literature_bookshop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/literature/bookshop/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Search Bookshop */
+        post: operations["search_bookshop_api_vault_literature_bookshop_search_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13221,6 +13323,12 @@ export interface components {
             /** Text */
             text?: string | null;
         };
+        /** Acquisition */
+        Acquisition: {
+            edition: components["schemas"]["Edition"];
+            /** Table Id */
+            table_id: string;
+        };
         /** ActionConfirmationRequest */
         ActionConfirmationRequest: {
             /** Agent Id */
@@ -14296,6 +14404,17 @@ export interface components {
             errors_prevented: number;
             tools: components["schemas"]["ToolAnalyticsResponse"];
         };
+        /** Annotation */
+        Annotation: {
+            /** Key */
+            key: string;
+            /** Location */
+            location: string;
+            /** Note */
+            note: string;
+            /** Quote */
+            quote: string;
+        };
         /**
          * AppliedAssignmentChangeResponse
          * @description Assignment boundaries changed by an accepted proposal.
@@ -15285,6 +15404,92 @@ export interface components {
              * @enum {string}
              */
             mode: "manual" | "alpha-asc" | "alpha-desc" | "recent" | "oldest";
+        };
+        /** BookOffer */
+        BookOffer: {
+            /** Author */
+            author: string;
+            /** Code */
+            code: string;
+            /** Ebook */
+            ebook: boolean;
+            /** Isbn */
+            isbn: string;
+            /** Price */
+            price: number | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "Apple Books" | "Google Books" | "Open Library";
+            /** Title */
+            title: string;
+            /** Year */
+            year: string;
+        };
+        /** BookQuery */
+        BookQuery: {
+            /** Query */
+            query: string;
+            /** Sources */
+            sources?: ("Apple Books" | "Google Books" | "Open Library")[];
+        };
+        /** BookResult */
+        BookResult: {
+            /** Author */
+            author: string;
+            /** Duplicate */
+            duplicate: boolean;
+            /** Kind */
+            kind: string;
+            /**
+             * Outcome
+             * @default preview
+             * @enum {string}
+             */
+            outcome: "preview" | "duplicate" | "reference" | "copied" | "failed" | "changed";
+            /** Source */
+            source: string;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+            /** Watch Id */
+            watch_id?: string | null;
+        };
+        /** BookSearch */
+        BookSearch: {
+            /** Offers */
+            offers: components["schemas"]["BookOffer"][];
+            /** Unavailable */
+            unavailable: ("Apple Books" | "Google Books" | "Open Library")[];
+        };
+        /** BooksSelection */
+        BooksSelection: {
+            /** Catalog */
+            catalog?: boolean | null;
+            /**
+             * Covers
+             * @default true
+             */
+            covers: boolean;
+            /**
+             * Download
+             * @default false
+             */
+            download: boolean;
+            /** Inventory */
+            inventory?: ("purchases" | "files") | null;
+            /**
+             * Mode
+             * @default auto
+             * @enum {string}
+             */
+            mode: "auto" | "reference" | "copy";
+            /** Selected */
+            selected?: string[];
+            /** Table Id */
+            table_id: string;
         };
         /** BrainDictationResponse */
         BrainDictationResponse: {
@@ -17629,6 +17834,26 @@ export interface components {
             supports_cancel: boolean;
             /** Supports Resume */
             supports_resume: boolean;
+        };
+        /** Edition */
+        Edition: {
+            /** Author */
+            author: string;
+            /** Code */
+            code: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "EPUB" | "PDF" | "Kindle" | "ebook" | "paper" | "unknown";
+            /** Isbn */
+            isbn: string;
+            /** Title */
+            title: string;
+            /** Vendor */
+            vendor: string;
+            /** Year */
+            year: string;
         };
         /** EditorialExcludedNote */
         EditorialExcludedNote: {
@@ -26284,6 +26509,38 @@ export interface components {
             /** Spent Usd */
             spent_usd: number;
         };
+        /** ReadingRequest */
+        ReadingRequest: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "preview" | "open";
+            /** Page Id */
+            page_id: string;
+            /** Table Id */
+            table_id: string;
+        };
+        /** ReadingResponse */
+        ReadingResponse: {
+            snapshot: components["schemas"]["ReadingSnapshot"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ready" | "opened" | "unavailable" | "unmatched" | "changed" | "open_failed";
+        };
+        /** ReadingSnapshot */
+        ReadingSnapshot: {
+            /** Annotations */
+            annotations: components["schemas"]["Annotation"][] | null;
+            /** Asset */
+            asset: string;
+            /** Finished */
+            finished: boolean | null;
+            /** Progress */
+            progress: number | null;
+        };
         /**
          * RecalculatePayload
          * @description Task snapshot used to rebuild one project schedule.
@@ -27510,6 +27767,28 @@ export interface components {
         ShareListResponse: {
             /** Shares */
             shares: components["schemas"]["ShareLinkResponse"][];
+        };
+        /** Shelf */
+        Shelf: {
+            /** Books */
+            books: components["schemas"]["ShelfBook"][];
+            /** Table Id */
+            table_id: string;
+        };
+        /** ShelfBook */
+        ShelfBook: {
+            /** Apple */
+            apple: string;
+            /** Author */
+            author: string;
+            /** Editions */
+            editions: components["schemas"]["Edition"][];
+            /** Id */
+            id: string;
+            /** Isbn */
+            isbn: string;
+            /** Title */
+            title: string;
         };
         /** SidebarPageInfo */
         SidebarPageInfo: {
@@ -45884,6 +46163,86 @@ export interface operations {
             };
         };
     };
+    apple_books_api_vault_apple_books_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BooksSelection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookResult"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apple_reading_api_vault_apple_books_reading_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadingRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_asset_api_vault_assets__asset_path__get: {
         parameters: {
             query?: never;
@@ -46308,6 +46667,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BookmarkCollection"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    acquire_api_vault_bookshop_acquisitions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Acquisition"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShelfBook"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_books_api_vault_bookshop_shelf_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shelf"];
                 };
             };
             /** @description Validation Error */
@@ -49502,6 +49937,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiteratureAiResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_bookshop_api_vault_literature_bookshop_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookQuery"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookSearch"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_bookshop_api_vault_literature_bookshop_search_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookQuery"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookSearch"];
                 };
             };
             /** @description Validation Error */

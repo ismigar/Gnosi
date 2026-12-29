@@ -14,7 +14,7 @@ from pydantic import BaseModel
 
 from backend.api import vault_routes as _vault
 from backend.api.vault_routes import router as router
-from backend.domains.vault.citations import apple_books
+from backend.domains.vault.citations import apple_books, apple_books_api, bookshop_api
 from backend.domains.vault.citations import io_api as citation_io_api
 from backend.domains.vault.citations import keys_api as citation_keys_api
 from backend.domains.vault.citations import metadata_lookup
@@ -557,6 +557,15 @@ async def translate_url(
 
 def _build_dedup_indexes(v_str: str) -> dict[str, dict[str, str]]:
     return citation_io_api.build_dedup_indexes(v_str, _vault._REFERENCES_IO_DEPENDENCIES)
+
+
+_book_import_lock = asyncio.Lock()
+bookshop_api.register(router, _vault._REFERENCES_IO_DEPENDENCIES, lambda: _vault.get_reference_table_id(), _book_import_lock)
+
+apple_books_api.register(
+    router, _vault._REFERENCES_IO_DEPENDENCIES, [Depends(require_role("editor"))],
+    lambda: _vault.get_reference_table_id(), _book_import_lock,
+)
 
 
 import_references = citation_io_api.register_import_route(

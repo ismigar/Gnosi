@@ -124,6 +124,8 @@ export interface AppEventMap {
   readonly 'gnosi:relation-unlinked': RelationUnlinkedEventDetail;
   readonly 'gnosi:relation-value-applied': RelationValueAppliedEventDetail;
   readonly 'gnosi:vault-name-changed': null;
+  readonly 'gnosi:apple-books-sync': null;
+  readonly 'gnosi:apple-reading-updated': { readonly id: string; readonly source: string; readonly reading: unknown };
   readonly 'gnosi:vault-changed': {
     readonly id: string;
     readonly name: string;

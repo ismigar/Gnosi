@@ -1,3 +1,4 @@
+import { AppleBooksImport } from '../../records/AppleBooksImport';
 import { LoadingIndicator } from '../../../../shared/ui/loading/ActivityIndicator';
 import { CheckCircle2, CircleAlert, Database, KeyRound, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -92,6 +93,8 @@ export function ResourcesPluginConfigView({
                         <Plus size={14} /> {t('literature.settings.create_resources_table')}
                     </button>
                 </div>
+                {referenceTable.table_id && <AppleBooksImport tableId={referenceTable.table_id}
+                    className="btn-gnosi btn-gnosi-secondary resources-plugin-config__action" />}
             </section>
 
             <section className="resources-plugin-config__section">

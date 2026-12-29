@@ -6,6 +6,8 @@ import asyncio
 import os
 import stat
 import sys
+from contextlib import ExitStack
+from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
 from typing import NamedTuple
@@ -21,10 +23,14 @@ from backend.utils.bounded_file_io import cloud_path
 
 __all__ = [
     "MetadataUnavailable", "VaultFileSnapshot", "ensure_metadata_local", "guard_missing_file",
-    "AllocatedFileStamp", "allocated_vault_file_stamp", "is_native_vault_file", "metadata_path", "read_metadata_bytes", "read_metadata_text",
+    "NativeStampBatch", "AllocatedFileStamp", "allocated_vault_file_stamp", "warm_cloud_notes", "is_native_vault_file", "metadata_path", "read_metadata_bytes", "read_metadata_text",
     "read_vault_bytes", "read_vault_bytes_async", "read_vault_text", "read_vault_text_async",
     "read_vault_text_with_stat", "vault_file_snapshot", "vault_file_snapshot_async",
 ]
+
+
+# Propagates through nested sidecar and registry reads in the maintenance worker.
+local_reads_only: ContextVar[bool] = ContextVar("local_reads_only", default=False)
 
 
 @lru_cache(maxsize=32)
@@ -125,6 +131,8 @@ def _inspect(path: Path, root: Path | None) -> tuple[Path, os.stat_result, bool]
         if not cloud_path(path) and get_files_provider().name == "local":
             raise
         raise MetadataUnavailable.from_oserror(path, error) from error
+    if local_reads_only.get() and (is_cloud_placeholder(path, info) or _legacy_provider(path, info) is not None):
+        raise MetadataUnavailable("Deferred online-only metadata", path=path, reason="pending")
     native = is_native_vault_file(path, info)
     if native:
         if ".." in path.parts or any(part.is_symlink() for part in (path, *path.parents)):
@@ -134,15 +142,158 @@ def _inspect(path: Path, root: Path | None) -> tuple[Path, os.stat_result, bool]
     return path, info, native
 
 
+def warm_cloud_notes(paths: list[Path], root: Path, *, page_ids: dict[Path, str] | None = None) -> None:
+    """Best-effort native prefetch of small note files, never retaining their bytes."""
+    from time import monotonic
+
+    if local_reads_only.get() or sys.platform != "darwin":
+        return
+    deadline = monotonic() + 12
+    remaining = 32
+    from backend.services.page_sidecar import sidecar_path_for, vault_root_for
+
+    def warm(checked: Path, info: os.stat_result) -> None:
+        nonlocal remaining
+        if not remaining or monotonic() >= deadline or not is_cloud_placeholder(checked, info):
+            return
+        remaining -= 1
+        future = snapshots.reads.request(checked, info, background=True)
+        with snapshots.claim_snapshot(future, timeout=max(0, deadline - monotonic())):
+            pass
+
+    with snapshots.reads.metadata_batch():
+        for path in paths:
+            if not remaining or monotonic() >= deadline:
+                break
+            if not path.is_absolute() or path.suffix.lower() != ".md":
+                continue
+            try:
+                checked, info, native = _inspect(path, root)
+                if not native or info.st_size > 128 * 1024:
+                    continue
+                warm(checked, info)
+                # The identity depends on both files. Share the original
+                # deadline and file quota, including for a local note.
+                page_id = page_ids.get(path) if page_ids else None
+                if (not remaining or not page_id or Path(page_id).name != page_id
+                        or page_id in {".", ".."} or vault_root_for(checked) != root):
+                    continue
+                side, flags, managed = _inspect(sidecar_path_for(root, page_id), root)
+                if managed and flags.st_size <= 128 * 1024:
+                    warm(side, flags)
+            except (OSError, MetadataUnavailable, ValueError):
+                continue
+
+
 class AllocatedFileStamp(NamedTuple):
     path: Path
     revision: tuple[int, ...]
     native: bool
 
 
+class NativeStampBatch(ExitStack):
+    """Pin directory chains for one read-only pass over native file revisions.
+
+    No file contents or leaf stats are cached. Only a previously verified stamp
+    can be reused. Unsupported or incomplete observations use the normal path.
+    """
+
+    def __init__(self, root: Path) -> None:
+        super().__init__()
+        self.root = root
+        self.directories: dict[Path, int] = {}
+
+    def _directory(self, path: Path) -> int:
+        if path not in self.directories:
+            if len(self.directories) >= 64:
+                raise ValueError("Too many directories for a single pass")
+            parent = None if path == path.parent else self._directory(path.parent)
+            fd = os.open(path.anchor if parent is None else path.name,
+                         os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+            self.callback(os.close, fd)
+            self.directories[path] = fd
+        return self.directories[path]
+
+    def current(self) -> bool:
+        try:
+            return all(os.path.samestat(path.lstat(), os.fstat(fd))
+                       for path, fd in self.directories.items())
+        except OSError:
+            return False
+
+    def stamp(self, path: Path) -> AllocatedFileStamp | None:
+        return self._stamp(path, False)
+
+    def content_stamp(self, path: Path) -> AllocatedFileStamp | None:
+        """For identity comparisons only. This never grants access to file contents."""
+        return self._stamp(path, True)
+
+    def _stamp(self, path: Path, content: bool) -> AllocatedFileStamp | None:
+        if (sys.platform != "darwin" or not path.is_absolute() or ".." in path.parts
+                or not path.is_relative_to(self.root) or not cloud_path(path)):
+            return None
+        try:
+            fd = self._directory(path.parent)
+        except (OSError, ValueError):
+            return None
+        try:
+            info = os.stat(path.name, dir_fd=fd, follow_symlinks=False)
+        except FileNotFoundError:
+            parent = os.fstat(fd)
+            if is_cloud_placeholder(path.parent, parent):
+                return None
+            raise
+        if not is_native_vault_file(path, info):
+            return None
+        if content:
+            if (not stat.S_ISREG(info.st_mode) or _legacy_provider(path, info) is not None
+                    or not snapshots.reads.can_verify_source(path, info)):
+                return None
+            generation = _darwin_generation(fd, path.name)
+            if not generation:
+                return None
+            try:
+                after = os.stat(path.name, dir_fd=fd, follow_symlinks=False)
+            except FileNotFoundError:
+                return None
+            if snapshots.revision(after) != snapshots.revision(info):
+                return None
+            # Residency changes affect flags and ctime. Require a kernel content
+            # generation as well as file identity, size and modification time.
+            return AllocatedFileStamp(path, (info.st_dev, info.st_ino, info.st_mode, info.st_size,
+                                            info.st_mtime_ns, generation), True)
+        return _allocated_stamp(path, info, True)
+
+
+@lru_cache(maxsize=1)
+def _generation_reader():
+    import ctypes
+    return ctypes.CDLL(None).getattrlistat
+
+
+def _darwin_generation(fd: int, name: str) -> int | None:
+    import ctypes
+    import struct
+
+    # Darwin sys/attr.h: ATTR_CMN_GEN_COUNT, FSOPT_ATTR_CMN_EXTENDED | FSOPT_NOFOLLOW.
+    attrs = struct.pack("=HHIIIII", 5, 0, 0x80000, 0, 0, 0, 0)
+    result = ctypes.create_string_buffer(8)
+    try:
+        if _generation_reader()(fd, os.fsencode(name), attrs, result, 8, 0x21):
+            return None
+    except (AttributeError, OSError):
+        return None
+    length, generation = struct.unpack("=II", result.raw)
+    return int(generation) if length == 8 else None
+
+
 def allocated_vault_file_stamp(path: Path, *, root: Path) -> AllocatedFileStamp | None:
     """Inspect an allocated source. Native sources also need an independent provider grant."""
     checked, info, native = _inspect(path, root)
+    return _allocated_stamp(checked, info, native)
+
+
+def _allocated_stamp(checked: Path, info: os.stat_result, native: bool) -> AllocatedFileStamp | None:
     if (not stat.S_ISREG(info.st_mode) or is_cloud_placeholder(checked, info)
             or _legacy_provider(checked, info) is not None):
         return None
