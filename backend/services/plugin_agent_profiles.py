@@ -76,6 +76,19 @@ def _configure_editor(profile: dict[str, Any], ai: dict[str, Any]) -> None:
             strategy.update(mode="pinned", allowed_models=[])
 
 
+def _refresh_available_revisions(agents: list[Any]) -> bool:
+    changed = False
+    for profile in agents:
+        migration = profile.get("behavior_migration") if isinstance(profile, dict) else None
+        if not isinstance(migration, dict):
+            continue
+        available = profile_defaults(str(profile.get("managed_by") or ""), str(profile.get("id") or ""))
+        if migration.get("available_revision") != revision(available):
+            migration.update(available_original=available, available_revision=revision(available))
+            changed = True
+    return changed
+
+
 def reconcile(ai: dict[str, Any], state: dict[str, Any]) -> bool:
     """Seed defaults once; plugin updates never overwrite user configuration."""
     agents = ai.setdefault("agents", [])
@@ -112,14 +125,8 @@ def reconcile(ai: dict[str, Any], state: dict[str, Any]) -> bool:
             if current.get("plugin_suspended", False) != (not enabled):
                 current["plugin_suspended"] = not enabled
                 changed = True
-    for profile in agents:
-        migration = profile.get("behavior_migration") if isinstance(profile, dict) else None
-        if not isinstance(migration, dict):
-            continue
-        available = profile_defaults(str(profile.get("managed_by") or ""), str(profile.get("id") or ""))
-        if migration.get("available_revision") != revision(available):
-            migration.update(available_original=available, available_revision=revision(available))
-            changed = True
+    if _refresh_available_revisions(agents):
+        changed = True
     bindings = ai.setdefault("operation_bindings", {})
     for operation in OPERATIONS:
         if operation not in bindings:

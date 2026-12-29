@@ -31,6 +31,34 @@ def _output_instruction(active_model: Any, provider: str, instructions: str) -> 
     return instructions
 
 
+def _bind_models(model: Any, provider: str, tools: list[Any], team_help: TeamHelp | None,
+                 output_schema: dict[str, Any] | None) -> tuple[Any, Any]:
+    def bind(client: Any, route: str, include_help: bool) -> Any:
+        if isinstance(client, ProviderFallbackModel):
+            return client.map_candidates(lambda p, _name, item: bind(item, p, include_help))
+        # Responses requires strict schemas for accompanying function tools.
+        strict = route in {"openrouter", "openai"} and output_schema is not None
+        help_tool = {**HELP_TOOL, "function": {**HELP_TOOL["function"], "strict": True}} if strict else HELP_TOOL
+        selected = [*tools, help_tool] if include_help else tools
+        return bind_model_tools(client, selected, **({"strict": True} if strict else {})) if selected else client
+
+    read_model = bind(model, provider, False)
+    selected_model = bind(model, provider, True) if team_help else read_model
+    return read_model, selected_model
+
+
+def _operation_route(state: AgentState, team_help: TeamHelp | None, tools: list[Any],
+                     policies: dict[str, Any]) -> str:
+    if team_help and requested_help(state):
+        return "team_help"
+    calls = getattr(state["messages"][-1], "tool_calls", None) or []
+    if calls:
+        if not tools or any(call.get("name") not in policies for call in calls):
+            raise PermissionError("agent_operation_tool_unassigned")
+        return "operation_tools"
+    return END
+
+
 def operation_workflow(model: Any, instructions: str, context_window: int, *, team_help: TeamHelp | None = None,
                        output_schema: dict[str, Any] | None = None, provider: str = "",
                        runtime: Any = None, max_output_tokens: int | None = None,
@@ -50,17 +78,9 @@ def operation_workflow(model: Any, instructions: str, context_window: int, *, te
         "effects": [str(getattr(effect, "value", effect)) for effect in descriptor.effects],
         "timeout_seconds": descriptor.metadata.get("timeout_seconds", 120), "_descriptor": descriptor,
     } for descriptor, tool in pairs}
-    def bind(client: Any, route: str, include_help: bool) -> Any:
-        if isinstance(client, ProviderFallbackModel):
-            return client.map_candidates(lambda p, _name, item: bind(item, p, include_help))
-        # Responses requires strict schemas for accompanying function tools.
-        strict = route in {"openrouter", "openai"} and output_schema is not None
-        help_tool = {**HELP_TOOL, "function": {**HELP_TOOL["function"], "strict": True}} if strict else HELP_TOOL
-        selected = [*tools, help_tool] if include_help else tools
-        return bind_model_tools(client, selected, **({"strict": True} if strict else {})) if selected else client
 
-    read_model = bind(model, provider, False)
-    selected_model = bind(model, provider, True) if team_help else read_model
+    read_model, selected_model = _bind_models(model, provider, tools, team_help, output_schema)
+
     def execute(state: AgentState) -> dict[str, Any]:
         messages = [SystemMessage(content=instructions), *state["messages"]]
         active_model = selected_model if can_request_help(state) else read_model
@@ -113,14 +133,9 @@ def operation_workflow(model: Any, instructions: str, context_window: int, *, te
     if team_help:
         graph.add_node("team_help", team_help.execute)
         graph.add_edge("team_help", END)
+
     def route(state: AgentState) -> str:
-        if team_help and requested_help(state):
-            return "team_help"
-        calls = getattr(state["messages"][-1], "tool_calls", None) or []
-        if calls:
-            if not tools or any(call.get("name") not in policies for call in calls):
-                raise PermissionError("agent_operation_tool_unassigned")
-            return "operation_tools"
-        return END
+        return _operation_route(state, team_help, tools, policies)
+
     graph.add_conditional_edges("agent_operation", route)
     return graph
