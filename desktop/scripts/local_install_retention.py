@@ -5,8 +5,9 @@ status='passed', source_commit, app (absolute), manifest_sha256 (current app),
 installation_manifest_sha256 (installation-result.json's manifest_sha256), and true
 signature_verified, components_verified, native_startup_verified. This independent,
 current verification can supersede an older 'pending' marker in the signed manifest.
-Only direct <root>/<run>/install artifacts are eligible. Incomplete/foreign runs
-are reported and preserved. This helper never extracts archives or edits the app.
+Ordinary finalization only processes direct <root>/<run>/install artifacts.
+Historical migration requires an explicit digest-pinned list and independent
+supersession evidence. This helper never extracts archives or edits the app.
 """
 from __future__ import annotations
 
@@ -90,40 +91,129 @@ def verify_archive(install):
             receipt.get('bytes_modes_links_verified') is True, 'Missing backup verification')
     expected = load(install / 'original-inventory.json')
     require(expected and receipt.get('entries') == len(expected), 'Backup entry count mismatch')
-    for name in expected:
-        member_name(name)
+    verify_contents(archive, receipt['sha256'], expected)
+    return archive, receipt, expected
+
+
+def verify_contents(archive, checksum, expected, *, legacy=False, fragment=False):
+    """Hash and inspect without extracting. Only migration accepts a leading ./."""
+    def normalized(name):
+        value = name.removeprefix('./') if legacy else name
+        member_name(value)
+        return value
+
+    inventory = {normalized(key): value for key, value in expected.items()}
+    require(len(inventory) == len(expected), 'Duplicate inventory member')
     before = identity(archive)
     require(stat.S_ISREG(before[2]), 'Regular backup required')
-    hasher = hashlib.sha256()
     with archive.open('rb') as stream:
+        hasher = hashlib.sha256()
         for block in iter(lambda: stream.read(1024 * 1024), b''):
             hasher.update(block)
-        require(hasher.hexdigest() == receipt['sha256'], 'Backup archive digest mismatch')
+        require(hasher.hexdigest() == checksum, 'Backup archive digest mismatch')
         stream.seek(0)
-        actual = {}
-        with tarfile.open(fileobj=stream, mode='r:gz') as bundle:
-            for member in bundle:
-                member_name(member.name)
-                require(member.name not in actual, 'Duplicate archive member')
-                entry = {'mode': member.mode}
-                if member.isfile():
-                    content_hash = hashlib.sha256()
-                    size = 0
-                    with bundle.extractfile(member) as content:
-                        for block in iter(lambda: content.read(1024 * 1024), b''):
-                            size += len(block)
-                            content_hash.update(block)
-                    entry.update(type='file', size=size, sha256=content_hash.hexdigest())
-                elif member.isdir():
-                    entry.update(type='directory')
-                elif member.issym():
-                    entry.update(type='link', target=member.linkname)
-                else:
-                    raise RetentionError('Unsupported archive member type')
-                actual[member.name] = entry
-    require(actual == expected, 'Archive differs from original inventory')
+        seen = set()
+        try:
+            with tarfile.open(fileobj=stream, mode='r:gz') as bundle:
+                for member in bundle:
+                    name = normalized(member.name)
+                    require(name in inventory and name not in seen, 'Unknown or duplicate member')
+                    entry = {'mode': member.mode}
+                    if member.isfile():
+                        content_hash = hashlib.sha256()
+                        size = 0
+                        with bundle.extractfile(member) as content:
+                            for block in iter(lambda: content.read(1024 * 1024), b''):
+                                size += len(block)
+                                content_hash.update(block)
+                        entry.update(type='file', size=size, sha256=content_hash.hexdigest())
+                    elif member.isdir():
+                        entry.update(type='directory')
+                    elif member.issym():
+                        entry.update(type='link', target=member.linkname)
+                    else:
+                        raise RetentionError('Unsupported archive member type')
+                    require(entry == inventory[name], f'Archive differs from inventory: {name}')
+                    seen.add(name)
+        except EOFError:
+            require(fragment and 'Contents' in seen and len(seen) < len(inventory),
+                    'Unexpected truncated archive')
+        else:
+            require(not fragment and len(seen) == len(inventory), 'Archive inventory mismatch')
     require(identity(archive) == before, 'Backup changed during verification')
-    return archive, receipt, expected
+    return before
+
+
+def finalized_before(older, archive, checksum, retained):
+    """An earlier successful retention on the same app survives branch changes."""
+    history = load(older / 'retention-result.json')
+    return (history.get('applied') is True and history.get('retained_archive') == str(archive)
+            and history.get('retained_sha256') == checksum
+            and identity(older / 'retention-result.json')[4] < identity(retained)[4])
+
+
+def superseded_archives(root, run, app, retained, backup, plan):
+    """Explicit, digest-pinned migration of superseded local installer attempts."""
+    require(plan.get('retain') == backup['sha256'], 'Retained archive differs from review')
+    entries = plan['archives']
+    require(isinstance(entries, dict) and entries, 'Explicit archive review required')
+    predecessor = load(run / 'install/original-manifest.json')
+    history = set(predecessor.get('preserved_installed_source_commits', []))
+    history.add(predecessor['source_commit'])
+    for relative, review in entries.items():
+        member_name(relative)
+        parts = Path(relative).parts
+        require(len(parts) in (3, 4) and parts[0] != run.name and
+                not any(part.startswith('.') for part in parts) and
+                parts[-1].endswith(('.tar.gz', '.tgz')), 'Unexpected historical location')
+        archive = safe_path(root / relative)
+        folder = archive.parent
+        require(identity(archive)[4] < identity(retained)[4], 'Backup is not older')
+        checksum = review['sha256']
+        kind = review['kind']
+        require(kind in ('backup', 'alternate', 'fragment'), 'Unknown historical backup type')
+        receipt = load(folder / ('unverified-backup-result.json' if kind == 'alternate'
+                                 else 'backup-result.json'))
+        declared = Path(receipt['archive'])
+        require(declared.parent == root / parts[0] / 'install', 'Foreign backup receipt')
+        inventory = load(folder / 'original-inventory.json')
+        manifest = 'Contents/Resources/reconciled-build.json'
+        require(receipt.get('verified') is True and receipt.get('bytes_modes_links_verified') is True
+                and receipt.get('entries') == len(inventory) and manifest in inventory
+                and 'Contents/MacOS/Gnosi' in inventory, 'Missing Gnosi backup evidence')
+        if (folder / 'installation-result.json').exists():
+            success(folder, app)
+            require(identity(folder / 'native-verification.json')[4] < identity(retained)[4],
+                    'Installation is not older')
+        else:
+            # Competing installers can snapshot exactly the same application.
+            # Require a later native success from that identical starting state.
+            successor = review['successor']
+            require(kind == 'backup' and len(Path(successor).parts) == 1 and
+                    not successor.startswith('.') and not Path(successor).is_absolute()
+                    and not (folder / 'native-verification.json').exists(),
+                    'Invalid superseding installation')
+            replacement = safe_path(root / successor / 'install')
+            success(replacement, app)
+            require(identity(archive)[4] < identity(replacement / 'native-verification.json')[4]
+                    <= identity(run / 'install/native-verification.json')[4]
+                    and inventory == load(replacement / 'original-inventory.json'),
+                    'No later verified installation from this application')
+            original = folder / 'original-manifest.json'
+            source = load(original)['source_commit']
+            require(re.fullmatch('[a-f0-9]{40}', source) and source in history and
+                    inventory[manifest]['sha256'] == digest(read_bytes(original)),
+                    'Unrelated original application')
+        if kind == 'fragment':
+            require(archive.name.endswith('-rollback.tar.gz') and archive.parent == declared.parent
+                    and archive != declared and identity(archive)[4] < identity(folder / 'backup-result.json')[4]
+                    and finalized_before(folder, declared, receipt['sha256'], retained),
+                    'Missing successful replacement for fragment')
+        else:
+            require(archive.name == declared.name and checksum == receipt['sha256'],
+                    'Historical receipt mismatch')
+        token = verify_contents(archive, checksum, inventory, legacy=True, fragment=kind == 'fragment')
+        yield archive, token, checksum
 
 
 def success(install, app, current=False):
@@ -303,7 +393,7 @@ def delete_tree(parent_fd, directory, records, retained_check):
     visit(parent_fd, directory)
 
 
-def finalize(root, run, app, apply=False):
+def finalize(root, run, app, apply=False, *, superseded=None):
     root, run, app = map(safe_path, (root, run, app))
     require(root.is_dir() and run.is_dir() and run.parent == root,
             'Run must be a direct child of the specific gauntlet root')
@@ -323,7 +413,11 @@ def finalize(root, run, app, apply=False):
         remove_archives = []
         archive_digests = {}
         skipped = []
-        for other in sorted(root.iterdir()):
+        if superseded is not None:
+            for path, token, checksum in superseded_archives(root, run, app, retained, backup, superseded):
+                remove_archives.append((path, token))
+                archive_digests[path] = checksum
+        for other in sorted(root.iterdir()) if superseded is None else ():
             if other == run:
                 continue
             try:
@@ -333,17 +427,20 @@ def finalize(root, run, app, apply=False):
                 safe_path(older)
                 success(older, app)
                 archive, old_backup, old_inventory = verify_archive(older)
-                # Only installations on the retained backup's source ancestry can
-                # be pruned: the current original manifest is the immediate predecessor.
+                # A verified previous finalization also binds an older backup
+                # to this app when the installation switched Git branches.
                 current_original = load(install / 'original-manifest.json')
                 old_result = load(older / 'installation-result.json')
                 ancestors = set(current_original.get('preserved_installed_source_commits', []))
                 ancestors.add(current_original.get('source_commit'))
-                require(old_result['source_commit'] in ancestors, 'Unrelated installation')
+                require(identity(archive)[4] <= retained_identity[4] and
+                        (old_result['source_commit'] in ancestors or
+                         finalized_before(older, archive, old_backup['sha256'], retained)),
+                        'Unrelated or newer installation')
                 cleanup.extend(derived_paths(older, old_inventory))
                 remove_archives.append((archive, identity(archive)))
                 archive_digests[archive] = old_backup['sha256']
-            except (OSError, ValueError, KeyError, RetentionError, tarfile.TarError) as error:
+            except (OSError, ValueError, KeyError, EOFError, RetentionError, tarfile.TarError) as error:
                 skipped.append({'run': str(other), 'reason': str(error)})
         # Preflight the entire plan before touching any path. Lock-cooperating
         # installers cannot race this operation; identity checks detect changes.
@@ -366,11 +463,18 @@ def finalize(root, run, app, apply=False):
                   'removed_directories': [str(p) for p, _ in cleanup], 'skipped': skipped,
                   'quarantine_leftovers': [str(p) for p in sorted(install.iterdir())
                                            if p.name.startswith('.retention-quarantine-')]}
+        if superseded is not None:
+            report['superseded'] = superseded
         receipt = install / 'retention-result.json'
         previous = None
         if receipt.exists() or receipt.is_symlink():
             previous = load(receipt)
             require(previous.get('retained_sha256') == backup['sha256'], 'Conflicting cleanup receipt')
+        if superseded is not None:
+            # Keep the original finalization evidence for the next install.
+            receipt = install / ('retention-migration-' + digest(json.dumps(
+                superseded, sort_keys=True).encode()) + '.json')
+            require(not receipt.exists() and not receipt.is_symlink(), 'Migration already recorded')
         if apply:
             def retained_check():
                 require(identity(retained) == retained_identity, 'Retained backup changed')
@@ -445,7 +549,7 @@ def finalize(root, run, app, apply=False):
                     return previous
                 payload = (json.dumps(report, indent=2) + '\n').encode()
                 install_fd = parents[install]
-                temporary = 'retention-result.json.tmp'
+                temporary = receipt.name + '.tmp'
                 fd = os.open(temporary, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW,
                              0o600, dir_fd=install_fd)
                 with os.fdopen(fd, 'wb') as stream:
@@ -462,11 +566,13 @@ def main():
     command = sub.add_parser('finalize')
     for name in ('root', 'run', 'app'):
         command.add_argument('--' + name, required=True, type=Path)
+    command.add_argument('--superseded', type=Path, help='Explicit superseded backup review JSON')
     command.add_argument('--apply', action='store_true')
     args = parser.parse_args()
     try:
-        report = finalize(args.root, args.run, args.app, args.apply)
-    except (OSError, ValueError, KeyError, RetentionError, tarfile.TarError) as error:
+        report = finalize(args.root, args.run, args.app, args.apply,
+                          superseded=load(args.superseded) if args.superseded else None)
+    except (OSError, ValueError, KeyError, EOFError, RetentionError, tarfile.TarError) as error:
         sys.stderr.write(f'Finalization refused: {error}\n')
         return 1
     sys.stdout.write(json.dumps(report, indent=2) + '\n')

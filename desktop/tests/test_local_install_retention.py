@@ -431,3 +431,125 @@ def test_plist_rollback_requires_exact_original_inventory(installation, tamper):
         (install / 'rollback-signature/user-data').write_bytes(data)
     with pytest.raises(retention.RetentionError):
         retention.derived_paths(install, original)
+
+
+def previous_receipt(old):
+    install = old / 'install'
+    backup = retention.load(install / 'backup-result.json')
+    receipt = install / 'retention-result.json'
+    write(receipt, {'applied': True, 'retained_archive': backup['archive'],
+                    'retained_sha256': backup['sha256']})
+    os.utime(receipt, (100, 100))
+    return receipt
+
+
+@pytest.mark.parametrize('change', ['branch', 'newer', 'digest', 'different-app', 'unverified'])
+def test_verified_finalization_across_branch_switch(installation, change):
+    root, run, app, old, _ = installation
+    write(run / 'install/original-manifest.json', {'source_commit': 'c' * 40})
+    receipt = previous_receipt(old)
+    if change == 'newer':
+        os.utime(receipt, (4000000000, 4000000000))
+    if change == 'digest':
+        write(receipt, dict(retention.load(receipt), retained_sha256='0' * 64))
+        os.utime(receipt, (100, 100))
+    if change == 'different-app':
+        path = old / 'install/native-verification.json'
+        write(path, dict(retention.load(path), app=str(root / 'Other.app')))
+    if change == 'unverified':
+        receipt.unlink()
+    before = snapshot(root)
+    dry = retention.finalize(root, run, app)
+    assert before == snapshot(root)
+    assert bool(dry['removed_archives']) == (change == 'branch')
+    retention.finalize(root, run, app, apply=True)
+    assert (old / 'install/before-install.tar.gz').exists() == (change != 'branch')
+    assert (run / 'install/before-install.tar.gz').exists()
+
+
+def migrated_backup(root, run, old):
+    folder = old / 'install'
+    manifest = folder / 'original-manifest.json'
+    write(manifest, {'source_commit': 'a' * 40})
+    archive = folder / 'before-install.tar.gz'
+    inventory = {}
+    with tarfile.open(archive, 'w:gz') as bundle:
+        for name, data in [('Contents/MacOS/Gnosi', b'executable'),
+                           ('Contents/Resources/reconciled-build.json', manifest.read_bytes())]:
+            member = tarfile.TarInfo('./' + name)
+            member.size = len(data)
+            bundle.addfile(member, io.BytesIO(data))
+            inventory[name] = dict(mode=member.mode, type='file', size=len(data), sha256=sha(data))
+    write(folder / 'original-inventory.json', inventory)
+    checksum = sha(archive.read_bytes())
+    write(folder / 'backup-result.json', dict(archive=str(archive), verified=True,
+          bytes_modes_links_verified=True, entries=len(inventory), sha256=checksum))
+    os.utime(archive, (100, 100))
+    os.utime(folder / 'native-verification.json', (101, 101))
+    dest = old / 'earlier-attempt'
+    folder.rename(dest)
+    path = dest / archive.name
+    plan = {'retain': retention.load(run / 'install/backup-result.json')['sha256'],
+            'archives': {str(path.relative_to(root)): {'kind': 'backup', 'sha256': checksum}}}
+    return path, plan
+
+
+@pytest.mark.parametrize('change', ['verified', 'same-start', 'unresolved', 'wrong-inventory',
+                                    'newer', 'digest', 'retained', 'traversal'])
+def test_reviewed_migration(installation, change):
+    root, run, app, old, create = installation
+    path, plan = migrated_backup(root, run, old)
+    details = next(iter(plan['archives'].values()))
+    if change in ('same-start', 'unresolved', 'wrong-inventory'):
+        (path.parent / 'installation-result.json').unlink()
+        (path.parent / 'native-verification.json').unlink()
+        other = create('replacement', 'f' * 40) / 'install'
+        os.utime(other / 'native-verification.json', (103, 103))
+        if change != 'wrong-inventory':
+            write(other / 'original-inventory.json', retention.load(path.parent / 'original-inventory.json'))
+        details['successor'] = 'replacement' if change != 'unresolved' else '../outside'
+    if change == 'newer':
+        os.utime(path, (4000000000, 4000000000))
+    if change == 'digest':
+        path.write_bytes(b'changed')
+    if change == 'retained':
+        plan['retain'] = '0' * 64
+    if change == 'traversal':
+        plan['archives'] = {'../outside/backup.tar.gz': details}
+    before = snapshot(root)
+    if change in ('verified', 'same-start'):
+        preview = retention.finalize(root, run, app, superseded=plan)
+        assert preview['removed_archives'] == [str(path)]
+        assert snapshot(root) == before
+        retention.finalize(root, run, app, apply=True, superseded=plan)
+        del before[str(path)]
+        after = snapshot(root)
+        migration = next((run / 'install').glob('retention-migration-*.json'))
+        assert json.loads(after.pop(str(migration)))['superseded'] == plan
+        assert after == before
+    else:
+        with pytest.raises(retention.RetentionError):
+            retention.finalize(root, run, app, apply=True, superseded=plan)
+        assert snapshot(root) == before
+
+
+def test_truncated_backup_requires_explicit_review_and_matching_prefix(tmp_path):
+    path = tmp_path / 'old-rollback.tar.gz'
+    data = os.urandom(64000)
+    with tarfile.open(path, 'w:gz') as bundle:
+        member = tarfile.TarInfo('Contents')
+        member.type = tarfile.DIRTYPE
+        bundle.addfile(member)
+        member = tarfile.TarInfo('Contents/binary')
+        member.size = len(data)
+        bundle.addfile(member, io.BytesIO(data))
+    path.write_bytes(path.read_bytes()[:32000])
+    checksum = sha(path.read_bytes())
+    inventory = {'Contents': dict(type='directory', mode=0o644),
+                 'Contents/binary': dict(mode=0o644, type='file', size=len(data), sha256=sha(data))}
+    with pytest.raises(retention.RetentionError):
+        retention.verify_contents(path, checksum, inventory)
+    retention.verify_contents(path, checksum, inventory, legacy=True, fragment=True)
+    inventory['Contents']['mode'] = 0o700
+    with pytest.raises(retention.RetentionError):
+        retention.verify_contents(path, checksum, inventory, legacy=True, fragment=True)
