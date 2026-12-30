@@ -218,6 +218,24 @@ describe('MailList message actions', () => {
     expect(mocks.error).toHaveBeenCalled();
   });
 
+  it('keeps a confirmed read across an older list response but trusts a later refresh', async () => {
+    const row = message('one');
+    const before = response([row, message('two')]);
+    mocks.fetchMessages.mockResolvedValue(before);
+    await harness.render();
+    let publish!: () => void;
+    mocks.fetchMessages.mockImplementationOnce(() => new Promise(resolve => {
+      publish = () => { resolve(before); };
+    }));
+    await harness.rerender({ listRefreshToken: 1 });
+    await harness.rerender({ listRefreshToken: 1, readMail: row });
+    await act(async () => { publish(); await Promise.resolve(); });
+    expect(harness.checkbox().hasAttribute('aria-description')).toBe(false);
+    expect(mocks.writeCache.mock.lastCall?.[1]).toMatchObject([{ is_read: true }, { is_read: false }]);
+    await harness.rerender({ listRefreshToken: 2, readMail: row });
+    expect(harness.checkbox().hasAttribute('aria-description')).toBe(true);
+  });
+
   it('keeps a removed row out of a refresh started before confirmation', async () => {
     let finish!: () => void;
     let publish!: () => void;

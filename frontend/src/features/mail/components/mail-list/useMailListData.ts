@@ -87,6 +87,20 @@ function applyStarChanges(rows: MailListMessage[], changes: ReadonlyMap<string, 
 }
 
 
+// Apply only confirmations received since this particular list request
+// started. A subsequent refresh must still honour changes on other devices.
+function listChanges() {
+  return { stars: new Map<string, boolean>(), read: new Set<string>(), removed: [] as MailIdentityMessage[] };
+}
+
+function reconcileRows(rows: MailListMessage[], changes: ReturnType<typeof listChanges>) {
+  const starred = applyStarChanges(rows, changes.stars);
+  const updated = changes.read.size ? starred.map(row => (
+    !row.is_read && changes.read.has(mailMessageIdentity(row)) ? { ...row, is_read: true } : row
+  )) : starred;
+  return changes.removed.reduce(filterOutMailThread, updated);
+}
+
 export function useMailListData({
   account,
   accountsLoading,
@@ -118,7 +132,6 @@ export function useMailListData({
   const messages = useMemo(() => pending.reduce(
     (current, removal) => filterOutMailThread(current, removal.message), rows,
   ), [rows, pending]);
-  const loadingRemovals = useRef<MailIdentityMessage[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -129,7 +142,7 @@ export function useMailListData({
   const [totals, setTotals] = useState<NumberByAccount>({});
   // An aggregate load republishes earlier accounts whenever a later one settles.
   // Replay only changes confirmed during that load, never over a fresh refresh.
-  const loadingStars = useRef(new Map<string, boolean>());
+  const loadingChanges = useRef(listChanges());
   const messageCacheRef = useRef<MessageMemoryCache>({});
   const fetchAbortRef = useRef<AbortController | null>(null);
   const loadMoreAbortRef = useRef<AbortController | null>(null);
@@ -155,10 +168,8 @@ export function useMailListData({
     setLoadingMore(false);
     const abortController = new AbortController();
     fetchAbortRef.current = abortController;
-    const confirmedStars = new Map<string, boolean>();
-    loadingStars.current = confirmedStars;
-    const confirmedRemovals: MailIdentityMessage[] = [];
-    loadingRemovals.current = confirmedRemovals;
+    const confirmed = listChanges();
+    loadingChanges.current = confirmed;
     setPageTokens({});
     setOffsets({});
     setTotals({});
@@ -230,10 +241,10 @@ export function useMailListData({
       setTotals(newTotals);
       setUnavailableAccounts(new Set(unavailableAccountsRef.current));
 
-      const merged = confirmedRemovals.reduce(filterOutMailThread, applyStarChanges(deduplicateMailListMessages(
+      const merged = reconcileRows(deduplicateMailListMessages(
         visibleMessages,
         { collapseInternetCopies: account === null },
-      ), confirmedStars));
+      ), confirmed);
       messageCacheRef.current[cacheKey] = merged;
       writeMailListCache(cacheKey, merged);
       setMessages(merged);
@@ -275,10 +286,8 @@ export function useMailListData({
     if (requestedEmails.length === 0) return;
     const abortController = new AbortController();
     loadMoreAbortRef.current = abortController;
-    const confirmedStars = new Map<string, boolean>();
-    loadingStars.current = confirmedStars;
-    const confirmedRemovals: MailIdentityMessage[] = [];
-    loadingRemovals.current = confirmedRemovals;
+    const confirmed = listChanges();
+    loadingChanges.current = confirmed;
     setLoadingMore(true);
     let pending = requestedEmails.length;
     const unavailable = (email: string): void => {
@@ -313,9 +322,7 @@ export function useMailListData({
         setPageTokens(current => ({ ...current, [email]: result.next_page_token }));
         setOffsets(current => ({ ...current, [email]: offset + result.messages.length }));
         setTotals(current => ({ ...current, [email]: result.total }));
-        const incoming = confirmedRemovals.reduce(
-          filterOutMailThread, applyStarChanges(result.messages, confirmedStars),
-        );
+        const incoming = reconcileRows(result.messages, confirmed);
         setMessages(current => {
           const retained = initialRetry ? current.filter(message => (
             (message.account || message.account_email)?.trim().toLocaleLowerCase()
@@ -404,7 +411,7 @@ export function useMailListData({
   const starScope = JSON.stringify(currentRequestContext());
   useEffect(() => subscribeAppEvent('gnosi-mail-star-changed', change => {
     if (change.scope !== starScope) return;
-    loadingStars.current.set(change.identity, change.starred);
+    loadingChanges.current.stars.set(change.identity, change.starred);
     const changes = new Map([[change.identity, change.starred]]);
     const updateStar = (rows: MailListMessage[]) => applyStarChanges(rows, changes);
     for (const [key, cached] of Object.entries(messageCacheRef.current)) {
@@ -419,6 +426,14 @@ export function useMailListData({
 
   useEffect(() => {
     if (!readMail) return;
+    loadingChanges.current.read.add(mailMessageIdentity(readMail));
+    for (const [key, cached] of Object.entries(messageCacheRef.current)) {
+      const updated = markMailReadInList(cached, readMail);
+      if (updated.some((row, index) => row !== cached[index])) {
+        messageCacheRef.current[key] = updated;
+        writeMailListCache(key, updated);
+      }
+    }
     queueMicrotask(() => {
       setMessages((current) => markMailReadInList(current, readMail));
     });
@@ -435,7 +450,7 @@ export function useMailListData({
     if (removal.scope !== removalScope) return;
     if (status === 'confirmed') {
       const target = removal.message;
-      loadingRemovals.current.push(target);
+      loadingChanges.current.removed.push(target);
       for (const [key, cached] of Object.entries(messageCacheRef.current)) {
         messageCacheRef.current[key] = filterOutMailThread(cached, target);
       }
