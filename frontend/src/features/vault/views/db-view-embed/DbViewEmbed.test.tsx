@@ -110,6 +110,31 @@ async function inputValue(input: HTMLInputElement | null, value: string): Promis
 }
 async function tabMenu(): Promise<void> { await click(container.querySelectorAll('button[aria-label="View options"]')[1]); }
 
+it('keeps the filtered total accurate across a deletion event, refusal and stale refresh', async () => {
+    await render();
+    await click(button('Search'));
+    await inputValue(container.querySelector('input[placeholder="Search..."]'), 'a');
+    const status = () => container.querySelector('.vault-view-result-count')?.textContent;
+    expect(status()).toBe('2 of 2 records');
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    vi.mocked(api.deleteVaultPage).mockImplementation(async id => {
+        await pending;
+        if (id === 'b') throw Object.assign(new Error('Refused'), { status: 403 });
+        return { id, status: 'soft_deleted', retention_days: 90 };
+    });
+    act(() => { fixture.body?.onDeleteSelected?.(new Set(['a', 'b'])); });
+    expect(status()).toBe('0 of 0 records');
+    await act(async () => {
+        emitAppEvent('gnosi:page-membership', { action: 'deleted', pageId: 'a' });
+        await Promise.resolve();
+    });
+    expect(status()).toBe('0 of 0 records');
+    await act(async () => { release(); await pending; });
+    expect(fixture.body?.notes?.map(row => row.id)).toEqual(['b']);
+    expect(status()).toBe('1 of 1 records');
+});
+
 it('dismisses tab hints while its options menu is open', async () => {
     await render(block, true);
     const option = container.querySelectorAll('button[aria-label="View options"]')[1];

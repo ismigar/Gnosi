@@ -9,7 +9,7 @@ import { rowScope } from './useEmbedRows';
 
 const BATCH_SIZE = 4;
 
-export function useEmbedDeletion(rows: readonly { id: string }[], t: EmbedIdentity['t'], reload: () => void) {
+export function useEmbedDeletion(t: EmbedIdentity['t'], reload: () => void) {
     const busy = useRef(false);
     const [pending, setPending] = useState<{ scope: string; ids: ReadonlySet<string> }>();
     const [progress, setProgress] = useState<{ done: number; total: number }>();
@@ -17,7 +17,7 @@ export function useEmbedDeletion(rows: readonly { id: string }[], t: EmbedIdenti
     const scope = rowScope(null, '', '');
     const current = () => scope === rowScope(null, '', '');
 
-    const onDeleteSelectedAdapter = async (ids: Set<string>) => {
+    const deleteSelection = async (ids: Set<string>, rows: readonly { id: string }[]) => {
         if (busy.current || !current()) return;
         const visible = new Set(rows.map(row => row.id));
         const selected = [...ids].filter(id => id && visible.has(id));
@@ -67,7 +67,7 @@ export function useEmbedDeletion(rows: readonly { id: string }[], t: EmbedIdenti
         }
     };
     return {
-        onDeleteSelectedAdapter,
+        deleteSelection,
         pendingIds: pending?.scope === scope ? pending.ids : undefined,
         deletionProgress: pending?.scope === scope ? progress : undefined,
     };

@@ -28,12 +28,15 @@ export function useEmbedController({ block }: DbViewEmbedProps) {
     const { publishRegistry, beginRegistryRead, isRegistryScopeCurrent } = useEmbedLoad(inputs);
     const scope = rowScope(identity.pageId, identity.viewId, '');
     const [suppression, setSuppression] = useState<{ scope: string; ids: ReadonlySet<string> }>();
-    const hiddenIds = suppression?.scope === scope ? suppression.ids : undefined;
-    const derived = useEmbedDerived(inputs, hiddenIds);
     const { setReloadKey, setRawRecords, setTableRecords } = state;
     const reload = useCallback(() => {
         setReloadKey(k => k + 1);
     }, [setReloadKey]);
+    const { pendingIds, deleteSelection, deletionProgress } = useEmbedDeletion(t, reload);
+    const confirmedIds = suppression?.scope === scope ? suppression.ids : undefined;
+    const hiddenIds = useMemo(() => pendingIds && confirmedIds ? new Set([...pendingIds, ...confirmedIds])
+        : pendingIds ?? confirmedIds, [pendingIds, confirmedIds]);
+    const derived = useEmbedDerived(inputs, hiddenIds);
     const removeDeletedRows = useCallback((ids: readonly string[]) => {
         const deleted = new Set(ids.filter(Boolean));
         if (deleted.size === 0) return;
@@ -88,16 +91,10 @@ export function useEmbedController({ block }: DbViewEmbedProps) {
     }, [identity.pageId, reload, removeDeletedRows, scope, visible]);
     const actions = useEmbedRecordActions({ ...inputs, ...derived, reload });
     const tabs = useEmbedTabActions({ ...inputs, ...derived, publishRegistry, beginRegistryRead, isRegistryScopeCurrent });
-    const deletion = useEmbedDeletion(derived.rows, t, reload);
-    const { pendingIds } = deletion;
-    const rows = useMemo(() => pendingIds ? derived.rows.filter(row => !pendingIds.has(row.id)) : derived.rows,
-        [derived.rows, pendingIds]);
-    const allRows = useMemo(() => pendingIds ? derived.allRows.filter(row => !pendingIds.has(row.id)) : derived.allRows,
-        [derived.allRows, pendingIds]);
-    const totalCount = Math.max(0, derived.totalCount - (derived.allRows.length - allRows.length));
-    const model = { ...inputs, ...derived, rows, allRows, totalCount, ...actions, ...tabs, reload };
+    const onDeleteSelectedAdapter = (ids: Set<string>) => deleteSelection(ids, derived.rows);
+    const model = { ...inputs, ...derived, ...actions, ...tabs, reload };
     const adapters = createBodyAdapters(model);
     const visibleTabs = orderedPinnedViews(state.tableViews, identity.viewId, state.pinnedViewIds);
-    return { ...model, ...adapters, ...deletion, visibleTabs };
+    return { ...model, ...adapters, onDeleteSelectedAdapter, deletionProgress, visibleTabs };
 }
 export type EmbedModel = ReturnType<typeof useEmbedController>;
