@@ -99,7 +99,7 @@ export function useMailComposerController({
     ? initialBcc : initialBcc.join(', '));
   const [showCcBcc, setShowCcBcc] = useState(Boolean(initialCc || initialBcc.length));
   const [subject, setSubject] = useState(initialSubject);
-  const [body, setBody] = useState('');
+  const [body, setBody] = useState(initialBody);
   const [attachments, setAttachments] = useState<File[]>([]);
   const [sending, setSending] = useState(false);
   const [pendingSend, setPendingSend] = useState<PendingMailSend | null>(null);
@@ -126,6 +126,13 @@ export function useMailComposerController({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const calendarRef = useRef<FullCalendar | null>(null);
   const draftIdRef = useRef(_draftId);
+  const saving = useRef<Promise<boolean> | null>(null);
+  const draftAccount = useRef(fromAccount?.smtp_email || fromAccount?.email);
+  const syncWarning = useRef(false);
+  const savedContent = useRef(_draftId ? JSON.stringify({
+    account: fromAccount?.email, bcc, body, cc, subject, to,
+  }) : null);
+  const closing = useRef(false);
   const bodyRef = useRef(body);
   const subjectRef = useRef(subject);
   const toRef = useRef(to);
@@ -153,36 +160,84 @@ export function useMailComposerController({
       .filter((source): source is string => source !== null),
   ), [calendarData.pages]);
 
-  const saveDraft = useCallback(async (): Promise<void> => {
-    if (submissionRef.current || !fromAccount?.email) return;
-    if (!hasComposerContent(bodyRef.current, subjectRef.current, toRef.current)) {
-      return;
-    }
-    try {
-      const result = await saveMailDraft({
-        account: fromAccount.email,
-        bcc: bccRef.current,
-        body: bodyRef.current,
-        cc: ccRef.current,
-        draft_id: draftIdRef.current || undefined,
-        subject: subjectRef.current,
-        to: toRef.current,
-      });
-      const isFirstSave = !draftIdRef.current;
-      if (result.draft_id) draftIdRef.current = result.draft_id;
-      if (isFirstSave) {
-        toast(t('mail.draft_saved'), { duration: 1500, icon: '💾' });
-        onDraftSaved?.();
+  const saveDraft = useCallback(async (): Promise<boolean> => {
+    const email = fromAccount?.email;
+    if (!email) return false;
+    while (saving.current) await saving.current;
+    if (!mountedRef.current || submissionRef.current || closing.current) return false;
+    const content = {
+      account: email, bcc: bccRef.current, body: bodyRef.current, cc: ccRef.current,
+      subject: subjectRef.current, to: toRef.current,
+    };
+    if (!hasComposerContent(content.body, content.subject, content.to) && !content.cc.trim() && !content.bcc.trim()) return false;
+    const snapshot = JSON.stringify(content);
+    if (snapshot === savedContent.current) return true;
+    const mailbox = fromAccount.smtp_email || email;
+    const priorDraft = draftAccount.current !== mailbox ? draftIdRef.current : null;
+    const isFirstSave = !draftIdRef.current || Boolean(priorDraft);
+    const request = saveMailDraft({ ...content, draft_id: isFirstSave ? undefined : draftIdRef.current ?? undefined }).then(async result => {
+      draftIdRef.current = result.draft_id;
+      draftAccount.current = mailbox;
+      savedContent.current = snapshot;
+      if (priorDraft && result.imap_uid && priorDraft !== result.draft_id && mountedRef.current) {
+        try {
+          await deleteMailDraft(priorDraft);
+        } catch (error) {
+          logError('mail-composer.delete-draft', error);
+          toast.error(t('mail.draft_delete_failed'));
+        }
       }
-    } catch (error) {
+      if (mountedRef.current && !closing.current && !submissionRef.current) {
+        if (!result.imap_uid && !syncWarning.current) {
+          toast(t('mail.draft_sync_warning'));
+        } else if (isFirstSave && result.imap_uid) {
+          toast(t('mail.draft_saved'), { duration: 1500, icon: '💾' });
+        }
+        syncWarning.current = !result.imap_uid;
+      }
+      // A replacement may have retained a server copy, including on an edit.
+      onDraftSaved?.();
+      return true;
+    }).catch((error: unknown) => {
       logError('mail-composer.draft-auto-save', error);
+      return false;
+    });
+    saving.current = request;
+    try {
+      return await request;
+    } finally {
+      if (saving.current === request) saving.current = null;
     }
   }, [fromAccount, onDraftSaved, t]);
 
+  const removeDraft = async () => {
+    if (saving.current) await saving.current;
+    if (!draftIdRef.current || !mountedRef.current) return;
+    try {
+      await deleteMailDraft(draftIdRef.current);
+      draftIdRef.current = null;
+    } catch (error) {
+      logError('mail-composer.delete-draft', error);
+      toast.error(t('mail.draft_delete_failed'));
+    } finally {
+      // A failure can still mean that an older server revision was removed.
+      onDraftSaved?.();
+    }
+  };
+
+  const handleDiscard = async () => {
+    if (closing.current || submissionRef.current) return;
+    closing.current = true;
+    await removeDraft();
+    if (!mountedRef.current) return;
+    closing.current = false;
+    if (!draftIdRef.current) onClose();
+  };
+
   const handleCloseRequest = useCallback((): void => {
     if (pendingSend) { pendingSend.undo(); return; }
-    if (submissionRef.current) return;
-    if (hasComposerContent(bodyRef.current.replace(/&nbsp;|&#160;/gi, ' '), subjectRef.current, toRef.current)
+    if (closing.current || submissionRef.current) return;
+    if (draftIdRef.current || saving.current || hasComposerContent(bodyRef.current.replace(/&nbsp;|&#160;/gi, ' '), subjectRef.current, toRef.current)
       || cc.trim() || bcc.trim() || attachments.length > 0) {
       setShowCloseConfirm(true);
       return;
@@ -191,14 +246,19 @@ export function useMailComposerController({
   }, [onClose, cc, bcc, attachments.length, pendingSend]);
 
   const handleSaveAndClose = useCallback(async (): Promise<void> => {
-    await saveDraft();
+    const saved = await saveDraft();
+    if (!mountedRef.current || closing.current || submissionRef.current) return;
+    if (!saved) {
+      toast.error(t('mail.draft_save_failed'));
+      return;
+    }
     setShowCloseConfirm(false);
     onClose();
-  }, [onClose, saveDraft]);
+  }, [onClose, saveDraft, t]);
 
   useEffect(() => {
     if (!fromAccount?.email) return undefined;
-    const timer = window.setInterval(() => { void saveDraft(); }, 2000);
+    const timer = window.setInterval(() => { if (!saving.current) void saveDraft(); }, 2000);
     return () => { window.clearInterval(timer); };
   }, [fromAccount, saveDraft]);
 
@@ -245,7 +305,7 @@ export function useMailComposerController({
 
   const handleSend = async (): Promise<void> => {
     // State updates are asynchronous; the ref also guards same-tick shortcuts.
-    if (submissionRef.current) return;
+    if (submissionRef.current || closing.current) return;
     if (!to.trim() || !body.trim() || !fromAccount?.email) {
       toast.error(t('mail.compose_missing_fields'));
       return;
@@ -295,12 +355,10 @@ export function useMailComposerController({
         toast.error(t('mail.send_error'));
         return;
       }
-      if (draftIdRef.current) {
-        void deleteMailDraft(draftIdRef.current).catch((error: unknown) => {
-          logError('mail-composer.delete-sent-draft', error);
-        });
-        onDraftSaved?.();
-      }
+      // A save already in flight may still assign the draft ID. Finish its
+      // cleanup before reporting a fresh count. Never retry a successful send.
+      await removeDraft();
+      if (!active()) return;
       toast.success(t('mail.sent_ok'));
       const editor = editorRef.current;
       if (editor) {
@@ -404,7 +462,6 @@ export function useMailComposerController({
     }
     if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
       event.preventDefault();
-      // A held shortcut can outlast an uncertain or partial submission.
       if (!event.repeat) void handleSend();
     } else if (event.shiftKey && event.key === 'Enter') {
       event.stopPropagation();
@@ -424,6 +481,7 @@ export function useMailComposerController({
     fromAccount,
     handleAIAssist,
     handleCloseRequest,
+    handleDiscard,
     handleFileSelect,
     handleInsertAvailability,
     handleInsertSnippet,

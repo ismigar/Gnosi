@@ -69,6 +69,7 @@ describe('mailPageModel', () => {
     ];
     const [first, second] = messages;
     if (!first || !second) throw new Error('Missing adjacent fixtures');
+    expect(adjacentMail([first], first)).toBeNull();
     expect(adjacentMail(messages, first)?.id).toBe('two');
     expect(adjacentMail(messages, second)?.id).toBe('one');
     expect(adjacentMail(messages, {

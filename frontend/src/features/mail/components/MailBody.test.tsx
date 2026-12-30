@@ -1,11 +1,16 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MailBody } from './MailBody';
 import { MAIL_DARK_BODY_EVENT, MAIL_DARK_BODY_KEY } from './mailViewerModel';
 import { emitAppEvent } from '../../../shared/platform/app-events';
-import { removeStorage, writeStorage } from '../../../shared/platform/browser-storage';
+import {
+  defineStorageKey, listStorageKeyNames, removeStorage, stringStorageCodec, writeStorage,
+} from '../../../shared/platform/browser-storage';
+import { VAULT_ID_STORAGE_KEY } from '../../../shared/api/request-context';
+
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
 
 let container: HTMLDivElement;
@@ -34,11 +39,55 @@ beforeEach(() => {
 afterEach(() => {
   act(() => { root.unmount(); });
   container.remove();
+  vi.restoreAllMocks();
+  for (const name of listStorageKeyNames('local', 'mail.images.v1.')) {
+    removeStorage(defineStorageKey(name, stringStorageCodec));
+  }
+  removeStorage(VAULT_ID_STORAGE_KEY);
   removeStorage(MAIL_DARK_BODY_KEY);
 });
 
 
 describe('MailBody', () => {
+  function openNewsletter(email: string) {
+    act(() => {
+      root.render(<MailBody
+        email={email}
+        messageId="m1"
+        folder="INBOX"
+        imageContext={{ sender: 'ada@example.test', manualOnly: false }}
+        bodyHtml={'<img src="https://images.example.test/logo.png">'}
+      />);
+    });
+  }
+
+  function remember() {
+    const button = Array.from(container.querySelectorAll('button')).find(item => item.textContent === 'mail.images_always');
+    expect(button).toBeDefined();
+    act(() => { button?.click(); });
+  }
+
+  it('limits remembered images to the receiving account and active vault', () => {
+    openNewsletter('First@example.test');
+    remember();
+    expect(container.textContent).not.toContain('mail.images_load');
+    openNewsletter('second@example.test');
+    expect(container.textContent).toContain('mail.images_load');
+    openNewsletter('first@example.test');
+    expect(container.textContent).not.toContain('mail.images_load');
+    writeStorage(VAULT_ID_STORAGE_KEY, 'another-vault');
+    openNewsletter('first@example.test');
+    expect(container.textContent).toContain('mail.images_load');
+  });
+
+  it('reports a storage failure without granting a persistent permission', () => {
+    openNewsletter('first@example.test');
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Storage unavailable'); });
+    remember();
+    expect(container.querySelector('[role=alert]')?.textContent).toBe('mail.images_save_failed');
+    expect(container.textContent).toContain('mail.images_load');
+  });
+
   it('renders plain text as text and links only escaped URLs', () => {
     act(() => { root.render(<MailBody bodyText={'<script>unsafe()</script> https://example.test'} />); });
     expect(container.querySelector('script')).toBeNull();

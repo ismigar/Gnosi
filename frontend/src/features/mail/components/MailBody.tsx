@@ -1,3 +1,4 @@
+import { readerScrollKeys } from '../readerKeyboard';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -6,10 +7,8 @@ import {
   subscribeElementEvent,
   subscribeWindowEvent,
 } from '../../../shared/platform/browser-events';
-import { readerScrollKeys } from '../readerKeyboard';
 import { emitAppEvent, subscribeAppSignal } from '../../../shared/platform/app-events';
 import {
-  fetchRemoteMailImage,
   RemoteMailImageFetchError,
   type RemoteMailImageFailureReason,
 } from '../../../shared/api/mail-specialized';
@@ -19,6 +18,10 @@ import {
   MAIL_DARK_BODY_EVENT,
   readMailDarkBody,
 } from './mailViewerModel';
+import { useMailImagePreferences } from '../../../shared/hooks/useMailImagePreferences';
+import { MailImageControls } from './MailImageControls';
+import { createMailImageLoader } from './mailImageLoader';
+import type { messageImageContext } from './mailImagePolicy';
 import type { MailImageCache } from './mailImageCache';
 import { installRemoteMailImageRecovery } from './mailRemoteImageRecovery';
 
@@ -63,7 +66,7 @@ button.gnosi-remote-image-icon { cursor: pointer; }
 .gnosi-remote-image-actions[hidden] { display: none !important; }
 .gnosi-remote-image-actions:not([hidden]) { display: inline-flex; gap: 4px; flex-wrap: wrap; vertical-align: middle; }
 .gnosi-remote-image-action { padding: 4px 6px; border: 1px solid #94a3b8; border-radius: 4px; background: #fff; color: #334155; font: 12px/1.3 sans-serif; cursor: pointer; }
-/* Frame height is measured from the body box, excluding outer margins. */
+/* Frame height excludes outer margins. */
 html, body { margin: 0 !important; }
 body { display: flow-root; overflow-wrap: anywhere; height: auto !important; min-height: 0 !important; }
 /* Use the reader leading for simple messages. Layout tables often set
@@ -105,7 +108,7 @@ const EMAIL_CSS_LIGHT = `
 ${MAIL_LAYOUT}
 @layer {
   :root { --mail-external-link: #006b60; color-scheme: light; background: #fff; color: #111; }
-  body { padding: 0; font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 14px; }
+  body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 14px; }
   td, th { word-break: break-word; }
   pre, code { white-space: pre-wrap; word-break: break-word; }
 }
@@ -117,7 +120,7 @@ ${MAIL_LAYOUT}
 const EMAIL_CSS_DARK = `
 ${MAIL_LAYOUT}
 :root { --mail-external-link: #5eead4; color-scheme: dark; }
-html, body { padding: 0; font: 14px -apple-system, BlinkMacSystemFont, sans-serif; color: #e6e6e6; background: #1a1a1a; }
+html, body { margin: 0; padding: 0; font: 14px -apple-system, BlinkMacSystemFont, sans-serif; color: #e6e6e6; background: #1a1a1a; }
 pre, code { white-space: pre-wrap; word-break: break-word; }
 blockquote { color: #c0c0c0; }
 * { box-sizing: border-box; }
@@ -130,6 +133,8 @@ function hasMailDesign(html: string): boolean {
 interface MailBodyProps {
   readonly imageCache?: MailImageCache;
   readonly imageVersion?: string;
+  readonly waitingForThread?: boolean;
+  readonly imageContext?: ReturnType<typeof messageImageContext>;
   readonly bodyHtml?: string | null;
   readonly bodyText?: string | null;
   readonly email?: string | null;
@@ -152,6 +157,8 @@ interface MailBodyProps {
 export function MailBody({
   imageCache,
   imageVersion,
+  waitingForThread = false,
+  imageContext,
   bodyHtml,
   bodyText,
   email,
@@ -172,6 +179,16 @@ export function MailBody({
   const { t } = useTranslation();
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [height, setHeight] = useState(200);
+  const preferences = useMailImagePreferences();
+  const account = email?.trim().toLowerCase() || '';
+  const sender = imageContext?.sender;
+  const mayRemember = !!(account && sender && !imageContext.manualOnly);
+  const automatic = !!imageContext && !imageContext.manualOnly && (preferences.automatic
+    || (mayRemember && preferences.senders.some(item => item.account === account && item.sender === sender)));
+  const identity = JSON.stringify([preferences.scope, account, folder, messageId, sender, imageContext?.manualOnly]);
+  const [allowedOnce, setAllowedOnce] = useState<string | null>(null);
+  const loadAll = !waitingForThread && (automatic || allowedOnce === identity);
+  const frameKey = identity + String(loadAll) + String(waitingForThread);
   const [darkPreference, setDarkPreference] = useState(readMailDarkBody);
   const designed = useMemo(() => hasMailDesign(bodyHtml ?? ''), [bodyHtml]);
   const darkBody = darkPreference && !designed;
@@ -214,21 +231,28 @@ export function MailBody({
     const iframe = iframeRef.current;
     if (!bodyHtml || !iframe) return undefined;
     const abortController = new AbortController();
+    const loadImage = createMailImageLoader(abortController.signal);
     const recoveryCleanups: Array<() => void> = [];
+    let keyDocument: Document | null = null;
     const objectUrls = new Set<string>();
     const releaseRecoveredSource = (source: string): void => {
       if (!objectUrls.delete(source)) return;
       URL.revokeObjectURL(source);
     };
-    const cacheKey = (source: string) => imageCache && email && messageId
-      ? JSON.stringify([email, folder, messageId, imageVersion, source]) : null;
+    // A one-time approval, including a message flagged by thread headers,
+    // never authorizes reuse while the next visit is checking its headers.
+    const cacheKey = (source: string) => automatic && imageCache && email && messageId
+      ? JSON.stringify([identity, imageVersion, source]) : null;
     const recoverSource = async (token: string) => {
       const source = renderedBody.remoteSources.get(token);
       if (!source) return { error: 'blocked' as const };
       try {
         const key = cacheKey(source);
         const saved = key ? imageCache?.get(key) : null;
-        const body = saved ?? await fetchRemoteMailImage(source, abortController.signal);
+        // Rehydrate previously decoded bytes only. A new download requires
+        // this visit's thread headers and permission, even on a cache miss.
+        if (waitingForThread && (!automatic || !saved)) return { error: 'blocked' as const };
+        const body = saved ?? await loadImage(source);
         if (abortController.signal.aborted) return { error: 'unavailable' as const };
         const objectUrl = URL.createObjectURL(body);
         objectUrls.add(objectUrl);
@@ -283,9 +307,13 @@ export function MailBody({
           for (const event of ['load', 'error', 'toggle'] as const) {
             recoveryCleanups.push(subscribeElementEvent(observedBody, event, measure, true));
           }
+        }
+        // Keystrokes in a same-origin, sandboxed HTML message do not bubble
+        // into the list. Forward only unclaimed reading shortcuts.
+        if (document !== keyDocument) {
+          keyDocument = document;
           recoveryCleanups.push(subscribeElementEvent(document.documentElement, 'keydown', event => {
-            if (!iframe.closest('[data-role="mail-viewer-scroll"]')) return;
-            if (event.defaultPrevented || ![...readerScrollKeys, 'Enter', 'Escape'].includes(event.key)) return;
+            if (event.defaultPrevented || ![...readerScrollKeys, 'Delete', 'Backspace', 'Enter', 'Escape', 'A', 'a'].includes(event.key)) return;
             if (event.key !== 'Escape' && document.activeElement !== document.body
               && document.activeElement !== document.documentElement) return;
             if (document.getSelection()?.isCollapsed === false && !readerScrollKeys.includes(event.key)
@@ -298,6 +326,13 @@ export function MailBody({
           anchor.rel = 'noopener noreferrer';
         }
         recoveryCleanups.push(installRemoteMailImageRecovery(document, {
+          loadAll,
+          waitingForThread,
+          canRestore: token => {
+            const source = renderedBody.remoteSources.get(token);
+            const key = source && cacheKey(source);
+            return Boolean(automatic && key && imageCache?.get(key));
+          },
           fallbackLabel: remoteImageUnavailableLabel,
           fallbackDetail: remoteImageUnavailableDetail,
           failureDetail,
@@ -340,6 +375,11 @@ export function MailBody({
     folder,
     messageId,
     renderedBody,
+    frameKey,
+    identity,
+    automatic,
+    loadAll,
+    waitingForThread,
     remoteImageBlockedLabel,
     remoteImageBlockedDetail,
     remoteImageOpenOriginalLabel,
@@ -355,20 +395,34 @@ export function MailBody({
 
   if (bodyHtml) {
     return (
-      <iframe
-        ref={iframeRef}
-        srcDoc={renderedBody.srcDoc}
-        sandbox="allow-same-origin allow-popups"
-        aria-label={t('mail.message_body', 'Message body')}
-        style={{
-          background: darkBody ? '#1a1a1a' : '#fff',
-          border: 'none',
-          borderRadius: '4px',
-          display: 'block',
-          height: `${String(height)}px`,
-          width: '100%',
-        }}
-      />
+      <>
+        {!waitingForThread && imageContext && renderedBody.remoteSources.size > 0 && !automatic && (
+          <MailImageControls
+            failed={preferences.failed}
+            loaded={loadAll}
+            onLoad={() => { setAllowedOnce(identity); }}
+            onRemember={() => {
+              if (mayRemember && sender && preferences.setSender({ account, sender }, true)) setAllowedOnce(null);
+            }}
+            sender={mayRemember ? sender : undefined}
+          />
+        )}
+        <iframe
+          key={frameKey}
+          ref={iframeRef}
+          srcDoc={renderedBody.srcDoc}
+          sandbox="allow-same-origin allow-popups"
+          aria-label={t('mail.message_body', 'Message body')}
+          style={{
+            background: darkBody ? '#1a1a1a' : '#fff',
+            border: 'none',
+            borderRadius: '4px',
+            display: 'block',
+            height: `${String(height)}px`,
+            width: '100%',
+          }}
+        />
+      </>
     );
   }
 

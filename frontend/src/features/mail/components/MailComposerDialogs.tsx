@@ -12,7 +12,7 @@ interface MailComposerDialogsProps {
 export function MailComposerDialogs({ controller }: MailComposerDialogsProps) {
   const {
     handleSaveAndClose,
-    onClose,
+    handleDiscard,
     setShowCloseConfirm,
     showCloseConfirm,
     t,
@@ -41,10 +41,7 @@ export function MailComposerDialogs({ controller }: MailComposerDialogsProps) {
           </button>
           <button
             type="button"
-            onClick={() => {
-              setShowCloseConfirm(false);
-              onClose();
-            }}
+            onClick={() => { void handleDiscard(); }}
             className="w-full rounded-xl bg-[var(--bg-secondary)] px-4 py-2.5 text-[14px] font-semibold text-[var(--status-error-text)] transition-all hover:bg-[var(--bg-tertiary)]"
           >
             {t('mail.close_discard')}

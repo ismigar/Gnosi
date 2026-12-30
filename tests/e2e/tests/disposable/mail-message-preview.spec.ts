@@ -3,7 +3,7 @@ import { integrationsDocumentRoute, mailApiPath } from '../../support/api-routes
 import { installDisposableNetwork, seedDisposableBrowser } from '../../support/disposable-web.ts';
 
 for (const format of ['plain', 'html'] as const) {
-  test(`mail popup scrolls through the complete ${format} message`, async ({ context, page }, testInfo) => {
+  test(`mail opens the complete ${format} message on selection, never on hover`, async ({ context, page }, testInfo) => {
     test.setTimeout(90_000);
     const audit = await installDisposableNetwork(context);
     await seedDisposableBrowser(context);
@@ -11,7 +11,7 @@ for (const format of ['plain', 'html'] as const) {
     const account = 'preview@example.test';
     const selected = {
       id: 'imap_42', imap_uid: '42', source: 'imap', account, imap_folder: 'INBOX',
-      thread_id: 'imap_42', subject: 'Full message hover preview',
+      thread_id: 'imap_42', subject: 'Full message reading test',
       sender: 'Ada <ada@example.test>', recipient: account, type: 'Received',
       is_read: false, is_starred: false, timestamp: 1789034400, snippet: 'Truncated list excerpt',
     };
@@ -56,30 +56,23 @@ for (const format of ['plain', 'html'] as const) {
     await expect(subject).toBeVisible({ timeout: 30_000 });
     expect(detailReads).toBe(0);
     await subject.hover();
-    const popup = page.getByRole('dialog', { name: selected.subject });
-    await expect(popup).toBeVisible({ timeout: 20_000 });
-    const scroll = popup.locator('[data-role="mail-preview-scroll"]');
-    await popup.hover();
+    await page.waitForTimeout(650);
+    await expect(page.locator('[data-testid="mail-message-preview"]')).toHaveCount(0);
+    expect(detailReads).toBe(0);
+    expect(readMutations).toBe(0);
+    await subject.click();
+    const reader = page.locator('.mail-workspace__detail');
+    await expect(reader.getByRole('heading', { name: selected.subject })).toBeVisible();
+    const scroll = reader.locator('[data-role="mail-viewer-scroll"]');
     await expect.poll(() => scroll.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
     if (format === 'html') {
-      await expect(popup.frameLocator('iframe').getByText(paragraphs.at(-1)!, { exact: true })).toBeAttached();
+      await expect(reader.frameLocator('iframe').getByText(paragraphs.at(-1)!, { exact: true })).toBeAttached();
     } else await expect(scroll).toContainText(paragraphs.at(-1)!);
     expect(detailReads).toBe(1);
-    await scroll.hover();
-    await page.mouse.wheel(0, 800);
+    await scroll.evaluate(element => { element.scrollTop = element.scrollHeight; });
     await expect.poll(() => scroll.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
-    await scroll.focus();
-    await page.keyboard.press('End');
-    await expect.poll(() => scroll.evaluate(element => Math.abs(element.scrollHeight - element.clientHeight - element.scrollTop))).toBeLessThan(2);
-    await expect(popup).toBeVisible();
-    expect(await popup.evaluate(element => {
-      const box = element.getBoundingClientRect();
-      return box.top >= 0 && box.bottom <= innerHeight && box.right <= innerWidth;
-    })).toBe(true);
-    await page.screenshot({ path: testInfo.outputPath(`complete-${format}-preview.png`) });
-    await page.keyboard.press('Escape');
-    await expect(popup).toHaveCount(0);
-    expect(readMutations).toBe(0);
+    await expect.poll(() => readMutations).toBe(1);
+    await page.screenshot({ path: testInfo.outputPath(`complete-${format}-message.png`) });
     expect(errors).toEqual([]);
     expect(audit.externalRequests).toEqual([]);
     expect(audit.unknownApiRequests).toEqual([]);

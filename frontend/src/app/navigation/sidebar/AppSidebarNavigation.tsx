@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { lazy, Suspense, type RefObject } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
     Gauge,
@@ -17,6 +17,8 @@ import {
     type SidebarNavItem,
 } from './appSidebarModel';
 
+
+const MailInboxBadge = lazy(() => import('../../../features/mail').then(mail => mail.loadMailInboxBadge()));
 
 interface SidebarRailProps {
     readonly items: readonly SidebarNavItem[];
@@ -59,6 +61,7 @@ export function SidebarRail({
                 )}
             >
                 <Icon size={16} strokeWidth={1.5} />
+                {to === '/mail' && <Suspense fallback={null}><MailInboxBadge /></Suspense>}
             </NavLink>;
         })}
         {showQuickAccess ? <button
@@ -176,6 +179,7 @@ export function QuickAccessMenu({ items, navigationRef, onSelect }: QuickAccessM
                 )}
             >
                 <Icon size={16} strokeWidth={1.5} />
+                {to === '/mail' && <Suspense fallback={null}><MailInboxBadge /></Suspense>}
             </NavLink>;
         })}
     </nav>;

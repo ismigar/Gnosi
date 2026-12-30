@@ -1,8 +1,9 @@
 import { MailPreload } from './useMailPreload';
-import { readMailOnce, refreshMailCounts } from '../mailChanges';
-import { useCallback, useContext, useEffect, useEffectEvent, useRef, useState, type SetStateAction } from 'react';
+import { prepareMailImages } from './prepareMailImages';
+import { useCallback, useContext, useEffect, useEffectEvent, useMemo, useRef, useState, type SetStateAction } from 'react';
 
 import { fetchMailMessage, fetchMailThread, markMailRead } from '../../../shared/api/mail';
+import { subscribeMailImagePreferences } from '../../../shared/hooks/useMailImagePreferences';
 import { useRequestContext } from '../../../shared/hooks/useRequestContext';
 import { logError } from '../../../shared/notifications/notifyError';
 import {
@@ -12,6 +13,7 @@ import {
   mailMessageIdentity,
   tryMailMessageIdentity,
 } from '../mailIdentity';
+import { readMailOnce, refreshMailCounts } from '../mailChanges';
 import { createMailReadAhead } from './mailReadAhead';
 import { createMailImageCache } from './mailImageCache';
 import { createMailContentCache } from './mailContentCache';
@@ -20,6 +22,7 @@ import type { MailViewerAccount, MailViewerMessage } from './mailViewerTypes';
 
 
 interface ReaderInput {
+  readonly warningsFor?: (row: MailViewerMessage) => ReadonlySet<string> | undefined;
   readonly nearbyMail?: readonly MailViewerMessage[];
   readonly activeFolder?: string | null;
   readonly account: MailViewerAccount | null;
@@ -36,7 +39,7 @@ interface SelectedContent {
 }
 
 interface ThreadContent {
-  readonly key: string;
+  readonly request: { readonly key: string; readonly attempt: number };
   readonly messages: MailViewerMessage[];
   readonly failed: boolean;
 }
@@ -58,7 +61,7 @@ function cachedContentFor(cache: ReturnType<typeof createMailContentCache>, key:
 }
 
 
-export function useMailReaderContent({ account, activeFolder, nearbyMail, onMailRead, selectedMail }: ReaderInput) {
+export function useMailReaderContent({ account, activeFolder, nearbyMail, warningsFor, onMailRead, selectedMail }: ReaderInput) {
   const requestContext = useRequestContext();
   const requestScope = JSON.stringify(requestContext);
   const [selected, setSelected] = useState<SelectedContent | null>(null);
@@ -91,7 +94,12 @@ export function useMailReaderContent({ account, activeFolder, nearbyMail, onMail
   const threadKey = mailData && selectedMail && selectedMail.source !== 'vault'
     && threadId && threadId !== selectedMail.id && threadEmail
     ? JSON.stringify([selectionKey, threadEmail.trim().toLowerCase(), threadId]) : null;
-  const fullThreadMessages = thread?.key === threadKey ? thread.messages : [];
+  // A return to the same conversation must wait for its own headers. An earlier
+  // request with the same key cannot authorize a download on this visit.
+  const threadRequest = useMemo(() => threadKey ? { key: threadKey, attempt: threadAttempt } : null,
+    [threadKey, threadAttempt]);
+  const currentThread = threadRequest && thread?.request === threadRequest ? thread : null;
+  const fullThreadMessages = currentThread?.messages ?? [];
   const localThreadMessages = selectedMail?.thread_messages ?? [];
   const allThreadMessages = fullThreadMessages.length > 0 ? fullThreadMessages
     : localThreadMessages.length > 0 ? localThreadMessages : selectedMail ? [selectedMail] : [];
@@ -101,6 +109,15 @@ export function useMailReaderContent({ account, activeFolder, nearbyMail, onMail
   const reportRead = useEffectEvent((message: MailViewerMessage, origin: string) => {
     if (origin === requestScope) onMailRead?.(message);
   });
+
+  const [localVersion, setPermissionVersion] = useState(0);
+  const permissionVersion = shared?.revision ?? localVersion;
+  useEffect(() => shared ? undefined : subscribeMailImagePreferences(() => {
+    imageCache.clear();
+    ahead.resetImages();
+    setPermissionVersion(value => value + 1);
+  }), [ahead, imageCache, shared]);
+  const warmImages = useMemo(() => prepareMailImages(imageCache, warningsFor), [imageCache, warningsFor]);
 
   useEffect(() => {
     cache.current.clear();
@@ -118,10 +135,10 @@ export function useMailReaderContent({ account, activeFolder, nearbyMail, onMail
       ahead.prepare(nearbyMail.filter(row => {
         const key = contentCacheKey(row);
         return key && !cachedContentFor(cache.current, key, mailContentVersion(row));
-      }), requestContext);
+      }), requestContext, activeFolder === 'SPAM' || activeFolder === 'TRASH' ? undefined : warmImages);
     }, 100);
     return () => { clearTimeout(timer); };
-  }, [activeFolder, ahead, mailData, nearbyMail, requestContext]);
+  }, [activeFolder, ahead, mailData, nearbyMail, requestContext, permissionVersion, warmImages]);
 
   useEffect(() => {
     const { selectedMail: message, fallbackEmail, folder } = selectionSnapshot();
@@ -134,6 +151,10 @@ export function useMailReaderContent({ account, activeFolder, nearbyMail, onMail
     if (candidate && !cached && identity) cache.current.delete(identity);
     const finish = (detail: MailViewerMessage): void => {
       if (abort.signal.aborted) return;
+      if (message.fromNotification && (
+        (message.notificationGeneration && message.notificationGeneration !== detail.uidvalidity)
+        || (mailContentVersion(message) && mailContentVersion(message) !== mailContentVersion(detail))
+      )) throw new Error('The original notified message is no longer available');
       const data = hydrateMailMessageIdentity(detail, message, email);
       if (!canUseMailBody(message, data, selectionVersion, email)) {
         throw new Error('Message body does not match the requested account or mailbox');
@@ -141,19 +162,24 @@ export function useMailReaderContent({ account, activeFolder, nearbyMail, onMail
       const contentIdentity = identity || contentCacheKey(data, email);
       if (contentIdentity && !cached) cache.current.set(contentIdentity, data);
       setSelected({ key: selectionKey, scope: selectionScope, version: selectionVersion, data, status: 'ready' });
+      // A completed mutation belongs to the mailbox, even if a different
+      // message has since taken over the reader.
+      const confirmed = () => {
+        if (!abort.signal.aborted) {
+          setSelected(current => current?.key === selectionKey && current.data
+            ? { ...current, data: { ...current.data, is_read: true } } : current);
+        }
+        reportRead(message, requestScope);
+      };
       if (!data.is_read && email) {
-        void readMailOnce(email, data, () => (
-          markMailRead(message.id, email, data.imap_folder || message.imap_folder || undefined)
-        ), folder, requestContext).then(() => {
-          if (!abort.signal.aborted) {
-            setSelected(current => current?.key === selectionKey && current.data
-              ? { ...current, data: { ...current.data, is_read: true } } : current);
-          }
-          reportRead(message, requestScope);
-        }).catch((error: unknown) => { logError('mail-viewer.mark-read', error); });
+        void readMailOnce(email, data, () => markMailRead(
+          message.id, email, data.imap_folder || message.imap_folder || undefined,
+        ), folder, requestContext)
+          .then(confirmed)
+          .catch((error: unknown) => { logError('mail-viewer.mark-read', error); });
       } else if (data.is_read && message.is_read === false) {
         void refreshMailCounts(requestContext, email);
-        reportRead(message, requestScope);
+        confirmed();
       }
     };
     if (cached) {
@@ -191,13 +217,10 @@ export function useMailReaderContent({ account, activeFolder, nearbyMail, onMail
 
   const threadSnapshot = useEffectEvent(() => ({ threadId, threadEmail }));
   useEffect(() => {
-    if (!threadKey) return undefined;
+    if (!threadRequest) return undefined;
     const { threadId: id, threadEmail: email } = threadSnapshot();
     if (!id) return undefined;
     const abort = new AbortController();
-    queueMicrotask(() => {
-      if (!abort.signal.aborted) setThread({ key: threadKey, messages: [], failed: false });
-    });
     void fetchMailThread(id, email, abort.signal).then((result) => {
       if (abort.signal.aborted) return;
       const messages = [...result.messages].reverse().map(message => ({
@@ -205,14 +228,14 @@ export function useMailReaderContent({ account, activeFolder, nearbyMail, onMail
           ? message.account : typeof message.account_email === 'string' && message.account_email
             ? message.account_email : email,
       }));
-      setThread({ key: threadKey, messages, failed: false });
+      setThread({ request: threadRequest, messages, failed: false });
     }).catch((error: unknown) => {
       if (abort.signal.aborted) return;
       logError('mail-viewer.thread', error);
-      setThread({ key: threadKey, messages: [], failed: true });
+      setThread({ request: threadRequest, messages: [], failed: true });
     });
     return () => { abort.abort(); };
-  }, [threadKey, threadAttempt]);
+  }, [threadRequest]);
 
   const setMailData = useCallback((update: SetStateAction<MailViewerMessage | null>): void => {
     setSelected(previous => previous?.key === selectionKey ? {
@@ -238,6 +261,7 @@ export function useMailReaderContent({ account, activeFolder, nearbyMail, onMail
     loading: Boolean(selectedMail && (!current || current.status === 'loading')),
     mailData, messageError: current?.status === 'error', retryMessage,
     retryThread: (): void => { setThreadAttempt(value => value + 1); },
-    setMailData, threadError: thread?.key === threadKey && thread.failed,
+    setMailData, threadError: currentThread?.failed ?? false,
+    threadLoading: Boolean(threadRequest && !currentThread),
   };
 }

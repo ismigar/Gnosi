@@ -121,12 +121,11 @@ export async function changeMailCounts<T>(
     update(1);
     release.push(success => { if (!success) update(-1); });
   }
-  // microsoft_get_counts currently returns the Inbox counts for All Mail.
-  // IMAP has an independent aggregate that includes archived mail.
-  const graph = message.source === 'microsoft';
-  const inAll = graph ? source === 'INBOX' : source !== 'TRASH' && source !== 'SPAM';
+  // Graph /me/messages also includes Deleted Items. Archiving keeps mail
+  // in All Mail, whereas IMAP trash moves it outside the aggregate.
+  const inAll = message.source === 'microsoft' || (source !== 'TRASH' && source !== 'SPAM');
   if (action === 'read' && unread && inAll) reserve('all', 'unread');
-  if (inAll && (action === 'trash' || (graph && action !== 'read'))) {
+  if (action === 'trash' && inAll && message.source !== 'microsoft') {
     reserve('all', 'total');
     if (unread) reserve('all', 'unread');
   }

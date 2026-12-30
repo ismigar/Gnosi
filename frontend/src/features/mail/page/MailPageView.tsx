@@ -1,23 +1,26 @@
 import { MailPreload, useMailPreload } from '../components/useMailPreload';
 import { mailWindow } from '../components/mailReadAhead';
 import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
-import { lazy, Suspense, useEffect, useMemo, type ComponentType } from 'react';
+import { lazy, Suspense, useEffect, useCallback, useMemo, type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Inbox, PanelLeft } from 'lucide-react';
+import { Inbox, PanelLeft, TriangleAlert } from 'lucide-react';
 
 import { AppHeader } from '../../../shared/ui/layout/AppHeader';
 import { useCloseActiveSurface } from '../../../shared/platform/close-active-surface';
-import { openMailReaderWindow } from './mailWindowChannel';
 import MailList from '../components/MailList';
 import MailSidebar from '../components/MailSidebar';
 import { MailViewerEmpty } from '../components/MailViewerEmpty';
 import type { MailView } from '../../../shared/api/mail';
 import type { MailPageController } from './useMailPageController';
-import { mailMessageIdentity } from '../mailIdentity';
+import { useRequestContext } from '../../../shared/hooks/useRequestContext';
+import { createMailImageWarnings } from '../components/mailImagePolicy';
+import { openMailReaderWindow, readerScope } from './mailWindowChannel';
+import { isSameMailMessage, mailMessageIdentity } from '../mailIdentity';
 import './MailPageView.css';
 import type {
   MailAccount,
   MailComposeData,
+  MailPageMessage,
 } from './mailPageModel';
 
 const MailComposer = lazy(() => import('../components/MailComposer'));
@@ -72,6 +75,14 @@ interface MailPageViewProps {
 
 export function MailPageView({ controller }: MailPageViewProps) {
   const { t } = useTranslation();
+  const scope = useRequestContext();
+  const warnings = useMemo(() => ({ scope: readerScope(scope), ...createMailImageWarnings() }), [scope]);
+  const { setMessages, selectedMail } = controller;
+  const receiveMessages = useCallback((messages: readonly MailPageMessage[]) => {
+    warnings.remember(messages);
+    setMessages(messages);
+  }, [setMessages, warnings]);
+  const latest = selectedMail && (controller.messages.find(row => isSameMailMessage(row, selectedMail)) ?? selectedMail);
   const selectedIdentity = controller.selectedMail ? mailMessageIdentity(controller.selectedMail) : undefined;
   const selectedIndex = selectedIdentity
     ? controller.messages.findIndex(row => mailMessageIdentity(row) === selectedIdentity)
@@ -82,7 +93,7 @@ export function MailPageView({ controller }: MailPageViewProps) {
     controller.activeFolder, controller.activeCategory, controller.activeTagId, controller.activeView?.id,
     controller.selectedAccount?.email, controller.visibleAccounts.map(account => account.email || account.username),
     controller.searchQuery, controller.isComposing,
-  ]));
+  ]), warnings.forAccount);
   const hasMessages = controller.messages.length > 0;
   useEffect(() => {
     // Warm the same lazy module without mounting the reader or selecting mail.
@@ -116,31 +127,36 @@ export function MailPageView({ controller }: MailPageViewProps) {
         >
           <PanelLeft size={18} />
         </button>
+        {controller.countStatuses.some(account => account.status !== 'ready') && (
+          <details className="relative">
+            <summary className="gnosi-icon-button list-none text-[var(--status-warning)]" aria-label={t('mail.counts_partial')} title={t('mail.counts_partial')}>
+              <TriangleAlert size={16} />
+            </summary>
+            <div
+              role="status"
+              data-mail-counts-status={controller.countStatuses.some(account => account.status === 'unavailable') ? 'unavailable' : 'pending'}
+              className="absolute right-0 top-full z-[var(--z-popover)] mt-2 max-h-60 w-72 max-w-[80vw] overflow-auto rounded-xl border border-[var(--border-primary)] bg-[var(--bg-primary)] p-3 text-xs text-[var(--text-secondary)] shadow-lg [overflow-wrap:anywhere]"
+            >
+              <p>{t('mail.counts_partial', 'Folder counts are incomplete or awaiting an update.')}</p>
+              <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                {controller.countStatuses.filter(account => account.status !== 'ready').map(account => (
+                  <li key={account.email} data-mail-count-account={account.email} data-count-state={account.status}>
+                    {account.email}: {account.status === 'pending'
+                      ? t('mail.counts_pending', 'Updating')
+                      : t('mail.counts_unavailable', 'Unavailable')}
+                    {account.hasPrevious && <> · {t('mail.counts_previous', 'Previous count retained')}</>}
+                  </li>
+                ))}
+              </ul>
+              {controller.countStatuses.some(account => account.status === 'unavailable') && (
+                <button type="button" className="mt-1 font-semibold text-[var(--gnosi-blue)] hover:underline" onClick={controller.refreshCounts}>
+                  {t('common.retry', 'Retry')}
+                </button>
+              )}
+            </div>
+          </details>
+        )}
       </AppHeader>
-      {controller.countStatuses.some(account => account.status !== 'ready') && (
-        <div
-          role="status"
-          data-mail-counts-status={controller.countStatuses.some(account => account.status === 'unavailable') ? 'unavailable' : 'pending'}
-          className="border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] px-4 py-2 text-xs text-[var(--text-secondary)]"
-        >
-          <p>{t('mail.counts_partial', 'Folder counts are incomplete or awaiting an update.')}</p>
-          <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-            {controller.countStatuses.filter(account => account.status !== 'ready').map(account => (
-              <li key={account.email} data-mail-count-account={account.email} data-count-state={account.status}>
-                {account.email}: {account.status === 'pending'
-                  ? t('mail.counts_pending', 'Updating')
-                  : t('mail.counts_unavailable', 'Unavailable')}
-                {account.hasPrevious && <> · {t('mail.counts_previous', 'Previous count retained')}</>}
-              </li>
-            ))}
-          </ul>
-          {controller.countStatuses.some(account => account.status === 'unavailable') && (
-            <button type="button" className="mt-1 font-semibold text-[var(--gnosi-blue)] hover:underline" onClick={controller.refreshCounts}>
-              {t('common.retry', 'Retry')}
-            </button>
-          )}
-        </div>
-      )}
       <MailPreload.Provider value={preload}>
       <div className="mail-workspace">
         {controller.isCompact && controller.showMailboxSidebar && (
@@ -190,7 +206,7 @@ export function MailPageView({ controller }: MailPageViewProps) {
               onSelectMail={controller.handleMailSelected}
               onOpenMail={(mail, listHidden) => {
                 if (listHidden) controller.setSelectedMail(null);
-                openMailReaderWindow(mail, controller.activeFolder, () => {
+                openMailReaderWindow(mail, controller.activeFolder, warnings, () => {
                   controller.handleMailRead(mail);
                   controller.refreshCounts();
                 });
@@ -198,7 +214,7 @@ export function MailPageView({ controller }: MailPageViewProps) {
               selectedMailIdentity={selectedIdentity}
               isComposing={controller.isComposing}
               searchQuery={controller.searchQuery}
-              onMessagesLoaded={controller.setMessages}
+              onMessagesLoaded={receiveMessages}
               onMailRead={controller.handleMailRead}
               onCompose={controller.handleCompose}
               onBatchDone={controller.refreshCounts}
@@ -225,7 +241,11 @@ export function MailPageView({ controller }: MailPageViewProps) {
             }>
               {controller.isComposing ? (
                 <TypedMailComposer
-                  account={controller.selectedAccount}
+                  key={controller.composeData?._draftId}
+                  account={controller.identities.find(identity => identity.email && identity.email === controller.composeData?.draftSender
+                    && (identity.smtp_email || identity.email) === controller.composeData.draftAccount)
+                    ?? controller.identities.find(identity => identity.email && identity.email === controller.composeData?.draftAccount)
+                    ?? controller.selectedAccount}
                   accounts={controller.identities}
                   onClose={controller.closeComposer}
                   onSent={() => {
@@ -234,6 +254,7 @@ export function MailPageView({ controller }: MailPageViewProps) {
                     controller.refreshCounts();
                   }}
                   onDraftSaved={() => {
+                    controller.refreshCounts();
                     controller.setListRefreshToken((current) => current + 1);
                   }}
                   {...(controller.composeData ?? {})}
@@ -245,6 +266,9 @@ export function MailPageView({ controller }: MailPageViewProps) {
                   mail={controller.selectedMail}
                   listStarred={selectedRow?.is_starred}
                   nearbyMail={nearbyMail}
+                  warningsFor={warnings.forAccount}
+                  latestMail={latest}
+                  imageWarnings={warnings.forAccount(controller.selectedMail)}
                   onClose={() => {
                     controller.setSelectedMail(null);
                   }}

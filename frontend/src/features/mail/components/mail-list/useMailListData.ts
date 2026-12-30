@@ -11,8 +11,9 @@ import {
   fetchMailMessages,
   type MailMessages,
 } from '../../../../shared/api/mail';
-import { mailEventsUrl } from '../../../../shared/api/mail-specialized';
-import { openEventStream } from '../../../../shared/api/specialized-transports';
+import { currentRequestContext } from '../../../../shared/api/request-context';
+import { subscribeAppEvent } from '../../../../shared/platform/app-events';
+import { subscribeMailboxChanges } from '../../mailEvents';
 import {
   purgeMailListCacheMessages,
   readMailListCache,
@@ -26,8 +27,6 @@ import {
   filterOutMailThread,
   mailListCacheKey,
 } from './mailListModel';
-import { currentRequestContext } from '../../../../shared/api/request-context';
-import { subscribeAppEvent } from '../../../../shared/platform/app-events';
 import { observeMailRemovals, pendingRemovals } from '../../mailChanges';
 import { mailMessageIdentity } from '../../mailIdentity';
 import type { MailIdentityMessage } from '../../mailIdentity';
@@ -41,7 +40,6 @@ interface UseMailListDataOptions {
   readonly category: string | null;
   readonly folder: string | null;
   readonly listRefreshToken: number;
-  readonly onMessagesLoaded?: (messages: readonly MailListMessage[]) => void;
   readonly readMail: MailIdentityMessage | null;
   readonly removedMail: MailIdentityMessage | null;
   readonly searchQuery: string;
@@ -108,7 +106,6 @@ export function useMailListData({
   category,
   folder,
   listRefreshToken,
-  onMessagesLoaded,
   readMail,
   removedMail,
   searchQuery,
@@ -154,12 +151,6 @@ export function useMailListData({
     const timer = setTimeout(() => { setSearch(normalizedSearch); }, 250);
     return () => { clearTimeout(timer); };
   }, [normalizedSearch, search]);
-
-  // Keep the reader on the same rows as the list, including local updates
-  // and additional pages that arrive between full mailbox loads.
-  useEffect(() => {
-    if (!accountsLoading) onMessagesLoaded?.(messages);
-  }, [accountsLoading, messages, onMessagesLoaded]);
 
   const fetchMessages = useCallback((options: FetchMessagesOptions = {}): void => {
     fetchAbortRef.current?.abort();
@@ -228,7 +219,7 @@ export function useMailListData({
         newTokens[accountEmail] = accountResult.next_page_token;
         newTotals[accountEmail] = accountResult.total;
         newOffsets[accountEmail] = accountResult.messages.length;
-        if (accountResult.error && accountResult.messages.length === 0) {
+        if (unavailableAccountsRef.current.has(accountEmail) && accountResult.messages.length === 0) {
           return staleByAccount.get(accountEmail) ?? [];
         }
         return accountResult.messages;
@@ -355,6 +346,22 @@ export function useMailListData({
     fetchRef.current = fetchMessages;
   }, [fetchMessages]);
 
+  // Switching accounts remounts this list. Apply confirmed removals to its
+  // own fallback before a failed refresh can restore a discarded draft.
+  const scope = JSON.stringify(currentRequestContext());
+  useLayoutEffect(() => subscribeAppEvent('mail-drafts-changed', change => {
+    if (change.scope !== scope || !emails.some(email => change.accounts.includes(email.trim().toLowerCase()))) return;
+    if (change.removedIdentities.length) {
+      const removed = new Set(change.removedIdentities);
+      const retain = (message: MailListMessage) => !removed.has(mailMessageIdentity(message));
+      for (const [key, cached] of Object.entries(messageCacheRef.current)) {
+        messageCacheRef.current[key] = cached.filter(retain);
+      }
+      if (folder === change.folder) setMessages(current => current.filter(retain));
+    }
+    if (folder === change.folder) fetchMessages({ force: true });
+  }), [scope, emails, folder, fetchMessages]);
+
   useEffect(() => {
     let active = true;
     queueMicrotask(() => {
@@ -371,31 +378,13 @@ export function useMailListData({
     };
   }, [account, accounts, accountsLoading, cacheKey]);
 
-  useEffect(() => {
-    let stream: EventSource;
-    try {
-      stream = openEventStream(mailEventsUrl(account?.email ?? undefined));
-    } catch {
-      return undefined;
-    }
-    const refresh = (): void => {
-      messageCacheRef.current = Object.fromEntries(
-        Object.entries(messageCacheRef.current).filter(([key]) => key !== cacheKey),
-      );
-      fetchRef.current({ force: true });
-    };
-    stream.addEventListener('new_message', refresh);
-    stream.addEventListener('message_removed', refresh);
-    stream.addEventListener('flags_changed', refresh);
-    stream.onerror = () => undefined;
-    return () => {
-      try {
-        stream.close();
-      } catch {
-        return;
-      }
-    };
-  }, [account?.email, cacheKey]);
+  useEffect(() => subscribeMailboxChanges(email => {
+    if (email && !emails.some(address => address.toLowerCase() === email.toLowerCase())) return;
+    messageCacheRef.current = Object.fromEntries(
+      Object.entries(messageCacheRef.current).filter(([key]) => key !== cacheKey),
+    );
+    fetchRef.current({ force: true });
+  }), [cacheKey, emails]);
 
   useEffect(() => {
     if (!removedMail) return;
@@ -466,8 +455,11 @@ export function useMailListData({
         (message) => !selected.has(mailMessageIdentity(message)),
       );
     });
-    purgeMailListCacheMessages(targets);
-  }, []);
+    // Draft removal confirms specific messages, never an entire conversation.
+    purgeMailListCacheMessages(folder?.toUpperCase() === 'DRAFTS'
+      ? targets.map(target => ({ ...target, thread_id: null }))
+      : targets);
+  }, [folder]);
 
   const clearCurrentMemoryCache = useCallback((): void => {
     messageCacheRef.current[cacheKey] = [];

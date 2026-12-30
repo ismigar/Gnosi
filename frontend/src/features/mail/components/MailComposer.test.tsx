@@ -125,7 +125,7 @@ beforeEach(() => {
     mocks.replyMailMultipart.mockResolvedValue({ status: 'success' });
     mocks.saveMailDraft.mockResolvedValue({
         draft_id: 'draft-saved',
-        imap_uid: null,
+        imap_uid: '43',
         status: 'success',
     });
     mocks.sendMailMultipart.mockResolvedValue({ status: 'success' });
@@ -381,6 +381,56 @@ describe('MailComposer shared Mail API migration', () => {
             duration: 1500,
             icon: '💾',
         });
+    });
+
+    it('waits for an in-flight save before discarding and cannot recreate that draft', async () => {
+        vi.useFakeTimers();
+        let finish!: (value: Awaited<ReturnType<SaveMailDraft>>) => void;
+        mocks.saveMailDraft.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+        const onClose = vi.fn();
+        const { container } = renderComposer({ initialSubject: 'Pending', onClose });
+        await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+        act(() => { container.querySelector<HTMLButtonElement>('[title="mail.discard_draft"]')?.click(); });
+        act(() => { buttonContaining(closeConfirmation(), 'mail.close_discard').click(); });
+        expect(mocks.deleteMailDraft).not.toHaveBeenCalled();
+        expect(onClose).not.toHaveBeenCalled();
+        await act(async () => {
+            finish({ draft_id: 'draft-late', imap_uid: null, status: 'success' });
+            await Promise.resolve();
+        });
+        expect(mocks.deleteMailDraft).toHaveBeenCalledWith('draft-late');
+        expect(mocks.saveMailDraft).toHaveBeenCalledOnce();
+        expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it('warns once and refreshes the count on an edit without a confirmed server copy', async () => {
+        vi.useFakeTimers();
+        const onDraftSaved = vi.fn();
+        const { container } = renderComposer({ _draftId: 'draft-existing', initialSubject: 'Saved', onDraftSaved });
+        await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+        expect(mocks.saveMailDraft).not.toHaveBeenCalled();
+        const body = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="mail-body"]');
+        if (!body) throw new Error('Missing mail body');
+        for (const edit of ['First change', 'Another change']) {
+            mocks.saveMailDraft.mockResolvedValueOnce({ draft_id: 'draft-existing', imap_uid: null, status: 'success' });
+            act(() => { changeValue(body, edit); });
+            await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+        }
+        expect(onDraftSaved).toHaveBeenCalledTimes(2);
+        expect(mocks.toast).toHaveBeenCalledExactlyOnceWith('mail.draft_sync_warning');
+        expect(mocks.deleteMailDraft).not.toHaveBeenCalled();
+    });
+
+    it('refreshes after a partial deletion while retaining the unsent draft and the error', async () => {
+        mocks.deleteMailDraft.mockRejectedValueOnce(new Error('Partial cleanup'));
+        const onClose = vi.fn();
+        const onDraftSaved = vi.fn();
+        const { container } = renderComposer({ _draftId: 'draft-existing', initialSubject: 'Saved', onClose, onDraftSaved });
+        act(() => { container.querySelector<HTMLButtonElement>('[title="mail.discard_draft"]')?.click(); });
+        await act(async () => { buttonContaining(closeConfirmation(), 'mail.close_discard').click(); await Promise.resolve(); });
+        expect(onDraftSaved).toHaveBeenCalledOnce();
+        expect(mocks.toast.error).toHaveBeenCalledWith('mail.draft_delete_failed');
+        expect(onClose).not.toHaveBeenCalled();
     });
 
     it.each(['switch', 'alias', 'subject'] as const)('does not reuse a mailbox UID after a %s change', async kind => {

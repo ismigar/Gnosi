@@ -11,7 +11,7 @@ interface MailListNavigationOptions {
   readonly listRef: RefObject<HTMLDivElement | null>;
   readonly messages: readonly MailListMessage[];
   readonly onSelectMail: (message: MailListMessage) => void;
-  readonly onOpenMail?: (message: MailListMessage, listHidden: boolean) => void;
+  readonly onOpenMail?: (message: MailListMessage, listHidden?: boolean) => void;
   readonly onAction: (action: 'archive' | 'trash', message: MailListMessage) => void;
   readonly onSelectedAction: (action: 'archive' | 'trash') => void;
   readonly scope: string;
@@ -132,7 +132,7 @@ export function useMailListNavigation(options: MailListNavigationOptions) {
           && !document.activeElement?.closest('.mail-workspace__detail')) {
           selectMail(target);
         }
-      }, 500) };
+      }, 110) };
     } else if (event.key === ' ' && message) {
       event.preventDefault();
       cancelOpening();
@@ -148,10 +148,17 @@ export function useMailListNavigation(options: MailListNavigationOptions) {
       cancelOpening();
       if (separate && state.onOpenMail) {
         const list = state.listRef.current;
-        const hidden = !!list && list.getClientRects().length === 0;
-        if (hidden) focusAfterSelection.current = 'list';
-        else list?.focus({ preventScroll: true });
-        state.onOpenMail(message, hidden);
+        const width = list?.closest('.mail-workspace__content')?.clientWidth;
+        const compact = !!width && (width <= 700 || window.matchMedia('(max-width: 768px)').matches);
+        if (compact) {
+          if (state.selectedMailIdentity) focusAfterSelection.current = 'list';
+          else list.focus({ preventScroll: true });
+          state.onOpenMail(message, true);
+        } else {
+          if (identity !== state.selectedMailIdentity) selectMail(message);
+          list?.focus({ preventScroll: true });
+          state.onOpenMail(message);
+        }
       } else if (identity !== state.selectedMailIdentity) {
         focusAfterSelection.current = 'detail';
         selectMail(message);
@@ -167,16 +174,7 @@ export function useMailListNavigation(options: MailListNavigationOptions) {
       cancelOpening();
       const action = archive ? 'archive' : 'trash';
       if (state.selectedIds.size > 0) state.onSelectedAction(action);
-      else if (message) {
-        const next = state.messages[index + 1] ?? state.messages[index - 1];
-        // Keep archive retries on the same message if the provider refuses.
-        if (remove && next) {
-          const identity = mailListMessageIdentity(next);
-          focusedRef.current = identity;
-          setFocus({ identity, scope: state.scope });
-        }
-        state.onAction(action, message);
-      }
+      else if (message) state.onAction(action, message);
     }
   }, [cancelOpening, selectMail]);
 

@@ -3,6 +3,9 @@ import type { RemoteMailImageFailureReason } from '../../../shared/api/mail-spec
 
 
 interface RemoteMailImageRecoveryOptions {
+  readonly loadAll?: boolean;
+  readonly waitingForThread?: boolean;
+  readonly canRestore?: (token: string) => boolean;
   readonly fallbackLabel: string;
   readonly fallbackDetail: string;
   readonly failureDetail?: (reason: RemoteMailImageFailureReason) => string;
@@ -212,8 +215,9 @@ export function installRemoteMailImageRecovery(
       fallback.dataset.gnosiRemoteImage = 'recovery-offered';
       fallback.setAttribute('role', 'group');
       renderCopy(fallback, options.recoveryPromptLabel);
-      appendActions(fallback, token, options.recoveryActionLabel);
+      if (!options.waitingForThread) appendActions(fallback, token, options.recoveryActionLabel);
       image.replaceWith(fallback);
+      if (options.loadAll || options.canRestore?.(token)) startRecovery(fallback, token);
       options.onStateChange?.();
     };
     const markLoaded = (): void => {

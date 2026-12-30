@@ -49,7 +49,11 @@ describe('application composition extraction contracts', () => {
       .toEqual(['<Route path="/s/:token" element={<SharedPage />}/>', ...additions]);
     const legacy = routes.filter(route => !additions.includes(route) && !websites.includes(route));
     expect(legacy).toHaveLength(32);
-    expect(createHash('sha256').update(JSON.stringify(legacy)).digest('hex'))
+    const mail = '<MailPage key={notificationKey} navigationState={state}/>';
+    expect(legacy).toContain(`<Route path="/:vaultHandle/mail/*" element={<VaultRouteScope><PluginRoute pluginId="mail">${mail}</PluginRoute></VaultRouteScope>}/>`);
+    // Check the original ordered route contract independently of the two new props.
+    const original = legacy.map(route => route.replace(mail, '<MailPage />'));
+    expect(createHash('sha256').update(JSON.stringify(original)).digest('hex'))
       .toBe('e224a66814a7d55998fabd012f35fc4fb496d2a35e7a7e66a070ec2482d2224d');
   });
 
@@ -71,7 +75,7 @@ describe('application composition extraction contracts', () => {
       'features/control-center/Dashboard', 'features/graph/GraphPage', 'features/literature/LiteraturePage',
       'features/literature/records/AppleReadingPanel', 'features/literature/records/AppleReadingMonitor',
       'features/literature/records/process-resource/ResourceProcessingMonitor',
-      'features/mail', 'features/mail/page/MailReaderWindow', 'features/mail/MailPage', 'features/media/MediaCenter', 'features/notebooks/NotebooksPage',
+      'features/mail', 'features/mail/page/MailReaderWindow', 'features/mail/page/MailInboxBadge', 'features/mail/MailPage', 'features/media/MediaCenter', 'features/notebooks/NotebooksPage',
       'features/meetings/MeetingRecorder', 'features/meetings/MeetingReminderWatcher',
       'features/notebooks/create/NotebookCreateDialog',
       'features/planning/ProjectPlanningPage', 'features/reader', 'features/reader/page/NewsReaderWindow', 'features/reader/ReaderDashboard',

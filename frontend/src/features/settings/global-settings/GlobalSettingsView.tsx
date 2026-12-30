@@ -15,7 +15,7 @@ import { Database } from 'lucide-react';
 import { FileText } from 'lucide-react';
 import { GeneralPanel } from './GeneralPanel';
 import { LanguagePanel } from './LanguagePanel';
-import { Mail } from 'lucide-react';
+import { Image as ImageIcon, Mail } from 'lucide-react';
 import { SettingsBackButton } from '../../../shared/ui/settings/SettingsBackButton';
 import { pluginConfigurationForSettingsTab, pluginForSettingsTab } from './pluginSettingsNavigation';
 import { Section } from '../../../shared/ui/settings/SettingsPrimitives';
@@ -31,6 +31,7 @@ import { usePluginAISettingsNavigation } from './usePluginAISettingsNavigation';
 const AIModelComparisonModal = lazy(() => import('../AIModelComparisonModal'));
 const AIUsageHistoryModal = lazy(() => import('../AIUsageHistoryModal'));
 const AccountSettings = lazy(settingsPanelLoaders.account);
+const MailImagesPanel = lazy(() => import('./MailImagesPanel'));
 const AccountsPanel = lazy(settingsPanelLoaders.accounts);
 const AiPanel = lazy(settingsPanelLoaders.ai);
 const ApiTokensSettings = lazy(settingsPanelLoaders.api);
@@ -190,6 +191,7 @@ export function GlobalSettingsView({ context }: { context: SettingsController })
                     items={[
                       { id: 'accounts', icon: Mail, label: tn('mail_accounts.title') },
                       { id: 'snippets', icon: FileText, label: tn('snippets.title') },
+                      { id: 'images', icon: ImageIcon, label: t('mail.images_title') },
                     ]}
                   />
                 )}
@@ -198,6 +200,8 @@ export function GlobalSettingsView({ context }: { context: SettingsController })
                 {(activeTab === 'calendar' || activeTab === 'contacts' || (activeTab === 'mail' && mailSection === 'accounts')) && (
                   <AccountsPanel context={context} />
                 )}
+
+                {activeTab === 'mail' && mailSection === 'images' && <MailImagesPanel />}
 
                 {/* MAIL SNIPPETS */}
                 {activeTab === 'mail' && mailSection === 'snippets' && (

@@ -1,4 +1,4 @@
-import { removeMail } from '../mailChanges';
+import { changeMailCounts, removeMail } from '../mailChanges';
 import { addDays, addHours, nextMonday } from 'date-fns';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -56,8 +56,11 @@ function mailAddressValues(
 export function useMailViewerController({
   account = null,
   activeFolder,
+  imageWarnings,
+  latestMail,
   listStarred,
   mail: selectedMail = null,
+  warningsFor,
   nearbyMail,
   onActionDone,
   onClose,
@@ -84,6 +87,7 @@ export function useMailViewerController({
     activeFolder,
     mailTags,
     onMailRead,
+    warningsFor,
     nearbyMail,
     selectedMail,
     t,
@@ -380,11 +384,11 @@ export function useMailViewerController({
     setMoving(true);
     setShowMove(false);
     try {
-      await moveMailMessage(mailData.id, effectiveEmail, {
+      await changeMailCounts(effectiveEmail, mailData, 'move', () => moveMailMessage(mailData.id, effectiveEmail, {
         imap_folder: mailData.imap_folder,
         imap_uid: mailData.imap_uid,
         target_folder: folderName,
-      });
+      }));
       toast.success(t('mail.moved_to_folder', 'Moved to {{folder}}', { folder: folderName }));
       if (onMoved) onMoved(mailData);
       else onClose?.();
@@ -424,6 +428,9 @@ export function useMailViewerController({
   return {
     account,
     imageCache: data.imageCache,
+    activeFolder,
+    imageWarnings,
+    latestMail,
     activeTagIds,
     addExtractedContact,
     addExtractedEvent,
@@ -478,6 +485,7 @@ export function useMailViewerController({
     tagPickerAnchor,
     threadMessageData,
     threadError,
+    threadLoading: data.threadLoading,
     threadMessageErrors,
     toggleSpam,
     isStarred,

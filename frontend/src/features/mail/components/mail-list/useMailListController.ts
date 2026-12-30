@@ -51,7 +51,6 @@ export function useMailListController(props: MailListProps) {
     category: props.category,
     folder: props.folder,
     listRefreshToken: props.listRefreshToken,
-    onMessagesLoaded: props.onMessagesLoaded,
     readMail: props.readMail,
     removedMail: props.removedMail,
     searchQuery,
@@ -171,15 +170,22 @@ export function useMailListController(props: MailListProps) {
   }, [data.messages]);
 
   const navigationMessages = useMemo(() => Object.values(groupedMessages).flat(), [groupedMessages]);
+  // The reader needs the same neighbours as the list after local removals,
+  // filtering and pagination, including the case where the last row vanishes.
   useFirstMessages(navigationMessages, props.folder,
     !props.selectedMailIdentity && !isComposing && !data.loading && !props.accountsLoading);
+  const { onMessagesLoaded } = props;
+  useEffect(() => {
+    onMessagesLoaded?.(navigationMessages);
+  }, [navigationMessages, onMessagesLoaded]);
+
   const navigation = useMailListNavigation({
     blocked: isComposing || contextMenu !== null || inlineTagPicker !== null
       || actions.moveMenu !== null || actions.batchMoveMenu !== null || actions.confirmConfig.isOpen,
     listRef,
     messages: navigationMessages,
-    onOpenMail: props.onOpenMail,
     onSelectMail: props.onSelectMail,
+    onOpenMail: props.onOpenMail,
     onAction: (action, message) => {
       void actions.handleInlineAction({ stopPropagation: () => undefined }, action, message);
     },
@@ -232,7 +238,10 @@ export function useMailListController(props: MailListProps) {
       createTag,
       deleteTag,
       effectiveConfig,
-      fetchMessages: data.fetchMessages,
+      fetchMessages: (options?: { force?: boolean }) => {
+        data.fetchMessages(options);
+        if (options?.force) props.onBatchDone?.();
+      },
       focusedIndex: navigation.focusedIndex,
       folderTitleKey: mailFolderTitleKey(props.folder, props.category),
       groupedMessages,

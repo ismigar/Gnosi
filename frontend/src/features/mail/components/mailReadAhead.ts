@@ -127,5 +127,12 @@ export function createMailReadAhead() {
     }
     return slot.pending;
   }
-  return { clear, prepare, take };
+  function resetImages() {
+    warm = undefined;
+    for (const slot of slots.values()) {
+      slot.images?.abort();
+      slot.images = undefined;
+    }
+  }
+  return { clear, prepare, take, resetImages };
 }

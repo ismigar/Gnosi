@@ -41,6 +41,8 @@ export interface MailPageMessage {
 
 export interface MailComposeData {
   readonly _draftId?: string | null;
+  readonly draftAccount?: string;
+  readonly draftSender?: string;
   readonly initialBody?: string;
   readonly initialBcc?: string | readonly string[];
   readonly initialCc?: string | readonly string[];
@@ -221,13 +223,15 @@ export function adjacentMail(
     (message) => mailMessageIdentity(message) === identity,
   );
   if (index < 0) return null;
-  return messages.at(index + 1) ?? messages.at(index - 1) ?? null;
+  return messages[index + 1] ?? messages[index - 1] ?? null;
 }
 
 
 export function draftComposeData(mail: MailPageMessage): MailComposeData {
   return {
     _draftId: mail.id,
+    draftAccount: mail.account || undefined,
+    draftSender: typeof mail.sender === 'string' ? mail.sender : undefined,
     initialBody: mail.body_text ?? '',
     initialBcc: mail.bcc || '',
     initialCc: mail.cc || '',

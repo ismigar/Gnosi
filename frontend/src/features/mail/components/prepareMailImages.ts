@@ -1,0 +1,66 @@
+import { fetchMailThread } from '../../../shared/api/mail';
+import { currentMailImagePreferences } from '../../../shared/hooks/useMailImagePreferences';
+import { isSameMailMessageContent, mailContentVersion } from '../mailIdentity';
+import type { MailImageCache } from './mailImageCache';
+import { createMailImageLoader } from './mailImageLoader';
+import { messageImageContext } from './mailImagePolicy';
+import { buildMailHtmlDocument } from './mailViewerModel';
+import type { MailViewerMessage } from './mailViewerTypes';
+
+export function prepareMailImages(cache: MailImageCache,
+  warningsFor?: (row: MailViewerMessage) => ReadonlySet<string> | undefined) {
+  return async (row: MailViewerMessage, detail: MailViewerMessage, signal: AbortSignal) => {
+    const email = detail.account || detail.account_email || row.account || row.account_email;
+    if (!warningsFor || !email || !detail.body_html || !/<img\b/i.test(detail.body_html)) return;
+    const account = email.trim().toLowerCase();
+    const folder = detail.imap_folder || row.imap_folder;
+    const { scope } = currentMailImagePreferences();
+    const headers: MailViewerMessage[] = [row];
+    function authorizedSender() {
+      if (signal.aborted) return undefined;
+      const prefs = currentMailImagePreferences();
+      if (prefs.scope !== scope) return undefined;
+      const view = { main: true, selected: row, imageWarnings: warningsFor?.(row) };
+      const { sender } = messageImageContext(row, detail, view);
+      if (!sender || !prefs.senders.some(item => item.account === account && item.sender === sender)) return undefined;
+      for (const header of headers) {
+        const policy = messageImageContext(header, detail, view);
+        if (policy.manualOnly || policy.sender !== sender) return undefined;
+      }
+      return sender;
+    }
+    const sender = authorizedSender();
+    if (!sender) return;
+    if (detail.thread_id && detail.thread_id !== detail.id) {
+      const thread = await fetchMailThread(detail.thread_id, email, signal);
+      const matching = thread.messages.filter(item => isSameMailMessageContent(item, detail, email));
+      if (!matching.length) return;
+      headers.push(...matching);
+    }
+    if (authorizedSender() !== sender) return;
+    const sources = new Set<string>();
+    buildMailHtmlDocument(detail.body_html, {
+      email, folder, messageId: detail.id, themeCss: '',
+      registerRemoteSource(source) {
+        if (sources.size < 8) sources.add(source);
+        return 'deferred';
+      },
+    });
+    const load = createMailImageLoader(signal);
+    const identity = JSON.stringify([scope, account, folder, detail.id, sender, false]);
+    for (const source of sources) {
+      if (authorizedSender() !== sender) return;
+      const key = JSON.stringify([identity, mailContentVersion(detail), source]);
+      if (cache.get(key)) continue;
+      try {
+        const blob = await load(source);
+        if (signal.aborted) return;
+        const bitmap = await createImageBitmap(blob);
+        bitmap.close();
+        if (authorizedSender() === sender) cache.set(key, blob);
+      } catch {
+        // A failed preview leaves the normal reader's recovery action available.
+      }
+    }
+  };
+}

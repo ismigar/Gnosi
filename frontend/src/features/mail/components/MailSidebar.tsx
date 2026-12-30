@@ -8,11 +8,13 @@ import {
   Plus,
   Search,
   Send,
+  Settings,
   Star,
   Trash2,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { emitAppEvent } from '../../../shared/platform/app-events';
 import { GnosiToggle } from '../../../shared/ui/settings/SettingsPrimitives';
 import '../../settings/styles/settings-controls.css';
 import { MailComposeButton } from './MailComposeButton';
@@ -205,6 +207,16 @@ export default function MailSidebar({
                   </div>
                 );
               })}
+              <button
+                type="button"
+                className="flex items-center gap-2 w-full border-t border-[var(--border-primary)] px-3 py-2 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]"
+                onClick={() => {
+                  setShowAccountSelector(false);
+                  emitAppEvent('open-settings', 'mail');
+                }}
+              >
+                <Settings size={14} />{t('mail.settings_title')}
+              </button>
             </div>
           )}
         </div>

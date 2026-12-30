@@ -73,6 +73,23 @@
   text-decoration: none;
 }
 
+.app-sidebar__badge {
+  position: absolute;
+  inset-block-start: -3px;
+  inset-inline-end: -4px;
+  min-width: 15px;
+  padding-inline: 3px;
+  border-radius: 999px;
+  background: var(--gnosi-action-bg);
+  color: white;
+  font-size: 0.625rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 15px;
+  text-align: center;
+  pointer-events: none;
+}
+
 .app-sidebar__item svg {
   stroke-width: 1.75;
 }

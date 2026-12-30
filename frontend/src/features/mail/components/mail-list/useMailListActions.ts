@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useLayoutEffect,
   useRef,
   useState,
   type Dispatch,
@@ -8,6 +9,8 @@ import {
 } from 'react';
 import type { TFunction } from 'i18next';
 
+import { emitAppEvent } from '../../../../shared/platform/app-events';
+import { currentRequestContext } from '../../../../shared/api/request-context';
 import { toast } from '../../../../shared/notifications/toast';
 import {
   archiveMailMessage,
@@ -16,6 +19,7 @@ import {
   emptyMailFolder,
   fetchMailFolders,
   moveMailMessage,
+  markMailRead,
   trashMailMessage,
 } from '../../../../shared/api/mail';
 import { changeMailCounts, removeMail } from '../../mailChanges';
@@ -125,6 +129,26 @@ export function useMailListActions({
   const [moveMenu, setMoveMenu] = useState<MoveMenuState | null>(null);
   const [batchMoveMenu, setBatchMoveMenu] = useState<BatchMoveMenuState | null>(null);
   const foldersCacheRef = useRef<Record<string, readonly MailFolder[]>>({});
+  const scope = JSON.stringify(currentRequestContext());
+  const isDrafts = folder?.toUpperCase() === 'DRAFTS';
+  const activeFolder = useRef<string | null | undefined>(undefined);
+  useLayoutEffect(() => {
+    activeFolder.current = folder;
+    return () => { activeFolder.current = undefined; };
+  }, [folder]);
+  const refreshAfterDraftChange = useCallback((
+    attempted: readonly MailListMessage[],
+    removed: readonly MailListMessage[],
+  ) => {
+    if (JSON.stringify(currentRequestContext()) !== scope) return;
+    if (removed.length) purgeMessagesFromCaches(removed);
+    emitAppEvent('mail-drafts-changed', {
+      scope,
+      folder,
+      accounts: attempted.map(draft => (messageEmail(draft) || account?.email || '').trim().toLowerCase()),
+      removedIdentities: removed.map(mailListMessageIdentity),
+    });
+  }, [account, folder, purgeMessagesFromCaches, scope]);
 
   const getFolders = useCallback(async (email: string): Promise<readonly MailFolder[]> => {
     const cached = foldersCacheRef.current[email];
@@ -160,11 +184,11 @@ export function useMailListActions({
     if (!email) return;
     setMessages((current) => filterOutMailThread(current, message));
     try {
-      await moveMailMessage(message.id, email, {
+      await changeMailCounts(email, message, 'move', () => moveMailMessage(message.id, email, {
         imap_folder: message.imap_folder,
         imap_uid: message.imap_uid,
         target_folder: folderName,
-      });
+      }));
     } catch (error: unknown) {
       toast.error(errorMessage(error)
         || t('mail.move_connection_error', 'Connection error while moving the message'));
@@ -210,11 +234,11 @@ export function useMailListActions({
       group.messages.map(async (message) => {
         const identity = mailListMessageIdentity(message);
         try {
-          await moveMailMessage(message.id, group.email, {
+          await changeMailCounts(group.email, message, 'move', () => moveMailMessage(message.id, group.email, {
             imap_folder: message.imap_folder,
             imap_uid: message.imap_uid,
             target_folder: folderName,
-          });
+          }));
           return { identity, ok: true };
         } catch {
           return { identity, ok: false };
@@ -246,7 +270,28 @@ export function useMailListActions({
     event.stopPropagation();
     const email = message.account || message.account_email || account?.email;
     if (!email) return;
-    if (action === 'archive' && message.source === 'vault') return;
+    if (message.source === 'vault' && action === 'archive') {
+      toast.error(t('mail.draft_archive_unavailable'));
+      return;
+    }
+    if (message.source === 'vault' && action === 'trash') {
+      setConfirmConfig({
+        isOpen: true,
+        title: t('mail.delete_permanently_title', 'Delete permanently'),
+        message: t('mail.delete_permanently_confirm', { count: 1 }),
+        onConfirm: () => {
+          setConfirmConfig({ isOpen: false });
+          void deleteMailDraft(message.id).then(
+            () => { refreshAfterDraftChange([message], [message]); },
+            () => {
+              toast.error(t('mail.draft_delete_failed'));
+              refreshAfterDraftChange([message], []);
+            },
+          ).finally(() => onBatchDone?.());
+        },
+      });
+      return;
+    }
     if (action === 'star') {
       const identity = mailListMessageIdentity(message);
       if (pendingStars.current.has(identity)) return;
@@ -260,16 +305,10 @@ export function useMailListActions({
       }
     } else if (action === 'archive' || action === 'trash') {
       try {
-        if (message.source === 'vault') {
-          await deleteMailDraft(message.id);
-          setMessages(current => filterOutMailThread(current, message));
-          purgeMessagesFromCaches([message]);
-        } else {
-          const mutation = action === 'archive' ? archiveMailMessage : trashMailMessage;
-          if (!await removeMail(email, message, action, folder, () => (
-            mutation(message.id, email, message.imap_folder || undefined)
-          ))) return;
-        }
+        const mutation = action === 'archive' ? archiveMailMessage : trashMailMessage;
+        const request = () => mutation(message.id, email, message.imap_folder || undefined);
+        if (isDrafts) await request();
+        else if (!await removeMail(email, message, action, folder, request)) return;
       } catch (error: unknown) {
         toast.error(errorMessage(error) || t('mail.batch_action_error', {
           count: 1,
@@ -277,37 +316,37 @@ export function useMailListActions({
         }));
         return;
       }
+      if (isDrafts) {
+        refreshAfterDraftChange([message], [message]);
+      }
       onRecordAction?.(action, message.id, email, {
         imap_folder: message.imap_folder,
         imap_uid: message.imap_uid,
       }, message);
-      if (message.source === 'vault') onBatchDone?.();
+      if (isDrafts) onBatchDone?.();
     }
-  }, [account, folder, onBatchDone, onRecordAction, purgeMessagesFromCaches, setMessages, t]);
+  }, [account, folder, isDrafts, onBatchDone, onRecordAction, refreshAfterDraftChange, t]);
 
   const handleBatchAction = useCallback(async (
     action: MailListAction,
   ): Promise<void> => {
     if (selectedIds.size === 0) return;
     const selected = selectedMessages(messages, selectedIds);
-    // Locally stored drafts cannot be archived. Never send them down the discard path.
-    if (action === 'archive' && selected.some(message => message.source === 'vault')) return;
-    if (action === 'trash' || action === 'archive') {
+    const vaultMessages = selected.filter(message => message.source === 'vault');
+    if (action === 'archive' && vaultMessages.length > 0) {
+      toast.error(t('mail.draft_archive_unavailable'));
+      return;
+    }
+    const changesDrafts = isDrafts || vaultMessages.length > 0;
+    if ((action === 'trash' || action === 'archive') && !changesDrafts) {
       setMessages((current) => current.filter(
         (message) => !selectedIds.has(mailListMessageIdentity(message)),
       ));
       purgeMessagesFromCaches(selected);
-    } else if (action === 'read') {
-      setMessages((current) => current.map((message) => (
-        selectedIds.has(mailListMessageIdentity(message))
-          ? { ...message, is_read: true }
-          : message
-      )));
     }
     setSelectedIds(new Set());
 
     if (action === 'trash' || action === 'archive') {
-      const vaultMessages = selected.filter((message) => message.source === 'vault');
       const providerMessages = selected.filter((message) => message.source !== 'vault');
       const groups = account?.email
         ? [{ email: account.email, messages: providerMessages }]
@@ -341,17 +380,41 @@ export function useMailListActions({
         results.filter((result) => !result.ok)
           .flatMap((result) => result.identities),
       );
+      if (changesDrafts) {
+        const confirmed = new Set(results.filter(result => result.ok).flatMap(result => result.identities));
+        refreshAfterDraftChange(selected, selected.filter(message => confirmed.has(mailListMessageIdentity(message))));
+      } else if (failedIdentities.size > 0 && activeFolder.current === folder) {
+        const failed = selected.filter(message => failedIdentities.has(mailListMessageIdentity(message)));
+        setMessages(current => [...failed, ...current]);
+      }
       if (failedIdentities.size > 0) {
-        const failed = selected.filter(
-          (message) => failedIdentities.has(mailListMessageIdentity(message)),
-        );
-        if (failed.length) setMessages((current) => [...failed, ...current]);
         toast.error(t('mail.batch_action_error', {
           count: failedIdentities.size,
           defaultValue: 'Could not update {{count}} message(s)',
         }));
       }
+    } else if (action === 'read' && selected.some(message => message.source === 'imap' || message.source === 'microsoft')) {
+      // The legacy Gmail batch request cannot represent folder-scoped UIDs.
+      const confirmed = new Set<string>();
+      const origin = JSON.stringify(currentRequestContext());
+      let failed = 0;
+      for (const message of selected) {
+        if (message.is_read) continue;
+        if (JSON.stringify(currentRequestContext()) !== origin) return;
+        try {
+          const email = messageEmail(message) || account?.email || '';
+          await changeMailCounts(email, message, 'read', () => markMailRead(message.id, email, message.imap_folder || undefined), folder);
+          confirmed.add(mailListMessageIdentity(message));
+        } catch { failed++; }
+      }
+      setMessages(current => current.map(message => confirmed.has(mailListMessageIdentity(message))
+        ? { ...message, is_read: true } : message));
+      if (failed) toast.error(t('mail.batch_action_error', { count: failed }));
     } else {
+      if (action === 'read') {
+        setMessages(current => current.map(message => selectedIds.has(mailListMessageIdentity(message))
+          ? { ...message, is_read: true } : message));
+      }
       const groups = account?.email
         ? [{ email: account.email, messages: selected }]
         : groupMessageIdsByEmail(selected);
@@ -368,14 +431,15 @@ export function useMailListActions({
       }));
     }
     onBatchDone?.();
-  }, [account, folder, messages, onBatchDone, purgeMessagesFromCaches, selectedIds, setMessages, setSelectedIds, t]);
+  }, [account, folder, isDrafts, messages, onBatchDone, purgeMessagesFromCaches, refreshAfterDraftChange, selectedIds, setMessages, setSelectedIds, t]);
 
   const handleBatchActionWithConfirm = useCallback((action: MailListAction): void => {
     if (selectedIds.size === 0) return;
     let message: string | null = null;
     let title = t('mail.confirm_action_title', 'Confirm action');
     const isTrash = folder?.toUpperCase() === 'TRASH';
-    if (action === 'trash' && isTrash) {
+    const discardsDraft = selectedMessages(messages, selectedIds).some(item => item.source === 'vault');
+    if (action === 'trash' && (isTrash || discardsDraft)) {
       title = t('mail.delete_permanently_title', 'Delete permanently');
       message = t('mail.delete_permanently_confirm', {
         count: selectedIds.size,
@@ -402,7 +466,7 @@ export function useMailListActions({
       },
       title,
     });
-  }, [folder, handleBatchAction, selectedIds.size, t]);
+  }, [folder, handleBatchAction, messages, selectedIds, t]);
 
   const handleEmptyFolder = useCallback((): void => {
     const isTrash = folder?.toUpperCase() === 'TRASH';

@@ -1,5 +1,5 @@
-import { queryClient } from '../../../shared/api/query-client';
 import { act, useEffect } from 'react';
+import { queryClient } from '../../../shared/api/query-client';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { useMailPageController, type MailPageController } from './useMailPageController';

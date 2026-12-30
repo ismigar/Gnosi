@@ -260,24 +260,23 @@ function buttonByLabel(label: string): HTMLButtonElement {
 
 
 async function settle(): Promise<void> {
-  await Promise.resolve();
-  await Promise.resolve();
-  await Promise.resolve();
+  // Batched query observers notify on the next task.
+  await new Promise(resolve => setTimeout(resolve, 0));
 }
 
 
 async function waitForUnread(value: number): Promise<void> {
   await vi.waitFor(async () => {
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+    await act(settle);
     expect(container.textContent).toContain(`unread:${String(value)}`);
   });
 }
 
 async function renderPage(): Promise<void> {
-  await act(async () => {
+  act(() => {
     root.render(<ApiProvider><MailPage /></ApiProvider>);
-    await settle();
   });
+  await act(settle);
 }
 
 
@@ -368,13 +367,14 @@ describe('MailPage', () => {
       : slow);
     await act(async () => { button('refresh counts').click(); await settle(); });
     await waitForUnread(13);
-    expect(container.querySelector('[data-mail-count-account="two@example.test"]')?.textContent).toContain('Previous count retained');
+    expect(container.querySelector('[data-mail-counts-status]')).toBeNull();
     await act(async () => { rejectSlow(new Error('Unavailable')); await settle(); });
     await waitForUnread(13);
     await vi.waitFor(async () => {
       await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
       expect(container.querySelector('[data-mail-counts-status=unavailable]')).not.toBeNull();
     });
+    expect(container.querySelector('[data-mail-count-account="two@example.test"]')?.textContent).toContain('Previous count retained');
     mocks.fetchMailCounts.mockImplementation(email => Promise.resolve({
       INBOX: { total: 20, unread: email === 'one@example.test' ? 6 : 9 },
     }));

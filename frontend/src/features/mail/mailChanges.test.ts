@@ -26,16 +26,14 @@ it('restores totals but keeps a simultaneous read when trash fails', async () =>
 });
 
 it('keeps archive in All Mail, scopes Graph by listing, and never decrements unread for read mail', async () => {
-  const graphCounts = { INBOX: initial.INBOX, all: initial.INBOX };
-  queryClient.setQueryData(key, graphCounts);
+  queryClient.setQueryData(key, initial);
   const graph = { id: 'graph-1', source: 'microsoft', is_read: false };
   await changeMailCounts(email, graph, 'trash', () => Promise.resolve(), 'all', scope);
-  expect(counts()).toEqual(graphCounts);
+  expect(counts()).toEqual(initial);
   await changeMailCounts(email, graph, 'trash', () => Promise.resolve(), 'INBOX', scope);
-  expect(counts()).toEqual({ INBOX: { total: 9, unread: 1 }, all: { total: 9, unread: 1 } });
-  queryClient.setQueryData(key, initial);
+  expect(counts()).toEqual({ INBOX: { total: 9, unread: 1 }, all: initial.all });
   await changeMailCounts(email, { ...mail, is_read: true }, 'archive', () => Promise.resolve(), 'INBOX', scope);
-  expect(counts()).toEqual({ INBOX: { total: 9, unread: 2 }, all: initial.all });
+  expect(counts()).toEqual({ INBOX: { total: 8, unread: 1 }, all: initial.all });
 });
 
 it('separates a refused removal from a successful one with the same UID in another folder', async () => {

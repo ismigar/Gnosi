@@ -1,19 +1,18 @@
 import { focusMailList, subscribeReaderKeys } from '../readerKeyboard';
 import { observeMailRemovals, type MailRemoval } from '../mailChanges';
 import { currentRequestContext } from '../../../shared/api/request-context';
-import { useRequestContext } from '../../../shared/hooks/useRequestContext';
+import type { MailNotificationLink } from '../../../shared/notifications/notificationLink';
 import { useVisitState } from '../../../shared/routing/visits';
 import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { defineStorageKey, jsonStorageCodec, readStorage, writeStorage } from '../../../shared/platform/browser-storage';
+import { readStorage, writeStorage } from '../../../shared/platform/browser-storage';
 import { logError } from '../../../shared/notifications/notifyError';
 import { toast } from '../../../shared/notifications/toast';
 import { useMediaQuery } from '../../../shared/hooks/useMediaQuery';
-import {
-  fetchIntegrations,
-  type IntegrationsDocument,
-} from '../../../shared/api/integrations';
+import { useRequestContext } from '../../../shared/hooks/useRequestContext';
+import { emitAppEvent } from '../../../shared/platform/app-events';
+import { accountKey, hiddenAccountsKey, mailIntegrations } from './mailboxQueries';
 import {
   moveMailMessage,
   type MailCounts,
@@ -29,7 +28,6 @@ import {
 } from '../mailIdentity';
 import {
   adjacentMail,
-  mailAccountAddress,
   buildMailAccountCatalog,
   draftComposeData,
   isVaultDraft,
@@ -40,24 +38,6 @@ import {
   type MailUndoExtra,
 } from './mailPageModel';
 import { useMailCounts, type MailCountAccountStatus } from './useMailCounts';
-
-
-const hiddenAccountsKey = defineStorageKey('mail.hiddenAccounts', jsonStorageCodec(
-  (value: unknown): value is string[] => Array.isArray(value) && value.every(item => typeof item === 'string'),
-));
-const accountKey = (account: MailAccount) => mailAccountAddress(account).trim().toLowerCase();
-
-const INTEGRATIONS_QUERY_KEY = ['integrations'] as const;
-
-
-function fetchCachedIntegrations() {
-  return queryClient.query({
-    queryFn: ({ signal }: { readonly signal: AbortSignal }) => fetchIntegrations(signal),
-    queryKey: INTEGRATIONS_QUERY_KEY,
-    retry: false,
-    staleTime: 500,
-  });
-}
 
 
 interface MailboxSidebarState {
@@ -128,10 +108,16 @@ export interface MailPageController {
 }
 
 
-export function useMailPageController(): MailPageController {
+export function useMailPageController(notification?: MailNotificationLink): MailPageController {
   const { t } = useTranslation();
   const isCompact = useMediaQuery('(max-width: 768px)');
-  const [messageKey, setMessageKey] = useVisitState<string | null>('mail.selection', null);
+  const linked = useMemo<MailPageMessage | null>(() => notification ? {
+    id: 'imap_' + notification.uid, imap_uid: notification.uid, imap_folder: 'INBOX',
+    source: 'imap', account: notification.account, internet_message_id: notification.internetId,
+    notificationGeneration: notification.generation, fromNotification: true,
+  } : null, [notification]);
+  const linkedKey = linked ? mailMessageIdentity(linked) : null;
+  const [messageKey, setMessageKey] = useVisitState<string | null>('mail.selection', linkedKey);
   const [openedMail, setOpenedMail] = useState<MailPageMessage | null>(null);
   const pendingSelection = useRef<{ removal: MailRemoval; mail: MailPageMessage } | null>(null);
   const setSelectedMail = useCallback((mail: MailPageMessage | null) => {
@@ -139,7 +125,7 @@ export function useMailPageController(): MailPageController {
     setMessageKey(mail ? mailMessageIdentity(mail) : null);
     setOpenedMail(mail);
   }, [setMessageKey]);
-  const [accountId, setAccountId] = useVisitState<string | null | undefined>('mail.account', undefined);
+  const [accountId, setAccountId] = useVisitState<string | null | undefined>('mail.account', notification?.account.toLowerCase());
   const [fallbackAccount, setFallbackAccount] = useState<MailAccount | null>(null);
   const scope = useRequestContext();
   const [accounts, setAccounts] = useState<MailAccount[]>([]);
@@ -162,16 +148,21 @@ export function useMailPageController(): MailPageController {
     }
     setAccountId(next);
   }, [selectedAccount, setAccountId, setSelectedMail]);
-  const selectedMail = openedMail ?? (messageKey ? messages.find(mail => mailMessageIdentity(mail) === messageKey) ?? null : null);
+  const fromLink = linked && messageKey === linkedKey && activeFolder === 'INBOX'
+    && selectedAccount && selectedAccount.enabled !== false && accountKey(selectedAccount) === linked.account?.toLowerCase()
+    ? linked : null;
+  const selectedMail = openedMail ?? fromLink ?? (messageKey ? messages.find(mail => mailMessageIdentity(mail) === messageKey) ?? null : null);
+  // Action callbacks run after a server response. Keep their source view but
+  // check the current selection and neighbours before changing the reader.
   const viewKey = JSON.stringify([scope, accountId, activeFolder, activeCategory, activeTagId, activeView?.id, searchQuery]);
   const liveView = useRef({ viewKey, messages, selectedMail });
   useLayoutEffect(() => {
     liveView.current = { viewKey, messages, selectedMail };
   }, [viewKey, messages, selectedMail]);
-  const advanceIfSelected = useCallback((mail: MailIdentityMessage) => {
+  const advanceIfSelected = useCallback((mail: MailIdentityMessage, moved = false) => {
     const current = liveView.current;
     if (viewKey !== current.viewKey || !isSameMailMessage(mail, current.selectedMail)) return;
-    setSelectedMail(adjacentMail(current.messages, mail));
+    setSelectedMail(moved ? null : adjacentMail(current.messages, mail));
   }, [setSelectedMail, viewKey]);
   // Advance on the initiating click. A refusal may restore that selection
   // only if the user has not navigated elsewhere in the meantime.
@@ -205,7 +196,10 @@ export function useMailPageController(): MailPageController {
     setSelectedMail(null);
     setMessagesState([]);
   }, [setSelectedMail]);
-  useEffect(() => { writeStorage(hiddenAccountsKey, hiddenAccounts); }, [hiddenAccounts]);
+  useEffect(() => {
+    writeStorage(hiddenAccountsKey, hiddenAccounts);
+    emitAppEvent('mail-visibility-changed');
+  }, [hiddenAccounts]);
   const [sidebarState, setSidebarState] = useState<MailboxSidebarState>(() => ({
     compact: isCompact,
     open: !isCompact,
@@ -238,8 +232,8 @@ export function useMailPageController(): MailPageController {
 
   useEffect(() => {
     let active = true;
-    void fetchCachedIntegrations()
-      .then((document: IntegrationsDocument) => {
+    void queryClient.query(mailIntegrations(scope))
+      .then(document => {
         if (!active) return;
         const catalog = buildMailAccountCatalog(document);
         setAccounts(catalog.accounts);
@@ -258,7 +252,7 @@ export function useMailPageController(): MailPageController {
     return () => {
       active = false;
     };
-  }, [loadAccountsError]);
+  }, [loadAccountsError, scope]);
 
   const executeUndo = useCallback(async () => {
     const action = undoRef.current;
@@ -355,9 +349,9 @@ export function useMailPageController(): MailPageController {
   }, []);
   const handleMailMoved = useCallback((mail: MailIdentityMessage) => {
     setRemovedMail(mail);
-    setSelectedMail(null);
+    advanceIfSelected(mail, true);
     refreshCounts();
-  }, [refreshCounts, setSelectedMail]);
+  }, [advanceIfSelected, refreshCounts]);
   const handleActionDone = useCallback((
     mailId?: string,
     actionType?: string,

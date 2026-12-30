@@ -21,6 +21,7 @@ function Message({ selection, onRead }: { readonly selection: ReaderSelection; r
   const controller = useMailViewerController({
     account: { email: selection.mail.account || selection.mail.account_email },
     activeFolder: selection.activeFolder, mail: selection.mail, onClose: closeReader, onMailRead: onRead,
+    imageWarnings: selection.imageWarnings,
   });
   return controller.loading ? <MailViewerLoading controller={controller} /> : <MailViewerContent controller={controller} />;
 }
@@ -35,8 +36,14 @@ export default function MailReaderWindow({ token }: { readonly token: string }) 
     const channel = readerChannel(token);
     const timeout = setTimeout(() => { setExpired(true); }, 15_000);
     const stop = subscribeWindowEvent('pagehide', () => { channel.postMessage('closed'); });
-    channel.onmessage = ({ data }: MessageEvent<ReaderSelection | string>) => {
-      if (typeof data === 'string' || data.scope !== scope || !data.mail.id) return;
+    channel.onmessage = ({ data }: MessageEvent<ReaderSelection | Pick<ReaderSelection, 'scope' | 'imageWarnings'>>) => {
+      if (data.scope !== scope) return;
+      if (!('mail' in data)) {
+        setReader(current => current?.selection.scope === scope
+          ? { ...current, selection: { ...current.selection, imageWarnings: data.imageWarnings } } : current);
+        return;
+      }
+      if (!data.mail.id) return;
       clearTimeout(timeout);
       setReader({ selection: data, onRead: () => { channel.postMessage('read'); } });
     };

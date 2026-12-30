@@ -18,8 +18,9 @@ function List({ folder }: { readonly folder: string }) {
   return null;
 }
 
+const noWarnings = () => undefined;
 function Page({ folder }: { readonly folder: string }) {
-  const session = useMailPreload(folder);
+  const session = useMailPreload(folder, noWarnings);
   return <MailPreload.Provider value={session}><List folder={folder} /></MailPreload.Provider>;
 }
 
