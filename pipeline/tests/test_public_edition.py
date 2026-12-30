@@ -101,3 +101,33 @@ def test_isolated_module_or_shared_integration_cannot_transfer(repo: Path, filen
     git(repo, "commit", "-qm", "Partial local feature")
     pushed = git(repo, "push", "-q", "origin", "main", ok=False)
     assert pushed.returncode and filename in pushed.stderr
+
+
+def test_merge_published_history_but_check_each_new_commit(repo: Path) -> None:
+    git(repo, "switch", "-qc", "daily")
+    git(repo, "push", "-q", "origin", "daily")
+    git(repo, "push", "-q", "origin", "HEAD:refs/heads/guarded")
+    baseline = git(repo, "rev-parse", "HEAD").stdout.strip()
+    # Simulate another contributor's main branch before the public policy.
+    upstream = repo.parent / "upstream"
+    git(repo, "clone", "-q", "-b", "main", str(repo.parent / "remote.git"), str(upstream))
+    (upstream / "frontend").mkdir()
+    (upstream / "frontend/style.css").write_text(".bookshop button {}")
+    git(upstream, "add", ".")
+    git(upstream, "commit", "-qm", "Old style")
+    git(upstream, "push", "-q", "origin", "main")
+    git(repo, "fetch", "-q", "origin")
+    git(repo, "merge", "--no-ff", "--no-commit", "origin/main")
+    git(repo, "restore", "--source=HEAD", "--staged", "--worktree", "frontend/style.css")
+    git(repo, "commit", "-qm", "Merge without obsolete style")
+    git(repo, "push", "-q", "origin", "daily")
+    file = repo / "backend/app.py"
+    original = file.read_text()
+    file.write_text('url = "/bookshop/search"')
+    git(repo, "commit", "-qam", "Private intermediate")
+    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    file.write_text(original)
+    git(repo, "commit", "-qam", "Clean tip")
+    pushed = git(repo, "push", "-q", "origin", "HEAD:refs/heads/guarded", ok=False)
+    assert pushed.returncode and "Local-only integration" in pushed.stderr
+    assert git(repo, "ls-remote", "origin", "refs/heads/guarded").stdout.split()[0] == baseline

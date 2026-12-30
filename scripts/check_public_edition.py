@@ -23,8 +23,8 @@ SIGNATURES = (
 )
 
 
-def git(*args: str, root: Path | None = None) -> bytes:
-    return subprocess.check_output(["git", "--no-replace-objects", *args], cwd=root)
+def git(*args: str, root: Path | None = None, input_data: bytes = b"") -> bytes:
+    return subprocess.check_output(["git", "--no-replace-objects", *args], cwd=root, input=input_data)
 
 
 def check_tree(commit: str | None, *, root: Path | None = None) -> None:
@@ -48,7 +48,20 @@ def check_tree(commit: str | None, *, root: Path | None = None) -> None:
         raise ValueError("Cannot verify public contents")
 
 
-def outgoing(lines: Iterable[str], remote: str) -> None:
+def _published_main(destination: str) -> list[str]:
+    """Use the push destination's advertised main, never a local tracking ref."""
+    listing = git("ls-remote", "--refs", "--", destination, "refs/heads/main")
+    if not listing:
+        return []
+    oid, ref = listing.decode().split()
+    if ref != "refs/heads/main" or not re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", oid):
+        raise ValueError("Invalid remote main reference")
+    # If main advanced beyond the local clone, keep checking the entire range.
+    known = git("cat-file", "--batch-check", input_data=(oid + "\n").encode())
+    return ["^" + oid] if known.split()[1] == b"commit" else []
+
+
+def outgoing(lines: Iterable[str], remote: str, destination: str = "") -> None:
     checked: set[str] = set()
     for line in lines:
         _, current, _, previous = line.split()
@@ -60,6 +73,10 @@ def outgoing(lines: Iterable[str], remote: str) -> None:
             checked.add(tip)
         # A clean tip can conceal files added and removed in separate commits.
         exclude = ["^" + previous] if previous.strip("0") else ["--not", "--remotes=" + remote]
+        if destination and previous.strip("0") and git("rev-list", "--merges", "-1", tip, *exclude):
+            # A merged main can include historical files already on this server.
+            # The tip above and every unpublished side-branch commit still count.
+            exclude.extend(_published_main(destination))
         for commit in git("rev-list", tip, *exclude).decode().splitlines():
             if commit not in checked:
                 check_tree(commit)
@@ -69,7 +86,7 @@ def outgoing(lines: Iterable[str], remote: str) -> None:
 def main() -> int:
     try:
         if Path(sys.argv[0]).name == "pre-push":
-            outgoing(sys.stdin, sys.argv[1])
+            outgoing(sys.stdin, sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "")
         elif len(sys.argv) == 1:
             check_tree(None)
         else:
