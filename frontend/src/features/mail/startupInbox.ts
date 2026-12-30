@@ -30,7 +30,7 @@ export function createMailQueue() {
   let ahead = createMailReadAhead();
   return {
     get ahead() { return ahead; },
-    claim(this: void, emails: readonly string[], signal: AbortSignal) {
+    claim: (emails: readonly string[], signal: AbortSignal) => {
       if (!inbox || inbox.key !== inboxKey(currentRequestContext(), emails)) return;
       ahead.clear();
       ahead = inbox.ahead;
@@ -96,17 +96,18 @@ export async function prepareInbox(scope: RequestContext, signal: AbortSignal, a
     started = Date.now();
     requests = new AbortController();
     const batch = requests.signal;
+    const loading = () => inbox === entry && !batch.aborted && active();
     const remaining = [...emails];
     const results = new Map<string, MailMessages>();
     async function next() {
-      while (remaining.length && inbox === entry && !batch.aborted && active()) {
+      while (remaining.length && loading()) {
         const email = remaining.shift();
         if (!email) return;
         const page = fetchMailMessages(buildMailListQuery(email, 'INBOX', null, { force: force || undefined }), batch)
           .then(result => result.error ? null : result).catch(() => null);
         pages.set(email, page);
         const result = await page;
-        if (result && inbox === entry && !batch.aborted) {
+        if (result && loading()) {
           results.set(email, result);
           // One unavailable account must not stall every other inbox.
           clearTimeout(partialTimer);
@@ -115,7 +116,7 @@ export async function prepareInbox(scope: RequestContext, signal: AbortSignal, a
       }
     }
     function prepare() {
-      if (inbox !== entry || batch.aborted || !active()) return;
+      if (!loading()) return;
       const rows = deduplicateMailListMessages(emails.flatMap(email => results.get(email)?.messages ?? []),
         { collapseInternetCopies: selectedAccount === null });
       const sorted = processMailListMessages(rows, {

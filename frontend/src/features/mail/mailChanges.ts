@@ -161,7 +161,7 @@ export function readMailOnce(
   return read;
 }
 
-const archiveCancelled = Symbol('archive cancelled');
+const archiveCancelled = new Error('Archive cancelled');
 
 export interface ArchiveDecision {
   readonly commit: () => void;
@@ -185,7 +185,11 @@ function archiveWindow(scope: string, request: () => Promise<unknown>) {
           reject(archiveCancelled);
           return;
         }
-        try { resolve(request()); } catch (error) { reject(error); }
+        try {
+          resolve(request());
+        } catch (error) {
+          reject(error instanceof Error ? error : new Error('Archive request failed', { cause: error }));
+        }
       };
     });
     return { commit: () => { finish(false); }, cancel: () => { finish(true); } };
