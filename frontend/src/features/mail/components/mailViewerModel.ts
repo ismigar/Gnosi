@@ -1,3 +1,4 @@
+import { renderOutlookReaction } from './mailReactions';
 import { readMailBodyTheme } from '../../../shared/theme/mailBodyTheme';
 import { normalizeMailQuotes, plainQuotedBody, quoteHtml } from '../mailQuotes';
 import { mailCidUrl } from '../../../shared/api/mail-specialized';
@@ -148,6 +149,7 @@ export function buildMailHtmlDocument(
         const normalizedSource = finalSource.startsWith('//')
           ? `https:${finalSource}`
           : finalSource;
+        if (renderOutlookReaction(image, normalizedSource)) continue;
         const parsed = new URL(normalizedSource);
         if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
           image.removeAttribute('src');

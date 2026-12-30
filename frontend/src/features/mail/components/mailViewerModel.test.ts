@@ -12,6 +12,25 @@ import { installRemoteMailImageRecovery } from './mailRemoteImageRecovery';
 
 
 describe('mailViewerModel', () => {
+  it('renders only static Outlook reaction icons locally, before remote image consent', () => {
+    const register = vi.fn<(source: string) => string>(() => 'pending');
+    const base = 'https://outlook-1.cdn.office.net/assets/reaction/';
+    const known = ['like', 'heart', 'celebrate', 'laugh', 'surprised', 'sad'];
+    const other = [
+      base + 'like.png?id=123', base + 'other.png',
+      'https://outlook-1.cdn.office.net.example.org/assets/reaction/heart.png',
+      'https://example.test/celebrate.png',
+    ];
+    const html = [...known.map(name => base + name + '.png'), ...other]
+      .map(src => '<img alt="celebrate" src="' + src + '">').join('');
+    const source = buildMailHtmlDocument(html, { themeCss: '', registerRemoteSource: register });
+    const doc = new DOMParser().parseFromString(source, 'text/html');
+    expect(doc.body.textContent).toContain('👍❤️🎉😂😮😢');
+    expect(doc.querySelectorAll('img')).toHaveLength(other.length);
+    expect(register.mock.calls.map(call => call[0])).toEqual(other);
+    expect(source).not.toContain(base);
+  });
+
   it('removes scripts and inline handlers from remote HTML', () => {
     expect(sanitizeMailHtml('<p onclick="bad()">Safe</p><script>bad()</script>'))
       .toBe('<p >Safe</p>');
