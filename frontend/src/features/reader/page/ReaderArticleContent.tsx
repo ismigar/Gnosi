@@ -1,5 +1,5 @@
 import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
-import type { SyntheticEvent } from 'react';
+import { useRef, useLayoutEffect, type SyntheticEvent } from 'react';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -139,6 +139,7 @@ interface ReaderArticleContentProps {
     readonly article: ReaderArticle;
     readonly loadFullContent?: boolean;
     readonly locale: string;
+    readonly onFrameKey?: (event: KeyboardEvent) => void;
     readonly onBack: () => void;
 }
 
@@ -147,8 +148,11 @@ export function ReaderArticleContent({
     loadFullContent = false,
     locale,
     onBack,
+    onFrameKey,
 }: ReaderArticleContentProps) {
     const { t } = useTranslation();
+    const frameKey = useRef(onFrameKey);
+    useLayoutEffect(() => { frameKey.current = onFrameKey; }, [onFrameKey]);
     const { body, loading, failed, retry } = useReaderArticleBody(article, loadFullContent);
     const isHtml = body.includes('<');
     const paragraphs = isHtml ? [] : body.split(/\n\s*\n/).filter((paragraph) => paragraph.trim());
@@ -174,7 +178,14 @@ export function ReaderArticleContent({
             srcDoc={`<!DOCTYPE html><html><head><meta charset="utf-8"><base target="_blank"><style>${ARTICLE_IFRAME_CSS}</style></head><body>${body}</body></html>`}
             sandbox="allow-same-origin allow-popups"
             title="article-content"
-            onLoad={fitIframeToContent}
+            onLoad={event => {
+                fitIframeToContent(event);
+                const frame = event.currentTarget.contentDocument;
+                frame?.addEventListener('keydown', key => {
+                    if (frame.activeElement?.matches('input, textarea, select, [contenteditable]')) return;
+                    frameKey.current?.(key);
+                });
+            }}
             style={{ width: '100%', minHeight: '200px', border: 'none', display: 'block' }}
         /> : <div className="prose prose-slate dark:prose-invert max-w-none prose-headings:font-semibold prose-headings:tracking-tight prose-p:leading-7 prose-a:text-[var(--gnosi-blue)] prose-a:font-medium prose-a:no-underline hover:prose-a:underline prose-strong:font-semibold prose-img:rounded-md prose-img:max-w-full">
             {paragraphs.length > 1

@@ -273,6 +273,25 @@ describe('ReaderDashboard', () => {
         expect(document.activeElement?.getAttribute('data-article-id')).toBe('12');
     });
 
+    it('moves from a preview into reading and returns without reopening or marking twice', async () => {
+        vi.useFakeTimers();
+        renderDashboard();
+        const row = button('[data-article-id="11"]');
+        const press = (key: string) => {
+            act(() => { document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); });
+        };
+        act(() => { row.focus(); });
+        await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+        expect(document.activeElement).toBe(row);
+        press('Enter');
+        expect(document.activeElement?.getAttribute('data-visit-scroll')).toBe('article-11');
+        press('Escape');
+        expect(document.activeElement).toBe(row);
+        await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+        expect(container.querySelector('[data-testid="article-content"]')).toBeNull();
+        expect(mocks.markRead).toHaveBeenCalledTimes(1);
+    });
+
     it('cancels a pending keyboard opening when switching sources', async () => {
         vi.useFakeTimers();
         renderDashboard();

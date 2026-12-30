@@ -168,3 +168,28 @@ test('Cmd/Ctrl+W asks loaded main windows to close the active tab and closes non
   runtime.clickMenu('Close Window', mainWindow);
   assert.deepEqual(runtime.calls, ['window-closed']);
 });
+
+test('a news reader opens only the packaged local UI with a fresh key and the same sandbox', async () => {
+  const runtime = loadMainRuntime({ initialize: false, bundleExists: true,
+    launchBackend: async options => {
+      const child = new (require('node:events').EventEmitter)();
+      options.onSpawn(child);
+      return { process: child, isRunning: async () => true };
+    },
+  });
+  await runtime.readyCallbacks[0]();
+  const original = runtime.windows[0];
+  const url = 'app://gnosi/index.html#news-reader=377d9813-753a-4bfc-a753-dbbfe9c89dd4';
+  assert.equal(original.openHandler({ url }).action, 'deny');
+  assert.equal(runtime.windows.length, 2);
+  const reader = runtime.windows[1];
+  assert.equal(reader.webContents.getURL(), url);
+  assert.equal(reader.options.webPreferences.sandbox, true);
+  assert.equal(reader.options.webPreferences.nodeIntegration, false);
+  assert.equal(reader.options.webPreferences.contextIsolation, true);
+  for (const bad of [url + '&extra', url.replace('news-reader', 'other-reader'), url.replace('gnosi/', 'other/'),
+    url.replace('index.html', 'file'), 'app://gnosi/index.html#news-reader=address@example.test']) {
+    assert.equal(original.openHandler({ url: bad }).action, 'deny');
+  }
+  assert.equal(runtime.windows.length, 2);
+});

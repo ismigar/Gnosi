@@ -74,7 +74,7 @@ describe('application composition extraction contracts', () => {
       'features/mail/MailPage', 'features/media/MediaCenter', 'features/notebooks/NotebooksPage',
       'features/meetings/MeetingRecorder', 'features/meetings/MeetingReminderWatcher',
       'features/notebooks/create/NotebookCreateDialog',
-      'features/planning/ProjectPlanningPage', 'features/reader/ReaderDashboard',
+      'features/planning/ProjectPlanningPage', 'features/reader', 'features/reader/page/NewsReaderWindow', 'features/reader/ReaderDashboard',
       'features/sharing/SharedPage', 'features/sharing/publishing/publicBootstrap',
       'features/social/ComposerPage', 'features/social/SocialDashboard',
       'features/vault/VaultDashboard',
