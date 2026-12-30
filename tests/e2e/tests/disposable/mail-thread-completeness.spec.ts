@@ -143,13 +143,21 @@ test('complete conversation opens the newest sent body and refreshes after a rep
   const subject = page.locator('.mail-message-row__subject').filter({ hasText: selected.subject }).first();
   await expect.poll(() => subject.evaluate(node => node.clientWidth / node.parentElement!.clientWidth)).toBeGreaterThan(0.95);
   const more = page.locator('.mail-reader__more');
-  await expect(more).toBeVisible();
+  const direct = page.locator('.mail-reader__direct button');
+  const bar = page.locator('.mail-reader__bar');
+  await expect(direct).toHaveCount(7);
+  await expect(more).toBeHidden();
+  expect(await bar.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   // The split layout gives the reader a fractional width just below 560px.
   await page.setViewportSize({ width: 1182, height: 838 });
   await expect.poll(() => page.locator('.mail-reader__bar').evaluate(el => el.getBoundingClientRect().width))
     .toBeCloseTo(559.4, 0);
+  await expect(direct).toHaveCount(5);
+  await expect(more).toBeVisible();
+  expect(await bar.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await more.click();
-  const secondary = page.locator('.mail-reader__actions button');
+  const secondary = page.locator('.mail-reader__menu button');
+  await expect(secondary).toHaveCount(2);
   await expect(secondary.first()).toBeVisible();
   await expect(secondary.first()).toBeFocused();
   await page.keyboard.press('ArrowUp');
@@ -161,7 +169,10 @@ test('complete conversation opens the newest sent body and refreshes after a rep
   await expect(secondary.first()).toBeHidden();
   await expect(more).toBeFocused();
   await expect(viewer).toBeVisible();
-  await page.setViewportSize({ width: 1224, height: 838 });
+  await page.setViewportSize({ width: 390, height: 838 });
+  await expect(more).toBeVisible();
+  await expect.poll(() => direct.count()).toBeLessThan(3);
+  expect(await bar.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   for (const name of ['Labels', 'Move to folder', 'Snooze']) {
     await more.click();
     const anchor = (await more.boundingBox())!;
@@ -170,9 +181,12 @@ test('complete conversation opens the newest sent body and refreshes after a rep
     await expect(more).toHaveAttribute('aria-expanded', 'false');
     const panel = name === 'Labels' ? page.locator('.mail-tag-picker') : page.locator('.mail-reader__popup');
     await expect(panel).toBeVisible();
-    await expect.poll(async () => (await panel.boundingBox())!.x).toBeGreaterThanOrEqual(anchor.x - 1);
+    const bounds = (await panel.boundingBox())!;
+    expect(bounds.x).toBeLessThanOrEqual(anchor.x + 1);
+    expect(bounds.x + bounds.width).toBeGreaterThan(anchor.x);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
     expect((await panel.boundingBox())!.y).toBeGreaterThan(anchor.y);
-    await page.mouse.click(700, 720);
+    await page.mouse.click(24, 720);
     await expect(panel).toBeHidden();
 
     await more.click();
@@ -201,6 +215,8 @@ test('complete conversation opens the newest sent body and refreshes after a rep
     await page.keyboard.up('Escape');
     await expect(viewer.getByText('My latest sent reply is visible', { exact: true })).toBeVisible();
   }
+  await page.setViewportSize({ width: 1224, height: 838 });
+  await expect(more).toBeHidden();
   await viewer.getByRole('button', { name: /Participant 1/ }).click();
   await expect(viewer.getByText('Body for imap_102', { exact: true })).toBeVisible();
   await viewer.getByRole('button', { name: /Participant 3/ }).click();
