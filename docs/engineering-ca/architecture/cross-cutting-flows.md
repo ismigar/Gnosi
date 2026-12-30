@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-09-01
+last_verified: 2026-12-30
 source_paths:
   - backend/server.py
   - backend/services/active_vault_middleware.py
@@ -42,19 +42,19 @@ tests:
 
 ```mermaid
 sequenceDiagram
-    participant UI as Frontend
-    participant API as FastAPI route
-    participant Auth as Auth dependency
-    participant Ctx as Workspace and vault context
-    participant Svc as Domain service
-    participant Store as Vault or local data
-    UI->>API: HTTP request + session/PAT + workspace/vault signal
-    API->>Auth: Resolve effective identity and required role
-    Auth->>Ctx: Validate membership and vault access
-    Ctx->>Svc: Bind active workspace and vault
-    Svc->>Store: Execute scoped operation
-    Store-->>Svc: Result or conflict
-    Svc-->>UI: Typed response
+    participant UI as Interfície
+    participant API as Ruta de FastAPI
+    participant Auth as Dependència d’autenticació
+    participant Ctx as Context de l’espai i del Vault
+    participant Svc as Servei del domini
+    participant Store as Vault o dades locals
+    UI->>API: Petició HTTP, sessió o PAT i espai o Vault
+    API->>Auth: Resol la identitat efectiva i el rol necessari
+    Auth->>Ctx: Valida la pertinença i l’accés al Vault
+    Ctx->>Svc: Vincula l’espai i el Vault actius
+    Svc->>Store: Executa l’operació en aquest àmbit
+    Store-->>Svc: Resultat o conflicte
+    Svc-->>UI: Resposta tipada
 ```
 
 El mode personal pot resoldre un usuari efectiu local sense iniciar sessió.

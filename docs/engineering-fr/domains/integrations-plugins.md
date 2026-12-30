@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-11-03
+last_verified: 2026-12-30
 source_paths:
   - backend/domains/sites/transport_settings.py
   - backend/domains/sites
@@ -258,6 +258,12 @@ normale dans le vault.
 
 ```mermaid
 stateDiagram-v2
+    state "Détecté" as Discovered
+    state "Validé" as Validated
+    state "Installé" as Installed
+    state "Activé" as Enabled
+    state "Désactivé" as Disabled
+    state "Supprimé" as Removed
     [*] --> Discovered
     Discovered --> Validated
     Validated --> Installed

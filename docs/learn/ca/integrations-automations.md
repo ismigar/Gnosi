@@ -20,6 +20,12 @@ Permís per canviar la configuració del Vault i un compte autoritzat per a acci
 
 6. Pausa la tasca abans de canviar-ne el compte o la destinació. Revisa la configuració abans de reactivar-la.
 
+## Notificacions i activitat {#notifications}
+
+Obre la campana de la barra lateral per consultar els avisos, anar a l’element corresponent o marcar-los tots com a llegits. A la configuració de notificacions, tria les categories d’aquest dispositiu i les hores de silenci per evitar avisos emergents del sistema. Si la campana mostra un avís que no ha aparegut a l’escriptori, comprova els permisos del sistema.
+
+A Activitat, revisa l’origen, l’estat i l’hora de l’execució. Obre els detalls per distingir un error d’una tasca acabada sense resultats. Activa l’activitat tècnica per veure les tasques internes. Abans de repetir una acció externa, comprova els canvis a la destinació.
+
 ## Resultat esperat {#expected-result}
 
 La funció està disponible al Vault previst i la tasca programada té un resultat comprovable.

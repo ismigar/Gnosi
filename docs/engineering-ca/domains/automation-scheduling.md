@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-11-20
+last_verified: 2026-12-30
 source_paths:
   - backend/api/scheduler_routes.py
   - backend/scheduler/manager.py
@@ -62,16 +62,16 @@ d'executar-se per evitar utilitzar integracions eliminades o equivocades.
 
 ```mermaid
 sequenceDiagram
-    participant Clock as Scheduler clock
-    participant Manager as Scheduler manager
-    participant History as Execution history
-    participant Job as Domain job or skill
-    Clock->>Manager: Task is due
-    Manager->>Manager: Validate enabled config and overlap policy
-    Manager->>History: Record running attempt
-    Manager->>Job: Execute with isolated context
-    Job-->>Manager: Result or controlled error
-    Manager->>History: Persist status, message, duration
+    participant Clock as Rellotge del planificador
+    participant Manager as Gestor de tasques
+    participant History as Historial d’execucions
+    participant Job as Tasca o habilitat del domini
+    Clock->>Manager: Arriba l’hora de la tasca
+    Manager->>Manager: Comprova l’activació i la política de solapament
+    Manager->>History: Registra l’intent en curs
+    Manager->>Job: Executa amb un context aïllat
+    Job-->>Manager: Resultat o error controlat
+    Manager->>History: Desa l’estat, el missatge i la durada
 ```
 
 Les operacions han de ser idempotents quan es puguin repetir. El gestor controla
@@ -227,3 +227,7 @@ referències i els missatges originals són desplegables, etiquetats i copiables
 Els errors es distingeixen dels resultats buits. Eliminar una automatització conserva
 les files desades d’historial però les exclou d’aquesta consulta personal conjunta;
 és un historial operatiu, no un arxiu permanent d’auditoria.
+
+### Lliurament de notificacions natives al Mac
+
+Electron fa el primer intent. Si el sistema indica que el lliurament ha fallat, el pont de l’escriptori ho intenta una sola vegada per una via alternativa del macOS. Passa el text com a arguments, respecta el mode silenciós i manté l’avís original al registre de Gnosi. La via alternativa no permet obrir l’element directament. El servidor continua encaminant els avisos dins de l’espai de treball corresponent.

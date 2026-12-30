@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-11-20
+last_verified: 2026-12-30
 source_paths:
   - backend/api/scheduler_routes.py
   - backend/scheduler/manager.py
@@ -62,16 +62,16 @@ supprimée ou incorrecte.
 
 ```mermaid
 sequenceDiagram
-    participant Clock as Scheduler clock
-    participant Manager as Scheduler manager
-    participant History as Execution history
-    participant Job as Domain job or skill
-    Clock->>Manager: Task is due
-    Manager->>Manager: Validate enabled config and overlap policy
-    Manager->>History: Record running attempt
-    Manager->>Job: Execute with isolated context
-    Job-->>Manager: Result or controlled error
-    Manager->>History: Persist status, message, duration
+    participant Clock as Horloge du planificateur
+    participant Manager as Gestionnaire des tâches
+    participant History as Historique des exécutions
+    participant Job as Tâche ou compétence du domaine
+    Clock->>Manager: Échéance de la tâche
+    Manager->>Manager: Vérifier l’activation et la règle de chevauchement
+    Manager->>History: Consigner la tentative en cours
+    Manager->>Job: Exécuter dans un contexte isolé
+    Job-->>Manager: Résultat ou erreur gérée
+    Manager->>History: Enregistrer l’état, le message et la durée
 ```
 
 Les opérations doivent être idempotentes lorsqu'elles peuvent être répétées.
@@ -232,3 +232,7 @@ service précis ; références et messages d’origine sont repliés, étiqueté
 Les erreurs se distinguent des résultats vides. Supprimer une automatisation conserve
 les lignes stockées mais les retire de cette consultation personnelle jointe ; il
 s’agit d’un historique opérationnel, pas d’une archive d’audit permanente.
+
+### Envoi des notifications natives sous macOS
+
+Electron effectue la première tentative. Si le système signale un échec, la passerelle de bureau tente une seule fois une autre méthode de macOS. Elle passe le texte en arguments, respecte le mode silencieux et conserve la notification initiale dans le journal de Gnosi. Cette méthode ne permet pas d’ouvrir directement l’élément. Le serveur limite toujours l’envoi à l’espace de travail concerné.

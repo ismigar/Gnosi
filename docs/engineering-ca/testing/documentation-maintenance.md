@@ -97,7 +97,7 @@ inspeccioneu les taules i els diagrames i comproveu la consola del navegador.
 
 ## Accés públic
 
-El portal canònic es publica a `https://gnosi.temenosismael.org/engineering/`.
+El portal canònic es publica a `https://gnosi.temenosismael.org/Gnosi/engineering/`.
 El repositori públic `ismigar/Gnosi` el construeix directament amb
 `.github/workflows/documentation-pages.yml`; cap mirall reescriu el codi font.
 

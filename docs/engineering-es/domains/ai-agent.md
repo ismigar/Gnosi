@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-10-30
+last_verified: 2026-12-30
 source_paths:
   - backend/domains/agent/operation_graph.py
   - backend/agent/behavior/operations/editing/SKILL.md
@@ -284,19 +284,19 @@ indicando explícitamente la procedencia.
 
 ```mermaid
 sequenceDiagram
-    participant Start as App lifespan
-    participant MCP as MCP clients
-    participant Catalog as Skill and tool catalog
-    participant Graph as LangGraph workflow
-    participant Chat as Chat endpoint
-    participant Model as Selected model
-    Start->>MCP: Connect and discover tools
-    Start->>Catalog: Reconcile built-in, user, generated, and plugin entries
-    Catalog->>Graph: Build allowed capability set
-    Chat->>Graph: Message, agent, session, attachments, context
-    Graph->>Model: Route prompt/tool cycle
-    Graph->>Catalog: Validate tool effect and confirmation
-    Graph-->>Chat: Ordered events and final response
+    participant Start as Ciclo de vida de la aplicación
+    participant MCP as Clientes MCP
+    participant Catalog as Catálogo de habilidades y herramientas
+    participant Graph as Flujo de LangGraph
+    participant Chat as Punto de acceso al chat
+    participant Model as Modelo seleccionado
+    Start->>MCP: Conecta y descubre herramientas
+    Start->>Catalog: Concilia entradas integradas, de usuario, generadas y de complementos
+    Catalog->>Graph: Establece las capacidades permitidas
+    Chat->>Graph: Mensaje, agente, sesión, adjuntos y contexto
+    Graph->>Model: Dirige la petición y el uso de herramientas
+    Graph->>Catalog: Valida el efecto de la herramienta y la confirmación
+    Graph-->>Chat: Eventos ordenados y respuesta final
 ```
 
 Las importaciones históricas de Agent siguen disponibles mediante fachadas
@@ -352,7 +352,7 @@ ni de un proveedor de nube. Las pruebas inyectan ese mismo mecanismo canónico d
 resolución, y las claves de cifrado de los flujos permanecen en el subdirectorio
 `secrets` del directorio de datos local.
 
-Los perfiles usan `pinned`: solo el proveedor y modelo configurados. Las opciones antiguas `resilient`, `adaptive` y `decision_engine: jev` ya no seleccionan alternativas para los perfiles. El formulario guarda un único modelo sin alternativas. Las utilidades antiguas siguen cubiertas en `backend/tests/test_agent_model_decisions.py`; la edición de perfiles se prueba en `frontend/src/features/settings/global-settings/AIAgentForm.test.tsx`.
+El editor de perfiles mantiene un modelo concreto en modo `pinned` hasta que el propietario añade alternativas compatibles en modo `ordered`. Los niveles de modelo tienen su propia política de selección. Las opciones antiguas `resilient`, `adaptive` y `decision_engine: jev` no autorizan rutas adicionales. Véanse `backend/tests/test_agent_model_decisions.py`, `backend/tests/test_agent_provider_priorities.py` y `frontend/src/features/settings/global-settings/AIAgentForm.test.tsx`.
 
 El cliente MCP por stdio valida los objetos en el límite JSON-RPC, tipa
 explícitamente las peticiones asíncronas pendientes y enruta las herramientas
@@ -1388,7 +1388,7 @@ Actividad muestra identificadores de ejecución, cancelación y las reanudacione
 
 Crea perfiles en **Perfiles adicionales (avanzado)**. En el chat, abre el selector junto al nombre del asistente y elige el **Perfil de la conversación**. El cambio se aplica a las peticiones siguientes y conserva el historial. Cada conversación recuerda su perfil. **Usar por defecto**, en Configuración, establece el perfil para conversaciones nuevas y acciones de la app; no cambia los chats existentes.
 
-Cada perfil tiene un único LLM. Para usar otro modelo, elige otro perfil o edita su modelo. No hay selección automática ni modelos alternativos en caso de fallo. Si se elimina el perfil o el modelo no está disponible, elige otro perfil desde el chat. Para eliminar el predeterminado, establece otro primero. Desactiva el plugin de IA para desactivar la IA.
+El perfil admite hasta ocho alternativas compatibles después del modelo principal. El editor separa los modelos locales y remotos y comprueba la compatibilidad con herramientas y visión. Durante la ejecución se omiten las opciones no disponibles o sin contexto suficiente. Si falta capacidad o crédito o falla temporalmente la conexión, se puede probar la siguiente opción autorizada. Cada intento cuenta para los límites de la operación y puede tener coste. La cancelación, el presupuesto agotado, un rechazo explícito o un fallo de autenticación o acceso detienen los intentos. Las lecturas con modelo fijo no heredan alternativas. Antes de retirar el perfil predeterminado, seleccione otro.
 
 
 La identidad del historial se mantiene en `agent_id` y `session_id`. El campo opcional `profile_id` elige el perfil de ejecución, guardado por el navegador como `profileId` por conversación. Cambiar de perfil conserva los mensajes, adjuntos, recuperación del flujo y retroceso vinculados al mismo historial. Los argumentos de confirmación guardados por el servidor conservan el perfil original. Las conversaciones nuevas usan el predeterminado actual; las habilidades programadas usan el perfil de su plugin. Un perfil ausente o desactivado produce un error explícito.

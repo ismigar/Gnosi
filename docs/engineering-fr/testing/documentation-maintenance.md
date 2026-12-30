@@ -105,7 +105,7 @@ inspectez les tableaux et diagrammes et vérifiez la console du navigateur.
 
 ## Accès public
 
-Le portail canonique est publié à `https://gnosi.temenosismael.org/engineering/`.
+Le portail canonique est publié à `https://gnosi.temenosismael.org/Gnosi/engineering/`.
 Le dépôt public `ismigar/Gnosi` le construit directement avec
 `.github/workflows/documentation-pages.yml` ; aucun miroir ne réécrit le code source.
 

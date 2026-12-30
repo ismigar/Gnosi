@@ -18,11 +18,11 @@ Un Vault actiu amb permisos d’escriptura. La IA és opcional; compartir i trad
 
 5. Surt de la pàgina i torna-la a obrir per verificar el desament automàtic. Recupera-la amb la cerca o la barra lateral i comprova l’enllaç.
 
-### Taules amples
+### Taules amples <span id="taules-amples" data-learn-alias=""></span> {#wide-tables}
 
 Al menú **⋯** de la pàgina, activa **Amplada lliure** perquè les taules es puguin expandir i desplaçar horitzontalment. Els paràgrafs mantenen una amplada llegible. La preferència es recorda per pàgina en aquest dispositiu i no modifica el Markdown. Torna a desactivar-la al mateix menú per recuperar la visualització habitual.
 
-### Cercar notes completes i reutilitzar contingut
+### Cercar notes completes i reutilitzar contingut <span id="cercar-notes-completes-i-reutilitzar-contingut" data-learn-alias=""></span> {#search-complete-notes-and-reuse-content}
 
 La cerca global troba paraules a qualsevol part d'una nota i en mostra un
 fragment. Pots escriure `"frase exacta"`, `(vermell OR blau) -verd`,
@@ -44,7 +44,7 @@ previsualització. Configura les dreceres als paràmetres i desa temes o fragmen
 CSS a Aparença. Si un fragment dificulta l'ús de la interfície, obre Gnosi amb
 `?gnosi-safe-appearance=1` i restableix l'aparença.
 
-### Combina notes i desa accessos
+### Combina notes i desa accessos <span id="combina-notes-i-desa-accessos" data-learn-alias=""></span> {#compose-notes-and-save-shortcuts}
 
 Al menú **⋯** d’una nota, tria **Combina i extreu notes**. Selecciona la nota completa, un encapçalament o línies Markdown completes i tria una nota nova o una destinació existent. **Previsualitza els canvis** mostra l’origen, la destinació i els enllaços afectats. Revisa tots els canvis abans d’aplicar-los. L’origen conserva una transclusió i l’historial. Si un altre editor modifica un fitxer, prepara una previsualització nova.
 
@@ -53,6 +53,12 @@ A **Marcadors** de la barra lateral, desa notes, seccions, cerques, vistes de gr
 Amb el botó **+** de Marcadors obres un diàleg on pots cercar notes i triar **Taulell** per cercar un taulell pel nom. Pots utilitzar la nota o el taulell obert, triar encapçalaments i passatges, seleccionar grups existents o crear-ne un. **Desa la vista actual**, al menú de marcadors, captura la vista oberta; també pots triar vistes de Gnosi pel nom. El camp de cerca dels marcadors filtra per nom o grup, i els grups es poden plegar.
 
 Fes servir **Desa la vista actual** per afegir una taula, una vista desada, un dibuix o una altra vista estable de Gnosi. Les adreces de les vistes es desen en relació amb el Vault perquè cada dispositiu pugui fer servir la seva adreça local. Els taulells, registres i plantilles fan servir el mateix tipus de marcador de pàgina; el catàleg de Taulells continua disponible.
+
+## Pestanyes, llistes i índexs de lectura {#document-tabs}
+
+Al Mac, prem **⌘T** per cercar un document o **⌘N** per crear una pàgina. Comprova la pàgina mare o la taula suggerida. En una taula, tria una plantilla o un registre en blanc. Pots obrir una fitxa en una pestanya nova o en paral·lel. **⌘W** tanca primer la pestanya activa.
+
+Fes servir la fletxa o **Alt/Opció+Retorn** per plegar una llista imbricada sense esborrar els elements interiors. En un índex generat, desplega una secció per veure’n les idees. Edita l’esquema per canviar l’índex o obre l’enllaç per editar la nota.
 
 ## Resultat esperat {#expected-result}
 

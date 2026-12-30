@@ -1078,7 +1078,7 @@ la QA en el navegador cuando los workers hayan terminado. Mantenga
 
 El workflow de Pages está configurado para publicar los cambios de
 documentación de `main` en el
-[portal de ingeniería](https://gnosi.temenosismael.org/engineering/).
+[portal de ingeniería](https://gnosi.temenosismael.org/Gnosi/engineering/).
 Si falla, revise la validación de las referencias generadas, la trazabilidad
 y las compilaciones estrictas de los idiomas antes del artefacto Pages.
 Compruebe la fuente real de publicación de Pages y los permisos del entorno

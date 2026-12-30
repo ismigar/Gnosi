@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-10-17
+last_verified: 2026-12-30
 source_paths:
   - backend/api/mail_routes.py
   - backend/domains/mail
@@ -316,3 +316,13 @@ clientes 2.x.
 ## Enfoque de verificación
 
 Pruebe la decodificación MIME, el saneamiento HTML, el renderizado y las respuestas con CID, los savepoints de ingesta, las etiquetas, los filtros de vistas, los borradores, la resolución de identidad y el envío mediante un proveedor real o un stub. Playwright verifica el pegado, la redacción y el comportamiento de las respuestas con citas.
+
+## Acciones, apariencia y reacciones de los mensajes
+
+El lector muestra las acciones que caben en la barra y traslada las demás al menú de más opciones. Por defecto, los mensajes HTML siguen el tema de la aplicación. Se puede fijar un fondo claro u oscuro para el cuerpo. Los avisos de privacidad de la firma admiten un estilo compacto en gris.
+
+Elegir una reacción envía de inmediato una respuesta al único remitente del mensaje desde la cuenta y la carpeta correspondientes. Puede llegar como correo. `useMailReactions` excluye direcciones ambiguas, respuestas al propio usuario y mensajes IMAP sin carpeta identificada. La protección contra envíos duplicados se mantiene en el hilo abierto aunque se sustituya la fila. Si el resultado es incierto, compruebe Enviados antes de repetir la operación.
+
+Seis URL exactas de imágenes de Outlook se representan con emojis locales sin acceder a la red. Las demás imágenes siguen la política de imágenes remotas. Una respuesta `text/plain` por sí sola no acredita que el contenido sea una imagen segura. El servicio valida los datos de la imagen de mapa de bits y devuelve el tipo comprobado.
+
+En `MailBody.tsx`, `fitMailLayout` conserva los anchos máximos y las consultas de medios CSS del remitente y limita cada tabla e imagen al ancho del panel. Usa los tamaños intrínsecos cuando el navegador lo permite. En modo de lectura, `normalizeMailQuotes` conserva los recuadros independientes dentro de una celda si no hay indicios de respuesta. `mail-reader-responsiveness.spec.ts` comprueba la disposición dentro de un contenedor de 280 px con los temas claro y oscuro. Por separado, cambia manualmente el ancho de la ventana de Gnosi y comprueba que las tablas quepan y los logotipos respeten los límites de tamaño.

@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-10-13
+last_verified: 2026-12-30
 source_paths:
   - backend/migrations/alembic/versions/management_0006.py
   - backend/domains/vault/publishing/models.py
@@ -85,10 +85,7 @@ automática, los índices y la marca de procesamiento usan los mismos ID estable
 
 ## Concurrencia de escritura
 
-Las lecturas de página exponen un ETag derivado de la representación actual. Los
-clientes que modifican datos devuelven el ETag esperado; una discrepancia rechaza
-la escritura obsoleta en lugar de sobrescribir un cambio concurrente. Las utilidades
-de escritura atómica sustituyen el archivo solo cuando la nueva versión está completa.
+El ETag de una página depende de sus bytes e indicadores internos guardados. La sincronización en la nube puede cambiar la fecha sin invalidar el ETag. Al escribir, el cliente envía el ETag esperado. Gnosi rechaza la escritura si ha cambiado el contenido guardado. Con los ETag antiguos basados en la fecha hay que volver a leer la página. Las escrituras atómicas solo sustituyen el archivo cuando la nueva versión está completa.
 
 Cambiar un nombre requiere el índice de wikilinks para actualizar enlaces entrantes.
 La operación afecta a la identidad de página, nombre de archivo, registro, archivos
@@ -100,13 +97,13 @@ Los modelos SQLAlchemy representan:
 
 ```mermaid
 erDiagram
-    USER ||--o{ MEMBERSHIP : joins
-    WORKSPACE ||--o{ MEMBERSHIP : contains
-    WORKSPACE ||--o{ VAULT : registers
-    VAULT ||--o{ VAULT_ACCESS : grants
-    USER ||--o{ VAULT_ACCESS : receives
-    USER ||--o{ API_TOKEN : owns
-    USER ||--o{ SHARE_LINK : creates
+    USER ||--o{ MEMBERSHIP : participa
+    WORKSPACE ||--o{ MEMBERSHIP : contiene
+    WORKSPACE ||--o{ VAULT : registra
+    VAULT ||--o{ VAULT_ACCESS : concede
+    USER ||--o{ VAULT_ACCESS : recibe
+    USER ||--o{ API_TOKEN : posee
+    USER ||--o{ SHARE_LINK : crea
 ```
 
 Todos los modelos de gestión heredan de una misma `DeclarativeBase` tipada de

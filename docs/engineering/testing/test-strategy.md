@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-09-12
+last_verified: 2026-12-30
 source_paths:
   - scripts/ci/pre_pr_resources.py
   - scripts/check_public_pipeline.py

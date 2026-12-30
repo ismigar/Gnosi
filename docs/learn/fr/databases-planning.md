@@ -33,6 +33,10 @@ Dans la **chronologie**, choisissez **Jour**, **Semaine**, **Mois**, **Année**,
 
 Pour supprimer une dépendance, cliquez sur la ligne reliant les tâches et confirmez **Supprimer la dépendance**. Les dates sont conservées et vous pouvez annuler la modification.
 
+## Annuler un changement de titre enregistré {#undo-title}
+
+Appuyez sur Entrée pour enregistrer le titre ou Échap pour annuler. Après l’enregistrement, utilisez **⌘Z** sur Mac ou **Ctrl+Z** sur les autres systèmes dans la table. Si la fiche a changé entre-temps, rechargez-la et comparez le titre actuel avant de le modifier à nouveau.
+
 ## Résultat attendu {#expected-result}
 
 Vous savez consulter les fiches sous différentes vues et expliquer la date calculée d’une tâche.
@@ -46,7 +50,7 @@ Une vue vide peut simplement avoir un filtre restrictif. Vérifiez dates, statut
 - [Créer des pages, des liens et des pièces jointes](pages-files.md)
 - [Activer les extensions, connecter et automatiser](integrations-automations.md)
 
-## Formulaires publics de table
+## Formulaires publics de table <span id="formulaires-publics-de-table" data-learn-alias=""></span> {#public-table-forms}
 
 Activez **Partage externe**, ouvrez une table et choisissez **Formulaires publics**. Publiez un formulaire avec titre, description, questions choisies, aide, champs obligatoires et expiration. Les questions acceptent texte, nombres, dates, courriel, URL, téléphone, cases à cocher et choix de la table. Les formules, relations et champs internes ne sont pas exposés.
 
@@ -54,6 +58,6 @@ Partagez le lien depuis un serveur Gnosi accessible aux destinataires. Ils peuve
 
 Les liens expirent toujours : choisissez 7, 30, 90 ou 365 jours lors de la publication. Publiez un nouveau formulaire pour obtenir un autre lien après expiration.
 
-## Revenir à un enregistrement sans perdre sa position
+## Revenir à un enregistrement sans perdre sa position <span id="revenir-a-un-enregistrement-sans-perdre-sa-position" data-learn-alias=""></span> {#return-to-a-record-without-losing-your-place}
 
 Ouvrir et fermer un enregistrement conserve la position de défilement du tableau, la sélection et les groupes dépliés. Les actualisations en arrière-plan préservent, dans la mesure du possible, l’édition de cellule active et le focus du clavier. Renommer un enregistrement maintient un titre cohérent entre sa page et le tableau. Si vous quittez un tableau pendant le chargement d’un enregistrement, sa réponse tardive ne le rouvre pas par-dessus votre nouvelle sélection.

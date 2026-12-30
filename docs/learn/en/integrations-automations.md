@@ -20,6 +20,12 @@ Permission to change the active Vault’s settings and, for connected actions, a
 
 6. Pause a task before changing its account or destination. Recheck its configuration before enabling it again.
 
+## Notifications and activity {#notifications}
+
+Open the sidebar bell to check recent alerts, follow an alert to its destination or mark all as read. In notification settings, choose categories for this device and set quiet hours to silence native pop-ups. Check OS permissions if the bell shows an alert that did not appear on the desktop.
+
+In Activity, check the origin, status and time of a run. Open its details to distinguish an error from a completed run with no results. Enable technical activity for internal tasks. Before repeating an external action, check its destination for changes.
+
 ## Expected result {#expected-result}
 
 The feature is available in the intended Vault and a scheduled task has a result you can verify.

@@ -20,6 +20,12 @@ Activa Quaderns, configura una taula de referències i un model compatible per c
 
 6. Elimina un recurs del quadern si no ha de sustentar respostes. Això en treu la pertinença, no elimina el registre original.
 
+## D’una cerca a un resum {#search-summary}
+
+Selecciona resultats d’una cerca bibliogràfica desada i envia’ls a un quadern. El diàleg s’obre mentre es preparen els PDF disponibles. Espera el resultat i comprova quins documents s’han adjuntat. Si un resum indica cobertura parcial, revisa les fonts que falten abans de fer servir les conclusions.
+
+Quan busquis articles relacionats, distingeix un límit temporal del proveïdor d’una llista buida. Espera el temps indicat abans de tornar-ho a provar. Esborrar una conversa elimina la transcripció local i conserva les fonts del quadern.
+
 ## Resultat esperat {#expected-result}
 
 Obtens una resposta amb citacions al material que el quadern té disponible.
@@ -30,5 +36,6 @@ Un quadern buit no té evidències per recuperar. Revisa adjunts, URL accessible
 
 ## Guies relacionades {#related-guides}
 
+- [Processa un llibre i revisa’n les notes](resource-processing.md)
 - [Captura fonts, llegeix i cita](reading-references.md)
 - [Configura un agent i un model](agents-models.md)

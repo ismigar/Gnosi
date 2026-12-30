@@ -8,13 +8,15 @@ from typing import TypeAlias
 import pytest
 import yaml
 
+from scripts.check_learn import validate as validate_learn
+
 
 APP_ROOT = Path(__file__).resolve().parents[4]
 CI_WORKFLOW = APP_ROOT / ".github/workflows/ci.yml"
 PAGES_WORKFLOW = APP_ROOT / ".github/workflows/documentation-pages.yml"
 RELEASE_WORKFLOW = APP_ROOT / ".github/workflows/build-release.yml"
 HELP_CATALOG = APP_ROOT / "desktop/help-links.json"
-CANONICAL_URL = "https://gnosi.temenosismael.org/engineering/"
+CANONICAL_URL = "https://gnosi.temenosismael.org/Gnosi/engineering/"
 WorkflowMapping: TypeAlias = dict[str | bool, object]
 TRUSTED_PR_IF = (
     "github.event_name != 'pull_request' || "
@@ -584,11 +586,14 @@ def test_pages_localization_check_is_fatal_read_only_and_precedes_builds() -> No
 
 def test_sidebar_uses_the_canonical_public_url() -> None:
     """The in-app entry and MkDocs canonical URL remain aligned."""
-    mkdocs_config = (APP_ROOT / "mkdocs.yml").read_text(encoding="utf-8")
     catalog = json.loads(HELP_CATALOG.read_text(encoding="utf-8"))
-
-    assert f"site_url: {CANONICAL_URL}" in mkdocs_config
-    assert catalog['origin'] + '/engineering/' == CANONICAL_URL
+    for language in catalog["locales"]:
+        suffix = "" if language == "en" else f"-{language}"
+        config = (APP_ROOT / f"mkdocs{suffix}.yml").read_text(encoding="utf-8")
+        # Only read strings. The config also names a Python fence formatter.
+        site_url = yaml.load(config, Loader=yaml.BaseLoader)["site_url"]
+        assert site_url == CANONICAL_URL + (f"{language}/" if suffix else "")
+    assert catalog['origin'] + catalog['engineeringPath'] == CANONICAL_URL
     assert catalog['engineeringPath'] == '/Gnosi/engineering/'
     assert catalog['learnPath'] == '/Gnosi/learn/'
     assert catalog['locales'] == ['en', 'ca', 'es', 'fr']
@@ -626,3 +631,35 @@ def test_help_quality_uses_trusted_self_hosted_runner() -> None:
     assert 'uv sync --frozen --only-group docs' in source
     assert 'uv run --frozen --only-group docs' in source
     assert 'deploy-pages' not in source
+
+
+@pytest.mark.parametrize(
+    ("replacement", "error"),
+    [
+        ("", "missing or duplicate section identifier"),
+        ('<span id="steps" data-learn-alias=""></span> {#steps}', "duplicate section identifier"),
+        ("{#other-section}", "translated sections or steps differ"),
+    ],
+)
+def test_help_rejects_unstable_or_ambiguous_fragments(
+    tmp_path: Path, replacement: str, error: str
+) -> None:
+    from shutil import copy, copytree
+
+    (tmp_path / "desktop").mkdir()
+    copy(HELP_CATALOG, tmp_path / "desktop")
+    for config in APP_ROOT.glob("mkdocs-learn*.yml"):
+        copy(config, tmp_path)
+    copytree(APP_ROOT / "docs/learn", tmp_path / "docs/learn")
+    assert validate_learn(tmp_path) == []
+    article = tmp_path / "docs/learn/fr/getting-started.md"
+    article.write_text(article.read_text().replace("{#steps}", replacement))
+    assert any(error in failure for failure in validate_learn(tmp_path))
+
+
+@pytest.mark.parametrize("language", ["ca", "es", "fr"])
+def test_engineering_language_switcher_is_shared(language: str) -> None:
+    asset = Path("assets/language-switcher.js")
+    assert (APP_ROOT / f"docs/engineering-{language}" / asset).read_bytes() == (
+        APP_ROOT / "docs/engineering" / asset
+    ).read_bytes()

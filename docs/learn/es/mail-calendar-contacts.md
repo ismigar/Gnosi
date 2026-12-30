@@ -20,6 +20,28 @@ Activa Correo, Calendario y Contactos según necesites. Las cuentas externas req
 
 6. Para grabar reuniones, activa la función correspondiente y concede permisos del dispositivo. La transcripción y las notas generadas necesitan sus servicios configurados.
 
+## Lee un mensaje y reacciona {#read-and-react}
+
+Oculta una cuenta en la barra lateral para filtrar el buzón. Se sigue sincronizando y puedes usarla para enviar. Navega con ↑ y ↓. Si te detienes medio segundo en una fila, se abre el mensaje. Intro lo abre al instante. Pasa el cursor para obtener una vista previa sin marcarlo como leído. En Apariencia, elige si los mensajes HTML siguen el tema de la aplicación o mantienen el fondo claro u oscuro.
+
+Para ver mejor un boletín, amplía la ventana de Gnosi u oculta la barra lateral de buzones. Las tablas y las imágenes se adaptan al espacio disponible y los logotipos pequeños conservan el límite de tamaño del remitente.
+
+En ventanas estrechas, busca en **Más** las acciones que no quepan. Abre el selector de reacciones del mensaje concreto del hilo. **Al elegir un emoji, se envía de inmediato al remitente de ese mensaje.** Puede llegarle como correo. Cierra el selector sin elegir nada para cancelar. Si no puedes identificar un único remitente, prepara un borrador y comprueba la dirección.
+
+## Antes de volver a enviar {#delivery}
+
+Si solo se han rechazado algunas direcciones, Gnosi conserva el borrador y los adjuntos. Comprueba los destinatarios aceptados y rechazados. Reenvía solo a las direcciones rechazadas. Si el resultado es incierto, también cuando Gmail no ha podido confirmar la copia, comprueba **Enviados** de la cuenta emisora y espera a que termine el envío en curso. Repetirlo puede crear duplicados.
+
+## Recordatorios y desplazamientos {#reminders-travel}
+
+Las citas nuevas tienen recordatorios 120 y 10 minutos antes. Cámbialos o desactívalos en **Configuración → Cuentas → Calendario**. Las citas existentes conservan sus ajustes. Edita una cita para añadir hasta cinco avisos o quitarlos todos. Los avisos locales requieren que el planificador esté en marcha.
+
+En las citas del Vault y Google puedes indicar por separado los tiempos de ida y vuelta. En las citas nuevas de Google con hora y sin repetición, Google puede mostrar dos bloques privados de tiempo ocupado sin invitados. Gnosi muestra una sola cita. Edítala en Gnosi para ajustar los bloques.
+
+## Varios datos de contacto {#contact-fields}
+
+Edita el contacto y añade una fila para cada teléfono, correo o dirección. Identifica las entradas y comprueba la dirección principal antes de enviar. Agrupa los contactos con etiquetas. Revisa la fuente antes de sincronizar. Se conservan los datos locales que el proveedor no aporta.
+
 ## Resultado esperado {#expected-result}
 
 Puedes encontrar correo de una cuenta, un evento en el calendario previsto y un contacto de origen conocido.
@@ -33,13 +55,13 @@ Si faltan datos, revisa autorización y filtros. Ocultar un evento no lo elimina
 - [Activa complementos, conecta servicios y automatiza](integrations-automations.md)
 - [Preguntas frecuentes y recuperación](troubleshooting.md)
 
-## Escritura CalDAV y videollamadas
+## Escritura CalDAV y videollamadas <span id="escritura-caldav-y-videollamadas" data-learn-alias=""></span> {#caldav-writes-and-video-calls}
 
 Los calendarios CalDAV con permiso de escritura, incluido iCloud, permiten crear, editar y eliminar eventos individuales. Las modificaciones conservan el UID, las zonas horarias, las fechas de día completo y las propiedades iCalendar no modificadas. El ETag del proveedor evita sobrescribir cambios simultáneos; actualiza el evento antes de volver a editarlo si hay un conflicto. Las series recurrentes CalDAV siguen siendo de solo lectura en Gnosi.
 
 Si el proveedor ofrece un enlace de vídeo, abre la cita y pulsa **Entrar en la videollamada**. El enlace se abre en el navegador.
 
-## Disponibilidad y reservas públicas
+## Disponibilidad y reservas públicas <span id="disponibilidad-y-reservas-publicas" data-learn-alias=""></span> {#availability-and-public-bookings}
 
 Abre **Disponibilidad** en el panel lateral del calendario. Selecciona todos los calendarios que deben bloquear reservas, incluidos los eventos locales de Gnosi y calendarios de varias cuentas. Configura zona horaria, días y horas laborables, duración, margen, antelación y horizonte de reserva. Consulta las franjas, elige un destino entre los calendarios seleccionados y crea un enlace. Puedes copiar y revocar los enlaces publicados.
 

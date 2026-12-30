@@ -20,6 +20,28 @@ Activez Courrier, Calendrier et Contacts selon vos besoins. Les comptes externes
 
 6. Pour enregistrer des réunions, activez la fonction correspondante et accordez les permissions du dispositif. Transcription et notes générées nécessitent leurs services configurés.
 
+## Lire un message et réagir {#read-and-react}
+
+Masquez un compte dans la barre latérale pour filtrer la boîte de réception. Il reste synchronisé et disponible pour l’envoi. Naviguez avec ↑ et ↓. Une pause d’une demi-seconde sur une ligne ouvre le message. Entrée l’ouvre immédiatement. Survolez la ligne pour un aperçu sans marquer le message comme lu. Dans Apparence, choisissez pour les messages HTML le thème de l’application ou un fond toujours clair ou sombre.
+
+Pour agrandir l’espace de lecture d’une lettre d’information, élargissez la fenêtre de Gnosi ou masquez la barre latérale des boîtes aux lettres. Les tableaux et les images s’adaptent à l’espace disponible et les petits logos conservent la limite de taille définie par l’expéditeur.
+
+Dans une fenêtre étroite, ouvrez **Plus** pour accéder aux actions restantes. Ouvrez le sélecteur de réactions sur le message voulu dans la conversation. **Choisir un emoji l’envoie immédiatement à l’expéditeur de ce message.** La réaction peut lui parvenir par courriel. Fermez le sélecteur sans rien choisir pour annuler. En cas de doute sur l’expéditeur, préparez un brouillon et vérifiez l’adresse.
+
+## Avant de renvoyer {#delivery}
+
+Si seules certaines adresses ont été refusées, Gnosi conserve le brouillon et les pièces jointes. Vérifiez les destinataires acceptés et refusés. Réessayez uniquement pour les adresses refusées. En cas de doute, notamment si Gmail n’a pas pu confirmer la copie, consultez les **Messages envoyés** du compte utilisé et attendez la fin de l’envoi en cours. Un nouvel envoi peut créer des doublons.
+
+## Rappels et temps de trajet {#reminders-travel}
+
+Les nouveaux rendez-vous comportent des rappels 120 et 10 minutes à l’avance. Modifiez-les ou désactivez-les dans **Paramètres → Comptes → Calendrier**. Les rendez-vous existants conservent leurs réglages. Modifiez un rendez-vous pour ajouter jusqu’à cinq alertes ou toutes les retirer. Les alertes locales nécessitent un planificateur actif.
+
+Pour les rendez-vous du Vault et de Google, indiquez séparément les temps de trajet aller et retour. Pour les nouveaux rendez-vous Google avec horaires et sans répétition, Google peut afficher deux créneaux privés occupés, sans invités. Gnosi affiche un seul rendez-vous. Modifiez-le dans Gnosi pour ajuster les créneaux.
+
+## Coordonnées multiples {#contact-fields}
+
+Modifiez le contact et ajoutez une ligne par téléphone, courriel ou adresse. Identifiez les entrées et vérifiez l’adresse principale avant l’envoi. Regroupez les contacts par étiquette. Vérifiez la source avant la synchronisation. Les données locales absentes chez le fournisseur sont conservées.
+
 ## Résultat attendu {#expected-result}
 
 Vous retrouvez le courrier d’un compte, un événement dans le calendrier prévu et un contact d’origine connue.
@@ -33,13 +55,13 @@ Si des données manquent, vérifiez autorisation et filtres. Masquer un événem
 - [Activer les extensions, connecter et automatiser](integrations-automations.md)
 - [Questions fréquentes et récupération](troubleshooting.md)
 
-## Écriture CalDAV et visioconférences
+## Écriture CalDAV et visioconférences <span id="ecriture-caldav-et-visioconferences" data-learn-alias=""></span> {#caldav-writes-and-video-calls}
 
 Les calendriers CalDAV modifiables, dont iCloud, permettent de créer, modifier et supprimer des événements individuels. Les modifications conservent l'UID, les fuseaux horaires, les dates de journée entière et les propriétés iCalendar non modifiées. L'ETag du fournisseur évite d'écraser une modification simultanée ; actualisez l'événement en cas de conflit. Les séries récurrentes CalDAV restent en lecture seule dans Gnosi.
 
 Si le fournisseur transmet un lien vidéo, ouvrez le rendez-vous et choisissez **Rejoindre la visioconférence**. Le lien s'ouvre dans le navigateur.
 
-## Disponibilité et réservations publiques
+## Disponibilité et réservations publiques <span id="disponibilite-et-reservations-publiques" data-learn-alias=""></span> {#availability-and-public-bookings}
 
 Ouvrez **Disponibilité** dans le panneau latéral du calendrier. Sélectionnez tous les calendriers qui doivent bloquer les réservations, y compris les événements locaux et les calendriers de plusieurs comptes. Configurez le fuseau horaire, les jours et heures ouvrés, la durée, la marge, le préavis et l'horizon. Consultez les créneaux, choisissez un calendrier de destination parmi ceux sélectionnés et créez un lien. Vous pouvez copier et révoquer les liens publiés.
 

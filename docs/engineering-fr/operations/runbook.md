@@ -1074,7 +1074,7 @@ contrôles dans le navigateur une fois les workers terminés. Gardez
 
 Le workflow Pages est configuré pour publier les modifications de
 documentation de `main` sur le
-[portail d’ingénierie](https://gnosi.temenosismael.org/engineering/).
+[portail d’ingénierie](https://gnosi.temenosismael.org/Gnosi/engineering/).
 En cas d’échec, examinez la validation des références générées, la traçabilité
 et les compilations strictes des langues avant l’artefact Pages. Vérifiez
 la source de publication réelle de Pages et les autorisations de

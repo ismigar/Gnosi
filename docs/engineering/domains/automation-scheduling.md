@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-11-20
+last_verified: 2026-12-30
 source_paths:
   - backend/api/scheduler_routes.py
   - backend/scheduler/manager.py
@@ -235,8 +235,4 @@ history; this endpoint is operational history, not a permanent audit archive.
 
 ### Native notification delivery on macOS
 
-Electron is the primary notifier. If a native notification reports a delivery
-failure, the desktop bridge makes one best-effort macOS fallback attempt. It
-passes the notification text as arguments, honors the silent flag and leaves
-the original notification in Gnosi’s log. The fallback does not deep-link.
-Backend notification routing remains workspace-scoped.
+Electron is the primary notifier. If a native notification reports a delivery failure, the desktop bridge makes one best-effort macOS fallback attempt. It passes the notification text as arguments, honors the silent flag and leaves the original notification in Gnosi’s log. The fallback does not deep-link. Backend notification routing remains workspace-scoped.

@@ -24,11 +24,15 @@ Activez Ressources pour les références et Lecteur de flux pour les abonnements
 
 6. Pour rédiger, installez et configurez le [complément Word](https://github.com/ismigar/Gnosi/tree/main/extensions/office/word-cite) ou l’[extension LibreOffice](https://github.com/ismigar/Gnosi/tree/main/extensions/office/libreoffice-cite). Utilisez le sélecteur de citations et la bibliographie ; vérifiez auteur, année et style.
 
+## Importer depuis Apple Books sous macOS {#apple-books}
+
+Dans Ressources, ouvrez Apple Books et vérifiez la table de destination. Parcourez les fichiers et les achats, puis sélectionnez les titres. Choisissez une référence pour conserver l’original dans Livres ou une copie pour joindre un fichier disponible. Les livres protégés ne peuvent pas être copiés. Vérifiez les doublons et les téléchargements nécessaires. Associez le livre à sa fiche avant de consulter la progression de lecture.
+
 ## Résultat attendu {#expected-result}
 
 Vous avez une référence vérifiée, une annotation traçable et une note reliée à votre rédaction.
 
-### Champs des notes générées
+### Champs des notes générées <span id="champs-des-notes-generees" data-learn-alias=""></span> {#fields-in-generated-notes}
 
 Dans **Paramètres → Plugins → Connaissance**, sous chaque table de ressources, utilisez **Champs à remplir dans les notes de lecture → Ajouter un champ**. Choisissez un champ du Cerveau puis **Inférer avec l’IA**, **Copier le champ source**, **Valeur fixe** ou **Laisser vide**. Retirer une règle ne supprime pas le champ de la table. Cette sélection est indépendante des champs indexés.
 
@@ -40,10 +44,11 @@ Un identifiant apporte des métadonnées, sans garantir l’accès au texte int�
 
 ## Guides associés {#related-guides}
 
+- [Traiter un livre et vérifier ses notes](resource-processing.md)
 - [Interroger les sources sélectionnées](notebooks.md)
 - [Créer des pages, des liens et des pièces jointes](pages-files.md)
 
-## Écouter le podcast quotidien
+## Écouter le podcast quotidien <span id="ecouter-le-podcast-quotidien" data-learn-alias=""></span> {#listen-to-the-daily-podcast}
 
 Avec le Lecteur de flux activé, configurez le podcast quotidien dans ses réglages et le modèle de l’assistant affecté dans **Paramètres → IA**. L’épisode quotidien sélectionne les articles publiés au cours des 24 heures précédentes. Les sources illisibles sont signalées ; si aucune ne peut être lue, aucun épisode n’est publié.
 
@@ -51,7 +56,7 @@ Personnalisez la compétence **Résumé quotidien** affectée pour adapter son a
 
 Les réglages de voix sont partagés entre le chat, les podcasts du Lecteur et l’audio généré dans le Vault actif. Les changements s’enregistrent automatiquement ; vérifiez leur état avant d’écouter un essai. La voix locale doit être disponible sur le serveur et la voix neuronale nécessite le fournisseur configuré.
 
-### Génération et récupération
+### Génération et récupération <span id="generation-et-recuperation" data-learn-alias=""></span> {#generation-and-recovery}
 
 Activez le Lecteur de flux et l’IA, configurez l’assistant affecté à la compétence du résumé quotidien et vérifiez les réglages vocaux. Dans le Lecteur, utilisez le bouton de génération du podcast ; si un épisode existe déjà, utilisez son bouton de régénération. Ouvrez le panneau vocal sous le lecteur audio pour écouter un essai, ou utilisez son bouton **Ouvrir les paramètres** pour modifier la configuration partagée. L’essai est indisponible pendant la génération.
 

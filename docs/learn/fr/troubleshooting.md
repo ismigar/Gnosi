@@ -20,6 +20,12 @@ Accès à l’installation concernée. Avant une récupération, conservez une c
 
 6. **Il faut récupérer des données.** Fermez Gnosi et suspendez la synchronisation. Gardez une copie séparée du Vault actuel et du répertoire de données de l’application. Restaurez d’abord dans un autre dossier, sélectionnez ce Vault et vérifiez pages et pièces jointes originales avant tout remplacement. Identifiants et données locales peuvent nécessiter une récupération distincte.
 
+## Statistiques et mises à jour sur ordinateur {#desktop-usage}
+
+Dans l’application de bureau installée, ouvrez **Aide → Statistiques d’utilisation** pour activer ou arrêter l’envoi. Désactivé par défaut, il comprend un identifiant d’installation aléatoire, le système d’exploitation, la version et le type d’activité. Gnosi envoie le rapport lors de votre inscription, à chaque changement de version et une fois par jour d’activité (UTC). La désactivation supprime l’identifiant local et arrête les envois. Le contenu des documents reste privé.
+
+En cas d’échec d’une mise à jour sur Mac, vérifiez son état dans l’avis de mise à jour. Une fois le téléchargement terminé, relancez l’installation depuis cet avis. Si vous devez ouvrir le programme d’installation manuellement, suivez les instructions de la version.
+
 ## Résultat attendu {#expected-result}
 
 Vous avez isolé la fonction en échec ou vérifié une copie restaurée sans écraser les seules données disponibles.
@@ -30,5 +36,6 @@ Vous avez isolé la fonction en échec ou vérifié une copie restaurée sans é
 
 ## Guides associés {#related-guides}
 
+- [Traiter un livre et vérifier ses notes](resource-processing.md)
 - [Installer Gnosi et faire ses premiers pas](getting-started.md)
 - [Activer les extensions, connecter et automatiser](integrations-automations.md)

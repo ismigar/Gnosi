@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-11-01
+last_verified: 2026-12-30
 source_paths:
   - pyproject.toml
   - uv.lock
@@ -608,6 +608,8 @@ ni contingut privat. Les seccions desconegudes obren la portada. Català, castel
 i francès tenen rutes pròpies; l’anglès és l’alternativa. El menú participa en la
 pila de teclat modal perquè Escape tanqui l’ajuda abans que la barra lateral mòbil.
 
+La secció `websites` obre `publishing-media` tant a les rutes normals com a les que duen el prefix de l’espai de treball. La guia de lectura enllaça a `resource-processing` per gestionar la cua i reprendre la feina. Cada apartat té el mateix identificador en els quatre idiomes. En canviar de llengua, el selector resol els marcadors antics mitjançant l’encapçalament que els conté i conserva els paràmetres de consulta.
+
 Les guies es mantenen a `docs/learn/` i es construeixen separadament de la
 documentació tècnica. Cal publicar i verificar el portal abans de distribuir una
 versió amb els enllaços nous. El web redirigeix `/learn/` cap a `/Gnosi/learn/`.
@@ -682,6 +684,10 @@ La composició d'anotacions PDF executa els 57 contractes en cadascun de dos ord
 La validació local prèvia a la PR i CI invoquen el mateix punt d’entrada `pnpm lint:frontend`. El llançador compartit sempre comprova tot el frontend sense permetre avisos; només afegeix les opcions de cache de contingut quan es defineix `GNOSI_ESLINT_CACHE`. Les rutes de cache es passen com a arguments literals sense intèrpret d’ordres i els errors d’anàlisi continuen sent fatals. La prova de paritat prèvia a la PR continua rebutjant qualsevol validació de CI absent del pla local complet.
 
 La candidata `3.1.0` empaqueta l’assistent principal compartit, la selecció de models segons la tasca, la memòria amb àmbit definit, l’aprenentatge reutilitzable i la lectura contextual de fonts. Les dades existents es conserven mitjançant les migracions revisades. Tots els manifests i `GNOSI_VERSION` coincideixen; el contracte OpenAPI regenerat només canvia la versió respecte del codi preparat. Els dos fitxers de dependències fixades es mantenen intactes. El catàleg continua sense publicar fins que els instal·ladors del mateix codi superin les proves d’instal·lació inicial, persistència i actualització als quatre destins.
+
+## Avís d’actualització
+
+L’aplicació d’escriptori comprova periòdicament si hi ha versions noves. Al Mac, si la primera instal·lació falla després de la descàrrega, es pot tornar a intentar des de l’avís. La comprovació en segon pla i l’acció de l’usuari no es poden executar alhora.
 
 La candidata `3.2.0` afegeix equips d’assistents i rols especialitzats, comparació de models per proveïdor i plantilles multilingües d’espais de treball. Coincideixen les versions de l’arrel, el frontend, l’escriptori, Python i el backend en execució. Es regenera OpenAPI amb la nova versió; els dos fitxers de dependències fixades es mantenen intactes. El catàleg continua sense publicar fins que els instal·ladors del mateix codi superin l’acceptació d’instal·lació inicial, persistència i actualització en els quatre destins compatibles.
 

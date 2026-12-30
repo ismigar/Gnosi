@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-10-17
+last_verified: 2026-12-30
 source_paths:
   - backend/domains/vault/citations/apple_books_api.py
   - backend/domains/vault/citations/apple_reading.py
@@ -18,6 +18,9 @@ source_paths:
   - frontend/src/features/vault/properties/sourceSectionRelations.ts
   - backend/domains/llm_wiki
   - backend/services/llm_wiki.py
+  - backend/services/reading_queue.py
+  - backend/services/reading_replacement.py
+  - frontend/src/features/literature/records/process-resource
   - backend/services/llm_wiki_reading_runtime.py
   - frontend/src/shared/notifications/resourceProcessingError.ts
   - frontend/src/features/vault/properties/FileAttachmentField.tsx
@@ -55,6 +58,11 @@ source_paths:
   - frontend/src/features/literature/settings/ResourcesPluginConfig.tsx
   - frontend/src/features/reader/zotero/ZoteroReaderTab.ts
 tests:
+  - backend/tests/test_reading_safe_retirement.py
+  - backend/tests/test_reading_publication_identity.py
+  - backend/tests/test_reading_queue.py
+  - frontend/src/features/literature/records/ProcessResourceBudget.test.tsx
+  - frontend/src/features/literature/records/ProcessResourceWarnings.test.tsx
   - backend/tests/test_podcast_brief_edits.py
   - backend/tests/test_podcast_bounded_rewrites.py
   - backend/tests/test_podcast_synthesis_context.py
@@ -676,3 +684,13 @@ L’éditeur visuel affiche les titres, les idées et les sous-notes de l’inde
 ### Importation depuis Apple Books
 
 Sous macOS, l’application de bureau peut afficher les fichiers et les achats sans les importer. Choisissez une référence ou une copie pour les éléments sélectionnés. Avant l’enregistrement, Gnosi vérifie à nouveau la table de ressources active et applique le modèle du type détecté. La copie des livres protégés est impossible. Le suivi de lecture nécessite une ressource liée. Si la vérification en arrière-plan ne peut pas lire les métadonnées locales, elle signale leur indisponibilité.
+
+## File de traitement des ressources et reprise
+
+Un éditeur authentifié consulte et modifie la file via `/llm-wiki/queue` dans l’API du Vault. `backend/services/reading_queue.py` conserve une file par ordre d’arrivée pour chaque combinaison d’utilisateur, d’espace de travail et de Vault. Les entrées en attente peuvent être déplacées, suspendues ou retirées. Suspendre la file empêche les nouveaux démarrages et laisse les tâches actives se terminer. De une à huit ressources peuvent être traitées simultanément. Après le redémarrage du serveur, examinez les interruptions et relancez explicitement la file. Consulter l’état n’autorise aucune dépense.
+
+Le calcul inclut les réservations en cours et les frais engagés. Un plafond cumulé en USD laissé vide conserve les plafonds individuels. Un plafond inférieur aux frais engagés est refusé. Avant un démarrage différé, Gnosi revérifie la ressource et l’estimation. Une interruption peut laisser des fragments compatibles, des décisions de révision ou une synthèse partielle. Reprendre le travail restant peut entraîner des frais.
+
+Le redémarrage à zéro efface la progression enregistrée au lancement du traitement. Dans `backend/services/reading_replacement.py`, `index_and_retire` vérifie les nouvelles notes avant et après leur indexation. Seul un remplacement complet et validé, avec un seul index pour la ressource et sans avertissement, omission ni tâche en attente, permet de retirer les originaux confirmés. Leurs révisions doivent toujours correspondre. Gnosi actualise ensuite l’index. Un remplacement incomplet conserve les originaux pour vérification. La reprise les protège sans renouveler l’autorisation de les mettre à la corbeille.
+
+Quand cette option est disponible, la publication avec avertissements réutilise le travail enregistré sans nouvel appel au modèle. Les notes en attente conservent le motif et la source. Les vérifications ou surlignages manquants du PDF restent en attente. Voir les tests de la file dans `backend/tests/test_reading_queue.py` et de la publication avec avertissements dans `frontend/src/features/literature/records/ProcessResourceWarnings.test.tsx`.

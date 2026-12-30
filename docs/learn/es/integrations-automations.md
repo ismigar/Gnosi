@@ -20,6 +20,12 @@ Permiso para cambiar ajustes del Vault y una cuenta autorizada para acciones ext
 
 6. Pausa la tarea antes de cambiar cuenta o destino. Revisa los ajustes antes de reactivarla.
 
+## Notificaciones y actividad {#notifications}
+
+Abre la campana de la barra lateral para consultar los avisos, ir al elemento correspondiente o marcarlos todos como leídos. En la configuración de notificaciones, elige las categorías de este dispositivo y las horas de silencio para evitar avisos emergentes del sistema. Si la campana muestra un aviso que no apareció en el escritorio, comprueba los permisos del sistema.
+
+En Actividad, revisa el origen, el estado y la hora de la ejecución. Abre los detalles para distinguir un error de una tarea finalizada sin resultados. Activa la actividad técnica para ver las tareas internas. Antes de repetir una acción externa, comprueba los cambios en el destino.
+
 ## Resultado esperado {#expected-result}
 
 La función está disponible en el Vault previsto y la tarea programada tiene un resultado verificable.

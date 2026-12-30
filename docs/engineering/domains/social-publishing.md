@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-08-28
+last_verified: 2026-12-30
 source_paths:
   - backend/api/social_routes.py
   - backend/services/social_clients.py
@@ -72,6 +72,8 @@ flowchart LR
     Confirm --> Adapter["Network client"]
     Adapter --> Result["Remote id, URL, status, and diagnostics"]
 ```
+
+The shortcuts in `Scheduler.tsx` fill the local date and time. The one-hour and three-hour options add elapsed time. The morning and evening options select the next local date at 09:00 or 18:00. Only confirmation invokes `onSchedule`. Check the scheduled item in the content calendar and the per-network results in the history.
 
 Preparation may translate or reshape content but does not publish by itself.
 Immediate publication requires an explicit user action; scheduled publication

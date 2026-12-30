@@ -12,7 +12,7 @@ La aplicación de escritorio de tu sistema y una carpeta con permiso de escritur
 
 2. Abre Gnosi y elige el idioma en Configuración. En **Configuración → General → Archivos**, crea o selecciona un Vault. El Vault es la carpeta que contiene el conocimiento; comprueba su nombre antes de añadir contenido.
 
-3. Para ver un ejemplo guiado, selecciona **Desde repositorio → Research Starter Workspace** en la configuración de Vaults. Crea uno nuevo y abre su nota inicial. La plantilla incluye ejemplos en castellano, catalán e inglés; en francés puedes seguir esta guía con un Vault vacío.
+3. Para seguir un ejemplo, elige **Desde repositorio → Research Starter Workspace** en la configuración de los Vaults. La versión 2.1.0 incluye ejemplos en castellano, catalán, inglés y francés. Crea un Vault nuevo y abre **Empieza aquí**.
 
 4. Crea una página llamada “Proyecto de lectura” y escribe una pregunta que quieras investigar. Sal de la página y vuelve a abrirla para comprobar que se ha guardado.
 
@@ -24,9 +24,9 @@ La aplicación de escritorio de tu sistema y una carpeta con permiso de escritur
 
 Tienes un Vault seleccionado, dos páginas guardadas y un enlace funcional. Después puedes añadir una fuente y una nota de lectura.
 
-### Personaliza el inicio
+### Personaliza el inicio <span id="personaliza-el-inicio" data-learn-alias=""></span> {#customize-your-home}
 
-Pulsa la **G** de la barra lateral. En **Editar inicio → Añadir un bloque** verás los bloques disponibles para los complementos activos del Vault. Elige una anchura de una, dos o tres columnas. Puedes arrastrar un bloque o moverlo con las flechas. Pulsa **Guardar** para conservar la disposición en tu cuenta para este Vault.
+Pulsa la **G** de la barra lateral. En **Editar inicio → Añadir un bloque**, elige un bloque disponible. Ajusta la anchura de una a tres columnas y la altura de una a tres filas. Arrástralo o muévelo con las flechas. Gnosi guarda cada cambio automáticamente para tu cuenta en este Vault. Si falla el guardado, vuelve a intentarlo. Si la disposición ha cambiado en otro lugar, vuelve a cargar la versión guardada antes de repetir los cambios.
 
 | Aplicación | Qué puedes poner en el inicio |
 | --- | --- |

@@ -20,6 +20,10 @@ Activa Publicació social i connecta la xarxa de destinació amb permisos de pub
 
 6. Si falla una destinació, inspecciona’n el resultat abans de reintentar. Exclou les destinacions correctes del reintent per evitar duplicats.
 
+## Programa i comprova una publicació {#schedule-post}
+
+Utilitza les dreceres per programar una publicació d’aquí a una o tres hores o per a demà a les 9 o a les 18 h. Revisa la data, l’hora local i el compte abans de confirmar. Localitza la publicació al calendari de continguts i, quan passi l’hora, comprova el resultat a l’historial.
+
 ## Resultat esperat {#expected-result}
 
 L’esborrany té una destinació comprovada i, un cop publicat, un resultat verificable per xarxa.
@@ -33,13 +37,13 @@ Les credencials caducades i els límits del proveïdor poden bloquejar la public
 - [Activa complements, connecta serveis i automatitza](integrations-automations.md)
 - [Preguntes freqüents i recuperació](troubleshooting.md)
 
-## Publicar un web
+## Publicar un web <span id="publicar-un-web" data-learn-alias=""></span> {#publish-a-website}
 
 Activa **Webs**, obre’l des de la barra lateral i crea o selecciona un web. Tria les taules i les pàgines d’origen i configura la navegació i l’aparença. Puja un logotip, una icona de pestanya o una tipografia amb els controls d’aparença. Només els recursos seleccionats s’inclouen al web publicat; pujar un fitxer no el publica. Les tipografies del sistema depenen del dispositiu del visitant.
 
 La configuració es desa automàticament. Comprova l’estat del desament abans de revisar i publicar a la destinació seleccionada. La publicació és una acció explícita. Si el desament falla, conserva l’esborrany i torna-ho a provar abans de publicar. Les credencials dels serveis privats i els esborranys de butlletins estan separats del web públic; enviar una campanya requereix una revisió i una acció explícita pròpies.
 
-### Revisió, historial de versions i butlletins de prova
+### Revisió, historial de versions i butlletins de prova <span id="revisio-historial-de-versions-i-butlletins-de-prova" data-learn-alias=""></span> {#review-release-history-and-test-newsletters}
 
 A Continguts, tria una font abans d’afegir-la; selecciona explícitament els camps públics, el cos i els adjunts. Fes servir Pàgines per al contingut manual i Navegació per als menús.
 
@@ -47,9 +51,9 @@ La configuració es desa automàticament. Comprova l’estat de desament i resol
 
 A Butlletins, tria la destinació i l’idioma i afegeix continguts ja publicats a un esborrany de resum o lectura destacada. La llista mostra primer els continguts més nous. Ordena fins a vint pàgines úniques, afegeix una introducció i revisa l’HTML, el text pla i els destinataris abans de posar explícitament una prova a la cua. Els esborranys es desen automàticament per web i destinació; els canvis de publicació o d’esborrany requereixen una nova revisió. Pots llegir els correus de prova capturats des de la cua d’enviament; llegir-los no activa els enllaços de confirmació o baixa. Fes servir els controls explícits de prova d’enllaços quan calgui.
 
-El pilot actual només permet publicar a l’espai de proves protegit i capturar correus per a destinataris sintètics. La publicació a producció i l’enviament real estan desactivats. Cada destinació també necessita les dependències de generació del web i del servei privat; comprova’n la connexió abans de publicar. Si el resultat d’una acció és incert, actualitza’n l’estat abans de reintentar-la.
+**Comprova la destinació abans de confirmar.** La previsualització captura correus de prova. L’entorn de proves és independent de producció. Per publicar en producció, configura una destinació remota HTTPS activa i el servei privat amb remitent i enviament real. Si utilitzes SMTP, calen servidor i TLS. Prova la connexió i revisa la instantània. Publicar el web pot fer-lo accessible al públic. Enviar el butlletí en producció és una acció separada que pot arribar a subscriptors reals. Si el resultat és incert, consulta l’historial i la cua abans de reintentar-ho.
 
-### Importar un web i configurar-ne la connexió
+### Importar un web i configurar-ne la connexió <span id="importar-un-web-i-configurar-ne-la-connexio" data-learn-alias=""></span> {#import-a-website-and-configure-its-connection}
 
 A **Crear web**, tria un web buit o la importació per URL. Indica l’adreça pública, analitza-la i revisa les pàgines, els idiomes i els avisos abans d’importar la selecció. Es creen pàgines editables sense publicar-les. Els formularis i serveis originals del servidor no es migren automàticament.
 
@@ -60,3 +64,9 @@ A **Formularis de contacte**, afegeix, ordena o elimina camps i edita els textos
 La previsualització dels registres evita tornar a generar repetidament el mateix web. Cada previsualització nova llegeix les notes actuals i torna a comprovar el registre després de generar-la. Si canvia durant la revisió, torna a revisar-lo. Preparar o reobrir una previsualització no publica ni canvia el contingut seleccionat.
 
 A macOS i Linux, per als adjunts descarregats que no han canviat, la previsualització reutilitza una còpia local comprovada. Les notes es tornen a llegir. Si un fitxer al núvol no es pot llegir a temps, la revisió s’atura: descarrega’l i torna-ho a provar. La confirmació torna a comprovar els originals abans de publicar.
+
+## Blocs compartits i estadístiques del web {#shared-blocks}
+
+A **Blocs i regions**, afegeix un bloc a la capçalera, abans o després del contingut o al peu. Limita’l a un idioma si cal. Previsualitza diverses pàgines de cada idioma afectat abans de publicar. Per canviar una sola pàgina, edita els blocs propis de la pàgina.
+
+A **Estadístiques**, consulta el resum mensual del web. Si l’allotjament publica els informes de Webalizer o AWFFull en una altra adreça, configura l’URL d’estadístiques. Si falta l’informe, no es pot deduir que no hi hagi hagut visites.

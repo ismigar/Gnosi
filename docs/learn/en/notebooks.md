@@ -20,6 +20,12 @@ Enable Grounded Notebooks, configure a References table, and configure a compati
 
 6. Remove a resource from the notebook when it should no longer support answers. This removes notebook membership, not the original reference record.
 
+## From a search to a summary {#search-summary}
+
+Select results in a saved literature search and send them to a notebook. The dialog opens while available PDFs are being prepared. Wait for the result and check which documents were attached. If a summary reports partial coverage, inspect the unavailable sources before relying on its conclusions.
+
+When looking for related articles, distinguish a provider rate limit from an empty list. Wait for the stated time before trying again. Clearing a conversation removes its cached transcript and keeps the notebook’s sources.
+
 ## Expected result {#expected-result}
 
 You receive an answer with citations to the material actually available in the notebook.
@@ -30,5 +36,6 @@ An empty notebook has no evidence to retrieve. Check attachments, accessible URL
 
 ## Related guides {#related-guides}
 
+- [Process a book and review its notes](resource-processing.md)
 - [Capture sources, read and cite](reading-references.md)
 - [Configure an agent and a model](agents-models.md)

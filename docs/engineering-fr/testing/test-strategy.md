@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-09-12
+last_verified: 2026-12-30
 source_paths:
   - scripts/ci/pre_pr_resources.py
   - scripts/check_public_pipeline.py
@@ -122,6 +122,8 @@ uv run --frozen --no-sync python scripts/ci/pre_pr.py --base-ref origin/main
 ```
 
 Sur macOS, utilisez `--resource-profile mac-idle` pour une validation locale limitée. Il remplace le heap par 1536 MiB, exécute à priorité 10 avec un worker et un thread de calcul, et surveille un budget RSS de 2 GiB pour la commande et ses descendants. Chaque phase ne démarre qu’après 30 secondes de pression mémoire normale. Les contrôles statiques ont une limite de cinq minutes, sauf le lint complet du frontend, qui dispose d’un budget explicite de dix minutes pour l’analyse typée à froid. Les compilations conservent leur limite de dix minutes. Les suites complètes Python et frontend disposent respectivement de 40 et 25 minutes, d’après les durées observées avec un seul processus de test. Les autres suites conservent une limite de quinze minutes.
+
+## Mémoire de l’analyse statique du frontend
 
 `pnpm lint:frontend` découvre les fichiers avec le parcours configuré d’ESLint,
 puis les vérifie par lots de 16 fichiers au maximum, dans des processus nouveaux

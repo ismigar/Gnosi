@@ -15,6 +15,7 @@ def validate(root: Path = ROOT) -> list[str]:
     catalog = json.loads((root / "desktop/help-links.json").read_text())
     expected = {"index", *catalog["topics"]}
     errors: list[str] = []
+    required = {"before-you-begin", "steps", "expected-result", "troubleshooting", "related-guides"}
     structures: dict[str, tuple[list[str], int]] = {}
     for locale in catalog["locales"]:
         folder = root / "docs/learn" / locale
@@ -23,13 +24,20 @@ def validate(root: Path = ROOT) -> list[str]:
             errors.append(f"{locale}: missing/extra articles {found ^ expected}")
         for path in folder.glob("*.md"):
             content = path.read_text()
-            anchors = re.findall(r"\{#([^}]+)\}", content)
+            headings = re.findall(r"^#{2,6} .+$", content, re.MULTILINE)
+            anchors = [
+                match[1] for heading in headings
+                if (match := re.search(r"\{#([a-z0-9-]+)\}$", heading))
+            ]
+            aliases = re.findall(r'<span id="([^"]+)" data-learn-alias', content)
+            if len(headings) != len(anchors) or len(set(anchors + aliases)) != len(anchors + aliases):
+                errors.append(f"{path}: missing or duplicate section identifier")
             steps = len(re.findall(r"^\d+\. ", content, re.MULTILINE))
             structure = (anchors, steps)
             previous = structures.setdefault(path.stem, structure)
             if previous != structure:
                 errors.append(f"{path}: translated sections or steps differ")
-            if path.stem != "index" and (steps < 4 or len(anchors) != 5):
+            if path.stem != "index" and (steps < 4 or not required.issubset(anchors)):
                 errors.append(f"{path}: incomplete guide")
             for target in re.findall(r"\]\(([^)]+)\)", content):
                 if "://" in target:
@@ -60,4 +68,4 @@ if __name__ == "__main__":
     failures = validate()
     if failures:
         raise SystemExit("\n".join(failures))
-    print("Help: 52 pages, four locales, stable sections and local links verified")
+    print("Help: verified article sets, locale parity, stable sections and local links")

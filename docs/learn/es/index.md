@@ -38,6 +38,10 @@ Elige una guía para la tarea que quieras completar. Busca por función o con un
 
     Sigue el recorrido de investigación desde la fuente hasta la evidencia y tu propia escritura. Leer canales y gestionar bibliografía son funciones distintas.
 
+- **[Procesa un libro y revisa sus notas](resource-processing.md)**
+
+    Fija un límite de gasto, gestiona la cola y decide qué hacer con las comprobaciones pendientes.
+
 - **[Pregunta sobre las fuentes seleccionadas](notebooks.md)**
 
     Un cuaderno agrupa registros de referencias para responder preguntas basadas en sus adjuntos y URL.

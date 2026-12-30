@@ -38,6 +38,10 @@ Choose a guide for the task you want to complete. Search by a feature name or a 
 
     Follow the research chain from a source to evidence and then to your own writing. Feed reading and reference management are separate features.
 
+- **[Process a book and review its notes](resource-processing.md)**
+
+    Set a spending limit, manage the queue and decide what to do with unfinished checks.
+
 - **[Ask questions about selected sources](notebooks.md)**
 
     A notebook groups selected reference records so that you can ask questions grounded in their attachments and URLs.

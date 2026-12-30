@@ -22,9 +22,32 @@
     return window.location.pathname.endsWith("/") ? path + "/" : path;
   }
 
+  // The reviewed mirrors share a heading hierarchy, but MkDocs localizes
+  // their IDs. Carry the position only during the language change, then
+  // restore the destination's normal bookmarkable fragment.
+  function headings() {
+    return Array.from(document.querySelectorAll("article :is(h2,h3,h4,h5,h6)[id]"));
+  }
+
+  function translatedHash() {
+    const hash = window.location.hash;
+    if (!hash) return "";
+    const target = document.getElementById(hash.slice(1));
+    const section = target?.matches("[data-section-alias]") ? target.parentElement : target;
+    const index = headings().indexOf(section);
+    return index < 0 ? hash : "#gnosi-section-" + index;
+  }
+
+  function restoreSection() {
+    const match = /^#gnosi-section-(\d+)$/.exec(window.location.hash);
+    if (!match) return;
+    const section = headings()[Number(match[1])];
+    if (section) window.location.replace("#" + section.id);
+  }
+
   function navigate(target) {
     window.localStorage.setItem(storageKey, target);
-    window.location.assign(languagePath(target) + window.location.search + window.location.hash);
+    window.location.assign(languagePath(target) + window.location.search + translatedHash());
   }
 
   function preferredLanguage() {
@@ -35,6 +58,7 @@
   }
 
   function installSelector(locale) {
+    restoreSection();
     const shellLanguages = document.querySelector(".lang-switch");
     if (shellLanguages) {
       shellLanguages.querySelectorAll("a[data-language]").forEach((link) => {

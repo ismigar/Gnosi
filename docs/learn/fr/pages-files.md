@@ -18,11 +18,11 @@ Un Vault actif accessible en écriture. L’IA est facultative ; partage et trad
 
 5. Quittez puis rouvrez la page pour vérifier l’enregistrement automatique. Retrouvez-la par la recherche ou la barre latérale et testez le lien.
 
-### Tableaux larges
+### Tableaux larges <span id="tableaux-larges" data-learn-alias=""></span> {#wide-tables}
 
 Dans le menu **⋯** de la page, activez **Largeur libre** pour permettre aux tableaux de s’étendre et de défiler horizontalement. Les paragraphes gardent une largeur lisible. Ce réglage est mémorisé pour chaque page sur cet appareil et ne modifie pas le Markdown. Désactivez-le dans le même menu pour retrouver la présentation habituelle.
 
-### Rechercher dans les notes complètes et réutiliser le contenu
+### Rechercher dans les notes complètes et réutiliser le contenu <span id="rechercher-dans-les-notes-completes-et-reutiliser-le-contenu" data-learn-alias=""></span> {#search-complete-notes-and-reuse-content}
 
 La recherche globale trouve des mots dans toute la note et affiche un extrait.
 Utilisez `"expression exacte"`, `(rouge OR bleu) -vert`, `tag:recherche`,
@@ -44,7 +44,7 @@ Vim et un aperçu. Configurez les raccourcis dans les paramètres et enregistrez
 des thèmes ou extraits CSS dans Apparence. Si un extrait gêne l'utilisation,
 ouvrez Gnosi avec `?gnosi-safe-appearance=1` et réinitialisez l'apparence.
 
-### Composer des notes et enregistrer des accès
+### Composer des notes et enregistrer des accès <span id="composer-des-notes-et-enregistrer-des-acces" data-learn-alias=""></span> {#compose-notes-and-save-shortcuts}
 
 Dans le menu **⋯** d’une note, choisissez **Combiner et extraire des notes**. Sélectionnez la note entière, un titre ou des lignes Markdown complètes, puis choisissez une nouvelle note ou une destination existante. **Prévisualiser les modifications** montre la source, la destination et les liens affectés. Vérifiez chaque changement avant de l’appliquer. La source conserve une transclusion et son historique. Si un autre éditeur modifie un fichier, préparez un nouvel aperçu.
 
@@ -53,6 +53,12 @@ Dans les **Signets** de la barre latérale, enregistrez notes, sections, recherc
 Le bouton **+** des Signets ouvre une boîte de dialogue pour rechercher des notes ou choisir **Tableau de bord** et trouver un tableau par son nom. Vous pouvez utiliser la note ou le tableau ouvert, choisir des titres et passages, sélectionner un groupe existant ou en créer un. **Enregistrer la vue actuelle**, dans le menu des signets, capture la vue ouverte ; les vues de Gnosi peuvent aussi être choisies par leur nom. La recherche des signets filtre par nom ou groupe et les groupes peuvent être repliés.
 
 Utilisez **Enregistrer la vue actuelle** pour ajouter un tableau, une vue enregistrée, un dessin ou une autre vue stable de Gnosi. Les adresses sont enregistrées par rapport au Vault pour que chaque appareil utilise son adresse locale. Les tableaux de bord, fiches et modèles utilisent le même type de signet de page ; le catalogue des tableaux de bord reste accessible.
+
+## Onglets, listes et plans de lecture {#document-tabs}
+
+Sur Mac, appuyez sur **⌘T** pour rechercher un document ou **⌘N** pour créer une page. Vérifiez la page parente ou la table proposée. Dans une table, sélectionnez un modèle ou une fiche vierge. Ouvrez une fiche dans un nouvel onglet ou côte à côte. **⌘W** ferme d’abord l’onglet actif.
+
+Utilisez la flèche ou **Alt/Option+Entrée** pour replier une liste imbriquée sans en supprimer les éléments. Dans un index généré, dépliez une section pour voir ses idées. Modifiez le plan pour changer l’index ou ouvrez le lien pour modifier la note.
 
 ## Résultat attendu {#expected-result}
 
