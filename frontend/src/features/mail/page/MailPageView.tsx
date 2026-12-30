@@ -1,3 +1,4 @@
+import { MailPreload, useMailPreload } from '../components/useMailPreload';
 import { mailWindow } from '../components/mailReadAhead';
 import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { lazy, Suspense, useMemo, type ComponentType } from 'react';
@@ -67,6 +68,11 @@ export function MailPageView({ controller }: MailPageViewProps) {
     : -1;
   const selectedRow = controller.messages[selectedIndex];
   const nearbyMail = useMemo(() => mailWindow(controller.messages, selectedIndex), [controller.messages, selectedIndex]);
+  const preload = useMailPreload(JSON.stringify([
+    controller.activeFolder, controller.activeCategory, controller.activeTagId, controller.activeView?.id,
+    controller.selectedAccount?.email, controller.visibleAccounts.map(account => account.email || account.username),
+    controller.searchQuery, controller.isComposing,
+  ]));
   const hasDetail = controller.selectedMail !== null || controller.isComposing;
 
   useCloseActiveSurface(() => {
@@ -119,6 +125,7 @@ export function MailPageView({ controller }: MailPageViewProps) {
           )}
         </div>
       )}
+      <MailPreload.Provider value={preload}>
       <div className="mail-workspace">
         {controller.isCompact && controller.showMailboxSidebar && (
           <button
@@ -228,6 +235,7 @@ export function MailPageView({ controller }: MailPageViewProps) {
           </div>
         </div>
       </div>
+      </MailPreload.Provider>
     </div>
   );
 }

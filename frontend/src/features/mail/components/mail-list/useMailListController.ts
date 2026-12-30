@@ -1,3 +1,4 @@
+import { useFirstMessages } from '../useMailPreload';
 import {
   useCallback,
   useEffect,
@@ -170,6 +171,8 @@ export function useMailListController(props: MailListProps) {
   }, [data.messages]);
 
   const navigationMessages = useMemo(() => Object.values(groupedMessages).flat(), [groupedMessages]);
+  useFirstMessages(navigationMessages, props.folder,
+    !props.selectedMailIdentity && !isComposing && !data.loading && !props.accountsLoading);
   const navigation = useMailListNavigation({
     blocked: isComposing || contextMenu !== null || inlineTagPicker !== null
       || actions.moveMenu !== null || actions.batchMoveMenu !== null || actions.confirmConfig.isOpen,

@@ -1,5 +1,6 @@
+import { MailPreload } from './useMailPreload';
 import { readMailOnce, refreshMailCounts } from '../mailChanges';
-import { useCallback, useEffect, useEffectEvent, useRef, useState, type SetStateAction } from 'react';
+import { useCallback, useContext, useEffect, useEffectEvent, useRef, useState, type SetStateAction } from 'react';
 
 import { fetchMailMessage, fetchMailThread, markMailRead } from '../../../shared/api/mail';
 import { useRequestContext } from '../../../shared/hooks/useRequestContext';
@@ -75,8 +76,10 @@ export function useMailReaderContent({ account, activeFolder, nearbyMail, onMail
     ? previousSelection.version : incomingVersion;
   const selectionKey = selectionScope ? JSON.stringify([selectionScope, selectionVersion]) : null;
   const cache = useRef(createMailContentCache());
-  const [ahead] = useState(createMailReadAhead);
-  const [imageCache] = useState(() => createMailImageCache());
+  const shared = useContext(MailPreload);
+  const [local] = useState(() => ({ ahead: createMailReadAhead(), imageCache: createMailImageCache() }));
+  const { ahead, imageCache } = shared ?? local;
+  const sharedQueue = Boolean(shared);
   const [selectedAttempt, setSelectedAttempt] = useState(0);
   const [thread, setThread] = useState<ThreadContent | null>(null);
   const [threadAttempt, setThreadAttempt] = useState(0);
@@ -101,12 +104,12 @@ export function useMailReaderContent({ account, activeFolder, nearbyMail, onMail
 
   useEffect(() => {
     cache.current.clear();
-    imageCache.clear();
-    return ahead.clear;
-  }, [ahead, imageCache, requestScope]);
+    local.imageCache.clear();
+    return local.ahead.clear;
+  }, [local, requestScope]);
 
   useEffect(() => {
-    if (!nearbyMail || (activeFolder !== 'INBOX' && activeFolder !== 'all' && activeFolder !== 'ARCHIVE')) {
+    if (!nearbyMail || !activeFolder) {
       ahead.clear();
       return undefined;
     }
@@ -127,8 +130,7 @@ export function useMailReaderContent({ account, activeFolder, nearbyMail, onMail
     const identity = contentCacheKey(message, fallbackEmail);
     const candidate = cachedContentFor(cache.current, identity, selectionVersion);
     const cached = candidate && canUseMailBody(message, candidate, selectionVersion, email) ? candidate : null;
-    const warming = cached ? null : ahead.take(message);
-    const abort = warming?.abort ?? new AbortController();
+    let abort = new AbortController();
     if (candidate && !cached && identity) cache.current.delete(identity);
     const finish = (detail: MailViewerMessage): void => {
       if (abort.signal.aborted) return;
@@ -161,22 +163,31 @@ export function useMailReaderContent({ account, activeFolder, nearbyMail, onMail
       queueMicrotask(() => {
         if (!abort.signal.aborted) setSelected({ key: selectionKey, scope: selectionScope, version: selectionVersion, data: null, status: 'loading' });
       });
-      const load = () => fetchMailMessage(message.id, {
-        email: email || undefined, folder: message.imap_folder || undefined,
-      }, abort.signal);
-      const request = warming ? warming.result.then<MailViewerMessage>(data => {
-        abort.signal.throwIfAborted();
-        return data ? { ...data, is_read: message.is_read ?? data.is_read,
-          is_starred: message.is_starred ?? data.is_starred } : load();
-      }) : load();
-      void request.then(finish).catch((error: unknown) => {
+      const start = () => {
         if (abort.signal.aborted) return;
-        logError('mail-viewer.message', error);
-        setSelected({ key: selectionKey, scope: selectionScope, version: selectionVersion, data: null, status: 'error' });
-      });
+        const warming = ahead.take(message);
+        if (warming) abort = warming.abort;
+        const load = () => fetchMailMessage(message.id, {
+          email: email || undefined, folder: message.imap_folder || undefined,
+        }, abort.signal);
+        const request = warming ? warming.result.then<MailViewerMessage>(data => {
+          abort.signal.throwIfAborted();
+          return data ? { ...data, is_read: message.is_read ?? data.is_read,
+            is_starred: message.is_starred ?? data.is_starred } : load();
+        }) : load();
+        void request.then(finish).catch((error: unknown) => {
+          if (abort.signal.aborted) return;
+          logError('mail-viewer.message', error);
+          setSelected({ key: selectionKey, scope: selectionScope, version: selectionVersion, data: null, status: 'error' });
+        });
+      };
+      // Only a committed reader should consume a shared slot. A mount replay
+      // cancels the first effect before this microtask gets to claim it.
+      if (sharedQueue) queueMicrotask(start);
+      else start();
     }
     return () => { abort.abort(); };
-  }, [ahead, requestContext, requestScope, selectionKey, selectionScope, selectionVersion, selectedAttempt]);
+  }, [ahead, sharedQueue, requestContext, requestScope, selectionKey, selectionScope, selectionVersion, selectedAttempt]);
 
   const threadSnapshot = useEffectEvent(() => ({ threadId, threadEmail }));
   useEffect(() => {

@@ -19,7 +19,7 @@ function target(message: MailViewerMessage) {
   const email = message.account || message.account_email;
   if (!identity || !email || (message.source === 'imap' && !version)
     || message.is_spam || message.category?.toLowerCase() === 'spam'
-    || message.type !== 'Received'
+    || (message.type !== 'Received' && message.type !== 'Sent')
     || (message.source !== 'imap' && message.source !== 'microsoft')) return null;
   return { key: JSON.stringify([identity, message.id, version]), email, version };
 }
