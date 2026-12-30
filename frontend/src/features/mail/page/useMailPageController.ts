@@ -3,7 +3,7 @@ import { observeMailRemovals, type ArchiveDecision, type MailRemoval } from '../
 import { currentRequestContext } from '../../../shared/api/request-context';
 import type { MailNotificationLink } from '../../../shared/notifications/notificationLink';
 import { useVisitState } from '../../../shared/routing/visits';
-import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createElement, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { readStorage, writeStorage } from '../../../shared/platform/browser-storage';
@@ -314,14 +314,17 @@ export function useMailPageController(notification?: MailNotificationLink): Mail
     }), { duration: 8000, id: 'undo-toast' });
   }, [executeUndo, t]);
 
+  const offerArchiveUndo = useEffectEvent((removal: MailRemoval) => {
+    const { id, account, imap_uid, imap_folder } = removal.message;
+    if (!account) return;
+    const archive = removal.holdArchive?.();
+    if (archive) recordUndo('archive', id, account, { imap_uid, imap_folder }, undefined, archive);
+  });
+
   useLayoutEffect(() => {
     const origin = JSON.stringify(currentRequestContext());
     const stop = observeMailRemovals((removal, status) => {
-      if (status !== 'pending' || removal.scope !== origin || !removal.holdArchive) return;
-      const { id, account, imap_uid, imap_folder } = removal.message;
-      if (!account) return;
-      const archive = removal.holdArchive();
-      if (archive) recordUndo('archive', id, account, { imap_uid, imap_folder }, undefined, archive);
+      if (status === 'pending' && removal.scope === origin) offerArchiveUndo(removal);
     });
     const finish = () => {
       const action = undoRef.current;
@@ -332,7 +335,7 @@ export function useMailPageController(notification?: MailNotificationLink): Mail
     };
     const stopHiding = subscribeWindowEvent('pagehide', finish);
     return () => { stop(); stopHiding(); finish(); };
-  }, [recordUndo, scope]);
+  }, [scope]);
 
   useEffect(() => subscribeWindowEvent('keydown', (event) => {
     if (
