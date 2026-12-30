@@ -115,6 +115,12 @@ def _png_bytes() -> bytes:
     return buffer.getvalue()
 
 
+def _png_with_bad_checksum() -> bytes:
+    body = bytearray(_png_bytes())
+    body[body.index(b"IDAT") + 4] ^= 1
+    return bytes(body)
+
+
 def _target(url: str) -> remote_images.ValidatedRemoteImageUrl:
     return remote_images.ValidatedRemoteImageUrl(
         url=url,
@@ -665,6 +671,11 @@ def test_stale_cache_survives_an_expired_signed_url(
     ("content_type", "content", "expected_code"),
     [
         ("text/html", b"<html></html>", "unsupported_media_type"),
+        ("text/html", _png_bytes(), "unsupported_media_type"),
+        ("text/plain", b"Not an image", "invalid_image"),
+        ("text/plain", b"<svg xmlns='http://www.w3.org/2000/svg'/>", "invalid_image"),
+        ("text/plain", _png_bytes()[:24], "invalid_image"),
+        ("text/plain", _png_with_bad_checksum(), "invalid_image"),
         ("image/png", b"<html></html>", "invalid_image"),
         ("image/png", b"<svg xmlns='http://www.w3.org/2000/svg'/>", "invalid_image"),
         ("image/jpeg", _png_bytes(), "invalid_image"),
@@ -695,6 +706,7 @@ def test_fetch_rejects_unsupported_or_forged_image_types(
                 transport=httpx.MockTransport(handler),
             )
         )
+    assert error.value.status_code == 415
     assert error.value.code == expected_code
 
 
@@ -898,7 +910,10 @@ def test_fetch_accepts_valid_image_without_content_length(
     assert result.content_type == "image/png"
 
 
-@pytest.mark.parametrize("declared_type", ["", "application/octet-stream", "image/x-png"])
+@pytest.mark.parametrize(
+    "declared_type",
+    ["", "application/octet-stream", "image/x-png", "text/plain", "Text/Plain; charset=utf-8"],
+)
 def test_fetch_accepts_verified_raster_with_compatible_declarations(
     monkeypatch: pytest.MonkeyPatch,
     declared_type: str,
@@ -918,6 +933,7 @@ def test_fetch_accepts_verified_raster_with_compatible_declarations(
         )
     )
     assert result.content_type == "image/png"
+    assert result.body == _png_bytes()
 
 
 def test_pixel_bomb_dimensions_are_rejected_before_decode() -> None:
