@@ -2,7 +2,7 @@ import { afterEach, expect, it } from 'vitest';
 
 import type { MailCounts } from '../../shared/api/mail';
 import { queryClient } from '../../shared/api/query-client';
-import { changeMailCounts, countsKey, pendingCounts } from './mailChanges';
+import { changeMailCounts, countsKey, pendingCounts, readMailOnce } from './mailChanges';
 
 const scope = { vaultId: 'v', userId: 'u', workspaceId: 'w', userEmail: '' };
 const email = 'a@example.test';
@@ -46,4 +46,19 @@ it('separates a refused removal from a successful one with the same UID in anoth
   expect(counts()).toEqual({ INBOX: { total: 9, unread: 1 }, SENT: { total: 4, unread: 2 }, all: { total: 14, unread: 3 } });
   finish();
   await success;
+});
+
+it('shares a pending read across reader recovery, isolates UIDs by mailbox and releases failed reads', async () => {
+  let calls = 0;
+  let refuse!: (error: Error) => void;
+  const held = new Promise<void>((_, reject) => { refuse = reject; });
+  const read = () => { calls++; return held; };
+  const first = readMailOnce(email, mail, read, 'INBOX', scope);
+  const reopened = readMailOnce(email, mail, read, 'all', scope);
+  const other = readMailOnce(email, { ...mail, imap_folder: 'SENT' }, read, 'SENT', scope);
+  expect(calls).toBe(2);
+  refuse(new Error('offline'));
+  const results = await Promise.allSettled([first, reopened, other]);
+  expect(results.map(result => result.status)).toEqual(['rejected', 'rejected', 'rejected']);
+  await expect(readMailOnce(email, mail, () => Promise.resolve('ok'), 'INBOX', scope)).resolves.toBe('ok');
 });

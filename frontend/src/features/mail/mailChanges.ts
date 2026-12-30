@@ -118,6 +118,23 @@ export async function changeMailCounts<T>(
   }
 }
 
+// A rejected move can reopen the same message before its read returns.
+// Both reader instances must receive the result of that one provider write.
+const pendingReads = new Map<string, Promise<unknown>>();
+
+export function readMailOnce(
+  email: string, message: Message, request: () => Promise<unknown>,
+  folder: string | null | undefined, scope: RequestContext,
+) {
+  const key = hashKey([scope, mailMessageIdentity(message, email)]);
+  const active = pendingReads.get(key);
+  if (active) return active;
+  const read = changeMailCounts(email, message, 'read', request, folder, scope)
+    .finally(() => { pendingReads.delete(key); });
+  pendingReads.set(key, read);
+  return read;
+}
+
 export interface MailRemoval {
   readonly scope: string;
   readonly message: MailIdentityMessage;

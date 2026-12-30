@@ -1,4 +1,4 @@
-import { changeMailCounts, refreshMailCounts } from '../mailChanges';
+import { readMailOnce, refreshMailCounts } from '../mailChanges';
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type SetStateAction } from 'react';
 
 import { fetchMailMessage, fetchMailThread, markMailRead } from '../../../shared/api/mail';
@@ -115,7 +115,7 @@ export function useMailReaderContent({ account, activeFolder, onMailRead, select
       if (contentIdentity && !cached) cache.current.set(contentIdentity, data);
       setSelected({ key: selectionKey, scope: selectionScope, version: selectionVersion, data, status: 'ready' });
       if (!data.is_read && email) {
-        void changeMailCounts(email, data, 'read', () => (
+        void readMailOnce(email, data, () => (
           markMailRead(message.id, email, data.imap_folder || message.imap_folder || undefined)
         ), folder, requestContext).then(() => {
           if (!abort.signal.aborted) {

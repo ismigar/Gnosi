@@ -2,8 +2,9 @@ import { expect, test } from '@playwright/test';
 import { integrationsDocumentRoute, mailApiPath } from '../../support/api-routes.ts';
 import { installDisposableNetwork, seedDisposableBrowser } from '../../support/disposable-web.ts';
 
-for (const trigger of ['row', 'reader', 'reader after navigation', 'keyboard', 'archive after read', 'archive during read'] as const) {
-  const archive = trigger === 'archive after read' || trigger === 'archive during read';
+for (const trigger of ['row', 'reader', 'reader after navigation', 'keyboard', 'archive after read', 'archive during read', 'archive refused before read'] as const) {
+  const archive = trigger.startsWith('archive');
+  const lateRead = trigger === 'archive refused before read';
   const action = archive ? 'archive' : 'trash';
   test('mail action from ' + trigger + ' updates before the provider responds', async ({ context, page }, testInfo) => {
     const audit = await installDisposableNetwork(context);
@@ -38,7 +39,7 @@ for (const trigger of ['row', 'reader', 'reader after navigation', 'keyboard', '
       });
       if (path.endsWith('/read')) {
         reads++;
-        if (trigger === 'archive during read') await readGate;
+        if (trigger === 'archive during read' || lateRead) await readGate;
         readConfirmed = true;
         return reply({ status: 'success' });
       }
@@ -87,12 +88,12 @@ for (const trigger of ['row', 'reader', 'reader after navigation', 'keyboard', '
       await expect(folder('All mail')).toContainText(archive || trigger === 'row' ? '10' : '11');
       expect(completed).toBe(false);
       await page.screenshot({ path: testInfo.outputPath('pending.png') });
-      if (archive) {
+      if (archive && !lateRead) {
         allowRead();
         await expect.poll(() => readConfirmed).toBe(true);
       }
       if (trigger === 'reader after navigation') await list.getByText('Last letter', { exact: true }).click();
-    } finally { allowRead(); finish(); }
+    } finally { finish(); }
     await expect.poll(() => completed).toBe(true);
     if (trigger === 'keyboard') {
       await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
@@ -105,6 +106,8 @@ for (const trigger of ['row', 'reader', 'reader after navigation', 'keyboard', '
       if (trigger === 'reader' || archive) await expect(detail).toContainText('First letter');
       if (archive) {
         await expect(detail).toContainText('Message First letter');
+        allowRead();
+        await expect.poll(() => readConfirmed).toBe(true);
         expect(reads).toBe(1);
       }
       if (trigger === 'reader after navigation') await expect(detail).toContainText('Last letter');
