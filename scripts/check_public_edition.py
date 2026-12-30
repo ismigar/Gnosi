@@ -72,11 +72,11 @@ def outgoing(lines: Iterable[str], remote: str, destination: str = "") -> None:
             check_tree(tip)
             checked.add(tip)
         # A clean tip can conceal files added and removed in separate commits.
-        exclude = ["^" + previous] if previous.strip("0") else ["--not", "--remotes=" + remote]
-        if destination and previous.strip("0") and git("rev-list", "--merges", "-1", tip, *exclude):
+        exclude = ["^" + previous] if previous.strip("0") else []
+        if not exclude or git("rev-list", "--merges", "-1", tip, *exclude):
             # A merged main can include historical files already on this server.
             # The tip above and every unpublished side-branch commit still count.
-            exclude.extend(_published_main(destination))
+            exclude.extend(_published_main(destination or remote))
         for commit in git("rev-list", tip, *exclude).decode().splitlines():
             if commit not in checked:
                 check_tree(commit)

@@ -131,3 +131,6 @@ def test_merge_published_history_but_check_each_new_commit(repo: Path) -> None:
     pushed = git(repo, "push", "-q", "origin", "HEAD:refs/heads/guarded", ok=False)
     assert pushed.returncode and "Local-only integration" in pushed.stderr
     assert git(repo, "ls-remote", "origin", "refs/heads/guarded").stdout.split()[0] == baseline
+    fresh = git(repo, "push", "-q", "origin", "HEAD:refs/heads/fresh", ok=False)
+    assert fresh.returncode and "Local-only integration" in fresh.stderr
+    assert not git(repo, "ls-remote", "origin", "refs/heads/fresh").stdout
