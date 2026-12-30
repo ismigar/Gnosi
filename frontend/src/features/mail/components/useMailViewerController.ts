@@ -58,7 +58,7 @@ export function useMailViewerController({
   activeFolder,
   listStarred,
   mail: selectedMail = null,
-  nextMail,
+  nearbyMail,
   onActionDone,
   onClose,
   onCompose,
@@ -84,7 +84,7 @@ export function useMailViewerController({
     activeFolder,
     mailTags,
     onMailRead,
-    nextMail,
+    nearbyMail,
     selectedMail,
     t,
   });

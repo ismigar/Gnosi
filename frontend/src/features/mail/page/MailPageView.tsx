@@ -1,5 +1,6 @@
+import { mailWindow } from '../components/mailReadAhead';
 import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
-import { lazy, Suspense, type ComponentType } from 'react';
+import { lazy, Suspense, useMemo, type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Inbox, PanelLeft } from 'lucide-react';
 
@@ -65,7 +66,7 @@ export function MailPageView({ controller }: MailPageViewProps) {
     ? controller.messages.findIndex(row => mailMessageIdentity(row) === selectedIdentity)
     : -1;
   const selectedRow = controller.messages[selectedIndex];
-  const nextMail = selectedIndex >= 0 ? controller.messages[selectedIndex + 1] : undefined;
+  const nearbyMail = useMemo(() => mailWindow(controller.messages, selectedIndex), [controller.messages, selectedIndex]);
   const hasDetail = controller.selectedMail !== null || controller.isComposing;
 
   useCloseActiveSurface(() => {
@@ -213,7 +214,7 @@ export function MailPageView({ controller }: MailPageViewProps) {
                   account={controller.selectedAccount}
                   mail={controller.selectedMail}
                   listStarred={selectedRow?.is_starred}
-                  nextMail={nextMail}
+                  nearbyMail={nearbyMail}
                   onClose={() => {
                     controller.setSelectedMail(null);
                   }}

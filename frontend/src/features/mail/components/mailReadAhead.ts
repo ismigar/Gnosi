@@ -10,7 +10,7 @@ interface Pending {
   readonly expires: number;
 }
 
-// A single, short-lived body read. No read flag, conversation or image requests.
+// Body reads never mark an item read.
 // IMAP UIDs can be reused, so require a matching Message-ID. Graph exposes
 // an account-scoped item ID even when its listing omits internetMessageId.
 function target(message: MailViewerMessage) {
@@ -24,38 +24,108 @@ function target(message: MailViewerMessage) {
   return { key: JSON.stringify([identity, message.id, version]), email, version };
 }
 
+export function mailWindow<T>(rows: readonly T[], index: number) {
+  if (index < 0) return [];
+  const forward = rows.slice(index + 1, index + 11);
+  const backward = rows.slice(Math.max(0, index - 5), index).reverse();
+  return [...forward.slice(0, 2), ...backward.slice(0, 1), ...forward.slice(2), ...backward.slice(1)];
+}
+
+type WarmImages = (row: MailViewerMessage, detail: MailViewerMessage, signal: AbortSignal) => Promise<void>;
+interface Slot {
+  row: MailViewerMessage;
+  pending?: Pending;
+  detail?: MailViewerMessage;
+  images?: AbortController;
+}
+
 export function createMailReadAhead() {
-  let pending: Pending | null = null;
-  const clear = () => {
-    pending?.abort.abort();
-    pending = null;
-  };
-  function prepare(message: MailViewerMessage, scope: RequestContext) {
-    const next = target(message);
+  let slots = new Map<string, Slot>();
+  let running = 0;
+  let warm: WarmImages | undefined;
+  function cancel(slot: Slot) {
+    slot.pending?.abort.abort();
+    slot.images?.abort();
+  }
+  function clear() {
+    slots.forEach(cancel);
+    slots.clear();
+  }
+  function release() {
+    running--;
+    pump();
+  }
+  function pump() {
+    for (const [key, slot] of slots) {
+      if (running >= 3) return;
+      if (slot.pending) continue;
+      const message = slot.row;
+      const next = target(message);
+      if (!next) continue;
+      running++;
+      const abort = new AbortController();
+      const result = fetchMailMessage(message.id, {
+        email: next.email, folder: message.imap_folder || undefined,
+      }, abort.signal).then(data => {
+        if (abort.signal.aborted || (next.version && mailContentVersion(data) !== next.version)
+          || !canUseMailBody(message, data, next.version, next.email)
+          || JSON.stringify(data).length > 1024 * 1024) return null;
+        slot.detail = data;
+        return data;
+      }).catch(() => null).finally(release);
+      slot.pending = { key, abort, result, expires: Date.now() + 60_000 };
+    }
+    // Images share the three slots and never hold up adoption of the text.
+    if (!warm) return;
+    for (const slot of slots.values()) {
+      if (running >= 3) return;
+      if (slot.images || !slot.detail) continue;
+      slot.images = new AbortController();
+      running++;
+      void warm(slot.row, slot.detail, slot.images.signal).catch(() => undefined).finally(release);
+    }
+  }
+  function prepare(rows: readonly MailViewerMessage[], scope: RequestContext, images?: WarmImages) {
     const current = currentRequestContext();
-    if (!next || current.userId !== scope.userId || current.userEmail !== scope.userEmail
-      || current.vaultId !== scope.vaultId || current.workspaceId !== scope.workspaceId) return;
-    if (pending?.key === next.key && pending.expires > Date.now()) return;
-    clear();
-    const abort = new AbortController();
-    const result = fetchMailMessage(message.id, {
-      email: next.email, folder: message.imap_folder || undefined,
-    }, abort.signal).then(data => {
-      if (abort.signal.aborted || (next.version && mailContentVersion(data) !== next.version)
-        || !canUseMailBody(message, data, next.version, next.email)) return null;
-      return JSON.stringify(data).length <= 1024 * 1024 ? data : null;
-    }).catch(() => null);
-    pending = { abort, key: next.key, result, expires: Date.now() + 60_000 };
+    if (current.userId !== scope.userId || current.userEmail !== scope.userEmail
+      || current.vaultId !== scope.vaultId || current.workspaceId !== scope.workspaceId) {
+      clear();
+      return;
+    }
+    const updated = new Map<string, Slot>();
+    for (const row of rows.slice(0, 15)) {
+      const next = target(row);
+      if (!next || updated.has(next.key)) continue;
+      const old = slots.get(next.key);
+      if (old && (!old.pending || old.pending.expires > Date.now())) {
+        if (old.row !== row || warm !== images) {
+          old.images?.abort();
+          old.images = undefined;
+        }
+        old.row = row;
+        updated.set(next.key, old);
+      } else updated.set(next.key, { row });
+    }
+    for (const [key, slot] of slots) if (updated.get(key) !== slot) cancel(slot);
+    slots = updated;
+    warm = images;
+    pump();
   }
   function take(message: MailViewerMessage) {
-    if (!pending) return null;
-    if (pending.key !== target(message)?.key || pending.expires <= Date.now()) {
+    const key = target(message)?.key;
+    const slot = key && slots.get(key);
+    if (!key || !slot) {
+      // A jump outside the prepared range invalidates speculative requests.
       clear();
       return null;
     }
-    const match = pending;
-    pending = null;
-    return match;
+    slots.delete(key);
+    slot.images?.abort();
+    if (!slot.pending || slot.pending.expires <= Date.now()) {
+      cancel(slot);
+      return null;
+    }
+    return slot.pending;
   }
   return { clear, prepare, take };
 }

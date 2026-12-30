@@ -146,7 +146,7 @@ export interface MailActionExtra {
 
 
 export interface MailViewerProps {
-  readonly nextMail?: MailViewerMessage;
+  readonly nearbyMail?: readonly MailViewerMessage[];
   readonly activeFolder?: string | null;
   readonly account?: MailViewerAccount | null;
   readonly mail?: MailViewerMessage | null;

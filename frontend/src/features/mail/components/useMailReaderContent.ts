@@ -19,7 +19,7 @@ import type { MailViewerAccount, MailViewerMessage } from './mailViewerTypes';
 
 
 interface ReaderInput {
-  readonly nextMail?: MailViewerMessage;
+  readonly nearbyMail?: readonly MailViewerMessage[];
   readonly activeFolder?: string | null;
   readonly account: MailViewerAccount | null;
   readonly onMailRead?: (mail: MailViewerMessage) => void;
@@ -57,7 +57,7 @@ function cachedContentFor(cache: ReturnType<typeof createMailContentCache>, key:
 }
 
 
-export function useMailReaderContent({ account, activeFolder, nextMail, onMailRead, selectedMail }: ReaderInput) {
+export function useMailReaderContent({ account, activeFolder, nearbyMail, onMailRead, selectedMail }: ReaderInput) {
   const requestContext = useRequestContext();
   const requestScope = JSON.stringify(requestContext);
   const [selected, setSelected] = useState<SelectedContent | null>(null);
@@ -106,25 +106,29 @@ export function useMailReaderContent({ account, activeFolder, nextMail, onMailRe
   }, [ahead, imageCache, requestScope]);
 
   useEffect(() => {
-    if (!mailData || !nextMail || (activeFolder !== 'INBOX' && activeFolder !== 'all' && activeFolder !== 'ARCHIVE')) return undefined;
+    if (!nearbyMail || (activeFolder !== 'INBOX' && activeFolder !== 'all' && activeFolder !== 'ARCHIVE')) {
+      ahead.clear();
+      return undefined;
+    }
+    if (!mailData) return undefined;
     const timer = setTimeout(() => {
-      const key = contentCacheKey(nextMail);
-      if (key && !cachedContentFor(cache.current, key, mailContentVersion(nextMail))) {
-        ahead.prepare(nextMail, requestContext);
-      }
-    }, 180);
+      ahead.prepare(nearbyMail.filter(row => {
+        const key = contentCacheKey(row);
+        return key && !cachedContentFor(cache.current, key, mailContentVersion(row));
+      }), requestContext);
+    }, 100);
     return () => { clearTimeout(timer); };
-  }, [activeFolder, ahead, mailData, nextMail, requestContext]);
+  }, [activeFolder, ahead, mailData, nearbyMail, requestContext]);
 
   useEffect(() => {
     const { selectedMail: message, fallbackEmail, folder } = selectionSnapshot();
     if (!message?.id || !selectionKey || !selectionScope) return undefined;
-    const warming = ahead.take(message);
-    const abort = warming?.abort ?? new AbortController();
     const email = message.account || message.account_email || fallbackEmail || '';
     const identity = contentCacheKey(message, fallbackEmail);
     const candidate = cachedContentFor(cache.current, identity, selectionVersion);
     const cached = candidate && canUseMailBody(message, candidate, selectionVersion, email) ? candidate : null;
+    const warming = cached ? null : ahead.take(message);
+    const abort = warming?.abort ?? new AbortController();
     if (candidate && !cached && identity) cache.current.delete(identity);
     const finish = (detail: MailViewerMessage): void => {
       if (abort.signal.aborted) return;
