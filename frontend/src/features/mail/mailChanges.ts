@@ -161,6 +161,14 @@ export function readMailOnce(
   return read;
 }
 
+// A slow trash confirmation can arrive after a later archive. Order undo
+// actions by the gesture, not by the provider response. Never retain bodies.
+let gesture = 0;
+const started = new WeakMap<MailIdentityMessage, number>();
+export function undoOrder(message?: MailIdentityMessage) {
+  return (message && started.get(message)) ?? ++gesture;
+}
+
 const archiveCancelled = new Error('Archive cancelled');
 
 export interface ArchiveDecision {
@@ -224,6 +232,7 @@ export async function removeMail(
   const scope = JSON.stringify(context);
   const key = JSON.stringify([scope, mailMessageIdentity(message, email)]);
   if (pending.has(key)) return false;
+  started.set(message, ++gesture);
   // A list may retain this identity until its next refresh. Do not retain the reader body.
   const { id, source, imap_uid, imap_folder, thread_id } = message;
   const archive = action === 'archive' ? archiveWindow(scope, request) : undefined;

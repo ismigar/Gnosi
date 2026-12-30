@@ -372,15 +372,31 @@ describe('MailList message actions', () => {
     expect(mocks.archive).toHaveBeenCalledWith('shared', 'two@example.com', 'SENT');
   });
 
-  it('restores an optimistically archived message if its batch request fails', async () => {
+  it('keeps the original header in cache when archiving a single checked item fails', async () => {
     mocks.archive.mockRejectedValueOnce(new Error('offline'));
     await harness.render();
     await harness.click(harness.checkbox());
     await harness.click(harness.button('Archive selected'));
+    expect(mocks.archive).toHaveBeenCalledOnce();
+    expect(mocks.purgeCache).not.toHaveBeenCalled();
+    expect(harness.container.textContent).toContain('Subject one');
+    expect(mocks.error).toHaveBeenCalled();
+  });
+
+  it('restores just the failed message in a multi-message archive', async () => {
+    mocks.fetchMessages.mockResolvedValueOnce(response([message('one'), message('two')]));
+    mocks.archive.mockRejectedValueOnce(new Error('offline'));
+    await harness.render();
+    const boxes = harness.container.querySelectorAll<HTMLInputElement>('input[type=checkbox][aria-label]');
+    expect(boxes).toHaveLength(2);
+    for (const box of boxes) await harness.click(box);
+    await harness.click(harness.button('Archive selected'));
 
     expect(mocks.purgeCache).toHaveBeenCalledWith([
       expect.objectContaining({ id: 'one' }),
+      expect.objectContaining({ id: 'two' }),
     ]);
+    expect(harness.container.textContent).not.toContain('Subject two');
     expect(harness.container.textContent).toContain('Subject one');
     expect(mocks.error).toHaveBeenCalled();
   });

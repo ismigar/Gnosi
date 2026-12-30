@@ -313,7 +313,7 @@ export function MailBody({
         if (document !== keyDocument) {
           keyDocument = document;
           recoveryCleanups.push(subscribeElementEvent(document.documentElement, 'keydown', event => {
-            if (event.defaultPrevented || ![...readerScrollKeys, 'Delete', 'Backspace', 'Enter', 'Escape', 'A', 'a'].includes(event.key)) return;
+            if (event.defaultPrevented || ![...readerScrollKeys, 'Delete', 'Backspace', 'Enter', 'Escape', 'A', 'a', 'Z', 'z'].includes(event.key)) return;
             if (event.key !== 'Escape' && document.activeElement !== document.body
               && document.activeElement !== document.documentElement) return;
             if (document.getSelection()?.isCollapsed === false && !readerScrollKeys.includes(event.key)

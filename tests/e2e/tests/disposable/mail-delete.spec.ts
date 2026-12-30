@@ -129,3 +129,85 @@ for (const trigger of ['row', 'reader', 'reader after navigation', 'keyboard', '
     expect(audit.externalRequests).toEqual([]);
   });
 }
+
+test('single archives keep separate deadlines across list selections, slow trash and navigation', async ({ context, page }) => {
+  const audit = await installDisposableNetwork(context);
+  await seedDisposableBrowser(context);
+  await context.addInitScript(() => { localStorage.setItem('i18nextLng', 'en'); });
+  const account = 'timing@example.test';
+  const rows = ['One', 'Two', 'Three'].map((subject, index) => ({
+    account, subject, id: 'imap_' + (index + 1), thread_id: 'imap_' + (index + 1),
+    imap_uid: String(index + 1), imap_folder: 'INBOX', source: 'imap', type: 'Received',
+    sender: 'Ada <ada@example.test>', recipient: account, date: '2026-10-17T08:00:00Z',
+    timestamp: 1_792_224_000 - index, is_read: true, is_starred: false, has_attachments: false, snippet: 'Summary',
+  }));
+  const requests: string[] = [];
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route(integrationsDocumentRoute, route => route.fulfill({ json: {
+    mail_accounts: [{ email: account, provider: 'imap', enabled: true }], default_mail: account,
+  } }));
+  await page.route(url => mailApiPath(url) !== null, async route => {
+    const url = new URL(route.request().url());
+    const path = mailApiPath(url);
+    const reply = (json: unknown) => route.fulfill({ json });
+    if (path === '/api/mail/messages') {
+      const messages = url.searchParams.get('folder') === 'DRAFTS'
+        ? [{ ...rows[2], subject: 'Remote draft', imap_folder: 'Drafts', type: 'Draft' }] : rows;
+      return reply({ messages, total: messages.length });
+    }
+    if (path === '/api/mail/counts') return reply({ INBOX: { total: 3, unread: 0 }, all: { total: 3, unread: 0 } });
+    if (path && /\/(archive|trash|move)$/.test(path)) {
+      requests.push(path);
+      if (path.endsWith('/trash')) await gate;
+      return reply({ status: 'success' });
+    }
+    if (path?.endsWith('/events')) return route.fulfill({ contentType: 'text/event-stream', body: 'event: ready\ndata: {}\n\n' });
+    return reply([]);
+  });
+  await page.clock.install();
+  await page.goto('/@synthetic/mail', { waitUntil: 'domcontentloaded' });
+  const list = page.locator('[data-role="mail-list-scroll"]');
+  const message = (subject: string) => list.getByText(subject, { exact: true });
+  const row = (subject: string) => list.locator('[data-mail-index]').filter({ has: page.getByText(subject, { exact: true }) });
+  const clickAction = async (subject: string, name: string) => {
+    await message(subject).hover();
+    await row(subject).getByRole('button', { name, exact: true }).click();
+    await expect(message(subject)).toHaveCount(0);
+  };
+  await message('One').waitFor({ timeout: 20_000 });
+  const close = page.getByRole('button', { name: 'Close release notes' });
+  if (await close.count()) await close.click();
+  await message('One').hover();
+  await row('One').locator('input[type=checkbox]').check();
+  await page.keyboard.press('Control+Meta+a');
+  await expect(message('One')).toHaveCount(0);
+  await clickAction('Two', 'Archive');
+  await page.keyboard.press('Meta+z');
+  await expect(message('Two')).toBeVisible();
+  await page.keyboard.press('Meta+z');
+  await expect(message('One')).toBeVisible();
+  await page.clock.fastForward(8_100);
+  expect(requests).toEqual([]);
+
+  await clickAction('One', 'Delete');
+  await clickAction('Two', 'Archive');
+  const acknowledged = page.waitForResponse(response => response.url().includes('/imap_1/trash'));
+  release();
+  await acknowledged;
+  await page.keyboard.press('Meta+z');
+  await expect(message('Two')).toBeVisible();
+  await expect(message('One')).toHaveCount(0);
+  await page.clock.fastForward(8_100);
+  await page.getByRole('button', { name: 'Drafts', exact: true }).filter({ hasText: /^Drafts$/ }).click();
+  await clickAction('Remote draft', 'Archive');
+  await page.keyboard.press('Meta+z');
+  await expect(message('Remote draft')).toBeVisible();
+  await clickAction('Remote draft', 'Archive');
+  await page.locator('a[href$="/reader"]').first().click();
+  await expect(list).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await page.clock.fastForward(8_100);
+  expect(requests).toEqual(['/api/mail/messages/imap_1/trash']);
+  expect(audit.externalRequests).toEqual([]);
+});

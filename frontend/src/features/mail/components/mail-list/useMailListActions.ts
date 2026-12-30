@@ -263,11 +263,11 @@ export function useMailListActions({
   }, [account, batchMoveMenu, messages, onBatchDone, selectedIds, setMessages, setSelectedIds, t]);
 
   const handleInlineAction = useCallback(async (
-    event: Pick<ReactMouseEvent<HTMLElement>, 'stopPropagation'>,
+    event: Pick<ReactMouseEvent<HTMLElement>, 'stopPropagation'> | null,
     action: MailListAction,
     message: MailListMessage,
   ): Promise<void> => {
-    event.stopPropagation();
+    event?.stopPropagation();
     const email = message.account || message.account_email || account?.email;
     if (!email) return;
     if (message.source === 'vault' && action === 'archive') {
@@ -306,8 +306,14 @@ export function useMailListActions({
     } else if (action === 'archive' || action === 'trash') {
       try {
         const mutation = action === 'archive' ? archiveMailMessage : trashMailMessage;
-        const request = () => mutation(message.id, email, message.imap_folder || undefined);
-        if (isDrafts) await request();
+        const request = async () => {
+          await mutation(message.id, email, message.imap_folder || undefined);
+          if (isDrafts) {
+            refreshAfterDraftChange([message], [message]);
+            onBatchDone?.();
+          }
+        };
+        if (isDrafts && action === 'trash') await request();
         else if (!await removeMail(email, message, action, folder, request)) return;
       } catch (error: unknown) {
         toast.error(errorMessage(error) || t('mail.batch_action_error', {
@@ -316,14 +322,10 @@ export function useMailListActions({
         }));
         return;
       }
-      if (isDrafts) {
-        refreshAfterDraftChange([message], [message]);
-      }
       onRecordAction?.(action, message.id, email, {
         imap_folder: message.imap_folder,
         imap_uid: message.imap_uid,
       }, message);
-      if (isDrafts) onBatchDone?.();
     }
   }, [account, folder, isDrafts, onBatchDone, onRecordAction, refreshAfterDraftChange, t]);
 
@@ -335,6 +337,11 @@ export function useMailListActions({
     const vaultMessages = selected.filter(message => message.source === 'vault');
     if (action === 'archive' && vaultMessages.length > 0) {
       toast.error(t('mail.draft_archive_unavailable'));
+      return;
+    }
+    if (action === 'archive' && selectedIds.size === 1 && selected.length === 1 && selected[0]) {
+      setSelectedIds(new Set());
+      await handleInlineAction(null, action, selected[0]);
       return;
     }
     const changesDrafts = isDrafts || vaultMessages.length > 0;
@@ -431,7 +438,7 @@ export function useMailListActions({
       }));
     }
     onBatchDone?.();
-  }, [account, folder, isDrafts, messages, onBatchDone, purgeMessagesFromCaches, refreshAfterDraftChange, selectedIds, setMessages, setSelectedIds, t]);
+  }, [account, folder, handleInlineAction, isDrafts, messages, onBatchDone, purgeMessagesFromCaches, refreshAfterDraftChange, selectedIds, setMessages, setSelectedIds, t]);
 
   const handleBatchActionWithConfirm = useCallback((action: MailListAction): void => {
     if (selectedIds.size === 0) return;

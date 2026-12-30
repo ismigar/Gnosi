@@ -1,9 +1,9 @@
 import { focusMailList, subscribeReaderKeys } from '../readerKeyboard';
-import { observeMailRemovals, type ArchiveDecision, type MailRemoval } from '../mailChanges';
+import { observeMailRemovals, undoOrder, type ArchiveDecision, type MailRemoval } from '../mailChanges';
 import { currentRequestContext } from '../../../shared/api/request-context';
 import type { MailNotificationLink } from '../../../shared/notifications/notificationLink';
 import { useVisitState } from '../../../shared/routing/visits';
-import { createElement, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { readStorage, writeStorage } from '../../../shared/platform/browser-storage';
@@ -19,8 +19,7 @@ import {
   type MailView,
 } from '../../../shared/api/mail';
 import { queryClient } from '../../../shared/api/query-client';
-import { subscribeWindowEvent } from '../../../shared/platform/browser-events';
-import { MailUndoToast } from './MailUndoToast';
+import { offerMailUndo, subscribeMailUndo } from './mailUndo';
 import {
   isSameMailMessage,
   mailMessageIdentity,
@@ -213,7 +212,6 @@ export function useMailPageController(notification?: MailNotificationLink): Mail
     'mail.load_accounts_error',
     'Could not load mail accounts',
   ));
-  const undoRef = useRef<(MailUndoAction & { archive?: ArchiveDecision }) | null>(null);
 
   const showMailboxSidebar = sidebarState.compact === isCompact
     ? sidebarState.open
@@ -254,13 +252,9 @@ export function useMailPageController(notification?: MailNotificationLink): Mail
     };
   }, [loadAccountsError, scope]);
 
-  const executeUndo = useCallback(async () => {
-    const action = undoRef.current;
-    if (!action) return;
-    undoRef.current = null;
-    toast.dismiss('undo-toast');
-    if (action.archive) {
-      action.archive.cancel();
+  const executeUndo = useCallback(async (action: MailUndoAction, archive?: ArchiveDecision) => {
+    if (archive) {
+      archive.cancel();
       toast.success(t('mail.undo_success', 'Action undone'));
       return;
     }
@@ -293,25 +287,16 @@ export function useMailPageController(notification?: MailNotificationLink): Mail
       imap_folder: extra.imap_folder,
       imap_uid: extra.imap_uid,
     });
-    undoRef.current?.archive?.commit();
-    const action = { email, identity, mailId, type, ...extra, archive };
-    undoRef.current = action;
-    setTimeout(() => {
-      if (undoRef.current !== action) return;
-      undoRef.current = null;
-      archive?.commit();
-      toast.dismiss('undo-toast');
-    }, 8000);
-    const label = type === 'trash'
-      ? t('mail.undo_label_trashed', 'Deleted')
-      : t('mail.undo_label_archived', 'Archived');
-    toast(createElement(MailUndoToast, {
-      label,
-      onUndo: () => {
-        if (undoRef.current === action) void executeUndo();
-      },
+    const action = { email, identity, mailId, type, ...extra };
+    offerMailUndo({
+      order: undoOrder(mail),
+      label: type === 'trash'
+        ? t('mail.undo_label_trashed', 'Deleted')
+        : t('mail.undo_label_archived', 'Archived'),
       undoLabel: t('common.undo', 'Undo'),
-    }), { duration: 8000, id: 'undo-toast' });
+      undo: () => { void executeUndo(action, archive); },
+      commit: archive?.commit,
+    });
   }, [executeUndo, t]);
 
   const offerArchiveUndo = useEffectEvent((removal: MailRemoval) => {
@@ -326,35 +311,10 @@ export function useMailPageController(notification?: MailNotificationLink): Mail
     const stop = observeMailRemovals((removal, status) => {
       if (status === 'pending' && removal.scope === origin) offerArchiveUndo(removal);
     });
-    const finish = () => {
-      const action = undoRef.current;
-      if (!action) return;
-      undoRef.current = null;
-      action.archive?.commit();
-      toast.dismiss('undo-toast');
-    };
-    const stopHiding = subscribeWindowEvent('pagehide', finish);
-    return () => { stop(); stopHiding(); finish(); };
+    return stop;
   }, [scope]);
 
-  useEffect(() => subscribeWindowEvent('keydown', (event) => {
-    if (
-      (event.metaKey || event.ctrlKey)
-      && (event.key === 'z' || event.key === 'Z')
-      && !event.shiftKey
-    ) {
-      const activeElement = document.activeElement;
-      if (
-        activeElement instanceof HTMLElement
-        && (
-          ['INPUT', 'TEXTAREA'].includes(activeElement.tagName)
-          || activeElement.isContentEditable
-        )
-      ) return;
-      event.preventDefault();
-      void executeUndo();
-    }
-  }), [executeUndo]);
+  useEffect(subscribeMailUndo, []);
 
   const restoreListFocus = useRef(false);
   useLayoutEffect(() => {
