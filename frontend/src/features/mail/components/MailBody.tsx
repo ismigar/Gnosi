@@ -1,5 +1,5 @@
 import { readerScrollKeys } from '../readerKeyboard';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -188,7 +188,15 @@ export function MailBody({
   const identity = JSON.stringify([preferences.scope, account, folder, messageId, sender, imageContext?.manualOnly]);
   const [allowedOnce, setAllowedOnce] = useState<string | null>(null);
   const loadAll = !waitingForThread && (automatic || allowedOnce === identity);
-  const frameKey = identity + String(loadAll) + String(waitingForThread);
+  // Authorization can change after the HTML is visible. Notify only the
+  // image placeholders. A new document would lose selection and scroll.
+  const frameKey = JSON.stringify([preferences.scope, account, folder, messageId, imageVersion]);
+  const access = useRef({ waitingForThread, loadAll });
+  const imageUpdates = useRef(new Set<() => void>());
+  useLayoutEffect(() => {
+    access.current = { waitingForThread, loadAll };
+    imageUpdates.current.forEach(update => { update(); });
+  }, [waitingForThread, loadAll]);
   const [darkPreference, setDarkPreference] = useState(readMailDarkBody);
   const designed = useMemo(() => hasMailDesign(bodyHtml ?? ''), [bodyHtml]);
   const darkBody = darkPreference && !designed;
@@ -227,7 +235,7 @@ export function MailBody({
     };
   }, [bodyHtml]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const iframe = iframeRef.current;
     if (!bodyHtml || !iframe) return undefined;
     const abortController = new AbortController();
@@ -251,7 +259,7 @@ export function MailBody({
         const saved = key ? imageCache?.get(key) : null;
         // Rehydrate previously decoded bytes only. A new download requires
         // this visit's thread headers and permission, even on a cache miss.
-        if (waitingForThread && (!automatic || !saved)) return { error: 'blocked' as const };
+        if (access.current.waitingForThread && (!automatic || !saved)) return { error: 'blocked' as const };
         const body = saved ?? await loadImage(source);
         if (abortController.signal.aborted) return { error: 'unavailable' as const };
         const objectUrl = URL.createObjectURL(body);
@@ -326,8 +334,13 @@ export function MailBody({
           anchor.rel = 'noopener noreferrer';
         }
         recoveryCleanups.push(installRemoteMailImageRecovery(document, {
-          loadAll,
-          waitingForThread,
+          get loadAll() { return access.current.loadAll; },
+          get waitingForThread() { return access.current.waitingForThread; },
+          subscribeAccess(update) {
+            const updates = imageUpdates.current;
+            updates.add(update);
+            return () => { updates.delete(update); };
+          },
           canRestore: token => {
             const source = renderedBody.remoteSources.get(token);
             const key = source && cacheKey(source);
@@ -378,8 +391,6 @@ export function MailBody({
     frameKey,
     identity,
     automatic,
-    loadAll,
-    waitingForThread,
     remoteImageBlockedLabel,
     remoteImageBlockedDetail,
     remoteImageOpenOriginalLabel,

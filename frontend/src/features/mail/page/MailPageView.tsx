@@ -1,12 +1,13 @@
 import { MailPreload, useMailPreload } from '../components/useMailPreload';
 import { mailWindow } from '../components/mailReadAhead';
 import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
-import { lazy, Suspense, useEffect, useCallback, useMemo, type ComponentType } from 'react';
+import { lazy, Suspense, useEffect, useCallback, useMemo, useState, type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Inbox, PanelLeft, TriangleAlert } from 'lucide-react';
 
 import { AppHeader } from '../../../shared/ui/layout/AppHeader';
 import { useCloseActiveSurface } from '../../../shared/platform/close-active-surface';
+import type { MailViewerProps } from '../components/mailViewerTypes';
 import MailList from '../components/MailList';
 import MailSidebar from '../components/MailSidebar';
 import { MailViewerEmpty } from '../components/MailViewerEmpty';
@@ -25,15 +26,26 @@ import type {
 
 const MailComposer = lazy(() => import('../components/MailComposer'));
 const importReader = () => import('../components/MailViewer');
+let preparedReader: ComponentType<MailViewerProps> | undefined;
 let pendingReader: ReturnType<typeof importReader> | undefined;
 function loadReader() {
-  pendingReader ??= importReader().catch((error: unknown) => {
+  pendingReader ??= importReader().then(module => {
+    preparedReader = module.default;
+    return module;
+  }).catch((error: unknown) => {
     pendingReader = undefined;
     throw error;
   });
   return pendingReader;
 }
-const MailViewer = lazy(loadReader);
+const LazyReader = lazy(loadReader);
+
+function MailViewer(props: MailViewerProps) {
+  // A first render of React.lazy suspends even for a resolved import. Keep
+  // the chosen component stable if the code finishes loading during a read.
+  const [Reader] = useState(() => preparedReader ?? LazyReader);
+  return <Reader {...props} />;
+}
 
 interface MailSidebarBoundaryProps {
   readonly hiddenAccounts?: readonly string[];

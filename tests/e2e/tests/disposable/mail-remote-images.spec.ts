@@ -131,7 +131,15 @@ test('remote images wait for permission and remember only the chosen sender', as
     await expect(once).toHaveCount(0);
     await expect(frame.locator('.gnosi-remote-image-recover')).toHaveCount(0);
     expect(images).toHaveLength(before);
+    const original = await detail.locator('iframe').evaluateHandle((element: HTMLIFrameElement) =>
+      element.contentDocument?.body);
     threadReplies.get(label)!();
+    // An approved source loads in place. A warning must reveal manual controls
+    // in the same document without authorizing any new traffic.
+    await expect(frame.locator('img[data-gnosi-remote-image="loaded"], .gnosi-remote-image-recover').first()).toBeAttached();
+    expect(await detail.locator('iframe').evaluate((element: HTMLIFrameElement, before) =>
+      !!before && element.contentDocument?.body === before, original)).toBe(true);
+    await original.dispose();
   };
   for (const label of ['Junk in list', 'Junk in thread']) {
     await delayedThread(label);
