@@ -195,3 +195,24 @@ for (const kind of ['news', 'mail']) {
     assert.equal(runtime.windows.length, 2);
   });
 }
+
+test('only confirmed numeric contact calls from trusted windows reach the phone handler', async () => {
+  for (const response of [0, 1]) {
+    const prompts = [];
+    const runtime = loadMainRuntime({ isDev: false, showMessageBox: async (_, options) => {
+      prompts.push(options.message);
+      return { response };
+    } });
+    const window = runtime.createWindow();
+    window.webContents.mainFrame.url = 'https://example.invalid';
+    window.openHandler({ url: 'tel:1234' });
+    window.webContents.mainFrame.url = 'app://gnosi/index.html';
+    for (const url of ['tel:*123#', 'tel:123;456', 'tel:123?test', 'tel:+34600000001']) {
+      assert.equal(window.openHandler({ url }).action, 'deny');
+    }
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(prompts.length, 1);
+    assert.match(prompts[0], /\+34600000001/);
+    assert.equal(runtime.calls.some(call => call.external === 'tel:+34600000001'), response === 0);
+  }
+});

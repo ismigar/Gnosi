@@ -466,6 +466,17 @@ function createWindow(readerFragment = null) {
     const reader = /^app:\/\/gnosi\/index\.html#((?:news|mail)-reader=[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/.exec(url);
     if (!isDev && reader && canUseMainWindows() && isTrustedRendererUrl(window.webContents.getURL(), false)) {
       createWindow(reader[1]);
+    } else if (/^tel:\+?[0-9]{1,15}$/.test(url) && isTrustedRendererUrl(window.webContents.getURL(), isDev)) {
+      const [call, cancel, failed] = {
+        ca: ['Truca', 'Cancel·la', 'No s’ha pogut obrir l’aplicació de trucades.'],
+        es: ['Llamar', 'Cancelar', 'No se ha podido abrir la aplicación de llamadas.'],
+        fr: ['Appeler', 'Annuler', 'Impossible d’ouvrir l’application d’appel.'],
+      }[app.getLocale().slice(0, 2)] || ['Call', 'Cancel', 'Could not open the calling app.'];
+      void dialog.showMessageBox(window, {
+        type: 'question', message: call + ' · ' + url.slice(4), buttons: [call, cancel], defaultId: 1, cancelId: 1,
+      }).then(({ response }) => {
+        if (response === 0 && !window.isDestroyed()) return shell.openExternal(url);
+      }).catch(() => dialog.showErrorBox('Gnosi', failed));
     } else if (url.startsWith('http:') || url.startsWith('https:')) {
       void shell.openExternal(url).catch((err) => {
         log('Failed to open external URL:', err.message);
