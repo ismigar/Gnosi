@@ -50,7 +50,8 @@ function describeError(error: unknown): string {
 
 /** Coordinate the contact master list, details, and editor panes. */
 export default function ContactsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language;
   const { isEnabled } = usePlugins();
   const [recipient, setRecipient] = useState('');
   const [selectedId, setSelectedId] = useVisitState('contacts.id', () => new URLSearchParams(window.location.search).get('contact'));
@@ -72,8 +73,10 @@ export default function ContactsPage() {
     [integrationsQuery.data],
   );
   const groups = useMemo(() => groupContacts(contactsQuery.data ?? []), [contactsQuery.data]);
+  const sources = useMemo(() => [...new Set(contactsQuery.data?.map(item => item.source))].sort(), [contactsQuery.data]);
+  const order = useMemo(() => new Intl.Collator(locale, { sensitivity: 'base' }), [locale]);
   const contacts = useMemo(() => groups.filter(group => matchesFilter(group.members, filter))
-    .map(group => group.contact), [groups, filter]);
+    .map(group => group.contact).sort((a, b) => order.compare(a.name, b.name)), [groups, filter, order]);
   const selectedGroup = groups.find(group => group.members.some(item => item.id === selectedId));
   const selectedContact = selectedGroup?.members.find(item => item.id === selectedId)
     ?? (selection?.id === selectedId ? selection : null);
@@ -161,7 +164,7 @@ export default function ContactsPage() {
       <AppHeader icon={Users} title={t('contacts.title', 'Contacts')}>
         <button
           type="button"
-          disabled={Boolean(recipient)}
+          disabled={Boolean(recipient) || isEditing}
           onClick={handleCreateNew}
           className="gnosi-button gnosi-button--primary hover:opacity-90"
         >
@@ -171,9 +174,10 @@ export default function ContactsPage() {
       </AppHeader>
 
       <div className="contacts-split">
-        <div inert={Boolean(recipient)} className={`contacts-master ${hasActivePane ? 'contacts-master--inactive' : ''}`}>
+        <div inert={Boolean(recipient) || isEditing} className={`contacts-master ${hasActivePane ? 'contacts-master--inactive' : ''}`}>
           <div className="flex-1 overflow-hidden">
             <ContactList
+              sources={sources}
               contacts={contacts}
               selectedId={displayedContact?.id}
               onSelect={(row) => { handleSelectContact(groups.find(group => group.contact === row)?.members[0] ?? row); }}
@@ -220,10 +224,10 @@ export default function ContactsPage() {
               : (
                   <div className="h-full flex items-center justify-center p-10 text-center">
                     <div>
-                      <div className="mb-4 inline-flex p-6 rounded-full border border-dashed border-[var(--border-primary)]">
-                        <Users size={48} strokeWidth={1} className="text-[var(--text-secondary)]" />
+                      <div className="mb-3 inline-flex text-[var(--text-secondary)]">
+                        <Users size={32} strokeWidth={1} className="text-[var(--text-secondary)]" />
                       </div>
-                      <p className="text-base text-[var(--text-secondary)]">
+                      <p className="text-sm text-[var(--text-secondary)]">
                         {t(
                           'contacts.select_hint',
                           'Select a contact to view details',

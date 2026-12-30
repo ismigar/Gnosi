@@ -1,7 +1,6 @@
 import type { SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-    ArrowLeft,
     ChevronLeft,
     Mail,
     MapPin,
@@ -40,7 +39,7 @@ export default function ContactForm({
     const { formData } = controller;
     const handleSubmit = (event: SyntheticEvent<HTMLFormElement, SubmitEvent>): void => {
         event.preventDefault();
-        if (!formData.name) return;
+        if (!formData.name.trim()) return;
         onSave(controller.toWriteInput());
     };
     const emailLabels = [
@@ -54,54 +53,22 @@ export default function ContactForm({
     ];
 
     return (
-        <div className="contact-form" style={{ padding: '40px', maxWidth: '800px', margin: '0 auto', color: 'var(--text-primary)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '40px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    {onBack && (
-                        <button
-                            onClick={onBack}
-                            style={{
-                                padding: '8px',
-                                background: 'transparent',
-                                color: 'var(--text-secondary)',
-                                border: 'none',
-                                borderRadius: '8px',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                transition: 'all 0.2s',
-                            }}
-                            title={t('common.back', "Back")}
-                        >
-                            <ChevronLeft size={20} />
+        <div className="contact-form mx-auto max-w-[780px] px-4 pb-6 text-[var(--text-primary)] sm:px-7">
+            <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+                <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-primary)] bg-[var(--bg-primary)] py-3">
+                    <div className="flex items-center gap-2">
+                        {onBack && <button type="button" onClick={onBack} className="gnosi-icon-button" title={t('common.back', 'Back')}>
+                            <ChevronLeft size={18} />
+                        </button>}
+                        <h2 className="text-base font-semibold">{contact ? t('contacts.edit_title', 'Edit Contact') : t('contacts.new_title', 'New Contact')}</h2>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                        <button type="button" className="gnosi-button gnosi-button--secondary" onClick={onCancel}>{t('common.btn.cancel', 'Cancel')}</button>
+                        <button type="submit" className="gnosi-button gnosi-button--primary" disabled={!formData.name.trim()}>
+                            <Save size={15} />{contact ? t('common.btn.save_changes', 'Save Changes') : t('contacts.btn_create', 'Create Contact')}
                         </button>
-                    )}
-                    <h2 style={{ margin: 0, fontSize: '24px', fontWeight: '700', color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
-                        {contact ? t('contacts.edit_title', "Edit Contact") : t('contacts.new_title', "New Contact")}
-                    </h2>
+                    </div>
                 </div>
-                <button
-                    onClick={onCancel}
-                    style={{
-                        padding: '8px 16px',
-                        background: 'transparent',
-                        color: 'var(--text-tertiary)',
-                        border: '1px solid var(--border-primary)',
-                        borderRadius: '8px',
-                        fontSize: '13px',
-                        fontWeight: '600',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        transition: 'all 0.2s',
-                    }}
-                >
-                    <ArrowLeft size={16} /> {t('common.btn.cancel', "Cancel")}
-                </button>
-            </div>
-            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
                 <ContactIdentityFields
                     accounts={contactAccounts}
                     formData={formData}
@@ -161,30 +128,6 @@ export default function ContactForm({
                     onAdd={controller.addTag}
                     onRemove={controller.removeTag}
                 />
-                <div style={{ display: 'flex', gap: '16px', marginTop: '24px', paddingTop: '32px', borderTop: '1px solid var(--border-primary)' }}>
-                    <button
-                        type="submit"
-                        style={{
-                            flex: 1,
-                            padding: '14px',
-                            background: 'var(--gnosi-action-bg)',
-                            color: 'white',
-                            borderRadius: '10px',
-                            border: 'none',
-                            fontWeight: '700',
-                            fontSize: '15px',
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '10px',
-                            transition: 'all 0.2s',
-                        }}
-                    >
-                        <Save size={18} />
-                        {contact ? t('common.btn.save_changes', "Save Changes") : t('contacts.btn_create', "Create Contact")}
-                    </button>
-                </div>
             </form>
         </div>
     );

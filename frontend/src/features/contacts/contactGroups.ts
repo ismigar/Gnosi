@@ -12,19 +12,33 @@ function key(field: ContactMultiField, value: string) {
 function fields(contact: Contact, field: ContactMultiField) {
   const values = contactFieldItems(contact[field]);
   const primary = contact[single[field]];
-  if (primary) values.push({ value: primary, label: 'other' });
+  if (primary && !values.some(item => key(field, item.value) === key(field, primary))) {
+    values.push({ value: primary, label: '' });
+  }
   return values.filter(({ value }) => value.trim() &&
     (field !== 'emails' || normalize(value) !== 'no-email@placeholder.local'));
 }
 
+function labelId(item: { label: string; customLabel?: string }) {
+  return item.label === 'other' && item.customLabel ? 'custom:' + item.customLabel : item.label;
+}
+
+export function originalFields(item: Contact, field: ContactMultiField) {
+  const values = fields(item, field);
+  return [...new Map(values.map(value => [JSON.stringify([key(field, value.value), labelId(value)]), value])).values()];
+}
+
 function combined(items: Contact[], field: ContactMultiField) {
-  const seen = new Set<string>();
-  return items.flatMap(item => fields(item, field)).flatMap(item => {
+  const unique = new Map<string, { value: string; label: string; customLabel?: string }>();
+  for (const item of items.flatMap(contact => fields(contact, field))) {
     const id = key(field, item.value);
-    if (seen.has(id)) return [];
-    seen.add(id);
-    return [{ ...item }];
-  });
+    const previous = unique.get(id);
+    if (!previous?.label) unique.set(id, { ...item });
+    else if (item.label && labelId(previous) !== labelId(item)) {
+      unique.set(id, { value: previous.value, label: '—' });
+    }
+  }
+  return [...unique.values()].map(item => ({ ...item, label: item.label || '—' }));
 }
 
 function identifiers(contact: Contact) {
@@ -97,14 +111,25 @@ export function groupContacts(contacts: Contact[]) {
 
 export function matchesFilter(members: Contact[], filter: ContactQuery) {
   const query = normalize(filter.search ?? '');
-  return (!filter.type || members.some(item => item.type === filter.type)) &&
-    (!query || members.some(item => [item.name, item.company, ...fields(item, 'emails').map(field => field.value)]
-      .some(value => value && normalize(value).includes(query))));
+  const digits = phoneKey(query);
+  return (!filter.source || members.some(item => item.source === filter.source)) &&
+    (!filter.type || members.some(item => item.type === filter.type)) &&
+    (!query || members.some(item => [item.name, item.company, item.job_title, ...contactTags(item.tags), ...fields(item, 'emails').map(field => field.value)]
+      .some(value => value && normalize(value).includes(query)) || (digits && fields(item, 'phones').some(phone => phoneKey(phone.value).includes(digits)))));
 }
 
 export function differences(members: Contact[]) {
   const columns = ['name', 'company', 'job_title', 'type', 'notes', 'photo_url', 'emails', 'phones', 'addresses'] as const;
   return columns.filter(column => {
+    if (column === 'emails' || column === 'phones' || column === 'addresses') {
+      const labels = new Map<string, string>();
+      for (const entry of members.flatMap(item => originalFields(item, column))) {
+        if (!entry.label) continue;
+        const id = key(column, entry.value);
+        if (labels.has(id) && labels.get(id) !== labelId(entry)) return true;
+        labels.set(id, labelId(entry));
+      }
+    }
     const values = members.map(item => {
       if (column === 'emails' || column === 'phones' || column === 'addresses') {
         return combined([item], column).map(field => key(column, field.value)).sort().join('\n');
@@ -113,11 +138,4 @@ export function differences(members: Contact[]) {
     });
     return new Set(values.filter(Boolean)).size > 1;
   });
-}
-
-export function originalValues(item: Contact, field: ReturnType<typeof differences>[number]) {
-  if (field === 'emails' || field === 'phones' || field === 'addresses') {
-    return combined([item], field).map(value => value.value).join('\n');
-  }
-  return item[field];
 }

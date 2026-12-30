@@ -3896,6 +3896,8 @@
     "send_email": "Send email",
     "call": "Call",
     "configure_mail": "Connect a mail account in Settings to send messages.",
+    "all_sources": "All sources",
+    "no_matches": "No matching contacts",
     "source_differences": "Values that differ by account",
     "source_local": "Gnosi (Local)",
     "last_synced_label": "Last synced",

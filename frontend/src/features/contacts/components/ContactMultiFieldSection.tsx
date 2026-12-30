@@ -46,7 +46,7 @@ export function ContactMultiFieldSection({
 }: ContactMultiFieldSectionProps) {
     const { t } = useTranslation();
     return (
-        <div style={{ background: 'rgba(255,255,255,0.01)', padding: '20px', borderRadius: '12px', border: '1px solid var(--border-primary)' }}>
+        <div className="border-t border-[var(--border-primary)] pt-3">
             <div style={sectionTitleStyle}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     {icon} {title}
@@ -56,19 +56,7 @@ export function ContactMultiFieldSection({
                     onClick={() => {
                         onAdd(field);
                     }}
-                    style={{
-                        padding: '4px 8px',
-                        background: 'var(--sidebar-item-active)',
-                        color: 'var(--gnosi-blue)',
-                        border: 'none',
-                        borderRadius: '6px',
-                        fontSize: '11px',
-                        fontWeight: '700',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                    }}
+                    className="gnosi-button gnosi-button--secondary"
                 >
                     <Plus size={12} /> {t('common.btn.add', "Add")}
                 </button>
@@ -76,7 +64,7 @@ export function ContactMultiFieldSection({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 {items.map((item, index) => (
                     <div key={index} style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-                        <select
+                        <select aria-label={title}
                             value={item.label}
                             onChange={(event) => {
                                 onChange(field, index, 'label', event.target.value);
@@ -99,7 +87,7 @@ export function ContactMultiFieldSection({
                             />
                         )}
                         <input
-                            type={inputType}
+                            type={inputType} aria-label={title}
                             value={item.value}
                             onChange={(event) => {
                                 onChange(field, index, 'value', event.target.value);
@@ -114,14 +102,8 @@ export function ContactMultiFieldSection({
                                 onClick={() => {
                                     onRemove(field, index);
                                 }}
-                                style={{
-                                    padding: '8px',
-                                    background: 'transparent',
-                                    color: 'var(--text-tertiary)',
-                                    border: 'none',
-                                    cursor: 'pointer',
-                                    opacity: 0.6,
-                                }}
+                                aria-label={t('common.btn.delete', 'Delete') + ' · ' + title}
+                                className="gnosi-icon-button"
                             >
                                 <Trash2 size={16} />
                             </button>

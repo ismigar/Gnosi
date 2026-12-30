@@ -5368,6 +5368,8 @@
     "send_email": "Envoyer un e-mail",
     "call": "Appeler",
     "configure_mail": "Connectez un compte de messagerie dans les paramètres pour envoyer des messages.",
+    "all_sources": "Toutes les sources",
+    "no_matches": "Aucun contact trouvé",
     "source_differences": "Données qui varient selon le compte",
     "source_local": "Gnosi (Local)",
     "last_synced_label": "Dernière synchronisation",

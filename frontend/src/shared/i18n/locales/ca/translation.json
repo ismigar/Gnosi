@@ -3922,6 +3922,8 @@
     "send_email": "Envia un correu",
     "call": "Truca",
     "configure_mail": "Connecta un compte de correu a la configuració per enviar missatges.",
+    "all_sources": "Tots els orígens",
+    "no_matches": "No s’ha trobat cap contacte",
     "source_differences": "Dades que varien segons el compte",
     "source_local": "Gnosi (Local)",
     "last_synced_label": "Darrera sincronització",

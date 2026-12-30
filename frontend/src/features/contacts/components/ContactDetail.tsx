@@ -29,12 +29,7 @@ export default function ContactDetail({
     return (
         <div
             className="contact-detail"
-            style={{
-                padding: '40px',
-                maxWidth: '1000px',
-                margin: '0 auto',
-                color: 'var(--text-primary)',
-            }}
+            style={{ padding: 'clamp(16px, 3vw, 36px)', maxWidth: '780px', margin: '0 auto', color: 'var(--text-primary)', overflowWrap: 'anywhere' }}
         >
             <ContactDetailHeader
                 contact={contact}
@@ -43,19 +38,12 @@ export default function ContactDetail({
                 hideActions={members.length > 1}
                 onEdit={() => { onEdit(contact); }}
             />
-            <div
-                className="contact-detail__grid"
-                style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-                    gap: '32px',
-                }}
-            >
+            <div className="contact-detail__grid">
                 <ContactDetailInfo contact={contact} compose={compose} />
                 <ContactDetailAdditional contact={contact} />
             </div>
             {members.length > 1
-                ? <ContactOrigins compose={compose} members={members} onEdit={onEdit} onDelete={onDelete} />
+                ? <ContactOrigins members={members} onEdit={onEdit} onDelete={onDelete} />
                 : <ContactDetailMetadata contact={contact} />}
         </div>
     );

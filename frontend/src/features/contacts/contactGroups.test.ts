@@ -38,3 +38,15 @@ it('links secondary emails and formatted phones, retaining complementary data an
   expect(matchesFilter(members, { search: 'absent' })).toBe(false);
   expect(items[0]?.address).toBeNull();
 });
+
+it('retains per-source labels for one number, email and address', () => {
+  const members = ['home', 'work'].map(label => record(label, {
+    phones: [{ label, value: '123456789' }],
+    emails: [{ label, value: 'ada@example.org' }],
+    addresses: [{ label: 'other', customLabel: label, value: 'Main Road' }],
+  }));
+  expect(groupContacts(members)[0]?.contact.phones).toHaveLength(1);
+  expect(differences(members)).toEqual(['emails', 'phones', 'addresses']);
+  expect(matchesFilter(members, { source: 'work', search: '123 456' })).toBe(true);
+  expect(matchesFilter(members, { source: 'other' })).toBe(false);
+});

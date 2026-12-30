@@ -45,17 +45,7 @@ export function ContactTagsSection({
                 <button
                     type="button"
                     onClick={addTag}
-                    style={{
-                        padding: '0 24px',
-                        borderRadius: '8px',
-                        background: 'rgba(255,255,255,0.04)',
-                        color: 'var(--text-primary)',
-                        border: '1px solid var(--border-primary)',
-                        fontWeight: '600',
-                        fontSize: '13px',
-                        cursor: 'pointer',
-                        transition: 'all 0.2s',
-                    }}
+                    className="gnosi-button gnosi-button--secondary"
                 >
                     {t('common.btn.add', "Add")}
                 </button>
@@ -79,13 +69,10 @@ export function ContactTagsSection({
                             }}
                         >
                             {tag}
-                            <X
-                                size={12}
-                                onClick={() => {
-                                    onRemove(tag);
-                                }}
-                                style={{ cursor: 'pointer', opacity: 0.6 }}
-                            />
+                            <button type="button" aria-label={t('common.btn.delete', 'Delete') + ' · ' + tag}
+                                className="gnosi-icon-button" onClick={() => { onRemove(tag); }}>
+                                <X size={12} />
+                            </button>
                         </span>
                     ))}
                 </div>

@@ -4,8 +4,8 @@ import { expect, it, vi } from 'vitest';
 import ContactsPage from './ContactsPage';
 
 const records = [
-  { id: 'a', source: 'first@test.org', name: 'Ada', email: 'ADA@test.org', company: 'Engines', type: 'b2b' },
-  { id: 'b', source: 'second@test.org', name: 'Ada', email: 'ada@test.org', company: 'Machines', phone: '123456789', type: 'b2b' },
+  { id: 'a', source: 'first@test.org', name: 'Ada', email: 'ADA@test.org', company: 'Engines', emails: [{ label: 'home', value: 'ADA@test.org' }], type: 'b2b' },
+  { id: 'b', source: 'second@test.org', name: 'Ada', email: 'ada@test.org', company: 'Machines', emails: [{ label: 'work', value: 'ada@test.org' }], phone: '123456789', type: 'b2b' },
 ];
 vi.mock('../../shared/plugins/usePlugins', () => ({ usePlugins: () => ({ isEnabled: () => true }) }));
 vi.mock('../mail', () => ({
@@ -20,7 +20,7 @@ vi.mock('../../shared/api/useContactsData', () => ({
   useContacts: () => ({ data: records }),
   useCreateContact: vi.fn(), useDeleteContact: vi.fn(), useUpdateContact: vi.fn(),
 }));
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (_key: string, fallback: string) => fallback }) }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ i18n: { language: 'en' }, t: (_key: string, fallback: string) => fallback }) }));
 
 it('shows one row, both sources and companies, and edits only the chosen original', () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -42,8 +42,12 @@ it('shows one row, both sources and companies, and edits only the chosen origina
     for (const value of ['first@test.org', 'second@test.org', 'Engines', 'Machines', '123456789']) {
       expect(detail.textContent).toContain(value);
     }
+    expect(detail.querySelectorAll('a[href^="mailto:"]')).toHaveLength(1);
+    expect(detail.querySelector('section')?.textContent).toContain('Home');
+    expect(detail.querySelector('section')?.textContent).toContain('Work');
     const edits = [...detail.querySelectorAll('button')].filter(button => button.textContent.includes('Edit'));
     act(() => edits[0]?.click());
+    expect(host.querySelector<HTMLSelectElement>('select[name=source]')?.value).toBe('first@test.org');
     expect(host.querySelector<HTMLInputElement>('input[name=company]')?.value).toBe('Engines');
     expect([...host.querySelectorAll('input')].some(input => input.value === '123456789')).toBe(false);
   } finally {

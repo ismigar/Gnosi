@@ -3862,6 +3862,8 @@
     "send_email": "Enviar correo",
     "call": "Llamar",
     "configure_mail": "Conecta una cuenta de correo en la configuración para enviar mensajes.",
+    "all_sources": "Todos los orígenes",
+    "no_matches": "No se han encontrado contactos",
     "source_differences": "Datos que varían según la cuenta",
     "source_local": "Gnosi (Local)",
     "last_synced_label": "Última sincronización",
