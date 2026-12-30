@@ -1,8 +1,10 @@
+import { Map as MapIcon } from 'lucide-react';
 import { useState } from 'react';
 import type { FocusEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export interface ControlsProps {
+    readonly minimap?: { open: boolean; toggle: () => void };
     readonly legend?: ReactNode;
     readonly onCenter: () => void;
     readonly onFullscreen: () => void;
@@ -15,6 +17,7 @@ export function Controls({
     onZoomOut,
     onCenter,
     onFullscreen,
+    minimap,
     legend,
 }: ControlsProps) {
     const { t } = useTranslation();
@@ -67,6 +70,17 @@ export function Controls({
                         {legend}
                     </div>
                 </div>
+            )}
+            {minimap && (
+                <button
+                    type="button"
+                    title={t('graph.controls.minimap', 'Minimap')}
+                    aria-label={t('graph.controls.minimap', 'Minimap')}
+                    aria-expanded={minimap.open}
+                    onClick={minimap.toggle}
+                >
+                    <MapIcon className="mx-auto" size={16} aria-hidden />
+                </button>
             )}
             <button id="btn-fullscreen" title={t('graph.controls.fullscreen', "Fullscreen")} onClick={onFullscreen}>⛶</button>
             <button

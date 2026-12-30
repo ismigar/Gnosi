@@ -167,7 +167,7 @@ export default function ContactForm({
                         style={{
                             flex: 1,
                             padding: '14px',
-                            background: 'var(--gnosi-blue)',
+                            background: 'var(--gnosi-action-bg)',
                             color: 'white',
                             borderRadius: '10px',
                             border: 'none',
@@ -178,7 +178,6 @@ export default function ContactForm({
                             alignItems: 'center',
                             justifyContent: 'center',
                             gap: '10px',
-                            boxShadow: '0 4px 20px rgba(59, 130, 246, 0.25)',
                             transition: 'all 0.2s',
                         }}
                     >

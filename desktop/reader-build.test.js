@@ -124,3 +124,14 @@ test('automatic setup leaves a different reader checkout untouched', t => {
   assert.match(result.stderr, /revision mismatch/);
   assert.ok(!fs.existsSync(path.join(root, 'trace')));
 });
+
+test('refreshes the embedding host without rebuilding cached reader assets', t => {
+  const { root, run, write } = buildFixture(t);
+  assert.equal(run().status, 0);
+  const trace = fs.readFileSync(path.join(root, 'trace'), 'utf8');
+  write('frontend/src/features/reader/zotero/zotero-host.html', 'updated host');
+  const result = run({}, true);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(fs.readFileSync(path.join(root, 'frontend/public/zotero-reader/host.html'), 'utf8'), 'updated host');
+  assert.equal(fs.readFileSync(path.join(root, 'trace'), 'utf8'), trace);
+});

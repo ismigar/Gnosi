@@ -52,7 +52,7 @@ export function EmptyEmbed({
       <div className="flex gap-2 flex-wrap justify-center">
         <button
           onClick={onPickVault}
-          className="px-3 py-2 text-xs font-medium rounded-lg bg-[var(--gnosi-primary)] text-white hover:opacity-90 flex items-center gap-1.5"
+          className="px-3 py-2 text-xs font-medium rounded-lg bg-[var(--gnosi-action-bg)] text-white hover:opacity-90 flex items-center gap-1.5"
         >
           <FolderOpen size={14} />
           {t('editor.embed_pick_file', { defaultValue: 'Choose file…' })}
@@ -104,7 +104,7 @@ export function MissingEmbed({
       </div>
       <button
         onClick={onRelink}
-        className="px-3 py-2 text-xs font-medium rounded-lg bg-[var(--gnosi-primary)] text-white hover:opacity-90 flex items-center gap-1.5"
+        className="px-3 py-2 text-xs font-medium rounded-lg bg-[var(--gnosi-action-bg)] text-white hover:opacity-90 flex items-center gap-1.5"
       >
         <RefreshCw size={14} />
         {t('editor.embed_relink', { defaultValue: 'Re-link' })}

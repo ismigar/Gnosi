@@ -112,6 +112,27 @@ describe('VaultGallery', () => {
         expect(mocks.onNoteSelect).toHaveBeenCalledExactlyOnceWith('page-1');
     });
 
+    it('keeps the complete title and separate selection and open actions on cards without artwork', () => {
+        const title = 'Presentation of the neighbourhood project';
+        act(() => {
+            root.render(<VaultGallery activeView={{ galleryPreview: 'cover' }}
+                notes={[{ id: 'page-1', title, metadata: {} }]} onNoteSelect={mocks.onNoteSelect} />);
+        });
+        const heading = container.querySelector('h3');
+        expect(heading?.title).toBe(title);
+        expect(heading?.textContent).toBe(title);
+        const row = heading?.parentElement;
+        const selection = row?.querySelector<HTMLInputElement>('input[type="checkbox"][aria-label]');
+        const open = row?.querySelector<HTMLButtonElement>('[aria-label="Open record"]');
+        if (!selection || !open) throw new Error('Gallery action missing');
+        act(() => { selection.click(); });
+        expect(selection.checked).toBe(true);
+        expect(mocks.onNoteSelect).not.toHaveBeenCalled();
+        act(() => { open.click(); });
+        expect(mocks.onNoteSelect).toHaveBeenCalledExactlyOnceWith('page-1');
+        expect(selection.checked).toBe(true);
+    });
+
     it('keeps record creation separate from view settings', () => {
         const onCreateRecord = vi.fn();
         act(() => {
@@ -207,6 +228,23 @@ describe('VaultGallery', () => {
         expect(cover?.style.backgroundImage).toContain('https://example.test/cover.png');
         expect(cover?.classList.contains('bg-cover')).toBe(true);
         expect(container.querySelector('.h-16')).not.toBeNull();
+    });
+
+    it('omits empty covers without suppressing the metadata or real covers of other cards', () => {
+        act(() => {
+            root.render(<VaultGallery activeView={{ galleryPreview: 'cover', visibleProperties: ['Status'] }}
+                notes={[
+                    { id: 'plain', title: 'No picture', metadata: { Status: 'In progress' } },
+                    { id: 'photo', title: 'Landscape', metadata: { cover: 'https://example.test/cover.png' } },
+                ]}
+                schema={{ Status: 'status' }}
+                searchTerm="" />);
+        });
+        const plain = container.querySelector<HTMLElement>('[data-pane-focus-return="plain"]');
+        expect(plain?.textContent).toContain('In progress');
+        expect(plain?.style.minHeight).toBe('');
+        expect(plain?.querySelector('[style*="background-image"]')).toBeNull();
+        expect(container.querySelector('[data-pane-focus-return="photo"] [style*="background-image"]')).not.toBeNull();
     });
 
     it('starts groups collapsed and mounts cards on expansion without layout measurements', () => {

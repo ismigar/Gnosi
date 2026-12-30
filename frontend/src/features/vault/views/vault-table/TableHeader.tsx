@@ -50,7 +50,7 @@ export function TableHeader({ model }: { model: TableController; }) {
         return (
           <th
             aria-sort={activeSort.field === 'title' ? activeSort.direction === 'asc' ? 'ascending' : 'descending' : 'none'}
-            style={{ width: columnWidths['title'] || 250 }}
+            style={{ width: !dynamicColumns.length && !showModifiedColumn ? 'auto' : columnWidths['title'] || 250 }}
             className="py-3 px-4 sticky vault-table-sticky-title bg-[var(--bg-secondary)] z-40 border-r border-[var(--border-primary)] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.05)] hover:bg-[var(--bg-tertiary)] transition-colors group relative"
           >
             <div className="flex items-center justify-between cursor-pointer overflow-hidden text-[var(--text-secondary)]" {...headerProps('title', titleKey === 'title' ? t('table.note_name') : titleKey)}>
@@ -68,7 +68,7 @@ export function TableHeader({ model }: { model: TableController; }) {
                       setOpenHeaderHelp((prev) => ({ ...prev, [titleKey]: !prev[titleKey] }));
                     }}
                     className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[9px] font-bold leading-none transition-colors ${isTitleHelpOpen
-                        ? 'border-[var(--gnosi-primary)] bg-[var(--gnosi-primary)] text-white'
+                        ? 'border-[var(--gnosi-primary)] bg-[var(--gnosi-action-bg)] text-white'
                         : 'border-[var(--border-primary)] text-[var(--text-tertiary)] hover:border-[var(--gnosi-primary)] hover:text-[var(--gnosi-primary)]'
                       }`}
                   >
@@ -143,7 +143,7 @@ export function TableHeader({ model }: { model: TableController; }) {
                     setOpenHeaderHelp((prev) => ({ ...prev, [key]: !prev[key] }));
                   }}
                   className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[9px] font-bold leading-none transition-colors ${isHelpOpen
-                      ? 'border-[var(--gnosi-primary)] bg-[var(--gnosi-primary)] text-white'
+                      ? 'border-[var(--gnosi-primary)] bg-[var(--gnosi-action-bg)] text-white'
                       : 'border-[var(--border-primary)] text-[var(--text-tertiary)] hover:border-[var(--gnosi-primary)] hover:text-[var(--gnosi-primary)]'
                     }`}
                 >

@@ -75,16 +75,16 @@ export function MailComposerFields({ controller }: MailComposerFieldsProps) {
   };
 
   return (
-    <div className="flex-1 space-y-0 overflow-y-auto p-8">
+    <div className="mail-compose__fields flex-1 space-y-0 overflow-y-auto p-4">
       <div className="mx-auto max-w-[800px]">
         <div className="flex items-center border-b border-[var(--border-primary)] py-2">
-          <span className="w-20 shrink-0 text-[13px] font-bold uppercase text-[var(--text-secondary)]">
+          <span className="w-20 shrink-0 pe-2 text-[13px] font-medium text-[var(--text-secondary)]">
             {t('mail.from_label')}:
           </span>
           <select
             value={accountAddress(fromAccount)}
             onChange={selectAccount}
-            className="flex-1 cursor-pointer appearance-none border-none bg-transparent text-[15px] font-medium text-[var(--text-primary)] outline-none focus:ring-0"
+            className="min-w-0 flex-1 cursor-pointer appearance-none border-none bg-transparent text-[15px] font-medium text-[var(--text-primary)] outline-none focus:ring-0"
           >
             {accounts.map((candidate) => {
               const email = accountAddress(candidate);
@@ -133,12 +133,12 @@ export function MailComposerFields({ controller }: MailComposerFieldsProps) {
         )}
 
         <div className="flex items-center border-b border-[var(--border-primary)] py-2">
-          <span className="w-20 shrink-0 text-[13px] font-bold uppercase text-[var(--text-secondary)]">
+          <span className="w-20 shrink-0 pe-2 text-[13px] font-medium text-[var(--text-secondary)]">
             {t('mail.subject_label')}:
           </span>
           <input
             type="text"
-            className="flex-1 border-none bg-transparent text-[15px] font-bold text-[var(--text-primary)] outline-none placeholder:text-[var(--text-secondary)] focus:ring-0"
+            className="min-w-0 flex-1 border-none bg-transparent text-[15px] font-bold text-[var(--text-primary)] outline-none placeholder:text-[var(--text-secondary)] focus:ring-0"
             placeholder={t('mail.subject_placeholder')}
             value={subject}
             onChange={(event) => { setSubject(event.target.value); }}
@@ -162,6 +162,7 @@ export function MailComposerFields({ controller }: MailComposerFieldsProps) {
         <div className="min-h-[200px] pt-6">
           <MailBlockEditor
             autoFocus
+            placeholder={t('mail.editor_hint')}
             editorRef={editorRef}
             initialContent={editorInitialHtml}
             onAttachFile={attachFile}
@@ -173,7 +174,7 @@ export function MailComposerFields({ controller }: MailComposerFieldsProps) {
         {!isReplyOrForward && signatureHtml && (
           <div className="mt-3 border-t border-[var(--border-primary)] pt-3">
             <div
-              className="text-[13px] leading-relaxed text-[var(--text-secondary)] [&_a]:text-[var(--gnosi-blue)]"
+              className="text-[13px] leading-relaxed text-[var(--text-secondary)] [&_a]:text-[var(--gnosi-blue)] [.dark_&_[data-mail-notice]]:!text-[var(--text-secondary)]"
               dangerouslySetInnerHTML={{ __html: signatureHtml }}
             />
           </div>

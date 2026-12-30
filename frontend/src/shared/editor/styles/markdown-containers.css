@@ -41,7 +41,7 @@
   rotate: 0deg;
 }
 .vault-markdown-list-toggle:not([open]) > .vault-markdown-list-toggle__summary::before {
-  background-color: var(--gnosi-primary);
+  background-color: var(--gnosi-action-bg);
 }
 .vault-markdown-list-toggle__summary:focus-visible {
   outline: 2px solid var(--gnosi-primary);

@@ -118,7 +118,7 @@ export function WorkspaceSwitcher() {
                     <div className="workspace-switcher__divider" />
 
                     <button className="workspace-switcher__item workspace-switcher__action">
-                        <div className="workspace-switcher__item-icon" style={{ background: 'rgba(59, 130, 246, 0.1)', color: 'var(--gnosi-blue)' }}>
+                        <div className="workspace-switcher__item-icon" style={{ background: 'var(--sidebar-item-active)', color: 'var(--gnosi-link)' }}>
                             <Plus size={16} />
                         </div>
                         <span className="workspace-switcher__item-name">{t('doc_tabs.new_workspace', 'New Workspace')}</span>

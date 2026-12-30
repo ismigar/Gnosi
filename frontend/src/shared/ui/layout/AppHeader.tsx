@@ -12,6 +12,7 @@ interface AppHeaderIconProps {
 export interface AppHeaderProps {
     readonly children?: ReactNode;
     readonly icon?: ComponentType<AppHeaderIconProps>;
+    readonly inlineActions?: boolean;
     readonly showVault?: boolean;
     readonly subtitle?: ReactNode;
     readonly title: ReactNode;
@@ -23,12 +24,13 @@ export function AppHeader({
     subtitle,
     children,
     showVault = true,
+    inlineActions = false,
 }: AppHeaderProps) {
     const { t } = useTranslation();
     const activeVaultName = useActiveVaultName();
 
     return (
-        <header className={`app-header ${children ? 'app-header--with-actions' : ''}`}>
+        <header className={`app-header ${children ? 'app-header--with-actions' : ''}${inlineActions ? ' app-header--inline-actions' : ''}`}>
             <div className="app-header__identity">
                 <VisitButtons />
                 {Icon && (

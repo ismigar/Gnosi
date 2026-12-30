@@ -45,7 +45,7 @@ export function VaultViewToolbar({
             >
                 <Filter size={13} />
                 {activeFiltersCount > 0 && (
-                    <span className="bg-[var(--gnosi-primary)] text-white text-[10px] rounded-full px-1.5 py-0 leading-4">
+                    <span className="bg-[var(--gnosi-action-bg)] text-white text-[10px] rounded-full px-1.5 py-0 leading-4">
                         {activeFiltersCount}
                     </span>
                 )}
@@ -63,7 +63,7 @@ export function VaultViewToolbar({
             >
                 <ArrowUpDown size={13} />
                 {activeSortsCount > 0 && (
-                    <span className="bg-[var(--gnosi-primary)] text-white text-[10px] rounded-full px-1.5 py-0 leading-4">
+                    <span className="bg-[var(--gnosi-action-bg)] text-white text-[10px] rounded-full px-1.5 py-0 leading-4">
                         {activeSortsCount}
                     </span>
                 )}

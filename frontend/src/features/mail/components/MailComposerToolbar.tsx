@@ -35,7 +35,7 @@ export function MailComposerToolbar({ controller }: MailComposerToolbarProps) {
   } = controller;
 
   return (
-    <div className="flex items-center justify-between border-t border-[var(--border-primary)] bg-[var(--bg-secondary)]/50 px-6 py-4">
+    <div className="mail-compose__bar shrink-0 flex items-center justify-between border-t border-[var(--border-primary)] bg-[var(--bg-secondary)]/50 px-6 py-4">
       <div className="flex items-center gap-2">
         <button
           type="button"
@@ -64,7 +64,7 @@ export function MailComposerToolbar({ controller }: MailComposerToolbarProps) {
         >
           <Paperclip size={18} />
           {attachments.length > 0 && (
-            <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--gnosi-blue)] text-[9px] font-bold text-white">
+            <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--gnosi-action-bg)] text-[9px] font-bold text-white">
               {attachments.length}
             </span>
           )}
@@ -87,7 +87,7 @@ export function MailComposerToolbar({ controller }: MailComposerToolbarProps) {
                 className="fixed inset-0 z-[var(--z-overlay)]"
                 onClick={() => { setShowSnippets(false); }}
               />
-              <div className="absolute bottom-full left-0 z-[var(--z-modal)] mb-2 w-64 animate-in rounded-xl border border-[var(--border-primary)] bg-[var(--bg-primary)] py-1 shadow-xl fade-in zoom-in-95 duration-150">
+              <div className="mail-compose__snippets absolute bottom-full left-0 z-[var(--z-modal)] mb-2 w-64 animate-in rounded-xl border border-[var(--border-primary)] bg-[var(--bg-primary)] py-1 shadow-xl fade-in zoom-in-95 duration-150">
                 <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                   {t('mail.insert_snippet')}
                 </div>
@@ -95,7 +95,7 @@ export function MailComposerToolbar({ controller }: MailComposerToolbarProps) {
                   <button
                     type="button"
                     key={snippet.key}
-                    onMouseDown={() => {
+                    onClick={() => {
                       handleInsertSnippet(snippet.content || snippet.label);
                     }}
                     className="w-full px-4 py-2 text-left text-[13px] text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-secondary)]"
@@ -138,7 +138,7 @@ export function MailComposerToolbar({ controller }: MailComposerToolbarProps) {
         type="button"
         onClick={() => { void handleSend(); }}
         disabled={sending}
-        className="flex items-center gap-2 rounded-2xl bg-[var(--gnosi-blue)] px-8 py-3 font-bold text-white shadow-lg transition-all hover:opacity-90 active:scale-95 disabled:opacity-50"
+        className="flex items-center justify-center gap-2 rounded-xl bg-[var(--gnosi-action-bg)] px-5 py-3 font-bold text-white shadow-sm transition-all hover:opacity-90 active:scale-95 disabled:opacity-50"
       >
         {sending
           ? <BusySpinner size={18} />

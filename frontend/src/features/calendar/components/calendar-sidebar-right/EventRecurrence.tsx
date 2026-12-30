@@ -31,7 +31,7 @@ export function EventRecurrence({controller}: {controller: EventFormController})
                                         );
                                     }}
                                     className={`w-7 h-7 text-[10px] font-bold rounded-md border transition-all ${selectedDays.includes(day.value)
-                                        ? 'bg-[var(--gnosi-primary)] text-white border-[var(--gnosi-primary)]'
+                                        ? 'bg-[var(--gnosi-action-bg)] text-white border-[var(--gnosi-primary)]'
                                         : 'bg-[var(--bg-primary)] text-[var(--text-secondary)] border-[var(--border-primary)]'
                                         }`}
                                 >

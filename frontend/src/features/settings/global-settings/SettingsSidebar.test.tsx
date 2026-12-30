@@ -58,3 +58,17 @@ it.each(['ai', 'mail', 'reader', 'references'])('keeps plugin settings reachable
   expect(pluginForSettingsTab('references')).toBe('resources');
   expect(pluginForSettingsTab('graph')).toBeNull();
 });
+
+it('lets a narrow plugin editor return to the plugin list without sideways scrolling', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  const state = context('reader');
+  act(() => { root.render(<SettingsSidebar context={state} />); });
+  const picker = view.querySelector('select'); if (!picker) throw new Error('Missing settings picker');
+  expect(picker.value).toBe('reader');
+  expect(picker.querySelector('option[value="menu"]')).toBeNull();
+  act(() => {
+    picker.value = 'plugins';
+    picker.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(state.setActiveTab).toHaveBeenCalledWith('plugins');
+});

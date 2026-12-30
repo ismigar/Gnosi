@@ -173,7 +173,7 @@ export const ConfirmModal = ({
                         disabled={isSubmitting || (requireAcknowledgement && !isAcknowledged)}
                         className={`px-4 py-2 font-medium rounded-lg text-white shadow-sm transition-colors focus:ring-2 focus:ring-offset-1 outline-none ${isDestructive
                             ? 'bg-[var(--status-error)] hover:opacity-90 focus:ring-[var(--status-error)]/50'
-                            : 'bg-[var(--gnosi-blue)] hover:opacity-90 focus:ring-[var(--gnosi-blue)]/50'
+                            : 'bg-[var(--gnosi-action-bg)] hover:opacity-90 focus:ring-[var(--gnosi-blue)]/50'
                             }`}
                     >
                         {isSubmitting ? '...' : resolvedConfirmText}

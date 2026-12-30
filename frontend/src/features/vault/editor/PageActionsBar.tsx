@@ -85,7 +85,7 @@ export function PageActionsBar({
         const rect = triggerRef.current?.getBoundingClientRect();
         if (rect) {
             setMenuPosition({
-                right: Math.max(8, Math.min(window.innerWidth - rect.right, window.innerWidth - 232)),
+                right: Math.max(8, Math.min(window.innerWidth - rect.right, window.innerWidth - 280)),
                 top: rect.bottom + 6 + Math.min(overflow.length * 40 + 10, window.innerHeight - 16) <= window.innerHeight - 8
                     ? rect.bottom + 6
                     : Math.max(8, rect.top - Math.min(overflow.length * 40 + 10, window.innerHeight - 16) - 6),
@@ -123,7 +123,7 @@ export function PageActionsBar({
         ><MoreHorizontal size={16} /></button> : null}
 
         {showOverflowMenu ? createPortal(<div
-            className="fixed z-[var(--z-popover)] w-56 animate-in rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] py-1 shadow-xl duration-150 fade-in zoom-in-95"
+            className="fixed z-[var(--z-popover)] w-[272px] max-w-[calc(100vw-16px)] animate-in rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] py-1 shadow-xl duration-150 fade-in zoom-in-95"
             ref={menuRef}
             role="menu"
             aria-label={t('shell.page_options', 'Page options')}
@@ -150,10 +150,10 @@ export function PageActionsBar({
                         disabled={item.disabled}
                         title={item.disabledReason}
                         className={`disabled:opacity-40 disabled:cursor-not-allowed flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors ${item.danger
-                            ? 'text-red-600 hover:bg-red-500/10'
+                            ? 'text-red-700 dark:text-red-400 hover:bg-red-500/10'
                             : item.active
                                 ? item.activeClassName
-                                    || 'text-[var(--gnosi-primary)] hover:bg-[var(--gnosi-primary)]/10'
+                                    || 'text-[var(--focus-outline-color)] hover:bg-[var(--gnosi-primary)]/10'
                                 : 'text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]'}`}
                         onClick={() => {
                             setOverflowOpen(false);

@@ -76,6 +76,7 @@ describe('specialized mail transports', () => {
 
   it.each([
     ['mail_delivery_unknown', 504, 'unknown'],
+    ['mail_delivery_partial', 502, 'partial'],
     ['mail_send_in_progress', 409, 'in_progress'],
   ] as const)('retains mail submission outcome %s', async (code, status, reason) => {
     vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(

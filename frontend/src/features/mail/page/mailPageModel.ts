@@ -30,6 +30,7 @@ export interface MailPageMessage {
   readonly id: string;
   readonly imap_folder?: string | null;
   readonly imap_uid?: string | null;
+  readonly is_starred?: boolean | null;
   readonly recipient?: string | readonly string[] | null;
   readonly source?: string | null;
   readonly subject?: string | null;
@@ -48,6 +49,7 @@ export interface MailComposeData {
   readonly mode?: 'forward' | 'reply' | 'reply_all' | null;
   readonly quotedHtml?: string;
   readonly replyToMessageId?: string | null;
+  readonly sourceAccount?: string;
   readonly sourceFolder?: string;
 }
 

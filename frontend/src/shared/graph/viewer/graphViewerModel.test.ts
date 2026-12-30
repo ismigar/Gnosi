@@ -1,4 +1,5 @@
 import Graph from 'graphology';
+import { createLabelLayout } from '../model/smallGraph';
 import { describe, expect, it } from 'vitest';
 import { seededUnitInterval, stringToColor, transportAttributes } from './graphViewerModel';
 import { filterProjection, rebuildProjection } from './graphViewerProjection';
@@ -8,6 +9,23 @@ import { createSettings } from './graphViewerSettings';
 import { fixtureData, fixtureEdge, fixtureNode, fixtureOptions } from './graphViewerFixtures';
 import type { ViewerGraph, ViewerNode } from './types';
 describe('GraphViewer projection and filters', () => {
+    it('culls overlapping titles until the layout changes on the next frame', () => {
+        const labels = createLabelLayout();
+        expect(labels.reserve(20, 20, 200, 14)).toBe(true);
+        expect(labels.reserve(170, 24, 120, 14)).toBe(false);
+        expect(labels.reserve(170, 44, 120, 14)).toBe(true);
+        labels.reset();
+        expect(labels.reserve(170, 24, 120, 14)).toBe(true);
+    });
+    it('keeps titles inside the mobile canvas and clear of controls and earlier titles', () => {
+        const labels = createLabelLayout();
+        const view = { width: 390, height: 704, obstacles: [{ left: 336, right: 374, top: 370, bottom: 635 }] };
+        labels.reset(view.obstacles);
+        expect(labels.place({ x: 345, y: 54, size: 3 }, 115, 14, view)).toEqual({ x: 224, y: 54 });
+        expect(labels.place({ x: 270, y: 540, size: 3 }, 100, 14, view)).toEqual({ x: 164, y: 540 });
+        expect(labels.place({ x: 265, y: 545, size: 3 }, 100, 14, view)).toEqual({ x: 215, y: 558 });
+        expect(labels.place({ x: 8, y: 3, size: 3 }, 100, 14, view)).toEqual({ x: 4, y: 16 });
+    });
     it('preserves transport identity, metadata and numeric IDs while seeding deterministically', () => {
         const graph: ViewerGraph = new Graph<ViewerNode>();
         const data = fixtureData();

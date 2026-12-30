@@ -27,7 +27,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--gnosi-primary);
+  background: var(--gnosi-action-bg);
   transition: width .2s ease-out;
 }
 @keyframes gnosi-busy-spin { to { transform: rotate(360deg); } }

@@ -77,6 +77,29 @@ function setInputValue(input: HTMLInputElement, value: string): void {
 
 
 describe('ContactList', () => {
+  it('exposes just the current contact after moving to another card', () => {
+    const contacts = [contact, { ...contact, id: 'contact-2', name: 'Emma Brown' }];
+    const renderList = (selectedId: string) => {
+      act(() => {
+        root.render(
+          <ContactList
+            contacts={contacts}
+            selectedId={selectedId}
+            filter={{ search: '', type: '' }}
+            onFilterChange={vi.fn()}
+            onSelect={vi.fn()}
+          />,
+        );
+      });
+    };
+    for (const item of contacts) {
+      renderList(item.id);
+      const current = container.querySelectorAll('button[aria-current="true"]');
+      expect(current).toHaveLength(1);
+      expect(current[0]?.textContent).toContain(item.name);
+    }
+  });
+
   it('preserves filtering and contact selection callbacks', () => {
     const onFilterChange = vi.fn();
     const onSelect = vi.fn();

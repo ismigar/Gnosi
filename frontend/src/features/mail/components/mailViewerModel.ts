@@ -1,4 +1,5 @@
 import { readMailBodyTheme } from '../../../shared/theme/mailBodyTheme';
+import { normalizeMailQuotes, plainQuotedBody, quoteHtml } from '../mailQuotes';
 import { mailCidUrl } from '../../../shared/api/mail-specialized';
 import type {
   MailExtractedContact,
@@ -95,6 +96,7 @@ export function buildMailHtmlDocument(
   options: MailHtmlDocumentOptions,
 ): string {
   const document = new DOMParser().parseFromString(sanitizeMailHtml(html), 'text/html');
+  normalizeMailQuotes(document.body);
   if (options.theme) document.documentElement.dataset.gnosiMailTheme = options.theme;
   if (options.theme === 'dark') {
     // Sender inline !important declarations outrank the reader stylesheet.
@@ -218,7 +220,7 @@ export function linkPlainMailText(text: string): string {
   const escaped = escapeMailHtml(text).replace(/'/g, '&#39;');
   return escaped.replace(
     /(https?:\/\/[^\s<>"']+)/g,
-    '<a href="$1" target="_blank" rel="noopener noreferrer" style="color:#3b82f6">$1</a>',
+    '<a href="$1" target="_blank" rel="noopener noreferrer" class="gnosi-content-link" style="color:var(--gnosi-external-link);text-decoration:underline;text-underline-offset:3px">$1</a>',
   );
 }
 
@@ -398,17 +400,17 @@ export function buildQuotedMailHtml(
   fallbackEmail: string,
   t: MailViewerTranslate,
 ): string {
-  const header = `<strong>${t('mail.from_label')}:</strong> ${escapeMailHtml(message.sender)} &nbsp;|&nbsp; <strong>${t('mail.date_label')}:</strong> ${escapeMailHtml(message.date)} &nbsp;|&nbsp; <strong>${t('mail.subject_label')}:</strong> ${escapeMailHtml(message.subject)}`;
+  const header = `<strong>${t('mail.from_label')}:</strong> ${escapeMailHtml(message.sender)}<br><strong>${t('mail.date_label')}:</strong> ${escapeMailHtml(message.date)}<br><strong>${t('mail.subject_label')}:</strong> ${escapeMailHtml(message.subject)}`;
   let content = message.body_html
     ? sanitizeMailHtml(message.body_html)
-    : escapeMailHtml(message.body_text || '').replace(/\n/g, '<br>');
+    : plainQuotedBody(escapeMailHtml(message.body_text || ''));
   const email = message.account || fallbackEmail;
   if (message.body_html && message.id && email) {
     content = content.replace(/src=(["'])cid:([^"']+)\1/gi, (_match, quote: string, cid: string) => (
       `src=${quote}${mailCidUrl(message.id, cid, email, message.imap_folder || 'INBOX')}${quote}`
     ));
   }
-  return `<div style="font-size:12px;margin-bottom:6px;opacity:0.7">${header}</div><hr style="opacity:0.2;margin:6px 0">${content}`;
+  return quoteHtml(`<p>${header}</p>${content}`);
 }
 
 

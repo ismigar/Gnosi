@@ -121,7 +121,7 @@ export function CustomIconView({
                         />
                     </div>
                     <button
-                        className="bg-[var(--gnosi-primary)] hover:bg-[var(--gnosi-primary)]/90 text-white px-3 py-1.5 rounded text-xs font-bold transition-colors shadow-sm"
+                        className="bg-[var(--gnosi-action-bg)] hover:bg-[var(--gnosi-action-bg)]/90 text-white px-3 py-1.5 rounded text-xs font-bold transition-colors shadow-sm"
                         disabled={isImportingLink}
                         onClick={onImport}
                         type="button"

@@ -213,9 +213,9 @@
   "vault_add_local_property": "Afegir propietat local",
   "vault_manage_fields": "Gestionar camps",
   "vault_welcome_title": "Hola",
-  "vault_welcome_subtitle": "Selecciona una pàgina o",
+  "vault_welcome_subtitle": "Selecciona una pàgina o crea’n una",
   "vault_welcome_create_page": "Crea una pàgina",
-  "vault_welcome_create_db": "Crea una DB",
+  "vault_welcome_create_db": "Crea una base de dades",
   "autoria": {
     "first_name": "Nom",
     "surname1": "Cognom 1",
@@ -223,6 +223,7 @@
     "add_author": "Afegir"
   },
   "common": {
+    "copied": "Copiat",
     "knowledge": "Coneixement",
     "vault_label": "Vault",
     "gallery_content_preview": "Previsualització del contingut de la pàgina",
@@ -572,7 +573,9 @@
     "close_panel": "Tancar panell",
     "calendar_color_updated_success": "Color del calendari actualitzat",
     "calendar_color_update_error": "No s'ha pogut actualitzar el color del calendari",
-    "error_deleting_event": "No s'ha pogut eliminar l'esdeveniment"
+    "error_deleting_event": "No s'ha pogut eliminar l'esdeveniment",
+    "choose_view": "Vista del calendari",
+    "more_controls": "Més opcions del calendari"
   },
   "sidebar": {
     "main_navigation": "Navegació principal",
@@ -1738,6 +1741,7 @@
       "alias_name_placeholder": "Nom (opcional)",
       "signature": "Signatura",
       "sig_abbr": "Sig",
+      "signature_notice": "LOPD signatura correu",
       "alias_signature": "Signatura de l'àlies",
       "add_alias": "+ Afegir àlies",
       "certificate_placeholder": "/ruta/al/certificat.crt"
@@ -2105,8 +2109,8 @@
       "ai": "Intel·ligència Artificial",
       "notion": "Importar Notion",
       "translate": "Traducció",
-      "profile": "Perfil",
-      "account": "Compte",
+      "profile": "Perfil de l’assistent",
+      "account": "Dades del compte",
       "hotkeys": "Dreceres de teclat",
       "notifications": "Notificacions"
     },
@@ -2138,6 +2142,8 @@
     "general": {
       "sections_label": "Apartats de configuració general",
       "system_title": "Configuració del Sistema",
+      "system_short": "Sistema",
+      "files_short": "Fitxers",
       "workspace_name_desc": "Identificador del teu cervell digital.",
       "workspace_name_placeholder": "Meu Coneixement Digital",
       "workspace_type": "Tipus de Workspace",
@@ -2183,7 +2189,7 @@
     },
     "profile": {
       "sections_label": "Apartats del perfil",
-      "title": "Perfil d'Usuari",
+      "title": "Perfil de l’assistent",
       "desc": "La teva identitat digital i dades de contacte.",
       "assistant_section": "Configuració de l'Assistent",
       "ai_username_label": "Nom d'usuari (IA)",
@@ -3787,7 +3793,7 @@
     "account": {
       "title": "Compte",
       "no_session": "No hi ha cap sessió activa: aquesta secció només està disponible amb l'autenticació activada.",
-      "profile_section": "Perfil del compte",
+      "profile_section": "Dades del compte",
       "name_label": "Nom",
       "email_label": "Email",
       "email_desc": "És el teu identificador d'inici de sessió. Canviar-lo demana la contrasenya actual.",
@@ -4246,6 +4252,7 @@
     "availability_inserted": "Disponibilitat inserida",
     "sent_ok": "Enviat correctament!",
     "send_error": "No s’ha pogut enviar el missatge.",
+    "send_partial": "El servidor només ha acceptat el missatge per a alguns destinataris. Es conserva l’esborrany. Comprova els destinataris abans de tornar-lo a enviar per evitar duplicats.",
     "send_unknown": "No s’ha pogut confirmar l’enviament. El missatge i els adjunts es conserven aquí. Comprova la carpeta Enviats abans de tornar-ho a intentar per evitar duplicats.",
     "send_in_progress": "Aquest compte encara està enviant un missatge. Espera i comprova la carpeta Enviats abans de tornar-ho a intentar.",
     "archive_ok": "Correu arxivat",
@@ -4254,7 +4261,7 @@
     "delete_error": "Error en eliminar",
     "starred_added": "Afegit a preferits",
     "starred_removed": "Eliminat de preferits",
-    "snooze": "Recordatori (Snooze)",
+    "snooze": "Ajornar",
     "snooze_1h": "En 1 hora",
     "snooze_tomorrow": "Demà al matí",
     "snooze_next_week": "La setmana que ve",
@@ -4266,7 +4273,9 @@
     "reply_all_title": "Respondre a tots",
     "forward_title": "Reenviar",
     "send_btn": "Enviar correu",
-    "ai_draft": "IA Assist",
+    "ai_draft": "Ajuda IA",
+    "smart_analysis": "Anàlisi intel·ligent",
+    "editor_hint": "Escriu un missatge o prem «/» per veure les ordres.",
     "ai_draft_ok": "Esborrany generat amb IA",
     "ai_draft_error": "Error generant l'esborrany",
     "select_mail": "Selecciona un correu",
@@ -4330,7 +4339,7 @@
     "mark_spam_title": "Marca com a brossa",
     "move_message_error": "Error movent el missatge",
     "move_to_ellipsis": "Moure a...",
-    "move_to_folder_title": "Moure a carpeta",
+    "move_to_folder_title": "Moure a la carpeta",
     "moved_to_folder": "Mogut a {{folder}}",
     "pdf_exit_fullscreen": "Sortir de pantalla completa (Esc)",
     "pdf_fit_width": "Amplada",
@@ -4429,6 +4438,18 @@
     "undo_error": "No s'ha pogut desfer",
     "undo_label_trashed": "Eliminat",
     "undo_label_archived": "Arxivat",
+    "manage_tags": "Gestiona",
+    "no_destinations": "No hi ha altres carpetes",
+    "tag_colors": [
+      "Vermell",
+      "Taronja",
+      "Groc",
+      "Verd",
+      "Blau",
+      "Violeta",
+      "Rosa",
+      "Gris"
+    ],
     "tag_name_placeholder": "Nom de l'etiqueta...",
     "no_tags": "Cap etiqueta",
     "delete_tag_tooltip": "Elimina etiqueta",
@@ -5372,7 +5393,8 @@
     "no_src": "No hi ha cap PDF per mostrar",
     "open_external": "Obre amb l'app del sistema",
     "open_external_error": "No s'ha pogut obrir externament: {{message}}",
-    "cite_no_doc": "El recurs no té cap document per obrir a la cita."
+    "cite_no_doc": "El recurs no té cap document per obrir a la cita.",
+    "more_tools": "Més eines del lector"
   },
   "pdf_quotes": {
     "copied": "Quote copiada al portaretalls. Pega-la al document.",
@@ -5442,16 +5464,20 @@
     "char_count_limit": "{{count}} / {{limit}} caràcters",
     "char_count": "{{count}} caràcters",
     "scheduled_for": "Programat per:",
-    "schedule_button": "Programar",
+    "schedule_button": "Programa",
     "publishing": "Publicant...",
     "confirm_schedule": "Confirmar Programa",
-    "publish_now": "Publicar Ara",
-    "scheduler_title": "Programar Post",
+    "publish_now": "Publica ara",
+    "schedule_hour": "+1 hora",
+    "schedule_three_hours": "+3 hores",
+    "schedule_morning": "Demà a les 9:00",
+    "schedule_evening": "Demà a les 18:00",
+    "scheduler_title": "Programa la publicació",
     "scheduler_will_publish": "Es publicarà el:",
     "scheduler_confirm": "Confirmar",
     "column_empty": "No hi ha posts recents",
     "with_ai": "Amb IA",
-    "new_post": "Nou post",
+    "new_post": "Nova publicació",
     "streams_loading": "Carregant streams...",
     "add_stream": "Afegir stream",
     "status_published": "Publicat",
@@ -5481,7 +5507,8 @@
         "label": "Etiqueta",
         "desc": "Segueix etiquetes concretes"
       }
-    }
+    },
+    "stream_error": "No s’ha pogut carregar aquesta columna."
   },
   "model_comparison": {
     "additional_offers_one": "{{count}} oferta més",
@@ -6063,9 +6090,11 @@
   },
   "content_calendar": {
     "loading": "Carregant calendari...",
-    "cancel_post_button": "Cancel",
-    "post_cancelled": "Post cancellat",
-    "cancel_post_error": "Error cancelling post",
+    "previous_week": "Setmana anterior",
+    "next_week": "Setmana següent",
+    "cancel_post_button": "Cancel·la la publicació",
+    "post_cancelled": "Publicació cancel·lada",
+    "cancel_post_error": "No s’ha pogut cancel·lar la publicació",
     "cancel_confirm_title": "Cancel·lar publicació",
     "cancel_confirm_message": "Cancel·lar aquesta publicació programada?",
     "cancel_confirm_yes": "Sí, cancel·la",
@@ -6215,6 +6244,7 @@
       "show_semantic_hint": "Propostes pendents del Coneixement; no modifiquen les notes."
     },
     "controls": {
+      "minimap": "Minimapa",
       "fullscreen": "Pantalla Completa",
       "recenter": "Recentrar",
       "zoom_in": "Ampliar",
@@ -6551,7 +6581,7 @@
   "composer": {
     "title": "Combina i extreu notes",
     "subtitle": "Crea i programa contingut per a les teves xarxes socials.",
-    "social_dashboard_title": "Social Dashboard",
+    "social_dashboard_title": "Tauler de xarxes socials",
     "social_dashboard_desc": "Gestiona els teus streams i feeds de xarxes socials.",
     "save_error": "Desa correctament els canvis pendents abans de combinar o extreure notes.",
     "preview_error": "No s’ha pogut preparar la previsualització. Desa els canvis pendents i torna-ho a provar.",
@@ -6827,7 +6857,9 @@
     "search_failed": "No s’ha pogut cercar al Vault. Torna-ho a provar.",
     "searching": "Cercant a les notes…",
     "load_more": "Més resultats",
-    "result_count": "{{count}} notes"
+    "result_count_one": "{{count}} nota",
+    "result_count_other": "{{count}} notes",
+    "result_count_many": "{{count}} notes"
   },
   "chat": {
     "current_source_context": "Context de {{source}}",
@@ -7020,6 +7052,8 @@
     "runtime_unavailable_tools_help_many": "Hi ha {{count}} eines assignades no disponibles en aquest runtime.",
     "runtime_review_settings": "Revisar configuració",
     "expand_chat": "Amplia el xat",
+    "dock": "Acobla l’assistent al costat",
+    "undock": "Mostra l’assistent en una finestra flotant",
     "minimize_chat": "Minimitza el xat",
     "close_chat": "Tancar xat",
     "sessions": "Sessions",
@@ -7312,7 +7346,8 @@
     "new_workspace": "Nou Workspace",
     "workspaces_save_placeholder": "Desa les {{count}} pestanyes obertes com a…",
     "workspaces_empty": "Cap espai desat encara.",
-    "workspace_restore_error": "No s'ha pogut restaurar l'espai de treball. Pot ser que algun document no estigui disponible. Es conserven les pestanyes obertes."
+    "workspace_restore_error": "No s'ha pogut restaurar l'espai de treball. Pot ser que algun document no estigui disponible. Es conserven les pestanyes obertes.",
+    "open_tabs": "Pestanyes obertes"
   },
   "drawings": {
     "load_error": "Error carregant dibuixos",
@@ -7833,7 +7868,9 @@
     "no_resources": "No s'han trobat Recursos.",
     "resources_error": "No s'han pogut carregar els Recursos.",
     "search_notebooks": "Cerca quaderns...",
-    "notebook_count": "{{count}} quadern(s)",
+    "notebook_count_one": "{{count}} quadern",
+    "notebook_count_many": "{{count}} quaderns",
+    "notebook_count_other": "{{count}} quaderns",
     "library_error": "No s'ha pogut carregar la biblioteca de quaderns.",
     "empty_title": "Crea el teu primer quadern fonamentat",
     "empty_description": "Tria un o més Recursos. Gnosi només n'indexarà els camps d'adjunts i URL.",
@@ -7912,7 +7949,10 @@
     "group_name_placeholder": "Ex: Fonts principals",
     "move_to_group": "Moure al grup...",
     "ungrouped": "Sense grup",
-    "group_empty": "No hi ha fonts en aquest grup."
+    "group_empty": "No hi ha fonts en aquest grup.",
+    "empty_sources": "Aquest quadern encara no té cap font.",
+    "add_first_source": "Afegeix la primera font",
+    "chat_unavailable_title": "Encara no hi ha fonts disponibles"
   },
   "release_notes": {
     "title": "Novetats de Gnosi",

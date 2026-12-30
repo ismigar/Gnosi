@@ -58,7 +58,7 @@ return <>{automationsEnabled && selectedControlTab === 'schedulers' && (
                                                         onChange={(e) => { void updateScheduler(task, { enabled: e.target.checked }); }}
                                                         aria-label={t('dashboard.toggle_task', 'Toggle {{task}}', { task: getTaskTitle(task) })}
                                                     />
-                                                    <div className="w-9 h-5 bg-[var(--bg-secondary)] border border-[var(--border-primary)] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--gnosi-blue)] peer-checked:border-[var(--gnosi-blue)]"></div>
+                                                    <div className="w-9 h-5 bg-[var(--bg-secondary)] border border-[var(--border-primary)] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--gnosi-action-bg)] peer-checked:border-[var(--gnosi-blue)]"></div>
                                                 </label>
                                                 <span className="text-xs text-[var(--text-secondary)] font-medium">
                                                     {task.enabled ? t('dashboard.active') : t('dashboard.inactive')}

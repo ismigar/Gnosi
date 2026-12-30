@@ -14,6 +14,10 @@ export function isIndexing(notebook: NotebookDetail): boolean {
     return ACTIVE_STATES.has(notebook.progress?.state ?? '');
 }
 
+export function isEmptyNotebook(notebook: NotebookDetail): boolean {
+    return notebook.resource_count === 0 && notebook.source_counts.total === 0 && !isIndexing(notebook);
+}
+
 export function isAbortError(error: unknown): boolean {
     return error instanceof Error && error.name === 'AbortError';
 }

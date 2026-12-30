@@ -11,7 +11,7 @@ export default function NotebookSettingsPanel({ controller }: { controller: Note
                     className={`notebook-settings-panel notebook-mobile-tabpanel ${mobileTab === 'settings' ? 'is-mobile-active' : ''}`}
                     role={useResponsiveTabs ? 'tabpanel' : undefined}
                     aria-labelledby={useResponsiveTabs ? 'notebook-settings-tab' : undefined}
-                    hidden={useResponsiveTabs && mobileTab !== 'settings'}
+                    hidden={useResponsiveTabs ? mobileTab !== 'settings' : !controller.settingsOpen}
                 >
                     <div className="notebook-panel-heading"><div><h2>{t('notebooks.settings_tab', 'Settings')}</h2><span>{t('notebooks.settings_help', 'Access and conversation behavior')}</span></div></div>
                     <label className="notebook-field"><span>{t('notebooks.visibility_label', 'Visibility')}</span><select value={notebook.visibility} disabled={!notebook.can_manage} onChange={(event) => { void patchNotebook({ visibility: event.target.value === 'workspace' ? 'workspace' : 'private' }); }}><option value="private">{t('notebooks.visibility_private', 'Private')}</option><option value="workspace">{t('notebooks.visibility_workspace', 'Workspace')}</option></select></label>

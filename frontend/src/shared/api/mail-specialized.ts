@@ -119,7 +119,7 @@ export async function fetchRemoteMailImage(
 export const MAIL_SUBMISSION_TIMEOUT_MS = 95_000;
 
 export class MailSubmissionError extends Error {
-  constructor(readonly reason: 'unknown' | 'in_progress') {
+  constructor(readonly reason: 'unknown' | 'in_progress' | 'partial') {
     super(reason);
     this.name = 'MailSubmissionError';
   }
@@ -153,6 +153,7 @@ async function multipartMailStatus(
     if (!response.ok) {
       const detail = payload && typeof payload === 'object' && 'detail' in payload ? payload.detail : null;
       const code = detail && typeof detail === 'object' && 'code' in detail ? detail.code : null;
+      if (code === 'mail_delivery_partial') throw new MailSubmissionError('partial');
       if (code === 'mail_delivery_unknown') throw new MailSubmissionError('unknown');
       if (code === 'mail_send_in_progress') throw new MailSubmissionError('in_progress');
       throw new GnosiApiError(response, payload);

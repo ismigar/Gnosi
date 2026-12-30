@@ -10,7 +10,7 @@ const ComposerPage = () => {
         <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[var(--bg-primary)] text-[var(--text-primary)]">
             <AppHeader
                 icon={PenTool}
-                title={t('composer.title', 'Composer')}
+                title={t('social.new_post', 'New post')}
                 subtitle={t('composer.subtitle', "Create and schedule content for your social networks.")}
             />
             <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">

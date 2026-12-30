@@ -46,7 +46,7 @@ describe('editor view composition', () => {
         const inputs = viewInputs();
         const { container } = mountTestComponent(<EditorView {...inputs} />);
         expect(container.firstElementChild?.tagName).toBe('STYLE');
-        expect(container.querySelector('style')?.textContent).toContain('margin-bottom: 26.5px !important;');
+        expect(container.querySelector('style')?.textContent).toContain('margin-bottom: 0.5rem !important;');
         expect(container.querySelector('style')?.textContent).toContain('body.gnosi-toggle-nesting');
         expect([...container.querySelectorAll('[data-suggestions]')].map(node => node.getAttribute('data-suggestions'))).toEqual(['/', '[', '!', '@']);
         expect(observed.editor).toBe(inputs.editor); expect(observed.editable).toBe(true); expect(observed.theme).toBe('light');

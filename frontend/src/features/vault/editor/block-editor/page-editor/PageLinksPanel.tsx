@@ -13,15 +13,16 @@ export function PageLinksPanel({ context }: { context: PageEditorController }) {
   return (<div className="rounded-xl border border-[var(--border-primary)] focus-within:border-[var(--gnosi-primary)]/50 focus-within:ring-1 focus-within:ring-[var(--gnosi-primary)]/30 bg-[var(--bg-secondary)]/40 overflow-hidden transition-all">
     <button
       ref={linksHeaderRef}
+      aria-expanded={isLinksInfoOpen}
       tabIndex={0}
       type="button"
       onClick={() => { setIsLinksInfoOpen((prev) => !prev); }}
       onKeyDown={handleLinksHeaderKeyDown}
-      className="w-full h-[var(--control-height-touch)] flex items-center justify-between gap-3 px-3 text-left hover:bg-[var(--bg-secondary)]/60 transition-colors focus:outline-none focus:ring-1 focus:ring-[var(--gnosi-primary)]/40 rounded transition-all"
+      className="vault-summary-heading w-full min-h-[var(--control-height-touch)] flex items-center justify-between gap-3 px-3 text-left hover:bg-[var(--bg-secondary)]/60 transition-colors focus:outline-none focus:ring-1 focus:ring-[var(--gnosi-primary)]/40 rounded transition-all"
     >
       <div className="flex items-center gap-2 min-w-0">
         <Link2 size={14} className="text-[var(--text-secondary)]/80" />
-        <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]/85">
+        <div className="vault-summary-label text-[13px] font-medium text-[var(--text-secondary)]">
           {t('editor.links_and_mentions')}
         </div>
         <div className="vault-page-summary-meta text-[11px] truncate">
@@ -56,7 +57,7 @@ export function PageLinksPanel({ context }: { context: PageEditorController }) {
                 {t('editor.links_graph')}
               </div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-[var(--text-tertiary)]">
-                <span className="flex items-center gap-1"><span className="size-2 rounded-full bg-[var(--gnosi-primary)]" />{t('editor.outgoing')}</span>
+                <span className="flex items-center gap-1"><span className="size-2 rounded-full bg-[var(--gnosi-action-bg)]" />{t('editor.outgoing')}</span>
                 <span className="flex items-center gap-1"><span className="size-2 rounded-full bg-[var(--text-secondary)]" />{t('editor.incoming')}</span>
                 <span className="flex items-center gap-1"><span className="size-2 rounded-full bg-[#6366f1]" />{t('editor.relations')}</span>
               </div>

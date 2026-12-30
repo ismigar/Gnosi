@@ -76,9 +76,21 @@ export function useVaultTimelineController({
     const scrollContainerId = useId();
     const [zoomLevel, changeZoom] = useState<TimelineZoom>('month');
     const [fitted, setFitted] = useState(true);
-    const [columnWidth, setColumnWidth] = useState(320);
+    const [desktopWidth, setDesktopWidth] = useState(320);
+    const [compactWidth, setCompactWidth] = useState<number>();
     const [scrollLeft, setScrollLeft] = useState(0);
     const [viewportWidth, setViewportWidth] = useState(1000);
+    // Resizing one pane must not carry a wide title column into a narrow pane.
+    const narrow = viewportWidth < 560;
+    const columnMin = narrow ? Math.min(128, Math.round(viewportWidth * 0.4)) : 220;
+    const columnMax = narrow ? Math.min(260, Math.round(viewportWidth * 0.55)) : Math.min(640, viewportWidth - 192);
+    const preferredWidth = narrow ? compactWidth ?? Math.round(viewportWidth * 0.46) : desktopWidth;
+    const columnWidth = Math.max(columnMin, Math.min(columnMax, preferredWidth));
+    const setColumnWidth = (width: number) => {
+        const next = Math.max(columnMin, Math.min(columnMax, width));
+        if (narrow) setCompactWidth(next);
+        else setDesktopWidth(next);
+    };
     const [focusDate, setFocusDate] = useState<Date | null>(null);
     const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<string>>(new Set());
     useEffect(() => {
@@ -263,14 +275,19 @@ export function useVaultTimelineController({
         () => resolveFieldFormat(fieldConfig, localeSettings),
         [fieldConfig, localeSettings],
     );
-    const formatTimelineDate = useCallback((date: Date): string => formatDate(
-        date,
-        {
+    const shortDates = useMemo(() => new Intl.DateTimeFormat(localeSettings.dateLocale,
+        timelineUnit === 'years' ? { year: 'numeric' }
+            : timelineUnit === 'hours' ? { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }
+                : { day: 'numeric', month: 'short' }), [localeSettings.dateLocale, timelineUnit]);
+    const formatTimelineDate = useCallback((date: Date): string => {
+        const day = formatDate(date, {
             dateFormat: fieldFormat.dateFormat,
             type: 'date',
             locale: fieldFormat.dateLocale,
-        },
-    ), [fieldFormat]);
+        });
+        if (timelineUnit !== 'hours') return day;
+        return `${day} ${date.toLocaleTimeString(localeSettings.dateLocale, { hour: '2-digit', minute: '2-digit' })}`;
+    }, [fieldFormat, localeSettings.dateLocale, timelineUnit]);
     const colorField = activeView.colorField || readers.fieldEntries(schema).find(([, type]) => type === 'status')?.[0] || '';
     const getBarColor = useMemo(
         () => buildBarColorResolver(schema, colorField, readers),
@@ -300,11 +317,12 @@ export function useVaultTimelineController({
         getPredecessors,
     ), [allChart.chartData, getPredecessors, selectingPredecessorFor]);
     const scroll = useCallback((direction: 'left' | 'right'): void => {
+        const step = Math.min(300, (viewportWidth - columnWidth) * 0.9);
         document.getElementById(scrollContainerId)?.scrollBy({
-            left: direction === 'left' ? -300 : 300,
+            left: direction === 'left' ? -step : step,
             behavior: 'smooth',
         });
-    }, [scrollContainerId]);
+    }, [columnWidth, scrollContainerId, viewportWidth]);
     const scaleMinWidth = `${String(scaleWidth(timeScale, timelineUnit, zoomLevel, viewportWidth - columnWidth, fitted))}px`;
     const goToDate = useCallback((date: Date) => { setFocusDate(new Date(date)); setFitted(false); }, []);
     useEffect(() => {
@@ -326,7 +344,7 @@ export function useVaultTimelineController({
         movingRow, moveError, canMoveRow, moveRow, dropRow,
         canEditDates: Boolean(onUpdateNote && dateField && (['date', 'datetime', 'period'].includes(readers.fieldType(schema, dateField)) || (endDateField && endDateField !== dateField))),
         canEditDependencies: Boolean(onUpdateNote),
-        scrollLeft, setScrollLeft, viewportWidth, columnWidth, setColumnWidth, visibleNotes, collapsedIds, toggleCollapsed,
+        scrollLeft, setScrollLeft, viewportWidth, columnWidth, columnMin, columnMax, setColumnWidth, visibleNotes, collapsedIds, toggleCollapsed,
         fitProject, goToDate, goToToday: () => { goToDate(new Date()); },
         removePredecessor: scheduling.removePredecessor,
         updateDates: scheduling.updateDates, undo: scheduling.undo,
@@ -338,8 +356,8 @@ export function useVaultTimelineController({
         clearSelection: selection.clearSelection,
         externalSearch: externalSearchTerm !== undefined,
         formatTimelineDate,
-        formatShortDate: date => new Intl.DateTimeFormat(localeSettings.dateLocale, timelineUnit === 'years' ? { year: 'numeric' }
-            : timelineUnit === 'hours' ? { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short' }).format(date),
+        formatShortDate: date => shortDates.format(date),
+        formatShortRange: (start, end) => shortDates.formatRange(start, end),
         getBarColor,
         getProgress: note => parsePeriod(dateValueForProgress(note)).percentComplete,
         getStatus: note => { const value = typeof colorField === 'string' ? note.metadata?.[colorField] : null; return typeof value === 'string' ? value : ''; },

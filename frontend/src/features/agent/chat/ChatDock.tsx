@@ -35,7 +35,7 @@ export function ChatDock({ isDockOpen, agentIcon, setIsDockOpen, setIsOpen }: Pr
             title={t('chat.open_chat', "Open chat")}
             style={{
                 borderRadius: '50%',
-                background: 'var(--gnosi-blue, #3b82f6)',
+                background: 'var(--gnosi-action-bg)',
                 color: 'white', border: 'none', cursor: 'pointer',
                 boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',

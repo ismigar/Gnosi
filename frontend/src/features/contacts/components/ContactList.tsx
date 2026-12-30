@@ -32,7 +32,6 @@ export default function ContactList({
       className="contact-list"
       style={{
         background: 'var(--bg-primary)',
-        borderRight: '1px solid var(--border-primary)',
         display: 'flex',
         flexDirection: 'column',
         height: '100%',
@@ -49,33 +48,15 @@ export default function ContactList({
           padding: '12px 16px',
         }}
       >
-        <div style={{ alignItems: 'center', display: 'flex', position: 'relative' }}>
-          <Search
-            size={14}
-            style={{
-              color: 'var(--text-tertiary)',
-              left: '10px',
-              opacity: 0.6,
-              position: 'absolute',
-            }}
-          />
+        <div className="workspace-list-search">
+          <Search size={14} aria-hidden="true" />
           <input
             type="text"
             placeholder={t('contacts.search_placeholder', 'Search contacts...')}
+            aria-label={t('contacts.search_placeholder', 'Search contacts...')}
             value={filter.search ?? ''}
             onChange={(event) => {
               onFilterChange({ ...filter, search: event.target.value });
-            }}
-            style={{
-              background: 'var(--bg-secondary)',
-              border: '1px solid var(--border-primary)',
-              borderRadius: '6px',
-              color: 'var(--text-primary)',
-              fontSize: '13px',
-              outline: 'none',
-              padding: '6px 10px 6px 32px',
-              transition: 'all 0.2s',
-              width: '100%',
             }}
           />
         </div>
@@ -146,36 +127,22 @@ export default function ContactList({
                   <button
                     type="button"
                     key={contact.id}
+                    aria-current={selected ? 'true' : undefined}
+                    className={selected ? 'bg-[var(--mail-row-selected)]' : 'hover:bg-[var(--bg-secondary)]'}
                     onClick={() => {
                       onSelect(contact);
                     }}
                     style={{
                       alignItems: 'center',
-                      background: selected ? 'var(--bg-secondary)' : 'transparent',
-                      border: '1px solid',
-                      borderColor: selected ? 'var(--border-primary)' : 'transparent',
-                      borderRadius: '6px',
+                      borderRadius: 'var(--radius-sm)',
                       color: 'inherit',
                       cursor: 'pointer',
                       display: 'flex',
                       gap: '10px',
                       padding: '8px 12px',
-                      position: 'relative',
-                      textAlign: 'left',
-                      transition: 'all 0.1s ease',
+                      textAlign: 'start',
+                      transition: 'background-color 0.1s ease',
                       width: '100%',
-                    }}
-                    onMouseEnter={(event) => {
-                      if (!selected) {
-                        event.currentTarget.style.background = 'var(--bg-secondary)';
-                        event.currentTarget.style.opacity = '0.8';
-                      }
-                    }}
-                    onMouseLeave={(event) => {
-                      if (!selected) {
-                        event.currentTarget.style.background = 'transparent';
-                        event.currentTarget.style.opacity = '1';
-                      }
                     }}
                   >
                     <ContactAvatar name={contact.name} email={contact.email} photoUrl={contact.photo_url} />
@@ -201,8 +168,8 @@ export default function ContactList({
                       </div>
                       <p
                         style={{
-                          color: 'var(--text-tertiary)',
-                          fontSize: '11px',
+                          color: 'var(--text-secondary)',
+                          fontSize: '12px',
                           margin: 0,
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
@@ -212,19 +179,6 @@ export default function ContactList({
                         {contact.company || contact.email}
                       </p>
                     </div>
-
-                    {selected && (
-                      <div
-                        style={{
-                          background: 'var(--gnosi-blue)',
-                          borderRadius: '1px',
-                          height: '16px',
-                          left: '0px',
-                          position: 'absolute',
-                          width: '2px',
-                        }}
-                      />
-                    )}
                   </button>
                 );
               })}

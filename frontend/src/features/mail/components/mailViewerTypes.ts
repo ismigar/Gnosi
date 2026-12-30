@@ -134,6 +134,7 @@ export interface MailComposeRequest {
   readonly mode: 'forward' | 'reply' | 'reply_all';
   readonly quotedHtml: string;
   readonly replyToMessageId: string;
+  readonly sourceAccount?: string;
   readonly sourceFolder: string;
 }
 
@@ -147,6 +148,7 @@ export interface MailActionExtra {
 export interface MailViewerProps {
   readonly account?: MailViewerAccount | null;
   readonly mail?: MailViewerMessage | null;
+  readonly listStarred?: boolean | null;
   readonly onActionDone?: (
     id?: string,
     action?: string,

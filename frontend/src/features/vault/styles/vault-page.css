@@ -1,6 +1,6 @@
 .vault-page-title {
   font-size: clamp(2rem, 2.5vw, 2.375rem);
-  font-weight: 750;
+  font-weight: 680;
   line-height: 1.12;
   letter-spacing: -0.03em;
 }
@@ -67,9 +67,8 @@
 }
 
 .vault-page-overview--bare.vault-page-overview--without-icon {
-  /* Bare pages keep cover actions above the title on the left and the floating
-     page-actions capsule on the right; reserve compact vertical room for both. */
-  padding-top: 3.5rem;
+  padding-top: 0.5rem;
+  padding-bottom: 0;
 }
 
 .vault-page-overview--bare > div:first-child {
@@ -118,7 +117,8 @@
   min-height: var(--control-height-sm);
   overflow: hidden;
   border-radius: var(--radius-md);
-  background: var(--gnosi-primary);
+  background: var(--gnosi-action-bg);
+  box-shadow: none;
   color: #fff;
 }
 

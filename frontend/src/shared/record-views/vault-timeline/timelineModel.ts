@@ -357,7 +357,7 @@ export function buildBarColorResolver(
     colorField: unknown,
     readers: TimelineSchemaReaders,
 ): (note: TimelineChartNote) => string {
-    if (!colorField) return () => 'var(--gnosi-primary)';
+    if (!colorField) return () => 'var(--gnosi-action-bg)';
     // Match the schema reader's native template-string coercion (including
     // throwing for symbols), without constraining imported view extensions.
     const options = readers.fieldConfig(schema, schemaFieldKey(colorField)).options;
@@ -368,8 +368,8 @@ export function buildBarColorResolver(
     return (note) => {
         const value = note.metadata?.[schemaFieldKey(colorField)];
         return typeof value === 'string' && colorMap.has(value)
-            ? colorMap.get(value) ?? 'var(--gnosi-primary)'
-            : 'var(--gnosi-primary)';
+            ? colorMap.get(value) ?? 'var(--gnosi-action-bg)'
+            : 'var(--gnosi-action-bg)';
     };
 }
 

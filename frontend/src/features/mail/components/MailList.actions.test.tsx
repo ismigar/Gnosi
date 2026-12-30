@@ -15,6 +15,30 @@ import {
 const harness = setupMailListTestHarness();
 
 describe('MailList message actions', () => {
+  it('keeps an unread thread identifiable when its newest message is read and the row is selected', async () => {
+    const first = { ...message('first'), thread_id: 'thread', source: 'imap' };
+    const last = {
+      ...message('last'), thread_id: 'thread', source: 'imap',
+      timestamp: first.timestamp + 60, is_read: true,
+    };
+    const onSelectMail = vi.fn();
+    mocks.fetchMessages.mockResolvedValue(response([first, last]));
+    await harness.render({ onSelectMail });
+
+    expect(harness.container.querySelectorAll('[data-mail-index]')).toHaveLength(1);
+    expect(harness.container.textContent).toContain(last.subject);
+    expect(harness.container.textContent).toContain(last.snippet);
+    const checkbox = harness.checkbox();
+    expect(checkbox.getAttribute('aria-description')).toBeTruthy();
+    await harness.click(checkbox);
+    expect(checkbox.checked).toBe(true);
+    expect(checkbox.getAttribute('aria-description')).toBeTruthy();
+    expect(onSelectMail).not.toHaveBeenCalled();
+
+    await harness.rerender({ onSelectMail, readMail: first });
+    expect(harness.checkbox().hasAttribute('aria-description')).toBe(false);
+  });
+
   it('loads pages, preserves the cursor query and batches a selected message', async () => {
     const onBatchDone = vi.fn<() => void>();
     mocks.fetchMessages

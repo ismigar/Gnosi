@@ -1,0 +1,27 @@
+.gnosi-public-form {
+  min-height: 100dvh;
+  background: var(--bg-primary);
+  padding: clamp(1.5rem, 5vw, 3rem) 1rem;
+  color: var(--text-primary);
+}
+
+.gnosi-public-form__content {
+  max-width: 42rem;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+
+.gnosi-public-form__content :is(input, select, textarea) {
+  min-height: var(--control-height-touch);
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.5rem 0.75rem;
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.gnosi-public-form__content label > input { margin-top: 0.5rem; }
+.gnosi-public-form__content button[type="submit"] {
+  min-height: var(--control-height-touch);
+  width: 100%;
+}

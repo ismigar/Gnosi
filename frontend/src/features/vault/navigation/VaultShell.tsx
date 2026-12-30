@@ -145,7 +145,7 @@ export const VaultShell = ({
             {/* Main Area */}
             <div className="vault-shell__main">
                 {/* Unified Top Bar (Sidebar toggle, Back/Forward, Tabs or Breadcrumbs, Search) */}
-                <header className="vault-shell__header h-10 flex items-center justify-between px-3 shrink-0 z-20 border-b border-[var(--border-primary)] bg-[var(--bg-secondary)]/60">
+                <header className="vault-shell__header h-10 flex items-center justify-between px-3 shrink-0 z-20 border-b border-[var(--border-primary)] bg-[var(--bg-primary)]">
                     <div className="flex items-center gap-1 min-w-0 flex-1 h-full overflow-hidden">
 
                         {/* Sidebar toggle (always visible) */}

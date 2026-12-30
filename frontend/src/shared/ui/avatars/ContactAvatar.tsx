@@ -15,7 +15,7 @@ interface ContactAvatarProps {
 }
 
 export function ContactAvatar({
-  name, email, photoUrl, size = 32, borderRadius = 8, className, style, fallback,
+  name, email, photoUrl, size = 32, borderRadius = size / 2, className, style, fallback,
 }: ContactAvatarProps) {
   const photos = useContext(ContactPhotosContext);
   const src = photoUrl?.trim() || photos.get(contactEmailKey(email)) || '';
@@ -32,9 +32,9 @@ function AvatarImage({ src, name, email, size, borderRadius, className, style, f
       aria-hidden="true"
       className={className}
       style={{
-        alignItems: 'center', background: 'var(--gnosi-blue)', borderRadius,
-        color: 'white', display: 'inline-flex', flexShrink: 0,
-        fontSize: Math.round((size ?? 32) * 0.4), fontWeight: 700,
+        alignItems: 'center', background: 'var(--bg-tertiary)', borderRadius,
+        color: 'var(--text-secondary)', display: 'inline-flex', flexShrink: 0,
+        fontSize: Math.round((size ?? 32) * 0.4), fontWeight: 600,
         height: size, justifyContent: 'center', overflow: 'hidden',
         position: 'relative', width: size, ...style,
       }}

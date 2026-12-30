@@ -20,6 +20,7 @@ import {
     unlinkRelationFromRecord,
 } from '../../properties/relationItemUtils';
 import { getFieldConfig } from '../../../../shared/records/model/schemaUtils';
+import { RecordOptionLabel } from '../RecordOptionLabel';
 import type { GalleryNote, GallerySchema } from './vaultGalleryModel';
 
 
@@ -107,9 +108,7 @@ export function VaultGalleryPropertyValue({
     }
     if (type === 'autoria') return <AutoriaDisplay value={value} />;
     if (type === 'status' || type === 'select') {
-        return <span className="inline-block max-w-full truncate rounded border border-[var(--border-primary)] bg-[var(--bg-tertiary)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)]">
-            {displayText(value)}
-        </span>;
+        return <RecordOptionLabel options={getFieldConfig(schema, field).options}>{displayText(value)}</RecordOptionLabel>;
     }
     if (type === 'multi_select') {
         const items = normalizeRelationValues(value);

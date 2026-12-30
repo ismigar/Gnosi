@@ -79,7 +79,7 @@ export function calendarScale(
 }
 
 export function scaleWidth(scale: TimelineScale | null, unit: TimelineUnit, zoom: TimelineZoom, available: number, fitted: boolean): number {
-    if (!scale || fitted) return Math.max(320, available);
+    if (!scale || fitted) return Math.max(1, available);
     const days = (scale.end.getTime() - scale.start.getTime()) / DAY;
     const width = unit === 'years' ? days / 365 * 100
         : zoom === 'year' ? days / 365 * 600 : unit === 'hours' ? days * 24 * 48 : days * (zoom === 'day' ? 40 : zoom === 'week' ? 18 : 6);

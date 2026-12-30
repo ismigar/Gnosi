@@ -7,6 +7,7 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import type { MailView } from '../../../../shared/api/mail';
+import { MailComposeButton } from '../MailComposeButton';
 import type { MailListController } from './useMailListController';
 
 
@@ -14,6 +15,7 @@ interface MailListHeaderProps {
   readonly activeView: MailView | null;
   readonly controller: MailListController;
   readonly folder: string | null;
+  readonly onCompose?: () => void;
   readonly onToggleMailboxSidebar: () => void;
   readonly showMailboxSidebar: boolean;
 }
@@ -23,13 +25,14 @@ export function MailListHeader({
   activeView,
   controller,
   folder,
+  onCompose,
   onToggleMailboxSidebar,
   showMailboxSidebar,
 }: MailListHeaderProps) {
   const { t } = useTranslation();
 
   return (
-    <div className="px-4 py-4 flex items-center justify-between border-b border-[var(--border-primary)] min-h-[72px] gap-2">
+    <div className="mail-list-header px-4 py-4 flex items-center justify-between border-b border-[var(--border-primary)] min-h-[72px] gap-2">
       <button
         onClick={onToggleMailboxSidebar}
         title={showMailboxSidebar
@@ -38,7 +41,7 @@ export function MailListHeader({
         aria-label={showMailboxSidebar
           ? t('mail.hide_mailbox', 'Hide mailbox')
           : t('mail.show_mailbox', 'Show mailbox')}
-        className="hidden p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] rounded-lg transition-colors shrink-0 md:inline-flex"
+        className="hidden p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] rounded-lg transition-colors shrink-0 min-[769px]:inline-flex"
       >
         <PanelLeft size={16} />
       </button>
@@ -69,7 +72,7 @@ export function MailListHeader({
           onClick={() => {
             controller.setUnreadOnly(!controller.unreadOnly);
           }}
-          className={`p-2 rounded-xl transition-all ${controller.unreadOnly ? 'bg-[var(--gnosi-blue)] text-white shadow-lg' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]'}`}
+          className={`p-2 rounded-xl transition-all ${controller.unreadOnly ? 'bg-[var(--gnosi-action-bg)] text-white shadow-lg' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]'}`}
           title={controller.unreadOnly
             ? t('mail.show_all', 'Show all')
             : t('mail.filter_unread', 'Filter unread')}
@@ -82,6 +85,7 @@ export function MailListHeader({
         <div className="w-px h-4 bg-[var(--border-primary)] mx-1" />
         <RefreshButton label={t('common.refresh')} loading={controller.loading || controller.syncing} onClick={() => { controller.fetchMessages({ force: true }); }} />
       </div>
+      {!showMailboxSidebar && onCompose && <MailComposeButton onCompose={onCompose} />}
     </div>
   );
 }

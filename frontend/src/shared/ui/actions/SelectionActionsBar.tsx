@@ -39,7 +39,7 @@ export function SelectionActionsBar({ children, count, onClearSelection, summary
   return (
     <div
       aria-label={selectionLabel}
-      className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-[var(--z-floating)] flex w-max max-w-[calc(100%_-_2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2.5 py-2 text-[var(--text-primary)] shadow-[var(--shadow-raised)] md:gap-2 md:px-3"
+      className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 max-sm:left-[calc((100%_-_var(--floating-action-size)_-_var(--floating-action-gap))_/_2)] max-sm:max-w-[calc(100%_-_2rem_-_var(--floating-action-size)_-_var(--floating-action-gap))] z-[var(--z-floating)] flex w-max max-w-[calc(100%_-_2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-primary)] px-1.5 sm:px-2.5 py-2 text-[var(--text-primary)] shadow-[var(--shadow-raised)] md:gap-2 md:px-3"
       data-selection-actions
       role="group"
     >

@@ -90,6 +90,31 @@ describe('mailViewerModel', () => {
     expect(quoted).not.toContain('<b>Subject</b>');
   });
 
+  it('puts each attribution field on a new line and indents nested plain-text history', () => {
+    const quoted = buildQuotedMailHtml({
+      id: 'plain', sender: 'A <a@example.org>', date: 'Today', subject: 'Plans',
+      body_text: 'Newest\n> Earlier\n>> Oldest <script>\n> End\nLast comment',
+    }, '', key => key);
+    const doc = new DOMParser().parseFromString(quoted, 'text/html');
+    const header = doc.querySelector('blockquote > p');
+    expect(header?.querySelectorAll('br')).toHaveLength(2);
+    expect(header?.textContent).not.toContain('|');
+    expect(doc.querySelector('blockquote blockquote blockquote')?.textContent).toBe('Oldest <script>');
+    expect(doc.querySelector('script')).toBeNull();
+    expect(doc.querySelector('blockquote')?.lastChild?.textContent).toBe('Last comment');
+  });
+
+  it('colors nested quotes in the reader and keeps unrelated formatting intact', () => {
+    const html = buildMailHtmlDocument(
+      '<p>A | B</p><blockquote>A<blockquote>B<blockquote>C</blockquote></blockquote></blockquote>',
+      { themeCss: '' },
+    );
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const quotes = [...doc.querySelectorAll('blockquote')];
+    expect(new Set(quotes.map(q => q.style.borderLeftColor)).size).toBe(3);
+    expect(doc.querySelector('p')?.textContent).toBe('A | B');
+  });
+
   it('defers safe remote images, blocks unsafe sources and installs a restrictive CSP', () => {
     const source = buildMailHtmlDocument(
       '<base href="https://redirect.invalid/"><picture><source srcset="https://images.example.test/large.png"><img src="https://images.example.test/a.png" srcset="https://images.example.test/a-2x.png 2x"></picture><img src="https://user:secret@images.example.test/private.png">',

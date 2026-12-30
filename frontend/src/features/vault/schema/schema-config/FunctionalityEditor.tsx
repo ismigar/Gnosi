@@ -13,7 +13,7 @@ export function FunctionalityEditor({ functionality, index, allFields, available
         <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] p-3 space-y-3">
             <div className="flex items-center gap-2">
                 <label className="flex items-center gap-2 cursor-pointer shrink-0">
-                    <div className={`w-10 h-6 flex items-center rounded-full p-1 transition-colors ${functionality.enabled ? 'bg-[var(--gnosi-primary)]' : 'bg-[var(--text-tertiary)]/20'}`}>
+                    <div className={`w-10 h-6 flex items-center rounded-full p-1 transition-colors ${functionality.enabled ? 'bg-[var(--gnosi-action-bg)]' : 'bg-[var(--text-tertiary)]/20'}`}>
                         <input
                             type="checkbox"
                             className="hidden"

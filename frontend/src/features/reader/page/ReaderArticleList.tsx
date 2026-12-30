@@ -97,15 +97,15 @@ export function ReaderArticleList({
                         onFocus={() => { focusArticle(article); }}
                         onBlur={cancelOpen}
                         onClick={() => { cancelOpen(); onSelectArticle(article); }}
-                        className={`relative block w-full px-6 py-4 border-t border-slate-100 dark:border-slate-800/60 cursor-pointer text-left transition-colors ${selected ? 'bg-slate-50/40 dark:bg-slate-800/30' : 'hover:bg-slate-50/60 dark:hover:bg-slate-800/30'}`}
+                        className={`relative block w-full px-6 py-4 border-t border-[var(--border-primary)] cursor-pointer text-left transition-colors ${selected ? 'bg-[var(--sidebar-item-active)]' : 'hover:bg-[var(--bg-secondary)]'}`}
                         type="button"
                     >
-                        {selected ? <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-[var(--gnosi-blue)]" aria-hidden="true" /> : null}
-                        {!read ? <span className="absolute left-2.5 top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-[var(--gnosi-blue)]" aria-hidden="true" /> : null}
-                        <span className={`block text-[11px] mb-1.5 truncate ${read ? 'text-slate-400 dark:text-slate-500' : 'text-slate-500 dark:text-slate-400'}`}>
+                        {selected ? <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-[var(--gnosi-action-bg)]" aria-hidden="true" /> : null}
+                        {!read ? <span className="absolute left-2.5 top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-[var(--gnosi-action-bg)]" aria-hidden="true" /> : null}
+                        <span className="block text-xs text-[var(--text-secondary)] mb-1.5 truncate">
                             {readerArticleMeta(article, dateFormatter)}
                         </span>
-                        <span className={`block text-[15px] leading-snug line-clamp-3 ${selected ? 'font-semibold text-[var(--text-primary)]' : read ? 'font-normal text-slate-400 dark:text-slate-500' : 'font-medium text-slate-800 dark:text-slate-100'}`}>
+                        <span className={`block text-[15px] leading-snug line-clamp-3 ${read && !selected ? 'font-normal text-[var(--text-secondary)]' : 'font-semibold text-[var(--text-primary)]'}`}>
                             {article.title}
                         </span>
                     </button>;

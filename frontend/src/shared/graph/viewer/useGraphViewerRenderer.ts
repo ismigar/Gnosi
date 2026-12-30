@@ -4,6 +4,7 @@ import Sigma from 'sigma';
 import { logError } from '../../notifications/notifyError';
 import { openBrowserWindow } from '../../platform/browser-events';
 import { getVisibleHoverNeighborhood } from '../filtering/graphFilters';
+import { createLabelLayout, fitGraphLabel, isSmallGraph, labelViewport } from '../model/smallGraph';
 import { createSettings } from './graphViewerSettings';
 import { attachSemanticOverlay } from './graphViewerOverlay';
 import { publishRenderer } from './graphViewerRuntime';
@@ -43,7 +44,36 @@ export function useGraphViewerRenderer(containerRef: ContainerRef, runtimeRef: R
         };
         state.clearHover = clearHover;
         state.renderer?.kill();
-        const renderer = new Sigma(graph, element, createSettings(options, hover, initial));
+        const settings = createSettings(options, hover, initial);
+        // Sigma's grid selects candidates but adjacent cells can still have
+        // overlapping titles. Prefer the standard position when it fits.
+        const labels = createLabelLayout();
+        const getView = () => isSmallGraph(graph.order) || element.clientWidth <= 768
+            ? labelViewport(element) : null;
+        // A direct route can mount before the app applies its saved theme.
+        // Resolve the actual foreground once per frame, outside the label loop.
+        const labelInk = () => getComputedStyle(element).getPropertyValue('--text-primary').trim()
+            || (options.current.isDarkMode ? '#ffffff' : '#000000');
+        let ink = labelInk();
+        let view = getView();
+        labels.reset(view?.obstacles);
+        settings.defaultDrawNodeLabel = (ctx, data, style) => {
+            if (!data.label) return;
+            ctx.font = `${style.labelWeight} ${String(style.labelSize)}px ${style.labelFont}`;
+            const text = view ? fitGraphLabel(ctx, data.label, view.width - 8) : data.label;
+            const point = view
+                ? labels.place(data, ctx.measureText(text).width, style.labelSize, view)
+                : { x: data.x + data.size + 3, y: data.y };
+            if (!point) return;
+            ctx.fillStyle = ink;
+            ctx.fillText(text, point.x, point.y + style.labelSize / 3);
+        };
+        const renderer = new Sigma(graph, element, settings);
+        renderer.on('beforeRender', () => {
+            ink = labelInk();
+            view = getView();
+            labels.reset(view?.obstacles);
+        });
         publishRenderer(renderer);
         state.renderer = renderer;
         initial.setRendererInstance?.(renderer);

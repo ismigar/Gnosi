@@ -112,4 +112,25 @@ describe('VaultFeedCard', () => {
     expect(onPreview).toHaveBeenCalledWith('page-1');
     expect(onToggleSelect).toHaveBeenCalledWith('page-1', false);
   });
+
+  it('keeps reading, opening in a tab and opening in parallel independent in the same header', () => {
+    const onOpenParallel = vi.fn();
+    const { container, props } = renderCard({ onOpenParallel });
+    const actions = container.querySelector('.vault-feed-card__header');
+    const preview = actions?.querySelector<HTMLButtonElement>('button[aria-label="Open reading pane"]');
+    const open = actions?.querySelector<HTMLAnchorElement>('a[target="_blank"]');
+    const more = actions?.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]');
+    if (!preview || !open || !more) throw new Error('Incomplete feed header');
+    act(() => { preview.click(); });
+    expect(props.onPreview).toHaveBeenCalledExactlyOnceWith('page-1');
+    expect(props.onOpen).not.toHaveBeenCalled();
+    act(() => { open.click(); });
+    expect(props.onOpen).toHaveBeenCalledExactlyOnceWith('page-1');
+    act(() => { more.click(); });
+    const parallel = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+      .find(button => button.textContent === 'Open in parallel');
+    act(() => { parallel?.click(); });
+    expect(onOpenParallel).toHaveBeenCalledExactlyOnceWith('page-1');
+    expect(props.onToggleSelect).not.toHaveBeenCalled();
+  });
 });

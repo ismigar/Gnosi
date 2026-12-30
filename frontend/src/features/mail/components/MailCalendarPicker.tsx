@@ -28,7 +28,7 @@ export function MailCalendarPicker({ controller }: { readonly controller: MailVi
                 </button>
               ))}
               <button className="w-full flex items-center gap-3 p-3 hover:bg-[var(--bg-secondary)] rounded-2xl transition-all text-left group border border-dashed border-[var(--border-primary)] mt-2" onClick={() => { void controller.addExtractedEvent(event, 'gnosi'); }} type="button">
-                <div className="w-4 h-4 rounded-full bg-[var(--gnosi-blue)]" />
+                <div className="w-4 h-4 rounded-full bg-[var(--gnosi-action-bg)]" />
                 <div className="flex-1"><div className="text-sm font-bold text-[var(--text-primary)]">{t('mail.gnosi_vault_local', 'Gnosi Vault (Local)')}</div><div className="text-[10px] text-[var(--text-secondary)] opacity-60 font-mono uppercase">{t('common.local', 'Local')}</div></div>
                 <ChevronRight className="text-[var(--text-secondary)] opacity-0 group-hover:opacity-100 transition-opacity" size={14} />
               </button>

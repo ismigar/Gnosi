@@ -21,15 +21,16 @@ return <><AppHeader
         >
           <PanelLeft size={18} />
         </button>
-        <div className="flex items-center gap-3">
-          <div className="relative group">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-3">
+          <div className="relative group min-w-0 flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)] group-focus-within:text-[var(--gnosi-primary)] transition-colors" size={16} />
             <input
               type="text"
+              aria-label={t('media.search_placeholder')}
               placeholder={t('media.search_placeholder')}
               value={searchTerm}
               onChange={(e) => { setSearchTerm(e.currentTarget.value); }}
-              className="w-52 rounded-full border border-[var(--border-primary)] bg-[var(--bg-secondary)] py-2 pl-10 pr-4 text-sm transition-all focus:outline-none focus:ring-2 focus:ring-[var(--gnosi-primary)]/20 sm:w-64"
+              className="w-full min-w-0 rounded-full border border-[var(--border-primary)] bg-[var(--bg-secondary)] py-2 pl-10 pr-2 text-sm transition-all focus:outline-none focus:ring-2 focus:ring-[var(--gnosi-primary)]/20 sm:w-64 sm:max-w-full"
             />
           </div>
 
@@ -55,10 +56,10 @@ return <><AppHeader
           </div>
 
           {(activeRoot === 'images' || activeRoot === 'assets') && (
-            <label className={`flex items-center gap-2 px-4 py-2 bg-[var(--gnosi-action-bg)] text-white rounded-lg transition-all shadow-lg ${isUploading ? 'opacity-70 cursor-wait pointer-events-none' : 'cursor-pointer active:scale-95'}`}>
+            <label className={`flex shrink-0 items-center gap-2 p-2 sm:px-4 bg-[var(--gnosi-action-bg)] text-white rounded-lg transition-all focus-within:ring-2 focus-within:ring-[var(--gnosi-primary)] ${isUploading ? 'opacity-70 cursor-wait pointer-events-none' : 'cursor-pointer active:scale-95'}`}>
               {isUploading ? <BusySpinner size={18} /> : <Plus size={18} />}
-              <span className="text-sm font-medium">{isUploading ? t('media.uploading_short') : t('media.upload_button')}</span>
-              <input type="file" className="hidden" onChange={(event) => { void handleUpload(event); }} disabled={isUploading} />
+              <span className="sr-only text-sm font-medium sm:not-sr-only">{isUploading ? t('media.uploading_short') : t('media.upload_button')}</span>
+              <input type="file" className="sr-only" onChange={(event) => { void handleUpload(event); }} disabled={isUploading} />
             </label>
           )}
         </div>

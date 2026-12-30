@@ -37,7 +37,7 @@ export function CalendarToolbar({ calendarRef, toolbar, t }: Props) {
         {VIEWS.map((view) => <button key={view.id} type="button"
           onClick={() => { calendarRef.current?.getApi().changeView(view.id); }}
           className={`px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded transition-all ${toolbar.view === view.id
-            ? 'bg-[var(--bg-primary)] text-[var(--gnosi-primary)] shadow-sm'
+            ? 'bg-[var(--bg-primary)] text-[var(--sidebar-item-active-text)]'
             : 'text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]'}`}>
           {t(view.labelKey, view.fallback)}
         </button>)}

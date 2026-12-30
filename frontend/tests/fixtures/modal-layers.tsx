@@ -14,6 +14,8 @@ import ca from '../../src/shared/i18n/locales/ca/translation.json';
 import { ModalPortal } from '../../src/shared/ui/ModalPortal';
 import { PaneVisibilityContext } from '../../src/shared/ui/PaneVisibility';
 import { createPanePortal } from '../../src/shared/ui/createPanePortal';
+import { Toaster } from '../../src/shared/notifications/toast';
+import { useInterfaceCopy } from '../../src/shared/hooks/useInterfaceCopy';
 import { useModalKeyboard } from '../../src/shared/hooks/useModalKeyboard';
 import { ConfirmModal } from '../../src/shared/ui/dialogs/ConfirmModal';
 import { PromptModal } from '../../src/shared/ui/dialogs/PromptModal';
@@ -74,6 +76,7 @@ function Editor() {
 }
 
 export function Fixture() {
+    useInterfaceCopy();
     const [visible, setVisible] = useState(true);
     const [background, setBackground] = useState(0);
     useEffect(() => {
@@ -82,6 +85,7 @@ export function Fixture() {
         return () => { window.removeEventListener('keydown', change); };
     }, []);
     return <main style={{ padding: 24, minHeight: '150vh', pointerEvents: 'auto' }}>
+        <Toaster />
         <h1>Modal interaction contract</h1><p>F8 switches the owning document pane.</p>
         <button onClick={() => { setBackground(value => value + 1); }}>Background action</button><output data-testid="background-count">{background}</output>
         <div data-testid="competing-toolbar" style={{ position: 'fixed', top: '48%', left: 0, right: 0, height: 48, background: 'var(--bg-primary)', zIndex: 'var(--z-popover)', border: '1px solid var(--border-primary)' }}>Competing sticky toolbar</div>

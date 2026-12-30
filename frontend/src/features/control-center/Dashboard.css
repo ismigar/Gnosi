@@ -1,0 +1,26 @@
+.control-center-content > .settings-section-tabs {
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+
+.control-center-content > .settings-section-tabs button {
+    flex-shrink: 1;
+    overflow-wrap: anywhere;
+}
+
+.control-center-content .activity-origin {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    color: var(--text-secondary);
+    font-size: .82rem;
+}
+
+.control-center-content .activity-origin .gnosi-select {
+    width: auto;
+    max-width: 100%;
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: inherit;
+}

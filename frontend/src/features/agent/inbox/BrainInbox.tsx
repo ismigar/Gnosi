@@ -140,7 +140,7 @@ export function BrainInbox({
                 <BrainCircuit size={15} />
                 {tb('button', "Connections")}
                 {items.length > 0 && (
-                    <span className="min-w-[16px] h-4 px-1 rounded-full bg-[var(--gnosi-primary)] text-white text-[10px] font-bold flex items-center justify-center">
+                    <span className="min-w-[16px] h-4 px-1 rounded-full bg-[var(--gnosi-action-bg)] text-white text-[10px] font-bold flex items-center justify-center">
                         {items.length}
                     </span>
                 )}

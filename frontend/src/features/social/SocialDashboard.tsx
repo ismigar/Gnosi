@@ -17,7 +17,7 @@ import { PublishSocialModal } from './publishing/PublishSocialModal';
 import AddStreamModal from './components/AddStreamModal';
 import Column from './components/Column';
 import Composer from './components/Composer';
-import type { SocialPost, SocialStream } from '../../shared/api/social';
+import type { SocialStream } from '../../shared/api/social';
 import {
   useSocialFeeds,
   useSocialStreams,
@@ -64,15 +64,9 @@ export default function SocialDashboard() {
   const columns = streamsQuery.data ?? DEFAULT_STREAMS;
   const feedQueries = useSocialFeeds(activeTab === 'dashboard' ? columns : []);
   const updateStreams = useUpdateSocialStreams();
-  const streamData = columns.reduce<Record<string, SocialPost[]>>(
-    (data, column, index) => {
-      data[column.id] = feedQueries.at(index)?.data ?? [];
-      return data;
-    },
-    {},
-  );
-  const loading = streamsQuery.isLoading
-    || feedQueries.some((query) => query.isLoading);
+  const allEmpty = columns.length > 0 && !streamsQuery.isLoading && !streamsQuery.isError
+    && feedQueries.length === columns.length
+    && feedQueries.every(query => !query.isError && !query.isLoading && query.data?.length === 0);
 
   const saveStreams = async (streams: SocialStream[]): Promise<void> => {
     try {
@@ -143,24 +137,35 @@ export default function SocialDashboard() {
                 <div className="max-w-2xl mx-auto"><Composer /></div>
               </div>
             )}
+            {allEmpty && (
+              <p role="status" className="mb-4 text-center text-sm text-[var(--text-secondary)]">
+                {t('social.column_empty', 'No recent posts')}
+              </p>
+            )}
             <div className="flex-1 overflow-hidden">
-              {loading && Object.keys(streamData).length === 0 ? (
+              {streamsQuery.isLoading ? (
                 <div className="flex justify-center items-center h-64 text-[var(--text-secondary)]">
                   <LoadingIndicator>{t('social.streams_loading', 'Loading streams...')}</LoadingIndicator>
                 </div>
               ) : (
                 <div className="flex gap-6 h-full pb-4 overflow-x-auto snap-x">
-                  {columns.map((column) => (
-                    <Column
-                      icon={column.icon}
-                      key={column.id}
-                      network={column.network}
-                      onDelete={() => { handleDeleteStream(column.id); }}
-                      onRefresh={() => { handleRefreshStream(column.id); }}
-                      posts={streamData[column.id] ?? []}
-                      title={column.title}
-                    />
-                  ))}
+                  {columns.map((column, index) => {
+                    const feed = feedQueries.at(index);
+                    return (
+                      <Column
+                        icon={column.icon}
+                        key={column.id}
+                        network={column.network}
+                        onDelete={() => { handleDeleteStream(column.id); }}
+                        onRefresh={() => { handleRefreshStream(column.id); }}
+                        posts={feed?.data}
+                        emptyMessage={allEmpty ? null : feed?.isError
+                          ? t('social.stream_error', 'This stream could not be loaded.')
+                          : feed?.isLoading ? <LoadingIndicator>{t('social.streams_loading', 'Loading streams...')}</LoadingIndicator> : undefined}
+                        title={column.title}
+                      />
+                    );
+                  })}
                   <button
                     className="min-w-[320px] h-full border-2 border-dashed border-[var(--border-primary)] rounded-2xl flex flex-col items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--gnosi-blue)]/40 hover:bg-[var(--bg-secondary)]/50 transition-all gap-2 group shrink-0"
                     onClick={() => { setShowAddStream(true); }}

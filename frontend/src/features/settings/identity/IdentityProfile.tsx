@@ -1,7 +1,7 @@
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 import { User, ShieldCheck, Mail, Phone, MapPin, CreditCard, FileText } from 'lucide-react';
-import { Section, FormGroup } from '../../../shared/ui/settings/SettingsPrimitives';
+import { FormGroup } from '../../../shared/ui/settings/SettingsPrimitives';
 import { SettingsSectionTabs } from '../../../shared/ui/settings/SettingsSectionTabs';
 
 export interface IdentityProfileData {
@@ -47,19 +47,13 @@ export default function IdentityProfile({
 
     return (
         <div className="animate-in">
-            {/* Header / Intro Section */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '20px', marginBottom: '48px' }}>
-                <div className="settings-section-icon-wrap" style={{ 
-                    width: '64px', height: '64px', borderRadius: '22px', 
-                    display: 'flex', alignItems: 'center', justifyContent: 'center'
-                }}>
-                    <User size={32} strokeWidth={2.5} />
-                </div>
-                <div>
-                    <h2 style={{ fontSize: '1.8rem', fontWeight: 900, margin: 0, letterSpacing: '-0.04em' }}>{t('settings.profile.title')}</h2>
-                    <p style={{ fontSize: '0.95rem', color: 'var(--text-secondary)', margin: '4px 0 0 0', opacity: 0.8 }}>{t('settings.profile.desc')}</p>
+            <div className="settings-section-title-wrap">
+                <div className="flex items-center gap-3.5">
+                    <div className="settings-section-icon-wrap"><User size={20} /></div>
+                    <h2 className="settings-section-title">{t('settings.profile.title')}</h2>
                 </div>
             </div>
+            <p className="settings-desc">{t('settings.profile.desc')}</p>
 
             <SettingsSectionTabs
                 ariaLabel={t('settings.profile.sections_label')}
@@ -72,7 +66,7 @@ export default function IdentityProfile({
             />
 
             {/* AI Assistant Config Section */}
-            {activeSection === 'assistant' && <Section title={t('settings.profile.assistant_section', "Assistant Configuration")} icon={FileText} extra={null}>
+            {activeSection === 'assistant' && <section className="settings-section" aria-label={t('settings.profile.assistant_section')}>
                 <FormGroup
                     label={t('settings.profile.ai_username_label', "Username (AI)")}
                     description={t('settings.profile.ai_username_desc', "This is how the artificial intelligence agents will address you.")}
@@ -87,11 +81,11 @@ export default function IdentityProfile({
                         placeholder={t('settings.profile.ai_username_placeholder', "e.g. Ismael")}
                     />
                 </FormGroup>
-            </Section>}
+            </section>}
 
             {/* Personal Data Section */}
-            {activeSection === 'contact' && <Section title={t('settings.profile.contact_section', "Contact Details and Forms")} icon={ShieldCheck} extra={null}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '32px' }}>
+            {activeSection === 'contact' && <section className="settings-section" aria-label={t('settings.profile.contact_section')}>
+                <div className="grid gap-x-8 sm:grid-cols-2">
                     <FormGroup label={t('settings.profile.full_name_label', "Full Name")} description={undefined}>
                         <input
                             type="text"
@@ -191,7 +185,7 @@ export default function IdentityProfile({
                     </FormGroup>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '32px', marginTop: '32px' }}>
+                <div className="grid gap-x-8 sm:grid-cols-2">
                     <FormGroup label={t('settings.profile.city_label', "City")} description={undefined}>
                         <input
                             type="text"
@@ -227,7 +221,7 @@ export default function IdentityProfile({
                         />
                     </FormGroup>
                 </div>
-            </Section>}
+            </section>}
         </div>
     );
 }

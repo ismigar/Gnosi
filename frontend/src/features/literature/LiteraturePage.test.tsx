@@ -29,6 +29,7 @@ import { TestApiProvider } from '../../../tests/TestApiProvider';
 import LiteraturePage from './LiteraturePage';
 import {
     buttonContaining,
+    click,
     configurationFixture,
     createdReview,
     emptyImport,
@@ -40,6 +41,7 @@ import {
     requiredTextarea,
     search,
     source,
+    submit,
     typeInto,
     work,
 } from './LiteraturePage.test-helpers';
@@ -182,20 +184,6 @@ async function renderPage(): Promise<void> {
     });
 }
 
-async function click(element: HTMLElement): Promise<void> {
-    await act(async () => {
-        element.click();
-        await Promise.resolve();
-    });
-}
-
-async function submit(form: HTMLFormElement): Promise<void> {
-    await act(async () => {
-        form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-        await Promise.resolve();
-    });
-}
-
 describe('LiteraturePage', () => {
     it('offers bibliographic research and reviews, with manual capture on return', async () => {
         await renderPage();
@@ -285,6 +273,27 @@ describe('LiteraturePage', () => {
         expect(downloadLiteratureResultPdf).not.toHaveBeenCalled();
         expect(mockedImportLiteratureWorks).not.toHaveBeenCalled();
         expect(mockedCreateLiteratureSearch).toHaveBeenCalledTimes(1);
+    });
+
+    it('updates the collapsed source summary without losing changes when reopened', async () => {
+        await renderPage();
+        const picker = requiredContainer().querySelector<HTMLDetailsElement>('.literature-source-picker');
+        const summary = picker?.querySelector('summary');
+        if (!picker || !summary) throw new Error('Missing source picker');
+        expect(picker.open).toBe(false);
+        expect(summary.textContent).toContain(source.name);
+        await click(summary);
+        expect(picker.open).toBe(true);
+        const checkbox = requiredInput(picker, 'input[type="checkbox"]');
+        await click(checkbox);
+        await click(summary);
+        expect(picker.open).toBe(false);
+        expect(summary.textContent).not.toContain(source.name);
+        await click(summary);
+        expect(checkbox.checked).toBe(false);
+        await click(checkbox);
+        await click(summary);
+        expect(summary.textContent).toContain(source.name);
     });
 
     it('sends an editable source-specific query to the federated search', async () => {
@@ -491,6 +500,9 @@ describe('LiteraturePage', () => {
             await Promise.resolve();
         });
 
+        const summary = mountedContainer.querySelector<HTMLElement>('.literature-source-picker summary');
+        if (!summary) throw new Error('Missing source summary');
+        await click(summary);
         await click(buttonContaining(mountedContainer, 'literature.search.configure_sources'));
         const call = listener.mock.calls.at(-1);
         if (!call) throw new Error('Open settings event is missing.');

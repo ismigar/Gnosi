@@ -1,0 +1,12 @@
+@media (max-width: 768px) {
+  .mail-page > .app-header {
+    flex-wrap: nowrap;
+  }
+
+  .mail-page > .app-header .app-header__actions {
+    width: auto;
+    flex: none;
+    padding-bottom: 0;
+    overflow: visible;
+  }
+}

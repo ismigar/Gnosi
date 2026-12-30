@@ -133,7 +133,7 @@ export function MetadataLookupForm({
             </div>
             <div className="flex items-center gap-3 px-4 py-2 border-b border-[var(--border-secondary)] shrink-0">
                 <button
-                    className="px-3 py-1.5 rounded-md bg-[var(--gnosi-primary)] text-white text-sm font-medium hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                    className="px-3 py-1.5 rounded-md bg-[var(--gnosi-action-bg)] text-white text-sm font-medium hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                     disabled={loading || !hasIdentifier || !allValid}
                     onClick={() => {
                         void handleSearch();

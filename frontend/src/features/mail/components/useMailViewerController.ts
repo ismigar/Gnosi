@@ -16,7 +16,6 @@ import {
   moveMailMessage,
   snoozeMailMessage,
   spamMailMessage,
-  starMailMessage,
   trashMailMessage,
   type MailFolders,
 } from '../../../shared/api/mail';
@@ -30,6 +29,7 @@ import {
   mailErrorDetail,
 } from './mailViewerModel';
 import { selectMailDisplayMessage } from '../mailIdentity';
+import { saveMailStar } from '../mailStars';
 import { useMailViewerData } from './useMailViewerData';
 import type {
   MailComposeRequest,
@@ -54,6 +54,7 @@ function mailAddressValues(
 
 export function useMailViewerController({
   account = null,
+  listStarred,
   mail: selectedMail = null,
   onActionDone,
   onClose,
@@ -66,9 +67,9 @@ export function useMailViewerController({
   const [snoozeMenuPos, setSnoozeMenuPos] = useState({ x: 0, y: 0 });
   const [showMove, setShowMove] = useState(false);
   const [moveMenuPos, setMoveMenuPos] = useState({ x: 0, y: 0 });
-  const [moveFolders, setMoveFolders] = useState<MailFolders['folders']>([]);
+  const [moveFolders, setMoveFolders] = useState<MailFolders['folders'] | null>(null);
+  const [starring, setStarring] = useState(false);
   const [moving, setMoving] = useState(false);
-  const moveButtonRef = useRef<HTMLButtonElement | null>(null);
   const [calendarPickerEvent, setCalendarPickerEvent] = useState<MailExtractedEvent | null>(null);
   const [availableCalendars, setAvailableCalendars] = useState<CalendarListItem[]>([]);
   const [showTagPicker, setShowTagPicker] = useState(false);
@@ -111,8 +112,6 @@ export function useMailViewerController({
     onClose: () => { setCalendarPickerEvent(null); },
     trapFocus: true,
   });
-  useModalKeyboard({ isOpen: showMove, onClose: () => { setShowMove(false); } });
-  useModalKeyboard({ isOpen: showSnooze, onClose: () => { setShowSnooze(false); } });
 
   const effectiveEmail = account?.email || mailData?.account || '';
   const spam = isSpamMail(mailData);
@@ -266,25 +265,34 @@ export function useMailViewerController({
     const subjectPrefix = mode === 'forward' ? 'Fwd' : 'Re';
     onCompose?.({
       initialCc: mode === 'reply_all' ? mailData.recipient || '' : undefined,
-      initialSubject: `${subjectPrefix}: ${mailData.subject || ''}`,
+      initialSubject: mode !== 'forward' && mailData.subject && /^re:/i.test(mailData.subject)
+        ? mailData.subject : `${subjectPrefix}: ${mailData.subject || ''}`,
       initialTo: mode === 'forward' ? '' : mailData.sender || '',
       mode,
       quotedHtml: buildQuotedMailHtml(mailData, account?.email || '', t),
       replyToMessageId: mailData.id,
+      sourceAccount: mailData.account || effectiveEmail,
       sourceFolder: mailData.imap_folder || '',
     });
   };
 
+  // The list can confirm a star while the body request is still in flight.
+  // A standalone reader has no row, so it uses its own detail instead.
+  const isStarred = listStarred ?? displayMailData?.is_starred ?? false;
   const toggleStar = (): void => {
-    if (!mailData || !effectiveEmail) return;
-    const next = !mailData.is_starred;
-    setMailData((current) => current ? { ...current, is_starred: next } : current);
-    void starMailMessage(mailData.id, effectiveEmail, next)
+    if (!mailData || !effectiveEmail || starring) return;
+    const starred = !isStarred;
+    setStarring(true);
+    void saveMailStar(selectedMail ?? mailData, effectiveEmail, starred, mailData.id)
+      .then(() => {
+        setMailData((current) => current ? { ...current, is_starred: starred } : current);
+        toast.success(starred ? t('mail.starred_added') : t('mail.starred_removed'));
+      })
       .catch((error: unknown) => {
         logError('mail-viewer.star', error);
         toast.error(t('mail.mark_error', 'Error marking'));
-      });
-    toast.success(next ? t('mail.starred_added') : t('mail.starred_removed'));
+      })
+      .finally(() => { setStarring(false); });
   };
 
   const archive = (): void => {
@@ -342,12 +350,12 @@ export function useMailViewerController({
       });
   };
 
-  const openMove = async (): Promise<void> => {
+  const openMove = async (rect: DOMRect): Promise<void> => {
     if (!effectiveEmail) return;
-    const rect = moveButtonRef.current?.getBoundingClientRect();
-    if (rect) setMoveMenuPos({ x: rect.left, y: rect.bottom + 4 });
+    setMoveMenuPos({ x: rect.left, y: rect.bottom + 4 });
     setShowMove((value) => !value);
-    if (moveFolders.length > 0) return;
+    if (moveFolders?.length) return;
+    setMoveFolders(null);
     try {
       setMoveFolders((await fetchMailFolders(effectiveEmail)).folders);
     } catch (error) {
@@ -429,7 +437,6 @@ export function useMailViewerController({
     mailData: displayMailData,
     messageError,
     mailTags,
-    moveButtonRef,
     moveFolders,
     moveMenuPos,
     moveToFolder,
@@ -461,6 +468,8 @@ export function useMailViewerController({
     threadError,
     threadMessageErrors,
     toggleSpam,
+    isStarred,
+    starring,
     toggleStar,
     toggleThreadMessage,
   };

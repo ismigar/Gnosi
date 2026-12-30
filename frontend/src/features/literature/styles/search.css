@@ -47,7 +47,9 @@
 .literature-ai-button {
     padding: 8px 10px;
     border-radius: 8px;
-    background: color-mix(in srgb, var(--gnosi-blue) 8%, transparent);
+    background: var(--bg-primary);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gnosi-action-bg) 26%, var(--border-primary));
+    justify-content: center;
 }
 
 .literature-ai-agent {

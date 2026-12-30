@@ -9,6 +9,7 @@ export const SidebarItem = ({ id, icon: Icon, label, active, onClick }: { id?: s
   return (
   <button
     className={`settings-sidebar__item ${active ? 'active' : ''}`}
+    aria-current={active ? 'page' : undefined}
     aria-busy={isPending}
     onPointerEnter={() => { if (id) preloadSettingsPanel(id); }}
     onFocus={() => { if (id) preloadSettingsPanel(id); }}

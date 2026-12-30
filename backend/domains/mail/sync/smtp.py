@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Callable
-from email.message import Message
+from email.errors import HeaderParseError, InvalidHeaderDefect
+from email.headerregistry import Address, AddressHeader, BaseHeader
+from email.message import EmailMessage, Message
+from email.utils import formataddr
 from typing import Any
 
 from backend.services.mail_inline_images import InlineImage, MimeAsset
@@ -62,7 +66,7 @@ def _deliver_smtp(
     import ssl
 
     from backend.domains.mail.services.submission import (
-        MailDeliveryUnknown, in_submission, transport_timeout,
+        MailDeliveryPartial, MailDeliveryUnknown, in_submission, transport_timeout,
     )
 
     server: Any = None
@@ -88,9 +92,13 @@ def _deliver_smtp(
         del wire_message["Bcc"]
         del wire_message["Resent-Bcc"]
         transmitting = True
-        server.sendmail(sender, recipients, wire_message.as_bytes())
+        refused = server.sendmail(sender, recipients, wire_message.as_bytes())
         accepted = True
+        if refused and in_submission():
+            raise MailDeliveryPartial()
         return True
+    except MailDeliveryPartial:
+        raise
     except Exception as error:
         if transmitting and not accepted and not isinstance(
             error, (smtplib.SMTPRecipientsRefused, smtplib.SMTPSenderRefused, smtplib.SMTPDataError),
@@ -100,6 +108,35 @@ def _deliver_smtp(
         return False
     finally:
         _close_smtp(server, accepted)
+
+
+def _mailboxes(value: str) -> tuple[str, list[str]]:
+    """Encode display names for MIME and keep only addr-specs in SMTP commands."""
+    if "\r" in value or "\n" in value:
+        raise ValueError("Invalid address header")
+    # IMAP returns decoded names such as Last, First <addr>. Restore their
+    # quoting without consuming another address, an existing quote or a group.
+    value = re.sub(
+        r'(^|,)[ \t]*([^"<>@,;:]+(?:,[^"<>@,;:]+)+)(?=<)',
+        lambda m: m[1] + '"' + m[2].strip().replace("\\", "\\\\") + '" ',
+        value,
+    )
+    message = EmailMessage()
+    message["To"] = value
+    header = message["To"]
+    if not isinstance(header, AddressHeader) or not isinstance(header, BaseHeader):
+        raise ValueError("Invalid address header")
+    if any(isinstance(defect, InvalidHeaderDefect) for defect in header.defects):
+        raise ValueError("Invalid address list")
+    addresses: tuple[Address, ...] = header.addresses
+    if not addresses or any(
+        not a.username or not a.domain or not a.addr_spec.isascii() for a in addresses
+    ):
+        raise ValueError("Invalid SMTP mailbox")
+    return (
+        ", ".join(formataddr((a.display_name, a.addr_spec)) for a in addresses),
+        [a.addr_spec for a in addresses],
+    )
 
 
 def imap_smtp_send(
@@ -113,6 +150,7 @@ def imap_smtp_send(
     from_email: str | None = None,
     from_name: str | None = None,
     inline_images: list[InlineImage] | None = None,
+    in_reply_to: str | None = None,
 ) -> bool:
     """Send a message via SMTP using an IMAP account's SMTP config.
 
@@ -121,10 +159,11 @@ def imap_smtp_send(
     - SASL XOAUTH2 (Google OAuth2 accounts): refreshes the access_token if needed.
 
     """
-    from email.utils import formataddr
-
     from backend.services.integration_manager import integration_manager
     from backend.services.mail_inline_images import build_mail_content
+    from backend.domains.mail.services.submission import in_submission
+    from backend.domains.mail.services.sent_confirmation import confirm_gmail_imap
+    from uuid import uuid4
 
     # Resolve defaults (Google → smtp.gmail.com, etc.)
     account = integration_manager.resolve_imap_defaults(account)
@@ -147,18 +186,22 @@ def imap_smtp_send(
     msg = build_mail_content(body, attachments=attachments, inline_images=inline_images)
 
     msg["From"] = from_header
-    msg["To"] = to
     msg["Subject"] = subject
-    if cc:
-        msg["Cc"] = cc
-    if bcc:
-        msg["Bcc"] = bcc
-
-    recipients = [a.strip() for a in to.split(",")]
-    if cc:
-        recipients += [a.strip() for a in cc.split(",")]
-    if bcc:
-        recipients += [a.strip() for a in bcc.split(",")]
+    if in_reply_to and re.fullmatch(r"[^<>\s@]+@[^<>\s@]+", in_reply_to, re.ASCII) and in_reply_to.isascii():
+        msg["In-Reply-To"] = msg["References"] = f"<{in_reply_to}>"
+    recipients: list[str] = []
+    try:
+        for key, value in (("To", to), ("Cc", cc), ("Bcc", bcc)):
+            if not value and key != "To":
+                continue
+            encoded, addresses = _mailboxes(value or "")
+            msg[key] = encoded
+            recipients.extend(addresses)
+    except (ValueError, HeaderParseError, IndexError):
+        # The stdlib address parser can also raise IndexError on a dangling '<'.
+        log.warning("Invalid SMTP recipient list")
+        return False
+    recipients = list(dict.fromkeys(recipients))
 
     access_token = _smtp_oauth_token(account_email) if is_oauth else None
     if is_oauth and not access_token:
@@ -172,9 +215,15 @@ def imap_smtp_send(
         elif smtp_user and smtp_pass:
             server.login(smtp_user, smtp_pass)
 
+    # Gmail files SMTP submissions in Sent. Ordinary SMTP servers may not.
+    verify = in_submission() and smtp_host.lower() in {"smtp.gmail.com", "smtp.googlemail.com"}
+    if verify:
+        msg["Message-ID"] = f"<{uuid4().hex}@gnosi.local>"
     success = _deliver_smtp(
         smtp_host, smtp_port, smtp_enc, _authenticate, sender_email, recipients, msg,
     )
+    if success and verify:
+        confirm_gmail_imap(account_email, str(msg["Message-ID"]))
     if success:
         log.info(f"[SMTP{'-XOAUTH2' if is_oauth else ''}] Message sent from {sender_email} to {to}")
     return success

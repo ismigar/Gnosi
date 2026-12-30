@@ -6,7 +6,7 @@
   --color-background: #000000;
   --color-surface: #18181b;
   --color-surfaceHighlight: #27272a;
-  --color-primary: #3b82f6;
+  --color-primary: var(--gnosi-action-bg);
   --color-secondary: #71717a;
   --color-accent: #8b5cf6;
   --color-border: #27272a;

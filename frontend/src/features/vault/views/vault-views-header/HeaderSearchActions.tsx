@@ -29,13 +29,13 @@ export function HeaderSearchActions({
 
     return (
         <>
-            <div className="flex items-center gap-1" onBlur={event => {
+            <div className="flex min-w-0 max-w-full items-center gap-1" onBlur={event => {
                 if (!searchRef.current?.value && !event.currentTarget.contains(event.relatedTarget)) setShowSearch(false);
             }}>
                 {showSearch || searchTerm ? (
                     <>
-                    <div className="flex items-center gap-1 bg-[var(--bg-primary)] border border-[var(--gnosi-primary)]/40 rounded-md px-2 py-1 shadow-sm animate-in slide-in-from-right-4 duration-200">
-                        <Search size={14} className="text-[var(--gnosi-primary)]" />
+                    <div className="flex min-w-0 items-center gap-1 bg-[var(--bg-primary)] border border-[var(--border-primary)] focus-within:border-[var(--focus-outline-color)] rounded-md pl-2">
+                        <Search size={14} className="shrink-0 text-[var(--text-secondary)]" />
                         <input
                             ref={searchRef}
                             type="text"
@@ -44,14 +44,16 @@ export function HeaderSearchActions({
                                 setSearchTerm(event.target.value);
                             }}
                             placeholder={t('views_header.search_placeholder')}
-                            className="text-xs outline-none w-32 md:w-48 text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] bg-transparent"
+                            aria-label={t('views_header.search_title')}
+                            className="min-w-0 text-base md:text-[13px] outline-none w-32 md:w-48 text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] bg-transparent"
                         />
                         <button
                             onClick={() => {
                                 setSearchTerm('');
                                 setShowSearch(false);
                             }}
-                            className="text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]"
+                            aria-label={t('common.close')}
+                            className="vault-view-action shrink-0"
                         >
                             <X size={14} />
                         </button>
@@ -63,7 +65,7 @@ export function HeaderSearchActions({
                         onClick={() => {
                             setShowSearch(true);
                         }}
-                        className="p-1.5 rounded-md text-[var(--text-tertiary)] hover:text-[var(--gnosi-primary)] hover:bg-[var(--bg-tertiary)] transition-colors"
+                        className="vault-view-action"
                         title={t('views_header.search_title')}
                     >
                         <Search size={18} />
@@ -74,7 +76,9 @@ export function HeaderSearchActions({
                 onClick={() => {
                     onEditSchema?.('schema');
                 }}
-                className="btn-gnosi !text-xs !py-1.5 !px-3"
+                aria-label={t('views_header.fields')}
+                title={t('views_header.fields')}
+                className="btn-gnosi !text-xs !py-1.5 !px-3 min-h-[var(--control-height-touch)] min-w-[var(--control-height-touch)] md:min-h-[var(--control-height-sm)]"
             >
                 <Settings size={14} />
                 <span className="hidden md:inline">{t('views_header.fields')}</span>

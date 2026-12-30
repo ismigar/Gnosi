@@ -26,12 +26,12 @@
 .workspace-switcher__trigger:hover {
     transform: translateY(-2px);
     background: var(--sidebar-item-hover);
-    border-color: var(--gnosi-blue);
+    border-color: var(--gnosi-link);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
 .workspace-switcher__trigger--active {
-    border-color: var(--gnosi-blue);
+    border-color: var(--gnosi-link);
     background: var(--sidebar-item-active);
 }
 
@@ -42,8 +42,8 @@
     width: 24px;
     height: 24px;
     border-radius: 6px;
-    background: rgba(59, 130, 246, 0.1);
-    color: var(--gnosi-blue);
+    background: var(--sidebar-item-active);
+    color: var(--gnosi-link);
 }
 
 .workspace-switcher__badge {
@@ -53,7 +53,7 @@
     width: 12px;
     height: 12px;
     border-radius: 50%;
-    background: var(--gnosi-blue);
+    background: var(--gnosi-action-bg);
     border: 2px solid var(--sidebar-bg);
 }
 
@@ -109,7 +109,7 @@
 
 .workspace-switcher__item--active {
     background: var(--sidebar-item-active);
-    color: var(--gnosi-blue);
+    color: var(--gnosi-link);
 }
 
 .workspace-switcher__item-icon {
@@ -124,7 +124,7 @@
 }
 
 .workspace-switcher__item--active .workspace-switcher__item-icon {
-    background: var(--gnosi-blue);
+    background: var(--gnosi-action-bg);
     color: white;
 }
 
@@ -153,6 +153,6 @@
 }
 
 .workspace-switcher__action {
-    color: var(--gnosi-blue);
+    color: var(--gnosi-link);
     font-weight: 700;
 }

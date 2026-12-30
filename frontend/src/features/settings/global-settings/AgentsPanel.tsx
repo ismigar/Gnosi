@@ -117,7 +117,7 @@ export function AgentsPanel({ context, onSelectSkill, onOpenActivity, focusedPro
               width: '46px', height: '46px', flexShrink: 0,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               borderRadius: '50%',
-              background: 'var(--gnosi-primary)',
+              background: 'var(--gnosi-action-bg)',
               color: '#fff',
               filter: 'drop-shadow(0 5px 10px rgba(0,0,0,0.1))'
             }}

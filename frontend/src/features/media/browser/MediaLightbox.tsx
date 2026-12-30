@@ -37,7 +37,7 @@ return <><AnimatePresence>
                 </span>
                 <button
                   onClick={() => { setSlideshowActive(s => !s); }}
-                  className={`p-2 rounded-lg transition-all ${slideshowActive ? 'bg-[var(--gnosi-primary)] text-white' : 'hover:bg-white/10 text-white'}`}
+                  className={`p-2 rounded-lg transition-all ${slideshowActive ? 'bg-[var(--gnosi-action-bg)] text-white' : 'hover:bg-white/10 text-white'}`}
                   title={slideshowActive ? t('media.stop_slideshow') : t('media.start_slideshow')}
                 >
                   {slideshowActive ? <Pause size={18} /> : <Play size={18} />}

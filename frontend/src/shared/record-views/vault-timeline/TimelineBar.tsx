@@ -19,13 +19,19 @@ export function TimelineBar({ controller, note, title, drag, begin, consumeClick
     const end = preview?.end ?? (note.isParent ? note.summaryEnd ?? note.end : note.end);
     const left = controller.calculatePosition(start);
     const width = Math.max(0, controller.calculatePosition(end) - left);
+    const trackWidth = Number.parseFloat(controller.scaleMinWidth);
+    const barWidth = width / 100 * trackWidth;
+    const visibleWidth = controller.viewportWidth - controller.columnWidth;
+    const tooltipWidth = Math.min(256, visibleWidth);
+    const x = left / 100 * trackWidth;
+    const tooltipLeft = Math.max(controller.scrollLeft, Math.min(x, controller.scrollLeft + visibleWidth - tooltipWidth)) - x;
     const milestone = start.getTime() === end.getTime();
     const duration = Math.round((end.getTime() - start.getTime()) / (controller.timelineUnit === 'hours' ? 3600000 : controller.timelineUnit === 'years' ? 365 * 86400000 : 86400000) * 100) / 100;
     const status = controller.getStatus(note);
     const progress = controller.getProgress(note);
     const editable = controller.canEditDates && !note.isParent && !controller.saving;
     const info = `${timelineTitle(note.title, t('common.untitled', 'Untitled'))}\n${controller.formatTimelineDate(start)} → ${controller.formatTimelineDate(end)}\n${t(`timeline.duration_${controller.timelineUnit}`, '{{count}} days', { count: duration })}${status ? ` · ${status}` : ''}${progress ? ` · ${String(progress)}%` : ''}`;
-    return <div className={`group/bar absolute z-[5] touch-none select-none hover:z-30 ${preview ? 'z-30' : ''}`}
+    return <div className={`group/bar absolute z-[5] select-none hover:z-30 ${editable ? 'touch-pan-y' : ''} ${preview ? 'z-30' : ''}`}
         data-timeline-task={note.isParent ? undefined : note.id} style={{ left: `${String(left)}%`, width: milestone ? 0 : `${String(width)}%` }}>
         <div role="button" tabIndex={0} aria-label={info} title={info}
             onPointerDown={event => { if (editable) begin(event, note, 'move'); }}
@@ -47,7 +53,7 @@ export function TimelineBar({ controller, note, title, drag, begin, consumeClick
                 <span className="absolute right-0 top-1 h-2 w-2 rotate-45 bg-[var(--text-secondary)]" />
             </> : <>
                 {progress > 0 && !milestone ? <span className="pointer-events-none absolute inset-y-0 left-0 rounded-l-md bg-black/20" style={{ width: `${String(Math.min(100, Math.max(0, progress)))}%` }} /> : null}
-                {!milestone ? <span className="pointer-events-none relative truncate px-3 text-[11px] font-semibold text-white">{title}</span> : null}
+                {!milestone && barWidth >= 64 ? <span className="pointer-events-none relative truncate px-3 text-[11px] font-semibold text-white">{title}</span> : null}
             </>}
         </div>
         {editable && !milestone ? (['start', 'end'] as const).map(edge => <button type="button" key={edge}
@@ -55,14 +61,15 @@ export function TimelineBar({ controller, note, title, drag, begin, consumeClick
             title={t(`timeline.resize_${edge}`)}
             onClick={event => { event.stopPropagation(); }}
             onPointerDown={event => { begin(event, note, edge); }}
-            className={`absolute inset-y-0 w-2 cursor-ew-resize rounded bg-black/20 opacity-0 focus:opacity-100 group-hover/bar:opacity-100 ${edge === 'start' ? 'left-0' : 'right-0'}`} />) : null}
+            className={`absolute inset-y-0 w-2 touch-none cursor-ew-resize rounded bg-black/20 opacity-0 focus:opacity-100 group-hover/bar:opacity-100 ${edge === 'start' ? 'left-0' : 'right-0'}`}
+            style={{ transform: barWidth < 24 ? `translateX(${edge === 'start' ? '-75%' : '75%'})` : undefined }} />) : null}
         {controller.canEditDependencies && !note.isParent ? <button type="button"
             aria-label={t('timeline.connect_successor', 'Drag to connect a successor')}
             title={t('timeline.connect_successor', 'Drag to connect a successor')}
             disabled={controller.saving}
             onPointerDown={event => { begin(event, note, 'dependency'); }}
             onClick={event => { event.stopPropagation(); }}
-            className="absolute -right-1.5 -top-2.5 h-3 w-3 cursor-crosshair rounded-full border-2 border-[var(--gnosi-primary)] bg-[var(--bg-primary)] opacity-0 focus:opacity-100 group-hover/bar:opacity-100" /> : null}
-        <div className={`pointer-events-none absolute left-0 top-full mt-2 min-w-48 whitespace-pre-line rounded-lg border border-[var(--border-primary)] bg-[var(--bg-tertiary)] px-3 py-2 text-xs text-[var(--text-primary)] shadow-xl ${preview ? 'opacity-100' : 'opacity-0 group-hover/bar:opacity-100 group-focus-within/bar:opacity-100'}`}>{info}</div>
+            className="absolute -right-1.5 -top-2.5 h-3 w-3 touch-none cursor-crosshair rounded-full border-2 border-[var(--gnosi-primary)] bg-[var(--bg-primary)] opacity-0 focus:opacity-100 group-hover/bar:opacity-100" /> : null}
+        <div style={{ left: tooltipLeft, width: tooltipWidth }} className={`pointer-events-none absolute top-full mt-2 break-words whitespace-pre-line rounded-lg border border-[var(--border-primary)] bg-[var(--bg-tertiary)] px-3 py-2 text-xs text-[var(--text-primary)] shadow-xl ${preview ? 'opacity-100' : 'opacity-0 group-hover/bar:opacity-100 group-focus-within/bar:opacity-100'}`}>{info}</div>
     </div>;
 }

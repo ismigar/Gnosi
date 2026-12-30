@@ -52,7 +52,7 @@ export function PageCommentsComposer({
                 value={draft}
             />
             <button
-                className="p-2.5 rounded-lg bg-[var(--gnosi-blue)] text-white hover:opacity-90 disabled:opacity-40 shrink-0"
+                className="p-2.5 rounded-lg bg-[var(--gnosi-action-bg)] text-white hover:opacity-90 disabled:opacity-40 shrink-0"
                 disabled={!draft.trim() || submitting}
                 onClick={() => {
                     void onSubmit();

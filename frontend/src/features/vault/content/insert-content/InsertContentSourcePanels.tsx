@@ -85,7 +85,7 @@ function LocalSourcePanel({ modal }: SourcePanelProps) {
                 </div>
             ) : null}
             <button
-                className="px-4 py-2 rounded-lg bg-[var(--gnosi-primary)] text-white text-sm hover:opacity-90 flex items-center gap-2"
+                className="px-4 py-2 rounded-lg bg-[var(--gnosi-action-bg)] text-white text-sm hover:opacity-90 flex items-center gap-2"
                 onClick={modal.actions.openPicker}
                 type="button"
             >
@@ -142,7 +142,7 @@ function UploadSourcePanel({ modal }: SourcePanelProps) {
             {busy && uploadProgress > 0 && uploadProgress < 100 ? (
                 <div className="h-1.5 bg-[var(--bg-secondary)] rounded overflow-hidden">
                     <div
-                        className="h-full bg-[var(--gnosi-primary)] transition-all"
+                        className="h-full bg-[var(--gnosi-action-bg)] transition-all"
                         style={{ width: `${String(uploadProgress)}%` }}
                     />
                 </div>

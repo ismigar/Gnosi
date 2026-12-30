@@ -214,18 +214,6 @@ export function useMailListController(props: MailListProps) {
   }, []);
 
   useModalKeyboard({
-    isOpen: actions.moveMenu !== null,
-    onClose: () => {
-      actions.setMoveMenu(null);
-    },
-  });
-  useModalKeyboard({
-    isOpen: actions.batchMoveMenu !== null,
-    onClose: () => {
-      actions.setBatchMoveMenu(null);
-    },
-  });
-  useModalKeyboard({
     isOpen: contextMenu !== null,
     onClose: () => {
       setContextMenu(null);

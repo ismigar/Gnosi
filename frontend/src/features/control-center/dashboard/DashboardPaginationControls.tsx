@@ -69,7 +69,7 @@ export function DashboardPaginationControls({
                                 aria-current={page === index ? 'page' : undefined}
                                 className={`w-8 h-8 rounded-lg text-xs font-bold transition-all ${
                                     page === index
-                                        ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20'
+                                        ? 'bg-[var(--gnosi-action-bg)] text-white'
                                         : 'hover:bg-[var(--bg-tertiary)] text-[var(--text-secondary)]'
                                 }`}
                             >

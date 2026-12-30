@@ -39,6 +39,7 @@ interface ZoteroReaderControllerOptions {
   readonly language: string;
   readonly location: DocumentLocationEventDetail | null;
   readonly loadErrorMessage: string;
+  readonly moreToolsLabel: string;
   readonly noSourceMessage: string;
   readonly rawSrc: string;
 }
@@ -109,6 +110,7 @@ export function useZoteroReaderController({
   language,
   location,
   loadErrorMessage,
+  moreToolsLabel,
   noSourceMessage,
   rawSrc,
 }: ZoteroReaderControllerOptions): ZoteroReaderController {
@@ -248,6 +250,7 @@ export function useZoteroReaderController({
         kind,
         language,
         location: locationRef.current,
+        moreToolsLabel,
         options: {
           authorName: 'User',
           readOnly: false,
@@ -258,7 +261,7 @@ export function useZoteroReaderController({
       target: 'zotero-reader',
       type: 'init',
     }, currentBrowserOrigin());
-  }, [annotationsLoaded, direction, kind, language, pdfUrl, position]);
+  }, [annotationsLoaded, direction, kind, language, moreToolsLabel, pdfUrl, position]);
 
   useEffect(() => {
     sendInitIfReady();

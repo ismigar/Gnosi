@@ -22,7 +22,7 @@ export function FilesFieldConfig({ field, idx, allFields, handleUpdateField }: S
                                     onClick={() => { handleUpdateField(idx, 'file_mode', opt.value); }}
                                     className={`flex-1 text-xs rounded-lg border px-2 py-1.5 font-semibold transition-colors ${
                                         (field.file_mode || 'upload') === opt.value
-                                            ? 'bg-[var(--gnosi-primary)] text-white border-[var(--gnosi-primary)]'
+                                            ? 'bg-[var(--gnosi-action-bg)] text-white border-[var(--gnosi-primary)]'
                                             : 'border-[var(--border-primary)] text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]'
                                     }`}
                                 >
@@ -54,7 +54,7 @@ export function FilesFieldConfig({ field, idx, allFields, handleUpdateField }: S
                                     title={opt.desc}
                                     className={`flex-1 text-xs rounded-lg border px-2 py-1.5 font-semibold transition-colors ${
                                         (field.storage_folder || 'assets') === opt.value
-                                            ? 'bg-[var(--gnosi-primary)] text-white border-[var(--gnosi-primary)]'
+                                            ? 'bg-[var(--gnosi-action-bg)] text-white border-[var(--gnosi-primary)]'
                                             : 'border-[var(--border-primary)] text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]'
                                     }`}
                                 >

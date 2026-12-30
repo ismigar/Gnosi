@@ -13,7 +13,7 @@ export default function CalendarPage() {
 
 function CalendarPageContent() {
     const controller = useCalendarPage();
-    return <div className="h-full bg-[var(--bg-primary)] overflow-hidden flex flex-col">
+    return <div className="calendar-page h-full bg-[var(--bg-primary)] overflow-hidden flex flex-col">
         <CalendarPageHeader controller={controller} />
         <CalendarPageWorkspace controller={controller} />
         <CalendarPageDialogs controller={controller} />

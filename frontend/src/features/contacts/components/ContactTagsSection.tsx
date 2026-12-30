@@ -67,7 +67,7 @@ export function ContactTagsSection({
                             key={index}
                             style={{
                                 padding: '4px 10px 4px 12px',
-                                background: 'rgba(59,130,246,0.08)',
+                                background: 'var(--sidebar-item-active)',
                                 color: 'var(--gnosi-blue)',
                                 borderRadius: '6px',
                                 fontSize: '12px',

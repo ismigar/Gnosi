@@ -12,6 +12,7 @@ import {
     arrayMove,
     horizontalListSortingStrategy,
     sortableKeyboardCoordinates,
+    verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { Plus } from 'lucide-react';
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -22,11 +23,13 @@ import { VaultShellTabSlotContext } from './vaultShellTabSlotContext';
 
 import { subscribeAppEvent } from '../../../shared/platform/app-events';
 import {
+    observeElementResize,
     subscribeDocumentEvent,
     subscribeWindowEvent,
 } from '../../../shared/platform/browser-events';
 import { isDocumentTabShortcut, usesMacTabShortcuts } from '../../../shared/platform/document-tab-keys';
 import { TabMenu, type TabMenuTarget } from './vault-document-tabs/TabMenu';
+import { CompactDocumentTabs } from './vault-document-tabs/CompactDocumentTabs';
 import type { PageCreation } from './vault-document-tabs/CreatePageForm';
 import { QuickOpenPopover } from './vault-document-tabs/QuickOpenPopover';
 import { SortableDocumentTab } from './vault-document-tabs/SortableDocumentTab';
@@ -96,6 +99,26 @@ export function VaultDocumentTabs({
     const quickOpenRef = useRef<HTMLDivElement | null>(null);
     const inputRef = useRef<HTMLInputElement | null>(null);
     const plusButtonRef = useRef<HTMLButtonElement | null>(null);
+    const scrollRef = useRef<HTMLDivElement>(null);
+    const [compactWidth, setCompactWidth] = useState(0);
+    const slot = slotContext?.tabSlotEl;
+    useLayoutEffect(() => {
+        if (!hasHeaderTabs || !slot || typeof ResizeObserver === 'undefined') return undefined;
+        // History buttons and the sidebar can change the space independently
+        // of the viewport. Keep a touch target for the plus at every width.
+        return observeElementResize(slot, ([entry]) => {
+            const width = entry?.contentRect.width ?? 0;
+            setCompactWidth(width < 176 ? width : 0);
+        });
+    }, [hasHeaderTabs, slot]);
+    const useList = hasHeaderTabs && compactWidth > 0;
+    useLayoutEffect(() => {
+        const row = scrollRef.current;
+        if (!row || row.scrollWidth <= row.clientWidth) return;
+        row.querySelector('[aria-current="page"]')?.parentElement?.scrollIntoView({
+            block: 'nearest', inline: 'nearest',
+        });
+    }, [activeTabId, slot, tabs.length, useList]);
     const splitSet = useMemo(() => new Set(splitTabIds), [splitTabIds]);
     const filteredItems = useMemo(
         () => filterQuickOpenItems(quickOpenItems, query),
@@ -224,22 +247,20 @@ export function VaultDocumentTabs({
     };
 
     const showTabs = hasHeaderTabs || (!slotContext && tabs.length !== 1);
-    const stripContent = <div className={hasHeaderTabs
-        ? 'vault-document-tabs vault-document-tabs--in-header relative flex flex-1 min-w-0 h-full items-end gap-1 overflow-x-auto pt-1'
-        : `vault-document-tabs relative flex shrink-0 items-center gap-1 overflow-x-auto border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] px-4 pb-0 pt-1 ${tabs.length <= 1 ? 'vault-document-tabs--single' : ''}`}>
-        {showTabs ? <DndContext
+    const tabItems = <DndContext
             collisionDetection={closestCenter}
             onDragEnd={handleDragEnd}
             sensors={sensors}
         >
             <SortableContext
                 items={tabs.map(({ id }) => id)}
-                strategy={horizontalListSortingStrategy}
+                strategy={useList ? verticalListSortingStrategy : horizontalListSortingStrategy}
             >
                 {tabs.map((tab) => <SortableDocumentTab
                     openMenu={setMenu}
                     canSplit={!tab.isTable}
                     compact={hasHeaderTabs}
+                    inList={useList}
                     isActive={tab.id === activeTabId}
                     isSplit={splitSet.has(tab.id)}
                     key={tab.id}
@@ -249,9 +270,26 @@ export function VaultDocumentTabs({
                     tab={tab}
                 />)}
             </SortableContext>
-        </DndContext> : null}
+        </DndContext>;
+    const stripContent = <div className={hasHeaderTabs
+        ? 'vault-document-tabs vault-document-tabs--in-header relative flex flex-1 min-w-0 h-full items-end gap-1 pt-1 max-[769px]:items-center max-[769px]:gap-0 max-[769px]:pt-0'
+        : `vault-document-tabs relative flex min-w-0 shrink-0 items-center gap-1 border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] px-4 pb-0 pt-1 ${tabs.length <= 1 ? 'vault-document-tabs--single' : ''}`}>
+        {showTabs && (useList ? <CompactDocumentTabs
+            active={tabs.find(tab => tab.id === activeTabId)}
+            count={tabs.length}
+            onTabClose={onTabClose}
+            showClose={compactWidth >= 132}
+        >
+            {tabItems}
+        </CompactDocumentTabs> : <div
+            ref={scrollRef}
+            className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] max-[769px]:flex-1"
+        >
+            {tabItems}
+        </div>)}
         <button
-            className={`${!showTabs ? 'hidden' : 'ml-0.5 shrink-0'} flex ${hasHeaderTabs ? 'h-7 w-7 mb-0.5' : 'h-8 w-8'} items-center justify-center rounded text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-tertiary)] hover:text-indigo-700`}
+            className={`${!showTabs ? 'hidden' : 'ml-0.5 shrink-0 max-[769px]:ml-0'} flex ${hasHeaderTabs ? 'h-7 w-7 mb-0.5 max-[769px]:mb-0' : 'h-8 w-8'} items-center justify-center rounded text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-tertiary)] hover:text-[var(--gnosi-link)]`}
+            aria-expanded={isQuickOpenVisible}
             onClick={() => {
                 if (isQuickOpenVisible) closeQuickOpen();
                 else openQuickOpen();
