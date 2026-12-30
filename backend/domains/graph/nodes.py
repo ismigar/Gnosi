@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from copy import deepcopy
 from pathlib import Path
 from typing import Any, Dict, List, Tuple, cast
@@ -50,6 +51,11 @@ def relative_skipped_dirs(vault_path: Path, paths: List[str]) -> List[str]:
     return result
 
 
+_BRAIN_BLOCK = re.compile(
+    r"^<!-- gnosi:llm-wiki:start (log|schema|general|(?:resource|dimension):[^\r\n]+) -->$", re.M
+)
+
+
 def load_page_data(
     file_path: Path,
     path_str: str,
@@ -61,7 +67,9 @@ def load_page_data(
     """Return cached page data or parse and cache the current file."""
     cache_key = str(file_path)
     cached = cache.get(cache_key)
-    if cached and cached.get("mtime") == mtime:
+    if cached and cached.get("mtime") == mtime and (
+            "brain_block" in cached or not cached.get("metadata", {}).get("table_id")
+        ):
         return cached
 
     # Building a graph can visit every note. Leave online-only bodies for a selected read.
@@ -88,6 +96,9 @@ def load_page_data(
         "links": all_links,
         "section_links": section_links,
     }
+    # The cloud can make sidecars temporarily unavailable during graph construction.
+    block = _BRAIN_BLOCK.search(body) if raw_metadata.get("table_id") else None
+    data["brain_block"] = bool(block and f"<!-- gnosi:llm-wiki:end {block[1]} -->" in body[block.end():])
     cache[cache_key] = data
     return data
 

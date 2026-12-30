@@ -459,6 +459,13 @@ class GraphService:
                 continue
 
             metadata = cast(Dict[str, Any], data["metadata"])
+            if data.get("brain_block") or metadata.get("llm_wiki_role") in (
+                "log", "schema", "general-index", "dimension-index", "resource-index",
+            ):
+                graph.graph.setdefault("brain_targets", set()).update(
+                    str(value).strip().lower() for value in (data["id"], data["title"], file_path.stem)
+                )
+                continue
             table_id, database_id = infer_table_ids(
                 metadata,
                 path_str,

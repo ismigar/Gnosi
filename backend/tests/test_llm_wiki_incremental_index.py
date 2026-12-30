@@ -195,3 +195,46 @@ def test_general_index_numbers_each_sorted_list_independently(monkeypatch):
         "## Field indexes", "", "1. [[c|Category]]", "",
         "## Processed resources", "", "1. [[a|A]]", "2. [[b|B]]",
     ]
+
+
+def test_system_pages_survive_stale_catalogue_and_language_change(monkeypatch, tmp_path):
+    import pytest
+    import yaml
+
+    ports = indexes.llm_wiki_legacy_ports
+    monkeypatch.setattr(indexes, "_brain_pages", lambda _: [])
+    monkeypatch.setattr(indexes, "_table", lambda _: {})
+    monkeypatch.setattr(storage, "synced_root", lambda: tmp_path / "states")
+    monkeypatch.setattr(storage, "_page_cache_path", lambda: None)
+    monkeypatch.setattr(ports, "resolve_table_folder", lambda _: tmp_path)
+    monkeypatch.setattr(ports, "register_page", lambda _: None)
+    monkeypatch.setattr(ports, "unique_filepath", lambda folder, title, ext: folder / f"{title}-{len(list(folder.glob('*.md')))}{ext}")
+
+    def save(path, metadata, body):
+        path.write_text("---\n" + yaml.safe_dump(metadata) + "---\n" + body)
+
+    def parse(raw, path):
+        _, header, body = raw.split("---", 2)
+        return yaml.safe_load(header), body.lstrip()
+
+    monkeypatch.setattr(ports, "parse_frontmatter", parse)
+    monkeypatch.setattr(ports, "save_page", save)
+    manual = tmp_path / "Brain log.md"
+    save(manual, {"id": "manual", "table_id": "brain", "title": "Brain log"}, "Private")
+    original = manual.read_bytes()
+    first = indexes.ensure_system_pages("brain", {"ui_locale": "en"})
+    log = next(p for p in tmp_path.glob("*.md") if first["log"] in p.read_text())
+    log.write_text(log.read_text().replace("_The log is empty._", "Existing entry"))
+    general = next(p for p in tmp_path.glob("*.md") if first["general-index"] in p.read_text())
+    general.write_text(general.read_text().replace("_There are no resource or field indexes yet._", "[[resource]]"))
+    second = indexes.ensure_system_pages("brain", {"ui_locale": "ca"})
+    assert first == second
+    assert len(list(tmp_path.glob("*.md"))) == 4
+    assert "Existing entry" in log.read_text()
+    assert manual.read_bytes() == original
+    assert "[[resource]]" in general.read_text()
+    assert "Registre del Cervell" in log.read_text()
+    storage.page_state_path(first["log"]).unlink()
+    with pytest.raises(MetadataUnavailable):
+        indexes.ensure_system_pages("brain", {})
+    assert len(list(tmp_path.glob("*.md"))) == 4
