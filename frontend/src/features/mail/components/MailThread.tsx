@@ -29,7 +29,8 @@ export function MailThread({ controller }: { readonly controller: MailViewerCont
           controller.selectedMail,
           controller.account?.email,
         );
-        const expanded = controller.expandedThreadIds.has(identity);
+        const rowKey = controller.threadRowKey(message);
+        const expanded = controller.expandedThreadIds.has(rowKey);
         const sent = controller.isSentMessage(message);
         const sender = sent
           ? t('mail.you_label', 'You')
@@ -51,7 +52,7 @@ export function MailThread({ controller }: { readonly controller: MailViewerCont
           ? format(new Date(message.timestamp * 1000), 'd MMM yyyy · HH:mm', { locale: ca })
           : '';
         return (
-          <div className={`rounded-xl overflow-hidden border transition-all ${sent ? 'border-[var(--gnosi-blue)]/40 bg-[var(--sidebar-item-active)]/40' : 'border-[var(--border-primary)] bg-[var(--bg-primary)]'}`} key={identity}>
+          <div className={`rounded-xl overflow-hidden border transition-all ${sent ? 'border-[var(--gnosi-blue)]/40 bg-[var(--sidebar-item-active)]/40' : 'border-[var(--border-primary)] bg-[var(--bg-primary)]'}`} key={rowKey}>
             <div className="flex items-center">
               <button className="min-w-0 flex-1 flex flex-wrap items-center gap-x-3 gap-y-1 px-3 sm:px-4 py-2.5 hover:bg-[var(--bg-secondary)]/60 transition-colors text-left" onClick={() => { controller.toggleThreadMessage(message); }} type="button">
                 <ContactAvatar name={cleanMailAddress(message.sender)} email={message.sender} />

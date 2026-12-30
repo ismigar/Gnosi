@@ -3,13 +3,14 @@ import { currentMailImagePreferences } from '../../../shared/hooks/useMailImageP
 import { isSameMailMessageContent, mailContentVersion } from '../mailIdentity';
 import type { MailImageCache } from './mailImageCache';
 import { createMailImageLoader } from './mailImageLoader';
+import type { SpareImageSlot } from './mailReadAhead';
 import { messageImageContext } from './mailImagePolicy';
 import { buildMailHtmlDocument } from './mailViewerModel';
 import type { MailViewerMessage } from './mailViewerTypes';
 
 export function prepareMailImages(cache: MailImageCache,
   warningsFor?: (row: MailViewerMessage) => ReadonlySet<string> | undefined) {
-  return async (row: MailViewerMessage, detail: MailViewerMessage, signal: AbortSignal) => {
+  return async (row: MailViewerMessage, detail: MailViewerMessage, signal: AbortSignal, spare?: SpareImageSlot) => {
     const email = detail.account || detail.account_email || row.account || row.account_email;
     if (!warningsFor || !email || !detail.body_html || !/<img\b/i.test(detail.body_html)) return;
     const account = email.trim().toLowerCase();
@@ -48,19 +49,25 @@ export function prepareMailImages(cache: MailImageCache,
     });
     const load = createMailImageLoader(signal);
     const identity = JSON.stringify([scope, account, folder, detail.id, sender, false]);
-    for (const source of sources) {
-      if (authorizedSender() !== sender) return;
-      const key = JSON.stringify([identity, mailContentVersion(detail), source]);
-      if (cache.get(key)) continue;
-      try {
-        const blob = await load(source);
-        if (signal.aborted) return;
-        const bitmap = await createImageBitmap(blob);
-        bitmap.close();
-        if (authorizedSender() === sender) cache.set(key, blob);
-      } catch {
-        // A failed preview leaves the normal reader's recovery action available.
+    const remaining = sources.values();
+    async function worker() {
+      while (authorizedSender() === sender) {
+        const next = remaining.next();
+        if (next.done) return;
+        const source = next.value;
+        const key = JSON.stringify([identity, mailContentVersion(detail), source]);
+        if (cache.get(key)) continue;
+        try {
+          const blob = await load(source);
+          if (authorizedSender() !== sender) return;
+          const bitmap = await createImageBitmap(blob);
+          bitmap.close();
+          if (authorizedSender() === sender) cache.set(key, blob);
+        } catch {
+          // A failed preview leaves the normal reader's recovery action available.
+        }
       }
     }
+    await Promise.all([worker(), sources.size > 1 ? spare?.(worker) : undefined]);
   };
 }

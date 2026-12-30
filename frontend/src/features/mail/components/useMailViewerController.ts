@@ -428,6 +428,7 @@ export function useMailViewerController({
   return {
     account,
     imageCache: data.imageCache,
+    threadRowKey: data.threadRowKey,
     activeFolder,
     imageWarnings,
     latestMail,

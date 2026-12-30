@@ -32,7 +32,10 @@ export function mailWindow<T>(rows: readonly T[], index: number) {
   return [...forward.slice(0, 2), ...backward.slice(0, 1), ...forward.slice(2), ...backward.slice(1)];
 }
 
-type WarmImages = (row: MailViewerMessage, detail: MailViewerMessage, signal: AbortSignal) => Promise<void>;
+export type SpareImageSlot = (work: () => Promise<void>) => Promise<void> | undefined;
+type WarmImages = (
+  row: MailViewerMessage, detail: MailViewerMessage, signal: AbortSignal, spare: SpareImageSlot,
+) => Promise<void>;
 interface Slot {
   row: MailViewerMessage;
   pending?: Pending;
@@ -57,6 +60,13 @@ export function createMailReadAhead() {
     running--;
     pump();
   }
+  // A second image can borrow an idle slot without multiplying the overall
+  // limit by the number of newsletters in the window.
+  const spare: SpareImageSlot = work => {
+    if (running >= 3 || !owner || !isCurrentScope(owner)) return;
+    running++;
+    return work().finally(release);
+  };
   function pump() {
     if (!slots.size) return;
     if (!owner || !isCurrentScope(owner)) {
@@ -89,7 +99,7 @@ export function createMailReadAhead() {
       if (slot.images || !slot.detail) continue;
       slot.images = new AbortController();
       running++;
-      void warm(slot.row, slot.detail, slot.images.signal).catch(() => undefined).finally(release);
+      void warm(slot.row, slot.detail, slot.images.signal, spare).catch(() => undefined).finally(release);
     }
   }
   function prepare(rows: readonly MailViewerMessage[], scope: RequestContext, images?: WarmImages) {

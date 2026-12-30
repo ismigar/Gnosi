@@ -37,8 +37,19 @@ interface Input {
 export function useMailThreadBodies({ accountEmail, cache, mailData, messages, selectedMail, selectionKey, setMailData }: Input) {
   const requests = useRef(new Map<string, BodyRequest>());
   const [bodies, setBodies] = useState<ThreadBodies>({ key: null, data: {}, errors: new Map() });
-  const [expandedThreadIds, setExpandedThreadIds] = useState<Set<string>>(() => new Set());
-  const firstIdentity = messages[0] ? mailMessageIdentity(messages[0], accountEmail) : null;
+  // The provider may replace the inbox summary with an All Mail alias or
+  // prepend a reply. Only the displayed row shares the selection's key.
+  // Action and body caches still use physical mailbox identities.
+  const selectedRow = messages.find(row => isSameMailMessage(row, selectedMail, accountEmail))
+    ?? messages.find(row => isSelectedMailBody(row, mailData, selectedMail, accountEmail));
+  const threadRowKey = (row: MailViewerMessage) =>
+    mailMessageIdentity(row === selectedRow && selectedMail ? selectedMail : row, accountEmail);
+  const [expansion, setExpansion] = useState<{ selection: string | null; ids: Set<string> }>();
+  const keepExpansion = expansion && expansion.selection === selectionKey
+    && (!expansion.ids.size || messages.some(row => expansion.ids.has(threadRowKey(row))));
+  const expandedThreadIds = keepExpansion ? expansion.ids
+    : new Set(messages[0] ? [threadRowKey(messages[0])] : []);
+  if (!keepExpansion) setExpansion({ selection: selectionKey, ids: expandedThreadIds });
   const bodyData = bodies.key === selectionKey ? bodies.data : {};
   const errors = bodies.key === selectionKey ? bodies.errors : new Map<string, string>();
   const threadMessageData: Record<string, MailViewerMessage> = {};
@@ -64,14 +75,6 @@ export function useMailThreadBodies({ accountEmail, cache, mailData, messages, s
       pending.clear();
     };
   }, [selectionKey]);
-
-  useEffect(() => {
-    let active = true;
-    queueMicrotask(() => {
-      if (active) setExpandedThreadIds(new Set(firstIdentity ? [firstIdentity] : []));
-    });
-    return () => { active = false; };
-  }, [firstIdentity, selectionKey]);
 
   const load = (message: MailViewerMessage, retry = false): void => {
     if (!selectionKey || isSelectedMailBody(message, mailData, selectedMail, accountEmail)) return;
@@ -130,7 +133,7 @@ export function useMailThreadBodies({ accountEmail, cache, mailData, messages, s
   const loadExpanded = useEffectEvent(() => {
     if (!mailData) return;
     for (const message of messages) {
-      if (expandedThreadIds.has(mailMessageIdentity(message, accountEmail))) load(message);
+      if (expandedThreadIds.has(threadRowKey(message))) load(message);
     }
   });
   const versions = JSON.stringify(messages.map(message => [mailMessageIdentity(message, accountEmail), mailContentVersion(message)]));
@@ -139,17 +142,15 @@ export function useMailThreadBodies({ accountEmail, cache, mailData, messages, s
   useEffect(() => { loadExpanded(); }, [bodies, expanded, hasContent, selectionKey, versions]);
 
   const toggleThreadMessage = (message: MailViewerMessage): void => {
-    const identity = mailMessageIdentity(message, accountEmail);
-    setExpandedThreadIds(previous => {
-      const next = new Set(previous);
-      if (next.has(identity)) next.delete(identity);
-      else next.add(identity);
-      return next;
-    });
+    const key = threadRowKey(message);
+    const ids = new Set(expandedThreadIds);
+    if (ids.has(key)) ids.delete(key);
+    else ids.add(key);
+    setExpansion({ selection: selectionKey, ids });
   };
 
   return {
-    expandedThreadIds, threadMessageData, threadMessageErrors, toggleThreadMessage,
+    expandedThreadIds, threadRowKey, threadMessageData, threadMessageErrors, toggleThreadMessage,
     retryThreadMessage: (message: MailViewerMessage): void => { load(message, true); },
   };
 }

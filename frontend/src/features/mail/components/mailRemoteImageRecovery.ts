@@ -5,6 +5,7 @@ import type { RemoteMailImageFailureReason } from '../../../shared/api/mail-spec
 interface RemoteMailImageRecoveryOptions {
   readonly loadAll?: boolean;
   readonly waitingForThread?: boolean;
+  readonly subscribeAccess?: (update: () => void) => () => void;
   readonly canRestore?: (token: string) => boolean;
   readonly fallbackLabel: string;
   readonly fallbackDetail: string;
@@ -38,6 +39,7 @@ export function installRemoteMailImageRecovery(
 
   const monitor = (image: HTMLImageElement): void => {
     if (image.dataset.gnosiRecoveryInstalled === 'true') return;
+    const originalState = image.dataset.gnosiRemoteImage;
     image.dataset.gnosiRecoveryInstalled = 'true';
     let active = true;
     let phase: 'pending' | 'offered' | 'recovering' | 'recovered' | 'failed' | 'loaded'
@@ -215,9 +217,16 @@ export function installRemoteMailImageRecovery(
       fallback.dataset.gnosiRemoteImage = 'recovery-offered';
       fallback.setAttribute('role', 'group');
       renderCopy(fallback, options.recoveryPromptLabel);
-      if (!options.waitingForThread) appendActions(fallback, token, options.recoveryActionLabel);
       image.replaceWith(fallback);
-      if (options.loadAll || options.canRestore?.(token)) startRecovery(fallback, token);
+      const update = () => {
+        if (!active || phase !== 'offered') return;
+        if (!options.waitingForThread && !fallback.querySelector('.gnosi-remote-image-actions')) {
+          appendActions(fallback, token, options.recoveryActionLabel);
+        }
+        if (options.loadAll || options.canRestore?.(token)) startRecovery(fallback, token);
+      };
+      if (options.subscribeAccess) cleanups.push(options.subscribeAccess(update));
+      update();
       options.onStateChange?.();
     };
     const markLoaded = (): void => {
@@ -250,6 +259,16 @@ export function installRemoteMailImageRecovery(
       releaseRecoveredSource();
       unsubscribeLoad();
       unsubscribeError();
+      // A revoked permission or late junk warning must remove the old blob
+      // before paint. Restore only the sanitized image, never its remote URL.
+      if (originalState === 'pending') {
+        image.removeAttribute('src');
+        image.dataset.gnosiRemoteImage = originalState;
+        activeFallback?.replaceWith(image);
+        delete image.dataset.gnosiRecoveryInstalled;
+      } else if (localImage && phase === 'pending') {
+        delete image.dataset.gnosiRecoveryInstalled;
+      }
     });
 
     if (image.dataset.gnosiRemoteImage === 'blocked') {

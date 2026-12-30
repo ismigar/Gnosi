@@ -194,11 +194,22 @@ test('reader reuses a Gmail body, preserves its scope, retries failures and canc
     await expect(viewer.frameLocator('iframe').getByText('Synthetic Gmail body stays available', { exact: true })).toBeVisible({ timeout: 20_000 });
     await expect.poll(() => threadReads).toBe(1);
     await expect.poll(() => mutations.filter(item => item.pathname.endsWith('/read')).length).toBe(1);
+    // Keep an actual DOM reference in the parent. Identical HTML in a new
+    // iframe would lose the user's reading position and reload inline assets.
+    const original = await viewer.locator('iframe').evaluateHandle((frame: HTMLIFrameElement) =>
+      frame.contentDocument?.querySelector('.copy'));
+    await expect.poll(() => viewer.evaluate(pane => pane.scrollHeight - pane.clientHeight)).toBeGreaterThan(80);
+    const scroll = await viewer.evaluate(pane => { pane.scrollTop = 64; return pane.scrollTop; });
+    expect(scroll).toBeGreaterThan(0);
     releaseThread();
     await expect(viewer.getByRole('button', { name: /Alias summary/ })).toBeVisible();
     await expect(viewer.frameLocator('iframe').getByText('Synthetic Gmail body stays available', { exact: true })).toBeVisible();
     await expect(viewer.locator('[data-mail-body-loading]')).toHaveCount(0);
     const frame = viewer.locator('iframe');
+    expect(await frame.evaluate((current: HTMLIFrameElement, before) =>
+      !!before && current.contentDocument?.querySelector('.copy') === before, original)).toBe(true);
+    expect(await viewer.evaluate(pane => pane.scrollTop)).toBe(scroll);
+    await original.dispose();
     await frame.hover({ position: { x: 18, y: 12 } });
     await expect(frame).toHaveAccessibleName('Message body');
     await expect(frame).not.toHaveAttribute('title', /.+/);
