@@ -18,6 +18,7 @@ import {
   MAIL_DARK_BODY_EVENT,
   readMailDarkBody,
 } from './mailViewerModel';
+import type { MailImageCache } from './mailImageCache';
 import { installRemoteMailImageRecovery } from './mailRemoteImageRecovery';
 
 
@@ -131,6 +132,8 @@ hr { border-color: #444; }
 
 
 interface MailBodyProps {
+  readonly imageCache?: MailImageCache;
+  readonly imageVersion?: string;
   readonly bodyHtml?: string | null;
   readonly bodyText?: string | null;
   readonly email?: string | null;
@@ -151,6 +154,8 @@ interface MailBodyProps {
 
 
 export function MailBody({
+  imageCache,
+  imageVersion,
   bodyHtml,
   bodyText,
   email,
@@ -217,14 +222,22 @@ export function MailBody({
       if (!objectUrls.delete(source)) return;
       URL.revokeObjectURL(source);
     };
+    const cacheKey = (source: string) => imageCache && email && messageId
+      ? JSON.stringify([email, folder, messageId, imageVersion, source]) : null;
     const recoverSource = async (token: string) => {
       const source = renderedBody.remoteSources.get(token);
       if (!source) return { error: 'blocked' as const };
       try {
-        const body = await fetchRemoteMailImage(source, abortController.signal);
+        const key = cacheKey(source);
+        const saved = key ? imageCache?.get(key) : null;
+        const body = saved ?? await fetchRemoteMailImage(source, abortController.signal);
+        if (abortController.signal.aborted) return { error: 'unavailable' as const };
         const objectUrl = URL.createObjectURL(body);
         objectUrls.add(objectUrl);
-        return { source: objectUrl };
+        return {
+          source: objectUrl,
+          onLoaded: key && !saved ? () => { imageCache?.set(key, body); } : undefined,
+        };
       } catch (error) {
         if (error instanceof RemoteMailImageFetchError) {
           return { error: error.reason };
@@ -313,6 +326,8 @@ export function MailBody({
     };
   }, [
     bodyHtml,
+    imageCache,
+    imageVersion,
     darkBody,
     email,
     folder,

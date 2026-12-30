@@ -21,7 +21,7 @@ interface RemoteMailImageRecoveryOptions {
 
 
 export type RemoteImageRecoveryResult =
-  | { readonly source: string }
+  | { readonly source: string; readonly onLoaded?: () => void }
   | { readonly error: RemoteMailImageFailureReason };
 
 
@@ -63,6 +63,7 @@ export function installRemoteMailImageRecovery(
     let phase: 'pending' | 'offered' | 'recovering' | 'recovered' | 'failed' | 'loaded'
       = 'pending';
     let recoveredSource: string | null = null;
+    let remember: (() => void) | undefined;
     let activeFallback: HTMLElement | null = null;
     let timeoutTimer: ReturnType<typeof setTimeout> | undefined;
     let recoveryAttempts = 0;
@@ -154,6 +155,7 @@ export function installRemoteMailImageRecovery(
           return;
         }
         recoveredSource = result.source;
+        remember = result.onLoaded;
         phase = 'recovered';
         image.dataset.gnosiRemoteImage = 'recovered';
         timeoutTimer = setTimeout(showFailedImage, timeoutMs);
@@ -258,6 +260,8 @@ export function installRemoteMailImageRecovery(
       if (phase !== 'recovered' || !activeFallback?.isConnected) return;
       phase = 'loaded';
       clearTimers();
+      remember?.();
+      remember = undefined;
       image.dataset.gnosiRemoteImage = 'loaded';
       activeFallback.replaceWith(image);
       activeFallback = null;

@@ -61,9 +61,11 @@ interface MailPageViewProps {
 export function MailPageView({ controller }: MailPageViewProps) {
   const { t } = useTranslation();
   const selectedIdentity = controller.selectedMail ? mailMessageIdentity(controller.selectedMail) : undefined;
-  const selectedRow = selectedIdentity
-    ? controller.messages.find(row => mailMessageIdentity(row) === selectedIdentity)
-    : undefined;
+  const selectedIndex = selectedIdentity
+    ? controller.messages.findIndex(row => mailMessageIdentity(row) === selectedIdentity)
+    : -1;
+  const selectedRow = controller.messages[selectedIndex];
+  const nextMail = selectedIndex >= 0 ? controller.messages[selectedIndex + 1] : undefined;
   const hasDetail = controller.selectedMail !== null || controller.isComposing;
 
   useCloseActiveSurface(() => {
@@ -211,6 +213,7 @@ export function MailPageView({ controller }: MailPageViewProps) {
                   account={controller.selectedAccount}
                   mail={controller.selectedMail}
                   listStarred={selectedRow?.is_starred}
+                  nextMail={nextMail}
                   onClose={() => {
                     controller.setSelectedMail(null);
                   }}

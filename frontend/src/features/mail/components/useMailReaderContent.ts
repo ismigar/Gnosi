@@ -11,12 +11,15 @@ import {
   mailMessageIdentity,
   tryMailMessageIdentity,
 } from '../mailIdentity';
+import { createMailReadAhead } from './mailReadAhead';
+import { createMailImageCache } from './mailImageCache';
 import { createMailContentCache } from './mailContentCache';
 import { useMailThreadBodies } from './useMailThreadBodies';
 import type { MailViewerAccount, MailViewerMessage } from './mailViewerTypes';
 
 
 interface ReaderInput {
+  readonly nextMail?: MailViewerMessage;
   readonly activeFolder?: string | null;
   readonly account: MailViewerAccount | null;
   readonly onMailRead?: (mail: MailViewerMessage) => void;
@@ -54,7 +57,7 @@ function cachedContentFor(cache: ReturnType<typeof createMailContentCache>, key:
 }
 
 
-export function useMailReaderContent({ account, activeFolder, onMailRead, selectedMail }: ReaderInput) {
+export function useMailReaderContent({ account, activeFolder, nextMail, onMailRead, selectedMail }: ReaderInput) {
   const requestContext = useRequestContext();
   const requestScope = JSON.stringify(requestContext);
   const [selected, setSelected] = useState<SelectedContent | null>(null);
@@ -72,6 +75,8 @@ export function useMailReaderContent({ account, activeFolder, onMailRead, select
     ? previousSelection.version : incomingVersion;
   const selectionKey = selectionScope ? JSON.stringify([selectionScope, selectionVersion]) : null;
   const cache = useRef(createMailContentCache());
+  const [ahead] = useState(createMailReadAhead);
+  const [imageCache] = useState(() => createMailImageCache());
   const [selectedAttempt, setSelectedAttempt] = useState(0);
   const [thread, setThread] = useState<ThreadContent | null>(null);
   const [threadAttempt, setThreadAttempt] = useState(0);
@@ -94,12 +99,28 @@ export function useMailReaderContent({ account, activeFolder, onMailRead, select
     if (origin === requestScope) onMailRead?.(message);
   });
 
-  useEffect(() => { cache.current.clear(); }, [requestScope]);
+  useEffect(() => {
+    cache.current.clear();
+    imageCache.clear();
+    return ahead.clear;
+  }, [ahead, imageCache, requestScope]);
+
+  useEffect(() => {
+    if (!mailData || !nextMail || (activeFolder !== 'INBOX' && activeFolder !== 'all' && activeFolder !== 'ARCHIVE')) return undefined;
+    const timer = setTimeout(() => {
+      const key = contentCacheKey(nextMail);
+      if (key && !cachedContentFor(cache.current, key, mailContentVersion(nextMail))) {
+        ahead.prepare(nextMail, requestContext);
+      }
+    }, 180);
+    return () => { clearTimeout(timer); };
+  }, [activeFolder, ahead, mailData, nextMail, requestContext]);
 
   useEffect(() => {
     const { selectedMail: message, fallbackEmail, folder } = selectionSnapshot();
     if (!message?.id || !selectionKey || !selectionScope) return undefined;
-    const abort = new AbortController();
+    const warming = ahead.take(message);
+    const abort = warming?.abort ?? new AbortController();
     const email = message.account || message.account_email || fallbackEmail || '';
     const identity = contentCacheKey(message, fallbackEmail);
     const candidate = cachedContentFor(cache.current, identity, selectionVersion);
@@ -136,16 +157,22 @@ export function useMailReaderContent({ account, activeFolder, onMailRead, select
       queueMicrotask(() => {
         if (!abort.signal.aborted) setSelected({ key: selectionKey, scope: selectionScope, version: selectionVersion, data: null, status: 'loading' });
       });
-      void fetchMailMessage(message.id, {
+      const load = () => fetchMailMessage(message.id, {
         email: email || undefined, folder: message.imap_folder || undefined,
-      }, abort.signal).then(finish).catch((error: unknown) => {
+      }, abort.signal);
+      const request = warming ? warming.result.then<MailViewerMessage>(data => {
+        abort.signal.throwIfAborted();
+        return data ? { ...data, is_read: message.is_read ?? data.is_read,
+          is_starred: message.is_starred ?? data.is_starred } : load();
+      }) : load();
+      void request.then(finish).catch((error: unknown) => {
         if (abort.signal.aborted) return;
         logError('mail-viewer.message', error);
         setSelected({ key: selectionKey, scope: selectionScope, version: selectionVersion, data: null, status: 'error' });
       });
     }
     return () => { abort.abort(); };
-  }, [requestContext, requestScope, selectionKey, selectionScope, selectionVersion, selectedAttempt]);
+  }, [ahead, requestContext, requestScope, selectionKey, selectionScope, selectionVersion, selectedAttempt]);
 
   const threadSnapshot = useEffectEvent(() => ({ threadId, threadEmail }));
   useEffect(() => {
@@ -192,7 +219,7 @@ export function useMailReaderContent({ account, activeFolder, onMailRead, select
   };
 
   return {
-    allThreadMessages, ...threadBodies,
+    allThreadMessages, imageCache, ...threadBodies,
     loading: Boolean(selectedMail && (!current || current.status === 'loading')),
     mailData, messageError: current?.status === 'error', retryMessage,
     retryThread: (): void => { setThreadAttempt(value => value + 1); },

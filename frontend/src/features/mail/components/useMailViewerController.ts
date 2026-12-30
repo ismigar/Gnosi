@@ -58,6 +58,7 @@ export function useMailViewerController({
   activeFolder,
   listStarred,
   mail: selectedMail = null,
+  nextMail,
   onActionDone,
   onClose,
   onCompose,
@@ -83,6 +84,7 @@ export function useMailViewerController({
     activeFolder,
     mailTags,
     onMailRead,
+    nextMail,
     selectedMail,
     t,
   });
@@ -421,6 +423,7 @@ export function useMailViewerController({
 
   return {
     account,
+    imageCache: data.imageCache,
     activeTagIds,
     addExtractedContact,
     addExtractedEvent,
