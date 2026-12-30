@@ -7470,6 +7470,7 @@
     "reading_checkpoint_incompatible": "Els fragments desats no es poden reutilitzar amb la font o els ajustos actuals. Es conserven. Reprendre queda bloquejat per evitar pagar una lectura nova. Revisa els ajustos o demana explícitament tornar a processar.",
     "reprocess": "Reprocessar",
     "start_from_scratch": "Començar des de zero",
+    "replacement_incomplete": "La substitució ha quedat incompleta. Gnosi ha conservat les notes originals perquè les puguis revisar.",
     "start_from_scratch_confirm_title": "Començar des de zero?",
     "start_from_scratch_confirm_with_notes": "En iniciar el processament es descartarà el progrés desat. Gnosi només enviarà a la paperera les notes vinculades ({{count}}) si no han canviat i ha validat i indexat les noves sense avisos ni comprovacions pendents. Vols continuar?",
     "start_from_scratch_confirm_no_notes": "Es descartarà el progrés guardat d'aquest recurs i el processament començarà des del principi. Vols continuar?",

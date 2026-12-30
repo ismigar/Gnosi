@@ -6906,6 +6906,7 @@
     "reading_checkpoint_incompatible": "saved fragments cannot be reused with the current source or processing settings. They remain saved. Resuming is blocked to avoid paying for a fresh reading. Review the settings or explicitly request reprocessing.",
     "reprocess": "Reprocess",
     "start_from_scratch": "Start from scratch",
+    "replacement_incomplete": "Replacement incomplete. Gnosi kept the original notes for review.",
     "start_from_scratch_confirm_title": "Start from scratch?",
     "start_from_scratch_confirm_with_notes": "Saved progress will be discarded when processing starts. Gnosi moves the linked notes ({{count}}) to the trash only if they are unchanged and the new notes have been validated and indexed without warnings or pending checks. Continue?",
     "start_from_scratch_confirm_no_notes": "Saved progress for this resource will be discarded and processing will start from the beginning. Continue?",

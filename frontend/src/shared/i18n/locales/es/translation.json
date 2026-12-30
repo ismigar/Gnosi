@@ -7470,6 +7470,7 @@
     "reading_checkpoint_incompatible": "Los fragmentos guardados no se pueden reutilizar con la fuente o los ajustes actuales. Se conservan. Reanudar queda bloqueado para evitar pagar otra lectura. Revisa los ajustes o solicita expresamente volver a procesar.",
     "reprocess": "Reprocesar",
     "start_from_scratch": "Empezar desde cero",
+    "replacement_incomplete": "La sustitución ha quedado incompleta. Gnosi ha conservado las notas originales para que puedas revisarlas.",
     "start_from_scratch_confirm_title": "¿Empezar desde cero?",
     "start_from_scratch_confirm_with_notes": "Al iniciar el procesamiento se descartará el progreso guardado. Gnosi solo enviará a la papelera las notas vinculadas ({{count}}) si no han cambiado y ha validado e indexado las nuevas sin avisos ni comprobaciones pendientes. ¿Quieres continuar?",
     "start_from_scratch_confirm_no_notes": "Se descartará el progreso guardado de este recurso y el procesamiento empezará desde el principio. ¿Quieres continuar?",
