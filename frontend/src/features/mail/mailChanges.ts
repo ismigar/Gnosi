@@ -25,7 +25,14 @@ interface Adjustment {
   changed: boolean;
 }
 
+interface ArchiveTransfer {
+  reads: number;
+  archives: number;
+  counted: boolean;
+}
+
 interface AccountChanges {
+  transfers: Map<string, ArchiveTransfer>;
   active: number;
   fields: Map<string, Adjustment>;
 }
@@ -70,36 +77,56 @@ export async function changeMailCounts<T>(
 ): Promise<T> {
   if (!email || message.source === 'vault') return request();
   const key = hashKey(countsKey(scope, email));
-  const account = changes.get(key) ?? { active: 0, fields: new Map<string, Adjustment>() };
+  const account = changes.get(key) ?? { active: 0, fields: new Map<string, Adjustment>(), transfers: new Map<string, ArchiveTransfer>() };
   changes.set(key, account);
   account.active++;
   const id = mailMessageIdentity(message, email);
   const release: ((success: boolean) => void)[] = [];
-  function reserve(name: string, field: 'total' | 'unread') {
-    const token = JSON.stringify([id, name, field]);
-    const entry = account.fields.get(token) ?? { active: 0, accepted: false, changed: adjust(scope, email, name, field, -1) };
+  function reserve(name: string, field: 'total' | 'unread', delta = -1) {
+    const token = JSON.stringify([id, name, field, delta]);
+    const entry = account.fields.get(token) ?? { active: 0, accepted: false, changed: adjust(scope, email, name, field, delta) };
     account.fields.set(token, entry);
     entry.active++;
     release.push(success => {
       entry.active--;
       entry.accepted ||= success;
       if (!entry.active && !entry.accepted) {
-        if (entry.changed) adjust(scope, email, name, field, 1);
+        if (entry.changed) adjust(scope, email, name, field, -delta);
         account.fields.delete(token);
       }
     });
   }
   const source = sourceFolder(message, folder);
   const unread = message.is_read === false;
-  if (source && source !== 'all') {
+  if (source && source !== 'all' && !(action === 'archive' && source === 'ARCHIVE')) {
     if (unread) reserve(source, 'unread');
     if (action !== 'read') reserve(source, 'total');
   }
-  // Graph /me/messages also includes Deleted Items. Archiving keeps mail
-  // in All Mail, whereas IMAP trash moves it outside the aggregate.
-  const inAll = message.source === 'microsoft' || (source !== 'TRASH' && source !== 'SPAM');
+  // Gmail removes an Inbox label. Only project a transfer to a distinct,
+  // known archive mailbox. An overlapping read may settle in either order.
+  const toArchive = action === 'archive' && source && source !== 'ARCHIVE' && source !== 'all'
+    && (message.source === 'microsoft' || (message.source === 'imap' && !message.gm_thrid));
+  if (toArchive) reserve('ARCHIVE', 'total', 1);
+  if (unread && (toArchive || action === 'read')) {
+    const transfer = account.transfers.get(id) ?? { reads: 0, archives: 0, counted: false };
+    account.transfers.set(id, transfer);
+    const operation = action === 'read' ? 'reads' : 'archives';
+    function update(delta: number) {
+      transfer[operation] += delta;
+      const incoming = transfer.archives > 0 && transfer.reads === 0;
+      if (incoming !== transfer.counted && adjust(scope, email, 'ARCHIVE', 'unread', incoming ? 1 : -1)) {
+        transfer.counted = incoming;
+      }
+    }
+    update(1);
+    release.push(success => { if (!success) update(-1); });
+  }
+  // microsoft_get_counts currently returns the Inbox counts for All Mail.
+  // IMAP has an independent aggregate that includes archived mail.
+  const graph = message.source === 'microsoft';
+  const inAll = graph ? source === 'INBOX' : source !== 'TRASH' && source !== 'SPAM';
   if (action === 'read' && unread && inAll) reserve('all', 'unread');
-  if (action === 'trash' && inAll && message.source !== 'microsoft') {
+  if (inAll && (action === 'trash' || (graph && action !== 'read'))) {
     reserve('all', 'total');
     if (unread) reserve('all', 'unread');
   }

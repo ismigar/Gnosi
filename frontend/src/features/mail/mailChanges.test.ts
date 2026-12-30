@@ -26,14 +26,16 @@ it('restores totals but keeps a simultaneous read when trash fails', async () =>
 });
 
 it('keeps archive in All Mail, scopes Graph by listing, and never decrements unread for read mail', async () => {
-  queryClient.setQueryData(key, initial);
+  const graphCounts = { INBOX: initial.INBOX, all: initial.INBOX };
+  queryClient.setQueryData(key, graphCounts);
   const graph = { id: 'graph-1', source: 'microsoft', is_read: false };
   await changeMailCounts(email, graph, 'trash', () => Promise.resolve(), 'all', scope);
-  expect(counts()).toEqual(initial);
+  expect(counts()).toEqual(graphCounts);
   await changeMailCounts(email, graph, 'trash', () => Promise.resolve(), 'INBOX', scope);
-  expect(counts()).toEqual({ INBOX: { total: 9, unread: 1 }, all: initial.all });
+  expect(counts()).toEqual({ INBOX: { total: 9, unread: 1 }, all: { total: 9, unread: 1 } });
+  queryClient.setQueryData(key, initial);
   await changeMailCounts(email, { ...mail, is_read: true }, 'archive', () => Promise.resolve(), 'INBOX', scope);
-  expect(counts()).toEqual({ INBOX: { total: 8, unread: 1 }, all: initial.all });
+  expect(counts()).toEqual({ INBOX: { total: 9, unread: 2 }, all: initial.all });
 });
 
 it('separates a refused removal from a successful one with the same UID in another folder', async () => {
@@ -61,4 +63,35 @@ it('shares a pending read across reader recovery, isolates UIDs by mailbox and r
   const results = await Promise.allSettled([first, reopened, other]);
   expect(results.map(result => result.status)).toEqual(['rejected', 'rejected', 'rejected']);
   await expect(readMailOnce(email, mail, () => Promise.resolve('ok'), 'INBOX', scope)).resolves.toBe('ok');
+});
+
+it('moves an unread message into a known Archive immediately and rolls back both counts on refusal', async () => {
+  const before = { ...initial, ARCHIVE: { total: 5, unread: 2 } };
+  queryClient.setQueryData(key, before);
+  const archive = changeMailCounts(email, mail, 'archive', () => Promise.reject(new Error('offline')), 'INBOX', scope);
+  expect(counts()).toEqual({
+    INBOX: { total: 9, unread: 1 }, ARCHIVE: { total: 6, unread: 3 }, all: initial.all,
+  });
+  await expect(archive).rejects.toThrow('offline');
+  expect(counts()).toEqual(before);
+  await changeMailCounts(email, { ...mail, gm_thrid: 'gmail-1' }, 'archive', () => Promise.resolve(), 'INBOX', scope);
+  expect(counts()?.ARCHIVE).toEqual(before.ARCHIVE);
+});
+
+it.each([true, false])('combines archive with a simultaneous automatic read (read first: %s)', async readFirst => {
+  queryClient.setQueryData(key, { ...initial, ARCHIVE: { total: 5, unread: 2 } });
+  let failRead!: (reason: Error) => void;
+  const wait = new Promise<void>((_, reject) => { failRead = reject; });
+  const read = () => changeMailCounts(email, mail, 'read', () => wait, 'INBOX', scope);
+  const archive = () => changeMailCounts(email, mail, 'archive', () => Promise.resolve(), 'INBOX', scope);
+  const first = readFirst ? read() : archive();
+  const second = readFirst ? archive() : read();
+  const [reading, moving] = readFirst ? [first, second] : [second, first];
+  await moving;
+  expect(counts()?.ARCHIVE).toEqual({ total: 6, unread: 2 });
+  failRead(new Error('offline'));
+  await expect(reading).rejects.toThrow('offline');
+  expect(counts()).toEqual({
+    INBOX: { total: 9, unread: 1 }, ARCHIVE: { total: 6, unread: 3 }, all: initial.all,
+  });
 });
