@@ -1,7 +1,7 @@
 import { MailPreload, useMailPreload } from '../components/useMailPreload';
 import { mailWindow } from '../components/mailReadAhead';
 import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
-import { lazy, Suspense, useMemo, type ComponentType } from 'react';
+import { lazy, Suspense, useEffect, useMemo, type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Inbox, PanelLeft } from 'lucide-react';
 
@@ -20,7 +20,8 @@ import type {
 } from './mailPageModel';
 
 const MailComposer = lazy(() => import('../components/MailComposer'));
-const MailViewer = lazy(() => import('../components/MailViewer'));
+const loadReader = () => import('../components/MailViewer');
+const MailViewer = lazy(loadReader);
 
 interface MailSidebarBoundaryProps {
   readonly hiddenAccounts?: readonly string[];
@@ -73,6 +74,12 @@ export function MailPageView({ controller }: MailPageViewProps) {
     controller.selectedAccount?.email, controller.visibleAccounts.map(account => account.email || account.username),
     controller.searchQuery, controller.isComposing,
   ]));
+  const hasMessages = controller.messages.length > 0;
+  useEffect(() => {
+    // Warm the same lazy module without mounting the reader or selecting mail.
+    // Leave failures to the normal loading boundary on an actual open.
+    if (hasMessages) void loadReader().catch(() => undefined);
+  }, [hasMessages]);
   const hasDetail = controller.selectedMail !== null || controller.isComposing;
 
   useCloseActiveSurface(() => {
