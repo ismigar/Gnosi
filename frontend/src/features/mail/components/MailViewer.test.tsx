@@ -124,7 +124,10 @@ function analysisContact() {
 }
 
 describe('MailViewer', () => {
-  it.each(['reader@example.test', 'a@example.test, b@example.test', 'Ada', 'Ada <a@example.test> <b@example.test>'])(
+  it.each([
+    'reader@example.test', 'a@example.test, b@example.test', 'Ada', 'Ada <a@example.test> <b@example.test>',
+    'a@example.test, Bob <bob@example.test>', 'Alice <a@example.test>, Bob <bob@example.test>',
+  ])(
     'does not offer a reaction for an ambiguous or own sender %s', async (sender) => {
       const mail = message('imap_42', { sender });
       mocks.fetchMessage.mockResolvedValue(mail);
@@ -137,6 +140,7 @@ describe('MailViewer', () => {
 
   it.each([
     '"Support @ Company" <support@example.test>',
+    'Support @ Company <support@example.test>',
     'ada@example.test <ada@example.test>',
     'Ben <subreader@example.test>',
   ])('recognizes a single received mailbox in %s', async (sender) => {

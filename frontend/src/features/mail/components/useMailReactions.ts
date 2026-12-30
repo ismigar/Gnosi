@@ -23,10 +23,12 @@ function singleMailbox(sender: string): string | null {
   const named = /^([^<>]*)<([^<>]+)>$/.exec(text);
   const name = named?.[1]?.trim() ?? '';
   const address = named?.[2]?.trim() ?? text;
-  // A quoted display name may itself contain @. Decoded headers sometimes
-  // repeat the address as a bare display name. Refuse ambiguous address lists.
-  if (name.includes('@') && !/^"(?:[^"\\]|\\.)*"$/.test(name)
-    && name.toLowerCase() !== address.toLowerCase()) return null;
+  // Graph and IMAP can return a decoded display name without quotes. A
+  // standalone @ in that name is not an address. Refuse an extra mailbox
+  // or a list prefix, except for quoted names and an exact repeated address.
+  const quoted = /^"(?:[^"\\]|\\.)*"$/.test(name);
+  const extraMailbox = /[^\s,;:@]@[^\s,;:@]/.test(name) || (name.includes('@') && /[,;:]/.test(name));
+  if (extraMailbox && !quoted && name.toLowerCase() !== address.toLowerCase()) return null;
   return /^[\w.!#$%&'*+/=?^_`{|}~-]+@[\w.-]+$/.test(address) ? address : null;
 }
 
