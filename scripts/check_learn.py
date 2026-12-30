@@ -2,13 +2,47 @@
 
 from __future__ import annotations
 
+from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
 
+from markdown import Markdown
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+class RenderedIds(HTMLParser):
+    """Include actual anchors on code blocks without interpreting their text."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.ids: set[str] = set()
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        for name, value in attrs:
+            if name == "id" and value:
+                self.ids.add(value)
+
+
+def rendered_ids(path: Path) -> set[str]:
+    renderer = Markdown(extensions=["toc", "tables", "fenced_code", "attr_list", "md_in_html"])
+    parser = RenderedIds()
+    parser.feed(renderer.convert(path.read_text()))
+    parser.close()
+    return parser.ids
+
+
+def guide_prose(path: Path, errors: list[str]) -> str:
+    """Remove only examples recognized by the manual's Markdown renderer."""
+    renderer = Markdown(extensions=["fenced_code", "attr_list"])
+    lines = path.read_text().split("\n")
+    for step in ("normalize_whitespace", "fenced_code_block"):
+        lines = renderer.preprocessors[step].run(lines)
+    if any(line.startswith(("```", "~~~")) for line in lines):
+        errors.append(f"{path}: invalid or unclosed fenced example")
+    return "\n".join(lines)
 
 
 def validate(root: Path = ROOT) -> list[str]:
@@ -23,7 +57,7 @@ def validate(root: Path = ROOT) -> list[str]:
         if found != expected:
             errors.append(f"{locale}: missing/extra articles {found ^ expected}")
         for path in folder.glob("*.md"):
-            content = path.read_text()
+            content = guide_prose(path, errors)
             headings = re.findall(r"^#{2,6} .+$", content, re.MULTILINE)
             anchors = [
                 match[1] for heading in headings
@@ -46,7 +80,7 @@ def validate(root: Path = ROOT) -> list[str]:
                 destination = path.parent / filename if filename else path
                 if not destination.is_file():
                     errors.append(f"{path}: missing link {target}")
-                elif fragment and f"{{#{fragment}}}" not in destination.read_text():
+                elif fragment and fragment not in rendered_ids(destination):
                     errors.append(f"{path}: missing anchor {target}")
         config_name = "mkdocs-learn.yml" if locale == "en" else f"mkdocs-learn-{locale}.yml"
         config = yaml.safe_load((root / config_name).read_text())
