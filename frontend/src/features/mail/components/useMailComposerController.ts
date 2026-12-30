@@ -1,3 +1,5 @@
+import { delayMailSend, type PendingMailSend } from './delayMailSend';
+import { currentRequestContext } from '../../../shared/api/request-context';
 import type { MailEditor } from '../editor/Mail/mailSchema';
 import type FullCalendar from '@fullcalendar/react';
 import { format } from 'date-fns';
@@ -100,6 +102,7 @@ export function useMailComposerController({
   const [body, setBody] = useState('');
   const [attachments, setAttachments] = useState<File[]>([]);
   const [sending, setSending] = useState(false);
+  const [pendingSend, setPendingSend] = useState<PendingMailSend | null>(null);
   const submissionRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -151,7 +154,7 @@ export function useMailComposerController({
   ), [calendarData.pages]);
 
   const saveDraft = useCallback(async (): Promise<void> => {
-    if (!fromAccount?.email) return;
+    if (submissionRef.current || !fromAccount?.email) return;
     if (!hasComposerContent(bodyRef.current, subjectRef.current, toRef.current)) {
       return;
     }
@@ -177,13 +180,15 @@ export function useMailComposerController({
   }, [fromAccount, onDraftSaved, t]);
 
   const handleCloseRequest = useCallback((): void => {
+    if (pendingSend) { pendingSend.undo(); return; }
+    if (submissionRef.current) return;
     if (hasComposerContent(bodyRef.current.replace(/&nbsp;|&#160;/gi, ' '), subjectRef.current, toRef.current)
       || cc.trim() || bcc.trim() || attachments.length > 0) {
       setShowCloseConfirm(true);
       return;
     }
     onClose();
-  }, [onClose, cc, bcc, attachments.length]);
+  }, [onClose, cc, bcc, attachments.length, pendingSend]);
 
   const handleSaveAndClose = useCallback(async (): Promise<void> => {
     await saveDraft();
@@ -247,8 +252,18 @@ export function useMailComposerController({
     }
     const submission = new AbortController();
     submissionRef.current = submission;
+    const active = () => mountedRef.current && !submission.signal.aborted;
     setSending(true);
     try {
+      const scope = JSON.stringify(currentRequestContext());
+      const approved = await delayMailSend(submission.signal, setPendingSend);
+      if (!active()) return;
+      setPendingSend(null);
+      if (!approved) return;
+      if (scope !== JSON.stringify(currentRequestContext())) {
+        toast.error(t('mail.send_cancelled_context'));
+        return;
+      }
       const formData = buildMailFormData({
         attachments,
         bcc,
@@ -275,7 +290,7 @@ export function useMailComposerController({
           { signal: submission.signal },
         )
         : await sendMailMultipart(smtpEmail, formData, { signal: submission.signal });
-      if (!mountedRef.current || submission.signal.aborted) return;
+      if (!active()) return;
       if (result.status !== 'success' && !('message_id' in result)) {
         toast.error(t('mail.send_error'));
         return;
@@ -294,7 +309,7 @@ export function useMailComposerController({
       onSent?.();
       onClose();
     } catch (error) {
-      if (!mountedRef.current || submission.signal.aborted) return;
+      if (!active()) return;
       logError('mail-composer.send', error);
       toast.error(t(error instanceof MailSubmissionError ? `mail.send_${error.reason}` : 'mail.send_error'));
     } finally {
@@ -381,6 +396,12 @@ export function useMailComposerController({
 
   const handleRootKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (showCloseConfirm) return;
+    if (pendingSend && (event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === 'z') {
+      event.preventDefault();
+      event.stopPropagation();
+      pendingSend.undo();
+      return;
+    }
     if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
       event.preventDefault();
       // A held shortcut can outlast an uncertain or partial submission.
@@ -419,6 +440,7 @@ export function useMailComposerController({
     fileInputRef,
     removeAttachment,
     selectedCalendarSources,
+    pendingSend,
     sending,
     setBcc,
     setBody,

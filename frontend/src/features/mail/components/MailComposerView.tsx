@@ -3,6 +3,7 @@ import { Forward, Reply, ReplyAll, Send, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { MailAvailabilityOverlay } from './MailAvailabilityOverlay';
+import { MailSendCountdown } from './MailSendCountdown';
 import { MailComposerDialogs } from './MailComposerDialogs';
 import { MailComposerFields } from './MailComposerFields';
 import { MailComposerToolbar } from './MailComposerToolbar';
@@ -63,6 +64,7 @@ export function MailComposerView({ controller }: MailComposerViewProps) {
       <MailComposerFields controller={controller} />
       <MailComposerToolbar controller={controller} />
       <MailComposerDialogs controller={controller} />
+      {controller.pendingSend && <MailSendCountdown pending={controller.pendingSend} />}
       <MailAvailabilityOverlay controller={controller} />
     </div>
   );

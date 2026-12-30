@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { integrationsDocumentRoute, mailApiPath } from '../../support/api-routes.ts';
 import { installDisposableNetwork, seedDisposableBrowser } from '../../support/disposable-web.ts';
 
-test('complete conversation opens the newest sent body and refreshes after a reply', async ({ context, page }) => {
+test('complete conversation opens the newest sent body and refreshes after a reply', async ({ context, page }, testInfo) => {
   test.setTimeout(150_000);
   const audit = await installDisposableNetwork(context);
   await seedDisposableBrowser(context);
@@ -120,9 +120,15 @@ test('complete conversation opens the newest sent body and refreshes after a rep
   const listHeader = page.locator('.mail-list-header');
   const compose = page.getByRole('button', { name: 'Compose', exact: true });
   await expect(compose).toHaveCount(1);
+  await expect(compose).toHaveCSS('width', '36px');
+  await expect(compose).toHaveCSS('height', '36px');
+  await page.screenshot({ path: testInfo.outputPath('compose-sidebar.png') });
   await listHeader.getByRole('button', { name: 'Hide mailbox' }).click();
   await expect(listHeader.getByRole('button', { name: 'Compose', exact: true })).toBeVisible();
   await expect(compose).toHaveCSS('background-color', 'rgb(0, 102, 255)');
+  await expect(compose).toHaveCSS('width', '36px');
+  await expect(compose).toHaveCSS('height', '36px');
+  await page.screenshot({ path: testInfo.outputPath('compose-header.png') });
   await listHeader.getByRole('button', { name: 'Show mailbox' }).click();
   // Open the reader before the inline star request finishes. Its detail still has the old flag.
   const row = page.locator('.mail-message-row').first();
@@ -330,7 +336,31 @@ test('complete conversation opens the newest sent body and refreshes after a rep
     'mailto:contact+test@example.com', 'https://example.cat/info', 'https://www.example.com', 'mailto:info@example.org',
   ]);
   await expect(editor.locator('.bn-block-content').filter({ hasText: /^End$/ })).toHaveCount(1);
-  await page.getByRole('button', { name: 'Send email', exact: true }).click();
+  const send = page.getByRole('button', { name: 'Send email', exact: true });
+  const undoSend = page.getByRole('button', { name: 'Undo send', exact: true });
+  await send.click();
+  await expect(undoSend).toBeFocused();
+  await expect(page.getByRole('timer')).toContainText('Sending in');
+  await page.screenshot({ path: testInfo.outputPath('undo-send.png') });
+  expect(replySent).toBe(false);
+  await undoSend.click();
+  await expect(undoSend).toHaveCount(0);
+  await expect(editor).toContainText('example.cat/info');
+  expect(replySent).toBe(false);
+  await editor.press('Control+Enter');
+  await expect(undoSend).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(undoSend).toHaveCount(0);
+  await expect(editor).toBeVisible();
+  expect(replySent).toBe(false);
+  await send.click();
+  await expect(undoSend).toBeFocused();
+  await page.keyboard.press('Meta+z');
+  await expect(undoSend).toHaveCount(0);
+  await expect(editor).toContainText('example.cat/info');
+  expect(replySent).toBe(false);
+  await send.click();
+  await page.getByRole('button', { name: 'Send now', exact: true }).click();
   await expect(viewer.getByText('Reply just sent from the composer', { exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(viewer.getByText('6 messages', { exact: true })).toBeVisible();
   expect(replySent).toBe(true);

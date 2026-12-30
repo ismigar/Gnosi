@@ -52,7 +52,7 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({
-        t: (key: string, fallback?: unknown): unknown => fallback || key,
+        t: (key: string, fallback?: unknown): unknown => typeof fallback === 'string' ? fallback : key,
     }),
 }));
 
@@ -169,6 +169,84 @@ function renderComposer(props: Partial<MailComposerProps> = {}): { container: HT
     return { container };
 }
 
+async function sendNow() {
+    await act(async () => {
+        buttonContaining(document.body, 'mail.send_now').click();
+        await Promise.resolve();
+    });
+}
+
+describe('MailComposer send window', () => {
+    function prepare() {
+        vi.useFakeTimers();
+        const onClose = vi.fn();
+        const { container } = renderComposer({
+            initialTo: 'reader@example.test', initialBcc: 'private@example.test',
+            _draftId: 'original', initialSubject: 'Check the recipient', onClose,
+        });
+        const body = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="mail-body"]');
+        const input = container.querySelector<HTMLInputElement>('input[type="file"]');
+        if (!body || !input) throw new Error('Missing composer fields');
+        const file = new File(['attachment'], 'notes.txt', { type: 'text/plain' });
+        Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+        act(() => {
+            changeValue(body, '<p>Editable</p>');
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        const start = () => { act(() => { buttonContaining(container, 'mail.send_btn').click(); }); };
+        return { container, body, start, onClose };
+    }
+
+    it('can undo at the last millisecond, edit and send once with attachments and Bcc intact', async () => {
+        const { container, body, start, onClose } = prepare();
+        start();
+        await act(async () => { await vi.advanceTimersByTimeAsync(9999); });
+        expect(mocks.sendMailMultipart).not.toHaveBeenCalled();
+        await act(async () => { buttonContaining(document.body, 'mail.undo_send').click(); await Promise.resolve(); });
+        await act(async () => { await vi.advanceTimersByTimeAsync(2); });
+        expect(mocks.sendMailMultipart).not.toHaveBeenCalled();
+        expect(mocks.replyMailMultipart).not.toHaveBeenCalled();
+        expect(mocks.deleteMailDraft).not.toHaveBeenCalled();
+        expect(onClose).not.toHaveBeenCalled();
+        expect(body.value).toBe('<p>Editable</p>');
+        expect(container.textContent).toContain('notes.txt');
+        act(() => { changeValue(body, '<p>Corrected</p>'); });
+        start();
+        await act(async () => { await vi.advanceTimersByTimeAsync(9999); });
+        expect(mocks.sendMailMultipart).not.toHaveBeenCalled();
+        await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+        expect(mocks.sendMailMultipart).toHaveBeenCalledOnce();
+        const payload = mocks.sendMailMultipart.mock.calls[0]?.[1];
+        expect(payload?.get('bcc')).toBe('private@example.test');
+        expect(payload?.get('body')).toContain('Corrected');
+        expect(payload?.getAll('attachments')).toHaveLength(1);
+        expect(mocks.deleteMailDraft).toHaveBeenCalledWith('original');
+        expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it('drops the timer on unmount before dispatch', async () => {
+        prepare().start();
+        const mounted = mountedRoots.pop();
+        if (!mounted) throw new Error('Missing composer');
+        act(() => { mounted.root.unmount(); });
+        mounted.container.remove();
+        await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+        expect(mocks.sendMailMultipart).not.toHaveBeenCalled();
+        expect(mocks.deleteMailDraft).not.toHaveBeenCalled();
+    });
+
+    it('sends now only once and ignores an old timer after the provider refuses', async () => {
+        mocks.sendMailMultipart.mockRejectedValueOnce(new Error('refused'));
+        const { start, onClose } = prepare();
+        start();
+        await sendNow();
+        await act(async () => { await vi.advanceTimersByTimeAsync(12_000); });
+        expect(mocks.sendMailMultipart).toHaveBeenCalledOnce();
+        expect(onClose).not.toHaveBeenCalled();
+        expect(mocks.deleteMailDraft).not.toHaveBeenCalled();
+    });
+});
+
 describe('MailComposer shared Mail API migration', () => {
     it.each([
         ['blind@example.test', 'blind@example.test'],
@@ -194,6 +272,7 @@ describe('MailComposer shared Mail API migration', () => {
             buttonContaining(container, 'mail.send_btn').click();
             await Promise.resolve();
         });
+        await sendNow();
         expect(mocks.sendMailMultipart).toHaveBeenCalledOnce();
         expect(mocks.sendMailMultipart.mock.calls[0]?.[1].get('bcc')).toBe(expected);
     });
@@ -219,6 +298,7 @@ describe('MailComposer shared Mail API migration', () => {
             body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
             body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true }));
         });
+        await sendNow();
         expect(mocks.sendMailMultipart).toHaveBeenCalledOnce();
         expect(buttonContaining(container, 'mail.send_btn').disabled).toBe(true);
         await act(async () => {
@@ -247,6 +327,7 @@ describe('MailComposer shared Mail API migration', () => {
             body.dispatchEvent(shortcut(false, true));
             await Promise.resolve();
         });
+        await sendNow();
         expect(mocks.sendMailMultipart).toHaveBeenCalledTimes(2);
     });
 
@@ -260,6 +341,7 @@ describe('MailComposer shared Mail API migration', () => {
         if (!body) throw new Error('Missing mail body');
         act(() => { changeValue(body, '<p>Content</p>'); });
         act(() => { buttonContaining(container, 'mail.send_btn').click(); });
+        await sendNow();
         const signal = mocks.sendMailMultipart.mock.calls[0]?.[2]?.signal;
         const mounted = mountedRoots.pop();
         if (!mounted) throw new Error('Missing mounted composer');
@@ -323,6 +405,7 @@ describe('MailComposer shared Mail API migration', () => {
             }
         });
         await act(async () => { buttonContaining(container, 'mail.send_btn').click(); await Promise.resolve(); });
+        await sendNow();
         expect(mocks.replyMailMultipart).not.toHaveBeenCalled();
         const delivery = mocks.sendMailMultipart.mock.calls[0];
         expect(delivery?.[0]).toBe(kind === 'switch' ? other.email : original.email);
@@ -342,6 +425,7 @@ describe('MailComposer shared Mail API migration', () => {
         if (!body) throw new Error('Missing mail body');
         act(() => { changeValue(body, '<p>FYI</p><blockquote>Message</blockquote>'); });
         await act(async () => { buttonContaining(container, 'mail.send_btn').click(); await Promise.resolve(); });
+        await sendNow();
         expect(mocks.replyMailMultipart).not.toHaveBeenCalled();
         const form = mocks.sendMailMultipart.mock.calls[0]?.[1];
         expect(form?.get('to')).toBe('new@example.test');
@@ -376,6 +460,7 @@ describe('MailComposer shared Mail API migration', () => {
         });
         await dispatchSend(container);
 
+        await sendNow();
         expect(mocks.sendMailMultipart).toHaveBeenCalledOnce();
         const sendCall = mocks.sendMailMultipart.mock.calls.at(0);
         if (!sendCall) throw new Error('Multipart send call is missing.');
@@ -465,6 +550,7 @@ describe('MailComposer shared Mail API migration', () => {
 
         await dispatchSend(container);
 
+        await sendNow();
         expect(mocks.replyMailMultipart).toHaveBeenCalledOnce();
         const replyCall = mocks.replyMailMultipart.mock.calls.at(0);
         if (!replyCall) throw new Error('Multipart reply call is missing.');
