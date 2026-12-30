@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import {
   openBrowserWindow,
@@ -167,6 +168,7 @@ export function MailBody({
   remoteImageUnsupportedDetail = 'The source is not a verified supported raster image.',
   remoteImageUnavailableLabel = 'Remote image unavailable',
 }: MailBodyProps) {
+  const { t } = useTranslation();
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [height, setHeight] = useState(200);
   const [darkBody, setDarkBody] = useState(readMailDarkBody);
@@ -335,7 +337,7 @@ export function MailBody({
         ref={iframeRef}
         srcDoc={renderedBody.srcDoc}
         sandbox="allow-same-origin allow-popups"
-        title="mail-body"
+        aria-label={t('mail.message_body', 'Message body')}
         style={{
           background: darkBody ? '#1a1a1a' : '#fff',
           border: 'none',

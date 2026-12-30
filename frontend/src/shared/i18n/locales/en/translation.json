@@ -4258,6 +4258,7 @@
     "reply_title": "Reply",
     "reply_all_title": "Reply all",
     "forward_title": "Forward",
+    "message_body": "Message body",
     "send_countdown": "Sending in {{seconds}} s",
     "send_now": "Send now",
     "undo_send": "Undo send",

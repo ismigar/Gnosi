@@ -190,6 +190,12 @@ test('reader reuses a Gmail body, preserves its scope, retries failures and canc
     await expect(viewer.getByRole('button', { name: /Alias summary/ })).toBeVisible();
     await expect(viewer.frameLocator('iframe').getByText('Synthetic Gmail body stays available', { exact: true })).toBeVisible();
     await expect(viewer.locator('[data-mail-body-loading]')).toHaveCount(0);
+    const frame = viewer.locator('iframe');
+    await frame.hover({ position: { x: 18, y: 12 } });
+    await expect(frame).toHaveAccessibleName('Message body');
+    await expect(frame).not.toHaveAttribute('title', /.+/);
+    await expect(frame).not.toHaveAttribute('data-gnosi-tooltip', /.+/);
+    await expect(page.getByRole('tooltip').filter({ hasText: 'mail-body' })).toBeHidden();
     const message = viewer.frameLocator('iframe');
     await expect(message.locator('body')).toHaveCSS('background-color', 'rgb(26, 26, 26)');
     await expect(message.locator('.copy')).toHaveCSS('color', 'rgb(230, 230, 230)');

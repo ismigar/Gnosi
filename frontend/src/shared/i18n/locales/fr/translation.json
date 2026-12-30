@@ -2978,6 +2978,7 @@
     "reply_title": "Réponse",
     "reply_all_title": "Répondre à tous",
     "forward_title": "Transférer",
+    "message_body": "Corps du message",
     "send_countdown": "Envoi dans {{seconds}} s",
     "send_now": "Envoyer maintenant",
     "undo_send": "Annuler l’envoi",

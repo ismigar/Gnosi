@@ -4226,6 +4226,7 @@
     "reply_title": "Respuesta",
     "reply_all_title": "Responder a todos",
     "forward_title": "Reenviar",
+    "message_body": "Cuerpo del mensaje",
     "send_countdown": "Se enviará en {{seconds}} s",
     "send_now": "Enviar ahora",
     "undo_send": "Deshacer envío",
