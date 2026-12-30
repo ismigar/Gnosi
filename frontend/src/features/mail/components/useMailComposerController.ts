@@ -1,3 +1,4 @@
+import { loadComposerCalendar, selectedSources } from './mailComposerCalendar';
 import { delayMailSend, type PendingMailSend } from './delayMailSend';
 import { currentRequestContext } from '../../../shared/api/request-context';
 import type { MailEditor } from '../editor/Mail/mailSchema';
@@ -19,7 +20,6 @@ import { useModalKeyboard } from '../../../shared/hooks/useModalKeyboard';
 import { apiErrorDetail } from '../../../shared/api/errors';
 import { logError } from '../../../shared/notifications/notifyError';
 import { toast } from '../../../shared/notifications/toast';
-import { fetchIntegrations } from '../../../shared/api/integrations';
 import {
   deleteMailDraft,
   generateMailDraft,
@@ -30,8 +30,6 @@ import {
   replyMailMultipart,
   sendMailMultipart,
 } from '../../../shared/api/mail-specialized';
-import { queryClient } from '../../../shared/api/query-client';
-import { fetchVaultPages, fetchVaultTables } from '../../../shared/api/vaults';
 import { subscribeWindowEvent } from '../../../shared/platform/browser-events';
 import { useCloseActiveSurface } from '../../../shared/platform/close-active-surface';
 import {
@@ -46,28 +44,6 @@ import type {
   MailComposerCalendarData,
   MailComposerProps,
 } from './mailComposerTypes';
-
-
-const INTEGRATIONS_QUERY_KEY = ['integrations'] as const;
-
-
-function fetchCachedIntegrations() {
-  return queryClient.query({
-    queryFn: ({ signal }: { readonly signal: AbortSignal }) => fetchIntegrations(signal),
-    queryKey: INTEGRATIONS_QUERY_KEY,
-    retry: false,
-    staleTime: 500,
-  });
-}
-
-
-function pageSource(metadata: unknown): string | null {
-  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
-    return null;
-  }
-  const source = (metadata as Readonly<Record<string, unknown>>).source;
-  return typeof source === 'string' && source ? source : null;
-}
 
 
 export function useMailComposerController({
@@ -154,11 +130,7 @@ export function useMailComposerController({
     [initialBody, quotedHtml, signatureHtml],
   );
   const snippets = useMemo(() => mailSnippets(t), [t]);
-  const selectedCalendarSources = useMemo(() => new Set(
-    calendarData.pages
-      .map((page) => pageSource(page.metadata))
-      .filter((source): source is string => source !== null),
-  ), [calendarData.pages]);
+  const selectedCalendarSources = useMemo(() => selectedSources(calendarData.pages), [calendarData.pages]);
 
   const saveDraft = useCallback(async (): Promise<boolean> => {
     const email = fromAccount?.email;
@@ -378,12 +350,7 @@ export function useMailComposerController({
 
   const fetchCalendarResources = useCallback(async (): Promise<void> => {
     try {
-      const [pages, integrations, tables] = await Promise.all([
-        fetchVaultPages(),
-        fetchCachedIntegrations(),
-        fetchVaultTables(),
-      ]);
-      setCalendarData({ integrations, pages, tables });
+      setCalendarData(await loadComposerCalendar());
     } catch (error) {
       logError('mail-composer.calendar-resources', error);
       toast.error(t('mail.calendar_load_error', 'Error loading the calendar'));

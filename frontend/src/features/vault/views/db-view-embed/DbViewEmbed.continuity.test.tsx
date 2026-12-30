@@ -389,17 +389,15 @@ it('removes deleted rows immediately and reloads when gnosi:page-deleted or gnos
     await render();
     expect(fixture.body?.notes?.map(n => n.id)).toEqual(['a', 'b']);
 
-    let resolveReload: ((rows: Awaited<ReturnType<typeof api.fetchVaultPagesByTable>>) => void) | undefined;
-    vi.mocked(api.fetchVaultPagesByTable).mockImplementationOnce(
-        () => new Promise(resolve => { resolveReload = resolve; }),
-    );
+    let finishReload!: (rows: Awaited<ReturnType<typeof api.fetchVaultPagesByTable>>) => void;
+    vi.mocked(api.fetchVaultPagesByTable).mockReturnValueOnce(new Promise(resolve => { finishReload = resolve; }));
     await act(async () => {
         emitContextEvent('gnosi:page-deleted', { pageId: 'a' });
         await Promise.resolve();
     });
     expect(fixture.body?.notes?.map(n => n.id)).toEqual(['b']);
     await act(async () => {
-        resolveReload?.([{ id: 'b', title: 'B', metadata: { table_id: 'table-1' } }]);
+        finishReload([{ id: 'b', title: 'B', metadata: { table_id: 'table-1' } }]);
         await Promise.resolve();
     });
     expect(fixture.body?.notes?.map(n => n.id)).toEqual(['b']);
