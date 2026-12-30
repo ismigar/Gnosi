@@ -105,6 +105,7 @@ __all__ = [
     "_personal_resource_authorship_requested",
     "_previous_inventory_arguments",
     "_provider_fallbacks",
+    "_provider_is_available",
     "_reader_context_analysis_requested",
     "_reader_job_response",
     "_rejected_mcp_names",
