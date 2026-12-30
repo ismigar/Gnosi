@@ -88,8 +88,14 @@ export function useEmbedController({ block }: DbViewEmbedProps) {
     }, [identity.pageId, reload, removeDeletedRows, scope, visible]);
     const actions = useEmbedRecordActions({ ...inputs, ...derived, reload });
     const tabs = useEmbedTabActions({ ...inputs, ...derived, publishRegistry, beginRegistryRead, isRegistryScopeCurrent });
-    const model = { ...inputs, ...derived, ...actions, ...tabs, reload };
     const deletion = useEmbedDeletion(derived.rows, t, reload);
+    const { pendingIds } = deletion;
+    const rows = useMemo(() => pendingIds ? derived.rows.filter(row => !pendingIds.has(row.id)) : derived.rows,
+        [derived.rows, pendingIds]);
+    const allRows = useMemo(() => pendingIds ? derived.allRows.filter(row => !pendingIds.has(row.id)) : derived.allRows,
+        [derived.allRows, pendingIds]);
+    const totalCount = Math.max(0, derived.totalCount - (derived.allRows.length - allRows.length));
+    const model = { ...inputs, ...derived, rows, allRows, totalCount, ...actions, ...tabs, reload };
     const adapters = createBodyAdapters(model);
     const visibleTabs = orderedPinnedViews(state.tableViews, identity.viewId, state.pinnedViewIds);
     return { ...model, ...adapters, ...deletion, visibleTabs };

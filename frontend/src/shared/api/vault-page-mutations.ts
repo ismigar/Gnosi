@@ -153,14 +153,17 @@ export async function bulkApplyVaultTemplate(
   );
 }
 
-export async function restoreVaultPage(
+export async function restoreVaultPageInBatch(
   pageId: string,
+  context: RequestContext | undefined,
 ): Promise<VaultPageRestore> {
-  return invalidateSidebarAfter(
-    apiClient
-      .POST('/api/vault/pages/{page_id}/restore', {
-        params: { path: { page_id: pageId } },
-      })
-      .then((result) => unwrapApiResult<VaultPageRestore, unknown>(result)),
-  );
+  const result = await apiClient.POST('/api/vault/pages/{page_id}/restore', {
+    params: { path: { page_id: pageId } },
+    headers: requestContextHeaders(context),
+  });
+  return unwrapApiResult<VaultPageRestore, unknown>(result);
+}
+
+export async function restoreVaultPage(pageId: string): Promise<VaultPageRestore> {
+  return invalidateSidebarAfter(restoreVaultPageInBatch(pageId, undefined));
 }

@@ -1,7 +1,7 @@
 import { emitAppEvent } from '../../../shared/platform/app-events';
-import { useCallback } from 'react';
-import { deleteVaultPage } from '../../../shared/api/vaults';
-import { restoreVaultPage } from '../../../shared/api/vaults';
+import { useCallback, useRef, useState } from 'react';
+import { deleteVaultPage, refreshAfterPageDeletes, restoreVaultPage } from '../../../shared/api/vaults';
+import { recordScope, runRecordBatch } from './recordBatch';
 import { toast } from '../../../shared/notifications/toast';
 import { knowledgeDocumentType } from '../../../shared/routing/vaultRouting';
 import { vaultPath } from '../../../shared/routing/vaultRouting';
@@ -110,98 +110,71 @@ export function usePageDeletion(context: Context) {
             return false;
         }
     }, [t, setPages, setTableNotes, setVisibleTableRecordsById, handleTabClose, nestedPath, tabs, pushToHistory, navigate, fetchGlobalIndex, fetchPagesByTable, fetchPages]);
+    const scope = recordScope();
+    const busy = useRef(false);
+    const [pending, setPending] = useState<{ scope: string; ids: ReadonlySet<string> }>();
     const handleDeleteSelected = useCallback(async (selectedIds: ReadonlySet<string>) => {
-        const idArray = [...selectedIds];
-        if (idArray.length === 0)
-            return;
-        const refreshAfter = () => {
+        const ids = [...selectedIds].filter(Boolean);
+        if (!ids.length || busy.current || scope !== recordScope()) return;
+        busy.current = true;
+        setPending({ scope, ids: new Set(ids) });
+        const loading = toast.loading(`${t('vault.trashing_records')} (${String(ids.length)})`);
+        const refreshAfter = (removed?: ReadonlySet<string>) => {
+            void refreshAfterPageDeletes();
             void fetchGlobalIndex();
-            void fetchPagesByTable(null);
+            void fetchPagesByTable(null, removed);
             void fetchPages();
         };
-        // Restore with partial error reporting. Returns {succeeded, failed}.
-        const restoreMany = async (ids: string[]) => {
-            const results = await Promise.allSettled(ids.map(id => restoreVaultPage(id)));
-            const succeeded: string[] = [];
-            const failed: {
-                id: string;
-                status?: number;
-            }[] = [];
-            results.forEach((r, i) => {
-                const id = ids[i];
-                if (id === undefined)
-                    return;
-                if (r.status === 'fulfilled')
-                    succeeded.push(id);
-                else
-                    failed.push({ id, status: errorStatus(r.reason) });
-            });
-            refreshAfter();
-            if (succeeded.length > 0) {
-                toast.success(t('vault.records_restored', { count: succeeded.length }));
-            }
-            if (failed.length > 0) {
+        try {
+            const result = await runRecordBatch(ids, 'delete', scope);
+            if (!result) return;
+            const { succeeded, failed } = result;
+            if (failed.length) {
                 const reasons = failed.map(f => f.status || '?').join(', ');
-                toast.error(t('vault.records_restore_failed', { count: failed.length, reasons }));
+                toast.error(t('vault.records_delete_failed', { count: failed.length, reasons }));
             }
-            return { succeeded, failed };
-        };
-        // DELETE: 404 → treated as success (it's no longer on disk; it still needs to be removed from
-        // local state anyway); 200/2xx → success; anything else → failed.
-        const deleteResults = await Promise.allSettled(idArray.map(id => deleteVaultPage(id)));
-        const deletedIds: string[] = [];
-        const failedDeletes: {
-            id: string;
-            status?: number;
-        }[] = [];
-        deleteResults.forEach((r, i) => {
-            const id = idArray[i];
-            if (id === undefined)
-                return;
-            if (r.status === 'fulfilled') {
-                deletedIds.push(id);
-            }
-            else if (errorStatus(r.reason) === 404) {
-                deletedIds.push(id);
-            }
-            else {
-                failedDeletes.push({ id, status: errorStatus(r.reason) });
-            }
-        });
-        // Optimistic update only for confirmed ids.
-        setPages(prev => prev.filter(p => !deletedIds.includes(p.id)));
-        setTableNotes(prev => prev.filter(p => !deletedIds.includes(p.id)));
-        setVisibleTableRecordsById(prev => {
-            const next: Record<string, Page[]> = {};
-            for (const [tableId, notes] of Object.entries(prev)) {
-                next[tableId] = notes.filter(n => !deletedIds.includes(n.id));
-            }
-            return next;
-        });
-        deletedIds.forEach(id => { handleTabClose(id); });
-        if (deletedIds.length > 0) {
-            setUndoStack(prev => [...prev, { type: 'delete', ids: deletedIds }]);
+            if (!succeeded.length) return;
+            const deleted = new Set(succeeded);
+            setPages(prev => prev.filter(p => !deleted.has(p.id)));
+            setTableNotes(prev => prev.filter(p => !deleted.has(p.id)));
+            setVisibleTableRecordsById(prev => Object.fromEntries(
+                Object.entries(prev).map(([id, notes]) => [id, notes.filter(n => !deleted.has(n.id))]),
+            ));
+            for (const id of succeeded) handleTabClose(id);
+            const operation = { type: 'delete' as const, ids: succeeded, scope };
+            setUndoStack(prev => [...prev, operation]);
             setRedoStack([]);
+            refreshAfter(deleted);
+            const restore = async () => {
+                const restored = await runRecordBatch(succeeded, 'restore', scope);
+                if (!restored) return;
+                if (restored.succeeded.length) {
+                    setUndoStack(prev => prev.flatMap(entry => {
+                        if (entry !== operation) return [entry];
+                        return restored.failed.length ? [{ ...operation, ids: restored.failed.map(f => f.id) }] : [];
+                    }));
+                    refreshAfter();
+                    toast.success(t('vault.records_restored', { count: restored.succeeded.length }));
+                }
+                if (restored.failed.length) {
+                    const reasons = restored.failed.map(f => f.status || '?').join(', ');
+                    toast.error(t('vault.records_restore_failed', { count: restored.failed.length, reasons }));
+                }
+            };
+            toast((tObj) => (<span className="flex items-center gap-3">
+                    <span>{t('vault.records_trashed', { count: succeeded.length })}</span>
+                    <button type="button" onClick={() => {
+                        toast.dismiss(tObj.id);
+                        void restore();
+                    }} className="px-2 py-0.5 rounded text-xs font-semibold bg-[var(--gnosi-action-bg)] text-white hover:opacity-90">
+                        {t('common.undo')}
+                    </button>
+                </span>), { duration: 8000 });
+        } finally {
+            toast.dismiss(loading);
+            setPending(undefined);
+            busy.current = false;
         }
-        refreshAfter();
-        if (failedDeletes.length > 0) {
-            const reasons = failedDeletes.map(f => f.status || '?').join(', ');
-            toast.error(t('vault.records_delete_failed', { count: failedDeletes.length, reasons }));
-        }
-        if (deletedIds.length === 0)
-            return;
-        const count = deletedIds.length;
-        toast((tObj) => (<span className="flex items-center gap-3">
-                <span>
-                    {t('vault.records_trashed', { count })}
-                </span>
-                <button type="button" onClick={() => {
-                toast.dismiss(tObj.id);
-                void restoreMany(deletedIds);
-            }} className="px-2 py-0.5 rounded text-xs font-semibold bg-[var(--gnosi-action-bg)] text-white hover:opacity-90">
-                    {t('common.undo')}
-                </button>
-            </span>), { duration: 8000 });
-    }, [setPages, setTableNotes, setVisibleTableRecordsById, fetchGlobalIndex, fetchPagesByTable, fetchPages, t, handleTabClose, setUndoStack, setRedoStack]);
-    return { handleDeletePage, handleDeleteSelected };
+    }, [scope, setPages, setTableNotes, setVisibleTableRecordsById, fetchGlobalIndex, fetchPagesByTable, fetchPages, t, handleTabClose, setUndoStack, setRedoStack]);
+    return { handleDeletePage, handleDeleteSelected, pendingDeleteIds: pending?.scope === scope ? pending.ids : undefined };
 }

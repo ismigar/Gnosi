@@ -465,6 +465,8 @@ it('shows progress for 528 selected notes, bounds requests and records one undo'
         expect(remove.mock.calls.length).toBeGreaterThan(0);
         expect(remove.mock.calls.length).toBeLessThanOrEqual(4);
         expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuemax')).toBe('528');
+        expect(fixture.body?.notes?.map(row => row.id)).toEqual(['other']);
+        expect(undo).toEqual([]);
         await act(async () => { release(); await pending; });
         expect(remove.mock.calls.map(([id]) => id)).toEqual(ids);
         expect(undo).toEqual([ids]);

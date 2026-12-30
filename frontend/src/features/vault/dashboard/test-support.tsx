@@ -20,7 +20,11 @@ vi.mock('../../../shared/bookmarks/useBookmarks', () => ({ useBookmarks: () => b
 export const pageBookmarks = bookmarkFixture;
 const plugins = vi.hoisted(() => ({ isEnabled: () => false }));
 vi.mock('../../../shared/plugins/usePlugins', () => ({ usePlugins: () => plugins }));
-vi.mock('../../../shared/notifications/toast', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() }) }));
+const toastFixture = vi.hoisted(() => ({
+    call: vi.fn(), loading: vi.fn(() => 'loading-toast'), success: vi.fn(), error: vi.fn(), dismiss: vi.fn(),
+}));
+vi.mock('../../../shared/notifications/toast', () => ({ toast: Object.assign(toastFixture.call, toastFixture) }));
+export const toastMocks = toastFixture;
 vi.mock('../../../shared/notifications/notifyError', () => ({ notifyError: vi.fn(), logError: vi.fn() }));
 export const PAGE_ID = '00000000-0000-4000-8000-000000000001';
 export const OTHER_ID = '00000000-0000-4000-8000-000000000002';
@@ -54,6 +58,9 @@ export function installApiDefaults() {
     vi.mocked(vault.createVaultPage).mockResolvedValue(CREATED);
     vi.mocked(vault.patchVaultPage).mockResolvedValue(CREATED);
     vi.mocked(vault.saveVaultPage).mockResolvedValue(CREATED);
+    vi.mocked(vault.deleteVaultPageInBatch).mockResolvedValue({ id: PAGE_ID, status: 'soft_deleted', retention_days: 90 });
+    vi.mocked(vault.restoreVaultPageInBatch).mockResolvedValue({ id: PAGE_ID, status: 'restored' });
+    vi.mocked(vault.refreshAfterPageDeletes).mockResolvedValue(undefined);
     vi.mocked(views.createVaultView).mockResolvedValue({ id: 'created-view', table_id: 'table', name: 'View', type: 'table' });
     vi.mocked(views.updateVaultView).mockResolvedValue({ status: 'updated' });
 }

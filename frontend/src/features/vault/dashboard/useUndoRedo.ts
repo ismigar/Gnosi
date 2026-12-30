@@ -1,8 +1,7 @@
 import { useCallback } from 'react';
-import { deleteVaultPage } from '../../../shared/api/vaults';
-import { restoreVaultPage } from '../../../shared/api/vaults';
+import { refreshAfterPageDeletes } from '../../../shared/api/vaults';
+import { runRecordBatch } from './recordBatch';
 import { toast } from '../../../shared/notifications/toast';
-import { errorStatus } from './readers';
 import type { DashboardState } from './useDashboardState';
 import type { useDataLoading } from './useDataLoading';
 import type { useDocumentTabs } from './useDocumentTabs';
@@ -18,21 +17,10 @@ export function useUndoRedo(context: Context) {
         if (!operation)
             return;
         if (operation.type === 'delete') {
-            const results = await Promise.allSettled(operation.ids.map(id => restoreVaultPage(id)));
-            const succeeded: string[] = [];
-            const failed: {
-                id: string;
-                status?: number;
-            }[] = [];
-            results.forEach((r, i) => {
-                const id = operation.ids[i];
-                if (id === undefined)
-                    return;
-                if (r.status === 'fulfilled')
-                    succeeded.push(id);
-                else
-                    failed.push({ id, status: errorStatus(r.reason) });
-            });
+            const result = await runRecordBatch(operation.ids, 'restore', operation.scope);
+            if (!result) return;
+            const { succeeded, failed } = result;
+            if (succeeded.length) void refreshAfterPageDeletes();
             if (activeTableId)
                 void fetchPagesByTable(activeTableId);
             else
@@ -50,7 +38,7 @@ export function useUndoRedo(context: Context) {
             }
             // If partial, only the succeeded ones are candidates for "redo" — the
             // rest can no longer be deleted because it might already be.
-            setRedoStack(prev => [...prev, { type: 'delete', ids: succeeded }]);
+            setRedoStack(prev => [...prev, { ...operation, ids: succeeded }]);
         }
         else {
             const restored = await applyRelationHistoryValue(operation, operation.previousValue);
@@ -68,27 +56,15 @@ export function useUndoRedo(context: Context) {
         if (!operation)
             return;
         if (operation.type === 'delete') {
-            const results = await Promise.allSettled(operation.ids.map(id => deleteVaultPage(id)));
-            const succeeded: string[] = [];
-            const failed: {
-                id: string;
-                status?: number;
-            }[] = [];
-            results.forEach((r, i) => {
-                const id = operation.ids[i];
-                if (id === undefined)
-                    return;
-                if (r.status === 'fulfilled' || errorStatus(r.reason) === 404) {
-                    succeeded.push(id);
-                }
-                else {
-                    failed.push({ id, status: errorStatus(r.reason) });
-                }
-            });
+            const result = await runRecordBatch(operation.ids, 'delete', operation.scope);
+            if (!result) return;
+            const { succeeded, failed } = result;
             if (succeeded.length > 0) {
-                const nextPages = pages.filter(p => !succeeded.includes(p.id));
+                const succeededSet = new Set(succeeded);
+                const nextPages = pages.filter(p => !succeededSet.has(p.id));
                 syncPagesState(nextPages);
                 succeeded.forEach(id => { handleTabClose(id); });
+                void refreshAfterPageDeletes();
                 toast.success(t('vault.records_redeleted', { count: succeeded.length }));
             }
             if (failed.length > 0) {
@@ -101,7 +77,7 @@ export function useUndoRedo(context: Context) {
                 void fetchPages();
             if (succeeded.length === 0)
                 return;
-            setUndoStack(prev => [...prev, { type: 'delete', ids: succeeded }]);
+            setUndoStack(prev => [...prev, { ...operation, ids: succeeded }]);
         }
         else {
             const reapplied = await applyRelationHistoryValue(operation, operation.nextValue);

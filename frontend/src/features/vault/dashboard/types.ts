@@ -134,6 +134,7 @@ export type RelationOperation = RelationUnlinkedEventDetail & {
 };
 export type HistoryOperation = {
     type: 'delete';
+    scope: string;
     ids: string[];
 } | RelationOperation;
 export interface EditorUpdate {

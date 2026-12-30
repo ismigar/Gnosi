@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { currentRequestContext } from '../../../shared/api/request-context';
 import { getActiveVaultSlug } from '../../../shared/api/vault-context';
 import { fetchTableCandidates, fetchVaultPagesByTable, fetchVaultTablePagesSnapshot, type CandidateClauses } from '../../../shared/api/vaults';
@@ -16,6 +16,14 @@ interface Batch {
     joined: Page[];
     total: number;
     time: number;
+}
+
+// The displayed snapshot is independent of the dashboard page catalog.
+function withoutDeleted(batch: Batch, ids?: ReadonlySet<string>): Batch {
+    if (!ids?.size) return batch;
+    const rows = batch.rows.filter(row => !ids.has(row.id));
+    if (rows.length === batch.rows.length) return batch;
+    return { ...batch, rows, total: Math.max(0, batch.total - (batch.rows.length - rows.length)) };
 }
 
 async function snapshot(tableId: string, clauses: CandidateClauses, signal: AbortSignal) {
@@ -50,9 +58,15 @@ export function useTableRows(d: DashboardController, tableId: string, view: View
     const flight = useRef<AbortController | null>(null);
     const [last, setLast] = useState<{ batch: Batch; tree: FilterGroup; whole: boolean }>();
     const [failed, setFailed] = useState('');
-    const current = last?.batch.scope === scope ? last.batch : undefined;
+    const snapshotForPane = last?.batch.scope === scope ? last.batch : undefined;
+    const current = useMemo(() => snapshotForPane && withoutDeleted(snapshotForPane, d.pendingDeleteIds),
+        [snapshotForPane, d.pendingDeleteIds]);
     const request = JSON.stringify([scope, key]);
-    const load = useEffectEvent(async (refresh: boolean) => {
+    const load = useEffectEvent(async (refresh: boolean, removed?: ReadonlySet<string>) => {
+        // Commit confirmed removals before dropping the pending mask, even
+        // if reloading the table subsequently fails or returns stale data.
+        if (removed?.size) setLast(previous => previous?.batch.scope === scope
+            ? { ...previous, batch: withoutDeleted(previous.batch, removed) } : previous);
         flight.current?.abort();
         if (refresh) cache.current = [];
         if (!enabled) return;
@@ -71,8 +85,8 @@ export function useTableRows(d: DashboardController, tableId: string, view: View
             ]);
             if (obsolete()) return;
             const rows = data.pages;
-            const batch = { scope, rows, templates: readPages(data.templates), joined: readPages(related.flat()),
-                time: performance.now(), total: data.visible_count, clauses: rows.length === data.visible_count ? [] : plan };
+            const batch = withoutDeleted({ scope, rows, templates: readPages(data.templates), joined: readPages(related.flat()),
+                time: performance.now(), total: data.visible_count, clauses: rows.length === data.visible_count ? [] : plan }, removed);
             cache.current = [batch, ...cache.current.slice(0, 3)];
             setLast({ batch, tree, whole });
         } catch {
@@ -82,7 +96,7 @@ export function useTableRows(d: DashboardController, tableId: string, view: View
     const register = d.registerTableRefresh;
     const dependencies = JSON.stringify([tableId, ...joins]);
     useEffect(() => {
-        const refresh = () => load(true);
+        const refresh = (removed?: ReadonlySet<string>) => load(true, removed);
         const ids: string[] = JSON.parse(dependencies) as string[];
         const stops = ids.map(id => register(id, refresh));
         return () => { stops.forEach(stop => { stop(); }); flight.current?.abort(); cache.current = []; };

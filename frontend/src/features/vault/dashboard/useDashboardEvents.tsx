@@ -1,3 +1,4 @@
+import { recordScope } from './recordBatch';
 import { useEffect, useEffectEvent } from 'react';
 import { toast } from '../../../shared/notifications/toast';
 import { documentTabId } from '../../../shared/resources/fileResource';
@@ -128,7 +129,8 @@ export function useDashboardEvents(context: DashboardActions) {
         if (!ids.length)
             return;
         setPendingRelationUndo(null);
-        context.setUndoStack(previous => [...previous, { type: 'delete', ids }]);
+        const scope = recordScope();
+        context.setUndoStack(previous => [...previous, { type: 'delete', ids, scope }]);
         context.setRedoStack([]);
     });
     const onPageMembership = useEffectEvent((detail: PageMembershipEventDetail) => {
