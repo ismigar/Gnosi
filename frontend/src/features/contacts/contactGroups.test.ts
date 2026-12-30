@@ -69,3 +69,26 @@ it('separates value differences from conflicting labels on the same number', () 
   expect(changes.labelFields).toEqual(['phones']);
   expect(changes.labelEntries(members[0] ?? record('missing'), 'phones')).toEqual([{ label: 'work', value: '600 100 200' }]);
 });
+
+it('does not bridge different full names via a short or unnamed card with multiple emails', () => {
+  for (const name of ['Unknown', 'Aina']) {
+    const people = [
+      record('a', { name: 'Aina Pons', email: 'a@example.test' }),
+      record('b', { name, email: 'a@example.test', emails: [{ value: 'b@example.test' }] }),
+      record('c', { name: 'Aina Martí', email: 'b@example.test' }),
+    ];
+    expect(groupContacts(people)).toHaveLength(3);
+  }
+});
+
+it('keeps household members separate even with the same inbox and landline', () => {
+  const people = ['Aina Pons', 'Marc Pons', 'Aina Martí', 'Aina Pons'].map((name, i) =>
+    record(String(i), { name, email: 'family@example.test', phone: '931234567', source: 'one' }));
+  expect(groupContacts(people).map(g => g.members.length)).toEqual([2, 1, 1]);
+});
+
+it('groups abbreviated or reordered names when all cards agree', () => {
+  const people = ['Aina Pons', 'Pons Aina', 'Aina Pons Martí'].map((name, i) =>
+    record(String(i), { name, email: 'aina@example.test', source: 'one' }));
+  expect(groupContacts(people)).toHaveLength(1);
+});

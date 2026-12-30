@@ -41,46 +41,34 @@ function combined(items: Contact[], field: ContactMultiField) {
   return [...unique.values()].map(item => ({ ...item, label: item.label || '—' }));
 }
 
-function contactKeys(contacts: Contact[]) {
-  const keys = new Map<Contact, string[]>();
-  const emails = new Map<string, Contact[]>();
-  for (const contact of contacts) {
-    const name = normalize(contact.name);
-    const phones = fields(contact, 'phones').map(item => phoneKey(item.value))
-      .filter(phone => /^\+?\d{7,15}$/.test(phone));
-    keys.set(contact, !name || name === 'unknown' ? [] :
-      phones.map(phone => JSON.stringify([contact.workspace_id, name, phone])));
-    for (const email of new Set(fields(contact, 'emails').map(item => normalize(item.value)))) {
-      if (!/^[^@\s]+@[^@\s]+$/.test(email)) continue;
-      const id = JSON.stringify([contact.workspace_id, email]);
-      if (!emails.has(id)) emails.set(id, []);
-      emails.get(id)?.push(contact);
-    }
-  }
-  // An email can belong to a household or a whole office. Link different names
-  // with a matching first word, reordered full name or phone. A shared surname
-  // alone is insufficient, and an unnamed card cannot bridge different names.
-  for (const [email, items] of emails) {
-    if (items.length < 2) continue;
-    const named = new Set(items.map(item => normalize(item.name))
-      .filter(name => name && name !== 'unknown' && !name.includes('@')));
-    for (const item of items) {
-      const ids = keys.get(item);
-      const name = normalize(item.name);
-      if (named.size <= 1 || !named.has(name)) {
-        ids?.push(JSON.stringify([email, 'mailbox']));
-      } else {
-        const words = name.normalize('NFD').replace(/\p{M}/gu, '').match(/[\p{L}\p{N}]+/gu) ?? [];
-        ids?.push(JSON.stringify([email, 'name', name]));
-        if (words[0]) ids?.push(JSON.stringify([email, 'first', words[0]]));
-        if (words.length > 1) ids?.push(JSON.stringify([email, 'words', words.sort()]));
-      }
-      for (const phone of fields(item, 'phones').map(entry => phoneKey(entry.value))) {
-        if (/^\+?\d{7,15}$/.test(phone) && named.has(name)) ids?.push(JSON.stringify([email, 'phone', phone]));
-      }
-    }
-  }
-  return keys;
+function identityName(item: Contact) {
+  const name = normalize(item.name);
+  if (!name || name === 'unknown' || name.includes('@')) return '';
+  const words = name.normalize('NFD').replace(/\p{M}/gu, '').match(/[\p{L}\p{N}]+/gu);
+  return words?.sort().join(' ') || name;
+}
+
+// Check all linked cards before joining aliases. A shorter name can be a
+// subset of a longer one, but may not bridge two incompatible full names.
+function compatibleNames(members: Contact[]) {
+  const names = [...new Set(members.map(identityName).filter(Boolean))]
+    .map(name => name.split(' ')).sort((a, b) => a.length - b.length);
+  return names.every((words, index) => {
+    const next = names[index + 1];
+    return !next || words.every(word => next.includes(word));
+  });
+}
+
+function identifiers(item: Contact, separateNames: boolean) {
+  const scope = [item.workspace_id, separateNames ? identityName(item) : ''];
+  const emails = fields(item, 'emails').map(entry => normalize(entry.value))
+    .filter(email => /^[^@\s]+@[^@\s]+$/.test(email))
+    .map(email => JSON.stringify([...scope, 'email', email]));
+  const name = normalize(item.name);
+  const phones = !name || name === 'unknown' ? [] : fields(item, 'phones')
+    .map(entry => phoneKey(entry.value)).filter(phone => /^\+?\d{7,15}$/.test(phone))
+    .map(phone => JSON.stringify([...scope, 'phone', name, phone]));
+  return [...emails, ...phones];
 }
 
 function display(items: Contact[]): Contact {
@@ -100,9 +88,9 @@ function display(items: Contact[]): Contact {
   };
 }
 
-export function groupContacts(contacts: Contact[]) {
+function connectedCards(contacts: Contact[], separateNames: boolean) {
   const buckets = new Map<string, Contact[]>();
-  const keys = contactKeys(contacts);
+  const keys = new Map(contacts.map(item => [item, identifiers(item, separateNames)]));
   for (const [contact, ids] of keys) {
     for (const id of ids) {
       if (!buckets.has(id)) buckets.set(id, []);
@@ -110,7 +98,7 @@ export function groupContacts(contacts: Contact[]) {
     }
   }
   const visited = new Set<Contact>();
-  const groups = new Map<Contact, Contact[]>();
+  const groups: Contact[][] = [];
   for (const contact of contacts) {
     if (visited.has(contact)) continue;
     const members = [contact];
@@ -126,12 +114,16 @@ export function groupContacts(contacts: Contact[]) {
         buckets.delete(id);
       }
     }
-    groups.set(contact, members);
+    groups.push(members);
   }
-  return contacts.flatMap(contact => {
-    const members = groups.get(contact);
-    return members ? [{ members, contact: display(members) }] : [];
-  });
+  return groups;
+}
+
+export function groupContacts(contacts: Contact[]) {
+  return connectedCards(contacts, false)
+    .flatMap(members => members.length === 1 || compatibleNames(members)
+      ? [members] : connectedCards(members, true))
+    .map(members => ({ members, contact: display(members) }));
 }
 
 export function matchesFilter(members: Contact[], filter: ContactQuery) {
