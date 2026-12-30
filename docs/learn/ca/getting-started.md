@@ -12,7 +12,7 @@ L’app d’escriptori del teu sistema i una carpeta on puguis escriure. Si util
 
 2. Obre Gnosi i tria l’idioma a Configuració. A **Configuració → General → Fitxers**, crea o selecciona un Vault. El Vault és la carpeta que conté el coneixement; comprova’n el nom abans d’afegir contingut.
 
-3. Per veure un exemple guiat, tria **Des de repositori → Research Starter Workspace** a la configuració dels Vaults. Crea un Vault nou i obre la nota inicial en el teu idioma. La plantilla inclou exemples en català, castellà i anglès; en francès pots seguir aquesta guia amb un Vault buit.
+3. Per seguir un exemple, tria **Des de repositori → Research Starter Workspace** a la configuració dels Vaults. La versió 2.1.0 inclou exemples en català, castellà, anglès i francès. Crea un Vault nou i obre **Comença aquí**.
 
 4. Crea una pàgina anomenada “Projecte de lectura” i escriu una pregunta que vulguis investigar. Surt de la pàgina i torna-la a obrir per comprovar que s’ha desat.
 
@@ -24,9 +24,9 @@ L’app d’escriptori del teu sistema i una carpeta on puguis escriure. Si util
 
 Tens un Vault seleccionat, dues pàgines desades i un enllaç funcional. El pas següent és afegir una font i una nota de lectura.
 
-### Personalitza l’inici
+### Personalitza l’inici <span id="personalitza-linici" data-learn-alias=""></span> {#customize-your-home}
 
-Clica la **G** de la barra lateral. A **Edita l’inici → Afegeix un bloc** veuràs els blocs disponibles per als complements actius del Vault. Tria una amplada d’una, dues o tres columnes. Pots arrossegar un bloc o moure’l amb les fletxes. Prem **Desa** per guardar la disposició al teu compte en aquest Vault.
+Clica la **G** de la barra lateral. A **Edita l’inici → Afegeix un bloc**, tria un bloc disponible. Ajusta’n l’amplada d’una a tres columnes i l’alçada d’una a tres files. Arrossega’l o mou-lo amb les fletxes. Gnosi desa cada canvi automàticament per al teu compte en aquest Vault. Si falla el desament, torna-ho a provar. Si la disposició ha canviat en un altre lloc, torna a carregar la versió desada abans de repetir els canvis.
 
 | Aplicació | Què pots posar a l’inici |
 | --- | --- |

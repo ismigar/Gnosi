@@ -310,7 +310,7 @@ def write_locale_config(target: str) -> None:
         "site_description: Architecture, implementation, operations, and source reference for Gnosi": (
             f"site_description: {locale['site_description']}"
         ),
-        "site_url: https://gnosi.temenosismael.org/engineering/": f"site_url: https://gnosi.temenosismael.org/engineering/{target}/",
+        "site_url: https://gnosi.temenosismael.org/Gnosi/engineering/": f"site_url: https://gnosi.temenosismael.org/Gnosi/engineering/{target}/",
         "docs_dir: docs/engineering": f"docs_dir: docs/engineering-{target}",
         "site_dir: site/engineering": f"site_dir: site/engineering/{target}",
         "  language: en": f"  language: {target}",

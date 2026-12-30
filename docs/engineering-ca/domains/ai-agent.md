@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-10-30
+last_verified: 2026-12-30
 source_paths:
   - backend/domains/agent/operation_graph.py
   - backend/agent/behavior/operations/editing/SKILL.md
@@ -280,19 +280,19 @@ cau i recorre a la memòria cau antiga o a models.dev amb procedència explícit
 
 ```mermaid
 sequenceDiagram
-    participant Start as App lifespan
-    participant MCP as MCP clients
-    participant Catalog as Skill and tool catalog
-    participant Graph as LangGraph workflow
-    participant Chat as Chat endpoint
-    participant Model as Selected model
-    Start->>MCP: Connect and discover tools
-    Start->>Catalog: Reconcile built-in, user, generated, and plugin entries
-    Catalog->>Graph: Build allowed capability set
-    Chat->>Graph: Message, agent, session, attachments, context
-    Graph->>Model: Route prompt/tool cycle
-    Graph->>Catalog: Validate tool effect and confirmation
-    Graph-->>Chat: Ordered events and final response
+    participant Start as Cicle de vida de l’aplicació
+    participant MCP as Clients MCP
+    participant Catalog as Catàleg d’habilitats i eines
+    participant Graph as Flux de LangGraph
+    participant Chat as Punt d’accés al xat
+    participant Model as Model seleccionat
+    Start->>MCP: Connecta i descobreix eines
+    Start->>Catalog: Concilia entrades integrades, d’usuari, generades i de complements
+    Catalog->>Graph: Estableix les capacitats permeses
+    Chat->>Graph: Missatge, agent, sessió, adjunts i context
+    Graph->>Model: Encamina la petició i l’ús d’eines
+    Graph->>Catalog: Valida l’efecte de l’eina i la confirmació
+    Graph-->>Chat: Esdeveniments ordenats i resposta final
 ```
 
 Les importacions històriques d’Agent continuen disponibles mitjançant façanes
@@ -345,7 +345,7 @@ mai no deriven la ubicació d’un Vault ni d’un proveïdor de núvol. Les pro
 injecten aquest mateix resolutor canònic, i les claus de xifratge del flux
 romanen al subdirectori `secrets` del directori de dades local.
 
-Els perfils utilitzen `pinned`: només el proveïdor i model configurats. Les opcions antigues `resilient`, `adaptive` i `decision_engine: jev` ja no seleccionen alternatives per als perfils. El formulari desa un únic model sense alternatives. Les utilitats antigues continuen cobertes a `backend/tests/test_agent_model_decisions.py`; l’edició de perfils es comprova a `frontend/src/features/settings/global-settings/AIAgentForm.test.tsx`.
+L’editor de perfils manté un model concret en mode `pinned` fins que el propietari hi afegeix alternatives compatibles en mode `ordered`. Els nivells de model tenen una política de selecció pròpia. Les opcions antigues `resilient`, `adaptive` i `decision_engine: jev` no autoritzen rutes addicionals. Vegeu `backend/tests/test_agent_model_decisions.py`, `backend/tests/test_agent_provider_priorities.py` i `frontend/src/features/settings/global-settings/AIAgentForm.test.tsx`.
 
 El client MCP per stdio valida els objectes JSON-RPC, tipa explícitament les
 peticions asíncrones pendents i encamina eines a través d’una memòria cau que
@@ -1323,7 +1323,7 @@ Activitat mostra identificadors d’execució, cancel·lació i les represes com
 
 Crea perfils des de **Perfils addicionals (avançat)**. Al xat, obre el selector del nom de l’assistent i tria el **Perfil de la conversa**. El canvi s’aplica a les peticions següents i conserva l’historial. Cada conversa recorda el seu perfil. **Fes servir per defecte**, a Configuració, estableix el perfil per a converses noves; no canvia els xats existents.
 
-Cada perfil té un únic LLM. Per fer servir un altre model, tria un altre perfil o edita el model del perfil. No hi ha selecció automàtica ni models alternatius en cas de fallada. Si el perfil s’elimina o el model no està disponible, tria un altre perfil des del xat. Per eliminar el predeterminat, primer estableix-ne un altre. Per desactivar la IA, desactiva el plugin.
+El perfil admet fins a vuit alternatives compatibles després del model principal. L’editor separa models locals i remots i comprova les funcions d’eines i visió. En temps d’execució s’ometen les opcions no disponibles o sense prou context. Si falta capacitat o crèdit o falla temporalment la connexió, es pot provar l’opció autoritzada següent. Cada intent compta per als límits de l’operació i pot tenir cost. Una cancel·lació, el pressupost exhaurit, una negativa explícita o un error d’autenticació o d’accés aturen els intents. Les lectures amb model fix no hereten alternatives. Per retirar el perfil predeterminat, primer trieu-ne un altre.
 
 
 La identitat de l’historial es manté a `agent_id` i `session_id`. El camp opcional `profile_id` tria el perfil d’execució, que el navegador desa com a `profileId` per conversa. Canviar de perfil manté els missatges, adjunts, recuperació del flux i retrocés vinculats al mateix historial. Els arguments de confirmació desats pel servidor conserven el perfil original. Les converses noves utilitzen el predeterminat actual; les habilitats programades utilitzen el perfil del seu plugin. Un perfil absent o desactivat produeix un error explícit.

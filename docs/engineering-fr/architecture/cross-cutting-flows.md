@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-09-01
+last_verified: 2026-12-30
 source_paths:
   - backend/server.py
   - backend/services/active_vault_middleware.py
@@ -42,19 +42,19 @@ tests:
 
 ```mermaid
 sequenceDiagram
-    participant UI as Frontend
-    participant API as FastAPI route
-    participant Auth as Auth dependency
-    participant Ctx as Workspace and vault context
-    participant Svc as Domain service
-    participant Store as Vault or local data
-    UI->>API: HTTP request + session/PAT + workspace/vault signal
-    API->>Auth: Resolve effective identity and required role
-    Auth->>Ctx: Validate membership and vault access
-    Ctx->>Svc: Bind active workspace and vault
-    Svc->>Store: Execute scoped operation
-    Store-->>Svc: Result or conflict
-    Svc-->>UI: Typed response
+    participant UI as Interface
+    participant API as Route FastAPI
+    participant Auth as Dépendance d’authentification
+    participant Ctx as Contexte de l’espace et du Vault
+    participant Svc as Service du domaine
+    participant Store as Vault ou données locales
+    UI->>API: Requête HTTP, session ou PAT et espace ou Vault
+    API->>Auth: Déterminer l’identité effective et le rôle requis
+    Auth->>Ctx: Vérifier l’appartenance et l’accès au Vault
+    Ctx->>Svc: Associer l’espace et le Vault actifs
+    Svc->>Store: Exécuter dans ce périmètre
+    Store-->>Svc: Résultat ou conflit
+    Svc-->>UI: Réponse typée
 ```
 
 Le mode personnel peut déterminer un utilisateur effectif local sans connexion. Le mode organisation exige une session valide ou un mécanisme bearer accepté. Le backend prend cette décision ; le contrôle d'authentification du frontend améliore l'expérience utilisateur, mais ne constitue pas une frontière de sécurité.

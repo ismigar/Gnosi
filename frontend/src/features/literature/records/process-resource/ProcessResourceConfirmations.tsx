@@ -38,7 +38,7 @@ export function ProcessResourceConfirmations({
                 message={existingLinkedNotes > 0
                     ? translate(
                         'start_from_scratch_confirm_with_notes',
-                        'Saved progress will be discarded when processing starts. The {{count}} existing notes linked to this resource will be moved to the trash just before the new notes are written. Continue?',
+                        'Saved progress will be discarded when processing starts. Gnosi moves the linked notes ({{count}}) to the trash only if they are unchanged and the new notes have been validated and indexed without warnings or pending checks. Continue?',
                         { count: existingLinkedNotes },
                     )
                     : translate(

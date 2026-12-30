@@ -18,11 +18,11 @@ An active Vault with write access. AI is optional; extra sharing and translation
 
 5. Leave the page and reopen it to verify autosave. Use search or the sidebar to return to it; follow the link to check the connection.
 
-### Wide tables
+### Wide tables {#wide-tables}
 
 In the page’s **⋯** menu, turn on **Free width** to let tables expand and scroll horizontally. Paragraphs keep a readable width. The preference is remembered for each page on this device and does not change the Markdown. Turn it off in the same menu to restore the usual layout.
 
-### Search complete notes and reuse content
+### Search complete notes and reuse content {#search-complete-notes-and-reuse-content}
 
 Global search finds words deep inside a note and shows a nearby excerpt. Use
 `"exact phrase"`, `(red OR blue) -green`, `tag:research`,
@@ -43,7 +43,7 @@ and a rendered preview. Configure shortcuts in Settings and use Appearance to
 save themes or CSS snippets. If a snippet makes the interface hard to use, open
 Gnosi with `?gnosi-safe-appearance=1` and reset the appearance.
 
-### Compose notes and save shortcuts
+### Compose notes and save shortcuts {#compose-notes-and-save-shortcuts}
 
 In a note’s **⋯** menu, choose **Compose notes**. Select the whole note, a heading or complete Markdown lines, then choose a new note or an existing destination. **Preview changes** shows the source, destination and affected links. Review every change before applying it. The source keeps an embed and its history. If another editor changes a file, prepare a fresh preview.
 
@@ -52,6 +52,12 @@ In the sidebar’s **Bookmarks**, save notes, sections, searches, graph views or
 The **+** button in Bookmarks opens a dialog where you can search notes or choose **Dashboard** to find a dashboard by name. You can use the open note or dashboard, choose headings and passages, select existing groups or create one. **Save current view**, in the bookmark menu, captures the open view; you can also choose named Gnosi views. The bookmark search filters by name or group, and groups can be collapsed.
 
 Use **Save current view** to add a table, a saved view, a drawing or another stable Gnosi view. View addresses are stored relative to the Vault so each device can use its own local address. Dashboards, records and templates use the same page bookmark type; the Dashboards catalog remains available.
+
+## Tabs, lists and reading outlines {#document-tabs}
+
+On macOS, press **⌘T** to find a document or **⌘N** to create a page. Check the suggested parent or table. In a table, choose a template or a blank record. Open a card in a new tab or alongside the current document. **⌘W** closes the active tab first.
+
+Use the disclosure arrow or **Alt/Option+Enter** to fold a nested list without deleting its children. In a generated index, expand a section to see its ideas. Edit the outline to change the index, or open a link to edit the note itself.
 
 ## Expected result {#expected-result}
 

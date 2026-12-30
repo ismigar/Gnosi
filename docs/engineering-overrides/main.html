@@ -88,7 +88,7 @@
 } %}
 {% set shell = shell_copy.get(config.theme.language, shell_copy["en"]) %}
 {% set landing_base = shell.home_url %}
-{% set documentation_url = "https://gnosi.temenosismael.org/engineering/" %}
+{% set documentation_url = "https://gnosi.temenosismael.org/Gnosi/engineering/" %}
 {% if config.theme.language == "ca" %}
   {% set documentation_url = documentation_url ~ "ca/" %}
 {% elif config.theme.language == "es" %}
@@ -236,10 +236,10 @@
         <a href="https://github.com/ismigar/Gnosi" target="_blank" rel="noopener noreferrer">GitHub</a>
       </div>
       <div class="lang-switch" aria-label="{{ shell.language }}">
-        {% if config.theme.language == "en" %}<span class="active" aria-current="true">EN</span>{% else %}<a href="https://gnosi.temenosismael.org/engineering/" data-language="en">EN</a>{% endif %}
-        {% if config.theme.language == "ca" %}<span class="active" aria-current="true">CA</span>{% else %}<a href="https://gnosi.temenosismael.org/engineering/ca/" data-language="ca">CA</a>{% endif %}
-        {% if config.theme.language == "es" %}<span class="active" aria-current="true">ES</span>{% else %}<a href="https://gnosi.temenosismael.org/engineering/es/" data-language="es">ES</a>{% endif %}
-        {% if config.theme.language == "fr" %}<span class="active" aria-current="true">FR</span>{% else %}<a href="https://gnosi.temenosismael.org/engineering/fr/" data-language="fr">FR</a>{% endif %}
+        {% if config.theme.language == "en" %}<span class="active" aria-current="true">EN</span>{% else %}<a href="https://gnosi.temenosismael.org/Gnosi/engineering/{{ page.url if page else '' }}" data-language="en">EN</a>{% endif %}
+        {% if config.theme.language == "ca" %}<span class="active" aria-current="true">CA</span>{% else %}<a href="https://gnosi.temenosismael.org/Gnosi/engineering/ca/{{ page.url if page else '' }}" data-language="ca">CA</a>{% endif %}
+        {% if config.theme.language == "es" %}<span class="active" aria-current="true">ES</span>{% else %}<a href="https://gnosi.temenosismael.org/Gnosi/engineering/es/{{ page.url if page else '' }}" data-language="es">ES</a>{% endif %}
+        {% if config.theme.language == "fr" %}<span class="active" aria-current="true">FR</span>{% else %}<a href="https://gnosi.temenosismael.org/Gnosi/engineering/fr/{{ page.url if page else '' }}" data-language="fr">FR</a>{% endif %}
       </div>
     </div>
   </nav>

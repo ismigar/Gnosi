@@ -103,7 +103,7 @@ inspeccione tablas y diagramas y compruebe la consola del navegador.
 
 ## Acceso público
 
-El portal canónico se publica en `https://gnosi.temenosismael.org/engineering/`.
+El portal canónico se publica en `https://gnosi.temenosismael.org/Gnosi/engineering/`.
 El repositorio público `ismigar/Gnosi` lo construye directamente mediante
 `.github/workflows/documentation-pages.yml`; ningún espejo reescribe el código fuente.
 

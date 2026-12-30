@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-10-30
+last_verified: 2026-12-30
 source_paths:
   - backend/domains/agent/operation_graph.py
   - backend/agent/behavior/operations/editing/SKILL.md
@@ -284,19 +284,19 @@ explicitement la provenance.
 
 ```mermaid
 sequenceDiagram
-    participant Start as App lifespan
-    participant MCP as MCP clients
-    participant Catalog as Skill and tool catalog
-    participant Graph as LangGraph workflow
-    participant Chat as Chat endpoint
-    participant Model as Selected model
-    Start->>MCP: Connect and discover tools
-    Start->>Catalog: Reconcile built-in, user, generated, and plugin entries
-    Catalog->>Graph: Build allowed capability set
-    Chat->>Graph: Message, agent, session, attachments, context
-    Graph->>Model: Route prompt/tool cycle
-    Graph->>Catalog: Validate tool effect and confirmation
-    Graph-->>Chat: Ordered events and final response
+    participant Start as Cycle de vie de l’application
+    participant MCP as Clients MCP
+    participant Catalog as Catalogue de compétences et d’outils
+    participant Graph as Flux LangGraph
+    participant Chat as Point d’accès à la discussion
+    participant Model as Modèle sélectionné
+    Start->>MCP: Se connecter et découvrir les outils
+    Start->>Catalog: Rapprocher les entrées intégrées, personnelles, générées et des extensions
+    Catalog->>Graph: Établir les capacités autorisées
+    Chat->>Graph: Message, agent, session, pièces jointes et contexte
+    Graph->>Model: Acheminer la demande et les appels d’outils
+    Graph->>Catalog: Vérifier l’effet de l’outil et la confirmation
+    Graph-->>Chat: Événements ordonnés et réponse finale
 ```
 
 Les imports historiques d'Agent restent disponibles au moyen de façades de
@@ -352,7 +352,7 @@ Vault ni d'un fournisseur cloud. Les tests injectent ce même résolveur canoniq
 et les clés de chiffrement des flux restent dans le sous-répertoire `secrets`
 du répertoire local de données.
 
-Les profils utilisent `pinned` : uniquement le fournisseur et le modèle configurés. Les anciennes options `resilient`, `adaptive` et `decision_engine: jev` ne sélectionnent plus de modèles alternatifs pour les profils. Le formulaire enregistre un seul modèle sans remplacement. Les anciennes fonctions restent testées dans `backend/tests/test_agent_model_decisions.py` ; l’édition des profils est testée dans `frontend/src/features/settings/global-settings/AIAgentForm.test.tsx`.
+L’éditeur de profils conserve un modèle précis en mode `pinned` tant que le propriétaire n’ajoute pas d’alternatives compatibles en mode `ordered`. Les niveaux de modèle suivent leur propre politique de sélection. Les anciennes options `resilient`, `adaptive` et `decision_engine: jev` n’autorisent aucune voie supplémentaire. Voir `backend/tests/test_agent_model_decisions.py`, `backend/tests/test_agent_provider_priorities.py` et `frontend/src/features/settings/global-settings/AIAgentForm.test.tsx`.
 
 Le client MCP stdio valide les objets aux frontières JSON-RPC, type explicitement
 les requêtes asynchrones en attente et achemine les appels d'outils à travers un
@@ -1411,7 +1411,7 @@ L’Activité présente les identifiants d’exécution, l’annulation et les r
 
 Créez des profils dans **Profils supplémentaires (avancé)**. Dans le chat, ouvrez le sélecteur du nom de l’assistant et choisissez le **Profil de la conversation**. Ce changement s’applique aux demandes suivantes et conserve l’historique. Chaque conversation mémorise son profil. **Utiliser par défaut**, dans les paramètres, choisit le profil des nouvelles conversations, sans modifier les conversations existantes.
 
-Chaque profil possède un seul LLM. Pour utiliser un autre modèle, choisissez un autre profil ou modifiez son modèle. Il n’y a ni sélection automatique ni modèle de remplacement en cas d’échec. Si un profil est supprimé ou son modèle indisponible, choisissez un autre profil dans le chat. Pour supprimer le profil par défaut, choisissez-en d’abord un autre. Désactivez le plugin IA pour désactiver l’IA.
+Un profil peut comporter jusqu’à huit alternatives compatibles après le modèle principal. L’éditeur sépare les modèles locaux et distants et vérifie la prise en charge des outils et de la vision. L’exécution ignore les options indisponibles ou dont la fenêtre de contexte est insuffisante. Un manque de capacité ou de crédit ou une erreur temporaire de connexion peut déclencher l’essai de l’option autorisée suivante. Chaque tentative compte dans les limites de l’opération et peut être facturée. Une annulation, un budget épuisé, un refus explicite ou une erreur d’authentification ou d’accès arrêtent la séquence. Les lectures à modèle fixe n’héritent pas des alternatives. Avant de retirer le profil par défaut, désignez-en un autre.
 
 
 L’identité de l’historique reste dans `agent_id` et `session_id`. Le champ facultatif `profile_id` choisit le profil d’exécution, enregistré par le navigateur comme `profileId` pour chaque conversation. Changer de profil conserve les messages, pièces jointes, reprise du flux et retour arrière dans le même historique. Les arguments de confirmation enregistrés par le serveur conservent le profil original. Les nouvelles conversations utilisent le profil par défaut actuel ; les compétences planifiées utilisent le profil de leur plugin. Un profil absent ou désactivé provoque une erreur explicite.

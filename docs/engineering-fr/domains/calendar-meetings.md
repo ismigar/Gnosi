@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-10-28
+last_verified: 2026-12-30
 source_paths:
   - backend/api/booking_routes.py
   - backend/domains/booking
@@ -87,21 +87,21 @@ Le masquage des événements est une surcouche locale. Il ne supprime pas l'év�
 
 ```mermaid
 sequenceDiagram
-    participant UI as Calendar UI
-    participant API as Calendar routes
-    participant Resolver as Integration resolver
-    participant Provider as Google or CalDAV
-    participant Vault as Local event page
-    UI->>API: Create, patch, delete, RSVP, or invite
-    API->>Resolver: Resolve account and enforce editor role
-    alt Remote event
-        Resolver->>Provider: Provider-specific operation
-        Provider-->>API: Normalized event or error
-    else Vault event
-        Resolver->>Vault: Contained Markdown operation
-        Vault-->>API: Updated local event
+    participant UI as Interface du calendrier
+    participant API as Routes du calendrier
+    participant Resolver as Sélection de l’intégration
+    participant Provider as Google ou CalDAV
+    participant Vault as Page du rendez-vous local
+    UI->>API: Créer, modifier, supprimer, répondre ou inviter
+    API->>Resolver: Identifier le compte et vérifier les droits d’édition
+    alt Rendez-vous externe
+        Resolver->>Provider: Opération propre au fournisseur
+        Provider-->>API: Rendez-vous normalisé ou erreur
+    else Rendez-vous du Vault
+        Resolver->>Vault: Opération Markdown dans le Vault
+        Vault-->>API: Rendez-vous local mis à jour
     end
-    API-->>UI: Unified response
+    API-->>UI: Réponse unifiée
 ```
 
 ## Rappels et notes de réunion

@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-10-30
+last_verified: 2026-12-30
 source_paths:
   - backend/domains/agent/operation_graph.py
   - backend/agent/behavior/operations/editing/SKILL.md
@@ -333,12 +333,7 @@ through `GNOSI_DATA_DIR`; they never derive a location from a Vault or cloud
 provider. Tests inject that same canonical resolver, and encrypted stream keys
 remain in the `secrets` child of the local data directory.
 
-Profile execution uses `pinned`: exactly the configured provider and model.
-Legacy `resilient`, `adaptive`, and `decision_engine: jev` settings no longer
-select alternatives for profiles. The settings form saves one model with no
-fallbacks. Legacy strategy helpers remain covered in
-`backend/tests/test_agent_model_decisions.py`; profile editing is covered in
-`frontend/src/features/settings/global-settings/AIAgentForm.test.tsx`.
+The profile editor keeps a specific model `pinned` unless the owner supplies compatible alternatives in `ordered` mode. A model tier has its own selection policy. Legacy `resilient`, `adaptive` and `decision_engine: jev` configurations do not grant permission to add routes. See `backend/tests/test_agent_model_decisions.py`, `backend/tests/test_agent_provider_priorities.py` and `frontend/src/features/settings/global-settings/AIAgentForm.test.tsx`.
 
 The stdio MCP client validates JSON-RPC object boundaries, types pending async
 requests explicitly, and routes tools through a cache that refreshes only on a
@@ -1211,14 +1206,14 @@ Activity exposes scoped execution IDs, cancellation and supported resumptions. T
 
 Create profiles under **Additional profiles (advanced)**. In chat, open the selector at the assistant name and choose the **Conversation profile**. The change applies to subsequent requests and preserves history. Each conversation remembers its profile. **Use as default** in Settings selects the profile for new conversations; it does not change existing chats.
 
-Each profile has exactly one LLM. To use another model, choose another profile or edit the profile model. There is no automatic model selection or fallback to alternative models. If a profile is deleted or its model becomes unavailable, choose another profile in chat. To delete the default profile, first set another default. Disable the AI plugin to turn off AI.
+A profile can list up to eight compatible alternatives after the primary model. The editor keeps local and remote models separate and checks tool and vision capabilities. The runtime skips unavailable routes and those that cannot fit the request. Temporary capacity, credit or transport errors may advance to the next authorized route. Each attempt counts toward the operation limits and can incur charges. Cancellation, budget exhaustion, explicit refusals and authentication or access errors stop the chain. Pinned reading jobs do not inherit alternatives. To retire the default profile, select another first.
 
 
 Conversation checkpoint ownership remains in `agent_id` and `session_id`. The optional `profile_id` selects the execution profile, and the browser persists it as `profileId` per conversation. Switching profiles leaves messages, attachments, stream recovery and rewind attached to the same checkpoint. Server-owned confirmation arguments retain the original execution profile. New conversations use the current default; scheduled plugin skills use their plugin profile. A missing or disabled selected profile fails explicitly.
 
 ## Plugin profiles
 
-Each AI plugin declares an editable profile and the skills its actions use. Settings → Plugins → AI → Assistants shows one list of personal and plugin profiles, with one primary profile selected on its card. An explicitly selected, enabled plugin profile can be primary while preserving plugin ownership and skill assignments. Existing conversations and plugin actions retain their own profiles. Disabled, suspended or retired profiles fail explicitly when selected as primary. Edit the single model, instructions, sources and skill assignments there. Initial profiles copy only the current default model; plugin updates preserve user edits. Disabling a plugin suspends its profile without deleting settings. A missing model or required skill fails explicitly instead of falling back to the personal default. New standalone actions and scheduled plugin skills resolve the plugin profile; existing jobs retain their frozen snapshot. A manually selected conversation profile still governs that conversation.
+Each AI plugin declares an editable profile and the skills its actions use. Settings → Plugins → AI → Assistants shows one list of personal and plugin profiles, with one primary profile selected on its card. An explicitly selected, enabled plugin profile can be primary while preserving plugin ownership and skill assignments. Existing conversations and plugin actions retain their own profiles. Disabled, suspended or retired profiles fail explicitly when selected as primary. Edit the model priorities, instructions, sources and skill assignments there. Initial profiles copy only the current default model; plugin updates preserve user edits. Disabling a plugin suspends its profile without deleting settings. A missing model or required skill fails explicitly instead of falling back to the personal default. New standalone actions and scheduled plugin skills resolve the plugin profile; existing jobs retain their frozen snapshot. A manually selected conversation profile still governs that conversation.
 
 
 ## Indicative score — weighted_catalog_v1

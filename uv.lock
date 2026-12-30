@@ -996,12 +996,14 @@ desktop = [
     { name = "pyinstaller" },
 ]
 dev = [
+    { name = "markdown" },
     { name = "mypy" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "ruff" },
     { name = "types-defusedxml" },
     { name = "types-jsonschema" },
+    { name = "types-markdown" },
     { name = "types-networkx" },
     { name = "types-psutil" },
     { name = "types-python-dateutil" },
@@ -1011,11 +1013,13 @@ dev = [
     { name = "types-tinycss2" },
 ]
 docs = [
+    { name = "markdown" },
     { name = "mkdocs" },
     { name = "mkdocs-material" },
     { name = "pymdown-extensions" },
 ]
 docs-ci = [
+    { name = "markdown" },
     { name = "mkdocs" },
     { name = "mkdocs-material" },
     { name = "pymdown-extensions" },
@@ -1100,12 +1104,14 @@ requires-dist = [
 [package.metadata.requires-dev]
 desktop = [{ name = "pyinstaller", specifier = ">=6.16.0" }]
 dev = [
+    { name = "markdown", specifier = ">=3.10.3,<4" },
     { name = "mypy", specifier = ">=1.18.2" },
     { name = "pytest", specifier = ">=9.1.1" },
     { name = "pytest-cov", specifier = ">=7.0.0" },
     { name = "ruff", specifier = ">=0.13.0" },
     { name = "types-defusedxml", specifier = ">=0.7.0.20260504" },
     { name = "types-jsonschema" },
+    { name = "types-markdown" },
     { name = "types-networkx", specifier = ">=3.6.1.20260728" },
     { name = "types-psutil", specifier = ">=7.2.2.20260827" },
     { name = "types-python-dateutil", specifier = ">=2.9.0.20260807" },
@@ -1115,11 +1121,13 @@ dev = [
     { name = "types-tinycss2", specifier = ">=1.5.1.20260414,<1.6" },
 ]
 docs = [
+    { name = "markdown", specifier = ">=3.10.3,<4" },
     { name = "mkdocs", specifier = ">=1.6.1,<2" },
     { name = "mkdocs-material", specifier = ">=9.6,<10" },
     { name = "pymdown-extensions", specifier = ">=11.0.1,<12" },
 ]
 docs-ci = [
+    { name = "markdown", specifier = ">=3.10.3,<4" },
     { name = "mkdocs", specifier = ">=1.6.1,<2" },
     { name = "mkdocs-material", specifier = ">=9.6,<10" },
     { name = "pymdown-extensions", specifier = ">=11.0.1,<12" },
@@ -3886,6 +3894,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/dd/46/73b6a5d61a61015c4248030a8cb07e5bdddb4041430fae9e585a68692578/types_jsonschema-4.26.0.20260518.tar.gz", hash = "sha256:e1dd53dc97a64f5eccdd6fa9839666e09bb500a8ebba2db6fdaf1789faea81a6", size = 16638, upload-time = "2026-05-18T06:06:44.106Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/07/d5/134f8a147dcecda10db7f60cfc6af0578a25a5c53c87b3907a64385e0184/types_jsonschema-4.26.0.20260518-py3-none-any.whl", hash = "sha256:30b30a518c7fe335df85c919fcbcc631b69c03d4a4b5b632fa916bea03065307", size = 16072, upload-time = "2026-05-18T06:06:43.264Z" },
+]
+
+[[package]]
+name = "types-markdown"
+version = "3.11.5.20261229"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/0f/46/e932f610be61456defa6cb0414ecad31690ac55f7cedcea3f74088ac0452/types_markdown-3.11.5.20261229.tar.gz", hash = "sha256:5ae0a2f507435218011cff61d6ca18145ecd635bee8890eef6c2c1ed52dbdfc9", size = 21974, upload-time = "2026-12-29T08:54:53.257Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/29/38/627552f510323fc5034210ccbde18259af53898282f2852f69b85b521509/types_markdown-3.11.5.20261229-py3-none-any.whl", hash = "sha256:acf4a3fea137aa8d0b13a9dd4cc571508facf8386137795aee2f006bcaa0927c", size = 26978, upload-time = "2026-12-29T08:54:52.528Z" },
 ]
 
 [[package]]

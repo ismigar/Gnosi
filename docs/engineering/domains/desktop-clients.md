@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-11-01
+last_verified: 2026-12-30
 source_paths:
   - pyproject.toml
   - uv.lock
@@ -544,6 +544,8 @@ open the help root. Catalan, Spanish and French use localized paths; English is
 the fallback. The popup participates in the modal keyboard stack so Escape closes
 help before the mobile sidebar.
 
+The `websites` section opens `publishing-media` on both ordinary and workspace-prefixed routes. The reading guide links to `resource-processing` for queue controls and recovery. Each translated section uses the same fragment identifier. The language switcher maps a legacy localized bookmark to the enclosing heading and keeps the query string when changing languages.
+
 User guides are maintained under `docs/learn/` and built separately from
 engineering. Publish and verify the help portal before distributing a build with
 new help links. The website provides `/learn/` entry redirects to `/Gnosi/learn/`.
@@ -615,12 +617,10 @@ PDF annotation composition runs all 57 contracts in each of two isolated import 
 Local pre-PR validation and CI invoke the same `pnpm lint:frontend` entry point. The shared launcher always checks the entire frontend with zero warnings allowed; it adds content-cache options only when `GNOSI_ESLINT_CACHE` is set. Cache paths are passed as literal arguments without a shell, and lint failures remain fatal. The pre-PR parity test still rejects any CI validation missing from the local full plan.
 
 The `3.1.0` candidate packages the shared principal assistant, task-based model selection, scoped memory, reusable learning and contextual source reading. Existing data is preserved through the reviewed migrations. All manifests and `GNOSI_VERSION` match; the regenerated OpenAPI contract changes only its version relative to the prepared source. Both dependency locks remain unchanged. The catalog remains unpublished until source-matched installers pass fresh-install, persistence and upgrade acceptance on all four targets.
+
 ## Release update notice
 
-The desktop update notice periodically checks for newly published releases.
-When an update has been downloaded, the macOS installer action can be retried
-from the notice if the first installation attempt fails. Background checks and
-the renderer action are intentionally guarded so they do not run concurrently.
+The desktop update notice periodically checks for newly published releases. On macOS, if the first installation attempt fails after the download, retry from the notice. The background check and user action cannot run concurrently.
 
 The `3.2.0` candidate adds assistant teams and specialist roles, provider-specific model comparison and multilingual workspace templates. Root, frontend, desktop, Python and backend runtime versions match. OpenAPI is regenerated with the new version; both dependency locks remain unchanged. The catalog stays unpublished until the source-matched installers pass first-install, persistence and upgrade acceptance on all four supported targets.
 

@@ -234,7 +234,7 @@ export function ProcessResourceModalView({
                             {deleteExistingNotes && existingLinkedNotes > 0
                                 ? translate(
                                     'modal_reprocess_delete_intro',
-                                    'All configured sources will be processed from scratch. The {{count}} existing notes linked to this resource will be moved to the trash just before the new notes are written.',
+                                    'All configured sources will be processed from scratch. Gnosi moves the linked notes ({{count}}) to the trash only if they are unchanged and the new notes have been validated and indexed without warnings or pending checks.',
                                     { count: existingLinkedNotes },
                                 )
                                 : translate(

@@ -102,7 +102,7 @@ tables and diagrams, and verify the browser console.
 ## Public access
 
 The canonical portal is published at
-`https://gnosi.temenosismael.org/engineering/`. The canonical public
+`https://gnosi.temenosismael.org/Gnosi/engineering/`. The canonical public
 `ismigar/Gnosi` repository builds and publishes it directly through
 `.github/workflows/documentation-pages.yml`; no mirror rewrites the source tree.
 

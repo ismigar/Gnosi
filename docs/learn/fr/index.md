@@ -38,6 +38,10 @@ Choisissez un guide pour votre tâche. Recherchez le nom d’une fonction ou pos
 
     Suivez le parcours de recherche de la source à la preuve puis à votre rédaction. Lecture de flux et gestion bibliographique sont deux fonctions distinctes.
 
+- **[Traiter un livre et vérifier ses notes](resource-processing.md)**
+
+    Fixez un plafond de dépenses, gérez la file et décidez du sort des vérifications en attente.
+
 - **[Interroger les sources sélectionnées](notebooks.md)**
 
     Un carnet regroupe des fiches bibliographiques pour répondre à des questions à partir de leurs pièces jointes et URL.

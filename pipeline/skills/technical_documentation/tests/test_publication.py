@@ -8,13 +8,15 @@ from typing import TypeAlias
 import pytest
 import yaml
 
+from scripts.check_learn import validate as validate_learn
+
 
 APP_ROOT = Path(__file__).resolve().parents[4]
 CI_WORKFLOW = APP_ROOT / ".github/workflows/ci.yml"
 PAGES_WORKFLOW = APP_ROOT / ".github/workflows/documentation-pages.yml"
 RELEASE_WORKFLOW = APP_ROOT / ".github/workflows/build-release.yml"
 HELP_CATALOG = APP_ROOT / "desktop/help-links.json"
-CANONICAL_URL = "https://gnosi.temenosismael.org/engineering/"
+CANONICAL_URL = "https://gnosi.temenosismael.org/Gnosi/engineering/"
 WorkflowMapping: TypeAlias = dict[str | bool, object]
 TRUSTED_PR_IF = (
     "github.event_name != 'pull_request' || "
@@ -584,11 +586,14 @@ def test_pages_localization_check_is_fatal_read_only_and_precedes_builds() -> No
 
 def test_sidebar_uses_the_canonical_public_url() -> None:
     """The in-app entry and MkDocs canonical URL remain aligned."""
-    mkdocs_config = (APP_ROOT / "mkdocs.yml").read_text(encoding="utf-8")
     catalog = json.loads(HELP_CATALOG.read_text(encoding="utf-8"))
-
-    assert f"site_url: {CANONICAL_URL}" in mkdocs_config
-    assert catalog['origin'] + '/engineering/' == CANONICAL_URL
+    for language in catalog["locales"]:
+        suffix = "" if language == "en" else f"-{language}"
+        config = (APP_ROOT / f"mkdocs{suffix}.yml").read_text(encoding="utf-8")
+        # Only read strings. The config also names a Python fence formatter.
+        site_url = yaml.load(config, Loader=yaml.BaseLoader)["site_url"]
+        assert site_url == CANONICAL_URL + (f"{language}/" if suffix else "")
+    assert catalog['origin'] + catalog['engineeringPath'] == CANONICAL_URL
     assert catalog['engineeringPath'] == '/Gnosi/engineering/'
     assert catalog['learnPath'] == '/Gnosi/learn/'
     assert catalog['locales'] == ['en', 'ca', 'es', 'fr']
@@ -626,3 +631,89 @@ def test_help_quality_uses_trusted_self_hosted_runner() -> None:
     assert 'uv sync --frozen --only-group docs' in source
     assert 'uv run --frozen --only-group docs' in source
     assert 'deploy-pages' not in source
+
+
+@pytest.fixture
+def help_copy(tmp_path: Path) -> Path:
+    from shutil import copy, copytree
+
+    (tmp_path / "desktop").mkdir()
+    copy(HELP_CATALOG, tmp_path / "desktop")
+    for config in APP_ROOT.glob("mkdocs-learn*.yml"):
+        copy(config, tmp_path)
+    copytree(APP_ROOT / "docs/learn", tmp_path / "docs/learn")
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    ("replacement", "error"),
+    [
+        ("", "missing or duplicate section identifier"),
+        ('<span id="steps" data-learn-alias=""></span> {#steps}', "duplicate section identifier"),
+        ("{#other-section}", "translated sections or steps differ"),
+    ],
+)
+def test_help_rejects_unstable_or_ambiguous_fragments(
+    help_copy: Path, replacement: str, error: str
+) -> None:
+    assert validate_learn(help_copy) == []
+    article = help_copy / "docs/learn/fr/getting-started.md"
+    article.write_text(article.read_text().replace("{#steps}", replacement))
+    assert any(error in failure for failure in validate_learn(help_copy))
+
+
+@pytest.mark.parametrize(("fence", "language"), [("````", "markdown"), ("~~~", "sh"), ("~~~", "{.python}")])
+def test_help_ignores_fenced_examples_but_checks_following_sections(
+    help_copy: Path, fence: str, language: str
+) -> None:
+    article = help_copy / "docs/learn/fr/getting-started.md"
+    example = (
+        f"\n\n{fence}{language}\n## Example\n### Another heading {{#steps}}\n"
+        '1. [Sample](missing.md)\n<span id="steps" data-learn-alias=""></span>\n'
+        f"```\n{fence}\n\n"
+    )
+    text = article.read_text().replace("## ", example + "## ", 1)
+    article.write_text(text)
+    assert validate_learn(help_copy) == []
+    article.write_text(text.replace("{#before-you-begin}", "", 1))
+    assert any("missing or duplicate section identifier" in e for e in validate_learn(help_copy))
+
+
+@pytest.mark.parametrize(
+    ("opening", "closing"),
+    [
+        ("  ~~~sh", "  ~~~"),
+        ("```", "````"),
+        ("```invalid info string", "```"),
+        ("```{.sh} {.markdown}", "```"),
+        ("```{.markdown}  ", "```"),
+    ],
+)
+def test_non_rendered_fences_cannot_hide_guide_errors(
+    help_copy: Path, opening: str, closing: str
+) -> None:
+    article = help_copy / "docs/learn/en/getting-started.md"
+    content = f"\n\n{opening}\n\n## Outside\n\n[Outside](missing.md)\n\n{closing}\n"
+    article.write_text(article.read_text() + content)
+    errors = validate_learn(help_copy)
+    assert any("missing or duplicate section identifier" in e for e in errors)
+    assert any("missing link missing.md" in e for e in errors)
+
+
+def test_example_cannot_supply_a_missing_link_destination(help_copy: Path) -> None:
+    article = help_copy / "docs/learn/en/getting-started.md"
+    content = article.read_text() + "\n\n```{.markdown #demo}\n## Sample {#fictional}\n```\n"
+    article.write_text(content + "\n[Jump to example](#demo)\n")
+    assert validate_learn(help_copy) == []
+    article.write_text(content + "\n[See example](#fictional)\n")
+    assert any("missing anchor #fictional" in e for e in validate_learn(help_copy))
+    article.write_text(content + "\n~~~sh\n## Example\n")
+    assert any("unclosed fenced example" in e for e in validate_learn(help_copy))
+
+
+@pytest.mark.parametrize("language", ["ca", "es", "fr"])
+def test_engineering_language_switcher_is_shared(language: str) -> None:
+    asset = Path("assets/language-switcher.js")
+    assert (APP_ROOT / f"docs/engineering-{language}" / asset).read_bytes() == (
+        APP_ROOT / "docs/engineering" / asset
+    ).read_bytes()

@@ -20,6 +20,10 @@ Two linked knowledge pages for the graph. For a genogram, enable Genograms and u
 
 6. Review any validation issues. Complete draft relationships and correct invalid endpoints before relying on the diagram.
 
+## Explore a partial graph {#partial-graph}
+
+Show the minimap in the graph controls to locate the visible area. A partial data warning means some connections may be missing. Let indexing finish, download unavailable cloud files and refresh before concluding that a note is isolated.
+
 ## Expected result {#expected-result}
 
 The graph opens linked notes, and the genogram reflects only the family relationships you entered.

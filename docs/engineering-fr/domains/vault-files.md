@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-11-23
+last_verified: 2026-12-30
 source_paths:
   - backend/domains/vault/home_canvas.py
   - frontend/src/features/home-canvas
@@ -335,20 +335,20 @@ ni les alias du registre ni les métadonnées des favoris.
 
 ```mermaid
 sequenceDiagram
-    participant UI as Vault UI or editor
-    participant R as Vault domain API
-    participant C as Vault context
-    participant F as File provider
-    participant I as Page and link indexes
-    UI->>R: Read page by stable id
-    R->>C: Resolve authorized active vault
-    C->>I: Resolve id to current path
-    I->>F: Read Markdown when cache is insufficient
-    F-->>R: Content, metadata, and ETag
-    R-->>UI: Editable representation
-    UI->>R: Save with expected ETag
-    R->>F: Atomic write if ETag still matches
-    R->>I: Refresh page and relationship entries
+    participant UI as Interface du Vault ou éditeur
+    participant R as API du Vault
+    participant C as Contexte du Vault
+    participant F as Fournisseur de fichiers
+    participant I as Index des pages et des liens
+    UI->>R: Lire la page par identifiant stable
+    R->>C: Identifier le Vault actif autorisé
+    C->>I: Résoudre le chemin actuel par identifiant
+    I->>F: Lire le Markdown si le cache ne suffit pas
+    F-->>R: Contenu, métadonnées et ETag
+    R-->>UI: Représentation modifiable
+    UI->>R: Enregistrer avec l’ETag attendu
+    R->>F: Écriture atomique si l’ETag correspond toujours
+    R->>I: Actualiser les index de pages et de relations
 ```
 
 L'identité d'une page est indépendante de son titre et de son chemin. Le
@@ -1023,7 +1023,7 @@ La traduction interne des lignes et pages crée les enregistrements dérivés vi
 
 ## Révisions de la lecture des détails Markdown
 
-Les détails d’une page Markdown obtiennent leur ETag depuis le même descripteur ouvert que celui utilisé pour lire le contenu, avant la résolution asynchrone du titre. Une sauvegarde atomique ou un renommage entre la lecture et la réponse ne peut renvoyer une révision absente ni associer la révision d’un nouveau fichier à un ancien contenu. Le format `<mtime_ns>-<size>` et le contrat non nul de la réponse détaillée sont conservés ; les révisions obsolètes empêchent toujours les écrasements.
+La lecture d’une page Markdown associe le corps et son ETag au même instantané coordonné. `read_page_revision` calcule un identifiant `sha256-` à partir des octets d’origine et des indicateurs persistants du fichier annexe dans leur forme canonique, avant la résolution asynchrone du titre. Un changement d’horodatage dans le cloud reste sans effet. Modifier l’une des deux entrées invalide la révision même si la taille et la date restent identiques. Les clients utilisant un ancien identifiant temporel doivent relire la page avant de l’enregistrer. En cas de conflit, le contenu le plus récent est préservé.
 
 ## Présentation des aperçus de recherche
 

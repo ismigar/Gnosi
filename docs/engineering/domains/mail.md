@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-10-17
+last_verified: 2026-12-30
 source_paths:
   - backend/api/mail_routes.py
   - backend/domains/mail
@@ -307,3 +307,15 @@ Test MIME decoding, HTML sanitization, CID rendering and replies, ingestion
 savepoints, tags, view filters, drafts, identity resolution, and a real or
 stubbed provider send. Playwright verifies paste, compose, and quoted reply
 behavior.
+
+## Message actions, appearance and reactions
+
+These reader changes roll out across versions. Before testing reactions or newsletter layout, check that your version includes the component and tests described below.
+
+The reader places actions that fit in its toolbar and moves the remaining ones into the overflow menu. HTML mail follows the application theme by default. An explicit light or dark preference overrides this for the message body. Signature privacy notices can use a compact grey style.
+
+Choosing a reaction immediately submits a reply to the single sender of that message through the existing account and folder. It can arrive as email. `useMailReactions` excludes ambiguous addresses, self-replies and IMAP messages without folder identity. A submission guard follows the open thread across row replacements. If the result is uncertain, check Sent before trying again.
+
+Six exact Outlook image URLs map to local emoji without a network request. Other images still follow the remote image policy. A `text/plain` response alone never proves that an image is safe. The service validates the raster data and returns the verified media type.
+
+In `MailBody.tsx`, `fitMailLayout` preserves the sender’s maximum widths and media queries while constraining each table and image to the reading pane. Intrinsic sizes are used where supported. In reader mode `normalizeMailQuotes` preserves a standalone inset in a table cell unless it carries evidence of a reply. `mail-reader-responsiveness.spec.ts` checks the layout inside a 280 px container in light and dark themes. Separately, resize the Gnosi window manually and check that tables fit and logos retain their size limits.

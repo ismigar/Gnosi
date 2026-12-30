@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-10-17
+last_verified: 2026-12-30
 source_paths:
   - backend/domains/vault/citations/apple_books_api.py
   - backend/domains/vault/citations/apple_reading.py
@@ -18,6 +18,9 @@ source_paths:
   - frontend/src/features/vault/properties/sourceSectionRelations.ts
   - backend/domains/llm_wiki
   - backend/services/llm_wiki.py
+  - backend/services/reading_queue.py
+  - backend/services/reading_replacement.py
+  - frontend/src/features/literature/records/process-resource
   - backend/services/llm_wiki_reading_runtime.py
   - frontend/src/shared/notifications/resourceProcessingError.ts
   - frontend/src/features/vault/properties/FileAttachmentField.tsx
@@ -55,6 +58,11 @@ source_paths:
   - frontend/src/features/literature/settings/ResourcesPluginConfig.tsx
   - frontend/src/features/reader/zotero/ZoteroReaderTab.ts
 tests:
+  - backend/tests/test_reading_safe_retirement.py
+  - backend/tests/test_reading_publication_identity.py
+  - backend/tests/test_reading_queue.py
+  - frontend/src/features/literature/records/ProcessResourceBudget.test.tsx
+  - frontend/src/features/literature/records/ProcessResourceWarnings.test.tsx
   - backend/tests/test_podcast_brief_edits.py
   - backend/tests/test_podcast_bounded_rewrites.py
   - backend/tests/test_podcast_synthesis_context.py
@@ -631,3 +639,13 @@ El editor visual muestra los títulos, las ideas y las subnotas del índice como
 ### Importación desde Apple Books
 
 En macOS, la aplicación de escritorio puede listar archivos y compras sin importarlos. Para los elementos seleccionados puedes elegir entre una referencia y una copia. Antes de guardar, Gnosi vuelve a comprobar la tabla de Recursos activa y aplica la plantilla del tipo detectado. Los libros protegidos no se pueden copiar. Para actualizar la lectura hace falta un recurso vinculado. Si la comprobación en segundo plano no puede leer los metadatos locales, indica que no están disponibles.
+
+## Cola de procesamiento de recursos y recuperación
+
+Un editor autenticado consulta y modifica la cola en `/llm-wiki/queue` dentro de la API del Vault. `backend/services/reading_queue.py` guarda una cola por orden de llegada para cada combinación de usuario, espacio de trabajo y Vault. Se pueden reordenar, pausar y retirar las entradas en espera. Pausar la cola impide nuevos inicios y deja terminar las tareas activas. Se pueden procesar de uno a ocho recursos a la vez. Tras reiniciar el servidor, hay que revisar las interrupciones y reanudar la cola explícitamente. Consultar el estado no autoriza ningún gasto.
+
+La cola suma las reservas pendientes y los cargos liquidados. Si se deja vacío el límite acumulado en USD, siguen vigentes los límites de los libros. Se rechaza un límite inferior al coste comprometido. Antes de iniciar una tarea aplazada, Gnosi vuelve a comprobar el recurso y la estimación. Tras una interrupción se pueden conservar fragmentos compatibles, decisiones de revisión o una síntesis parcial. Reanudar el trabajo pendiente puede tener coste.
+
+Empezar de cero descarta el progreso guardado al iniciar el trabajo. En `backend/services/reading_replacement.py`, `index_and_retire` comprueba las notas nuevas antes y después de indexarlas. Solo una sustitución completa y validada, con un único índice del recurso y sin avisos, omisiones ni tareas pendientes, permite retirar los originales confirmados. Sus revisiones deben seguir coincidiendo. Después, Gnosi actualiza el índice. Si la sustitución queda incompleta, conserva los originales para revisarlos. La reanudación los protege sin renovar el permiso para enviarlos a la papelera.
+
+Cuando está disponible, publicar con avisos reutiliza el trabajo guardado sin otra llamada al modelo. Las notas pendientes conservan el motivo y la fuente. Las comprobaciones o resaltados del PDF que falten quedan pendientes. Véanse las pruebas de la cola en `backend/tests/test_reading_queue.py` y de publicación con avisos en `frontend/src/features/literature/records/ProcessResourceWarnings.test.tsx`.

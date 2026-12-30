@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-10-17
+last_verified: 2026-12-30
 source_paths:
   - backend/domains/vault/citations/apple_books_api.py
   - backend/domains/vault/citations/apple_reading.py
@@ -18,6 +18,9 @@ source_paths:
   - frontend/src/features/vault/properties/sourceSectionRelations.ts
   - backend/domains/llm_wiki
   - backend/services/llm_wiki.py
+  - backend/services/reading_queue.py
+  - backend/services/reading_replacement.py
+  - frontend/src/features/literature/records/process-resource
   - backend/services/llm_wiki_reading_runtime.py
   - frontend/src/shared/notifications/resourceProcessingError.ts
   - frontend/src/features/vault/properties/FileAttachmentField.tsx
@@ -55,6 +58,11 @@ source_paths:
   - frontend/src/features/literature/settings/ResourcesPluginConfig.tsx
   - frontend/src/features/reader/zotero/ZoteroReaderTab.ts
 tests:
+  - backend/tests/test_reading_safe_retirement.py
+  - backend/tests/test_reading_publication_identity.py
+  - backend/tests/test_reading_queue.py
+  - frontend/src/features/literature/records/ProcessResourceBudget.test.tsx
+  - frontend/src/features/literature/records/ProcessResourceWarnings.test.tsx
   - backend/tests/test_podcast_brief_edits.py
   - backend/tests/test_podcast_bounded_rewrites.py
   - backend/tests/test_podcast_synthesis_context.py
@@ -682,3 +690,13 @@ L’editor visual mostra els títols, les idees i les subnotes de l’índex gen
 ### Importació des d’Apple Books
 
 Al macOS, l’aplicació d’escriptori pot llistar fitxers i compres sense importar-los. Per als elements seleccionats pots triar entre una referència i una còpia. Abans de desar-los, Gnosi torna a comprovar la taula de Recursos activa i aplica la plantilla del tipus detectat. Els llibres protegits no es poden copiar. Per actualitzar la lectura cal un recurs vinculat. Si la comprovació en segon pla no pot llegir les metadades locals, indica que no estan disponibles.
+
+## Cua de processament de recursos i recuperació
+
+Un editor autenticat consulta i modifica la cua a `/llm-wiki/queue` dins de l’API del Vault. `backend/services/reading_queue.py` desa una cua per ordre d’arribada per a cada combinació d’usuari, espai de treball i Vault. Es poden reordenar, pausar i retirar les entrades en espera. Pausar la cua impedeix nous inicis i deixa acabar les tasques actives. Es poden processar d’un a vuit recursos alhora. Després de reiniciar el servidor, cal revisar les interrupcions i reprendre la cua explícitament. Consultar l’estat no autoritza cap despesa.
+
+La cua suma les reserves pendents i els càrrecs liquidats. Si es deixa buit el límit acumulat en USD, continuen vigents els límits dels llibres. Es rebutja un límit inferior al cost compromès. Abans d’iniciar una tasca ajornada, Gnosi torna a comprovar el recurs i l’estimació. Després d’una interrupció es poden conservar fragments compatibles, decisions de revisió o una síntesi parcial. Reprendre la feina pendent pot tenir cost.
+
+Començar de zero descarta el progrés desat en iniciar la feina. A `backend/services/reading_replacement.py`, `index_and_retire` comprova les notes noves abans i després d’indexar-les. Només una substitució completa i validada, amb un únic índex del recurs i sense avisos, omissions ni tasques pendents, permet retirar els originals confirmats. Les revisions han de continuar coincidint. Després, Gnosi actualitza l’índex. Si la substitució queda incompleta, conserva els originals per revisar-los. La represa els protegeix sense renovar el permís per enviar-los a la paperera.
+
+Quan està disponible, publicar amb avisos reutilitza la feina desada sense cap altra crida al model. Les notes pendents conserven el motiu i la font. Si falta una comprovació o un ressaltat del PDF, queda pendent. Vegeu les proves de cua a `backend/tests/test_reading_queue.py` i de publicació amb avisos a `frontend/src/features/literature/records/ProcessResourceWarnings.test.tsx`.

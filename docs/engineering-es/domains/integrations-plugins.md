@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-11-03
+last_verified: 2026-12-30
 source_paths:
   - backend/domains/sites/transport_settings.py
   - backend/domains/sites
@@ -252,6 +252,12 @@ obsoletas o derivadas antes del límite normal de escritura del vault.
 
 ```mermaid
 stateDiagram-v2
+    state "Detectado" as Discovered
+    state "Validado" as Validated
+    state "Instalado" as Installed
+    state "Activado" as Enabled
+    state "Desactivado" as Disabled
+    state "Eliminado" as Removed
     [*] --> Discovered
     Discovered --> Validated
     Validated --> Installed

@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from pipeline.skills.technical_documentation.scripts.reviewed_contracts import diagram_structure
+
 ROOT = Path(__file__).resolve().parents[4]
 GUIDE = "domains/ai-agent.md"
 
@@ -19,6 +21,9 @@ class Block:
     text: str
 
     def technical_signature(self) -> tuple[str, int, tuple[str, ...]]:
+        if self.kind == "fence" and self.text.startswith("```mermaid\n"):
+            diagram = diagram_structure(self.text.split("\n", 1)[1].removesuffix("\n```"))
+            return self.kind, self.level, ("mermaid", diagram)
         values = (
             (self.text,) if self.kind == "fence"
             else tuple(re.findall(r"`([^`\n]+)`", self.text))

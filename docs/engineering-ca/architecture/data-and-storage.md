@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-10-13
+last_verified: 2026-12-30
 source_paths:
   - backend/migrations/alembic/versions/management_0006.py
   - backend/domains/vault/publishing/models.py
@@ -86,10 +86,7 @@ mateixos ID estables.
 
 ## Concurrència d'escriptura
 
-Les lectures de pàgina exposen un ETag derivat de la representació actual. Els
-clients que modifiquen dades retornen l'ETag esperat; una discrepància rebutja
-l'escriptura obsoleta en lloc de sobreescriure un canvi concurrent. Les utilitats
-d'escriptura atòmica només substitueixen el fitxer quan la nova versió és completa.
+L’ETag d’una pàgina depèn dels bytes i dels indicadors interns desats. La sincronització al núvol pot canviar la data sense invalidar l’ETag. Quan escriu, el client envia l’ETag esperat. Gnosi rebutja l’escriptura si el contingut desat ha canviat. Amb els ETag antics basats en la data cal rellegir la pàgina. Les escriptures atòmiques només substitueixen el fitxer quan la versió nova està completa.
 
 Canviar un nom requereix l'índex de wikilinks per actualitzar els enllaços entrants.
 L'operació afecta la identitat de pàgina, el nom del fitxer, el registre, els
@@ -101,13 +98,13 @@ Els models SQLAlchemy representen:
 
 ```mermaid
 erDiagram
-    USER ||--o{ MEMBERSHIP : joins
-    WORKSPACE ||--o{ MEMBERSHIP : contains
-    WORKSPACE ||--o{ VAULT : registers
-    VAULT ||--o{ VAULT_ACCESS : grants
-    USER ||--o{ VAULT_ACCESS : receives
-    USER ||--o{ API_TOKEN : owns
-    USER ||--o{ SHARE_LINK : creates
+    USER ||--o{ MEMBERSHIP : participa
+    WORKSPACE ||--o{ MEMBERSHIP : conté
+    WORKSPACE ||--o{ VAULT : registra
+    VAULT ||--o{ VAULT_ACCESS : atorga
+    USER ||--o{ VAULT_ACCESS : rep
+    USER ||--o{ API_TOKEN : posseeix
+    USER ||--o{ SHARE_LINK : crea
 ```
 
 Tots els models de gestió hereten d'una mateixa `DeclarativeBase` tipada de

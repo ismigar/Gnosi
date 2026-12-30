@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-10-28
+last_verified: 2026-12-30
 source_paths:
   - backend/api/booking_routes.py
   - backend/domains/booking
@@ -37,72 +37,72 @@ tests:
 
 # Calendari i reunions
 
-## Reversió
+## Responsabilitat <span id="reversio" data-section-alias=""></span>
 
-Els esdeveniments de calendari agrega els esdeveniments locals amb contactes de Google Calendar i CalDAV. Permet la selecció de calendari, les invitacions de l' esdeveniment, les explondes, les consultes de lliure/buss, geocoding, recordatoris, estat ocult, exportació d' exportació, la reunió, la transcripció i les notes de l' IA- validades.
+El calendari aplega les cites locals del Vault i les dels comptes de Google Calendar i CalDAV connectats. Permet triar calendaris, crear, consultar, modificar i eliminar cites, enviar invitacions i respondre-hi, consultar la disponibilitat, geocodificar adreces, configurar recordatoris, amagar cites i exportar-les en format ICS. Les reunions es poden enregistrar, transcriure i resumir en notes amb IA.
 
-El escrit estrictament `features/calendar/` El frontal és propietari de la pàgina de calendari, selecció d' origen, cerca, coordinació i diàlegs de la pàgina. La seva entrada pública manté el límit d' enviament mandrós original. Els renderitzadors de calendari també consumeixen per Vulta i correu que es comparteixen fora de la característica de ruta; els proveïdors d' adaptadors, els vigilants de recordatoris i els esdeveniments no canvien.
+El mòdul `features/calendar/` gestiona la pàgina, la selecció de fonts, la cerca, les recurrències i els diàlegs amb tipatge estricte. L’entrada pública ajorna la càrrega del mòdul fins que cal. Els components que també utilitzen el Vault i Correu continuen compartits. Es mantenen els adaptadors dels proveïdors, la supervisió dels recordatoris i les dades dels esdeveniments.
 
-`features/meetings/` El seu controlador de captura/ droga, i presentació de recordatoris. La seva entrada pública de registre i mòduls de recordatori independentment. L' intèrpret d' ordres els munta a través de les mateixes portes de connectors que abans; la relocalització no canvia els permisos de gravació, l' enquestament, la navegació o els carregadors.
+`features/meetings/` gestiona la gravadora flotant, la captura i pujada de l’àudio i la presentació dels recordatoris. L’entrada pública carrega per separat la gravadora i els recordatoris. L’aplicació comprova que els complements corresponents estiguin actius. Es mantenen els permisos de gravació, les consultes periòdiques, la navegació i les dades intercanviades.
 
-El límit HTTP és estrictament teclejat mentre es preserva el contracte de resposta existent. L' etiqueta Photon etiqueta normalization, rebuig d' URL, validació de resultats i desenganyació pertanyen al domini de calendari en comptes del mòdul de ruta; els proveïdors de proveïdors encara segueixen validats en aquest límit d' adaptador.
+La interfície HTTP conserva el contracte de resposta amb tipatge estricte. El servei de geocodificació de Calendari normalitza les etiquetes de Photon, rebutja URL, valida els resultats i n’elimina els duplicats. L’adaptador valida les dades del proveïdor.
 
-El servei de proveïdor híbrid és estrictament escrit i manté Google com un adaptador al costat de la detecció genèrica de comptes CalDAV. CalDAV, per tant, implementa el Nextcloud, iCloud, Fmail ràpid, els servidors radicals i compatibles mitjançant URL configurats, sense bodefinar el comportament específic de l' espai de treball d' emmagatzematge.
+El servei híbrid té un adaptador de Google i un de genèric per a CalDAV. La detecció de comptes CalDAV funciona amb les URL configurades de Nextcloud, iCloud, Fastmail, Radicale i servidors compatibles. El proveïdor d’emmagatzematge no altera el comportament de l’espai de treball.
 
-La ruta híbrid consultes externes directament als proveïdors. Obrir el calendari no inicia un segon mirall de proveïdor a Vulta, de manera que les actualitzacions de pàgina no poden duplicar o retardar Google i CalDAV llegeix. La marca existent a sota `Calendar/External` Encara hi ha dades d'usuari i mai s' esborra aquesta transició, però el temps d' execució web ja no refresca el mirall antic.
+La ruta híbrida consulta directament els proveïdors externs. Obrir el calendari no inicia una segona sincronització amb el Vault. Així, l’actualització de l’índex de pàgines no duplica ni endarrereix les lectures de Google i CalDAV. Els fitxers Markdown que ja hi ha a `Calendar/External` es conserven com a dades de l’usuari. L’aplicació web ha deixat d’actualitzar aquesta còpia antiga.
 
-## Esdeveniment agregregació
+## Agregació d’esdeveniments <span id="esdeveniment-agregregacio" data-section-alias=""></span>
 
-En passar el cursor sobre una cita d’un calendari connectat, es mostren el títol, l’hora i els detalls disponibles de l’esdeveniment, també quan es pot editar. Les pàgines locals del vault tenen una previsualització de pàgina.
+En passar el cursor sobre una cita d’un calendari connectat se’n mostren el títol, l’hora i els detalls disponibles, també quan es pot editar. Per a les pàgines locals del Vault es mostra la previsualització de la pàgina.
 
-Cada calendari es pot ocultar per separat. Les opcions triades es conserven en tornar a obrir la pàgina i tenen prioritat sobre la visibilitat heretada del compte quan es descobreixen més calendaris.
+Cada calendari es pot amagar per separat. Quan es torna a obrir la pàgina, les preferències desades tenen prioritat sobre la visibilitat heretada del compte, fins i tot si s’han descobert nous calendaris.
 
-La capa de ruta resol el context de l' espai de treball i les integració seleccionades, després normalitza els esdeveniments del proveïdor i els esdeveniments locals Markdown en una resposta compartida. Els identificadors del proveïdor es troben aparellats amb el seu origen del compte/calendar, un ID únic no és prou únic globalment per a la mutació.
+La ruta determina l’espai de treball i les integracions seleccionades. Després normalitza els esdeveniments externs i els locals en Markdown i els retorna en una mateixa resposta. Per modificar un esdeveniment cal identificar també el compte i el calendari d’origen, perquè l’identificador es pot repetir.
 
-Els esdeveniments ocults són registres de recobriment locals. Ocultar no esborra un esdeveniment del proveïdor. El no Oculta elimina el recobriment de manera que la següent acceleració ho inclogui de nou.
+Amagar un esdeveniment crea una marca local reversible. El proveïdor conserva la cita. En treure la marca, la cita torna a aparèixer a la consulta següent.
 
-## Flux de la mutació
+## Modificació d’esdeveniments <span id="flux-de-la-mutacio" data-section-alias=""></span>
 
 ```mermaid
 sequenceDiagram
-    participant UI as Calendar UI
-    participant API as Calendar routes
-    participant Resolver as Integration resolver
-    participant Provider as Google or CalDAV
-    participant Vault as Local event page
-    UI->>API: Create, patch, delete, RSVP, or invite
-    API->>Resolver: Resolve account and enforce editor role
-    alt Remote event
-        Resolver->>Provider: Provider-specific operation
-        Provider-->>API: Normalized event or error
-    else Vault event
-        Resolver->>Vault: Contained Markdown operation
-        Vault-->>API: Updated local event
+    participant UI as Interfície del calendari
+    participant API as Rutes de calendari
+    participant Resolver as Selecció de la integració
+    participant Provider as Google o CalDAV
+    participant Vault as Pàgina de la cita local
+    UI->>API: Crea, modifica, elimina, respon o convida
+    API->>Resolver: Identifica el compte i comprova els permisos d’edició
+    alt Cita externa
+        Resolver->>Provider: Operació específica del proveïdor
+        Provider-->>API: Cita normalitzada o error
+    else Cita del Vault
+        Resolver->>Vault: Operació Markdown dins del Vault
+        Vault-->>API: Cita local actualitzada
     end
-    API-->>UI: Unified response
+    API-->>UI: Resposta unificada
 ```
 
-## Recordatoris i notes de reunió@ info: whatsthis
+## Recordatoris i notes de reunió <span id="recordatoris-i-notes-de-reunio-info-whatsthis" data-section-alias=""></span>
 
-Els arranjaments del recordatori seleccionen el temps i el comportament. La col· lecció fusionarà els esdeveniments propers i despensi els requeriments recurrents per tal que els recordatoris duplicats no siguin creats. El visor de la botiga mostra recordatoris actius i pot navegar fins al calendari o rebutjar- los. @ info
+La configuració determina l’antelació i el comportament dels avisos. El servei agrupa les cites properes i evita que dues peticions simultànies generin recordatoris duplicats. La interfície mostra els avisos actius i permet obrir el calendari o descartar l’avís.
 
-El recordatori persisteix a l' estat JSON en arranjaments explícits, claus no confirmades i objectes de recordatori actius. L' anàlisi del temps accepta els valors del proveïdor a un límit, les etiquetes de l' assistent són normalitzades a cadenes, i la sortida de l' IA s' ha convertit abans d' emmagatzemar. La blocació de cicle i el flux d' estat fresc romanen l' autoritat per al planificador/ racesAPI.
+Les dades JSON dels recordatoris es validen com a configuració, claus ja notificades i avisos actius. El servei interpreta els horaris del proveïdor en un sol punt, normalitza els noms dels assistents com a text i converteix la sortida de la IA abans de desar-la. Un bloqueig durant tot el cicle i la combinació amb l’estat acabat de llegir eviten conflictes entre el planificador i l’API.
 
-Les pujades de la junta han lligat àudio a un flux de treball de fons. Els col· legis electorals de l' estat s' apliquen, la transcripció, la suma de notes, la creació de la compleció i el fracàs. Les notes generades s' escriuen a través de les operacions de seguretat Vulta i es mantenen en el context de l' esdeveniment/ codi. El servei de fons normalitza el resultat de la ruta de la crida a un mapatge de formigó abans de llegir l' identificador creat de pàgina; els gestors dinàmics de compatibilitat no es filtra en el límit de treball teclejat. Enregistra i les respostes electorals passen per models Pytant mentre tornen a la mateixa índex directament emprada pels diccionaris que es poden llegir els existents.
+La gravadora envia l’àudio dins dels límits admesos a una tasca en segon pla. Les consultes d’estat distingeixen la gravació, la transcripció, el resum, la creació de la nota, la finalització i els errors. Les notes es desen amb les operacions segures del Vault i conserven la cita i la font. El servei normalitza el resultat de la ruta antiga del Vault abans de llegir l’identificador de la pàgina creada. Així, els gestors de compatibilitat queden fora de la interfície tipada. Els models de Pydantic validen les respostes de gravació i de consulta d’estat, que mantenen els diccionaris que utilitzen els clients.
 
 ## Invariants
 
-- El proveïdor d' esdeveniments inclou compte i context del calendari.
-- El calendari escriu que requereix un context executable.
-- Els esdeveniments locals basats en camins es queden dins de la volta activa.
-- Ocultar és local i reversible; l' eliminació utilitza el proveïdor autoriu.
-- Els recordatoris són de seguretat racial i no duplicats pel mateix esdeveniment/ window. @ info
-- Falta la transcripció o els proveïdors de l'AI han fallat la feina de reunió, no el calendari.
-- La sortida ICS utilitza zones horàries normalitzades i no exposen credencials privades.
+- La identitat d’una cita externa inclou el compte i el calendari.
+- Per escriure cal tenir permisos d’edició.
+- Les cites basades en fitxers locals es mantenen dins del Vault actiu.
+- L’ocultació és local i reversible. L’eliminació es fa al proveïdor d’origen.
+- Les execucions simultànies no poden duplicar un recordatori per a la mateixa cita i franja.
+- Si falta un proveïdor de transcripció o d’IA, falla la tasca de reunió i el calendari continua funcionant.
+- L’exportació ICS normalitza els fusos horaris i exclou les credencials privades.
 
-## Concentrat de verificació
+## Aspectes que cal verificar <span id="concentrat-de-verificacio" data-section-alias=""></span>
 
-Prova el contenidor de la ruta local, esdeveniment normalització, repetició, estat ocult, dependències de recordatori, selecció de comptes, zones horàries i crea/ info/ repetició de la ruta local. S' hauria de gravar o pujar un estat de fons d' anàlisi, observar l' estat resultant de la pàgina Vulta.
+Comproveu que les rutes locals es mantinguin dins del Vault. Proveu la normalització de cites, la repetició, l’ocultació, els recordatoris simultanis, la selecció de comptes i els fusos horaris. Amb Playwright, creeu, editeu i elimineu una cita. Per a les reunions, enregistreu o pugeu una mostra de prova, seguiu-ne l’estat en segon pla i reviseu la pàgina resultant al Vault.
 
 ## Escriptures CalDAV condicionals, videotrucades i reserves
 

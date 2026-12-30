@@ -24,14 +24,18 @@
 {% block scripts %}
 {{ super() }}
 <script>
-  // Stable section IDs are shared by translations, including direct article links.
-  document.querySelectorAll('[data-learn-language]').forEach(function (link) {
-    link.addEventListener('click', function () {
+  // Keep old translated bookmarks usable when switching languages.
+  function updateLanguageLinks() {
+    const target = document.getElementById(window.location.hash.slice(1));
+    const section = target?.matches('[data-learn-alias]') ? target.parentElement : target;
+    document.querySelectorAll('[data-learn-language]').forEach(function (link) {
       const destination = new URL(link.href);
       destination.search = window.location.search;
-      destination.hash = window.location.hash;
+      destination.hash = section?.id || window.location.hash;
       link.href = destination.href;
     });
-  });
+  }
+  updateLanguageLinks();
+  window.addEventListener('hashchange', updateLanguageLinks);
 </script>
 {% endblock %}

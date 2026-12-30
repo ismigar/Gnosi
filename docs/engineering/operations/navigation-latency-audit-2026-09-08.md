@@ -88,996 +88,870 @@ tests:
   - frontend/src/features/media/browser/Thumb.recovery.test.tsx
 ---
 
-# Revisió de càrrega del 8 de setembre de 2026
+# Load time review, 8 September 2026
 
-L'objectiu de carregar totes les pantalles amb dades en 0,5 s **encara no està assolit**.
-S'ha reprès la comprovació amb el Mac desbloquejat, el backend natiu i el navegador
-integrat. HTTPS funciona amb verificació del certificat local; HTTP retorna 307
-cap a HTTPS al mateix port 5173.
+**The 0.5 s target for loading every screen with data remains unmet.**
+Testing resumed on the unlocked Mac using the native backend and the embedded browser.
+HTTPS works with local certificate verification. HTTP returns a 307 redirect to HTTPS on the same port, 5173.
 
-## Fase del 9 de setembre: cua inicial reduïda, càrrega completa encara lenta
+## 9 September follow-up on shorter initial queues and slow full loads <span id="fase-del-9-de-setembre-cua-inicial-reduida-carrega-completa-encara-lenta" data-section-alias=""></span>
 
-L’objectiu actual continua sent mostrar les dades necessàries de cada pantalla
-en 0,5 s, inclosa la primera obertura. **L’estat es manté parcial: no s’ha
-demostrat una millora global suficient.** Les correccions estan actives,
-validades i la neteja de l’auditoria està acabada. Les darreres obertures
-directes han costat 22,128 s al graf i 16,081 s al calendari; en calent,
-7,447 s al graf i 5,392 s fins a dades fresques del calendari. Els 398 ms
-fins a veure dades ja carregades del calendari no equivalen a dades fresques.
-La lectura inicial de 63,577 s i les sèries del 8 de setembre es conserven
-com a històric, sense atribuir causalitat a comparacions no controlades.
+The 0.5 s target applies to the data each screen needs, including on first open.
+**Progress remains partial. The measurements do not establish a sufficient overall improvement.**
+The fixes are active and validated, and audit cleanup is complete.
+The latest direct opens took 22.128 s for the graph and 16.081 s for the calendar.
+Warm loads took 7.447 s for the graph and 5.392 s for fresh calendar data.
+The calendar showed previously loaded data in 398 ms. That figure measures a different outcome.
+The initial 63.577 s reading and the 8 September series remain in the historical record.
+Uncontrolled comparisons cannot establish causation.
 
-La mesura anterior amb cache de navegador buida tenia 121 recursos compilats;
-115 havien començat abans del despatx de les API inicials. Salut i espais
-començaven als 1.709 ms, però `requestStart` arribava als 6.553 ms: 4.843 ms de
-cua, amb DNS, connexió i TLS a zero. Això acredita espera anterior al servei,
-però no demostra per si sol un límit concret de streams HTTP/2.
+The previous empty-browser-cache run involved 121 built assets.
+Of these, 115 started before the first API requests were dispatched.
+The health and spaces requests began at 1,709 ms, but `requestStart` came at 6,553 ms.
+The queue accounted for 4,843 ms, with zero time in DNS, connection setup and TLS.
+This establishes a delay before service began. It does not identify a specific HTTP/2 stream limit.
 
-Ara són actius dos canvis: es dona un torn al navegador perquè les peticions
-inicials es despatxin abans de carregar les rutes i el shell, sense esperar-ne
-les respostes; i s’agrupen explícitament 51 icones petites del shell. La cache
-immutable dels recursos compilats es conserva. La comparació dels manifests
-mostra:
+Two changes are active. The browser gets a turn to dispatch the first requests before loading
+the routes and shell, without waiting for responses. The build groups 51 small shell icons explicitly.
+Built assets retain immutable caching. The manifests show how the static dependency graph changed.
 
-| Graf estàtic compilat | Abans | Després |
+| Static build graph | Before | After |
 | --- | ---: | ---: |
-| Entrada i bootstrap: chunks | 84 | 36 |
-| Entrada i bootstrap: bytes | 538.828 | 529.350 |
-| Amb Calendari: chunks | 112 | 64 |
-| Amb Calendari: bytes | 963.474 | 952.874 |
-| Cicles d’importació a tot el manifest | 0 | 0 |
-| Entrades dinàmiques individuals d’icones | 1.546 | 1.546 |
+| Entry and bootstrap chunks | 84 | 36 |
+| Entry and bootstrap bytes | 538,828 | 529,350 |
+| Chunks including Calendar | 112 | 64 |
+| Bytes including Calendar | 963,474 | 952,874 |
+| Import cycles across manifest | 0 | 0 |
+| Individual dynamic icon entries | 1,546 | 1,546 |
 
-El catàleg dinàmic i els editors pesants no s’han avançat a l’arrencada.
-Activity i Heart, que ja s’importaven estàticament, ara ocupen dos chunks de
-329 i 353 B fora del grup: això explica els 36 chunks en lloc dels 34 esperats.
-Han passat 67 proves, les comprovacions de tipus i ESLint, i la compilació
-completa de 55,83 s d’aquesta activació.
+The dynamic catalog and heavy editors still load later.
+Activity and Heart, already static imports, occupy separate chunks of 329 and 353 B
+outside the group. That accounts for the 36 chunks instead of the expected 34.
+All 67 tests, type checks, ESLint and the full 55.83 s build passed for this activation.
 
-La prova freda al port 5187 registra cues de 13/12 ms i només nou recursos
-anteriors al despatx inicial, però l’API d’espais retorna 401: **queda exclosa
-de les mesures funcionals del calendari**. La primera activació a `localhost`
-també retorna 401 i mostra recuperació de configuració, amb cues de 3/3 ms;
-tampoc és una càrrega funcional completada. La lectura amb accés a dades a
-`127.0.0.1:5173` té cues inicials de 57/56 ms, 73 recursos compilats dels quals
-29 es reutilitzen, però el servidor necessita 47,181 s per als calendaris i
-51,897 s per als esdeveniments. La millora del despatx i de la fragmentació és
-verificable; aquesta sèrie no permet afirmar que tota la pantalla sigui més
-ràpida. L’activació del frontend havia costat 66,1 s, una durada separada de
-la navegació. La instància temporal 5187 s’ha retirat.
-El mètode d’autenticació d’aquest accés a dades no s’ha verificat.
+The cold test on port 5187 showed queues of 13/12 ms, with only nine assets preceding
+initial dispatch. The spaces API returned 401, **excluding this run from functional calendar measurements**.
+The first activation at `localhost` also returned 401 and showed configuration recovery
+with queues of 3/3 ms. This too was an incomplete load.
+The data-enabled run at `127.0.0.1:5173` showed initial queues of 57/56 ms and 73 built assets,
+29 reused. The server took 47.181 s for calendars and 51.897 s for events.
+Dispatch and fragmentation improved measurably. This series cannot establish a faster full screen.
+Frontend activation took 66.1 s, recorded separately from navigation.
+The temporary instance on port 5187 was removed.
+The authentication method for this data access was unverified.
 
-Un perfil natiu **posterior** de 15 s aporta 1.346 mostres per fil, comptades
-de manera exclusiva, sense sumar pares i fills. El fil principal passa un
-55,35% de les mostres esperant esdeveniments i un 35,59% en contenció del GIL;
-un treballador combina runtime Python i lectura de fitxers. Dos fils esperen
-lectures SSL tota la finestra, però no hi ha identificació de les peticions
-corresponents. Les 21 lectures de salut retornen 200, amb mediana de 175 ms i
-rang de 10–779 ms; el procés ocupa 406,1 MB, amb pic de 472,1 MB segons el
-perfil. **Aquest perfil no explica causalment els 51,897 s anteriors:** no
-s’atribueixen al GIL, al sistema operatiu ni a aquests sockets sense més prova.
+A **subsequent** 15 s native profile yielded 1,346 samples per thread.
+Exclusive counts avoid adding parent and child frames together.
+The main thread spent 55.35% of samples waiting for events and 35.59% in GIL contention.
+One worker combined Python runtime activity with file reads.
+Two threads waited on SSL reads throughout the window. Their requests remain unidentified.
+All 21 health checks returned 200, with a median of 175 ms and a range of 10–779 ms.
+The profile reported 406.1 MB of process memory and a peak of 472.1 MB.
+**The cause of the earlier 51.897 s delay remains unknown.** Assigning it to the GIL,
+the operating system or these sockets would require more evidence.
 
-La recuperació de galeta de sessió invàlida ja està activada. Han passat les
-18 proves aïllades, tipus i ESLint; la compilació Vite ha costat 1 min 9 s,
-conserva zero cicles d’importació, i l’activació ha trigat 52,0 s. Aquest cas
-addicional no s’ha exercitat amb una sessió real invàlida al navegador: no es
-presenta com la solució del bloqueig actual ni com una millora de latència
-mesurada.
+Invalid session cookie recovery is active. The 18 isolated tests, type checks and ESLint passed.
+The Vite build took 1 min 9 s with zero import cycles, and activation took 52.0 s.
+No browser run exercised a real invalid session. The evidence establishes neither a fix
+for the current blockage nor a measured latency improvement.
 
-La classificació temporal de les respostes 401 a `localhost` confirma
-`authentication_required` a `/api/vaults` i `/api/vault/plugins`, mentre
-`/api/auth/me` informa `anonymous`. **No s’ha identificat una sessió caducada.**
-No s’ha fet logout ni s’han llegit credencials. El cas actual és accés anònim
-a dades que exigeixen autenticació. La correcció `authenticationRequired` de
-`usePlugins` i App ja està codificada perquè es mostri Login quan el catàleg de
-complements exigeixi autenticació, encara que la instantània de salut indiqui
-el contrari. Han passat les 17 proves inicials, la comprovació focalitzada de
-tipus, ESLint dels quatre fitxers revisats i la compilació de 67 s amb els
-límits de mida correctes. Aquesta compilació té 531.032 B estàtics d’arrencada
-i 954.556 B amb Calendari, conserva 36/64 chunks, zero cicles i 1.546 entrades
-dinàmiques d’icones. Una prova d’integració addicional d’App confirma que iniciar
-sessió al mateix espai recarrega els complements i abandona Login. Aquesta
-prova i el seu ESLint han passat. El frontend s’ha activat en 74,2 s
-amb TLS verificat. A `https://localhost:5173/@vault/calendar`, el navegador
-mostra Login i ja no mostra l’error de configuració; no hi ha cap calendari
-carregat ni instrumentació temporal present. Això confirma la recuperació de
-la pantalla d’accés, no una càrrega funcional del calendari. No s’ha fet cap
-inici o tancament de sessió real ni s’han llegit credencials.
-Abans de la instrumentació de temps descrita a continuació, el recompte del
-torn era de **96 proves úniques passades**; les bateries parcials se solapen
-i no s’han de sumar com si fossin casos diferents. La bateria de calendari
-posterior es registra separadament, sense inferir un nou total únic.
+Temporary classification of 401 responses at `localhost` confirmed `authentication_required`
+at `/api/vaults` and `/api/vault/plugins`, while `/api/auth/me` reported `anonymous`.
+**There was no evidence of an expired session.** No logout occurred and no credentials were read.
+An anonymous request had reached data requiring authentication.
+The `authenticationRequired` change in `usePlugins` and App displays Login when
+the plugin catalog requires authentication, even if the health snapshot suggests otherwise.
+The initial 17 tests, targeted type check, ESLint for the four reviewed files and the 67 s build
+passed with the required size limits. This build has 531,032 B of static startup assets
+and 954,556 B with Calendar. It retains 36/64 chunks, zero cycles and 1,546 dynamic icon entries.
+An additional App integration test confirmed that signing in to the same space reloads plugins
+and leaves Login. This test and its ESLint check passed. The frontend activated in 74.2 s
+with verified TLS. At `https://localhost:5173/@vault/calendar` the browser showed Login
+and the configuration error was gone. No calendar was loaded and no temporary instrumentation remained.
+This verifies recovery of the login screen only. There was no live sign-in or sign-out
+and no credentials were read.
 
-S’ha instal·lat py-spy 0.4.2 per obtenir noms de funcions Python. La captura
-requereix privilegis: `sudo -n` confirma que cal contrasenya. El diàleg de
-macOS per a una captura de 15 s, sense variables locals, ha expirat als 120 s
-sense autorització. **No s’ha fet ni desat cap captura** (`saved=false`), ni
-s’han llegit contrasenyes. No queda cap resultat d’aquesta captura pendent
-d’analitzar ni se n’extreu cap conclusió causal.
+Before the timing instrumentation described below, **96 unique tests had passed** in this session.
+The partial suites overlap. The subsequent calendar suite is recorded separately
+without inferring a new unique total.
 
-La diagnosi continua sense dependre d’aquesta autorització administrativa:
-la instrumentació optativa de `Server-Timing` està implementada a les rutes
-de calendaris i esdeveniments i s’activa amb `X-Gnosi-Calendar-Timing: 1`.
-Només exposa durades, per distingir espera en cua, resolució de credencials
-i HTTP; no valors de credencials ni contingut del calendari. Propaga només
-el context `CalendarTiming`, sense alterar el context d’espai o autenticació
-ni els resultats de les consultes. Els temps són inclusius i poden ser
-concurrents: **no s’han de sumar** per reconstruir el total. `cal_total`
-exclou el middleware i la validació de la resposta, de manera que tampoc
-equival a tota la durada HTTP.
+The team installed py-spy 0.4.2 to identify Python functions.
+Capture requires privileges. `sudo -n` confirmed a password was required.
+The macOS authorization dialog for a 15 s capture without local variables timed out after 120 s.
+**No capture was made or saved** (`saved=false`). No passwords were read.
+There is no outstanding capture to analyze and no basis for a causal conclusion from this attempt.
 
-Han passat 35 proves de calendari: 9 de noves i 26 d’existents. Les 9 noves
-han tornat a passar després de limitar la propagació del context; aquesta
-repetició no afegeix casos únics. També han passat Ruff de 7 fitxers, mypy de
-6 fitxers de codi i la comprovació d’espais del diff seleccionat. El backend
-s’ha activat en 178,8 s; aquesta arrencada es registra separada de la càrrega
-de la interfície. La lectura posterior del calendari a l’adreça de loopback,
-amb accés a dades i la còpia temporal del frontend instrumentada, ha acabat
-amb totes les respostes HTTP 200, un calendari, dos esdeveniments i cap error.
-Les dades visibles i fresques han arribat als **10.557 ms**; la petició
-d’esdeveniments ha acabat als 10.445 ms. Salut i espais han costat 976 i
-1.178 ms, amb 4 ms de cua. S’han carregat 73 recursos compilats, 25 des de
-cache, amb 322.304 B transferits.
+Diagnostics continued without administrative authorization.
+Calendar and event routes now offer opt-in `Server-Timing` instrumentation
+enabled by `X-Gnosi-Calendar-Timing: 1`. It reports durations for queueing, credential resolution
+and HTTP without revealing credentials or calendar content. It propagates only the `CalendarTiming`
+context, leaving space and authentication contexts and query results unchanged.
+These inclusive timings can overlap. **Do not add them** to reconstruct the total.
+`cal_total` excludes middleware and response validation, so it covers only part of the HTTP duration.
 
-| Petició | Durada HTTP | Espera del servidor | Cua del navegador |
+All 35 calendar tests passed, including 9 new and 26 existing tests.
+The 9 new tests passed again after context propagation was narrowed.
+This rerun adds no unique cases. Ruff passed for 7 files, mypy for 6 source files
+and the selected diff passed whitespace checks. Backend activation took 178.8 s,
+separate from interface load time. The subsequent calendar run at the loopback address
+used data access and a temporary instrumented frontend copy.
+All HTTP responses were 200, with one calendar, two events and no errors.
+Fresh data became visible at **10,557 ms**. The events request finished at 10,445 ms.
+Health and spaces took 976 and 1,178 ms with a 4 ms queue.
+The browser loaded 73 built assets, 25 from cache, transferring 322,304 B.
+
+| Request | HTTP duration | Server wait | Browser queue |
 | --- | ---: | ---: | ---: |
-| Calendaris | 6.037 ms | 5.991 ms | 44 ms |
-| Esdeveniments | 7.244 ms | 7.193 ms | 45 ms |
+| Calendars | 6,037 ms | 5,991 ms | 44 ms |
+| Events | 7,244 ms | 7,193 ms | 45 ms |
 
-| Fase `Server-Timing` | Calendaris (ms) | Esdeveniments (ms) |
+| `Server-Timing` phase | Calendars (ms) | Events (ms) |
 | --- | ---: | ---: |
-| `cal_total` | 5.303,319 | 6.492,143 |
-| Cua del worker | 9,221 | 46,336 |
-| Integracions | 2,905 | 142,198 |
-| Lectura de calendaris/esdeveniments | 2.215,899 | 6.327,889 |
-| Filtrat de calendaris ocults a la base de dades | — | 5,467 |
-| Credencials | 824,473 | 692,416 |
-| Servei (`cal_service`, fase inclusiva) | 1.406,349 | 1.210,476 |
-| HTTP del proveïdor | 744,555 | 1.048,494 |
+| `cal_total` | 5,303.319 | 6,492.143 |
+| Worker queue | 9.221 | 46.336 |
+| Integrations | 2.905 | 142.198 |
+| Calendar and event reads | 2,215.899 | 6,327.889 |
+| Database filtering of hidden calendars | — | 5.467 |
+| Credentials | 824.473 | 692.416 |
+| Service (`cal_service`, inclusive phase) | 1,406.349 | 1,210.476 |
+| Provider HTTP | 744.555 | 1,048.494 |
 
-Aquestes fases inclusives i concurrents no són una partició del total. La
-mesura mostra trams locals que encara no queden explicats; tampoc permet
-atribuir la diferència entre l’espera del servidor i `cal_total`. No s’ha
-reproduït l’espera anterior de 47–52 s i no es demostra una millora integral
-atribuïble a aquesta instrumentació, que és diagnòstica. La causa dels pics
-continua oberta.
+Overlapping inclusive phases cannot partition the total.
+Some local intervals and the gap between server wait time and `cal_total` remain unexplained.
+The earlier 47–52 s wait did not recur. This diagnostic instrumentation cannot establish
+an end-to-end speedup. The cause of the spikes remains open.
 
-El mostreig Python dins del procés està implementat a
-`backend/utils/request_profile.py`, amb punts d’entrada al calendari i al graf.
-Al graf s’activa amb `X-Gnosi-Graph-Profile: 1`; als esdeveniments del calendari,
-amb `X-Gnosi-Calendar-Profile: 1` i també `X-Gnosi-Calendar-Timing: 1`.
-Hi ha un únic mostrejador simultani, limitat a 15 s a 20 Hz, que observa el
-fil principal i els workers registrats explícitament. Només agrega rutes de
-codi normalitzades, noms de funció i números de línia: no llegeix variables
-locals o globals, arguments, noms de fils ni contingut de l’usuari. No inclou
-traçat del correu i no requereix permisos administratius.
+In-process Python sampling is implemented in `backend/utils/request_profile.py`
+with calendar and graph entry points. Enable it for the graph with `X-Gnosi-Graph-Profile: 1`.
+For calendar events use both `X-Gnosi-Calendar-Profile: 1` and `X-Gnosi-Calendar-Timing: 1`.
+Only one sampler runs at a time, for up to 15 s at 20 Hz. It watches the main thread
+and explicitly registered workers. It aggregates normalized code paths, function names
+and line numbers only. It reads no local or global variables, arguments, thread names
+or user content. It excludes mail tracing and requires no administrator privileges.
 
-El fitxer `/tmp/gnosi-request-profile-<id>.json`, amb permisos `0600`, conté
-com a màxim 256 piles de fins a 32 frames, més el PID i l’inici monotònic.
-Es desa automàticament en acabar els 15 s encara que la petició continuï
-pendent; l’espera d’aturada està limitada a 250 ms. Si el fitxer ja és
-disponible quan acaba la ruta, la resposta n’indica l’identificador a
-`X-Gnosi-Request-Profile-Id`.
+The `/tmp/gnosi-request-profile-<id>.json` file has permissions `0600` and stores
+up to 256 stacks of at most 32 frames, plus the PID and monotonic start time.
+It saves automatically after 15 s even if the request is still pending.
+Shutdown waits at most 250 ms. If the file exists when the route finishes,
+the response supplies its identifier in `X-Gnosi-Request-Profile-Id`.
 
-La nova bateria ha passat **35 proves**: 6 del mostrejador, 9 de temps de
-calendari, 6 de peticions del graf i 14 de compressió. També han passat Ruff
-de 6 fitxers i mypy de 4. Aquesta bateria se solapa amb les anteriors i no
-s’afegeix sencera al recompte de proves úniques. L’última activació del backend
-ha acabat en 199,3 s, separats del temps de càrrega de la interfície, i la
-còpia temporal del frontend d’auditoria està preparada. L’instrument també s’ha
-corregit perquè inclogui les peticions anticipades que comencen abans del
-clic i acaben després.
+The new suite passed **35 tests** covering the sampler (6), calendar timing (9),
+graph requests (6) and compression (14). Ruff passed for 6 files and mypy for 4.
+The suite overlaps previous suites, so adding its full count would double-count cases.
+The latest backend activation took 199.3 s, measured separately from UI load time.
+A temporary audit frontend copy was ready. The measurement tool was also corrected
+to include prefetched requests that start before a click and finish after it.
 
-En la verificació real dels complements s’han vist 39 controls, tots
-habilitats: controls als 185 ms i dades als 710 ms. El catàleg ha trigat
-489 ms i els complements instal·lats 504 ms, amb HTTP 200. Al graf encara
-hi havia l’indicador de càrrega als 29.395 ms; una lectura posterior del DOM
-mostra 9 elements `canvas`, cap indicador de càrrega i cap error. No es va
-capturar l’instant final: aquesta comprovació confirma el resultat visual,
-però **no permet donar un temps exacte de càrrega del graf**.
+The live plugin check showed 39 controls, all enabled. Controls appeared at 185 ms
+and data at 710 ms. The catalog took 489 ms and installed plugins took 504 ms,
+both with HTTP 200. The graph still showed a loading indicator at 29,395 ms.
+A later DOM reading showed 9 `canvas` elements, no loading indicator and no errors.
+The finish time was missed. This confirms the visual outcome but **leaves the exact graph load time unknown**.
 
-En una nova lectura amb el mostrejador ja activat, el primer resultat visible
-del graf ha arribat als **19.949 ms**, amb 9 elements `canvas`, sense errors
-ni indicador de càrrega. `/api/graph` ha trigat 16.513 ms, amb 16.363 ms
-d’espera del servidor i 109 ms de cua al navegador. És una mesura diferent
-de la comprovació anterior sense instant final.
+A separate run with the sampler active showed the first visible graph result
+at **19,949 ms**, with 9 `canvas` elements, no errors and no loading indicator.
+`/api/graph` took 16,513 ms, including 16,363 ms of server wait and 109 ms
+in the browser queue. This reading is independent of the previous untimed completion.
 
-| Fase del graf | Durada inclusiva (ms) |
+| Graph phase | Inclusive time (ms) |
 | --- | ---: |
-| `graph` | 15.288,924 |
-| `node_cache_load` | 6.254,548 |
-| `revalidate` | 3.526,171 |
-| `input_sidecars` | 2.399,317 |
-| `input_contacts` | 1.287,776 |
-| `pages` | 1.406,984 |
-| `edges` | 1.698,292 |
-| `verify_inputs` | 1.939,740 |
-| `json` | 442,212 |
-| `gzip` | 486,480 |
+| `graph` | 15,288.924 |
+| `node_cache_load` | 6,254.548 |
+| `revalidate` | 3,526.171 |
+| `input_sidecars` | 2,399.317 |
+| `input_contacts` | 1,287.776 |
+| `pages` | 1,406.984 |
+| `edges` | 1,698.292 |
+| `verify_inputs` | 1,939.740 |
+| `json` | 442.212 |
+| `gzip` | 486.480 |
 
-La captura `/tmp/gnosi-request-profile-ox2798gk.json`, del procés 64601,
-s’ha completat sense permisos administratius: 39 mostres dins d’una finestra
-màxima de 15 s, 33 piles agregades i cap pila descartada. Els 50 ms són
-l’interval nominal; la freqüència real no ha estat constant. En 37 de les
-39 observacions del fil principal apareix el runner d’uvloop, amb execució
-interna en C que aquesta captura no resol: **no permet distingir repòs de
-treball en C**. Als workers hi ha 6 observacions de lectura/`stat` de
-`managed_metadata`, 4 de lectura SQL i 2 de descodificació de la cache JSON.
-Aquests recomptes no són durades ni es poden multiplicar per 50 ms per
-atribuir temps. Les fases de la taula també són inclusives i no s’han de
-sumar com una partició del total.
+The capture `/tmp/gnosi-request-profile-ox2798gk.json` from process 64601 completed
+without administrator rights. It contained 39 samples in a window of up to 15 s,
+33 aggregated stacks and no discarded stacks. The 50 ms interval was nominal.
+The actual rate varied. The main thread showed the uvloop runner in 37 of 39 observations.
+Its internal C execution is opaque to this capture, which **cannot distinguish idle time from work in C**.
+Workers yielded 6 observations of `managed_metadata` reads or `stat` calls, 4 SQL reads
+and 2 JSON cache decodes. Multiplying counts by 50 ms cannot establish durations.
+The table also shows inclusive times that cannot be summed as parts of the total.
 
-La captura posterior del calendari
-`/tmp/gnosi-request-profile-876xneks.json`, del mateix procés 64601, conté
-34 mostres, 19 piles agregades i cap pila descartada. Les 34 observacions
-del fil principal tornen a mostrar el runner en C, sense distingir repòs de
-treball natiu. Als workers s’han observat esperes del coordinador de tasques
-(31), del bloqueig de la cache de calendaris (12), de la resolució pendent
-de credencials (5) i d’autodetecció de cache antiga de Google dins de
-`_retrieve_discovery_doc` (5). Són observacions potencialment solapades,
-no segons ni parts additives del total.
+The subsequent calendar capture `/tmp/gnosi-request-profile-876xneks.json` from process 64601
+contained 34 samples, 19 aggregated stacks and no discarded stacks.
+All 34 main-thread observations again showed the C runner, leaving idle time and native work indistinguishable.
+Worker observations included waits for the task coordinator (31), the calendar cache lock (12),
+pending credential resolution (5) and legacy Google cache autodetection in `_retrieve_discovery_doc` (5).
+These counts can overlap. They cannot be treated as seconds or added to reconstruct the total.
 
-En aquesta lectura, la interfície del calendari ha arribat als **16.653 ms**.
-Calendaris ha costat 10.523 ms, amb 88 ms de cua i 10.431 ms d’espera del
-servidor; esdeveniments, 11.637 ms, amb 96 ms de cua i 11.539 ms d’espera.
+In this run the calendar UI appeared at **16,653 ms**.
+Calendars took 10,523 ms with 88 ms in the queue and 10,431 ms waiting for the server.
+Events took 11,637 ms with 96 ms in the queue and 11,539 ms waiting.
 
-| Fase `Server-Timing` | Calendaris (ms) | Esdeveniments (ms) |
+| `Server-Timing` phase | Calendars (ms) | Events (ms) |
 | --- | ---: | ---: |
-| `cal_total` | 7.426,349 | 8.582,591 |
-| Cua del worker | 96,196 | 2,795 |
-| Integracions | 98,037 | 209,282 |
-| Lectura de calendaris/esdeveniments | 7.308,173 | 8.252,931 |
-| Filtrat de calendaris ocults a la base de dades | — | 124,246 |
-| Credencials | 1.763,370 | 1.791,605 |
-| Servei (`cal_service`, fase inclusiva) | 4.415,920 | 4.029,862 |
-| HTTP del proveïdor | 2.604,519 | 967,321 |
+| `cal_total` | 7,426.349 | 8,582.591 |
+| Worker queue | 96.196 | 2.795 |
+| Integrations | 98.037 | 209.282 |
+| Calendar and event reads | 7,308.173 | 8,252.931 |
+| Database filtering of hidden calendars | — | 124.246 |
+| Credentials | 1,763.370 | 1,791.605 |
+| Service (`cal_service`, inclusive phase) | 4,415.920 | 4,029.862 |
+| Provider HTTP | 2,604.519 | 967.321 |
 
-Aquestes fases continuen sent inclusives. La diferència respecte de la
-durada HTTP no queda atribuïda per aquesta captura, i els temps entre
-lectures continuen variant.
+These phases remain inclusive. The capture leaves the gap relative to HTTP duration
+unexplained, and timings still vary between runs.
 
-S’han implementat dues correccions acotades: descodificar la cache JSON amb
-`pydantic_core`, amb alternativa de la biblioteca estàndard, i evitar
-expulsions repetides de la cache de metadades durant passades K2/N3 quan hi
-ha més de 512 sidecars, mantenint la capacitat de 512. El nombre de sidecars
-actual **no està confirmat**. Una prova sintètica del descodificador mostra
-aproximadament un 40% menys de CPU, amb temps real variable; no demostra que
-els 6,25 s de `node_cache_load` siguin temps de parseig. Una tercera correcció
-fa que `build` del client Google utilitzi `cache_discovery=False` i
-`static_discovery=True`. El codi local de `discovery.py` confirma que
-l’autodetecció de la cache precedia la lectura del document inclòs al paquet;
-aquest camí apareix a la captura. Això justifica eliminar aquella consulta
-innecessària, però no atribueix tota l’espera observada a aquesta funció.
+Two targeted fixes decode cached JSON with `pydantic_core` and a standard library fallback,
+and prevent repeated metadata cache evictions during K2/N3 passes above 512 sidecars,
+keeping capacity at 512. The current sidecar count **remains unconfirmed**.
+A synthetic decoder test showed about 40% less CPU use with variable elapsed time.
+It cannot establish how much of the 6.25 s in `node_cache_load` was parsing.
+A third fix makes Google client `build` use `cache_discovery=False` and `static_discovery=True`.
+Local `discovery.py` confirms that cache autodetection preceded the bundled document read.
+That path appeared in the capture, justifying removal of the unnecessary lookup.
+The evidence does not explain the entire wait.
 
-La bateria de 80 proves ha donat inicialment 75 resultats correctes i 5
-fallades de fixtures (4 de context manager d’escaneig i 1 de paràmetre d’un
-mock). Les fixtures s’han corregit i la repetició dels dos fitxers afectats
-ha passat els seus 35 casos, inclosos els 5 que havien fallat: el resultat
-final és de **80 casos únics correctes**, no 110. També han passat Ruff de
-7 fitxers, mypy de 3 i la comprovació del diff. El codi de les tres correccions
-està estable i validat i l’activació final del backend ha acabat en 185,3 s,
-separats de la durada de càrrega de les pàgines.
+The 80-test suite first returned 75 passes and 5 fixture failures, 4 from a scan context manager
+and 1 from a mock parameter. After fixture corrections, all 35 cases in the two affected files
+passed on rerun, including the 5 failures. The final count is **80 unique passing cases**.
+Counting reruns would inflate it to 110. Ruff passed for 7 files, mypy for 3 and the diff check passed.
+All three fixes were stable and validated. Final backend activation took 185.3 s,
+measured separately from page loads.
 
-Les primeres obertures directes amb les tres correccions actives s’han
-mesurat només amb `Server-Timing`, sense mostreig de piles. Els recursos
-compilats ja eren a la cache del navegador: 64 de 64 al graf i 73 de 73 al
-calendari, amb zero bytes transferits en aquests recursos. Per tant, no són
-mesures amb la cache de recursos del navegador buida.
+The first direct opens with all three fixes active used `Server-Timing` only, without stack sampling.
+The browser had already cached 64 of 64 built assets for the graph and 73 of 73 for the calendar.
+Transfers for those assets totaled zero bytes. These are warm asset cache measurements.
 
-| Obertura directa final | Graf | Calendari |
+| Final direct open | Graph | Calendar |
 | --- | ---: | ---: |
-| Primer resultat visible | 22.128 ms | 16.081 ms |
-| Dades fresques | — | 16.081 ms |
-| Final de les peticions necessàries | — | 15.882 ms |
-| Salut | 1.310 ms | 133 ms |
-| Espais | 2.894 ms | 534 ms |
-| Cua inicial de salut/espais | 2 ms | 2 ms |
+| First visible result | 22,128 ms | 16,081 ms |
+| Fresh data | — | 16,081 ms |
+| Required requests finished | — | 15,882 ms |
+| Health | 1,310 ms | 133 ms |
+| Spaces | 2,894 ms | 534 ms |
+| Initial health and spaces queue | 2 ms | 2 ms |
 
-El graf ha acabat sense errors ni indicador de càrrega. La seva petició ha
-retornat HTTP 200 en 13.856 ms, amb 13.746 ms d’espera del servidor i 3 ms
-de cua. La càrrega de la cache de nodes ha costat 338,287 ms: lectura
-16,732 ms, parseig 220,779 ms i hash 3,579 ms. L’observació anterior de
-6.254,548 ms tenia condicions diferents i mostreig activat: **aquesta
-comparació no demostra una millora causal de la càrrega total**.
+The graph finished without errors or a loading indicator.
+Its request returned HTTP 200 in 13,856 ms, including 13,746 ms waiting for the server
+and 3 ms in the queue. Loading the node cache took 338.287 ms, including 16.732 ms
+for reading, 220.779 ms for parsing and 3.579 ms for hashing.
+The earlier 6,254.548 ms observation used different conditions and active sampling.
+**This comparison cannot establish a causal improvement in overall load time.**
 
-| Fase final del graf | Durada inclusiva (ms) |
+| Final graph phase | Inclusive time (ms) |
 | --- | ---: |
-| `graph` | 11.136,317 |
-| `revalidate` | 4.772,679 |
-| `input_sidecars` | 1.158,005 |
-| `input_contacts` | 1.427,903 |
-| `input_suggestions` | 146,737 |
-| `pages` | 1.011,945 |
-| `edges` | 1.208,925 |
-| `project` | 1.849,321 |
-| `verify_inputs` | 1.459,192 |
-| `json` | 1.235,445 |
-| `gzip` | 378,968 |
+| `graph` | 11,136.317 |
+| `revalidate` | 4,772.679 |
+| `input_sidecars` | 1,158.005 |
+| `input_contacts` | 1,427.903 |
+| `input_suggestions` | 146.737 |
+| `pages` | 1,011.945 |
+| `edges` | 1,208.925 |
+| `project` | 1,849.321 |
+| `verify_inputs` | 1,459.192 |
+| `json` | 1,235.445 |
+| `gzip` | 378.968 |
 
-Al calendari, el llistat ha costat 13.387 ms, amb 8 ms de cua i 13.377 ms
-d’espera del servidor. Esdeveniments ha costat 14.252 ms, amb 24 ms de cua
-i 14.227 ms d’espera del servidor.
+Listing calendars took 13,387 ms, with 8 ms in the queue and 13,377 ms waiting for the server.
+Events took 14,252 ms, with 24 ms in the queue and 14,227 ms waiting for the server.
 
-| Fase final `Server-Timing` | Calendaris (ms) | Esdeveniments (ms) |
+| Final `Server-Timing` phase | Calendars (ms) | Events (ms) |
 | --- | ---: | ---: |
-| `cal_total` | 10.494,416 | 11.513,481 |
-| Cua del worker | 0,899 | 87,681 |
-| Integracions | 227,858 | 177,671 |
-| Lectura de calendaris/esdeveniments | 9.827,250 | 11.247,108 |
-| Filtrat de calendaris ocults a la base de dades | — | 118,618 |
-| Credencials | 394,340 | 443,186 |
-| Servei (`cal_service`, fase inclusiva) | 5.402,739 | 5.660,345 |
-| HTTP del proveïdor | 4.009,729 | 899,131 |
+| `cal_total` | 10,494.416 | 11,513.481 |
+| Worker queue | 0.899 | 87.681 |
+| Integrations | 227.858 | 177.671 |
+| Calendar and event reads | 9,827.250 | 11,247.108 |
+| Database filtering of hidden calendars | — | 118.618 |
+| Credentials | 394.340 | 443.186 |
+| Service (`cal_service`, inclusive phase) | 5,402.739 | 5,660.345 |
+| Provider HTTP | 4,009.729 | 899.131 |
 
-Les fases són inclusives i no s’han de sumar. `cal_service` inclou la capa
-d’accés, la importació de discovery abans de les credencials imbricades i
-la construcció del client; **no és una mesura exclusiva de `build`**. No
-s’atribueixen els aproximadament 5,5 s sencers a construir el client.
-Aquestes lectures mantenen esperes rellevants al servidor i no demostren
-una millora global ni l’objectiu de 0,5 s.
+These phases overlap and must be read separately. `cal_service` includes the access layer,
+the discovery import before nested credential resolution and client construction.
+**It does not isolate `build`.** The full interval of roughly 5.5 s cannot be attributed
+to constructing the client. Significant server waits remain, with no demonstrated
+overall improvement or attainment of the 0.5 s target.
 
-En la navegació final amb dades ja carregades, el graf ha estat visible als
-**7.447 ms**, amb 9 elements `canvas`, sense errors ni indicador de càrrega.
-L’API ha retornat HTTP 200 en 6.410 ms, amb 8 ms de cua i 6.319 ms d’espera
-del servidor.
+During final navigation with data already loaded, the graph became visible at **7,447 ms**,
+with 9 `canvas` elements, no errors and no loading indicator.
+The API returned HTTP 200 in 6,410 ms, including 8 ms in the queue
+and 6,319 ms waiting for the server.
 
-| Fase del graf en calent | Durada inclusiva (ms) |
+| Warm graph phase | Inclusive time (ms) |
 | --- | ---: |
-| `graph` | 4.305,445 |
-| `revalidate` | 4.162,823 |
-| `input_sidecars` | 1.075,912 |
-| `input_contacts` | 943,582 |
-| `input_suggestions` | 50,621 |
-| `json` | 1,938 |
-| `gzip` | 0,063 |
+| `graph` | 4,305.445 |
+| `revalidate` | 4,162.823 |
+| `input_sidecars` | 1,075.912 |
+| `input_contacts` | 943.582 |
+| `input_suggestions` | 50.621 |
+| `json` | 1.938 |
+| `gzip` | 0.063 |
 
-El calendari en calent ha mostrat els dos esdeveniments als **398 ms**, però
-les dades fresques han arribat als **5.392 ms**, amb final de les peticions
-necessàries als 5.372 ms. Calendaris ha costat 4.963 ms i esdeveniments
-5.048 ms; totes les API han retornat HTTP 200 i no hi havia errors. Aquesta
-diferència entre visibilitat i frescor es manté explícita.
+The warm calendar showed two events at **398 ms**. Fresh data arrived at **5,392 ms**,
+with required requests finishing at 5,372 ms. Calendars took 4,963 ms and events 5,048 ms.
+All APIs returned HTTP 200 without errors. Visibility and freshness remain separate measures.
 
-La vista final s’ha deixat al calendari mensual de l’adreça accessible
-`127.0.0.1`, sense consulta d’auditoria: 24 esdeveniments, un mes, cap alerta
-ni indicador d’estat, sense Login ni instrumentació. La comprovació anterior
-de `localhost` mostrava correctament Login. No s’han fet accions
-d’autenticació. S’ha restaurat l’HTML de la còpia nativa, s’ha retirat el
-script temporal de temps i s’han eliminat només les dues captures creades,
-`ox2798gk` i `876xneks`; els artefactes temporals de treball i execució han
-quedat nets.
+The final view was the monthly calendar at the accessible `127.0.0.1` address
+without the audit query, showing 24 events in one month with no alerts, status indicators,
+Login or instrumentation. The earlier `localhost` check correctly showed Login.
+No authentication actions were taken. Cleanup restored the native copy's HTML,
+removed the temporary timing script and deleted only the two captures created,
+`ox2798gk` and `876xneks`. Temporary work and runtime artifacts were cleared.
 
-La comprovació final de transport confirma HTTPS a `localhost` amb HTTP 200,
-verificació TLS correcta (`verify=0`), HTML `no-cache` i cap instrumentació.
-HTTP retorna 307 cap a `https://localhost:5173/`. Un recurs compilat retorna
-200 amb `public, max-age=31536000, immutable`. L’ús de swap observat era de
-18.739,81 MiB (18,30 GiB): és context del sistema, **no prova causal** dels
-temps de càrrega. Una lectura posterior de `vm_stat` durant 5,02 s, amb
-pàgines de 16 KiB, confirma swap actiu: entrades de 85,73 MiB/s, sortides
-de 81,97 MiB/s, compressió de 277,09 MiB/s i descompressió de 318,46 MiB/s.
-Acredita activitat en aquell interval, sense atribuir-hi tota la latència
-dels endpoints; no s’ha aturat cap altra aplicació. S’ha identificat la possibilitat de reutilitzar text
-immutable de l’esquema, però no s’ha implementat ni acreditat com a cost
-principal; no és un bloqueig d’autorització.
+The final transport check confirmed HTTPS at `localhost` with HTTP 200,
+successful TLS verification (`verify=0`), `no-cache` HTML and no instrumentation.
+HTTP redirected with 307 to `https://localhost:5173/`.
+A built asset returned 200 with `public, max-age=31536000, immutable`.
+Observed swap use of 18,739.81 MiB (18.30 GiB) provides system context
+but **cannot establish causation** for load times. A later `vm_stat` reading
+over 5.02 s with 16 KiB pages confirmed active swapping, with 85.73 MiB/s in,
+81.97 MiB/s out, 277.09 MiB/s compressed and 318.46 MiB/s decompressed.
+This establishes activity in that interval without explaining all endpoint latency.
+Other applications continued running. Reusing immutable schema text emerged as a possibility.
+It remains unimplemented and unproven as a major cost. Authorization is no obstacle.
 
-### Tancament d’aquesta fase: verificació completada, objectiu parcial
+### Phase closeout with verification complete and the target partially met <span id="tancament-daquesta-fase-verificacio-completada-objectiu-parcial" data-section-alias=""></span>
 
-- Recuperació de sessió invàlida: proves, tipus, ESLint, compilació i activació
-  verificats; cas real de sessió invàlida no exercitat.
-- Indicació d’autenticació del servidor a App: compilació, límits de mida,
-  tipus, 17 proves inicials, una prova d’integració, activació i pantalla Login
-  al navegador verificats; ESLint de la nova prova també verificat.
-- Instrumentació optativa de temps del calendari: implementació, proves,
-  Ruff, mypy, activació i mesura real amb accés a dades verificats.
-- Mostreig Python optatiu dins del procés: implementació, 35 proves de la
-  bateria, Ruff, mypy, activació i captures del graf i calendari verificats.
-  Els trams locals no explicats continuen oberts.
-- Correccions de descodificació JSON, admissió a la cache de metadades i
-  descobriment estàtic de Google: implementades, 80 proves úniques, Ruff,
-  mypy, diff i activació verificats. Primeres obertures directes mesurades
-  sense mostreig i navegacions en calent verificades.
-- Transport HTTPS, redirecció HTTP i cache immutable de recursos verificats.
-- Neteja final dels elements temporals d’auditoria i restauració de la vista
-  mensual completades. La latència general continua per sobre de 0,5 s;
-  l’estat de l’objectiu es manté parcial.
+- Invalid session recovery passed tests, type checks, ESLint, build and activation.
+  A live invalid session remains untested.
+- App handling of the server authentication signal passed build, size limits,
+  type checks, 17 initial tests, one integration test, activation and the browser Login check.
+  ESLint also passed for the new test.
+- Opt-in calendar timing passed implementation review, tests, Ruff, mypy,
+  activation and live measurement with data access.
+- Opt-in in-process Python sampling passed implementation review, 35 suite tests,
+  Ruff, mypy, activation and graph and calendar captures. Unexplained local intervals remain open.
+- The JSON decoding, metadata cache admission and static Google discovery fixes passed
+  80 unique tests, Ruff, mypy, diff and activation checks. Verification covered direct
+  first opens without sampling and subsequent warm navigations.
+- HTTPS transport, HTTP redirection and immutable asset caching were verified.
+- Temporary audit items were cleared and the monthly view restored.
+  Overall latency remains above 0.5 s, leaving the target partially met.
 
-## Correcció de les esperes observades a l’adreça habitual
+## Addressing delays at the usual address <span id="correccio-de-les-esperes-observades-a-ladreca-habitual" data-section-alias=""></span>
 
-El servei habitual de `https://localhost:5173` serveix ara una còpia independent
-de la compilació, amb la mateixa API i el mateix certificat. Les eines de
-transformació de desenvolupament ja no intervenen en cada navegació. El mode
-de desenvolupament continua disponible de manera explícita. L’instantani inclou
-els fitxers enllaçats, conserva els recursos durant altres compilacions i
-s’elimina en aturar el procés que el posseeix.
+The regular service at `https://localhost:5173` now serves an independent build copy
+with the same API and certificate. Navigation bypasses the development transformation tools.
+Development mode remains available explicitly. The snapshot includes linked files,
+retains assets during other builds and disappears when its owning process stops.
 
-En aquesta passada s’han eliminat altres treballs repetits:
+This pass removed other repeated work.
 
-- La resolució simultània d’una identitat d’espai espera una mateixa tasca
-  asíncrona; els seguidors no ocupen fils bloquejats. Comprovar una carpeta
-  existent ja no intenta crear-la de nou.
-- La ruta pública de salut no resol l’espai indicat per galeta, capçalera o
-  consulta: respon amb la instantània global d’arrencada. Només s’exclou aquesta
-  ruta GET exacta; la resta conserva la resolució i els controls d’accés.
-- L’autodetecció de la política d’accés comparteix la lectura en curs. Els
-  seguidors HTTP esperen al bucle asíncron; la caducitat continua sent de cinc
-  segons des de l’inici. Un reset retira la generació anterior i les variables
-  explícites es tornen a comprovar abans de retornar. Les sessions DB explícites
-  mantenen la comprovació fresca i un error continua exigint autenticació.
-- La preparació de directoris de configuració reutilitza durant 30 segons
-  comprovacions correctes, amb un límit de 256 rutes; errors i canvis de selecció
-  conserven els reintents. Les lectures directes de rutes mantenen la reparació.
-- El graf revalida les fonts als 30 segons i conserva la resposta codificada
-  quan no han canviat. La cache persistent de nodes verifica la revisió semàntica
-  i el resum del JSON real. Només les lectures completes poden certificar-la.
-  Les metadades laterals petites i correctes es reutilitzen després de comprovar
-  la seva identitat i dates; els errors no es retenen.
-- El navegador demana l’índex global només quan els filtres de camps el necessiten,
-  amb consultes separades per espai. Sigma rep la projecció i els filtres abans
-  d’indexar-la; la data inicial ja no reinicia immediatament la física del graf.
-- Fotos valida el conjunt complet de 57.150 entrades persistides i prepara rutes
-  només per als elements seleccionats. Filtres i ordenacions encara recorren
-  totes les dades quan cal. L’arbre comparteix lectures simultànies i limita
-  globalment a quatre les exploracions de directoris, sense retenir resultats
-  completats d’una petició a l’altra.
-- Google Calendar comparteix només la lectura de credencials que encara està
-  en curs per al mateix compte i revisió. Cada consumidor construeix el seu
-  client. Llegir la ruta local dels recordatoris ja no carrega la configuració
-  de l’espai ni prepara directoris.
+- Concurrent requests resolving a space identity await the same asynchronous task.
+  Followers leave threads free. Checking an existing folder skips creation.
+- The public health route answers with the global startup snapshot, skipping space
+  resolution from the cookie, header or query. This exemption covers only that exact
+  GET route. All other routes retain resolution and access controls.
+- Access policy autodetection shares an in-flight read. HTTP followers wait on the
+  asynchronous loop. Expiry remains five seconds from the start. A reset retires the
+  prior generation. Explicit variables are checked again before returning.
+  Explicit DB sessions still perform a fresh check and errors still require authentication.
+- Configuration directory setup reuses successful checks for 30 seconds for up to 256 paths.
+  Errors and selection changes retain retries. Direct path reads retain repair behavior.
+- The graph revalidates sources after 30 seconds and keeps the encoded response
+  when they are unchanged. The persistent node cache verifies the semantic revision
+  and digest of the actual JSON. Only complete reads can certify it. Small valid
+  sidecars are reused after identity and timestamp checks. Errors are discarded.
+- The browser requests the global index only for field filters that need it,
+  with separate queries per space. Sigma receives the projection and filters
+  before indexing. The initial date no longer immediately restarts graph physics.
+- Photos validates all 57,150 persisted entries and prepares paths only for selected items.
+  Filtering and sorting still traverse all data when needed. The tree shares concurrent reads
+  and caps directory scans at four globally. Completed results expire between requests.
+- Google Calendar shares only an in-progress credential read for the same account
+  and revision. Each consumer builds its own client. Reading the local reminders path
+  skips space configuration loading and directory preparation.
+- Calendar keeps a full local source snapshot per space and revalidates it on every open.
+  Available events appear during the refresh, accompanied by an activity indicator.
+  A partial response preserves the last complete snapshot. Errors remain visible with a retry option.
+  A first partial response can show useful notes. Queries, reminders and late invalidations
+  stay separate per space. The external freshness interval remains 30 seconds.
 
-- El calendari conserva una instantània completa de les fonts locals per espai
-  i la revalida a cada obertura. Els esdeveniments ja disponibles es mostren
-  mentre arriba l’actualització, identificada amb un indicador d’activitat.
-  Una resposta parcial no substitueix l’última instantània completa; els errors
-  continuen visibles amb reintent. La primera resposta parcial pot mostrar
-  notes útils. Les consultes, els recordatoris i les invalidacions tardanes
-  queden separats per espai, sense ampliar els 30 segons de frescor externa.
+The final 36 calendar tests covered an actual FullCalendar remount with four deferred responses,
+stale data in the same range, partial errors, space changes and late mutations.
+They passed after replacing a cancellation API missing from jsdom with a controller
+that cleans up listeners and timers.
 
-Les 36 proves finals del calendari cobreixen el remuntatge real de FullCalendar
-amb quatre respostes ajornades, dades envellides del mateix rang, errors parcials,
-canvis d’espai i mutacions tardanes. Han passat després de substituir una API de
-cancel·lació absent a jsdom per un controlador amb neteja de listener i temporitzador.
+Validation covered 35 calendar, reminder and identity tests, 29 Photos tests and 32 graph UI tests.
+The two timeline tests were repeated after the final adjustment to their waits.
+Graph persistence and revalidation suites also passed, along with 124 startup script tests,
+18 native snapshot tests and 21 Vite configuration tests.
+Full UI type checking, ESLint, mypy for the modified modules and the build with contract
+and size checks all passed. Initial static size remained 538,828 B.
+The latest suite added 116 access policy, health and routing checks.
+Mypy also passed for the three modules involved.
 
-Validació d’aquesta passada: 35 proves de calendari/recordatoris/identitat,
-29 de Fotos i 32 de graf a la interfície. Les dues proves de línia temporal
-s’han repetit després de l’últim ajust de les seves esperes. Han passat també
-les bateries de persistència/revalidació del graf, les 124 proves dels scripts
-d’arrencada, les 18 d’instantani natiu i les 21 de configuració de Vite.
-La comprovació completa de tipus de la interfície, ESLint, Mypy dels mòduls
-modificats i la compilació amb els controls de contracte i mida són correctes.
-La mida estàtica inicial continua en 538.828 B. La darrera bateria afegeix
-116 comprovacions de política d’accés, salut i encaminament; Mypy dels tres
-mòduls implicats també és correcte.
+### Calendar verification with data continuity <span id="comprovacio-del-calendari-amb-continuitat-de-dades" data-section-alias=""></span>
 
-### Comprovació del calendari amb continuïtat de dades
-
-| Component | Visible amb dades disponibles | Actualització completa |
+| Component | Visible with available data | Full refresh |
 | --- | --- | --- |
-| Calendari, tres reobertures | 0,306 / 0,210 / 0,212 s | 0,658 / 0,639 / 1,744 s |
-| Graf complet | 1,618 s | 1,618 s |
-| Complements instal·lats | 0,179 s | 0,421 s |
-| Planificació, 67 controls i 834 opcions | 0,843 s | 0,843 s |
-| Fotos amb índex vigent, 50 elements i tres imatges visibles | 0,525 s | 0,525 s |
+| Calendar, three reopens | 0.306 / 0.210 / 0.212 s | 0.658 / 0.639 / 1.744 s |
+| Full graph | 1.618 s | 1.618 s |
+| Installed plugins | 0.179 s | 0.421 s |
+| Planning, 67 controls and 834 options | 0.843 s | 0.843 s |
+| Photos with current index, 50 items and three visible images | 0.525 s | 0.525 s |
 
-Les reobertures del calendari han mostrat els esdeveniments mentre s’actualitzaven
-les fonts, amb dos esdeveniments a la vista diària i 24 a la mensual. La primera
-obertura del document ha necessitat 8,084 s i queda separada d’aquestes mesures.
-Uns 1,6 s de les dues peticions inicials transcorren abans de `requestStart`;
-no es compten com a temps de servei del backend ni se’n dona per provada la causa.
-La mesura del formulari exigeix totes les opcions: tenir els controls buits als
-0,193 s no és càrrega completa.
+Reopening Calendar showed events while sources refreshed, with two events in the daily view
+and 24 in the monthly view. The first document open took 8.084 s and is recorded separately.
+About 1.6 s of the two initial requests elapsed before `requestStart`.
+That time falls outside backend service time and its cause remains unproven.
+The form measurement requires every option. Empty controls at 0.193 s marked only partial loading.
 
-La prova ha detectat un altre límit concret a Fotos: l’índex anterior caducava
-al voltant de les 21:57, després de 24 hores. La mateixa clau d’índex ha necessitat
-113,6 s per reindexar les 57.150 entrades, acabant a les 22:04:03. La validació de
-les files és correcta i no hi ha canvi de clau; el bloqueig prové de l’escaneig
-síncron quan venç el termini. La primera visita de Fotos queda registrada com a
-incompleta al navegador; la mostra de 0,525 s és posterior a la reindexació.
+This test exposed another specific limit in Photos. The previous index expired around 21:57
+after 24 hours. Reindexing 57,150 entries under the same index key took 113.6 s
+and finished at 22:04:03. Row validation passed and the key was unchanged.
+The synchronous scan at expiry caused the blockage. The first browser visit to Photos
+is recorded as incomplete. The 0.525 s sample came after reindexing.
 
-La sèrie conserva el pic complet de 22,384 s del graf: diverses peticions de
-configuració i dades van esperar uns 21 s. Un altre intent de graf es va abandonar
-abans de rebre l’API i queda identificat com a incomplet. Durant la revisió, les
-dades del graf van passar de 2.509 nodes / 7.250 arestes a 3.237 / 7.244, amb un
-resum diferent i reconstrucció verificada; aquesta petició d’11,321 s no és una
-mesura de reutilització sobre dades immutables. La revalidació anterior sense
-canvis havia costat 1,756 s. No s’ha inspeccionat l’origen concret del canvi de
-dades ni s’atribueixen causalment els pics a una única observació de memòria.
+The series retains the full 22.384 s graph spike. Several configuration and data requests
+waited about 21 s. Another graph attempt was abandoned before the API response and is marked incomplete.
+During review the graph changed from 2,509 nodes and 7,250 edges to 3,237 and 7,244 respectively.
+The digest changed and a rebuild was verified. The 11.321 s request therefore cannot measure
+reuse of unchanged data. Earlier revalidation without changes took 1.756 s.
+The origin of the data change was outside the investigation.
+A single memory observation cannot explain the spikes.
 
-El compte de correu continua fora de l’abast. Les sèries de les seccions següents
-són històriques i no descriuen totes aquesta última activació.
+The mail account remained out of scope. The following historical series span multiple activations.
 
-### Correcció de la caducitat diària de Fotos
+### Fix for daily Photos index expiry <span id="correccio-de-la-caducitat-diaria-de-fotos" data-section-alias=""></span>
 
-La ruta de Fotos retorna ara l’últim índex complet quan venç el termini de
-24 hores i encarrega l’actualització a dos treballadors, amb un màxim de vuit
-tasques en curs o pendents. Les peticions de la mateixa clau comparteixen la
-tasca. La primera exploració d’una biblioteca sense índex encara ha d’acabar
-abans de mostrar-ne les dades.
+After 24 hours the Photos route now returns the last complete index and delegates refresh
+to two workers, allowing at most eight running or pending tasks.
+Requests for the same key share a task. A library without an index still needs
+a complete first scan before data can appear.
 
-La interfície identifica l’actualització, conserva les fotos davant d’un error
-i permet reintentar després del termini indicat. Comprova el resultat cada cinc
-segons, com a màxim 60 vegades. Canviar d’espai, carpeta o filtre cancel·la les
-lectures de la selecció anterior. Si l’índex canvia durant la paginació, recupera
-el conjunt ja carregat i el substitueix complet: no barreja versions. Un cursor
-de posició independent dels elements retornats permet avançar encara que alguns
-fitxers hagin desaparegut.
+The UI signals the refresh, keeps photos visible on failure and allows retry after
+the stated interval. It checks the result every five seconds up to 60 times.
+Changing space, folder or filter cancels reads for the previous selection.
+If the index changes during pagination, the UI retrieves and replaces the entire
+loaded set to keep versions separate. A position cursor independent of returned items
+allows progress even when some files have disappeared.
 
-Una exploració parcial no es publica com a índex complet. La persistència és
-atòmica i les invalidacions impedeixen que una tasca antiga torni a publicar.
-Si falla l’escriptura de cache, una exploració completa continua disponible en
-memòria. Els índexs històrics conserven el format i passen validació estructural;
-el format antic no permet demostrar retrospectivament que una exploració no
-fos parcial.
+Only complete scans can publish a full index. Persistence is atomic and invalidation
+prevents an older task from republishing. A complete scan remains available in memory
+if the cache write fails. Historical indexes retain their format and pass structural validation.
+The old format cannot establish retrospectively whether a scan was complete.
 
-Validació final d’aquesta correcció: **70 proves de servidor i 45 de la
-interfície**, Mypy de cinc mòduls, tipus dels fitxers afectats i dependències,
-i ESLint correctes. Les dues proves de capçaleres i cursor s’han repetit després
-de l’últim ajust de tipus. La compilació final ha passat en 50,72 s, amb els
-controls de contracte, idiomes i mida; la mida estàtica inicial continua en
-538.828 B. La caducitat, les exploracions lentes, els errors i les invalidacions
-s’han provat amb dades aïllades. No s’ha alterat ni fet caducar expressament
-l’índex real per repetir l’escaneig de 113,6 s.
+Final validation passed **70 server and 45 UI tests**, mypy on five modules,
+type checks for affected files and dependencies, and ESLint.
+The two header and cursor tests ran again after the last type adjustment.
+The final build passed in 50.72 s with contract, language and size checks.
+Initial static size remained 538,828 B. Isolated data covered expiry, slow scans,
+errors and invalidations. The live index was left intact without forcing expiry
+to repeat the 113.6 s scan.
 
-La correcció està activada al servidor natiu i a la interfície compilada amb
-HTTPS verificat. La consulta HTTP real retorna 50 elements de 57.150, estat
-`fresh`, revisió present i cursor 50, en 0,702 s. La comprovació visible ha
-mostrat les 50 targetes i les tres imatges visibles carregades, sense errors.
+The fix was activated in the native server and built UI with verified HTTPS.
+The live HTTP query returned 50 of 57,150 items, `fresh` status, a revision and
+cursor 50 in 0.702 s. Visual verification showed all 50 cards and the three visible
+images loaded without errors.
 
-| Comprovació final després de l’activació | Visible amb dades | Actualització completa |
+| Final check after activation | Visible with data | Full refresh |
 | --- | --- | --- |
-| Fotos, primera obertura del document | 29,128 s | 29,128 s |
-| Calendari, primera visita d’aquesta sessió | 19,976 s | 19,976 s |
-| Fotos, reobertura | 1,982 s | 1,982 s |
-| Calendari, reobertura | 0,484 s | 6,160 s |
+| Photos, first document open | 29.128 s | 29.128 s |
+| Calendar, first visit this session | 19.976 s | 19.976 s |
+| Photos, reopen | 1.982 s | 1.982 s |
+| Calendar, reopen | 0.484 s | 6.160 s |
 
-Aquesta passada confirma la funcionalitat però **no resol els pics generals
-de latència**. La primera petició de salut ha inclòs 3,712 s abans de
-`requestStart` i 8,332 s fins al primer byte; el catàleg d’espais ha trigat
-11,570 s des de `requestStart` al primer byte. Les lectures de Fotos no comencen
-fins als 20,734 s. Les fonts locals del primer calendari han necessitat 5–7 s
-i les lectures externes 16–18 s. Les mesures lentes es conserven i no es
-substitueixen per les reobertures més ràpides. El calendari reobert sí que mostra
-les dades anteriors durant l’actualització, tal com es pretenia.
+This pass confirms functionality. **General latency spikes remain unresolved.**
+The initial health request included 3.712 s before `requestStart` and 8.332 s to first byte.
+The spaces catalog took 11.570 s from `requestStart` to first byte.
+Photos reads began at 20.734 s. First calendar load took 5–7 s for local sources
+and 16–18 s for external reads. The record retains the slow results alongside faster reopens.
+As intended, the reopened calendar showed previous data during refresh.
 
-Una comprovació posterior de només lectura ha retornat sis respostes de salut
-200: 104–361 ms directament i 189–857 ms a través del frontal, amb 55–708 ms de
-negociació TLS. No ha reproduït l’espera de vuit segons. El Mac mostrava
-19,18 GiB de swap, 60–64 MiB de memòria lliure i 7,1–7,5 GiB al compressor.
-Entre dues lectures han augmentat 5,58 GiB les entrades de swap i 4,98 GiB les
-sortides; són diferències entre mostres, no taxes per segon. La pressió de
-memòria és compatible amb pauses globals, però no demostra la causa dels pics
-ni identifica una altra correcció concreta del codi.
+A later read-only check returned six 200 health responses in 104–361 ms directly
+and 189–857 ms through the frontend, including 55–708 ms of TLS negotiation.
+The eight-second wait did not recur. The Mac showed 19.18 GiB of swap,
+60–64 MiB free memory and 7.1–7.5 GiB in the compressor.
+Between readings, swap-ins increased by 5.58 GiB and swap-outs by 4.98 GiB.
+Those differences cover the interval between samples and cannot be read as per-second rates.
+Memory pressure is consistent with system-wide pauses. The observations neither establish
+the cause of the spikes nor identify another specific code fix.
 
-La instrumentació temporal s’ha retirat i s’ha restaurat el document compilat.
-HTTPS retorna 200 amb verificació del certificat correcta; HTTP retorna 307
-cap a HTTPS conservant el camí i la consulta. El document final no conté el
-client de desenvolupament ni el script de mesura; el navegador no conserva
-l’atribut de l’auditoria després de recarregar l’adreça neta.
+Cleanup removed temporary instrumentation and restored the built document.
+HTTPS returned 200 with successful certificate verification.
+HTTP returned 307 to HTTPS, preserving path and query.
+The final document contained neither the development client nor the timing script.
+Reloading the clean address cleared the browser's audit attribute.
 
-## Continuació: bloquejos del servidor i recàrregues
+## Follow-up on server stalls and reloads <span id="continuacio-bloquejos-del-servidor-i-recarregues" data-section-alias=""></span>
 
-Una captura nativa de 30 segons durant la càrrega del calendari ha recollit
-51 respostes de salut correctes, amb mediana de 32 ms i màxim de 853 ms. El fil
-principal estava esperant esdeveniments de xarxa en 1.674 de 2.644 mostres;
-també hi havia esperes pel GIL. La captura no ha reproduït la pausa llarga
-anterior. Els frames imbricats de les piles no són temps independents que es
-puguin sumar.
+A 30-second native capture during calendar loading collected 51 successful health responses
+with a median of 32 ms and a maximum of 853 ms. The main thread waited for network events
+in 1,674 of 2,644 samples. GIL waits also occurred. The earlier long pause did not recur.
+Nested stack frames overlap in time and cannot be summed.
 
-S’han corregit dos bloquejos demostrables amb proves sintètiques: la notificació
-síncrona d’un error podia retenir el fil principal mentre escrivia fitxers,
-SQLite o cridava la notificació nativa; l’inici diferit del planificador també
-hi feia I/O. Ara totes dues operacions s’executen en un treballador. La
-cancel·lació de l’inici espera que el treballador acabi abans d’aturar el
-planificador, per evitar un inici posterior a l’aturada. Es conserven el context
-de l’espai i la resposta 500 sense contingut privat. Han passat 14 proves i
-Mypy dels dos mòduls. Els canvis ja estan activats; no es presenten com a causa
-provada del pic anterior.
+Synthetic tests demonstrated two sources of blocking. Synchronous error reporting
+could hold the main thread while writing files, accessing SQLite or invoking native
+notifications. Deferred scheduler startup also performed I/O there.
+Both operations now run on a worker. Startup cancellation waits for the worker
+to finish before stopping the scheduler, preventing a start after shutdown.
+Space context and the 500 response without private content are preserved.
+All 14 tests and mypy for both modules passed. The changes are active.
+The cause of the previous spike remains unproven.
 
-La recàrrega del calendari amb la versió anterior ha fet **121 consultes de
-recursos compilats**, totes amb transferència indicada pel navegador: 36.300 B
-de transferència agregada i 1.488.184 B de contingut descodificat. El recurs
-inicial retornava `Cache-Control: no-cache`. El calendari ha mostrat dos
-esdeveniments als 10,838 s, amb l’última lectura necessària als 10,613 s.
+Reloading Calendar on the earlier version issued **121 built asset requests**.
+The browser reported transfers for every request, totaling 36,300 B transferred
+and 1,488,184 B of decoded content. The initial asset returned `Cache-Control: no-cache`.
+Calendar showed two events at 10.838 s. The last required read finished at 10.613 s.
 
-La compilació inclou ara el manifest de Vite i el servidor reconeix exactament
-els seus recursos amb hash. Només aquests fitxers públics poden usar cache
-immutable en GET/HEAD i respostes 200, 206 o 304. HTML, API, recursos inexistents,
-altres mètodes i reescriptures cap a HTML queden exclosos. Un canvi de contingut
-produeix una URL diferent. Un instantani antic sense manifest conserva la
-política anterior. Han passat 45 proves, inclosa una integració amb Vite real,
-la comprovació de tipus dels fitxers afectats i ESLint.
+The build now includes the Vite manifest. The server matches its hashed assets exactly.
+Only these public files qualify for immutable caching on GET/HEAD with 200, 206 or 304 responses.
+HTML, APIs, missing assets, other methods and rewrites to HTML remain excluded.
+Content changes produce a new URL. Older snapshots without a manifest retain the previous policy.
+All 45 tests passed, including a real Vite integration, as did affected file type checks and ESLint.
 
-La versió està activada amb HTTPS verificat. La compilació completa ha passat
-en 13,15 s; el canvi final de la guarda de capçaleres només afecta el middleware
-que es carrega en arrencar preview. Després d’aquest ajust s’han repetit les
-45 proves, incloses dues compilacions mínimes reals, tipus i ESLint.
+The version was activated with verified HTTPS. The full build passed in 13.15 s.
+The final header guard change affects only middleware loaded at preview startup.
+After this adjustment, verification repeated all 45 tests, including two real minimal builds,
+along with type checks and ESLint.
 
-| Document del calendari | Amb dades i actualització completa | Recursos compilats reutilitzats | Transferència d’aquests recursos |
+| Calendar document | Data and full refresh | Built assets reused | Bytes transferred for these assets |
 | --- | --- | --- | --- |
-| Abans de la nova política | 10,838 s | 0 de 121 | 36.300 B |
-| Primera recepció de les noves capçaleres | 4,852 s | 0 de 121 | 497.910 B |
-| Recàrrega posterior | 1,178 s | 121 de 121 | 0 B |
-| Segona recàrrega posterior | 1,218 s | 121 de 121 | 0 B |
+| Before the new policy | 10.838 s | 0 of 121 | 36,300 B |
+| First receipt of new headers | 4.852 s | 0 of 121 | 497,910 B |
+| Subsequent reload | 1.178 s | 121 of 121 | 0 B |
+| Second subsequent reload | 1.218 s | 121 of 121 | 0 B |
 
-Les tres visites finals mostren dos esdeveniments i cap error. La reutilització
-dels 121 recursos sense transferència està comprovada directament. La durada
-total també inclou les dades: l’API d’esdeveniments passa de 2,365 s a 0,199 i
-0,224 s en les dues recàrregues, amb dades ja en cache. No s’atribueix tota la
-millora de la pàgina a la nova política, ni es dona per resolt el pic històric
-de 29 s o garantit l’objectiu general de 0,5 s.
+All three final visits showed two events and no errors. Direct measurements confirmed
+reuse of all 121 assets with zero transfer. Total duration includes data access.
+The events API went from 2.365 s to 0.199 and 0.224 s on the two reloads with cached data.
+The new policy alone cannot account for the entire improvement.
+The historical 29 s spike remains unresolved and the general 0.5 s target remains unproven.
 
-La instrumentació s’ha retirat. L’adreça habitual queda oberta amb 24
-esdeveniments a la vista mensual, sense errors ni actualitzacions pendents.
-HTTPS i la redirecció s’han tornat a verificar; el document HTML conserva
-`no-cache` i els recursos compilats la política immutable.
+Instrumentation was removed. The usual address stayed open on the monthly view
+with 24 events, no errors and no pending updates. HTTPS and the redirect passed rechecks.
+HTML retained `no-cache` and built assets retained the immutable policy.
 
-## Millores addicionals: arrencada, graf i fotos
+## Further startup, graph and photo improvements <span id="millores-addicionals-arrencada-graf-i-fotos" data-section-alias=""></span>
 
-Les seccions següents són històriques; l’última comprovació dels pics restants
-es recull a «Continuació: bloquejos del servidor i recàrregues».
+The following sections are historical. The latest check on remaining spikes
+appears under “Follow-up on server stalls and reloads”.
 
-El compte de correu queda **fora de l’abast**, tal com ha demanat l’usuari.
-Les millores següents estan implementades i validades; el límit general de 0,5 s
-continua pendent.
+The mail account remained **out of scope** at the user's request.
+The following improvements were implemented and validated. The general 0.5 s target remained open.
 
-- L’arrencada prepara les rutes sense generar anticipadament la documentació de
-  l’API. En una prova amb l’app real i dades temporals, preparar les rutes ha costat
-  10,187 s; generar després l’esquema ha afegit 16,635 s. Aquest segon treball ja no
-  retarda la disponibilitat del servei. Els 452 camins i el contingut de l’esquema
-  coincideixen exactament amb el contracte publicat. Es mantenen permisos,
-  validació de peticions/respostes i compatibilitat amb encaminadors antics.
-- El graf reutilitza l’esquema de les pàgines sense taula i calcula cada color de
-  grup una vegada. La física construeix directament les dades D3, sense una còpia
-  addicional de Graphology. El benchmark sintètic de preparació passa de 28,38 a
-  5,01 ms amb 1.000 nodes i de 73,34 a 14,33 ms amb 5.000 nodes (5,1–5,7 vegades
-  més ràpid). Això mesura preparació, no la càrrega completa de la pantalla.
-- Les fotos comproven contenció, tipus i metadades fora del bucle principal,
-  sota el límit de concurrència existent. FileResponse reutilitza la mateixa
-  lectura de metadades. La galeria manté tots els elements, comparteix un observador
-  amb marge de 160 px i evita el retard d’animació acumulat. Fonts originals,
-  recuperació d’errors i comprovacions de contenció es conserven.
+- Startup prepares routes without generating API documentation in advance.
+  A test of the actual app with temporary data spent 10.187 s preparing routes.
+  Subsequent schema generation added 16.635 s. The service can now become available
+  before that second step. All 452 paths and the schema content match the published
+  contract exactly. Permissions, request and response validation and legacy router
+  compatibility are preserved.
+- The graph reuses the schema for pages without a table and computes each group
+  color once. Physics builds D3 data directly, eliminating an extra Graphology copy.
+  Synthetic preparation time fell from 28.38 to 5.01 ms for 1,000 nodes and from
+  73.34 to 14.33 ms for 5,000 nodes, a 5.1–5.7-fold speedup.
+  This measures preparation alone. Full screen loading requires separate testing.
+- Photos checks path containment, type and metadata off the main loop under the
+  existing concurrency limit. FileResponse reuses the same metadata read.
+  The gallery retains all items, shares one observer with a 160 px margin and
+  avoids cumulative animation delays. Original sources, error recovery and
+  containment checks remain intact.
 
-La primera API de graf observada abans dels canvis ha costat 27,820 s; després
-reiniciar, 10,475 s, amb els mateixos 2.509 nodes i 656.492 bytes comprimits.
-Les lectures immediatament repetides han costat 186 i 26 ms. És una observació
-amb càrrega variable, **no una comparació causal controlada**. La instrumentació
-optativa `X-Gnosi-Graph-Timing: 1` retorna només temps i recomptes agregats.
-Ha separat 4,700 s de càrrega de cache, 2,163 s de pàgines, 1,414 s de JSON i
-0,530 s de compressió en aquella primera petició. La mateixa cache (2,97 MB,
-1.884 entrades) s’ha llegit posteriorment en 2 ms i interpretat en 72 ms; aquesta
-lectura en calent no explica tota l’espera inicial.
+The first graph API call observed before the changes took 27.820 s.
+After restart it took 10.475 s with the same 2,509 nodes and 656,492 compressed bytes.
+Immediate repeats took 186 and 26 ms. Load varied, **preventing a controlled causal comparison**.
+Optional `X-Gnosi-Graph-Timing: 1` instrumentation returns aggregate timings and counts only.
+That first request spent 4.700 s loading cache, 2.163 s on pages, 1.414 s on JSON
+and 0.530 s on compression. A later warm read of the same cache (2.97 MB, 1,884 entries)
+took 2 ms to read and 72 ms to parse. This leaves much of the initial wait unexplained.
 
-### Passada visible de la nova compilació
+### Visual check of the new build <span id="passada-visible-de-la-nova-compilacio" data-section-alias=""></span>
 
-| Comprovació | Temps fins al contingut complet |
+| Check | Time to complete content |
 | --- | --- |
-| Graf, tres navegacions amb altres comprovadors actius | 17,679 / 7,962 / 11,581 s |
-| Graf, després d’acabar els altres comprovadors | 8,149 s |
-| Fotos visibles, tres navegacions | 6,677 / 0,985 / 0,588 s |
-| Fotos i arbre de carpetes complets | 6,677 / 1,671 / 0,736 s |
-| Document complet de calendari, vista diària | 16,595 / 4,627 s |
+| Graph, three navigations with other checks running | 17.679 / 7.962 / 11.581 s |
+| Graph after the other checks finished | 8.149 s |
+| Visible photos, three navigations | 6.677 / 0.985 / 0.588 s |
+| Photos and full folder tree | 6.677 / 1.671 / 0.736 s |
+| Full calendar document, day view | 16.595 / 4.627 s |
 
-La vista utilitzada mesura 596 × 784 px: conté tres fotos visibles i una targeta
-no fotogràfica, amb 50 elements totals. Les cinc peticions d’imatge per navegació
-inclouen les fonts properes al límit visible. No és comparable directament amb
-les 19 fotos visibles de la passada anterior. S’ha obert i tancat una foto
-inicialment fora de pantalla; després del desplaçament hi havia 15 imatges
-carregades, sense errors ni recuperacions pendents. El calendari diari ha mostrat
-els seus dos esdeveniments; en seleccionar el mes, els 24 esdeveniments complets.
-Un graf reutilitzat abans de rebre la resposta nova no s’ha comptat com a dades
-fresques.
+The 596 × 784 px viewport showed three photos and one non-photo card among 50 items.
+The five image requests per navigation included sources near the visible boundary.
+The earlier run with 19 visible photos had different conditions.
+One initially off-screen photo was opened and closed. After scrolling, 15 images
+had loaded without errors or pending recovery. The daily calendar showed both events.
+Selecting the month showed all 24 events. A reused graph shown before the new response
+was excluded from fresh-data measurements.
 
-El Mac ha arribat a 19,8 GB de memòria d’intercanvi ocupada. Les primeres mesures
-coincidien amb comprovadors d’altres feines; la darrera del graf ja no, però
-continuaven actives altres aplicacions. Per tant, la primera càrrega **encara no
-és estable** i aquesta passada no acredita una millora general dels temps visibles.
+Swap use on the Mac reached 19.8 GB. The initial readings coincided with checks
+for other tasks. Those checks had finished by the last graph measurement,
+although other applications remained active. First load was **still unstable**.
+This pass cannot establish a general improvement in visible load times.
 
-Validació: 70 proves backend diferents i 52 frontend; comprovació completa de
-tipus frontend, Mypy dels set mòduls modificats, ESLint i compilació amb límits
-de mida correctes. La bateria final de compatibilitat i cicle de vida inclou
-10 proves, ja comptades dins les 70 del backend. La mida estàtica inicial es
-manté en 538.828 B.
+Validation passed 70 distinct backend tests and 52 frontend tests, full frontend
+type checks, mypy for the seven modified modules, ESLint and the build with size limits.
+The 10 final compatibility and lifecycle tests count toward the 70 backend tests.
+Initial static size remained 538,828 B.
 
-La documentació valida 31 pàgines revisades i nou generades; `diff --check` és
-correcte. S’ha aturat i eliminat la previsualització temporal. Gnosi queda a
-HTTPS 5173 (certificat verificat), amb HTTP→HTTPS 307 i el calendari mensual
-amb 24 esdeveniments, sense alertes ni càrrega pendent. La pàgina habitual no
-conté instrumentació temporal.
+Documentation checks validated 31 reviewed pages and nine generated pages.
+`diff --check` passed. The temporary preview was stopped and removed.
+Gnosi remained on HTTPS 5173 with a verified certificate, HTTP→HTTPS 307
+and the monthly calendar showing 24 events with no alerts or pending loads.
+The usual page contained no temporary instrumentation.
 
-## Resultat anterior dels cinc punts
+## Previous results for the five areas <span id="resultat-anterior-dels-cinc-punts" data-section-alias=""></span>
 
-| Punt | Canvi i evidència final | Límit pendent |
+| Area | Change and final evidence | Remaining limitation |
 | --- | --- | --- |
-| 1. Planificació i Fotos | Historial disponible sense errors; 19 de 19 fotos visibles carregades, inclosa una recuperació 503→200. | No s’ha comprovat cada fitxer fora de la pantalla. |
-| 2. Esperes de dades | Graf comprimit i lectures compartides; selectors compactes; correu i paginació publiquen cada compte disponible i conserven errors explícits. | Un compte de correu esgota la connexió; no s’ha recuperat la seva disponibilitat. |
-| 3. Primera càrrega | Preparació solapada, peticions compartides i recuperació explícita després del timeout del catàleg. | L’arrencada continua variable; una obertura completa de taula ha necessitat 5,20 s per a dades i controls. |
-| 4. Cobertura funcional | 19 apartats d’ajustos, dues taules, pàgina i tauler personalitzat, tauler principal, editors de complements i detalls d’article, correu i quadern. | És cobertura representativa, no cada registre, vista o complement desactivat. |
-| 5. Acceptació repetida | Tres càrregues completes de calendari, graf i lector, amb mínim/mediana/màxim separats de les observacions inicials. | El límit general de 0,5 s no passa. |
+| 1. Planning and Photos | History available without errors. All 19 of 19 visible photos loaded, including a 503→200 recovery. | Files outside the viewport were not individually checked. |
+| 2. Data waits | Graph compression, shared reads and compact selectors. Mail and pagination display each available account and retain explicit errors. | One mail account still times out during connection and remains unavailable. |
+| 3. First load | Overlapping preparation, shared requests and explicit recovery after a catalog timeout. | Startup varies. One full table open took 5.20 s for data and controls. |
+| 4. Functional coverage | 19 settings sections, two tables, a custom page and dashboard, main dashboard, plugin editors and article, mail and notebook details. | Representative coverage excludes some records, views and disabled plugins. |
+| 5. Repeated acceptance | Three full loads each of calendar, graph and reader with minimum, median and maximum separate from initial observations. | The general 0.5 s limit fails. |
 
-## Mesures de la compilació final
+## Final build measurements <span id="mesures-de-la-compilacio-final" data-section-alias=""></span>
 
-| Component | Mostres completes | Mínim | Mediana | Màxim |
+| Component | Complete samples | Minimum | Median | Maximum |
 | --- | ---: | ---: | ---: | ---: |
-| Calendari | 3 | 0,685 s | 0,806 s | 3,525 s |
-| Graf | 3 | 2,289 s | 2,429 s | 6,004 s |
-| Lector | 3 | 0,907 s | 1,133 s | 1,225 s |
+| Calendar | 3 | 0.685 s | 0.806 s | 3.525 s |
+| Graph | 3 | 2.289 s | 2.429 s | 6.004 s |
+| Reader | 3 | 0.907 s | 1.133 s | 1.225 s |
 
-S’ha exclòs un intent de calendari abandonat abans de rebre els esdeveniments.
-No s’han convertit aquestes mostres petites en percentils. En aquestes mesures
-no hi havia proves ni compiladors d’aquesta revisió en marxa; continuaven actives
-altres aplicacions i hi havia pressió de memòria. No són una comparació controlada
-amb la primera sèrie.
+One calendar attempt was abandoned before events arrived and excluded from the sample.
+These samples are too small for percentile estimates. No tests or compilers for this review
+were running during the measurements. Other applications remained active under memory pressure.
+Conditions differed from the first series, preventing a controlled comparison.
 
-Observacions addicionals: Planificació 0,425 s; catàleg de complements 0,293 s;
-configuració de Planificació verificada a 1,54 s amb set desplegables habilitats
-i 834 opcions; fotos visibles 5,688 s; dues taules amb 12 i 19 files a 5,195 s
-(obertura completa) i 1,952 s (navegació), respectivament. Aquestes dues últimes
-mesures acrediten dades i controls, no totes les miniatures.
+Additional readings included Planning at 0.425 s, the plugin catalog at 0.293 s
+and Planning settings at 1.54 s with seven enabled dropdowns and 834 options.
+Visible photos took 5.688 s. Two tables with 12 and 19 rows took 5.195 s (full open)
+and 1.952 s (navigation) respectively. Both readings establish data and controls.
+Thumbnail coverage remains unverified.
 
-El correu ha mostrat els missatges dels comptes disponibles a 3,195 s i 1,479 s
-en dues navegacions; els seus recomptes estaven disponibles a 3,274 s i 3,196 s.
-El compte restant ha quedat explícitament no disponible aproximadament als
-21–22 s, amb 503 en recomptes i error de proveïdor en llistat. S’han conservat
-els 20 missatges visibles dels altres comptes. Aquestes són mesures de
-**disponibilitat parcial**, no càrregues completes de tots els comptes.
+Mail showed messages from available accounts at 3.195 s and 1.479 s in two navigations.
+Their counts were available at 3.274 s and 3.196 s. The remaining account was explicitly
+unavailable at about 21–22 s, with a 503 for counts and a provider error for the list.
+The 20 visible messages from other accounts remained on screen.
+These readings measure **partial availability**. Full loading across all accounts remained incomplete.
 
-Un article ha mostrat el cos als 0,223 s. El detall d’un quadern existent ha
-mostrat contingut i 68 controls als 2,494 s; el catàleg conté dos quaderns.
-S’ha obert un correu ja llegit: resposta de detall 0,780 s i cos renderitzat
-en iframe, sense atribuir-li un temps de navegació complet perquè aquest clic
-no reiniciava el comptador temporal. El tauler principal ha mostrat contingut
-i 56 controls als 1,928 s. «Configura» d’Automatitzacions ha obert IA →
-Automatitzacions amb set controls, sense pantalla buida.
+An article body appeared at 0.223 s. An existing notebook detail view showed content
+and 68 controls at 2.494 s. The catalog contained two notebooks.
+An already-read message returned details in 0.780 s and rendered its body in an iframe.
+The click left the timer running, so no full navigation time is attributed to it.
+The main dashboard showed content and 56 controls at 1.928 s.
+“Configure” in Automations opened AI → Automations with seven controls and no blank screen.
 
-La comprovació completa de tipus frontend, la compilació final i els límits
-de mida han passat. La compilació ha validat API, quatre idiomes, notes de versió
-i 14 casos de configuració Vite. Mida estàtica inicial: 538.828 B; correu:
-727.009 B. Les darreres regressions han passat: cinc de complements, cinc de
-configuració de Planificació, 16 de llistat/paginació del correu i 27 backend
-de disponibilitat/independència de llistat. Les altres bateries es detallen més avall.
-La documentació valida 31 pàgines revisades i nou generades.
+Full frontend type checks, the final build and size limits passed.
+The build validated the API, four languages, release notes and 14 Vite configuration cases.
+Initial static size was 538,828 B and mail was 727,009 B.
+The latest regressions passed, covering five plugin tests, five Planning settings tests,
+16 mail listing and pagination tests and 27 backend tests of availability and list independence.
+Other suites are detailed below. Documentation validation covered 31 reviewed and nine generated pages.
 
-S’ha retirat la instrumentació i aturat la previsualització temporal del port
-5174. L’aplicació habitual ha quedat oberta a HTTPS al port 5173 amb el calendari,
-24 esdeveniments visibles i sense càrrega pendent ni alertes.
+Instrumentation was removed and the temporary preview on port 5174 stopped.
+The regular application stayed open on HTTPS port 5173 with the calendar showing 24 events,
+no pending load and no alerts.
 
-## Observacions anteriors
+## Earlier observations <span id="observacions-anteriors" data-section-alias=""></span>
 
-Les seccions següents documenten el punt de partida i les comprovacions intermèdies.
-Les incidències que s’hi descriuen no substitueixen el resultat final anterior.
+The following sections document the baseline and intermediate checks.
+The final results above take precedence over the issues recorded at these stages.
 
-## Com s'ha mesurat
+## Measurement method <span id="com-sha-mesurat" data-section-alias=""></span>
 
-S'han observat navegacions reals, les respostes de xarxa i els canvis del contingut
-renderitzat. La instrumentació temporal només registra recomptes i temps.
-Una pantalla buida, un esquelet, dades antigues en memòria o un formulari pendent
-de rebre valors no acrediten una càrrega completa. Els anunciadors accessibles
-buits tampoc s'han comptat com a indicadors de càrrega bloquejada.
+The review observed real navigation, network responses and rendered content changes.
+Temporary instrumentation recorded counts and timings only.
+A blank screen, skeleton, stale in-memory data or a form awaiting values could not qualify
+as a complete load. Empty accessibility announcers were excluded from blocked loading indicators.
 
-La columna compilada correspon a una previsualització local temporal al port 5174,
-amb el mateix backend. Són observacions de la sessió, no percentils ni una comparació
-controlada amb memòries cau equivalents. Les dades i preferències locals del navegador
-poden variar entre ports. No hi havia proves ni compilacions d’aquesta revisió executant-se durant les mesures; a la segona sèrie sí que hi havia comprovacions d’una altra feina i pressió de memòria, indicades explícitament més avall.
+The built column represents a temporary local preview on port 5174 using the same backend.
+These are session observations. Cache conditions varied and the results cannot support
+percentiles or a controlled comparison. Browser data and preferences may differ between ports.
+Tests and builds for this review were idle during measurements.
+The second series coincided with checks for another task and memory pressure, as detailed below.
 
-## Resultats observats
+## Observed results <span id="resultats-observats" data-section-alias=""></span>
 
-| Pantalla o acció | Desenvolupament, 5173 | Compilada, 5174 | Què acredita la mesura |
+| Screen or action | Development, 5173 | Built, 5174 | Evidence |
 | --- | ---: | ---: | --- |
-| Calendari, recàrrega repetida | 3,09 s | 2,23 s | Dos esdeveniments visibles i càrrega acabada. |
-| Calendari, primera càrrega observada | 34,58 s | 7,02 s | Mostra la variabilitat inicial; no són arrencades en condicions equivalents. |
-| Configuració general | ≥2,12 s | ≥0,88 s | Última resposta necessària; el primer formulari apareix abans. |
-| Catàleg de complements | 0,83 s | 0,44 s | Catàleg i complements instal·lats carregats. Només aquesta observació compilada entra en 0,5 s. |
-| Configuració del complement de planificació | 4,17 s | 0,77 s | Set desplegables habilitats, amb 834 opcions. |
-| Correu | 6,25 s | 5,91 s | Llista actualitzada; les darreres etiquetes acaben a 6,30 s i 6,79 s respectivament. |
-| Graf | 5,99 s | 6,40 s | Renderitzador present sense indicador de càrrega; dibuix verificat visualment en la sessió nativa. |
-| Tauler de control | ≥1,83 s | No repetit | Últimes lectures; el contingut inicial apareix a 1,39 s. |
-| Catàleg de Coneixement | ≥2,33 s | ≥1,10 s | Inclou la lectura de configuració de Wiki. |
-| Una taula existent | No mostrejada | 3,53 s | Contingut amb 12 files; lectures addicionals fins a 9,88 s. No acredita totes les taules. |
-| Lector | No repetit | 4,22 s | Llista d'articles renderitzada. No s'han obert cossos d'articles. |
-| Quaderns | No repetit | 0,91 s | Pantalla amb les dades del catàleg. |
-| Cerca bibliogràfica | No repetit | ≥2,15 s | Lectura de cerques guardades; no s'ha executat una cerca externa. |
-| Social | No repetit | 4,83 s | Les dues llistes carregades; imatges observades fins a 5,14 s. |
-| Contactes | No repetit | 0,63 s | Llista renderitzada; imatges i alternatives fins a 1,02 s. Accés verificat amb el teclat. |
-| Planificació principal | No repetit | Error | Apareix una alerta cap als 13,09 s; lectures d'historial retornen 500. |
-| Fotos | Incidència | No repetit | Nou elements acaben mostrant «No descarregat» després de reintents amb 503. |
+| Calendar, repeat reload | 3.09 s | 2.23 s | Two events visible and load complete. |
+| Calendar, first observed load | 34.58 s | 7.02 s | Initial performance varied. Startup conditions differed. |
+| General settings | ≥2.12 s | ≥0.88 s | Last required response. The first form appeared earlier. |
+| Plugin catalog | 0.83 s | 0.44 s | Catalog and installed plugins loaded. Only this built observation met 0.5 s. |
+| Planning plugin settings | 4.17 s | 0.77 s | Seven enabled dropdowns with 834 options. |
+| Mail | 6.25 s | 5.91 s | Updated list. Final labels finished at 6.30 s and 6.79 s respectively. |
+| Graph | 5.99 s | 6.40 s | Renderer present without a loading indicator. Drawing verified visually in the native session. |
+| Dashboard | ≥1.83 s | No repeat | Last reads. Initial content appeared at 1.39 s. |
+| Knowledge catalog | ≥2.33 s | ≥1.10 s | Includes reading Wiki settings. |
+| One existing table | Unsampled | 3.53 s | Content with 12 rows and further reads until 9.88 s. Other tables require separate checks. |
+| Reader | No repeat | 4.22 s | Article list rendered. Article bodies remained closed. |
+| Notebooks | No repeat | 0.91 s | Screen showed catalog data. |
+| Bibliographic search | No repeat | ≥2.15 s | Read saved searches without running an external search. |
+| Social | No repeat | 4.83 s | Both lists loaded. Images observed up to 5.14 s. |
+| Contacts | No repeat | 0.63 s | List rendered. Images and fallbacks up to 1.02 s. Keyboard access verified. |
+| Main Planning screen | No repeat | Error | Alert at about 13.09 s. History reads returned 500. |
+| Photos | Issue | No repeat | Nine items eventually showed “Not downloaded” after retries with 503. |
 
-Les peticions repetides a un mateix camí no demostren per si soles una duplicació:
-per exemple, el correu pot consultar comptes diferents. No s'han conservat els
-paràmetres privats per interpretar aquestes peticions com si fossin idèntiques.
-Tampoc s'han comptat les imatges fora de pantalla amb càrrega diferida com a errors.
+Repeated requests to one path alone cannot establish duplication.
+Mail, for example, can query different accounts. Private parameters were discarded,
+preventing a claim that the requests were identical. Off-screen lazy-loaded images
+were excluded from the error count.
 
-## Els cinc punts de partida
+## Five starting points <span id="els-cinc-punts-de-partida" data-section-alias=""></span>
 
-1. **Resoldre les incidències funcionals.** Les lectures de línies base i registres
-   de treball fallen a `PlanningStore.history`, en llegir l'historial, amb
-   `OSError: [Errno 11] Resource deadlock avoided`. Cal tractar la disponibilitat
-   del fitxer sense substituir l'historial per dades buides. A Fotos, cal verificar
-   i completar la materialització dels fitxers pendents: els registres confirmen
-   peticions de descàrrega i respostes 503, però no que les descàrregues acabin.
-2. **Reduir les esperes de dades.** En la sessió compilada, les lectures remotes del
-   correu duren aproximadament 3,6–4,8 s; la petició del graf, 4,85 s; els articles
-   del lector, 3,42 s. Els ajustos encara esperen les lectures de configuració,
-   i el formulari de planificació supera 0,5 s tot i la resposta més petita.
-3. **Estabilitzar la primera càrrega.** El calendari repetit és més ràpid que la
-   primera càrrega observada. Cal separar inicialització, lectura del catàleg,
-   resposta dels serveis externs i temps de renderització abans d'atribuir-ho tot
-   al navegador o a la pressió de memòria del Mac.
-4. **Completar la cobertura funcional.** Falten pàgines individuals representatives,
-   més taules i vistes, taulers personalitzats, els altres apartats de configuració
-   i editors de complements, detalls de quaderns/articles/correus i variants de
-   navegació compacta amb ratolí. Els desplegables de dades i l'accés a Contactes
-   han funcionat amb el teclat; els intents amb punter requereixen una comprovació
-   específica abans de concloure si hi ha un problema de l'aplicació o de l'automatització.
-5. **Repetir l'acceptació després dels canvis.** Mesurar càrregues inicials i repetides
-   amb dades actuals i controls utilitzables, i obtenir distribucions de temps.
-   Una observació de 0,44 s del catàleg de complements no permet donar per assolit
-   l'objectiu general.
+1. **Resolve functional issues.** Baseline and work log reads failed in `PlanningStore.history`
+   while reading history with `OSError: [Errno 11] Resource deadlock avoided`.
+   File availability must be handled without replacing history with empty data.
+   Photos requires verification and completion of pending file downloads.
+   Logs confirm download requests and 503 responses, leaving completion unverified.
+2. **Reduce data waits.** In the built session, remote mail reads took about 3.6–4.8 s,
+   the graph request 4.85 s and Reader articles 3.42 s. Settings still waited for
+   configuration reads, and the Planning form exceeded 0.5 s despite the smaller response.
+3. **Stabilize first load.** Repeat calendar loads were faster than the first observed load.
+   Separate initialization, catalog reading, external service response and rendering
+   before attributing delays to the browser or memory pressure on the Mac.
+4. **Complete functional coverage.** Remaining checks included representative individual pages,
+   more tables and views, custom dashboards, other settings and plugin editors, notebook,
+   article and email details, and compact navigation with a mouse.
+   Data dropdowns and Contacts worked from the keyboard. Pointer attempts needed a dedicated
+   check to distinguish application issues from automation issues.
+5. **Repeat acceptance after changes.** Measure first and repeat loads with current data
+   and usable controls, then obtain timing distributions. A single 0.44 s plugin catalog
+   observation cannot establish achievement of the general target.
 
-## Canvis previs i validació
+## Earlier changes and validation <span id="canvis-previs-i-validacio" data-section-alias=""></span>
 
-La càrrega local i externa del calendari ja se solapa. La configuració de
-planificació ja demana referències de pàgina amb identificador i títol: per als
-793 registres mesurats, la resposta conjunta passa de 1.130.202 a 67.381 bytes
-(94,04 % menys), conservant els identificadors, els títols i el filtratge.
-Les mesures de la interfície anteriors mostren que la reducció de mida no garanteix
-el pressupost de temps de tota la pantalla.
+Local and external calendar loading already overlapped.
+Planning settings requested page references with identifier and title.
+For the 793 measured records the combined response fell from 1,130,202 to 67,381 bytes
+(94.04% smaller) while preserving identifiers, titles and filtering.
+The preceding UI measurements show that a smaller response alone cannot guarantee
+the time budget for the full screen.
 
-La validació prèvia del canvi del calendari inclou 17 proves de component,
-comprovació de tipus, lint i compilació amb els límits de mida. Aquesta revisió
-afegeix comprovacions de navegador; no presenta aquelles proves com a substitut
-de l'acceptació de rendiment ni com una suite completa de tota l'aplicació.
+Earlier validation of the calendar change included 17 component tests, type checking,
+lint and a build with size limits. This review adds browser checks.
+Performance acceptance and a full application suite require separate evidence.
 
-## Segona intervenció: els cinc punts
+## Second intervention across the five areas <span id="segona-intervencio-els-cinc-punts" data-section-alias=""></span>
 
-S'han repartit en tres revisions independents la recuperació de Planificació,
-la disponibilitat de Fotos i les lectures de graf/correu. La integració afegeix
-la revisió de navegació, configuració, arrencada i validació conjunta.
+Three independent reviews covered Planning recovery, Photos availability and graph/mail reads.
+Integration added navigation, settings, startup and joint validation.
 
-### Correccions incorporades
+### Fixes included <span id="correccions-incorporades" data-section-alias=""></span>
 
-- Planificació conserva l'error explícit quan un fitxer existent no es pot
-  llegir; no el substitueix per un historial buit. Les lectures temporalment
-  pendents demanen recuperació al proveïdor i es reintenten amb un límit. Les
-  consultes i les dades provisionals queden separades per vault. La selecció
-  real del projecte precedeix les lectures de calendari i línies base.
-- Fotos distingeix una descàrrega pendent d'una fallada confirmada. La miniatura
-  recupera els bytes sense una segona descàrrega, cancel·la en sortir i permet
-  reintentar els errors confirmats. La disponibilitat es comprova amb lectura
-  real, no amb el nombre de blocs assignats al fitxer.
-- El graf comparteix reconstruccions concurrents del mateix vault, evita
-  rellegir el registre en encerts de memòria cau i comprimeix fora del bucle
-  principal del servidor. El correu separa la connexió de recomptes de carpetes
-  de la llista de missatges i només demana les capçaleres utilitzades.
-- Els ajustos carreguen taules i bases de dades alhora, mantenint el resultat
-  disponible si l'altra lectura falla. El Lector reutilitza el formatador de
-  dates de la llista. L'arrencada solapa salut del servidor i preparació de ruta.
-- S'ha corregit una capa que tapava els accessos ràpids amb el ratolí en mode
-  compacte. «Configura» d'Automatitzacions obre ara IA → Automatitzacions, en
-  lloc de seleccionar un apartat inexistent i deixar els ajustos buits.
-- El servei natiu evita una reinstal·lació automàtica de dependències en
-  reiniciar-se si una altra feina ha canviat els manifests del projecte.
+- Planning retains an explicit error for an unreadable existing file, preserving history.
+  Temporarily pending reads request recovery from the provider and retry within a limit.
+  Queries and provisional data remain separate per vault. Actual project selection precedes
+  calendar and baseline reads.
+- Photos distinguishes a pending download from a confirmed failure. The thumbnail
+  retrieves bytes without a second download, cancels on exit and offers retry for confirmed errors.
+  Availability is verified by reading the file directly. Allocated block counts are insufficient.
+- The graph shares concurrent rebuilds of the same vault, skips rereading the registry
+  on cache hits and compresses off the server's main loop.
+  Mail separates folder count connections from message listing and requests only the headers it uses.
+- Settings loads tables and databases concurrently, keeping the available result if one read fails.
+  Reader reuses the list date formatter. Startup overlaps server health and route preparation.
+- An overlay blocking mouse access to compact-mode shortcuts was corrected.
+  “Configure” in Automations now opens AI → Automations. Previously it selected a missing
+  section and left settings blank.
+- The native service avoids automatically reinstalling dependencies on restart
+  when another task changes the project manifests.
 
-### Cobertura addicional
+### Additional coverage <span id="cobertura-addicional" data-section-alias=""></span>
 
-En el navegador s'han obert els 19 apartats disponibles d'ajustos, sense alertes
-de càrrega. Notes diàries ha mostrat dos desplegables amb 18 opcions; captura
-web, quatre amb 55 opcions; Wiki, 45 controls amb 238 opcions. No s'han canviat
-valors ni activat complements. Genogrames i Importar Notion estaven desactivats
-en el catàleg; aquesta revisió no els activa per simular una cobertura real.
-La comprovació amb ratolí de Contactes ha confirmat l'accés després de corregir
-la capa superposada. Les comprovacions de contingut dels altres components i
-les mesures finals es documenten a continuació un cop acabades.
+All 19 available settings sections opened in the browser without loading alerts.
+Daily Notes showed two dropdowns with 18 options, Web Capture four with 55 options
+and Wiki 45 controls with 238 options. No values changed and no plugins were enabled.
+Genograms and Notion Import remained disabled in the catalog and outside live coverage.
+The mouse check confirmed Contacts access after the overlay fix.
+Further component content checks and final measurements follow below.
 
-Les proves addicionals inclouen 43 casos de cicle de vida i navegació de pàgines,
-taules i vistes incrustades amb renderitzadors reals; 23 de configuració, inclòs
-el clic real d'Automatitzacions sense escriptures; 20 d'arrencada i agrupació de
-peticions; 12 de Lector; 17 de Fotos; i 12 de Planificació, inclòs el canvi de
-vault amb respostes pendents. Les 14 proves de compressió cobreixen també el
-rebuig 406 quan el client no accepta cap codificació disponible. Les proves
-backend de recuperació i correu/graf consten als resultats dels tres treballs.
-Ruff i Mypy han passat sobre els deu fitxers backend integrats.
+Additional tests included 43 lifecycle and navigation cases for pages, tables and
+embedded views using real renderers, 23 settings cases including an actual Automations
+click without writes, 20 startup and request grouping cases, 12 Reader cases,
+17 Photos cases and 12 Planning cases including a vault change with pending responses.
+The 14 compression tests also cover 406 rejection when the client accepts no available encoding.
+Backend recovery and mail/graph tests appear in the three work reports.
+Ruff and mypy passed on the ten integrated backend files.
 
-La primera comprovació completa de tipus frontend ha passat. Una repetició
-posterior ha detectat dos errors en la feina concurrent de genogrames; s'ha
-coordinat la integració amb aquella feina i es registra separadament la
-compilació final. Cap resultat anterior acredita automàticament l'estat de
-fitxers modificats després.
+The first full frontend type check passed. A later repeat found two errors in concurrent
+genogram work. Integration was coordinated with that work, and the final build is recorded separately.
+Earlier results cannot establish the state of files modified later.
 
-### Compilació i arrencada observada
+### Observed build and startup <span id="compilacio-i-arrencada-observada" data-section-alias=""></span>
 
-La compilació anterior a les darreres correccions de correu i complements ha passat, inclosos contracte API, frontera API, quatre
-idiomes, notes de versió, 14 proves de configuració Vite i límits de mida.
-Mides sense comprimir: entrada 21.521 B; petició inicial 83.336 B; conjunt
-estàtic inicial 538.770 B; correu 724.853 B; calendari 960.269 B; fragment
-més gran 1.375.866 B. No s'han incrementat els límits per fer passar aquesta
-validació.
+The build before the last mail and plugin fixes passed the API contract and boundary checks,
+four languages, release notes, 14 Vite configuration tests and size limits.
+Uncompressed sizes were 21,521 B for entry, 83,336 B for the initial request,
+538,770 B for the initial static set, 724,853 B for mail, 960,269 B for calendar
+and 1,375,866 B for the largest chunk. The limits stayed unchanged.
 
-Els dos serveis natius han estat reiniciats. Han acabat responent 200; HTTPS
-verifica correctament el certificat i HTTP retorna 307 a HTTPS. L'arrencada del
-backend ha trigat diversos minuts mentre hi havia comprovadors d'altres feines
-actius. Una mostra d'un segon ha trobat un worker en Pydantic i recollida de
-memòria, coherent amb preparació d'OpenAPI. No acredita que aquesta fase expliqui
-tota l'espera; no s'han canviat globalment els paràmetres de memòria a partir
-d'aquesta única mostra.
+Both native services restarted and eventually returned 200. HTTPS verified the certificate
+and HTTP returned a 307 redirect to HTTPS. Backend startup took several minutes while
+checks for other work were active. A one-second sample found a worker in Pydantic
+and garbage collection, consistent with OpenAPI preparation.
+One sample cannot explain the entire wait. Global memory settings remained unchanged.
 
-Per evitar canvis de fitxers durant la prova, s'ha servit una còpia temporal
-independent de la compilació. Les primeres observacions de la segona intervenció
-s'han fet amb càrrega concurrent i no constitueixen una comparació controlada
-amb les xifres anteriors. En aquesta situació fins i tot salut del backend i
-HTML natiu han trigat 5,44 s i 4,25 s. No es poden atribuir aquestes esperes
-només als proveïdors externs.
+A separate temporary build copy prevented file changes during testing.
+The first observations of the second intervention coincided with concurrent load,
+precluding a controlled comparison with earlier figures.
+Even backend health and native HTML took 5.44 s and 4.25 s respectively.
+External providers alone cannot account for these waits.
 
-Planificació ha recuperat les dues lectures d'historial: 503 pendent seguit de
-200, sense alerta final. Fotos ha arribat a mostrar 16 imatges visibles
-correctes, dues pendents i una fallada visible. Això és recuperació parcial,
-no confirmació que tots els fitxers hagin acabat de baixar.
+Planning recovered both history reads, with a pending 503 followed by 200 and no final alert.
+Photos showed 16 successful visible images, two pending and one visible failure.
+Recovery was partial. Full download completion remained unconfirmed.
 
-### Distribució de les observacions sota càrrega concurrent
+### Distribution under concurrent load <span id="distribucio-de-les-observacions-sota-carrega-concurrent" data-section-alias=""></span>
 
-S'han separat les recàrregues completes de les navegacions del menú. El temps
-arriba fins al primer fotograma amb contingut després de les respostes
-necessàries; exclou recordatoris periòdics que arriben quan la pantalla ja és
-utilitzable. Són mostres petites d'una sessió amb pressió de recursos, no p 95
-ni estimacions d'una màquina en repòs.
+Full reloads and menu navigation were measured separately.
+Timing ends at the first frame with content after the required responses,
+excluding periodic reminders arriving once the screen is usable.
+These small samples from a resource-constrained session cannot establish a 95th percentile
+or estimate performance on an idle machine.
 
-| Component | Mostres de navegació | Mínim | Mediana | Màxim | Estat |
+| Component | Navigation samples | Minimum | Median | Maximum | Status |
 | --- | ---: | ---: | ---: | ---: | --- |
-| Calendari | 3 | 2,734 s | 3,626 s | 18,118 s | 24 esdeveniments, sense alertes. |
-| Lector | 3 | 8,458 s | 9,348 s | 9,769 s | 500 articles renderitzats. |
-| Planificació | 2 | 0,677 s | — | 5,665 s | Historial recuperat, sense alertes. |
-| Graf | 2 completes | 5,620 s | — | 17,650 s | Nou superfícies de dibuix, sense càrrega pendent. Una altra mostra només acredita resposta API als 45,95 s. |
-| Correu | 3, abans de la correcció final | — | — | — | No acrediten frescor: s'ha detectat fallback silenciós i un recompte 500. |
+| Calendar | 3 | 2.734 s | 3.626 s | 18.118 s | 24 events without alerts. |
+| Reader | 3 | 8.458 s | 9.348 s | 9.769 s | 500 articles rendered. |
+| Planning | 2 | 0.677 s | — | 5.665 s | History recovered without alerts. |
+| Graph | 2 complete | 5.620 s | — | 17.650 s | Nine drawing surfaces without pending loads. One other sample establishes only an API response at 45.95 s. |
+| Mail | 3 before the final fix | — | — | — | A silent fallback and a 500 count response left freshness unverified. |
 
-Les recàrregues completes separades han donat 14,898 s per al calendari i 18,359 s
-per a Planificació, aquesta última incloent recuperació 503→200 de l'historial.
-Aquests resultats **no acrediten una millora general ni el límit de 0,5 s**.
-S'han guardat les observacions sense contingut privat a
+Separate full reloads took 14.898 s for Calendar and 18.359 s for Planning,
+including 503→200 history recovery for Planning.
+These results **establish neither a general improvement nor compliance with the 0.5 s limit**.
+Observations without private content are saved in
 [navigation-latency-observations-2026-09-08.json](navigation-latency-observations-2026-09-08.json).
 
-### Incidències addicionals descobertes durant la cobertura
+### Further issues found during coverage <span id="incidencies-addicionals-descobertes-durant-la-cobertura" data-section-alias=""></span>
 
-Una pàgina favorita i un tauler personalitzat s'han obert amb editor i contingut,
-sense error ni indicador de càrrega pendent. L'intent posterior d'obrir una
-taula ha quedat bloquejat durant l'arrencada: no s'ha registrat error JavaScript;
-la recàrrega ha rebut salut als 28,3 s i catàleg de vaults als 47,6 s, i després
-les lectures d'autenticació/complements han esgotat els 10 s. El codi ignorava
-`loadError` del catàleg i continuava mostrant només «Carregant» indefinidament.
-S'ha afegit una recuperació explícita als dos punts que mantenen tancades les
-funcions fins a conèixer l'estat dels complements. Aquest cas de taula no es
-compta com una validació funcional satisfactòria.
+A favorite page and a custom dashboard opened with editor and content, without errors
+or pending load indicators. A subsequent table open stalled during startup.
+No JavaScript error was recorded. Reload received health at 28.3 s and the vault catalog
+at 47.6 s. Authentication and plugin reads then timed out after 10 s.
+The code ignored the catalog's `loadError` and kept displaying “Loading” indefinitely.
+Explicit recovery was added at both points where features wait for plugin state.
+This table attempt was excluded from successful functional validation.
 
-La revisió del correu ha confirmat que una fallada IMAP podia convertir-se en
-llista buida 200 i quedar desada a la cache. També s'esperaven tots els recomptes
-abans de publicar els que ja havien respost. La correcció conserva errors
-explícits, evita cachejar la fallada, publica els comptes disponibles i identifica
-els pendents o no disponibles sense convertir-los en zero. El límit exterior
-és 30 s; els GET de Microsoft tenen, a més, límit de connexió de 20 s. Les durades
-observades d'uns 25 s no s'interpreten com un timeout configurat exactament de 25 s.
+Mail review confirmed that an IMAP failure could become a cached empty list with status 200.
+The UI also waited for all counts before showing those already available.
+The fix preserves explicit errors, keeps failures out of the cache, publishes available accounts
+and identifies pending or unavailable accounts without turning them into zero counts.
+The outer limit is 30 s. Microsoft GETs also have a 20 s connection limit.
+Observed durations of about 25 s do not imply an exact 25 s timeout setting.
 
-Aquesta darrera correcció del correu té 38 proves backend i 7 frontend passades.
-La validació de documentació ja passa:31 pàgines revisades i 9 generades. La
-validació conjunta final i la comprovació de recuperació del catàleg es registren
-després; no es reutilitzen les captures antigues com si verifiquessin aquests
-últims canvis.
+The last mail fix passed 38 backend tests and 7 frontend tests.
+Documentation validation passed for 31 reviewed and 9 generated pages.
+Final joint validation and catalog recovery are recorded separately.
+Previous captures cannot verify these last changes.
 
-### Tancament de les regressions detectades
+### Closing the detected regressions <span id="tancament-de-les-regressions-detectades" data-section-alias=""></span>
 
-La recuperació del catàleg té cinc proves passades: timeout, clic real de reintent,
-rebuig, respecte de l’autenticació, i canvi de vault amb lectures o mutacions
-pendents. Les respostes i els retrocessos del vault anterior ja no s’apliquen
-al vault actual. El controlador de configuració de Planificació té cinc casos
-passats: les lectures de taules i referències es cancel·len i es tornen a fer
-en canviar de vault, fins i tot amb identificadors de taula iguals.
+Catalog recovery passed five tests covering timeout, an actual retry click,
+rejection, authentication enforcement and vault switching with pending reads or mutations.
+Responses and rollbacks from a previous vault no longer apply to the current one.
+The Planning settings controller passed five cases. Table and reference reads cancel
+and restart on a vault change even when table identifiers match.
 
-Els recomptes de correu comparteixen només lectures de la mateixa generació:
-una invalidació per acció de l’usuari impedeix reutilitzar i publicar el resultat
-anterior. Les 27 proves conjuntes de disponibilitat i independència de llistat
-han passat, així com Ruff i Mypy dels dos fitxers d’aquesta darrera correcció.
-La paginació publica cada compte quan respon i conserva cursor, missatges i
-selecció si falla un altre compte; el reintent consulta només les pàgines
-fallides. Les 16 proves de llistat, accions i dades passen, inclosos els dos
-casos nous d’error HTTP i de proveïdor.
+Mail counts share only reads from the same generation. Invalidation by a user action
+prevents reuse or publication of the previous result. All 27 combined availability
+and list independence tests passed along with Ruff and mypy on both files in this last fix.
+Pagination shows each account as it responds and preserves cursor, messages and selection
+when another account fails. Retry queries only failed pages. All 16 listing, action and data
+tests passed, including the two new HTTP and provider error cases.
 
-El servidor natiu s’ha reiniciat amb aquests canvis. La comprovació ha obtingut
-200 en salut i HTTPS amb verificació de certificat correcta, i 307 d’HTTP a HTTPS.
-La memòria d’intercanvi ocupada del Mac era aproximadament 18,3 GiB; les mesures
-posteriors no representen una màquina en repòs. No s’han aturat les aplicacions
-ni les màquines virtuals de l’usuari.
+The native server restarted with these changes. Health and HTTPS returned 200,
+certificate verification passed and HTTP redirected to HTTPS with 307.
+The Mac had about 18.3 GiB of swap in use. Subsequent measurements reflect a busy machine.
+The user's applications and virtual machines stayed running.

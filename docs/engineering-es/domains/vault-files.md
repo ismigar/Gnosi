@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-11-23
+last_verified: 2026-12-30
 source_paths:
   - backend/domains/vault/home_canvas.py
   - frontend/src/features/home-canvas
@@ -1003,7 +1003,7 @@ La traducción interna de filas y páginas crea registros derivados mediante el 
 
 ## Revisiones de la lectura de detalles Markdown
 
-Los detalles de una página Markdown obtienen el ETag del mismo descriptor abierto que se utiliza para leer el contenido, antes de resolver el título de forma asíncrona. Un guardado atómico o un cambio de nombre entre la lectura y la respuesta no puede devolver una revisión ausente ni asociar la revisión de un archivo nuevo a contenido antiguo. Se mantienen el formato `<mtime_ns>-<size>` y el contrato no nulo de la respuesta de detalles; las revisiones obsoletas siguen impidiendo sobrescrituras.
+La lectura de una página Markdown obtiene el cuerpo y el ETag de la misma instantánea coordinada. `read_page_revision` calcula un identificador `sha256-` a partir de los bytes originales y los indicadores persistidos del archivo auxiliar en formato canónico antes de resolver el título de forma asíncrona. Un cambio de fecha en la nube no lo invalida. Un cambio en cualquiera de las entradas lo invalida aunque coincidan el tamaño y la fecha. Con un identificador antiguo basado en la fecha hay que releer la página antes de guardar. En caso de conflicto, se conserva el contenido más reciente.
 
 ## Presentación de los previews de búsqueda
 

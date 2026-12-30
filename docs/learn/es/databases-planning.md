@@ -33,6 +33,10 @@ En el **cronograma**, elige **Día**, **Semana**, **Mes**, **Año**, **Hoy** o *
 
 Para eliminar una dependencia, haz clic en la línea que conecta las tareas y confirma **Eliminar dependencia**. Se conservan las fechas y puedes deshacer el cambio.
 
+## Deshaz un cambio de título guardado {#undo-title}
+
+Pulsa Intro para guardar el título o Esc para cancelar. Después de guardar, usa **⌘Z** en Mac o **Ctrl+Z** en otros sistemas dentro de la tabla. Si el registro ha cambiado entretanto, actualízalo y compara el título actual antes de volver a editarlo.
+
 ## Resultado esperado {#expected-result}
 
 Puedes consultar registros en distintas vistas y explicar la fecha calculada de una tarea.
@@ -46,7 +50,7 @@ Una vista vacía puede tener un filtro restrictivo. Revisa fechas, estados y dep
 - [Crea páginas, enlaces y adjuntos](pages-files.md)
 - [Activa complementos, conecta servicios y automatiza](integrations-automations.md)
 
-## Formularios públicos de tabla
+## Formularios públicos de tabla <span id="formularios-publicos-de-tabla" data-learn-alias=""></span> {#public-table-forms}
 
 Activa **Compartición externa**, abre una tabla y elige **Formularios públicos**. Publica un formulario con título, descripción, preguntas seleccionadas, ayuda, campos obligatorios y caducidad. Admite texto, números, fechas, correo, URL, teléfono, casillas y opciones de la tabla. No expone fórmulas, relaciones ni campos internos.
 
@@ -54,6 +58,6 @@ Comparte el enlace desde un servidor de Gnosi accesible a los destinatarios. Pue
 
 Los enlaces siempre caducan: elige 7, 30, 90 o 365 días al publicar. Publica un formulario nuevo cuando necesites otro enlace tras el vencimiento.
 
-## Volver a un registro sin perder la posición
+## Volver a un registro sin perder la posición <span id="volver-a-un-registro-sin-perder-la-posicion" data-learn-alias=""></span> {#return-to-a-record-without-losing-your-place}
 
 Abrir y cerrar un registro conserva la posición de desplazamiento de la tabla, la selección y los grupos desplegados. Las actualizaciones en segundo plano mantienen, siempre que es posible, la edición de celdas activa y el foco del teclado. Cambiar el nombre de un registro mantiene el título coherente entre la página y la tabla. Si sales de una tabla mientras se carga un registro, su respuesta tardía no lo vuelve a abrir sobre tu nueva selección.

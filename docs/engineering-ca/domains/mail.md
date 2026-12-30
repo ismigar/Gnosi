@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-10-17
+last_verified: 2026-12-30
 source_paths:
   - backend/api/mail_routes.py
   - backend/domains/mail
@@ -344,3 +344,15 @@ Proveu la descodificació MIME, el sanejament HTML, la renderització CID i les
 respostes, els savepoints d'ingestió, les etiquetes, els filtres de vistes, els
 esborranys, la resolució d'identitat i un enviament amb proveïdor real o simulat.
 Playwright verifica enganxar contingut, redactar i respondre amb contingut citat.
+
+## Accions, aparença i reaccions dels missatges
+
+Aquests canvis del lector s’incorporen per versions. Abans de provar les reaccions o l’ajust dels butlletins, comprova que la versió inclogui el component i les proves que s’indiquen a continuació.
+
+El lector mostra les accions que caben a la barra i trasllada la resta al menú de més opcions. Per defecte, els missatges HTML segueixen el tema de l’aplicació. Es pot fixar un fons clar o fosc per al cos. Els avisos de privacitat de la signatura poden tenir un estil compacte en gris.
+
+Triar una reacció envia immediatament una resposta a l’únic remitent del missatge des del compte i la carpeta corresponents. Pot arribar com a correu. `useMailReactions` exclou adreces ambigües, respostes al mateix usuari i missatges IMAP sense carpeta identificada. La protecció contra enviaments duplicats es manté al fil obert encara que se’n substitueixi la fila. Si el resultat és incert, comproveu Enviats abans de repetir l’operació.
+
+Sis URL exactes d’imatges de l’Outlook es representen amb emojis locals sense accedir a la xarxa. Les altres imatges segueixen la política d’imatges remotes. Una resposta `text/plain` per si sola no acredita que el contingut sigui una imatge segura. El servei valida les dades de la imatge de mapa de bits i retorna el tipus comprovat.
+
+A `MailBody.tsx`, `fitMailLayout` conserva les amplades màximes i les consultes de mitjans CSS del remitent i limita cada taula i imatge a l’amplada del panell. Si el navegador ho admet, utilitza les mides intrínseques. En mode de lectura, `normalizeMailQuotes` conserva els requadres independents dins d’una cel·la si no hi ha indicis d’una resposta. `mail-reader-responsiveness.spec.ts` comprova la disposició dins d’un contenidor de 280 px amb els temes clar i fosc. A banda, canvia manualment l’amplada de la finestra de Gnosi i comprova que les taules hi càpiguen i els logotips mantinguin els límits de mida.

@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-10-13
+last_verified: 2026-12-30
 source_paths:
   - backend/migrations/alembic/versions/management_0006.py
   - backend/domains/vault/publishing/models.py
@@ -83,12 +83,7 @@ ordering and resource processing stamps likewise resolve stable IDs.
 
 ## Write concurrency
 
-Page reads expose an ETag derived from the page bytes and persisted internal
-flags. Cloud synchronization can adjust timestamps without invalidating the
-ETag. Clients send the expected ETag with mutations, and Gnosi rejects stale
-writes when the stored content differs. Existing timestamp-based ETags require
-a fresh read. Atomic-write helpers replace files only after the new
-representation is complete.
+Page reads expose an ETag derived from the page bytes and persisted internal flags. Cloud synchronization can adjust timestamps without invalidating the ETag. Clients send the expected ETag with mutations. Gnosi rejects stale writes when the stored content differs. Existing timestamp-based ETags require a fresh read. Atomic writes replace files only when the new representation is complete.
 
 Rename operations depend on the wikilink index to rewrite inbound links. A
 rename therefore crosses page identity, file naming, registry metadata,

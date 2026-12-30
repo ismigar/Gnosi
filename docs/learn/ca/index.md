@@ -38,6 +38,10 @@ Tria una guia per a la tasca que vols fer. Cerca pel nom d’una funció o amb u
 
     Segueix el recorregut de recerca des de la font fins a l’evidència i l’escriptura pròpia. El lector de canals i la gestió bibliogràfica són funcions diferents.
 
+- **[Processa un llibre i revisa’n les notes](resource-processing.md)**
+
+    Fixa un límit de despesa, gestiona la cua i decideix què fer amb les verificacions pendents.
+
 - **[Pregunta sobre les fonts seleccionades](notebooks.md)**
 
     Un quadern agrupa registres de referències per respondre preguntes basades en els seus adjunts i URL.

@@ -69,7 +69,7 @@ export function registerResourceBudgetTests() {
         expect(startResourceProcessing).toHaveBeenCalledWith(expect.objectContaining({ force: true, estimate_id: 'fresh-estimate', max_cost_usd: 5, batch_size: 4 }));
     });
 
-    it('requires confirmation before starting from scratch and requests deletion of linked notes', async () => {
+    it('requires confirmation before starting from scratch and requests conditional replacement of linked notes', async () => {
         const defaults = await vi.mocked(estimateResourceProcessing)({});
         vi.mocked(estimateResourceProcessing).mockClear();
         vi.mocked(findResumableResourceProcessing).mockResolvedValue({
@@ -86,7 +86,8 @@ export function registerResourceBudgetTests() {
 
         // Confirmation dialog is open; nothing started or re-estimated with force yet.
         expect(document.body.textContent).toContain('Start from scratch?');
-        expect(document.body.textContent).toContain('12 existing notes linked to this resource will be moved to the trash');
+        expect(document.body.textContent).toContain('linked notes (12)');
+        expect(document.body.textContent).toContain('validated and indexed without warnings or pending checks');
         expect(startResourceProcessing).not.toHaveBeenCalled();
 
         const confirmButtons = [...document.body.querySelectorAll('button')].filter(b => b.textContent.includes('Start from scratch'));
@@ -98,7 +99,7 @@ export function registerResourceBudgetTests() {
             expect.any(AbortSignal),
         );
         expect(document.body.textContent).toContain('All configured sources will be processed from scratch');
-        expect(document.body.textContent).toContain('12 existing notes linked to this resource will be moved to the trash just before the new notes are written');
+        expect(document.body.textContent).toContain('linked notes (12) to the trash only if they are unchanged');
         expect(document.body.textContent).not.toContain('Completed fragments are saved and will be reused');
         expect(document.body.textContent).not.toContain('Interrupted');
         await act(async () => { buttonWithText('Reprocess').click(); await Promise.resolve(); });

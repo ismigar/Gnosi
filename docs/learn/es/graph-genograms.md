@@ -20,6 +20,10 @@ Dos páginas enlazadas para el grafo. Para el genograma, activa Genogramas y uti
 
 6. Revisa los avisos. Completa relaciones en borrador y corrige extremos inválidos antes de basarte en el diagrama.
 
+## Explora un grafo parcial {#partial-graph}
+
+Activa el minimapa en los controles del grafo para situar la zona visible. Si hay un aviso de datos parciales, pueden faltar conexiones. Espera a que termine la indexación, descarga los archivos pendientes de la nube y actualiza antes de concluir que una nota está aislada.
+
 ## Resultado esperado {#expected-result}
 
 El grafo abre notas enlazadas y el genograma refleja las relaciones familiares introducidas.

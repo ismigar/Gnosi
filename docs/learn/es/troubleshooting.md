@@ -20,6 +20,12 @@ Acceso a la instalación afectada. Antes de recuperar datos, conserva tanto una 
 
 6. **Hay que recuperar datos.** Cierra Gnosi y pausa la sincronización. Conserva una copia separada del Vault actual y del directorio de datos de la aplicación. Restaura primero en otra carpeta, selecciona ese Vault y verifica páginas y adjuntos originales antes de sustituir nada. Credenciales y datos locales pueden necesitar recuperación separada.
 
+## Estadísticas y actualizaciones de escritorio {#desktop-usage}
+
+En la aplicación de escritorio instalada, abre **Ayuda → Estadísticas de uso** para activar o detener el envío. Por defecto está desactivado. Incluye un identificador aleatorio de instalación, el sistema operativo, la versión y el tipo de actividad. Gnosi envía el informe al dar tu consentimiento, al cambiar de versión y una vez por día de actividad (UTC). Si lo desactivas, se borra el identificador local y se detienen los envíos. El contenido de los documentos se mantiene privado.
+
+Si falla una actualización en macOS, comprueba su estado en el aviso de actualización. Cuando termine la descarga, vuelve a intentar la instalación desde el aviso. Si se te pide abrir el instalador manualmente, sigue las instrucciones de la versión.
+
 ## Resultado esperado {#expected-result}
 
 Has aislado la función que falla o verificado una copia restaurada sin sobrescribir los únicos datos disponibles.
@@ -30,5 +36,6 @@ Has aislado la función que falla o verificado una copia restaurada sin sobrescr
 
 ## Guías relacionadas {#related-guides}
 
+- [Procesa un libro y revisa sus notas](resource-processing.md)
 - [Instala Gnosi y da los primeros pasos](getting-started.md)
 - [Activa complementos, conecta servicios y automatiza](integrations-automations.md)

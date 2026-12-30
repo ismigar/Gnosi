@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-11-20
+last_verified: 2026-12-30
 source_paths:
   - backend/api/scheduler_routes.py
   - backend/scheduler/manager.py
@@ -61,16 +61,16 @@ conexiones antes de ejecutarse para evitar integraciones eliminadas o equivocada
 
 ```mermaid
 sequenceDiagram
-    participant Clock as Scheduler clock
-    participant Manager as Scheduler manager
-    participant History as Execution history
-    participant Job as Domain job or skill
-    Clock->>Manager: Task is due
-    Manager->>Manager: Validate enabled config and overlap policy
-    Manager->>History: Record running attempt
-    Manager->>Job: Execute with isolated context
-    Job-->>Manager: Result or controlled error
-    Manager->>History: Persist status, message, duration
+    participant Clock as Reloj del planificador
+    participant Manager as Gestor de tareas
+    participant History as Historial de ejecuciones
+    participant Job as Tarea o habilidad del dominio
+    Clock->>Manager: Llega la hora de la tarea
+    Manager->>Manager: Comprueba la activación y la política de solapamiento
+    Manager->>History: Registra el intento en curso
+    Manager->>Job: Ejecuta con un contexto aislado
+    Job-->>Manager: Resultado o error controlado
+    Manager->>History: Guarda el estado, el mensaje y la duración
 ```
 
 Las operaciones deben ser idempotentes cuando puedan repetirse. El gestor
@@ -227,3 +227,7 @@ concreto; las referencias y mensajes originales se pueden desplegar y copiar, co
 etiquetas explicativas. Los errores se distinguen de resultados vacíos. Eliminar una
 automatización conserva las filas guardadas pero las excluye de esta consulta personal
 conjunta; es un historial operativo, no un archivo permanente de auditoría.
+
+### Entrega de notificaciones nativas en macOS
+
+Electron realiza el primer intento. Si el sistema indica que la entrega ha fallado, el puente de escritorio lo intenta una sola vez por una vía alternativa de macOS. Pasa el texto como argumentos, respeta el modo silencioso y conserva la notificación original en el registro de Gnosi. La vía alternativa no permite abrir el elemento directamente. El servidor sigue enviando las notificaciones dentro del espacio de trabajo correspondiente.

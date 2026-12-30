@@ -207,3 +207,32 @@ def test_reviewed_check_is_read_only_and_does_not_load_translator(
     ]
     assert localize.check_locale("ca", reviewed_only=True, selected_paths={Path("guide.md")}) == []
     assert retired.is_file()
+
+
+@pytest.mark.parametrize(
+    ("diagram", "label", "localized", "old", "new"),
+    [
+        ('stateDiagram-v2\n  state "Ready" as Ready', '"Ready"', '"Llest"', "as Ready", "as Busy"),
+        ("sequenceDiagram\n  alt Remote\n  else Local\n  end", "Remote", "Remot", "alt", "opt"),
+        ("sequenceDiagram\n  alt Remote\n  else Local\n  end", "Local", "Localitzat", "else", "alt"),
+        ("erDiagram\n  USER ||--o{ TOKEN : owns", "owns", "té", "TOKEN", "OTHER"),
+        ("erDiagram\n  USER ||--o{ TOKEN : owns", "owns", "té", "||--o{", "||--||"),
+    ],
+)
+def test_translatable_diagram_labels_preserve_control_flow_and_entities(
+    diagram: str, label: str, localized: str, old: str, new: str
+) -> None:
+    source = f"```mermaid\n{diagram}\n```"
+    translation = source.replace(label, localized)
+    assert compare_reviewed(source, translation) == []
+    assert compare_reviewed(source, translation.replace(old, new)) == ["fenced examples"]
+
+
+def test_language_switching_requires_the_same_heading_hierarchy() -> None:
+    source = '## A\n### B\n```python\n## comment\n```\n'
+    target = source.replace("## A", "## Introducció").replace("### B", "### Detalls")
+    assert compare_reviewed(source, target) == []
+    assert compare_reviewed(source, target.replace("### Detalls", "## Detalls")) == [
+        "section hierarchy"
+    ]
+    assert compare_reviewed(source, target + "## Extra\n") == ["section hierarchy"]

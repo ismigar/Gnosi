@@ -1057,7 +1057,7 @@ quan els workers han acabat. Mantingueu `site/engineering` i els subdirectoris
 de llengües fora del control de versions.
 
 El workflow de Pages està configurat per publicar els canvis de documentació
-de `main` al [portal d’enginyeria](https://gnosi.temenosismael.org/engineering/).
+de `main` al [portal d’enginyeria](https://gnosi.temenosismael.org/Gnosi/engineering/).
 Si falla, reviseu la validació de les referències generades, la traçabilitat i
 les compilacions estrictes de les llengües abans de l’artefacte Pages.
 Comproveu la font real de publicació de Pages i els permisos de l’entorn

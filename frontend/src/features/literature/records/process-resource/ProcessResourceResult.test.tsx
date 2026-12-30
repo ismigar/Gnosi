@@ -1,21 +1,31 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createInstance } from 'i18next';
+import { I18nextProvider } from 'react-i18next';
+import ca from '../../../../shared/i18n/locales/ca/translation.json';
+import en from '../../../../shared/i18n/locales/en/translation.json';
+import es from '../../../../shared/i18n/locales/es/translation.json';
+import fr from '../../../../shared/i18n/locales/fr/translation.json';
 import type { ResourceProcessingJob } from '../../../../shared/api/resource-processing';
 import { ProcessResourceResult } from './ProcessResourceResult';
 
-vi.mock('react-i18next', () => ({
-    useTranslation: () => ({
-        t: (_key: string, options?: string | { readonly defaultValue?: string }) => (
-            typeof options === 'string' ? options : options?.defaultValue ?? _key
-        ),
-    }),
-}));
+const catalogs = { ca, en, es, fr };
 
 describe('ProcessResourceResult', () => {
     let container: HTMLDivElement | null = null;
     let root: Root | null = null;
+
+    let i18n: ReturnType<typeof createInstance>;
+
+    beforeEach(async () => {
+        i18n = createInstance();
+        await i18n.init({
+            lng: 'en', fallbackLng: false,
+            resources: Object.fromEntries(Object.entries(catalogs).map(([lang, translation]) => [lang, { translation }])),
+        });
+    });
 
     afterEach(() => {
         if (root) {
@@ -32,10 +42,27 @@ describe('ProcessResourceResult', () => {
         document.body.appendChild(container);
         root = createRoot(container);
         act(() => {
-            root?.render(<ProcessResourceResult historical={historical} job={job} />);
+            root?.render(
+                <I18nextProvider i18n={i18n}>
+                    <ProcessResourceResult historical={historical} job={job} />
+                </I18nextProvider>,
+            );
         });
         return container;
     };
+
+    it.each(['ca', 'en', 'es', 'fr'] as const)('renders the stored replacement warning in %s and keeps other diagnostics', async lang => {
+        await i18n.changeLanguage(lang);
+        const warning = 'Replacement incomplete. Existing notes were retained for review.';
+        const el = renderResult({
+            job_id: 'replacement', phase: 'done', running: false, progress: 100,
+            warnings: [warning, 'Source 17 · check manually', warning],
+        });
+        expect(el.textContent).toContain(catalogs[lang].llm_wiki.replacement_incomplete);
+        expect(el.textContent).not.toContain(warning);
+        expect(el.textContent).toContain('Source 17 · check manually');
+        expect(el.querySelectorAll('ol li')).toHaveLength(2);
+    });
 
     it('renders compact summary metrics and collapses long created-note lists in a native details disclosure', () => {
         const created = Array.from({ length: 12 }, (_, index) => `Note title ${String(index + 1)}`);
