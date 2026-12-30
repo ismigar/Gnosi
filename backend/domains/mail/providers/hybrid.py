@@ -52,7 +52,7 @@ from backend.domains.mail.providers.gmail import (
 )
 from backend.services.integration_manager import integration_manager
 from backend.utils.safe_io import sanitize_filename_component
-from backend.domains.mail.providers.imap_listing import HEADER_FIELDS, _uidvalidity, list_all_mailboxes, search_uids
+from backend.domains.mail.providers.imap_listing import HEADER_FIELDS, _uidvalidity, draft_candidate_uids, list_all_mailboxes, search_uids
 from backend.domains.mail.sync.imap_protocol import _imap_name
 from backend.services.context_vars import active_vault_path
 
@@ -441,6 +441,8 @@ def imap_list_messages(
     search: str | None = None,
     limit: int = 50,
     offset: int = 0,
+    *,
+    draft_candidates: dict[str, str | None] | None = None,
 ) -> dict[str, Any]:
     acc = _get_imap_account(email)
     if not acc:
@@ -448,7 +450,8 @@ def imap_list_messages(
         log.error(f"[IMAP] {error_message}")
         return {"messages": [], "total": 0, "error": error_message}
 
-    imap = _imap_pool_acquire(acc)
+    # Background draft counts must not take the visible list connection.
+    imap = _imap_pool_acquire(acc) if draft_candidates is None else _imap_connect_fresh(acc)
     if not imap:
         auth_err = _LAST_AUTH_ERROR.get(email)
         if auth_err:
@@ -468,56 +471,69 @@ def imap_list_messages(
                 imap, email, aggregate, criteria, limit, offset, _imap_list_item,
                 gmail=is_gmail, logical_folder=folder,
             )
-        folder_name = _imap_folder_name(imap, folder, gmail=is_gmail)
-        if not folder_name:
-            return {"messages": [], "total": 0, "error": "The requested mail folder is unavailable."}
-
-        status, _ = imap.select(_imap_name(folder_name, always_quote=True), readonly=True)
-        if status != "OK":
-            return {"messages": [], "total": 0, "error": "Unable to open the requested mail folder."}
-
-        status, data = search_uids(imap, criteria)
-        if status != "OK" or not data or data[0] is None:
-            return {"messages": [], "total": 0, "error": "Unable to read the mail message list."}
-        if not data[0]:
-            return {"messages": [], "total": 0}
-
-        all_uids = data[0].split()
-        total = len(all_uids)
-
-        # Newest first: we take from the end
-        start = max(0, total - offset - limit)
-        end = max(0, total - offset)
-        selected = list(reversed(all_uids[start:end]))
-
-        if not selected:
-            return {"messages": [], "total": total}
-
-        uid_str = b",".join(selected).decode()
-        # If the server is Gmail (X-GM-EXT-1), we request X-GM-THRID for the
-        # transparent threading. Other IMAPs would ignore the argument.
-        # Lists use these six headers only. Trace/security headers can dominate
-        # large newsletter headers; body and attachment data stay in the detail
-        # request. PEEK explicitly preserves unread flags.
-        fetch_args = f"(UID FLAGS X-GM-THRID X-GM-LABELS {HEADER_FIELDS})" if is_gmail else f"(UID FLAGS {HEADER_FIELDS})"
-        status, fetch_data = imap.uid("fetch", uid_str, fetch_args)
-        if status != "OK":
-            return {"messages": [], "total": total, "error": "Unable to read mail message headers."}
-
-        messages = [
-            item
-            for index in range(len(fetch_data))
-            if (item := _imap_list_item(fetch_data, index, folder, email, folder_name)) is not None
-        ]
-        if len(messages) != len(selected) or {str(row["imap_uid"]).encode() for row in messages} != set(selected):
-            return {"messages": [], "total": total, "error": "Mail message headers are incomplete. Try again shortly."}
-        return {"messages": messages, "total": total}
+        return _folder_page(imap, email, folder, is_gmail, criteria, offset, limit, draft_candidates)
     except Exception as error:
-        _imap_pool_invalidate(email, message=False)
+        if draft_candidates is None:
+            _imap_pool_invalidate(email, message=False)
         log.warning("Mail message list unavailable (%s)", type(error).__name__)
         return {"messages": [], "total": 0, "error": "Mail message list is temporarily unavailable. Try again shortly."}
     finally:
-        _imap_pool_release(email)
+        if draft_candidates is None:
+            _imap_pool_release(email)
+        else:
+            _close_imap_connection(imap)
+
+
+def _folder_page(
+    imap: Any, email: str, folder: str, is_gmail: bool, criteria: str, offset: int, limit: int,
+    draft_candidates: dict[str, str | None] | None,
+) -> dict[str, Any]:
+    folder_name = _imap_folder_name(imap, folder, gmail=is_gmail)
+    if not folder_name:
+        return {"messages": [], "total": 0, "error": "The requested mail folder is unavailable."}
+
+    status, _ = imap.select(_imap_name(folder_name, always_quote=True), readonly=True)
+    if status != "OK":
+        return {"messages": [], "total": 0, "error": "Unable to open the requested mail folder."}
+
+    status, data = search_uids(imap, criteria)
+    if status != "OK" or not data or data[0] is None:
+        return {"messages": [], "total": 0, "error": "Unable to read the mail message list."}
+    if not data[0]:
+        return {"messages": [], "total": 0}
+
+    all_uids = data[0].split()
+    if draft_candidates is not None:
+        all_uids = draft_candidate_uids(imap, all_uids, draft_candidates)
+    total = len(all_uids)
+
+    # Newest first: we take from the end
+    start = max(0, total - offset - limit)
+    end = max(0, total - offset)
+    selected = list(reversed(all_uids[start:end]))
+
+    if not selected:
+        return {"messages": [], "total": total}
+
+    uid_str = b",".join(selected).decode()
+    # If the server is Gmail (X-GM-EXT-1), we request X-GM-THRID for the
+    # transparent threading. Other IMAPs would ignore the argument.
+    # Lists use these six headers only. Trace/security headers can dominate
+    # large newsletter headers; body and attachment data stay in the detail
+    # request. PEEK explicitly preserves unread flags.
+    fetch_args = f"(UID FLAGS X-GM-THRID X-GM-LABELS {HEADER_FIELDS})" if is_gmail else f"(UID FLAGS {HEADER_FIELDS})"
+    status, fetch_data = imap.uid("fetch", uid_str, fetch_args)
+    if status != "OK":
+        return {"messages": [], "total": total, "error": "Unable to read mail message headers."}
+
+    messages = [
+        item
+        for index in range(len(fetch_data))
+        if (item := _imap_list_item(fetch_data, index, folder, email, folder_name)) is not None
+    ]
+    if len(messages) != len(selected) or {str(row["imap_uid"]).encode() for row in messages} != set(selected):
+        return {"messages": [], "total": total, "error": "Mail message headers are incomplete. Try again shortly."}
+    return {"messages": messages, "total": total}
 
 
 # ══════════════════════════════════════════════════════════════════════

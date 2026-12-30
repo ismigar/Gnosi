@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -24,6 +25,19 @@ def search_uids(imap: Any, criteria: str) -> tuple[Any, Any]:
     else:
         status, data = imap.uid("search", "CHARSET", "UTF-8", criteria.encode("utf-8"))
     return status, data
+
+
+def draft_candidate_uids(imap: Any, uids: list[bytes], candidates: dict[str, str | None]) -> list[bytes]:
+    """Restrict header fetches to possible copies in the selected Drafts folder."""
+    wanted = {str(uid).encode() for uid in candidates.values() if uid}
+    for marker, uid in candidates.items():
+        if uid or not re.fullmatch(r"gnosi-draft-[a-f0-9]{32}@gnosi.invalid", marker):
+            continue
+        status, data = search_uids(imap, f'HEADER Message-ID "<{marker}>"')
+        if status != "OK" or not data or data[0] is None:
+            raise RuntimeError("Unable to verify draft message identifier")
+        wanted.update(data[0].split())
+    return [uid for uid in uids if uid in wanted]
 
 
 def _uidvalidity(imap: Any) -> str | None:

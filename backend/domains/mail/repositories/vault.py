@@ -186,9 +186,9 @@ def read_draft(path: Path, mail_path: Path) -> tuple[dict[str, Any], str]:
     return metadata, body
 
 
-def local_draft_count(account_email: str, *, include_mirrors: bool = False) -> int:
-    """Count resident, local-only drafts without hydrating cloud placeholders."""
-    total = 0
+def resident_draft_identities(account_email: str) -> list[dict[str, Any]]:
+    """Read draft identities without hydrating cloud placeholders."""
+    identities = []
     mail_path = get_mail_vault_path()
     for path in resident_messages(mail_path, "draft_*.md"):
         try:
@@ -199,9 +199,17 @@ def local_draft_count(account_email: str, *, include_mirrors: bool = False) -> i
             continue
         # Legacy UIDs could be guessed by older clients. They cannot prove
         # that a provider row represents this local, editable copy.
-        if include_mirrors or not metadata.get("draft_message_id"):
-            total += 1
-    return total
+        identities.append({
+            "id": metadata.get("id") or path.stem,
+            "internet_message_id": metadata.get("draft_message_id"),
+            "imap_uid": metadata.get("imap_uid"),
+        })
+    return identities
+
+
+def local_draft_count(account_email: str, *, include_mirrors: bool = False) -> int:
+    return sum(1 for draft in resident_draft_identities(account_email)
+               if include_mirrors or not draft["internet_message_id"])
 
 
 def _load_vault_drafts(account_email: str) -> list[Any]:

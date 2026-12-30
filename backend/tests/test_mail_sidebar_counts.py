@@ -350,3 +350,43 @@ def test_partial_draft_cleanup_refreshes_listing_and_counts_on_failure(mailbox, 
     assert error.value.status_code == 503
     assert "Keep this" in local.read_text()
     assert_count(1)
+
+
+@pytest.mark.parametrize("mirror", ["gone", "present", "reused", "different_uid"])
+def test_failed_edit_stays_visible_once_across_provider_pages(mailbox, monkeypatch, mirror):
+    mailbox.append.side_effect = [("OK", [b"[APPENDUID 123 42] Success"]), ("NO", [None])]
+
+    def save(subject, draft_id=None):
+        return asyncio.run(compose.save_draft(compose.mail_schemas.MailDraftSaveRequest(
+            account=ACCOUNT, draft_id=draft_id, subject=subject, body=subject,
+        )))
+
+    first = save("Original")
+    marker = vault._load_vault_drafts(ACCOUNT)[0]["internet_message_id"]
+    assert save("Latest local work", first["draft_id"])["imap_uid"] is None
+    remote = [{"id": "imap_98", "imap_uid": "98", "subject": "Independent"}]
+    if mirror != "gone":
+        uid = "99" if mirror == "different_uid" else "42"
+        remote.append({"id": f"imap_{uid}", "imap_uid": uid, "subject": "Original",
+                       "internet_message_id": "unrelated" if mirror == "reused" else marker})
+
+    def listing(*args, offset, limit, search=None, **kwargs):
+        rows = [r for r in remote if not search or search in r["subject"]]
+        return {"messages": rows[offset:offset + limit], "total": len(rows)}
+
+    monkeypatch.setattr(hybrid_mail_service, "imap_list_messages", listing)
+    monkeypatch.setattr(hybrid_mail_service, "imap_get_counts",
+                        lambda _: {"DRAFTS": {"total": len(remote), "unread": 0}})
+    expected = len(remote) + int(mirror != "present")
+    assert asyncio.run(messages.get_mail_counts(ACCOUNT))["DRAFTS"]["total"] == expected
+    rows = []
+    for _ in remote:
+        page = asyncio.run(messages.get_messages(ACCOUNT, "DRAFTS", None, 1, len(rows), None, None, True))
+        assert page["total"] == expected
+        rows.extend(page["messages"])
+    assert len(rows) == expected
+    assert [r["subject"] for r in rows if r["id"] == first["draft_id"]] == ["Latest local work"]
+    assert sum(r["id"] == "imap_98" for r in rows) == 1
+    filtered = asyncio.run(messages.get_messages(ACCOUNT, "DRAFTS", None, 5, 0, None, "Latest", True))
+    assert [r["id"] for r in filtered["messages"]] == [first["draft_id"]]
+    mailbox.expunge.assert_not_called()
