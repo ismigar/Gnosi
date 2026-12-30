@@ -22,6 +22,8 @@ Activez Courrier, Calendrier et Contacts selon vos besoins. Les comptes externes
 
 ## Lire un message et réagir {#read-and-react}
 
+La barre adaptative, les réactions et le nouvel affichage des lettres d’information dépendent de la version de Gnosi installée. Si le sélecteur de réactions ne s’affiche pas, vous pouvez rédiger une réponse au message.
+
 Masquez un compte dans la barre latérale pour filtrer la boîte de réception. Il reste synchronisé et disponible pour l’envoi. Naviguez avec ↑ et ↓. Une pause d’une demi-seconde sur une ligne ouvre le message. Entrée l’ouvre immédiatement. Survolez la ligne pour un aperçu sans marquer le message comme lu. Dans Apparence, choisissez pour les messages HTML le thème de l’application ou un fond toujours clair ou sombre.
 
 Pour agrandir l’espace de lecture d’une lettre d’information, élargissez la fenêtre de Gnosi ou masquez la barre latérale des boîtes aux lettres. Les tableaux et les images s’adaptent à l’espace disponible et les petits logos conservent la limite de taille définie par l’expéditeur.

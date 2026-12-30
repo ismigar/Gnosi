@@ -22,6 +22,8 @@ Activa Correo, Calendario y Contactos según necesites. Las cuentas externas req
 
 ## Lee un mensaje y reacciona {#read-and-react}
 
+La barra adaptable, las reacciones y el nuevo ajuste de los boletines dependen de la versión de Gnosi que tengas instalada. Si no ves el selector de reacciones, puedes redactar una respuesta al mensaje.
+
 Oculta una cuenta en la barra lateral para filtrar el buzón. Se sigue sincronizando y puedes usarla para enviar. Navega con ↑ y ↓. Si te detienes medio segundo en una fila, se abre el mensaje. Intro lo abre al instante. Pasa el cursor para obtener una vista previa sin marcarlo como leído. En Apariencia, elige si los mensajes HTML siguen el tema de la aplicación o mantienen el fondo claro u oscuro.
 
 Para ver mejor un boletín, amplía la ventana de Gnosi u oculta la barra lateral de buzones. Las tablas y las imágenes se adaptan al espacio disponible y los logotipos pequeños conservan el límite de tamaño del remitente.

@@ -347,6 +347,8 @@ Playwright verifica enganxar contingut, redactar i respondre amb contingut citat
 
 ## Accions, aparença i reaccions dels missatges
 
+Aquests canvis del lector s’incorporen per versions. Abans de provar les reaccions o l’ajust dels butlletins, comprova que la versió inclogui el component i les proves que s’indiquen a continuació.
+
 El lector mostra les accions que caben a la barra i trasllada la resta al menú de més opcions. Per defecte, els missatges HTML segueixen el tema de l’aplicació. Es pot fixar un fons clar o fosc per al cos. Els avisos de privacitat de la signatura poden tenir un estil compacte en gris.
 
 Triar una reacció envia immediatament una resposta a l’únic remitent del missatge des del compte i la carpeta corresponents. Pot arribar com a correu. `useMailReactions` exclou adreces ambigües, respostes al mateix usuari i missatges IMAP sense carpeta identificada. La protecció contra enviaments duplicats es manté al fil obert encara que se’n substitueixi la fila. Si el resultat és incert, comproveu Enviats abans de repetir l’operació.

@@ -319,6 +319,8 @@ Pruebe la decodificación MIME, el saneamiento HTML, el renderizado y las respue
 
 ## Acciones, apariencia y reacciones de los mensajes
 
+Estos cambios del lector se incorporan por versiones. Antes de probar las reacciones o el ajuste de los boletines, comprueba que la versión incluya el componente y las pruebas que se indican a continuación.
+
 El lector muestra las acciones que caben en la barra y traslada las demás al menú de más opciones. Por defecto, los mensajes HTML siguen el tema de la aplicación. Se puede fijar un fondo claro u oscuro para el cuerpo. Los avisos de privacidad de la firma admiten un estilo compacto en gris.
 
 Elegir una reacción envía de inmediato una respuesta al único remitente del mensaje desde la cuenta y la carpeta correspondientes. Puede llegar como correo. `useMailReactions` excluye direcciones ambiguas, respuestas al propio usuario y mensajes IMAP sin carpeta identificada. La protección contra envíos duplicados se mantiene en el hilo abierto aunque se sustituya la fila. Si el resultado es incierto, compruebe Enviados antes de repetir la operación.
