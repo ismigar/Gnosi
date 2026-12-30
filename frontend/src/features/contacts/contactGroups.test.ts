@@ -1,0 +1,40 @@
+import { expect, it } from 'vitest';
+import type { Contact } from '../../shared/api/contacts';
+import { differences, groupContacts, matchesFilter } from './contactGroups';
+
+function record(id: string, data: Partial<Contact> = {}): Contact {
+  return {
+    id, source: id, workspace_id: 'main', name: 'Joan Sala', email: 'no-email@placeholder.local',
+    type: 'personal', company: null, job_title: null, notes: null, tags: [], photo_url: null,
+    emails: [], phones: [], addresses: [], address: null, phone: null, created_at: null,
+    updated_at: null, last_synced_at: null, apple_resource_id: null, google_resource_name: null, ...data,
+  };
+}
+
+it('keeps namesakes, shared switchboards, workspaces and ambiguous same-account matches separate', () => {
+  const a = record('a', { phone: '123456789' });
+  const b = record('b', { phone: '123456789', name: 'Maria Sala' });
+  expect(groupContacts([a, b, record('c'), { ...a, workspace_id: 'other', id: 'd', source: 'd' }])).toHaveLength(4);
+  expect(groupContacts([a, { ...a, id: 'x' }, { ...a, id: 'y', source: 'y' }])).toHaveLength(3);
+});
+
+it('links secondary emails and formatted phones, retaining complementary data and differences through filtering', () => {
+  const items = [
+    record('a', { email: 'joan@example.org', tags: ['Sport'], company: 'A' }),
+    record('b', { emails: [{ value: 'JOAN@example.org' }], phone: '+34 600-123-456', company: 'B' }),
+    record('c', { email: 'c@example.org', phones: [{ value: '0034600123456' }], address: 'Plaça Major', tags: ['Sport', 'Art'], type: 'b2b' }),
+  ];
+  const groups = groupContacts(items);
+  expect(groups).toHaveLength(1);
+  const [group] = groups;
+  if (!group) throw new Error('Missing group');
+  const { members, contact } = group;
+  expect(contact.emails).toHaveLength(2);
+  expect(contact.phones).toHaveLength(1);
+  expect(contact.tags).toEqual(['Sport', 'Art']);
+  expect(contact.address).toBe('Plaça Major');
+  expect(differences(members)).toEqual(['company', 'type', 'emails']);
+  expect(matchesFilter(members, { type: 'b2b', search: 'example.org' })).toBe(true);
+  expect(matchesFilter(members, { search: 'absent' })).toBe(false);
+  expect(items[0]?.address).toBeNull();
+});

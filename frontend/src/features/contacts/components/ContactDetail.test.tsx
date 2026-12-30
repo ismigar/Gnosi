@@ -95,7 +95,7 @@ describe('ContactDetail', () => {
         expect(container.textContent).toContain('First algorithm');
         expect(container.textContent).toContain('history');
         expect(container.querySelector('a[href="mailto:ada@engine.test"]')).not.toBeNull();
-        expect(container.querySelector('a[href="tel:+34 600 000 001"]')).not.toBeNull();
+        expect(container.querySelector('a[href="tel:+34600000001"]')).not.toBeNull();
         expect(container.querySelector('img')?.getAttribute('src')).toBe(contact.photo_url);
 
         act(() => {

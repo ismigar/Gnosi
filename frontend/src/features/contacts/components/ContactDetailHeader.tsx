@@ -13,6 +13,7 @@ import type { Contact } from '../../../shared/api/contacts';
 import { ContactAvatar } from '../../../shared/ui/avatars/ContactAvatar';
 
 export interface ContactDetailHeaderProps {
+    readonly hideActions?: boolean;
     readonly contact: Contact;
     readonly onBack: () => void;
     readonly onDelete: (contactId: string) => unknown;
@@ -21,6 +22,7 @@ export interface ContactDetailHeaderProps {
 
 export function ContactDetailHeader({
     contact,
+    hideActions,
     onBack,
     onDelete,
     onEdit,
@@ -56,6 +58,7 @@ export function ContactDetailHeader({
                                 {contact.type === 'b2b'
                                     ? (contact.job_title || t('contacts.type_business', "Business"))
                                     : t('contacts.type_personal', 'Personal')}
+                                {hideActions && contact.type !== 'b2b' && contact.job_title && ` · ${contact.job_title}`}
                             </span>
                             {contact.company && (
                                 <>
@@ -68,7 +71,7 @@ export function ContactDetailHeader({
                         </div>
                     </div>
                 </div>
-                <div className="contact-detail__actions" style={{ display: 'flex', gap: '12px' }}>
+                {!hideActions && <div className="contact-detail__actions" style={{ display: 'flex', gap: '12px' }}>
                     <button onClick={onEdit} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 20px', background: 'rgba(255,255,255,0.05)', color: 'var(--text-primary)', borderRadius: '10px', border: '1px solid var(--border-primary)', fontWeight: '600', fontSize: '0.875rem', cursor: 'pointer', transition: 'all 0.2s' }}>
                         <Edit3 size={16} /> {t('common.btn.edit', "Edit")}
                     </button>
@@ -82,7 +85,7 @@ export function ContactDetailHeader({
                     >
                         <Trash2 size={16} /> {t('common.btn.delete', "Delete")}
                     </button>
-                </div>
+                </div>}
             </div>
         </>
     );

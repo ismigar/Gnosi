@@ -1,3 +1,4 @@
+import ContactMailComposer from "../ContactMailComposer";
 import { buttonContaining, changeValue, closeConfirmation, dispatchSend } from './MailComposer.test-helpers';
 import { act, type ChangeEvent, type RefObject } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -611,4 +612,22 @@ describe('MailComposer shared Mail API migration', () => {
         expect(formData.get('body')).toBe('Generated reply');
         expect(mocks.sendMailMultipart).not.toHaveBeenCalled();
     });
+});
+
+vi.mock('../../../shared/api/useIntegrationsData', () => ({
+    useIntegrations: () => ({ data: {
+        mail_accounts: [{ email: 'one@example.test' }, { email: 'two@example.test' }],
+        default_mail: 'two@example.test',
+    } }),
+}));
+
+it('opens a message from Contacts with the default sender and chosen recipient', () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    mountedRoots.push({ container, root });
+    act(() => { root.render(<ContactMailComposer to="friend@example.test" close={vi.fn()} />); });
+    expect(container.querySelector<HTMLInputElement>('input[aria-label="mail.to_label"]')?.value).toBe('friend@example.test');
+    expect(container.querySelector('select')?.value).toBe('two@example.test');
+    expect(mocks.sendMailMultipart).not.toHaveBeenCalled();
 });

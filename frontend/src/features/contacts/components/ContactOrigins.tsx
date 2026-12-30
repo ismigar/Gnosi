@@ -1,0 +1,63 @@
+import { ContactLink } from './ContactLink';
+import { ContactAvatar } from '../../../shared/ui/avatars/ContactAvatar';
+import { useTranslation } from 'react-i18next';
+import type { Contact } from '../../../shared/api/contacts';
+import { differences, originalValues } from '../contactGroups';
+
+interface Props {
+  compose?: (email: string) => void;
+  members: Contact[];
+  onEdit: (contact: Contact) => void;
+  onDelete: (id: string) => unknown;
+}
+
+export function ContactOrigins({ members, onEdit, onDelete, compose }: Props) {
+  const { t } = useTranslation();
+  const conflicts = differences(members);
+  const labels = {
+    name: t('contacts.name_label', 'Name'),
+    company: t('contacts.company_label', 'Company'),
+    job_title: t('contacts.job_label', 'Job Title'),
+    type: t('contacts.type_label', 'Contact type'),
+    notes: t('contacts.notes_label', 'Notes / Comments'),
+    photo_url: t('contacts.photo_url_label', 'Photo URL'),
+    emails: t('contacts.email_label', 'Email'),
+    phones: t('contacts.phone_label', 'Phone'),
+    addresses: t('contacts.address_label', 'Address'),
+  };
+  return (
+    <section className="mt-6 text-sm [overflow-wrap:anywhere]">
+      <h3 className="font-semibold">{t('contacts.source_label', 'Source')}</h3>
+      {conflicts.length > 0 && <p className="text-[var(--text-secondary)]">{t('contacts.source_differences', 'Values that differ by account')}</p>}
+      {members.map(item => (
+        <div key={item.id} className="flex flex-wrap items-start justify-between gap-3 border-t border-[var(--border-primary)] py-3">
+          <div className="min-w-0">
+            <strong>{item.source === 'local' ? t('contacts.source_local', 'Gnosi (Local)') : item.source}</strong>
+            {conflicts.map(field => {
+              const value = originalValues(item, field);
+              if (!value) return null;
+              if (field === 'emails' || field === 'phones') {
+                return <div key={field}>{labels[field]}
+                  {value.split('\n').map(entry => <div key={entry}>
+                    <ContactLink kind={field === 'emails' ? 'email' : 'phone'} value={entry} compose={compose} />
+                  </div>)}
+                </div>;
+              }
+              const text = field === 'type'
+                ? (value === 'b2b' ? t('contacts.type_business', 'Business') : t('contacts.type_personal', 'Personal'))
+                : value;
+              return <div key={field} className="whitespace-pre-wrap"><span className="text-[var(--text-secondary)]">{labels[field]}: </span>
+                {field === 'photo_url' ? <ContactAvatar name={item.name} photoUrl={value} size={40} /> : text}
+              </div>;
+            })}
+            {item.last_synced_at && <small>{t('contacts.last_synced_label', 'Last synced')}: {new Date(item.last_synced_at).toLocaleString()}</small>}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="gnosi-button gnosi-button--secondary" onClick={() => { onEdit(item); }}>{t('common.btn.edit', 'Edit')}</button>
+            <button type="button" className="gnosi-button gnosi-button--secondary text-[var(--status-error-text)]" onClick={() => onDelete(item.id)}>{t('common.btn.delete', 'Delete')}</button>
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}

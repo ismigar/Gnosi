@@ -1,3 +1,4 @@
+import { ContactLink } from './ContactLink';
 import { useTranslation } from 'react-i18next';
 import { Globe, Mail, MapPin, Phone } from 'lucide-react';
 
@@ -19,10 +20,11 @@ function ContactValueLabel({ item }: { readonly item: ContactFieldItem }) {
 }
 
 export interface ContactDetailInfoProps {
+    readonly compose?: (email: string) => void;
     readonly contact: Contact;
 }
 
-export function ContactDetailInfo({ contact }: ContactDetailInfoProps) {
+export function ContactDetailInfo({ contact, compose }: ContactDetailInfoProps) {
     const { t } = useTranslation();
     const emails = contactFieldItems(contact.emails);
     const phones = contactFieldItems(contact.phones);
@@ -43,13 +45,13 @@ export function ContactDetailInfo({ contact }: ContactDetailInfoProps) {
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                                 {emails.map((email, index) => (
                                     <div key={index} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: index === 0 ? 'rgba(255,255,255,0.02)' : 'transparent', padding: index === 0 ? '4px 0' : '0' }}>
-                                        <a href={`mailto:${email.value}`} style={{ color: 'var(--gnosi-link)', textDecoration: 'underline', textUnderlineOffset: '3px', fontSize: index === 0 ? '14px' : '13px', fontWeight: index === 0 ? '600' : 'normal' }}>{email.value}</a>
+                                        <ContactLink kind="email" value={email.value} compose={compose} />
                                         <span style={{ fontSize: '10px', color: 'var(--text-secondary)', background: 'rgba(255,255,255,0.05)', padding: '2px 6px', borderRadius: '4px', fontWeight: '700', textTransform: 'uppercase' }}><ContactValueLabel item={email} /></span>
                                     </div>
                                 ))}
                             </div>
                         ) : (
-                            <a href={`mailto:${contact.email}`} style={{ color: 'var(--gnosi-link)', textDecoration: 'underline', textUnderlineOffset: '3px', fontSize: '14px', fontWeight: '600' }}>{contact.email}</a>
+                            <ContactLink kind="email" value={contact.email} compose={compose} />
                         )}
                     </div>
                 </div>
@@ -63,13 +65,13 @@ export function ContactDetailInfo({ contact }: ContactDetailInfoProps) {
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                                 {phones.map((phone, index) => (
                                     <div key={index} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: index === 0 ? 'rgba(255,255,255,0.02)' : 'transparent', padding: index === 0 ? '4px 0' : '0' }}>
-                                        <a href={`tel:${phone.value}`} style={{ color: 'var(--gnosi-link)', textDecoration: 'underline', textUnderlineOffset: '3px', fontSize: index === 0 ? '14px' : '13px', fontWeight: index === 0 ? '600' : 'normal' }}>{phone.value}</a>
+                                        <ContactLink kind="phone" value={phone.value} compose={compose} />
                                         <span style={{ fontSize: '10px', color: 'var(--text-secondary)', background: 'rgba(255,255,255,0.05)', padding: '2px 6px', borderRadius: '4px', fontWeight: '700', textTransform: 'uppercase' }}><ContactValueLabel item={phone} /></span>
                                     </div>
                                 ))}
                             </div>
                         ) : contact.phone ? (
-                            <a href={`tel:${contact.phone}`} style={{ color: 'var(--gnosi-link)', textDecoration: 'underline', textUnderlineOffset: '3px', fontSize: '14px', fontWeight: '600' }}>{contact.phone}</a>
+                            <ContactLink kind="phone" value={contact.phone} compose={compose} />
                         ) : (
                             <span style={{ color: 'var(--text-secondary)', fontSize: '13px', fontStyle: 'italic' }}>{t('common.none', "None")}</span>
                         )}

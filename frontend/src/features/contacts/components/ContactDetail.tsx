@@ -1,3 +1,4 @@
+import { ContactOrigins } from './ContactOrigins';
 import type { Contact } from '../../../shared/api/contacts';
 import {
     ContactDetailAdditional,
@@ -10,11 +11,15 @@ export interface ContactDetailProps {
     readonly contact?: Contact | null;
     readonly onBack: () => void;
     readonly onDelete: (contactId: string) => unknown;
-    readonly onEdit: () => void;
+    readonly compose?: (email: string) => void;
+    readonly members?: Contact[];
+    readonly onEdit: (original: Contact) => void;
 }
 
 export default function ContactDetail({
     contact,
+    members = [],
+    compose,
     onBack,
     onDelete,
     onEdit,
@@ -35,7 +40,8 @@ export default function ContactDetail({
                 contact={contact}
                 onBack={onBack}
                 onDelete={onDelete}
-                onEdit={onEdit}
+                hideActions={members.length > 1}
+                onEdit={() => { onEdit(contact); }}
             />
             <div
                 className="contact-detail__grid"
@@ -45,10 +51,12 @@ export default function ContactDetail({
                     gap: '32px',
                 }}
             >
-                <ContactDetailInfo contact={contact} />
+                <ContactDetailInfo contact={contact} compose={compose} />
                 <ContactDetailAdditional contact={contact} />
             </div>
-            <ContactDetailMetadata contact={contact} />
+            {members.length > 1
+                ? <ContactOrigins compose={compose} members={members} onEdit={onEdit} onDelete={onDelete} />
+                : <ContactDetailMetadata contact={contact} />}
         </div>
     );
 }
