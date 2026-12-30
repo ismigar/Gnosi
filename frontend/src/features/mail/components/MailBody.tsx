@@ -22,7 +22,7 @@ import { useMailImagePreferences } from '../../../shared/hooks/useMailImagePrefe
 import { MailImageControls } from './MailImageControls';
 import { createMailImageLoader } from './mailImageLoader';
 import type { messageImageContext } from './mailImagePolicy';
-import type { MailImageCache } from './mailImageCache';
+import { mailImageFrame, mailImageKey, type MailImageCache } from './mailImageCache';
 import { installRemoteMailImageRecovery } from './mailRemoteImageRecovery';
 
 
@@ -190,7 +190,10 @@ export function MailBody({
   const loadAll = !waitingForThread && (automatic || allowedOnce === identity);
   // Authorization can change after the HTML is visible. Notify only the
   // image placeholders. A new document would lose selection and scroll.
-  const frameKey = JSON.stringify([preferences.scope, account, folder, messageId, imageVersion]);
+  const frameKey = mailImageFrame(preferences.scope, account, folder, messageId, imageVersion);
+  useLayoutEffect(() => {
+    if (!automatic) imageCache?.revoke(frameKey);
+  }, [automatic, frameKey, imageCache]);
   const access = useRef({ waitingForThread, loadAll });
   const imageUpdates = useRef(new Set<() => void>());
   useLayoutEffect(() => {
@@ -239,7 +242,7 @@ export function MailBody({
     const iframe = iframeRef.current;
     if (!bodyHtml || !iframe) return undefined;
     const abortController = new AbortController();
-    const loadImage = createMailImageLoader(abortController.signal);
+    const loadImage = createMailImageLoader(abortController.signal, imageCache);
     const recoveryCleanups: Array<() => void> = [];
     let keyDocument: Document | null = null;
     const objectUrls = new Set<string>();
@@ -250,7 +253,7 @@ export function MailBody({
     // A one-time approval, including a message flagged by thread headers,
     // never authorizes reuse while the next visit is checking its headers.
     const cacheKey = (source: string) => automatic && imageCache && email && messageId
-      ? JSON.stringify([identity, imageVersion, source]) : null;
+      ? mailImageKey(frameKey, sender, source) : null;
     const recoverSource = async (token: string) => {
       const source = renderedBody.remoteSources.get(token);
       if (!source) return { error: 'blocked' as const };
@@ -260,7 +263,7 @@ export function MailBody({
         // Rehydrate previously decoded bytes only. A new download requires
         // this visit's thread headers and permission, even on a cache miss.
         if (access.current.waitingForThread && (!automatic || !saved)) return { error: 'blocked' as const };
-        const body = saved ?? await loadImage(source);
+        const body = saved ?? await loadImage(source, key);
         if (abortController.signal.aborted) return { error: 'unavailable' as const };
         const objectUrl = URL.createObjectURL(body);
         objectUrls.add(objectUrl);
@@ -389,7 +392,9 @@ export function MailBody({
     messageId,
     renderedBody,
     frameKey,
-    identity,
+    sender,
+    // A new junk warning also revokes a one-time load when automatic stays off.
+    imageContext?.manualOnly,
     automatic,
     remoteImageBlockedLabel,
     remoteImageBlockedDetail,

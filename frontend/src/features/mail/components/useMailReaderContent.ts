@@ -215,6 +215,7 @@ export function useMailReaderContent({ account, activeFolder, nearbyMail, warnin
     return () => { abort.abort(); };
   }, [ahead, sharedQueue, requestContext, requestScope, selectionKey, selectionScope, selectionVersion, selectedAttempt]);
 
+  const rememberWarnings = shared?.rememberWarnings;
   const threadSnapshot = useEffectEvent(() => ({ threadId, threadEmail }));
   useEffect(() => {
     if (!threadRequest) return undefined;
@@ -228,6 +229,7 @@ export function useMailReaderContent({ account, activeFolder, nearbyMail, warnin
           ? message.account : typeof message.account_email === 'string' && message.account_email
             ? message.account_email : email,
       }));
+      rememberWarnings?.(messages);
       setThread({ request: threadRequest, messages, failed: false });
     }).catch((error: unknown) => {
       if (abort.signal.aborted) return;
@@ -235,7 +237,7 @@ export function useMailReaderContent({ account, activeFolder, nearbyMail, warnin
       setThread({ request: threadRequest, messages: [], failed: true });
     });
     return () => { abort.abort(); };
-  }, [threadRequest]);
+  }, [rememberWarnings, threadRequest]);
 
   const setMailData = useCallback((update: SetStateAction<MailViewerMessage | null>): void => {
     setSelected(previous => previous?.key === selectionKey ? {
