@@ -14,6 +14,8 @@ async function expectNewsletterLayout(message: FrameLocator) {
   await expect(logo).toHaveCSS('width', '160px');
   await expect(banner).toHaveCSS('width', '280px');
   await expect(message.getByAltText('Small badge')).toHaveCSS('width', '80px');
+  // The CID fixture has a 1px natural width. A fluid logo must honor that cap.
+  await expect(message.getByAltText('Intrinsic logo')).toHaveCSS('width', '1px');
   await expect(message.locator('.wide-table')).toHaveCSS('width', '280px');
   await expect(message.getByAltText('Percentage')).toHaveCSS('width', '280px');
   await expect(message.getByAltText('Calculated')).toHaveCSS('width', '280px');
@@ -131,6 +133,7 @@ test('reader reuses a Gmail body, preserves its scope, retries failures and canc
           '<blockquote>Newsletter</blockquote></td></tr></table>',
           '<img width="640" class="wide" alt="Wide banner" src="cid:logo">',
           '<img class="fluid" style="max-width:80px !important" alt="Small badge" src="cid:logo">',
+          '<img class="fluid" alt="Intrinsic logo" style="max-width:fit-content" src="cid:logo">',
           '<table width="640" class="wide-table"><tr><th>Title</th></tr></table>',
           '<img width="640" alt="Percentage" src="cid:logo" style="max-width:120%">',
           '<img width="640" alt="Calculated" src="cid:logo" style="max-width:calc(640px - 8px)">',

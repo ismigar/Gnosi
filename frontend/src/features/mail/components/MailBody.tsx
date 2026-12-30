@@ -58,15 +58,23 @@ body { display: flow-root; overflow-wrap: anywhere; height: auto !important; min
 /* Use the reader leading for simple messages. Layout tables often set
    their own font sizes and rely on the font's natural line height. */
 :where(body:not(:has(table))) { line-height: 1.6; }
-/* Let CSS resolve calc(), variables and percentages. Non-length values like
-   none fall back to the pane width. A table's cap must not reach its images. */
-@property --gnosi-mail-max-width {
-  syntax: "<length-percentage>";
-  inherits: false;
-  initial-value: 100%;
-}
+/* Keep the sender's cap local to each box. Unbounded widths such as
+   "none" fall back to 100%. calc-size also handles intrinsic image sizes. */
 @layer {
+  @property --gnosi-mail-max-width {
+    syntax: "<length-percentage>";
+    inherits: false;
+    initial-value: 100%;
+  }
   img, table { max-width: min(100%, var(--gnosi-mail-max-width, 100%)) !important; }
+  @supports (max-width: calc-size(fit-content, min(100%, size))) {
+    @property --gnosi-mail-max-width {
+      syntax: "<length-percentage> | fit-content | min-content | max-content";
+      inherits: false;
+      initial-value: 100%;
+    }
+    img, table { max-width: calc-size(var(--gnosi-mail-max-width, 100%), min(100%, size)) !important; }
+  }
 }
 :where(img) { height: auto !important; display: inline-block; }
 :where(table) { border-collapse: collapse; }
