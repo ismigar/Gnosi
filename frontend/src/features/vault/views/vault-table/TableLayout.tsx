@@ -1,4 +1,5 @@
 import './tableSelection.css';
+import { useLayoutEffect } from 'react';
 import { useTablePointerSelection } from './useTablePointerSelection';
 import { TableFormulaBar } from './TableFormulaBar';
 import { DndContext, closestCenter } from '@dnd-kit/core';
@@ -17,6 +18,12 @@ import type { TableController } from './useTableController';
 
 export function TableLayout({ model }: { model: TableController; }) {
   const pointerSelection = useTablePointerSelection(model);
+  // A lone title absorbs spare width instead of stretching the row controls.
+  // Keep the saved title width as a minimum, including in narrow embeds.
+  const titleOnly = !model.isListView && model.gridColumns.length === 1;
+  const tableMinWidth = titleOnly
+    ? `max(100%, calc(var(--vault-table-row-gutter-width) + ${String(model.columnWidths.title || 250)}px))`
+    : '100%';
   const {
     maxHeight,
     isEmbedded,
@@ -46,6 +53,31 @@ export function TableLayout({ model }: { model: TableController; }) {
     handleLoadMoreRows,
     titlePreview,
   } = model;
+
+  // A saved title width can consume the whole pane even on a large screen.
+  // Measure the rendered header, so resizing a panel or any column can release
+  // the title without changing the saved widths or the sticky row actions.
+  useLayoutEffect(() => {
+    const pane = tableContainerRef.current;
+    const heading = pane?.querySelector<HTMLTableRowElement>('thead > tr');
+    if (!pane || !heading || isListView) return;
+    const cells = Array.from(heading.cells);
+    const measure = () => {
+      const [gutter, title, ...fields] = cells.map(cell => cell.getBoundingClientRect().width);
+      if (gutter === undefined || title === undefined) return;
+      pane.toggleAttribute('data-scroll-title', gutter + title + Math.max(0, ...fields) > pane.clientWidth + 1);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(pane);
+    for (const cell of cells) observer.observe(cell);
+    return () => {
+      observer.disconnect();
+      pane.removeAttribute('data-scroll-title');
+    };
+  }, [columnSortableIds, isListView, tableContainerRef]);
+
   return (
     <div contentEditable={false} className={`w-full ${maxHeight ? '' : 'h-full overflow-hidden'} ${isEmbedded ? '' : 'bg-[var(--bg-primary)]'}`}>
       <div className={`w-full ${maxHeight ? '' : 'h-full'} flex flex-col`}>
@@ -81,6 +113,7 @@ export function TableLayout({ model }: { model: TableController; }) {
         <div
           ref={tableContainerRef}
           data-vault-table-scroll
+          data-list-view={isListView}
           tabIndex={-1}
           onFocus={claimKeyboard}
           onKeyDown={event => {
@@ -104,7 +137,7 @@ export function TableLayout({ model }: { model: TableController; }) {
             onDragCancel={suppressNextHeaderClick}
           >
             <SortableContext items={columnSortableIds} strategy={horizontalListSortingStrategy}>
-              <table className="text-left text-sm text-[var(--text-secondary)] whitespace-nowrap" style={{ tableLayout: 'fixed', width: isEmbedded ? '100%' : 'max-content', minWidth: '100%' }}>
+              <table className="text-left text-sm text-[var(--text-secondary)] whitespace-nowrap" style={{ tableLayout: 'fixed', width: isEmbedded || titleOnly ? '100%' : 'max-content', minWidth: tableMinWidth }}>
                 {!isListView && (
                   <TableHeader model={model} />
                 )}

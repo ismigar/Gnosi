@@ -52,6 +52,7 @@ const editor = {
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({
+        i18n: { language: 'ca' },
         t: (key: string, fallback?: string) => fallback ?? key,
     }),
 }));
@@ -73,6 +74,9 @@ vi.mock('../../../../shared/api/vault-specialized', () => ({
 }));
 
 vi.mock('@blocknote/react', () => ({
+    FormattingToolbarController: () => null,
+    SuggestionMenuController: () => null,
+    GridSuggestionMenuController: () => null,
     useCreateBlockNote: (options: UploadOptions) => {
         mocks.uploadFile = options.uploadFile;
         mocks.useCreateBlockNote(options);

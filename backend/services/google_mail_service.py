@@ -9,6 +9,7 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build  # type: ignore[import-untyped]
 
 from backend.services.mail_inline_images import InlineImage, MimeAsset, build_mail_content
+from backend.domains.mail.services.sent_confirmation import confirm_gmail_api
 from backend.domains.mail.services.submission import MailDeliveryUnknown, in_submission, transport_timeout
 
 log = logging.getLogger(__name__)
@@ -204,10 +205,10 @@ def send_reply(
         if in_submission():
             transport_timeout()
         transmitting = True
-        service.users().messages().send(
+        receipt = service.users().messages().send(
             userId="me", body={"raw": raw_message, "threadId": thread_id}
         ).execute()
-
+        confirm_gmail_api(service, receipt)
         return True
     except Exception as e:
         if transmitting and in_submission():
@@ -318,7 +319,8 @@ def send_new_message(
         if in_submission():
             transport_timeout()
         transmitting = True
-        service.users().messages().send(userId="me", body={"raw": raw_message}).execute()
+        receipt = service.users().messages().send(userId="me", body={"raw": raw_message}).execute()
+        confirm_gmail_api(service, receipt)
         return True
     except Exception as e:
         if transmitting and in_submission():
@@ -359,7 +361,8 @@ def send_new_message_with_attachments(
         if in_submission():
             transport_timeout()
         transmitting = True
-        service.users().messages().send(userId="me", body={"raw": raw_message}).execute()
+        receipt = service.users().messages().send(userId="me", body={"raw": raw_message}).execute()
+        confirm_gmail_api(service, receipt)
         return True
     except Exception as e:
         if transmitting and in_submission():

@@ -78,3 +78,70 @@
         flex: 1 1 100%;
     }
 }
+
+/* The enclosing search control already indicates input focus. */
+.literature-page .literature-search-box > input:focus {
+    box-shadow: none !important;
+}
+
+.literature-page .literature-empty {
+    align-content: center;
+    gap: 12px;
+}
+
+@media (max-width: 900px) {
+    .literature-page .literature-search-box {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding: 10px;
+    }
+    .literature-search-box > svg,
+    .literature-search-box > input {
+        grid-area: 1 / 1 / 2 / -1;
+        align-self: center;
+    }
+    .literature-search-box > svg {
+        margin-inline-start: 4px;
+        pointer-events: none;
+    }
+    .literature-search-box > input {
+        min-width: 0;
+        min-height: 34px;
+        padding-inline-start: 34px;
+        font-size: 16px;
+    }
+    .literature-search-box > button {
+        justify-content: center;
+        min-height: var(--control-height-touch);
+    }
+}
+
+@media (max-width: 768px) {
+    .literature-page .app-header__actions {
+        margin-inline-start: -60px;
+        flex: 1 0 calc(100% + 60px);
+        max-width: none;
+        gap: 4px;
+    }
+    .literature-page .literature-page__tabs {
+        flex: 1;
+        display: grid;
+        grid-auto-columns: minmax(max-content, 1fr);
+        grid-auto-flow: column;
+    }
+    .literature-page__tabs button {
+        padding: 0 4px;
+        justify-content: center;
+        min-height: var(--control-height-touch);
+        font-size: 13px;
+    }
+    .literature-page__tabs button svg { display: none; }
+    .literature-page .app-header__actions > button {
+        flex: none;
+        width: var(--control-height-touch);
+        height: var(--control-height-touch);
+    }
+    .literature-page .literature-page__content { padding: 16px 2px; }
+    .literature-page .literature-search-panel { padding: 14px; box-shadow: none; }
+    .literature-page .literature-empty:not(.compact) { min-height: 205px; padding: 20px; }
+}

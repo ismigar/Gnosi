@@ -53,6 +53,18 @@ beforeEach(() => {
 });
 afterEach(async () => {await run(() => {root.unmount();}); container.remove(); vi.useRealTimers();});
 describe('MediaCenter complete behavior', () => {
+    it('does not describe a populated folder as empty when a filename does not match', async () => {
+        await run(() => {root.render(<MediaCenter/>);});
+        const search = container.querySelector<HTMLInputElement>('input[aria-label="media.search_placeholder"]');
+        if (!search) throw new Error('Missing media search');
+        await run(() => {
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(search, 'no-such-file');
+            search.dispatchEvent(new Event('input', {bubbles: true}));
+        });
+        expect(container.textContent).toContain('media.no_files');
+        expect(container.textContent).toContain('media.try_other_filter');
+        expect(container.textContent).not.toContain('media.folder_empty');
+    });
     it('offers the next page when an entire index window contains deleted files', async () => {
         vi.mocked(api.fetchMediaPage).mockResolvedValueOnce({items: [], total: 100, limit: 50, offset: 0, root: 'images', indexState: 'fresh', indexRevision: 'same', nextOffset: 50});
         await run(() => {root.render(<MediaCenter/>);});
@@ -69,7 +81,8 @@ describe('MediaCenter complete behavior', () => {
         vi.mocked(api.fetchMediaPage).mockResolvedValueOnce({items: [], total: 0, limit: 50, offset: 0, root: 'images', indexState: 'refreshing', indexRevision: 'old'});
         await run(() => {root.render(<MediaCenter/>);});
         expect(container.querySelector('[role="status"]')?.textContent).toContain('media.index_updating');
-        expect(container.textContent).toContain('media.no_files');
+        expect(container.textContent).toContain('media.folder_empty');
+        expect(container.textContent).not.toContain('media.no_files');
         expect(container.textContent).not.toContain('media.indexing');
         let finish: ((page: api.MediaPage) => void) | undefined;
         vi.mocked(api.fetchMediaPage).mockReturnValueOnce(new Promise(resolve => {finish = resolve;}));
@@ -181,6 +194,34 @@ describe('MediaCenter complete behavior', () => {
         expect(container.querySelector('textarea')).not.toBeNull();
         expect(container.textContent).toContain('1 / 2');
         await run(() => {button('media.close_esc').click();});
+    });
+    it('keeps active filters from a saved view visible and editable after closing the filter group', async () => {
+        await run(() => {root.render(<MediaCenter/>);});
+        const toggle = button('view.tab_filters');
+        expect(toggle.getAttribute('aria-expanded')).toBe('false');
+        expect(container.textContent).not.toContain('media.kind_image');
+        await run(() => {button('Nextcloud photographs').click();});
+        expect(button('media.kind_image').getAttribute('aria-pressed')).toBe('true');
+        expect(button('common.erase fixture')).toBeDefined();
+        expect(container.textContent).not.toContain('media.kind_pdf');
+        await run(() => {toggle.click();});
+        await run(() => {button('media.kind_pdf').click();});
+        const size = container.querySelector<HTMLSelectElement>('select[aria-label="media.sort_size"]');
+        if (!size) throw new Error('Missing size filter');
+        await run(() => {size.value = 'large'; size.dispatchEvent(new Event('change', {bubbles: true}));});
+        await run(() => {toggle.click();});
+        expect(toggle.getAttribute('aria-expanded')).toBe('false');
+        expect(container.textContent).not.toContain('media.kind_audio');
+        expect(container.contains(size)).toBe(true);
+        expect(size.value).toBe('large');
+        await run(() => {button('common.erase fixture').click();});
+        await run(() => {button('media.kind_image').click();});
+        expect(api.fetchMediaPage).toHaveBeenLastCalledWith({
+            root: 'nextcloud', album: 'Photos/2026', kinds: 'pdf', size_min: 5120, sort: 'filename', dir: 'asc', offset: 0, limit: 50,
+        }, expect.any(AbortSignal), 600_000);
+        await run(() => {button('media.clear_filters').click();});
+        expect(container.textContent).not.toContain('media.kind_pdf');
+        expect(container.contains(size)).toBe(false);
     });
     it('uses the high-contrast action background only for the selected root', async () => {
         await run(() => {root.render(<MediaCenter/>);});

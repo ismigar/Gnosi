@@ -1,4 +1,4 @@
-import type { BlockNoteEditor } from '@blocknote/core';
+import type { MailEditor } from '../editor/Mail/mailSchema';
 import type FullCalendar from '@fullcalendar/react';
 import { format } from 'date-fns';
 import { ca } from 'date-fns/locale';
@@ -83,11 +83,13 @@ export function useMailComposerController({
   onSent,
   quotedHtml = '',
   replyToMessageId = null,
+  sourceAccount,
   sourceFolder = '',
 }: MailComposerProps) {
   const { t } = useTranslation();
   const [fromAccount, setFromAccount] = useState(
-    () => account || accounts[0] || null,
+    () => accounts.find(identity => sourceAccount && identity.email === sourceAccount)
+      ?? account ?? accounts[0] ?? null,
   );
   const [to, setTo] = useState(initialTo);
   const [cc, setCc] = useState(initialCc);
@@ -117,7 +119,7 @@ export function useMailComposerController({
     tables: [],
   });
   const [, setCalendarTitle] = useState('');
-  const editorRef = useRef<BlockNoteEditor | null>(null);
+  const editorRef = useRef<MailEditor | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const calendarRef = useRef<FullCalendar | null>(null);
   const draftIdRef = useRef(_draftId);
@@ -259,7 +261,12 @@ export function useMailComposerController({
         to,
       });
       const smtpEmail = fromAccount.smtp_email || fromAccount.email;
-      const result = mode && replyToMessageId
+      // An IMAP UID is local to the source mailbox. The reply endpoint
+      // derives the sender and subject there. Use the complete compose form
+      // instead if the user chose another identity or edited the subject.
+      const canUseReply = !replyToMessageId?.startsWith('imap_')
+        || (sourceAccount === smtpEmail && fromAccount.email === smtpEmail && subject === initialSubject);
+      const result = mode && mode !== 'forward' && replyToMessageId && canUseReply
         ? await replyMailMultipart(
           replyToMessageId,
           smtpEmail,
@@ -289,9 +296,7 @@ export function useMailComposerController({
     } catch (error) {
       if (!mountedRef.current || submission.signal.aborted) return;
       logError('mail-composer.send', error);
-      toast.error(t(error instanceof MailSubmissionError
-        ? error.reason === 'in_progress' ? 'mail.send_in_progress' : 'mail.send_unknown'
-        : 'mail.send_error'));
+      toast.error(t(error instanceof MailSubmissionError ? `mail.send_${error.reason}` : 'mail.send_error'));
     } finally {
       if (submissionRef.current === submission) submissionRef.current = null;
       if (mountedRef.current) setSending(false);
@@ -378,7 +383,8 @@ export function useMailComposerController({
     if (showCloseConfirm) return;
     if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
       event.preventDefault();
-      void handleSend();
+      // A held shortcut can outlast an uncertain or partial submission.
+      if (!event.repeat) void handleSend();
     } else if (event.shiftKey && event.key === 'Enter') {
       event.stopPropagation();
     }

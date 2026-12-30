@@ -1,3 +1,4 @@
+import { buttonContaining, changeValue, closeConfirmation, dispatchSend } from './MailComposer.test-helpers';
 import { act, type ChangeEvent, type RefObject } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -168,33 +169,6 @@ function renderComposer(props: Partial<MailComposerProps> = {}): { container: HT
     return { container };
 }
 
-function changeValue(
-    element: HTMLInputElement | HTMLTextAreaElement,
-    value: string,
-): void {
-    const prototype = element instanceof HTMLTextAreaElement
-        ? HTMLTextAreaElement.prototype
-        : HTMLInputElement.prototype;
-    const descriptor = Object.getOwnPropertyDescriptor(prototype, 'value');
-    if (!descriptor?.set) throw new Error('Native input value setter is missing.');
-    const setValue = descriptor.set.bind(element);
-    setValue(value);
-    element.dispatchEvent(new Event('input', { bubbles: true }));
-}
-
-function closeConfirmation(): HTMLElement {
-    const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]');
-    if (!dialog) throw new Error('Missing draft close confirmation');
-    return dialog;
-}
-
-function buttonContaining(container: HTMLElement, text: string): HTMLButtonElement {
-    const button = [...container.querySelectorAll<HTMLButtonElement>('button')]
-        .find((candidate) => candidate.textContent.includes(text));
-    if (!button) throw new Error(`Button containing ${text} is missing.`);
-    return button;
-}
-
 describe('MailComposer shared Mail API migration', () => {
     it.each([
         ['blind@example.test', 'blind@example.test'],
@@ -224,7 +198,7 @@ describe('MailComposer shared Mail API migration', () => {
         expect(mocks.sendMailMultipart.mock.calls[0]?.[1].get('bcc')).toBe(expected);
     });
 
-    it('guards repeated keyboard sends and retains content and attachment after unknown delivery', async () => {
+    it.each(['unknown', 'partial'] as const)('guards repeat sends and retains content and attachments after %s delivery', async reason => {
         let rejectSend: ((reason: unknown) => void) | undefined;
         mocks.sendMailMultipart.mockImplementationOnce(() => new Promise((_resolve, reject) => {
             rejectSend = reject;
@@ -248,16 +222,32 @@ describe('MailComposer shared Mail API migration', () => {
         expect(mocks.sendMailMultipart).toHaveBeenCalledOnce();
         expect(buttonContaining(container, 'mail.send_btn').disabled).toBe(true);
         await act(async () => {
-            rejectSend?.(new MailSubmissionError('unknown'));
+            rejectSend?.(new MailSubmissionError(reason));
             await Promise.resolve();
         });
+        const shortcut = (repeat: boolean, metaKey: boolean) => new KeyboardEvent('keydown', {
+            key: 'Enter', ctrlKey: !metaKey, metaKey, repeat, bubbles: true, cancelable: true,
+        });
+        await act(async () => {
+            expect(body.dispatchEvent(shortcut(true, false))).toBe(false);
+            expect(body.dispatchEvent(shortcut(true, true))).toBe(false);
+            await Promise.resolve();
+        });
+        expect(mocks.sendMailMultipart).toHaveBeenCalledOnce();
         expect(buttonContaining(container, 'mail.send_btn').disabled).toBe(false);
         expect(body.value).toBe('<p>Keep this content</p>');
         expect(container.textContent).toContain('fixture.png');
-        expect(mocks.toast.error).toHaveBeenCalledWith('mail.send_unknown');
+        expect(mocks.toast.error).toHaveBeenCalledWith(`mail.send_${reason}`);
         expect(mocks.deleteMailDraft).not.toHaveBeenCalled();
         expect(onClose).not.toHaveBeenCalled();
         expect(mocks.sendMailMultipart).toHaveBeenCalledOnce();
+
+        await act(async () => {
+            body.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }));
+            body.dispatchEvent(shortcut(false, true));
+            await Promise.resolve();
+        });
+        expect(mocks.sendMailMultipart).toHaveBeenCalledTimes(2);
     });
 
     it('aborts on unmount and ignores a late successful response', async () => {
@@ -311,6 +301,54 @@ describe('MailComposer shared Mail API migration', () => {
         });
     });
 
+    it.each(['switch', 'alias', 'subject'] as const)('does not reuse a mailbox UID after a %s change', async kind => {
+        const original = { email: 'source@example.test' };
+        const other = { email: 'other@example.test' };
+        const alias = { email: 'alias@example.test', smtp_email: original.email, display_name: 'Alias' };
+        const { container } = renderComposer({
+            account: original, accounts: [original, other, alias], sourceAccount: original.email,
+            initialSubject: 'Re: Plans', initialTo: 'reader@example.test',
+            mode: 'reply', replyToMessageId: 'imap_51', sourceFolder: 'INBOX',
+        });
+        const select = container.querySelector('select');
+        const body = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="mail-body"]');
+        const subject = container.querySelector<HTMLInputElement>('input[placeholder="mail.subject_placeholder"]');
+        if (!select || !body || !subject) throw new Error('Missing composer fields');
+        act(() => {
+            changeValue(body, '<p>Reply</p>');
+            if (kind === 'subject') changeValue(subject, 'Edited');
+            else {
+                select.value = kind === 'switch' ? other.email : alias.email;
+                select.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        });
+        await act(async () => { buttonContaining(container, 'mail.send_btn').click(); await Promise.resolve(); });
+        expect(mocks.replyMailMultipart).not.toHaveBeenCalled();
+        const delivery = mocks.sendMailMultipart.mock.calls[0];
+        expect(delivery?.[0]).toBe(kind === 'switch' ? other.email : original.email);
+        expect(delivery?.[1].get('subject')).toBe(kind === 'subject' ? 'Edited' : 'Re: Plans');
+        if (kind === 'alias') {
+            expect(delivery?.[1].get('from_email')).toBe(alias.email);
+            expect(delivery?.[1].get('from_name')).toBe('Alias');
+        }
+    });
+
+    it('sends a forward to its new recipient without replying to the original sender', async () => {
+        const { container } = renderComposer({
+            initialSubject: 'Fwd: Plans', initialTo: 'new@example.test',
+            mode: 'forward', replyToMessageId: 'imap_51',
+        });
+        const body = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="mail-body"]');
+        if (!body) throw new Error('Missing mail body');
+        act(() => { changeValue(body, '<p>FYI</p><blockquote>Message</blockquote>'); });
+        await act(async () => { buttonContaining(container, 'mail.send_btn').click(); await Promise.resolve(); });
+        expect(mocks.replyMailMultipart).not.toHaveBeenCalled();
+        const form = mocks.sendMailMultipart.mock.calls[0]?.[1];
+        expect(form?.get('to')).toBe('new@example.test');
+        expect(form?.get('subject')).toBe('Fwd: Plans');
+        expect(form?.get('body')).toContain('<blockquote>Message</blockquote>');
+    });
+
     it('sends the original FormData and clears the saved draft after success', async () => {
         const onClose = vi.fn();
         const onDraftSaved = vi.fn();
@@ -323,9 +361,7 @@ describe('MailComposer shared Mail API migration', () => {
             onDraftSaved,
             onSent,
         });
-        const body = container.querySelector<HTMLTextAreaElement>(
-            'textarea[aria-label="mail-body"]',
-        );
+        const body = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="mail-body"]');
         const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]');
         if (!body || !fileInput) throw new Error('Mail body or attachment input is missing.');
         const attachment = new File(['engine'], 'engine.txt', { type: 'text/plain' });
@@ -338,12 +374,7 @@ describe('MailComposer shared Mail API migration', () => {
             });
             fileInput.dispatchEvent(new Event('change', { bubbles: true }));
         });
-        await act(async () => {
-            buttonContaining(container, 'mail.send_btn')
-                .dispatchEvent(new MouseEvent('click', { bubbles: true }));
-            await Promise.resolve();
-            await Promise.resolve();
-        });
+        await dispatchSend(container);
 
         expect(mocks.sendMailMultipart).toHaveBeenCalledOnce();
         const sendCall = mocks.sendMailMultipart.mock.calls.at(0);
@@ -417,9 +448,7 @@ describe('MailComposer shared Mail API migration', () => {
             replyToMessageId: 'message/42',
             sourceFolder: 'Sent Items',
         });
-        const body = container.querySelector<HTMLTextAreaElement>(
-            'textarea[aria-label="mail-body"]',
-        );
+        const body = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="mail-body"]');
         if (!body) throw new Error('Mail body input is missing.');
 
         await act(async () => {
@@ -434,12 +463,7 @@ describe('MailComposer shared Mail API migration', () => {
             'Create a professional draft about: Meeting',
         );
 
-        await act(async () => {
-            buttonContaining(container, 'mail.send_btn')
-                .dispatchEvent(new MouseEvent('click', { bubbles: true }));
-            await Promise.resolve();
-            await Promise.resolve();
-        });
+        await dispatchSend(container);
 
         expect(mocks.replyMailMultipart).toHaveBeenCalledOnce();
         const replyCall = mocks.replyMailMultipart.mock.calls.at(0);

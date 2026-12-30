@@ -1,6 +1,15 @@
 [data-vault-table-scroll] {
     /* Leave room for the checkbox, open button, options menu and delete button. */
     --vault-table-row-gutter-width: 7rem;
+    container: vault-table / inline-size;
+    overscroll-behavior-inline: contain;
+}
+
+/* The page menu grows to a 44px touch target at this breakpoint. */
+@media (max-width: 768px) {
+    [data-vault-table-scroll] {
+        --vault-table-row-gutter-width: calc(5.25rem + var(--control-height-touch));
+    }
 }
 
 [data-vault-table-scroll] .vault-table-row-gutter {
@@ -11,6 +20,38 @@
     left: var(--vault-table-row-gutter-width);
 }
 
+[data-vault-table-scroll][data-scroll-title] .vault-table-sticky-title {
+    position: relative;
+    left: auto;
+    z-index: auto;
+}
+
+/* Preserve the row actions, but let the title scroll out of a narrow pane.
+   Otherwise the two pinned columns obscure nearly all of a phone screen. */
+@container vault-table (max-width: 36rem) {
+    [data-vault-table-scroll] .vault-table-sticky-title {
+        position: relative;
+        left: auto;
+        z-index: auto;
+    }
+}
+
+[data-vault-table-scroll] > table > thead > tr > th {
+    padding-block: 0.5625rem;
+    background-color: var(--bg-secondary);
+    color: var(--text-secondary);
+    font-size: 0.8125rem;
+    font-weight: 560;
+}
+
+[data-vault-table-scroll] > table > thead > tr > th:hover {
+    background-color: var(--bg-tertiary);
+}
+
+[data-vault-table-scroll][data-list-view="false"] td[data-grid-field]:not(.vault-table-sticky-title) {
+    border-inline-end: 1px solid color-mix(in srgb, var(--border-primary) 50%, transparent);
+}
+
 /* An opaque, theme-aware fill keeps selected sticky cells and ranges visible. */
 [data-vault-table-scroll] td[data-grid-field][aria-selected="true"] {
     background-color: color-mix(in srgb, var(--gnosi-primary) 22%, var(--bg-primary));
@@ -19,4 +60,10 @@
 
 [data-vault-table-scroll] td[data-grid-field][data-active-cell="true"] {
     box-shadow: inset 0 0 0 3px var(--gnosi-primary);
+}
+
+/* Keep the logical cursor visible without implying that an idle grid has focus. */
+[data-vault-table-scroll]:not(:focus-within) td[data-grid-field][data-active-cell="true"] {
+    background-color: color-mix(in srgb, var(--gnosi-primary) 5%, var(--bg-primary));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gnosi-primary) 65%, var(--border-primary));
 }

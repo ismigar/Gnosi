@@ -20,31 +20,67 @@ import {
 import { installRemoteMailImageRecovery } from './mailRemoteImageRecovery';
 
 
+// A full-window newsletter section cannot size itself from the very frame
+// it is expanding. Keep its content in normal flow, including CSS in <style>.
+function releaseViewportHeights(doc: Document): void {
+  const release = (style: CSSStyleDeclaration): void => {
+    for (const name of ['height', 'min-height', 'block-size', 'min-block-size']) {
+      if (/\d(?:[sld]?v(?:h|b|max|min))\b/i.test(style.getPropertyValue(name))) style.removeProperty(name);
+    }
+  };
+  const walk = (rules: CSSRuleList): void => {
+    for (const rule of Array.from(rules)) {
+      if ('style' in rule && 'selectorText' in rule) release((rule as CSSStyleRule).style);
+      if ('cssRules' in rule) walk((rule as CSSGroupingRule).cssRules);
+    }
+  };
+  for (const node of doc.querySelectorAll<HTMLElement>('[style]')) release(node.style);
+  for (const sheet of Array.from(doc.styleSheets)) {
+    if (!sheet.href) walk(sheet.cssRules);
+  }
+}
+
+// Let the thread own vertical scrolling. Contain first/last paragraph margins
+// and floats so the body reports its full height independently of the frame.
+const MAIL_LAYOUT = `
+body { display: flow-root; overflow-wrap: anywhere; height: auto !important; min-height: 0 !important; }
+body > :first-child { margin-top: 0; }
+body > :last-child { margin-bottom: 0; }
+a:is([href^="http://" i], [href^="https://" i], [href^="//"]) {
+  color: var(--mail-external-link) !important; text-decoration: underline; text-underline-offset: 3px;
+}
+a:is([href^="http://" i], [href^="https://" i], [href^="//"]):not(:has(img))::after { content: "\\202f↗"; font-size: .8em; }
+`;
+
 const EMAIL_CSS_LIGHT = `
-html, body { margin: 0; padding: 16px; font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 14px; line-height: 1.6; color: #111 !important; background: #fff !important; color-scheme: light; }
+${MAIL_LAYOUT}
+:root { --mail-external-link: #006b60; }
+html, body { margin: 0 !important; padding: 0 !important; font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 14px; line-height: 1.6; color: #111 !important; background: #fff !important; color-scheme: light; }
 body > :where(table, div, section, main) { background-color: transparent !important; }
 img { max-width: 100% !important; height: auto !important; display: inline-block; }
 table { max-width: 100% !important; border-collapse: collapse; }
 td, th { word-break: break-word; }
 pre, code { white-space: pre-wrap; word-break: break-word; }
-a { color: #3b82f6; }
+a { color: #0066ff; }
 * { box-sizing: border-box; }
 .gnosi-remote-image-fallback { display: inline-flex; min-height: 52px; min-width: 160px; max-width: 100%; flex-direction: column; gap: 8px; align-items: center; justify-content: center; padding: 12px; border: 1px dashed #aeb4bd; border-radius: 8px; color: #5f6670; background: #f5f6f8; font-size: 12px; text-align: center; }
 .gnosi-remote-image-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .gnosi-remote-image-action { appearance: none; border: 1px solid #94a3b8; border-radius: 7px; padding: 5px 9px; color: #334155; background: #fff; font: inherit; font-weight: 600; cursor: pointer; }
-.gnosi-remote-image-action:hover { border-color: #3b82f6; color: #2563eb; }
+.gnosi-remote-image-action:hover { border-color: #0066ff; color: #0066ff; }
 .gnosi-remote-image-action:disabled { cursor: wait; opacity: .65; }
 .gnosi-remote-image-alt { max-width: 320px; color: #334155; font-weight: 600; overflow-wrap: anywhere; }
 .gnosi-remote-image-detail { max-width: 320px; opacity: .8; }
 `;
 const EMAIL_CSS_DARK = `
-html, body { margin: 0; padding: 16px; font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 14px; line-height: 1.6; color: #e6e6e6 !important; background: #1a1a1a !important; color-scheme: dark; }
+${MAIL_LAYOUT}
+:root { --mail-external-link: #5eead4; }
+html, body { margin: 0 !important; padding: 0 !important; font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 14px; line-height: 1.6; color: #e6e6e6 !important; background: #1a1a1a !important; color-scheme: dark; }
 body :where(address, article, aside, blockquote, div, footer, h1, h2, h3, h4, h5, h6, header, li, main, ol, p, section, span, table, tbody, td, tfoot, th, thead, tr, ul) { background-color: transparent !important; color: inherit !important; }
 img { max-width: 100% !important; height: auto !important; display: inline-block; }
 table { max-width: 100% !important; border-collapse: collapse; }
 td, th { word-break: break-word; color: inherit; }
 pre, code { white-space: pre-wrap; word-break: break-word; background: #2a2a2a !important; color: #e6e6e6 !important; }
-a { color: #6ea8fe !important; }
+a { color: #93c5fd !important; }
 blockquote { border-left: 3px solid #444; color: #c0c0c0 !important; }
 hr { border-color: #444; }
 * { box-sizing: border-box; }
@@ -167,10 +203,33 @@ export function MailBody({
       if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return;
       openBrowserWindow(source, '_blank', 'noopener,noreferrer');
     };
+    let observedBody: HTMLElement | null = null;
+    const measure = (): void => {
+      if (!observedBody || observedBody !== iframe.contentDocument?.body) return;
+      const height = Math.max(observedBody.scrollHeight, Math.ceil(observedBody.getBoundingClientRect().height));
+      setHeight(Math.max(32, height));
+    };
+    // Only react to changes of available width. Observing the body's height
+    // feeds viewport-dependent styles back into the next measurement.
+    let width = -1;
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+      if (width === iframe.clientWidth) return;
+      width = iframe.clientWidth;
+      measure();
+    });
     const setupDocument = (): void => {
       try {
         const document = iframe.contentDocument;
-        if (!document) return;
+        if (!document?.body) return;
+        if (observedBody !== document.body) {
+          observer?.disconnect();
+          observedBody = document.body;
+          releaseViewportHeights(document);
+          observer?.observe(iframe);
+          for (const event of ['load', 'error', 'toggle'] as const) {
+            recoveryCleanups.push(subscribeElementEvent(observedBody, event, measure, true));
+          }
+        }
         for (const anchor of document.querySelectorAll('a')) {
           anchor.target = '_blank';
           anchor.rel = 'noopener noreferrer';
@@ -180,9 +239,7 @@ export function MailBody({
           fallbackDetail: remoteImageUnavailableDetail,
           failureDetail,
           openOriginalLabel: remoteImageOpenOriginalLabel,
-          onStateChange: () => {
-            setHeight(Math.max(200, document.body.scrollHeight + 32));
-          },
+          onStateChange: measure,
           recoveryActionLabel: remoteImageRecoveryLabel,
           recoveryPromptLabel: remoteImageBlockedLabel,
           recoveringLabel: remoteImageRecoveringLabel,
@@ -191,9 +248,7 @@ export function MailBody({
           releaseRecoveredSource,
           retryLabel: remoteImageRetryLabel,
         }));
-        // Measure content plus the HTML padding, not the iframe's current viewport.
-        // Adding space to the viewport on every poll makes the message keep growing.
-        setHeight(Math.max(200, document.body.scrollHeight + 32));
+        measure();
       } catch {
         // A cross-origin iframe body cannot be inspected.
       }
@@ -206,6 +261,8 @@ export function MailBody({
       abortController.abort();
       clearInterval(pollTimer);
       clearTimeout(stopPollTimer);
+      observer?.disconnect();
+      observedBody = null;
       unsubscribeLoad();
       recoveryCleanups.forEach((cleanup) => { cleanup(); });
       objectUrls.forEach((source) => { URL.revokeObjectURL(source); });
@@ -241,7 +298,7 @@ export function MailBody({
         style={{
           background: darkBody ? '#1a1a1a' : '#fff',
           border: 'none',
-          borderRadius: '12px',
+          borderRadius: '4px',
           display: 'block',
           height: `${String(height)}px`,
           width: '100%',

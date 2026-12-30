@@ -107,7 +107,7 @@ export function PageCommentCard({
                             {t('common.cancel', 'Cancel')}
                         </button>
                         <button
-                            className="px-3 py-1 text-xs font-medium text-white bg-[var(--gnosi-blue)] rounded hover:opacity-90 disabled:opacity-50"
+                            className="px-3 py-1 text-xs font-medium text-white bg-[var(--gnosi-action-bg)] rounded hover:opacity-90 disabled:opacity-50"
                             disabled={!editDraft.trim()}
                             onClick={() => {
                                 void onSave(comment.id);

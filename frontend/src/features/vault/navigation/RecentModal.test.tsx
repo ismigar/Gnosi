@@ -57,6 +57,23 @@ describe('RecentModal', () => {
     expect(isCalendarPage({ folder: 'Calendar/Meetings' })).toBe(true);
   });
 
+  it('keeps the year only for older dates and skips invalid modification dates', () => {
+    const year = new Date().getFullYear();
+    act(() => {
+      root.render(<RecentModal isOpen onClose={vi.fn()} allNotes={[
+        { id: 'a', title: 'This year', last_modified: new Date(year, 1, 15, 12) },
+        { id: 'b', title: 'Previous year', last_modified: new Date(year - 1, 1, 15, 12) },
+        { id: 'c', title: 'Unknown', last_modified: 'invalid' },
+      ]} />);
+    });
+    const row = (title: string) => Array.from(document.querySelectorAll('button'))
+      .find(button => button.textContent.includes(title))?.textContent;
+    expect(row('This year')).toContain('vault.recent.modified');
+    expect(row('This year')).not.toContain(String(year));
+    expect(row('Previous year')).toContain(String(year - 1));
+    expect(row('Unknown')).toBe('Unknown');
+  });
+
   it('filters calendar/index pages and opens the keyboard-selected recent note', () => {
     const onClose = vi.fn();
     const onNoteSelect = vi.fn();

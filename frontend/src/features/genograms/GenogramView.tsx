@@ -1,3 +1,6 @@
+import { Download, SlidersHorizontal } from 'lucide-react';
+import { RefreshButton } from '../../shared/ui/actions/RefreshButton';
+import { GnosiToggle } from '../../shared/ui/settings/SettingsPrimitives';
 import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { SelectionActionButton, SelectionActionsBar } from '../../shared/ui/actions/SelectionActionsBar';
 import { RecordSubitemAction } from '../../shared/record-views/RecordSubitemAction';
@@ -25,6 +28,7 @@ function GenogramWorkspace(props: GenogramViewProps) {
   const model = useGenogram(props);
   const { config, update, network, layout, visible, loading, error } = model;
   const svg = useRef<SVGSVGElement>(null);
+  const [panel, setPanel] = useState<'view' | 'export' | null>(null);
   const [selected, setSelected] = useState(''), [editor, setEditor] = useState<EditorTarget | null>(null);
   const [camera, setCamera] = useState<string | null>(null), [exporting, setExporting] = useState(false);
   const [paper, setPaper] = useState<'a4' | 'a3'>('a3'), [mosaic, setMosaic] = useState(false), [orientation, setOrientation] = useState<'landscape' | 'portrait'>('landscape');
@@ -87,25 +91,59 @@ function GenogramWorkspace(props: GenogramViewProps) {
   return <section className="genogram-view" aria-label={t('genograms.title')} aria-busy={loading}>
     <div className="genogram-toolbar">
       <label>{t('genograms.reference')}<select aria-label={t('genograms.reference')} value={config.root_id} onChange={event => { update({ root_id: event.target.value }); setCamera(null); }}><option value="">{t('genograms.choose_reference')}</option>{network?.people.map(p => <option key={p.id} value={p.id}>{personOptionLabel(p, network.people)}</option>)}</select></label>
+      <button type="button" onClick={() => { setEditor({ type: 'people' }); }}>{t('genograms.add_person')}</button>
+      <button type="button" onClick={() => { setEditor({ type: 'relations', values: { source: selected } }); }}>{t('genograms.add_relation')}</button>
+      <div className="genogram-zoom">
+        <button type="button" aria-label={t('genograms.zoom_in')} onClick={() => { zoom(.8); }}>+</button>
+        <button type="button" aria-label={t('genograms.zoom_out')} onClick={() => { zoom(1.25); }}>−</button>
+        <button type="button" onClick={() => { setCamera(null); }}>{t('genograms.fit')}</button>
+        <button type="button" onClick={center}>{t('genograms.center')}</button>
+      </div>
+      <button type="button" aria-expanded={panel === 'view'} onClick={() => { setPanel(panel === 'view' ? null : 'view'); }}>
+        <SlidersHorizontal size={15} />{t('views_header.view_settings')}
+      </button>
+      <button type="button" aria-expanded={panel === 'export'} onClick={() => { setPanel(panel === 'export' ? null : 'export'); }}>
+        <Download size={15} />{t('bulk_actions.export')}
+      </button>
+      <RefreshButton loading={loading} onClick={model.reload} label={t('genograms.refresh')} />
+    </div>
+    {panel === 'view' && <div role="group" aria-label={t('views_header.view_settings')} className="genogram-toolbar genogram-panel">
       {(['ancestors', 'descendants'] as const).map(key => <label key={key}>{t(`genograms.${key}`)}<input aria-label={t(`genograms.${key}`)} type="number" min={0} max={20} value={config[key]} onChange={event => { update({ [key]: Math.max(0, Math.min(20, Number(event.target.value))) }); }} /></label>)}
-      <button onClick={() => { setEditor({ type: 'people' }); }}>{t('genograms.add_person')}</button>
-      <button onClick={() => { setEditor({ type: 'relations', values: { source: selected } }); }}>{t('genograms.add_relation')}</button>
-      <button onClick={model.reload}>{t('genograms.refresh')}</button>
-    </div>
-    <div className="genogram-toolbar">
-      {(['emotional', 'legend', 'age', 'dates'] as const).map(key => <label key={key}><input type="checkbox" checked={config[key]} onChange={event => { update({ [key]: event.target.checked }); }} />{t(`genograms.${key}`)}</label>)}
       <label>{t('genograms.labels')}<select value={config.labels} onChange={event => { update({ labels: event.target.value as 'name' | 'initials' | 'alias' }); }}>{['name', 'initials', 'alias'].map(key => <option key={key} value={key}>{t(`genograms.${key}`)}</option>)}</select></label>
-      <button aria-label={t('genograms.zoom_in')} onClick={() => { zoom(.8); }}>+</button><button aria-label={t('genograms.zoom_out')} onClick={() => { zoom(1.25); }}>−</button>
-      <button onClick={() => { setCamera(null); }}>{t('genograms.fit')}</button><button onClick={center}>{t('genograms.center')}</button>
+      {(['emotional', 'legend', 'age', 'dates'] as const).map(key => (
+        <button type="button" role="switch" key={key} aria-checked={config[key]} onClick={() => { update({ [key]: !config[key] }); }}>
+          <GnosiToggle active={config[key]} display />{t(`genograms.${key}`)}
+        </button>
+      ))}
       <button onClick={() => { update({ positions: {} }); setCamera(null); }}>{t('genograms.reorganize')}</button>
-    </div>
+    </div>}
+    {panel === 'export' && <div role="group" aria-label={t('bulk_actions.export')} className="genogram-toolbar genogram-panel">
+      <label>{t('genograms.paper')}
+        <select value={paper} onChange={event => { setPaper(event.target.value as 'a4' | 'a3'); }}>
+          <option value="a4">A4</option><option value="a3">A3</option>
+        </select>
+      </label>
+      <label>{t('genograms.orientation')}
+        <select value={orientation} onChange={event => { setOrientation(event.target.value as 'landscape' | 'portrait'); }}>
+          <option value="landscape">{t('genograms.landscape')}</option><option value="portrait">{t('genograms.portrait')}</option>
+        </select>
+      </label>
+      <button type="button" role="switch" aria-checked={mosaic} onClick={() => { setMosaic(!mosaic); }}>
+        <GnosiToggle active={mosaic} display />{t('genograms.mosaic')}
+      </button>
+      {(['svg', 'png', 'pdf'] as const).map(format => (
+        <button type="button" disabled={!visible.people.length || exporting || loading} key={format} onClick={() => { void exportFile(format); }}>
+          {t('genograms.export', { format: format.toUpperCase() })}
+        </button>
+      ))}
+    </div>}
     {error && <p role="alert">{error}</p>}
     {loading && <p role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></p>}
     {network && network.hidden_connections > 0 && <p className="genogram-notice">{t('genograms.hidden_connections', { count: network.hidden_connections })}</p>}
     {network && network.issues.length > 0 && <details className="genogram-notice"><summary>{t('genograms.issues', { count: network.issues.length })}</summary><ul>{network.issues.map((issue, i) => <li key={`${issue.record_id}-${String(i)}`}><button onClick={() => { const record = network.people.find(p => p.id === issue.record_id) ?? network.relations.find(r => r.id === issue.record_id); if (record) setEditor({ type: network.people.some(p => p.id === record.id) ? 'people' : 'relations', record }); }}>{network.people.find(p => p.id === issue.record_id)?.title || network.relations.find(r => r.id === issue.record_id)?.title || t('genograms.unnamed')}</button>: {t(`genograms.issues_codes.${issue.code}`)}</li>)}</ul></details>}
     {!config.root_id && <p>{t('genograms.choose_reference')}</p>}
     <div className="genogram-workspace">
-      <svg ref={svg} xmlns="http://www.w3.org/2000/svg" viewBox={camera ?? bounds} data-bounds={bounds} style={{ background: 'white', width: '100%', height: 600, touchAction: 'none' }} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={() => { const current = drag.current; if (current?.id) svg.current?.querySelector(`[data-person="${CSS.escape(current.id)}"]`)?.setAttribute('transform', `translate(${String(current.origin.x)} ${String(current.origin.y)})`); drag.current = null; }} onKeyDown={event => {
+      <svg ref={svg} xmlns="http://www.w3.org/2000/svg" viewBox={camera ?? bounds} data-bounds={bounds} style={{ background: 'white', touchAction: 'none' }} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={() => { const current = drag.current; if (current?.id) svg.current?.querySelector(`[data-person="${CSS.escape(current.id)}"]`)?.setAttribute('transform', `translate(${String(current.origin.x)} ${String(current.origin.y)})`); drag.current = null; }} onKeyDown={event => {
         if (event.key !== 'Enter' || !(event.target instanceof Element)) return;
         const id = event.target.closest('[data-person]')?.getAttribute('data-person'); if (id) setSelected(id);
         const rid = event.target.closest('[data-relation]')?.getAttribute('data-relation'), relation = network?.relations.find(r => r.id === rid); if (relation) setEditor({ type: 'relations', record: relation });
@@ -134,7 +172,6 @@ function GenogramWorkspace(props: GenogramViewProps) {
       </SelectionActionsBar>
     )}
     {Boolean(config.exclude_ids?.length) && <button onClick={() => { update({ exclude_ids: [] }); }}>{t('genograms.restore_hidden')}</button>}
-    <div className="genogram-toolbar"><label>{t('genograms.paper')}<select value={paper} onChange={event => { setPaper(event.target.value as 'a4' | 'a3'); }}><option value="a4">A4</option><option value="a3">A3</option></select></label><label>{t('genograms.orientation')}<select value={orientation} onChange={event => { setOrientation(event.target.value as 'landscape' | 'portrait'); }}><option value="landscape">{t('genograms.landscape')}</option><option value="portrait">{t('genograms.portrait')}</option></select></label><label><input type="checkbox" checked={mosaic} onChange={event => { setMosaic(event.target.checked); }} />{t('genograms.mosaic')}</label>{(['svg', 'png', 'pdf'] as const).map(format => <button disabled={!visible.people.length || exporting || loading} key={format} onClick={() => { void exportFile(format); }}>{t('genograms.export', { format: format.toUpperCase() })}</button>)}</div>
     {editor && network && <RecordEditor key={`${editor.type}:${editor.record?.id ?? 'new'}:${editor.relative?.kind ?? ''}`} target={editor} network={network} onClose={() => { setEditor(null); }} onSaved={id => { setEditor(null); if (!config.root_id && editor.type === 'people') update({ root_id: id }); model.reload(); props.onChanged?.(); emitAppEvent('gnosi:genograms-changed'); }} />}
   </section>;
 }

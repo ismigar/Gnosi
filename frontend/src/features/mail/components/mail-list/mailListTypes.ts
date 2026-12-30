@@ -45,6 +45,7 @@ export interface MailListProps {
     mail?: MailListMessage,
   ) => void;
   readonly onSelectMail: (mail: MailListMessage) => void;
+  readonly onCompose?: () => void;
   readonly onToggleMailboxSidebar: () => void;
   readonly readMail: MailIdentityMessage | null;
   readonly removedMail: MailIdentityMessage | null;

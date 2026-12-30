@@ -11,11 +11,17 @@
   --text-secondary: #4b5563;
   --text-tertiary: #6b7280;
   --border-primary: #e5e7eb;
-  --gnosi-blue: #3b82f6;
-  --gnosi-action-bg: #1d4ed8;
-  --gnosi-link: var(--focus-outline-color);
-  --gnosi-action-rgb: 29, 78, 216;
+  --gnosi-logo-gradient: linear-gradient(135deg, var(--gnosi-action-bg), #00d4ff);
+  --gnosi-logo-shadow: 0 4px 12px rgba(var(--gnosi-action-rgb), 0.3);
+  /* Solid controls keep white lettering in both themes. */
+  --gnosi-action-rgb: 0, 102, 255;
+  --gnosi-action-bg: rgb(var(--gnosi-action-rgb));
+  --gnosi-primary-rgb: var(--gnosi-action-rgb);
+  --gnosi-primary: var(--gnosi-action-bg);
+  --gnosi-blue: var(--gnosi-primary);
+  --gnosi-link: var(--gnosi-primary);
   --accent-primary: var(--gnosi-blue);
+  --gnosi-external-link: #006b60;
   --border-color: var(--border-primary);
   --surface-elevated: #ffffff;
   --surface-muted: #f3f4f6;
@@ -40,7 +46,7 @@
   --radius-xl: 18px;
   --shadow-soft: 0 8px 24px rgba(15, 23, 42, 0.08);
   --shadow-raised: 0 16px 40px rgba(15, 23, 42, 0.12);
-  --focus-outline-color: #1d4ed8;
+  --focus-outline-color: var(--gnosi-link);
   --focus-ring: 0 0 0 3px var(--focus-outline-color);
   --floating-action-size: 44px;
   --floating-action-gap: 8px;
@@ -49,8 +55,8 @@
   --sidebar-bg: #f8fafc;
   --sidebar-border: #e2e8f0;
   --sidebar-item-hover: rgba(0, 0, 0, 0.05);
-  --sidebar-item-active: rgba(59, 130, 246, 0.1);
-  --sidebar-item-active-text: #1d4ed8;
+  --sidebar-item-active: color-mix(in srgb, var(--gnosi-action-bg) 4%, white);
+  --sidebar-item-active-text: var(--gnosi-link);
   --sidebar-text: #64748b;
 
   /* Settings Light */
@@ -59,7 +65,7 @@
   --settings-sidebar-bg: #f3f4f6;
   --settings-border: #e5e7eb;
   --settings-title: #111827;
-  --settings-sidebar-active: rgba(59, 130, 246, 0.1);
+  --settings-sidebar-active: var(--sidebar-item-active);
   --settings-sidebar-active-text: var(--gnosi-link);
   --settings-input-bg: #ffffff;
   --settings-btn-bg: #f3f4f6;
@@ -78,12 +84,10 @@
 
   /* Mail Components */
   --reply-box-bg: #fbfcff;
-  --mail-row-selected: rgba(59, 130, 246, 0.05);
+  --mail-row-selected: rgba(var(--gnosi-action-rgb), 0.05);
   --mail-row-hover: rgba(249, 250, 251, 0.8);
 
   /* Brand Colors */
-  --gnosi-primary: #3b82f6;
-  --gnosi-primary-rgb: 59, 130, 246;
 
   color-scheme: light;
   color: var(--text-primary);
@@ -131,11 +135,11 @@
   color-scheme: dark;
 
   /* Sidebar Dark */
-  --sidebar-bg: #000000;
+  --sidebar-bg: var(--surface-elevated);
   --sidebar-border: #1c1c1f;
   --sidebar-item-hover: rgba(255, 255, 255, 0.05);
-  --sidebar-item-active: rgba(0, 102, 255, 0.15);
-  --sidebar-item-active-text: #93c5fd;
+  --sidebar-item-active: rgba(var(--gnosi-action-rgb), 0.2);
+  --sidebar-item-active-text: var(--gnosi-link);
   --sidebar-text: #939393;
 
   /* Settings Dark */
@@ -144,7 +148,7 @@
   --settings-sidebar-bg: #000000;
   --settings-border: #27272a;
   --settings-title: #f4f4f5;
-  --settings-sidebar-active: rgba(59, 130, 246, 0.1);
+  --settings-sidebar-active: var(--sidebar-item-active);
   --settings-sidebar-active-text: #60a5fa;
   --settings-input-bg: #000000;
   --settings-btn-bg: #27272a;
@@ -163,13 +167,17 @@
 
   /* Mail Components Dark */
   --reply-box-bg: #1c1c1f;
-  --mail-row-selected: rgba(59, 130, 246, 0.08);
+  --mail-row-selected: rgba(var(--gnosi-action-rgb), 0.08);
   --mail-row-hover: rgba(24, 24, 27, 0.8);
 
-  /* Brand Colors Dark Overrides (if any) */
-  --gnosi-primary: #3b82f6;
-  --gnosi-primary-rgb: 59, 130, 246;
-  --focus-outline-color: #93c5fd;
+  /* Foreground accents on dark surfaces need a lighter value. */
+  --gnosi-primary: #93c5fd;
+  --gnosi-external-link: #5eead4;
+  --gnosi-blue: var(--gnosi-primary);
+  --gnosi-link: var(--gnosi-primary);
+  --accent-primary: var(--gnosi-primary);
+  --focus-outline-color: var(--gnosi-link);
+  --settings-sidebar-active-text: var(--gnosi-link);
 
   /* AI Provider Specifics */
   --provider-card-bg: rgba(255, 255, 255, 0.03);

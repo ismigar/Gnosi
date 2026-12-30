@@ -80,7 +80,7 @@ export function ReaderChannels({
         </div>
         <nav className="overflow-y-auto flex-1 pb-2">
             <button onClick={() => { onSelectSource(null); }} className={`relative w-full flex items-center justify-between px-5 py-2 text-sm transition-colors ${selectedSourceId === null ? 'text-[var(--text-primary)] font-semibold' : 'text-slate-600 dark:text-slate-300 hover:text-[var(--text-primary)]'}`} type="button">
-                {selectedSourceId === null ? <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-[var(--gnosi-blue)]" aria-hidden="true" /> : null}
+                {selectedSourceId === null ? <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-[var(--gnosi-action-bg)]" aria-hidden="true" /> : null}
                 <span className="flex items-center gap-2 min-w-0">
                     <Inbox size={14} className="flex-shrink-0 text-slate-400" />
                     <span className="truncate">{t('reader_all')}</span>
@@ -104,7 +104,7 @@ export function ReaderChannels({
                         const count = countsBySource.get(source.id) ?? 0;
                         const favicon = readerFaviconUrl(source.url);
                         return <button key={source.id} onClick={() => { onSelectSource(source.id); }} className={`relative w-full flex items-center justify-between pl-5 pr-5 py-1.5 text-sm transition-colors ${active ? 'text-[var(--text-primary)] font-medium' : 'text-slate-600 dark:text-slate-300 hover:text-[var(--text-primary)]'}`} type="button">
-                            {active ? <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-[var(--gnosi-blue)]" aria-hidden="true" /> : null}
+                            {active ? <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-[var(--gnosi-action-bg)]" aria-hidden="true" /> : null}
                             <span className="flex items-center gap-2 min-w-0 flex-1">
                                 <span className="w-4 h-4 flex-shrink-0 flex items-center justify-center">
                                     {favicon ? <img src={favicon} alt="" loading="lazy" referrerPolicy="no-referrer" className="w-3.5 h-3.5 rounded-sm opacity-90" onError={(event) => { event.currentTarget.style.visibility = 'hidden'; }} /> : null}

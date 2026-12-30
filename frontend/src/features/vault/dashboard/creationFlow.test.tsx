@@ -83,7 +83,7 @@ async function submit(): Promise<void> {
   });
 }
 
-describe.each(['Create a DB', 'sidebar.add_database'])('database group via %s', entry => {
+describe.each(['Create a database', 'sidebar.add_database'])('database group via %s', entry => {
   it('opens the group prompt and writes only the registry database endpoint', async () => {
     await click(entry);
     expect(harness.container.querySelector('h3')?.textContent).toBe('common.new_app');

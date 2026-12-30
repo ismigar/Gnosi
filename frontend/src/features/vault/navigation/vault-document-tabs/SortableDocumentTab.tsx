@@ -11,6 +11,7 @@ export interface SortableDocumentTabProps {
     readonly openMenu: (target: TabMenuTarget) => void;
     readonly canSplit: boolean;
     readonly compact?: boolean;
+    readonly inList?: boolean;
     readonly isActive: boolean;
     readonly isSplit: boolean;
     readonly onTabClose: (tabId: string) => void;
@@ -20,13 +21,15 @@ export interface SortableDocumentTabProps {
 }
 
 
-function tabClassName(isActive: boolean, isSplit: boolean, compact: boolean): string {
-    const sizing = compact
-        ? 'min-w-[104px] max-w-[188px] flex-1 basis-[156px] px-2.5 py-1 text-xs'
-        : 'min-w-[108px] max-w-[192px] flex-1 basis-[168px] px-3 py-1.5 text-sm';
-    const base = `group flex ${sizing} cursor-pointer select-none items-center gap-1.5 rounded-t-md border-b-2 font-medium transition-colors `;
+function tabClassName(isActive: boolean, isSplit: boolean, compact: boolean, inList: boolean): string {
+    const sizing = inList
+        ? 'w-full px-2 text-sm'
+        : compact
+            ? 'min-w-[104px] max-w-[188px] flex-1 basis-[156px] px-2.5 py-1 text-[13px] max-[769px]:gap-0 max-[769px]:px-0'
+            : 'min-w-[108px] max-w-[192px] flex-1 basis-[168px] px-3 py-1.5 text-sm';
+    const base = `group flex ${sizing} cursor-pointer select-none items-center gap-1.5 border-b-2 font-medium transition-colors `;
     if (isActive) {
-        return `${base}border-[var(--gnosi-blue)] bg-[var(--bg-primary)] text-[var(--sidebar-item-active-text)] shadow-sm`;
+        return `${base}border-[var(--sidebar-item-active-text)] text-[var(--sidebar-item-active-text)]`;
     }
     if (isSplit) return `${base}border-purple-400 bg-purple-50/10 text-purple-700 dark:text-purple-300`;
     return `${base}border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)]`;
@@ -37,6 +40,7 @@ export function SortableDocumentTab({
     openMenu,
     canSplit,
     compact = false,
+    inList = false,
     isActive,
     isSplit,
     onTabClose,
@@ -56,7 +60,7 @@ export function SortableDocumentTab({
     } = useSortable({ id: tab.id });
     const title = tab.title || t('common.untitled', 'Untitled');
     return <div
-        className={tabClassName(isActive, isSplit, compact)}
+        className={tabClassName(isActive, isSplit, compact, inList)}
         onContextMenu={event => {
             event.preventDefault();
             event.stopPropagation();
@@ -80,11 +84,11 @@ export function SortableDocumentTab({
             onClick={() => { onTabSelect(tab.id); }}
             title={title}
         >
-            <span className="block truncate">{title}</span>
+            <span className="block truncate max-[769px]:line-clamp-2 max-[769px]:whitespace-normal max-[769px]:leading-4 max-[769px]:[overflow-wrap:anywhere]">{title}</span>
         </button>
         <div className="flex shrink-0 items-center">
             {!isActive && canSplit ? <button
-                className={`inline-flex size-6 items-center justify-center rounded opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 ${isSplit ? 'bg-purple-100/20 text-purple-600' : 'text-[var(--text-tertiary)] hover:bg-indigo-50/20 hover:text-indigo-600'}`}
+                className={`inline-flex size-6 items-center justify-center rounded opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 ${isSplit ? 'bg-purple-100/20 text-purple-600' : 'text-[var(--text-tertiary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--gnosi-link)]'}`}
                 onClick={(event) => {
                     event.stopPropagation();
                     onToggleSplit(tab.id);

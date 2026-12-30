@@ -31,6 +31,48 @@
         }
         #gnosi-error.visible { display: flex; }
 
+        /* Keep the native Zotero controls and their state. The extra rows
+           overlay the page without resizing it each time tools are opened. */
+        #gnosi-tools { display: none; }
+        @media screen {
+            .gnosi-compact #gnosi-tools {
+                display: flex; position: absolute; z-index: 31;
+                inset-inline-end: 4px; top: 2px; width: 36px; height: 36px;
+            }
+            .gnosi-compact #gnosi-tools[aria-expanded="true"] { background: var(--fill-quarternary); }
+            .gnosi-compact .toolbar {
+                flex-wrap: wrap; height: auto !important; padding-inline: 4px;
+            }
+            .gnosi-compact .toolbar > .start {
+                flex: 0 0 100%; padding-inline-end: 36px; box-sizing: border-box;
+                gap: 0; height: 40px; justify-content: space-evenly;
+            }
+            .gnosi-compact .toolbar .start .divider { display: none; }
+            .gnosi-compact .toolbar .start button {
+                flex: 1 0 28px; max-width: 40px; height: 36px;
+            }
+            .gnosi-compact .toolbar #pageNumber { flex: 0 0 42px; padding-inline: 4px; }
+            .gnosi-compact .toolbar #numPages { min-width: 0; }
+            .gnosi-compact .toolbar #numPages div {
+                position: static; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            }
+            .gnosi-compact .toolbar > :is(.center, .end) {
+                flex-wrap: wrap; justify-content: center; gap: 2px; padding-block: 4px;
+            }
+            .gnosi-compact .toolbar > :is(.center, .end) button { height: 36px; }
+            .gnosi-compact .find-popup {
+                inset-inline: 8px; width: auto; max-height: calc(100% - 24px); overflow: auto;
+            }
+            .gnosi-compact .find-popup .row.input .input-box { min-width: 0; }
+            .gnosi-compact .find-popup .row.input input { width: 100%; min-width: 0; }
+            .gnosi-compact .find-popup .row.input .group { flex-shrink: 0; }
+            .gnosi-compact .find-popup .row.options {
+                height: auto; flex-wrap: wrap; gap: 4px 12px;
+            }
+            .gnosi-compact .find-popup .row.options .option { min-height: 24px; }
+            .gnosi-compact:not(.gnosi-show-tools) .toolbar > :is(.center, .end) { display: none; }
+        }
+
         /* Menu contextual ('three dots' i secundaris del reader). Zotero
            crida onOpenContextMenu amb { x, y, itemGroups } i espera que
            el host el renderitzi. itemGroups és array d'arrays: cada array
@@ -62,8 +104,13 @@
         .gctx-slider input { width: 100%; }
     </style>
 </head>
-<body class="sidebar-open">
+<body>
     <div id="reader-ui"></div>
+    <button id="gnosi-tools" type="button" class="toolbar-button" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <circle cx="4" cy="10" r="1.5"/><circle cx="10" cy="10" r="1.5"/><circle cx="16" cy="10" r="1.5"/>
+        </svg>
+    </button>
     <div id="split-view">
         <div id="primary-view" class="primary-view"></div>
         <div id="secondary-view" class="secondary-view"></div>
@@ -196,7 +243,52 @@
             return texts.length > 0 ? texts : undefined;
         }
 
-        async function init({ pdfUrl, kind, annotations, options, language, direction, location }) {
+        function configurePdfLayout(moreToolsLabel) {
+            const narrow = window.matchMedia('(max-width: 768px)');
+            const sidebar = { compact: false, wide: true };
+            const mode = () => narrow.matches ? 'compact' : 'wide';
+            const button = document.getElementById('gnosi-tools');
+            button.title = moreToolsLabel;
+            button.setAttribute('aria-label', moreToolsLabel);
+            const showTools = (open) => {
+                button.setAttribute('aria-expanded', String(open));
+                document.body.classList.toggle('gnosi-show-tools', open);
+            };
+            const updateLayout = () => {
+                showTools(false);
+                document.body.classList.toggle('gnosi-compact', narrow.matches);
+                reader?.toggleSidebar(sidebar[mode()]);
+            };
+            updateLayout();
+            narrow.addEventListener('change', updateLayout);
+            button.addEventListener('click', (event) => {
+                const open = button.getAttribute('aria-expanded') !== 'true';
+                showTools(open);
+                if (open && event.detail === 0) {
+                    document.querySelector('.toolbar .center button:enabled, .toolbar .end button:enabled')?.focus();
+                }
+            });
+            document.addEventListener('keydown', (event) => {
+                if (event.key !== 'Escape' || button.getAttribute('aria-expanded') !== 'true'
+                    || !menuEl.classList.contains('hidden')) return;
+                showTools(false);
+                button.focus();
+            });
+            document.addEventListener('pointerdown', (event) => {
+                if (!event.target.closest('#gnosi-tools, .toolbar, #gnosi-ctx-menu')) showTools(false);
+            }, true);
+            document.addEventListener('click', (event) => {
+                if (event.target.closest('.toolbar .end button')) showTools(false);
+            });
+            // Clicks inside the PDF's nested iframe do not bubble out of it.
+            window.addEventListener('blur', () => showTools(false));
+            return {
+                sidebarOpen: sidebar[mode()],
+                onToggleSidebar: (open) => { sidebar[mode()] = open; },
+            };
+        }
+
+        async function init({ pdfUrl, kind, annotations, options, language, direction, location, moreToolsLabel }) {
             try {
                 await waitForCreateReader();
                 document.documentElement.lang = language || 'en-US';
@@ -205,7 +297,12 @@
 
                 const res = await fetch(pdfUrl, { credentials: 'same-origin' });
                 if (!res.ok) throw new Error('Document fetch failed: HTTP ' + res.status);
-                const buf = new Uint8Array(await res.arrayBuffer());
+                // Embedded Zotero switches ArrayBuffer to window.top.ArrayBuffer in
+                // createReader. epub.js treats a foreign buffer as options, not a book.
+                const bytes = await res.arrayBuffer();
+                const buf = kind === 'epub' && window.frameElement && !(bytes instanceof window.top.ArrayBuffer)
+                    ? new window.top.Uint8Array(new Uint8Array(bytes))
+                    : new Uint8Array(bytes);
 
                 const opts = options || {};
                 const docType = kind || 'pdf';
@@ -265,7 +362,7 @@
                     },
                     onAddToNote: () => {},
                     onClosePopup: () => {},
-                    onToggleSidebar: () => {},
+                    ...(docType === 'pdf' ? configurePdfLayout(moreToolsLabel) : { onToggleSidebar: () => {} }),
                     onChangeSidebarWidth: () => {},
                     onChangeSidebarView: () => {},
                     onSetDataTransferAnnotations: () => {},
@@ -427,8 +524,8 @@
             menuEl.style.top = Math.max(8, y) + 'px';
         }
 
-        // Tancar al click fora (capture per agafar el primer click) o Esc.
-        document.addEventListener('mousedown', (e) => {
+        // Touch interactions can suppress the compatibility mouse event.
+        document.addEventListener('pointerdown', (e) => {
             if (!menuEl.classList.contains('hidden') && !menuEl.contains(e.target)) {
                 closeContextMenu();
             }

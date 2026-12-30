@@ -50,7 +50,7 @@ export function CollapsibleSection({
                         <span style={{
                             marginLeft: '8px',
                             fontSize: '0.75rem',
-                            backgroundColor: '#3498db',
+                            backgroundColor: 'var(--gnosi-action-bg)',
                             color: 'white',
                             padding: '2px 6px',
                             borderRadius: '10px'

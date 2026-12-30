@@ -207,6 +207,6 @@ it('surfaces missing-attachment estimate errors and keeps Close secondary when R
     const closeButton = buttonWithText(dialog, 'Close');
     const resumeButton = buttonWithText(dialog, 'Resume verification');
     expect(resumeButton.disabled).toBe(true);
-    expect(closeButton.className).not.toContain('bg-[var(--gnosi-primary)]');
-    expect(resumeButton.className).toContain('bg-[var(--gnosi-primary)]');
+    expect(closeButton.className).not.toContain('bg-[var(--gnosi-action-bg)]');
+    expect(resumeButton.className).toContain('bg-[var(--gnosi-action-bg)]');
 });

@@ -35,15 +35,13 @@ export function ContactDetailHeader({
             >
                 <ArrowLeft size={16} /> {t('common.back', 'Back')}
             </button>
-            <div className="contact-detail__header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '48px' }}>
-                <div className="contact-detail__identity" style={{ display: 'flex', alignItems: 'center', gap: '28px' }}>
+            <div className="contact-detail__header" style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'center', justifyContent: 'space-between', marginBottom: '48px' }}>
+                <div className="contact-detail__identity" style={{ display: 'flex', alignItems: 'center', gap: '28px', minWidth: 0, overflowWrap: 'anywhere' }}>
                     <ContactAvatar
                         name={contact.name}
                         email={contact.email}
                         photoUrl={contact.photo_url}
                         size={72}
-                        borderRadius={16}
-                        style={{ border: '1px solid var(--border-primary)' }}
                     />
                     <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -80,7 +78,7 @@ export function ContactDetailHeader({
                             event.preventDefault();
                             onDelete(contact.id);
                         }}
-                        style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 20px', background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', borderRadius: '10px', border: '1px solid rgba(239, 68, 68, 0.2)', fontWeight: '600', fontSize: '0.875rem', cursor: 'pointer', transition: 'all 0.2s' }}
+                        style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 20px', background: 'rgba(239, 68, 68, 0.05)', color: 'var(--status-error-text)', borderRadius: '10px', border: '1px solid rgba(239, 68, 68, 0.2)', fontWeight: '600', fontSize: '0.875rem', cursor: 'pointer', transition: 'all 0.2s' }}
                     >
                         <Trash2 size={16} /> {t('common.btn.delete', "Delete")}
                     </button>

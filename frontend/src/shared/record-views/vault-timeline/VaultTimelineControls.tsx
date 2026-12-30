@@ -1,9 +1,11 @@
 import { LoadingIndicator } from '../../ui/loading/ActivityIndicator';
-import { useState } from 'react';
+import { ModalPortal } from '../../ui/ModalPortal';
+import { useRef, useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight, Plus, Undo2, Scan } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { notifyError } from '../../notifications/notifyError';
+import { useModalKeyboard } from '../../hooks/useModalKeyboard';
 import { timelineErrorKey, timelineTitle } from './timelineLabels';
 import { VaultBulkActionsBar } from '../VaultBulkActionsBar';
 import { VaultViewToolbar } from '../VaultViewToolbar';
@@ -61,9 +63,14 @@ function PredecessorDialog({
 }: Pick<VaultTimelineControlsProps, 'controller' | 'idToTitle'>) {
     const { t } = useTranslation();
     const targetId = controller.selectingPredecessorFor;
+    const panel = useRef<HTMLDivElement>(null);
+    useModalKeyboard({ isOpen: Boolean(targetId), containerRef: panel, trapFocus: true,
+        onClose: () => { controller.setSelectingPredecessorFor(null); } });
     if (!targetId) return null;
-    return <div className="absolute inset-0 z-[100] flex items-center justify-center bg-black/60 p-4">
-        <div className="animate-in w-full max-w-md rounded-xl bg-[var(--bg-primary)] p-6 shadow-2xl zoom-in-95 duration-200">
+    return <ModalPortal><div className="fixed inset-0 flex items-center justify-center bg-black/60 p-4">
+        <div ref={panel} role="dialog" aria-modal="true" aria-label={t('timeline.select_predecessor', 'Select a Predecessor')}
+            onKeyDown={event => { event.stopPropagation(); }}
+            className="animate-in max-h-full w-full max-w-md overflow-y-auto rounded-xl bg-[var(--bg-primary)] p-6 shadow-2xl zoom-in-95 duration-200">
             <h3 className="mb-4 flex items-center gap-2 text-lg font-bold text-[var(--text-primary)]">
                 <ArrowRight className="text-[var(--gnosi-primary)]" size={20} />
                 {t('timeline.select_predecessor', 'Select a Predecessor')}
@@ -106,7 +113,7 @@ function PredecessorDialog({
                 </button>
             </div>
         </div>
-    </div>;
+    </div></ModalPortal>;
 }
 
 

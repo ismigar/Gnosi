@@ -86,7 +86,7 @@ function RecurrenceEditorContent({
         {state.recurrence === 'WEEKLY' ? <div className="mt-2 flex flex-wrap gap-1">
             {days.map(([value, label]) => <button
                 className={`h-7 w-7 rounded-md border text-[10px] font-bold transition-all ${state.selectedDays.includes(value)
-                    ? 'border-[var(--gnosi-primary)] bg-[var(--gnosi-primary)] text-white'
+                    ? 'border-[var(--gnosi-primary)] bg-[var(--gnosi-action-bg)] text-white'
                     : 'border-[var(--border-primary)] bg-[var(--bg-primary)] text-[var(--text-secondary)]'}`}
                 key={value}
                 onClick={() => {

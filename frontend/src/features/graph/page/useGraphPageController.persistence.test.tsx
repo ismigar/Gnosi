@@ -116,6 +116,34 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('graph visibility defaults', () => {
+  it('reveals small graphs and retains manual controls across graph refreshes', async () => {
+    stored = { graph: { sources_initialized: true } };
+    const data = (count: number) => ({
+      nodes: Array.from({ length: count }, (_, i) => fixtureNode(String(i))),
+      edges: [], legend: { clusters: [], kinds: [] },
+    });
+    vi.mocked(fetchVaultGraph).mockResolvedValue(data(12));
+    await mount();
+    expect(controller.nodeSize).toBeGreaterThan(controller.labelThreshold);
+    expect(controller.edgeThickness).toBeGreaterThan(1);
+    act(() => { controller.setEdgeThickness(1.5); });
+    act(() => { client.setQueryData(graphServerQueryKeys.graph(), data(250)); });
+    await settle();
+    expect(controller).toMatchObject({ nodeSize: 0.4, labelThreshold: 14, edgeThickness: 1.5 });
+    expect(updateConfiguration).not.toHaveBeenCalled();
+  });
+
+  it('honors stored settings on a small graph', async () => {
+    stored = { graph: { sources_initialized: true, label_threshold: 18, node_size: 0.8, edge_thickness: 1.2 } };
+    vi.mocked(fetchVaultGraph).mockResolvedValue({
+      nodes: [fixtureNode('a'), fixtureNode('b')], edges: [], legend: { clusters: [], kinds: [] },
+    });
+    await mount();
+    expect(controller).toMatchObject({ nodeSize: 0.8, labelThreshold: 18, edgeThickness: 1.2 });
+  });
+});
+
 describe('graph toggle persistence', () => {
   it('hydrates without writing and reopens all four saved choices without losing unrelated configuration', async () => {
     await mount();

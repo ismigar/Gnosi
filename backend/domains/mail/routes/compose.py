@@ -728,6 +728,12 @@ async def reply_message(
                 attachments=att_list or None,
                 inline_images=inline_images or None,
             )
+        elif message_id.startswith("imap_") and _is_imap_account(email):
+            from backend.domains.mail.services.submission import send_imap_reply
+
+            success = send_imap_reply(
+                email, message_id, folder, body, to, cc, bcc, att_list, inline_images,
+            )
         else:
             success = send_reply(
                 email=email,

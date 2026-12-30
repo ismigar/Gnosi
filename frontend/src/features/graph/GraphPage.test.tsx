@@ -9,6 +9,7 @@ import { fetchVaultGlobalIndex, fetchVaultTables } from '../../shared/api/vaults
 import { dispatchWindowEvent } from '../../shared/platform/browser-events';
 import { emitConfigChanged } from '../../shared/platform/configEvents';
 import GraphPage from './GraphPage';
+import { useMediaQuery } from '../../shared/hooks/useMediaQuery';
 
 
 const graphViewerMocks = vi.hoisted(() => ({
@@ -83,11 +84,13 @@ vi.mock('./panels/Sidebar', () => ({
     afterWidgets,
     children,
     colorMode,
+    filters,
     onSearchSubmit,
   }: {
     afterWidgets?: ReactNode;
     children?: ReactNode;
     colorMode: string;
+    filters?: ReactNode;
     onSearchSubmit?: (term: string) => void;
   }) => (
     <div data-testid="sidebar" data-color-mode={colorMode}>
@@ -98,6 +101,7 @@ vi.mock('./panels/Sidebar', () => ({
         Search target
       </button>
       {children}
+      {filters}
       {afterWidgets}
     </div>
   ),
@@ -136,9 +140,7 @@ vi.mock('./panels/ForcesSection', () => ({
 vi.mock('./panels/ConnectionList', () => ({
   ConnectionList: () => <div>Connections</div>,
 }));
-vi.mock('./panels/Controls', () => ({
-  Controls: ({ legend }: { legend?: ReactNode }) => <div>{legend}</div>,
-}));
+vi.mock('../../shared/hooks/useMediaQuery', () => ({ useMediaQuery: vi.fn(() => false) }));
 vi.mock('./panels/Legend', () => ({
   Legend: ({
     filteredEdgesCount,
@@ -171,6 +173,7 @@ let root: Root;
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.mocked(useMediaQuery).mockReturnValue(false);
   queryClient = new QueryClient({
     defaultOptions: {
       mutations: { retry: false },
@@ -249,6 +252,18 @@ function button(label: string): HTMLButtonElement {
 
 
 describe('GraphPage', () => {
+  it('keeps the minimap optional on compact screens', async () => {
+    vi.mocked(useMediaQuery).mockReturnValue(true);
+    await renderLoadedPage();
+    const toggle = container.querySelector<HTMLButtonElement>('[aria-label="Minimap"]');
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(container.textContent).not.toContain('Minimap');
+    act(() => { toggle?.click(); });
+    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+    expect(container.textContent).toContain('Minimap');
+    act(() => { toggle?.click(); });
+    expect(container.textContent).not.toContain('Minimap');
+  });
   it('uses the shared ring, not an estimated percentage, during graph load', async () => {
     mockedFetchGraph.mockReturnValue(new Promise(() => {}));
     await renderLoadedPage();
@@ -265,6 +280,7 @@ describe('GraphPage', () => {
     await renderLoadedPage();
     expect(container.querySelector('[data-testid="graph-viewer"]')).not.toBeNull();
     expect(container.textContent).not.toContain('Loading');
+    expect(container.textContent).toContain('Minimap');
   });
   it('does not seed graph sources before graph configuration exists', async () => {
     mockedFetchConfiguration.mockResolvedValue({});

@@ -18,6 +18,7 @@ import { ViewActionMenu } from './ViewActionMenu';
 
 interface SortableTabProps {
     readonly isActive: boolean;
+    readonly single: boolean;
     readonly onAction: ViewActionHandler;
     readonly onSelect?: ((viewId: string) => unknown) | null;
     readonly tableViews: readonly HeaderView[];
@@ -26,6 +27,7 @@ interface SortableTabProps {
 
 export function SortableTab({
     isActive,
+    single,
     onAction,
     onSelect,
     tableViews,
@@ -55,63 +57,57 @@ export function SortableTab({
         zIndex: isDragging ? 100 : 1,
     };
     const isPrimaryView = isMainView(view, tableViews);
+    const title = view.displayTitle?.trim() || view.name || t('views_header.default_view_name', 'View');
 
     return (
         <div
             ref={setNodeRef}
             style={style}
-            {...attributes}
-            className="relative flex items-center shrink-0"
+            className={`relative flex min-w-0 items-center gap-1 border-b-2 px-1 text-[13px] transition-colors ${single ? 'flex-1 max-w-64' : 'w-[144px]'} ${isActive
+                ? 'text-[var(--gnosi-link)] border-current font-semibold'
+                : 'text-[var(--text-secondary)] border-transparent font-medium hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]'}`}
         >
-            <div
-                className={`w-[184px] flex items-center gap-1.5 px-3 pt-1.5 pb-0 text-xs font-medium transition-all rounded-t-md border-b-2 mr-1 cursor-pointer ${isActive
-                    ? 'text-[var(--gnosi-blue)] border-[var(--gnosi-blue)] bg-[var(--bg-primary)] shadow-[0_-2px_5px_-1px_rgba(var(--gnosi-primary-rgb),0.1)]'
-                    : 'text-[var(--text-tertiary)] border-transparent hover:text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]'}`}
-                onClick={() => {
-                    onSelect?.(view.id);
-                }}
-                title={view.displayTitle?.trim() || view.name || undefined}
+            <button
+                type="button"
+                {...attributes}
+                {...listeners}
+                className="inline-flex size-[var(--control-height-touch)] touch-none shrink-0 cursor-grab items-center justify-center rounded hover:bg-[var(--bg-tertiary)] active:cursor-grabbing md:size-6"
+                aria-label={`${t('views_header.drag_to_reorder', 'Drag to reorder')} · ${title}`}
+                title={t('views_header.drag_to_reorder', 'Drag to reorder')}
             >
-                <span
-                    {...listeners}
-                    className="cursor-grab active:cursor-grabbing flex items-center"
-                    onClick={(event) => {
-                        event.stopPropagation();
-                    }}
-                    title={t('views_header.drag_to_reorder', 'Drag to reorder')}
-                >
-                    {createElement(getViewIcon(view.type), {
-                        size: 13,
-                        className: isActive
-                            ? 'text-[var(--gnosi-blue)]'
-                            : 'text-[var(--text-tertiary)]',
-                    })}
-                </span>
-                <span className="truncate flex-1 min-w-0" title={view.displayTitle?.trim() || view.name || undefined}>
-                    {view.displayTitle?.trim() || view.name}
-                </span>
+                {createElement(getViewIcon(view.type), { size: 13 })}
+            </button>
+            <button
+                type="button"
+                className="flex min-h-[var(--control-height-touch)] min-w-0 flex-1 items-center gap-1 text-left md:min-h-[var(--control-height-sm)]"
+                aria-current={isActive ? 'page' : undefined}
+                onClick={() => { onSelect?.(view.id); }}
+            >
+                <span className="truncate" title={title}>{title}</span>
                 {isPrimaryView && (
                     <span
-                        className="inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--bg-tertiary)] text-[10px] text-[var(--text-tertiary)] border border-[var(--border-primary)]"
+                        className="inline-flex shrink-0 items-center text-[var(--text-secondary)]"
                         title={t('views_header.main_view')}
                         aria-label={t('views_header.main_view')}
                     >
                         <Lock size={10} />
                     </span>
                 )}
-                <div
-                    onClick={(event) => {
-                        event.stopPropagation();
-                        setShowMenu((visible) => !visible);
-                    }}
-                    className={`p-0.5 rounded hover:bg-[var(--bg-tertiary)] transition-colors ml-0.5 ${showMenu ? 'bg-[var(--bg-tertiary)]' : ''}`}
-                >
-                    <MoreHorizontal size={13} />
-                </div>
-            </div>
+            </button>
+            <button
+                type="button"
+                onClick={() => { setShowMenu((visible) => !visible); }}
+                aria-label={`${t('views_header.more_actions', 'More actions')} · ${title}`}
+                aria-haspopup="menu"
+                aria-expanded={showMenu}
+                className={`inline-flex size-[var(--control-height-touch)] shrink-0 items-center justify-center rounded hover:bg-[var(--bg-tertiary)] md:size-6 ${showMenu ? 'bg-[var(--bg-tertiary)]' : ''}`}
+            >
+                <MoreHorizontal size={13} />
+            </button>
             {showMenu && (
                 <ViewActionMenu
                     className="absolute top-full left-0 mt-1 w-44 bg-[var(--bg-primary)] border border-[var(--border-primary)] rounded-lg shadow-xl z-[var(--z-popover)] py-1 animate-in fade-in zoom-in-95 duration-100 font-normal"
+                    role="menu"
                     isPrimaryView={isPrimaryView}
                     menuRef={menuRef}
                     onAction={onAction}

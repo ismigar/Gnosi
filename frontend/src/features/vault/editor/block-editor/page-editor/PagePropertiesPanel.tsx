@@ -16,9 +16,10 @@ export function PagePropertiesPanel({ context }: { context: PageEditorController
   const [isManagingFields, setIsManagingFields] = useState(false);
   const { propertiesPanelRef, propertiesHeaderRef, setIsPropertiesOpen, handlePropertiesHeaderKeyDown, t, properties, adhocProperties, isEditable, isReferenceRecord, setIsMetadataLookupOpen, isPropertiesOpen, activeProp, setActiveProp, isEditor, metadata, handleMetaChange, handleRemoveProperty, zoteroExtras, currentTableId, pdfSourceUri, pdfCitationKey, currentTable, isAddingProp, setIsAddingProp, newPropName, setNewPropName, handleAddAdhocProperty, onEditSchema } = context;
   return (<div ref={propertiesPanelRef} className="rounded-xl border border-[var(--border-primary)] focus-within:border-[var(--gnosi-primary)]/50 focus-within:ring-1 focus-within:ring-[var(--gnosi-primary)]/30 bg-[var(--bg-secondary)]/40 overflow-hidden transition-all">
-    <div className="w-full h-[var(--control-height-touch)] flex items-center justify-between gap-3 px-3 hover:bg-[var(--bg-secondary)]/60 transition-colors">
+    <div className="vault-summary-heading w-full min-h-[var(--control-height-touch)] flex items-center justify-between gap-3 px-3 hover:bg-[var(--bg-secondary)]/60 transition-colors">
       <button
         ref={propertiesHeaderRef}
+        aria-expanded={isPropertiesOpen}
         tabIndex={0}
         type="button"
         onClick={() => { setIsPropertiesOpen((prev) => !prev); }}
@@ -26,7 +27,7 @@ export function PagePropertiesPanel({ context }: { context: PageEditorController
         className="flex-1 flex items-center gap-2 min-w-0 text-left focus:outline-none focus:ring-1 focus:ring-[var(--gnosi-primary)]/40 rounded px-1.5 py-0.5 transition-all"
       >
         <Settings size={14} className="text-[var(--text-secondary)]/80" />
-        <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]/85">
+        <div className="vault-summary-label text-[13px] font-medium text-[var(--text-secondary)]">
           {t('common.properties')}
         </div>
         <div className="vault-page-summary-meta text-[11px] truncate">
@@ -150,7 +151,7 @@ export function PagePropertiesPanel({ context }: { context: PageEditorController
                   onKeyDown={e => { if (e.key === 'Enter') handleAddAdhocProperty(); }}
                   onBlur={() => { if (!newPropName) setIsAddingProp(false); }}
                 />
-                <button onClick={handleAddAdhocProperty} className="p-1.5 bg-[var(--gnosi-primary)] text-white rounded-lg hover:brightness-110 transition-all"><Plus size={16} /></button>
+                <button onClick={handleAddAdhocProperty} className="p-1.5 bg-[var(--gnosi-action-bg)] text-white rounded-lg hover:brightness-95 transition-all"><Plus size={16} /></button>
                 <button onClick={() => { setIsAddingProp(false); setNewPropName(""); }} className="p-1.5 text-[var(--text-tertiary)] hover:text-[var(--status-error)] transition-all"><X size={16} /></button>
               </div>
             ))}

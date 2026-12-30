@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emitAppEvent } from '../../../shared/platform/app-events';
 import { dispatchWindowEvent } from '../../../shared/platform/browser-events';
 import { VaultDocumentTabs } from './VaultDocumentTabs';
+import { VaultShellTabSlotContext } from './vaultShellTabSlotContext';
 
 
 const reactTestGlobal = globalThis as typeof globalThis & {
@@ -53,6 +54,7 @@ describe('VaultDocumentTabs', () => {
             Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
         }
         delete reactTestGlobal.IS_REACT_ACT_ENVIRONMENT;
+        vi.unstubAllGlobals();
         vi.restoreAllMocks();
         vi.clearAllMocks();
     });
@@ -95,6 +97,50 @@ describe('VaultDocumentTabs', () => {
         expect(onToggleSplit).toHaveBeenCalledWith('two');
         expect(onTabClose).toHaveBeenCalledWith('two');
         expect(onTabSelect).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps quick open independent from switching and closing tabs when history takes header space', () => {
+        const slot = document.createElement('div');
+        const onTabSelect = vi.fn();
+        const onTabClose = vi.fn();
+        let resize = (_width: number) => {};
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(private readonly callback: (entries: { contentRect: { width: number } }[]) => void) {}
+            observe(target: Element) {
+                if (target === slot) resize = width => { this.callback([{ contentRect: { width } }]); };
+            }
+            unobserve() {}
+            disconnect() {}
+        });
+        act(() => {
+            root.render(<VaultShellTabSlotContext.Provider value={{ tabSlotEl: slot, setTabsInHeader: vi.fn() }}>
+                <VaultDocumentTabs activeTabId="two" onTabClose={onTabClose} onTabSelect={onTabSelect}
+                    onToggleSplit={vi.fn()} tabs={[{ id: 'one', title: 'First' }, { id: 'two', title: 'Second' }]} />
+            </VaultShellTabSlotContext.Provider>);
+        });
+        // The root clears any pre-existing child nodes on its first commit.
+        container.append(slot);
+        const plus = slot.querySelector<HTMLButtonElement>('button[title^="New tab"]');
+        if (!plus) throw new Error('Missing new tab button');
+        act(() => { resize(94); });
+        const list = slot.querySelector<HTMLButtonElement>('button[aria-label="Open tabs · Second"]');
+        if (!list) throw new Error('Missing tab list');
+        act(() => { list.click(); });
+        act(() => { document.querySelector<HTMLButtonElement>('button[title="First"]')?.click(); });
+        expect(onTabSelect).toHaveBeenCalledExactlyOnceWith('one');
+        expect(list.getAttribute('aria-expanded')).toBe('false');
+        act(() => { list.click(); });
+        act(() => { document.querySelector<HTMLButtonElement>('[role="group"] button[title="Close tab"]')?.click(); });
+        expect(onTabClose).toHaveBeenCalledExactlyOnceWith('one');
+        act(() => { resize(138); });
+        act(() => { slot.querySelector<HTMLButtonElement>('button[title="Close tab"]')?.click(); });
+        expect(onTabClose).toHaveBeenLastCalledWith('two');
+        act(() => { resize(208); });
+        expect(slot.querySelector('[aria-current="page"]')?.textContent).toBe('Second');
+        expect(plus.isConnected).toBe(true);
+        act(() => { plus.click(); });
+        expect(document.querySelector('[data-vault-quick-open] input')).not.toBeNull();
+        expect(onTabSelect).toHaveBeenCalledOnce();
     });
 
     it('opens the current wiki parent with Cmd+N, focuses title and dismisses directly', () => {

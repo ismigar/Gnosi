@@ -129,6 +129,8 @@ export interface TimelineController {
     readonly setScrollLeft: (left: number) => void;
     readonly viewportWidth: number;
     readonly columnWidth: number;
+    readonly columnMin: number;
+    readonly columnMax: number;
     readonly setColumnWidth: (width: number) => void;
     readonly visibleNotes: readonly TimelineChartNote[];
     readonly collapsedIds: ReadonlySet<string>;
@@ -148,6 +150,7 @@ export interface TimelineController {
     readonly clearSelection: () => void;
     readonly externalSearch: boolean;
     readonly formatShortDate: (date: Date) => string;
+    readonly formatShortRange: (start: Date, end: Date) => string;
     readonly formatTimelineDate: (date: Date) => string;
     readonly getProgress: (note: TimelineChartNote) => number;
     readonly getStatus: (note: TimelineChartNote) => string;

@@ -96,7 +96,7 @@ export default function ApiTokensSettings() {
                     placeholder={t('api_tokens.name_placeholder', "Token name (e.g. Web clipper)")}
                     className="flex-1 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:ring-1 focus:ring-[var(--gnosi-primary)]"
                 />
-                <button onClick={() => { void create(); }} disabled={creating || !name.trim()} className="flex items-center gap-1.5 rounded-lg bg-[var(--gnosi-primary)] px-3 py-2 text-sm font-medium text-white disabled:opacity-50">
+                <button onClick={() => { void create(); }} disabled={creating || !name.trim()} className="flex items-center gap-1.5 rounded-lg bg-[var(--gnosi-action-bg)] px-3 py-2 text-sm font-medium text-white disabled:opacity-50">
                     <Plus size={15} /> {t('common.create', "Create")}
                 </button>
             </div>

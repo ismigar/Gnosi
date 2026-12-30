@@ -31,14 +31,14 @@ export function EventDates({controller}: {controller: EventFormController}) {
                             setAllDay(!allDay);
                             setTimeout(() => { handleFieldBlur(); }, 100);
                         }}
-                        className={`relative w-9 h-5 rounded-full transition-colors ${allDay ? 'bg-[var(--gnosi-primary)]' : 'bg-[var(--bg-tertiary)] border border-[var(--border-primary)]'}`}
+                        className={`relative w-9 h-5 rounded-full transition-colors ${allDay ? 'bg-[var(--gnosi-action-bg)]' : 'bg-[var(--bg-tertiary)] border border-[var(--border-primary)]'}`}
                     >
                         <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-transform ${allDay ? 'left-[18px]' : 'left-0.5'}`} />
                     </button>
                 </div>
 
                 {/* Dates */}
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,148px),1fr))] gap-2">
                     <div>
                         <label className={labelClass}>
                             <CalendarPlus size={10} />
@@ -57,20 +57,20 @@ export function EventDates({controller}: {controller: EventFormController}) {
 
                 {/* Hours (hidden if "All day") */}
                 {!allDay && (
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,120px),1fr))] gap-2">
                         <div>
                             <label className={labelClass}>
                                 <Clock size={10} />
                                 {t('calendar.start_time', "Start time")}
                             </label>
-                            <input type="time" value={startTime} onChange={(e) => { setStartTime(padTime(e.target.value)); }} onBlur={handleFieldBlur} className={inputClass} />
+                            <input type="time" value={startTime} onChange={(e) => { setStartTime(padTime(e.target.value)); }} onBlur={handleFieldBlur} className={`${inputClass} !px-1.5`} />
                         </div>
                         <div>
                             <label className={labelClass}>
                                 <Clock size={10} />
                                 {t('calendar.end_time', "End time")}
                             </label>
-                            <input type="time" value={endTime} onChange={(e) => { setEndTime(padTime(e.target.value)); }} onBlur={handleFieldBlur} className={inputClass} />
+                            <input type="time" value={endTime} onChange={(e) => { setEndTime(padTime(e.target.value)); }} onBlur={handleFieldBlur} className={`${inputClass} !px-1.5`} />
                         </div>
                     </div>
                 )}

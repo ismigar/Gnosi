@@ -62,7 +62,7 @@ export function WorkspaceVaultAccessPanel({
                                         onToggleAccess(member.user_id, vault.id);
                                     }}
                                     className={`px-2 py-0.5 rounded ${hasAccess
-                                        ? 'bg-[var(--gnosi-primary)] text-white'
+                                        ? 'bg-[var(--gnosi-action-bg)] text-white'
                                         : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
                                     }`}
                                 >

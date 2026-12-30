@@ -30,7 +30,7 @@
 .btn-gnosi-primary {
   background-color: var(--gnosi-action-bg);
   color: white !important;
-  box-shadow: 0 4px 12px rgba(var(--gnosi-action-rgb), 0.25);
+  box-shadow: none;
 }
 
 .btn-primary:hover,
@@ -78,5 +78,5 @@
 .btn-gnosi-primary7 {
   background-color: var(--gnosi-action-bg);
   color: white !important;
-  box-shadow: 0 4px 12px rgba(var(--gnosi-action-rgb), 0.25);
+  box-shadow: none;
 }

@@ -132,3 +132,18 @@ main:focus-visible,
   outline: none !important;
   box-shadow: none !important;
 }
+
+/* Only web destinations in note content and URL fields. Keep citations
+   and Gnosi's local page links in the internal link palette. */
+:is(.bn-editor .bn-inline-content a, .gnosi-content-link):is([href^="https://" i], [href^="http://" i], [href^="//"]):not([href^="https://gnosi-cite.local/" i], [href^="http://localhost:5173/" i],
+       [href^="http://127.0.0.1:5173/"], [href^="http://localhost:4771/" i]) {
+  color: var(--gnosi-external-link) !important;
+  text-decoration-line: underline !important;
+  text-decoration-color: currentColor !important;
+  text-underline-offset: 3px;
+
+  &::after {
+    content: "\202f↗";
+    font-size: 0.8em;
+  }
+}

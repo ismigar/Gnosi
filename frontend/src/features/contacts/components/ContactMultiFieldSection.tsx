@@ -58,7 +58,7 @@ export function ContactMultiFieldSection({
                     }}
                     style={{
                         padding: '4px 8px',
-                        background: 'rgba(59,130,246,0.1)',
+                        background: 'var(--sidebar-item-active)',
                         color: 'var(--gnosi-blue)',
                         border: 'none',
                         borderRadius: '6px',

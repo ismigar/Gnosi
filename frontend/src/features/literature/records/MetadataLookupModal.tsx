@@ -115,7 +115,7 @@ export function MetadataLookupModal({
                         {t('common.cancel', { defaultValue: 'Cancel' })}
                     </button>
                     {!choosingEdition && <button
-                        className="px-3 py-1.5 rounded-md bg-[var(--gnosi-primary)] text-white text-sm font-medium hover:opacity-90 disabled:opacity-50 flex items-center gap-2"
+                        className="px-3 py-1.5 rounded-md bg-[var(--gnosi-action-bg)] text-white text-sm font-medium hover:opacity-90 disabled:opacity-50 flex items-center gap-2"
                         disabled={!controller.result
                             || controller.grouped.fieldEntries.length === 0}
                         onClick={controller.handleApply}

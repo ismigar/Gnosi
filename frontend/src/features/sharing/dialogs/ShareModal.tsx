@@ -179,7 +179,7 @@ function ShareModalContent({ onClose, pageId, pageTitle, onOpenSelectedNotes }: 
                         />
                     </div>
                     <button
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--gnosi-blue)] px-3 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--gnosi-action-bg)] px-3 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
                         disabled={creating || !pageId}
                         onClick={() => { void createLink(); }}
                         type="button"

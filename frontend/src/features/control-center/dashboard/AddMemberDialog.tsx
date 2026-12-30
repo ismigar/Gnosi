@@ -22,7 +22,7 @@ return <>{isAddMemberModalOpen && (
                                     type="email"
                                     value={newMemberEmail}
                                     onChange={(e) => { setNewMemberEmail(e.target.value); }}
-                                    className="w-full bg-[var(--bg-tertiary)] border border-[var(--border-primary)] rounded-lg px-4 py-3 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all"
+                                    className="w-full bg-[var(--bg-tertiary)] border border-[var(--border-primary)] rounded-lg px-4 py-3 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--gnosi-primary)]/50 transition-all"
                                     placeholder={t('dashboard.email_placeholder')}
                                 />
                             </div>
@@ -31,7 +31,7 @@ return <>{isAddMemberModalOpen && (
                                 <select id={roleId}
                                     value={newMemberRole}
                                     onChange={(e) => { setNewMemberRole(e.target.value); }}
-                                    className="w-full bg-[var(--bg-tertiary)] border border-[var(--border-primary)] rounded-lg px-4 py-3 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all"
+                                    className="w-full bg-[var(--bg-tertiary)] border border-[var(--border-primary)] rounded-lg px-4 py-3 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--gnosi-primary)]/50 transition-all"
                                 >
                                     <option value="viewer">{t('dashboard.role_viewer_full')}</option>
                                     <option value="editor">{t('dashboard.role_editor_full')}</option>
@@ -47,7 +47,7 @@ return <>{isAddMemberModalOpen && (
                                 </button>
                                 <button type="button"
                                     onClick={() => { void handleAddMember(); }}
-                                    className="flex-1 px-4 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition-all font-medium shadow-lg shadow-blue-900/20"
+                                    className="flex-1 px-4 py-3 bg-[var(--gnosi-action-bg)] hover:brightness-95 text-white rounded-xl transition-all font-medium shadow-lg shadow-blue-900/20"
                                 >
                                     {t('dashboard.send_invitation')}
                                 </button>

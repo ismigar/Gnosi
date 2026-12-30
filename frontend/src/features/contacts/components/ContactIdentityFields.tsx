@@ -83,7 +83,7 @@ export function ContactIdentityFields({
                                     style={{ ...inputStyle, marginTop: 0, flex: 1 }}
                                 />
                             </div>
-                            <p style={{ margin: 0, fontSize: '10px', color: 'var(--text-tertiary)', opacity: 0.7 }}>
+                            <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-secondary)' }}>
                                 {t('contacts.photo_url_hint', "Enter an image URL. Available Google photos are imported when you sync Google Contacts.")}
                             </p>
                         </div>
@@ -97,6 +97,7 @@ export function ContactIdentityFields({
                         <button
                             key={type}
                             type="button"
+                            aria-pressed={formData.type === type}
                             onClick={() => {
                                 onTypeChange(type);
                             }}
@@ -104,14 +105,14 @@ export function ContactIdentityFields({
                                 padding: '12px',
                                 borderRadius: '8px',
                                 background: formData.type === type
-                                    ? (type === 'personal' ? 'rgba(16,185,129,0.08)' : 'rgba(59,130,246,0.08)')
+                                    ? 'var(--sidebar-item-active)'
                                     : 'var(--bg-secondary)',
                                 color: formData.type === type
-                                    ? (type === 'personal' ? '#10b981' : 'var(--gnosi-blue)')
+                                    ? 'var(--gnosi-link)'
                                     : 'var(--text-tertiary)',
                                 border: '1px solid',
                                 borderColor: formData.type === type
-                                    ? (type === 'personal' ? '#10b981' : 'var(--gnosi-blue)')
+                                    ? 'var(--gnosi-link)'
                                     : 'var(--border-primary)',
                                 fontWeight: '600',
                                 fontSize: '14px',

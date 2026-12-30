@@ -90,7 +90,7 @@ export function usePageDeletion(context: Context) {
                     <button type="button" onClick={() => {
                     toast.dismiss(tObj.id);
                     void restorePage();
-                }} className="px-2 py-0.5 rounded text-xs font-semibold bg-[var(--gnosi-primary)] text-white hover:opacity-90">
+                }} className="px-2 py-0.5 rounded text-xs font-semibold bg-[var(--gnosi-action-bg)] text-white hover:opacity-90">
                         {t('common.undo', "Undo")}
                     </button>
                 </span>), { duration: 8000 });
@@ -198,7 +198,7 @@ export function usePageDeletion(context: Context) {
                 <button type="button" onClick={() => {
                 toast.dismiss(tObj.id);
                 void restoreMany(deletedIds);
-            }} className="px-2 py-0.5 rounded text-xs font-semibold bg-[var(--gnosi-primary)] text-white hover:opacity-90">
+            }} className="px-2 py-0.5 rounded text-xs font-semibold bg-[var(--gnosi-action-bg)] text-white hover:opacity-90">
                     {t('common.undo')}
                 </button>
             </span>), { duration: 8000 });

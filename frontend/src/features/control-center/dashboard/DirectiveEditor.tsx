@@ -21,7 +21,7 @@ return <>{editingDirective && (
                                 <button
                                     onClick={() => { void handleSaveDirective(); }}
                                     disabled={isEditorSaving}
-                                    className="flex items-center gap-2 px-4 py-2 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white rounded-xl transition-all shadow-lg active:scale-95 text-sm font-bold"
+                                    className="flex items-center gap-2 px-4 py-2 bg-[var(--gnosi-action-bg)] hover:brightness-95 disabled:opacity-50 text-white rounded-xl transition-all shadow-lg active:scale-95 text-sm font-bold"
                                 >
                                     {isEditorSaving ? <BusySpinner size={16} /> : <Save size={16} />}
                                     {t('common.save_changes')}
@@ -39,7 +39,7 @@ return <>{editingDirective && (
                             <textarea
                                 value={editorContent}
                                 onChange={(e) => { setEditorContent(e.target.value); }}
-                                className="flex-1 w-full bg-[var(--bg-secondary)] text-[var(--text-primary)] font-mono text-sm p-6 rounded-2xl border border-[var(--border-primary)] focus:border-cyan-500/50 outline-none resize-none shadow-inner"
+                                className="flex-1 w-full bg-[var(--bg-secondary)] text-[var(--text-primary)] font-mono text-sm p-6 rounded-2xl border border-[var(--border-primary)] focus:border-[var(--gnosi-link)] outline-none resize-none shadow-inner"
                                 placeholder={t('dashboard.directive_placeholder')}
                                 spellCheck="false"
                             />

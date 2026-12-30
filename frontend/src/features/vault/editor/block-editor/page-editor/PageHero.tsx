@@ -55,20 +55,22 @@ export function PageHero({ context }: { context: PageEditorController }) {
           <button
             onClick={() => { setIsIconPickerOpen(true); }}
             className="vault-page-cover-action flex items-center gap-1.5 px-3 py-1.5 bg-[var(--bg-primary)]/80 hover:bg-[var(--bg-primary)] border border-[var(--border-primary)] shadow-sm backdrop-blur-md rounded-md text-xs font-semibold text-[var(--text-secondary)] transition-all"
+            title={t('editor.add_icon')}
             aria-label={t('editor.add_icon')}
           >
             <Smile size={14} />
-            {t('editor.add_icon')}
+            <span>{t('editor.add_icon')}</span>
           </button>
         )}
         <button
           ref={coverTriggerRef}
           onClick={() => { setIsCoverPickerOpen(true); }}
           className="vault-page-cover-action flex items-center gap-1.5 px-3 py-1.5 bg-[var(--bg-primary)]/80 hover:bg-[var(--bg-primary)] border border-[var(--border-primary)] shadow-sm backdrop-blur-md rounded-md text-xs font-semibold text-[var(--text-secondary)] transition-all"
+          title={metadata.cover ? t('editor.change_cover') : t('editor.add_cover')}
           aria-label={metadata.cover ? t('editor.change_cover') : t('editor.add_cover')}
         >
           <LayoutPanelLeft size={14} />
-          {metadata.cover ? t('editor.change_cover') : t('editor.add_cover')}
+          <span>{metadata.cover ? t('editor.change_cover') : t('editor.add_cover')}</span>
         </button>
         {metadata.cover && (
           <button

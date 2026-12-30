@@ -127,6 +127,12 @@ describe('social content calendar', () => {
     act(() => {
       root.render(<ContentCalendar />);
     });
+    expect(container.querySelector('[aria-current="date"]')?.textContent).toBe(String(now.getDate()));
+    const next = container.querySelector<HTMLButtonElement>('button[aria-label="Next week"]');
+    const previous = container.querySelector<HTMLButtonElement>('button[aria-label="Previous week"]');
+    act(() => { next?.click(); });
+    expect(container.querySelector('[aria-current="date"]')).toBeNull();
+    act(() => { previous?.click(); });
     const cancelButton = container.querySelector('button[title="Cancel"]');
     if (!(cancelButton instanceof HTMLButtonElement)) {
       throw new Error('Calendar cancel button was not rendered');

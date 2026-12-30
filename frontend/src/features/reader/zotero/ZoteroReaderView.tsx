@@ -16,7 +16,7 @@ import {
   type ZoteroReaderTabProps,
 } from './zoteroReaderModel';
 
-const HOST_URL = '/zotero-reader/host.html?v=20260802-citation-highlights-2';
+const HOST_URL = '/zotero-reader/host.html?v=20261228-compact-tools';
 
 function displayedFilename(
   rawSrc: string,
@@ -64,6 +64,7 @@ export function ZoteroReaderTab({
     language: zoteroLanguage,
     location: locationProp,
     loadErrorMessage: t('media.reader_load_error', 'The PDF reader could not load. Update Gnosi and try again.'),
+    moreToolsLabel: t('pdf.more_tools', 'More reader tools'),
     noSourceMessage: t('pdf.no_src', { defaultValue: 'There is no PDF to display' }),
     rawSrc,
   });
@@ -79,14 +80,11 @@ export function ZoteroReaderTab({
   };
 
   return (
-    <div className="flex flex-col h-full" style={{ background: '#525659' }}>
-      <div
-        className="flex items-center gap-2 px-3 py-2 shrink-0"
-        style={{ background: '#3c3f41', borderBottom: '1px solid #222' }}
-      >
+    <div className="flex flex-col h-full min-w-0 bg-[var(--bg-secondary)]">
+      <div className="flex items-center gap-2 ps-16 min-[769px]:ps-3 pe-3 py-2 shrink-0 bg-[var(--bg-primary)] border-b border-[var(--border-primary)]">
         {onClose ? (
           <button
-            className="w-8 h-8 flex items-center justify-center rounded text-white/80 hover:bg-white/10"
+            className="gnosi-icon-button hover:bg-[var(--bg-secondary)]"
             onClick={() => {
               void onClose();
             }}
@@ -97,18 +95,18 @@ export function ZoteroReaderTab({
           </button>
         ) : null}
         <div
-          className="text-white/90 text-[13px] font-medium truncate max-w-[60vw]"
+          className="text-[var(--text-primary)] text-sm font-medium truncate"
           title={filename}
         >
           {filename}
         </div>
         {!readerReady && !error ? (
-          <span className="text-white/40 text-[11px] ml-2 italic">
+          <span className="text-[var(--text-secondary)] text-xs">
             <LoadingIndicator>{t('pdf.loading', { defaultValue: 'Loading…' })}</LoadingIndicator>
           </span>
         ) : null}
         <button
-          className="ml-auto w-7 h-7 flex items-center justify-center rounded text-white/70 hover:bg-white/10 hover:text-white"
+          className="gnosi-icon-button ms-auto hover:bg-[var(--bg-secondary)]"
           onClick={handleOpenExternal}
           title={t('pdf.open_external', { defaultValue: 'Open with the system app' })}
           type="button"
@@ -117,7 +115,7 @@ export function ZoteroReaderTab({
         </button>
       </div>
       {error ? (
-        <div className="p-12 text-center text-red-300 text-sm">{error}</div>
+        <div className="p-12 text-center text-[var(--status-error-text)] text-sm">{error}</div>
       ) : (
         <iframe
           allow="clipboard-write; clipboard-read; fullscreen"

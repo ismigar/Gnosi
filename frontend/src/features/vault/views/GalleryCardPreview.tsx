@@ -10,6 +10,7 @@ import { createPanePortal } from '../../../shared/ui/createPanePortal';
 import { VaultMarkdown } from '../../../shared/editor/VaultMarkdown';
 
 interface GalleryOpenButtonProps {
+    readonly inline?: boolean;
     readonly pageId?: string | null;
     readonly onOpen?: (pageId: string) => void;
     readonly onOpenParallel?: (pageId: string) => void;
@@ -55,7 +56,7 @@ function cardMenuPosition(anchor: DOMRect) {
     return { width, left, top: anchor.bottom + 4, maxHeight: below };
 }
 
-export function GalleryOpenButton({ pageId, onOpen, onOpenParallel, onDelete }: GalleryOpenButtonProps) {
+export function GalleryOpenButton({ inline, pageId, onOpen, onOpenParallel, onDelete }: GalleryOpenButtonProps) {
     const { t } = useTranslation();
     const [anchor, setAnchor] = useState<DOMRect | null>(null);
     const menuOpen = Boolean(anchor);
@@ -67,6 +68,8 @@ export function GalleryOpenButton({ pageId, onOpen, onOpenParallel, onDelete }: 
     const parallelLabel = t('table.open_parallel', { defaultValue: 'Open in parallel' });
     const deleteLabel = t('common.delete', { defaultValue: 'Delete' });
     const hasMenuActions = Boolean((onOpenParallel && pageId) || onDelete);
+    const position = inline ? 'ms-auto shrink-0' : 'absolute right-2 top-2 z-20';
+    const touchSize = inline ? 'max-[769px]:size-[var(--control-height-touch)]' : '';
 
     const dismiss = (): void => {
         setAnchor(null);
@@ -109,7 +112,7 @@ export function GalleryOpenButton({ pageId, onOpen, onOpenParallel, onDelete }: 
                         onOpen(pageId);
                     }
                 }}
-                className="absolute right-2 top-2 z-20 inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-primary)] bg-[var(--bg-primary)]/90 text-[var(--text-tertiary)] opacity-80 shadow-sm backdrop-blur-sm transition hover:text-[var(--gnosi-primary)] hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gnosi-primary)]"
+                className={`${position} ${touchSize} inline-flex h-7 w-7 items-center justify-center rounded-md bg-[var(--bg-primary)]/90 text-[var(--text-secondary)] transition hover:text-[var(--gnosi-primary)] hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gnosi-primary)]`}
             >
                 <ExternalLink size={13} aria-hidden="true" />
             </a>
@@ -120,11 +123,11 @@ export function GalleryOpenButton({ pageId, onOpen, onOpenParallel, onDelete }: 
         <div
             ref={containerRef}
             onKeyDown={(event) => { event.stopPropagation(); }}
-            className="absolute right-2 top-2 z-20"
+            className={`${position} flex`}
             onClick={(event) => { event.stopPropagation(); }}
             onMouseDown={(event) => { event.stopPropagation(); }}
         >
-            <div className="inline-flex h-7 items-center overflow-hidden rounded-md border border-[var(--border-primary)] bg-[var(--bg-primary)]/90 text-[var(--text-tertiary)] opacity-85 shadow-sm backdrop-blur-sm transition hover:opacity-100">
+            <div className={`inline-flex h-7 ${inline ? 'max-[769px]:h-[var(--control-height-touch)]' : ''} items-center overflow-hidden rounded-md bg-[var(--bg-primary)]/90 text-[var(--text-secondary)] transition hover:opacity-100`}>
                 <a
                     href={getGalleryPageUrl(pageId)}
                     target="_blank"
@@ -139,7 +142,7 @@ export function GalleryOpenButton({ pageId, onOpen, onOpenParallel, onDelete }: 
                             onOpen(pageId);
                         }
                     }}
-                    className="inline-flex h-full w-7 items-center justify-center transition hover:bg-[var(--bg-hover)] hover:text-[var(--gnosi-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--gnosi-primary)]"
+                    className={`${touchSize} inline-flex h-full w-7 items-center justify-center transition hover:bg-[var(--bg-hover)] hover:text-[var(--gnosi-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--gnosi-primary)]`}
                 >
                     <ExternalLink size={13} aria-hidden="true" />
                 </a>
@@ -154,7 +157,7 @@ export function GalleryOpenButton({ pageId, onOpen, onOpenParallel, onDelete }: 
                         event.stopPropagation();
                         setAnchor(menuOpen ? null : event.currentTarget.getBoundingClientRect());
                     }}
-                    className="inline-flex h-full w-5 items-center justify-center border-l border-[var(--border-primary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--gnosi-primary)]"
+                    className={`${touchSize} inline-flex h-full w-6 items-center justify-center transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--gnosi-primary)]`}
                 >
                     <ChevronDown size={11} aria-hidden="true" />
                 </button>

@@ -20,7 +20,7 @@ export function TableSettings({ model }: { model: SchemaConfigModel }) {
                                 className={`flex items-center gap-3 group ${enableTranslation ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                                 title={enableTranslation ? t('schema.subitems_locked_by_translation', "Subitems are required for translation. Disable “Translatable table” first.") : undefined}
                             >
-                                <div className={`w-10 h-6 flex items-center rounded-full p-1 transition-colors ${enableSubitems ? 'bg-[var(--gnosi-primary)]' : 'bg-[var(--text-tertiary)]/20'} ${enableTranslation ? 'opacity-60' : ''}`}>
+                                <div className={`w-10 h-6 flex items-center rounded-full p-1 transition-colors ${enableSubitems ? 'bg-[var(--gnosi-action-bg)]' : 'bg-[var(--text-tertiary)]/20'} ${enableTranslation ? 'opacity-60' : ''}`}>
                                     <input
                                         type="checkbox"
                                         className="hidden"
@@ -48,7 +48,7 @@ export function TableSettings({ model }: { model: SchemaConfigModel }) {
 
                         <div className="border-t border-[var(--border-primary)] pt-4">
                             <label className="flex items-center gap-3 cursor-pointer group">
-                                <div className={`w-10 h-6 flex items-center rounded-full p-1 transition-colors ${enableTranslation ? 'bg-[var(--gnosi-primary)]' : 'bg-[var(--text-tertiary)]/20'}`}>
+                                <div className={`w-10 h-6 flex items-center rounded-full p-1 transition-colors ${enableTranslation ? 'bg-[var(--gnosi-action-bg)]' : 'bg-[var(--text-tertiary)]/20'}`}>
                                     <input
                                         type="checkbox"
                                         className="hidden"
@@ -69,7 +69,7 @@ export function TableSettings({ model }: { model: SchemaConfigModel }) {
 
                         <div className="border-t border-[var(--border-primary)] pt-4">
                             <label className="flex items-center gap-3 cursor-pointer group">
-                                <div className={`w-10 h-6 flex items-center rounded-full p-1 transition-colors ${enableSocialPublish ? 'bg-[var(--gnosi-primary)]' : 'bg-[var(--text-tertiary)]/20'}`}>
+                                <div className={`w-10 h-6 flex items-center rounded-full p-1 transition-colors ${enableSocialPublish ? 'bg-[var(--gnosi-action-bg)]' : 'bg-[var(--text-tertiary)]/20'}`}>
                                     <input
                                         type="checkbox"
                                         className="hidden"

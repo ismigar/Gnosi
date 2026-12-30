@@ -77,7 +77,7 @@ export function InlineCommentsView({
     <>
       {canComment && buttonPosition && createPortal(
         <button
-          className="flex items-center gap-1 rounded-full bg-[var(--gnosi-primary)] px-3 py-1.5 text-xs font-medium text-white shadow-lg hover:opacity-90"
+          className="flex items-center gap-1 rounded-full bg-[var(--gnosi-action-bg)] px-3 py-1.5 text-xs font-medium text-white shadow-lg hover:opacity-90"
           data-gnosi-portal="comment-btn"
           onMouseDown={onStartCompose}
           style={{
@@ -130,7 +130,7 @@ export function InlineCommentsView({
               {t('common.cancel', 'Cancel')}
             </button>
             <button
-              className="rounded bg-[var(--gnosi-primary)] px-2.5 py-1 text-xs font-medium text-white"
+              className="rounded bg-[var(--gnosi-action-bg)] px-2.5 py-1 text-xs font-medium text-white"
               onMouseDown={(event) => {
                 event.preventDefault();
                 onSubmit();

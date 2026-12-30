@@ -1,11 +1,13 @@
 import { useTranslation } from 'react-i18next';
-import { Info, X, Minimize2, Maximize2 } from 'lucide-react';
+import { Info, X, Minimize2, Maximize2, PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { emitAppEvent } from '../../../shared/platform/app-events';
 import { profileDisplayName } from '../../../shared/ai/assistantProfiles';
 import { ChatIcon } from './ChatIcon';
 import type { ChatAgentProfile } from './useChatConfiguration';
 
 interface Props {
+  readonly docked?: boolean;
+  readonly onToggleDock?: () => void;
   readonly embedded: boolean;
   readonly isMinimized: boolean;
   readonly isLoading: boolean;
@@ -25,8 +27,9 @@ interface Props {
   readonly setIsOpen: (value: boolean) => void;
 }
 
-export function ChatHeader({ embedded, isMinimized, isLoading, runtimeLimited, agentHasModel, agentIcon, agentName, selectedAgentId, runtimeStatusLabel, agentModel, runtimeStatusHelp, agentList, archiveCurrentSession, setIsMinimized, setSelectedAgentId, setShowSessionsView, setIsOpen }: Props) {
+export function ChatHeader({ docked, onToggleDock, embedded, isMinimized, isLoading, runtimeLimited, agentHasModel, agentIcon, agentName, selectedAgentId, runtimeStatusLabel, agentModel, runtimeStatusHelp, agentList, archiveCurrentSession, setIsMinimized, setSelectedAgentId, setShowSessionsView, setIsOpen }: Props) {
     const { t } = useTranslation();
+    const dockLabel = docked ? t('chat.undock') : t('chat.dock');
     return (
         <>
             {/* Header */}
@@ -37,7 +40,7 @@ export function ChatHeader({ embedded, isMinimized, isLoading, runtimeLimited, a
                 display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                 cursor: 'pointer'
             }} onClick={() => { if (isMinimized) setIsMinimized(false); }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, overflowWrap: 'anywhere' }}>
                     <div style={{
                         width: '32px', height: '32px', borderRadius: '8px',
                         background: 'rgba(37, 99, 235, 0.1)', color: 'var(--gnosi-blue)',
@@ -45,7 +48,7 @@ export function ChatHeader({ embedded, isMinimized, isLoading, runtimeLimited, a
                     }}>
                         <ChatIcon icon={agentIcon} size={18} />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                         {agentList.length < 2 && agentList.some(profile => profile.id === selectedAgentId) ? (
                             <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                                 {agentName}
@@ -59,7 +62,7 @@ export function ChatHeader({ embedded, isMinimized, isLoading, runtimeLimited, a
                             style={{
                                 margin: 0,
                                 width: 'auto',
-                                maxWidth: '190px',
+                                maxWidth: 'min(100%, 190px)',
                                 border: 'none',
                                 background: 'transparent',
                                 color: 'var(--text-primary)',
@@ -75,14 +78,18 @@ export function ChatHeader({ embedded, isMinimized, isLoading, runtimeLimited, a
                                 <option key={a.id} value={a.id}>{profileDisplayName(a, t)} · {a.modelAlias || a.model}</option>
                             ))}
                         </select></label></details>}
-                        {!isMinimized && <div style={{ fontSize: '0.7rem', color: runtimeLimited ? '#f59e0b' : (agentHasModel ? '#10b981' : '#ef4444'), display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        {!isMinimized && <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', flexWrap: 'wrap', display: 'flex', alignItems: 'center', gap: '4px' }}>
                             <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: runtimeLimited ? '#f59e0b' : (agentHasModel ? '#10b981' : '#ef4444') }}></span>
                             {runtimeStatusLabel}
                             {agentHasModel && <span style={{ color: 'var(--text-secondary)' }}>· {t('chat.agent_model', 'Model: {{model}}', { model: agentModel })}</span>}
                         </div>}
                     </div>
                 </div>
-                {!embedded && <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                {!embedded && <div className="flex shrink-0 items-center gap-1">
+                    {onToggleDock && <button type="button" onClick={onToggleDock} aria-label={dockLabel} title={dockLabel}
+                        className="rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]">
+                        {docked ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
+                    </button>}
                     <button onClick={(e) => { e.stopPropagation(); setIsMinimized(!isMinimized); }} aria-label={isMinimized ? t('chat.expand_chat', "Expand chat") : t('chat.minimize_chat', "Minimize chat")} title={isMinimized ? t('chat.expand_chat', "Expand chat") : t('chat.minimize_chat', "Minimize chat")} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', padding: '4px' }}>
                         {isMinimized ? <Maximize2 size={16} /> : <Minimize2 size={16} />}
                     </button>

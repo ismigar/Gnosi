@@ -103,7 +103,7 @@ function PresentationSession({ onClose, markdown = '' }: Omit<PresentationModePr
                 <button type="button" onClick={prev} disabled={idx === 0} className="rounded-full p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)] disabled:opacity-30"><ChevronLeft size={22} /></button>
                 <div className="flex gap-1">
                     {slides.map((_, i) => (
-                        <button type="button" key={i} onClick={(event) => { event.stopPropagation(); setIdx(i); }} className={`h-1.5 rounded-full transition-all ${i === idx ? 'w-6 bg-[var(--gnosi-primary)]' : 'w-1.5 bg-[var(--border-primary)]'}`} />
+                        <button type="button" key={i} onClick={(event) => { event.stopPropagation(); setIdx(i); }} className={`h-1.5 rounded-full transition-all ${i === idx ? 'w-6 bg-[var(--gnosi-action-bg)]' : 'w-1.5 bg-[var(--border-primary)]'}`} />
                     ))}
                 </div>
                 <button type="button" onClick={next} disabled={idx === slides.length - 1} className="rounded-full p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)] disabled:opacity-30"><ChevronRight size={22} /></button>

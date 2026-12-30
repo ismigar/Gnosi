@@ -319,7 +319,12 @@ describe('settings controller persistence contracts', () => {
     const dialog = settingsDialog();
     expect(dialog.querySelector('.settings-sidebar')).not.toBeNull();
     expect(dialog.querySelector('.settings-main')).not.toBeNull();
-    expect(dialog.querySelector('.settings-section')).not.toBeNull();
+    if (initialTab === 'graph') {
+      const engine = dialog.querySelector('.settings-main section.settings-graph-engine[aria-label]');
+      expect(engine?.querySelectorAll('input[type="range"]')).toHaveLength(5);
+    } else {
+      expect(dialog.querySelector('.settings-section')).not.toBeNull();
+    }
     expect(dialog.querySelectorAll('.settings-sidebar__item.active')).toHaveLength(1);
     expect(snapshot().activeTab).toBe(initialTab);
   });

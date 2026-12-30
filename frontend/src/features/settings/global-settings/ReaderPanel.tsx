@@ -61,7 +61,7 @@ export function ReaderPanel({ context }: Props) {
             ].map(({ v, icon }) => (
               <button key={v} onClick={() => { setNewsletterType(v); setNewsletterStatus(''); setNewsletterAccountStatus(''); }} style={{
                 padding: '10px 20px', borderRadius: '12px', border: '1px solid var(--settings-border)',
-                background: newsletterType === v ? 'var(--gnosi-primary)' : 'transparent',
+                background: newsletterType === v ? 'var(--gnosi-action-bg)' : 'transparent',
                 color: newsletterType === v ? 'white' : 'var(--text-secondary)',
                 fontSize: '0.85rem', fontWeight: '900', cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.05em',
                 display: 'inline-flex', alignItems: 'center', gap: '8px'

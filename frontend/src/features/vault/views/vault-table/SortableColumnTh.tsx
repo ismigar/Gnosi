@@ -53,8 +53,8 @@ export function SortableColumnTh({
       <div className="flex items-center gap-1">
         {!disabled && <button type="button" {...attributes} {...listeners} aria-label={dragLabel}
           onClick={event => { event.stopPropagation(); }}
-          className="shrink-0 cursor-grab text-[var(--text-tertiary)] hover:text-[var(--text-primary)] active:cursor-grabbing">
-          <GripVertical size={12} />
+          className="inline-flex size-[var(--control-height-touch)] shrink-0 touch-none cursor-grab items-center justify-center rounded text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)] active:cursor-grabbing md:size-6">
+          <GripVertical size={14} />
         </button>}
         <div {...headerProps} className={handleClassName}>{children}</div>
       </div>

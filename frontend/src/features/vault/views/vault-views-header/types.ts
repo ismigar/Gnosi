@@ -1,4 +1,4 @@
-import type { CSSProperties, RefObject } from 'react';
+import type { CSSProperties, ReactNode, RefObject } from 'react';
 import type { ViewSearchScope } from '../../../../shared/records/hooks/useViewSearch';
 
 import type {
@@ -85,6 +85,7 @@ export interface VaultViewsHeaderProps {
     readonly setSearchScope?: (scope: ViewSearchScope) => void;
     readonly setSearchTerm: (value: string) => unknown;
     readonly tableName: string;
+    readonly titleActions?: ReactNode;
     readonly templates?: readonly HeaderTemplate[];
     readonly views: readonly HeaderView[];
 }

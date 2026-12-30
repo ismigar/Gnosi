@@ -136,12 +136,13 @@ export function QuickOpenPopover({
             {usesMacTabShortcuts() && <kbd className="ml-auto shrink-0 font-sans text-xs text-[var(--text-secondary)]">⌘N</kbd>}
         </button>}
         <div className="max-h-72 overflow-y-auto py-1">
-            {items.length === 0 ? <div className="px-3 py-4 text-xs text-slate-500">
+            {items.length === 0 ? <div className="px-3 py-4 text-xs text-[var(--text-secondary)]">
                 {t('doc_tabs.no_results', 'No results')}
             </div> : items.map((item, index) => {
                 const highlighted = index === safeIndex;
+                const ItemIcon = item.type === 'table' ? LayoutPanelLeft : FileText;
                 return <div
-                    className={`flex items-center gap-2 px-2 py-1.5 ${highlighted ? 'bg-indigo-50/20' : 'hover:bg-[var(--bg-secondary)]'}`}
+                    className={`flex items-center gap-2 px-2 py-1.5 ${highlighted ? 'bg-[var(--sidebar-item-active)]' : 'hover:bg-[var(--bg-secondary)]'}`}
                     key={`${item.type}-${item.id}`}
                     onMouseEnter={() => { setHighlightedIndex(index); }}
                     ref={(element) => { itemRefs.current[index] = element; }}
@@ -151,20 +152,18 @@ export function QuickOpenPopover({
                         onClick={() => { openItem(item); }}
                         type="button"
                     >
-                        {item.type === 'table'
-                            ? <LayoutPanelLeft className={`shrink-0 ${highlighted ? 'text-indigo-600' : 'text-indigo-500'}`} size={14} />
-                            : <FileText className={`shrink-0 ${highlighted ? 'text-indigo-500' : 'text-[var(--text-tertiary)]'}`} size={14} />}
+                        <ItemIcon className={`shrink-0 ${highlighted ? 'text-[var(--gnosi-link)]' : 'text-[var(--text-secondary)]'}`} size={14} />
                         <div className="min-w-0">
-                            <div className={`truncate text-sm ${highlighted ? 'text-indigo-900' : 'text-[var(--text-primary)]'}`}>
+                            <div className={`truncate text-sm ${highlighted ? 'text-[var(--gnosi-link)]' : 'text-[var(--text-primary)]'}`}>
                                 {item.title}
                             </div>
-                            <div className="truncate text-[11px] text-[var(--text-tertiary)]">
+                            <div className="truncate text-[11px] text-[var(--text-secondary)]">
                                 {item.subtitle}
                             </div>
                         </div>
                     </button>
                     {canQuickOpenInParallel(item, Boolean(onOpenParallel)) ? <button
-                        className={`rounded p-1 transition-colors ${highlighted ? 'text-purple-600 hover:bg-purple-100/20' : 'text-[var(--text-tertiary)] hover:bg-purple-50/10 hover:text-purple-600'}`}
+                        className={`rounded p-1 transition-colors hover:bg-[var(--sidebar-item-active)] hover:text-[var(--gnosi-link)] ${highlighted ? 'text-[var(--gnosi-link)]' : 'text-[var(--text-secondary)]'}`}
                         onClick={() => { openParallel(item); }}
                         title={item.type === 'table'
                             ? t('doc_tabs.open_table_parallel', 'Open table in parallel')

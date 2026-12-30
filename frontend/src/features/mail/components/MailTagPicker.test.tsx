@@ -97,16 +97,13 @@ describe('MailTagPicker', () => {
       await Promise.resolve();
     });
 
-    const label = [...document.body.querySelectorAll('span')]
-      .find((candidate) => candidate.textContent === 'Research');
-    if (!(label?.parentElement instanceof HTMLDivElement)) {
-      throw new Error('Tag row was not rendered');
-    }
-    act(() => {
-      label.parentElement?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    });
+    const label = buttonWithText('Research');
+    expect(label.getAttribute('aria-pressed')).toBe('true');
+    act(() => { label.click(); });
     expect(onToggleTag).toHaveBeenCalledWith('tag-1');
 
+    expect(document.body.querySelector('button[title="Delete tag"]')).toBeNull();
+    act(() => { buttonWithText('Manage').click(); });
     const deleteTrigger = document.body.querySelector(
       'button[title="Delete tag"]',
     );
@@ -120,6 +117,8 @@ describe('MailTagPicker', () => {
       buttonWithText('Delete').click();
     });
     expect(onDeleteTag).toHaveBeenCalledWith('tag-1');
+    expect(onToggleTag).toHaveBeenCalledOnce();
+    act(() => { buttonWithText('Done').click(); });
 
     act(() => {
       buttonWithText('New tag').click();

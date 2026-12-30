@@ -21,6 +21,7 @@ export default function MailList(props: MailListProps) {
           activeView={props.activeView}
           controller={controller}
           folder={props.folder}
+          onCompose={props.isComposing ? undefined : props.onCompose}
           onToggleMailboxSidebar={props.onToggleMailboxSidebar}
           showMailboxSidebar={props.showMailboxSidebar}
         />

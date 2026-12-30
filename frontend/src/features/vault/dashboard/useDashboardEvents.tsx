@@ -108,7 +108,7 @@ export function useDashboardEvents(context: DashboardActions) {
                     void pending();
                 else
                     void context.undoLastOperation();
-            }} className="shrink-0 rounded bg-[var(--gnosi-primary)] px-2 py-0.5 text-xs font-semibold text-white hover:opacity-90">{t('common.undo', 'Undo')}</button>
+            }} className="shrink-0 rounded bg-[var(--gnosi-action-bg)] px-2 py-0.5 text-xs font-semibold text-white hover:opacity-90">{t('common.undo', 'Undo')}</button>
             <kbd className="shrink-0 text-[10px] text-[var(--text-tertiary)]">⌘/Ctrl+Z</kbd>
         </span>, { duration: 8000 });
     });

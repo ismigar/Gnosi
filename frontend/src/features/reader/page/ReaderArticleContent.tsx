@@ -27,8 +27,6 @@ const ARTICLE_IFRAME_CSS = `
         code, pre { background: rgba(255,255,255,0.07); }
         th { background: rgba(255,255,255,0.04); }
         th, td, hr { border-color: #334155; }
-        a { color: #93c5fd; }
-        a:hover { border-bottom-color: #93c5fd; }
     }
     h1, h2, h3, h4, h5, h6 {
         font-weight: 600;
@@ -74,10 +72,11 @@ const ARTICLE_IFRAME_CSS = `
         display: block;
     }
     a {
-        color: #4f46e5;
+        color: #0066ff;
         text-decoration: none;
-        border-bottom: 1px solid rgba(79,70,229,0.3);
+        border-bottom: 1px solid color-mix(in srgb, currentColor 35%, transparent);
     }
+    @media (prefers-color-scheme: dark) { a { color: #93c5fd; } }
     a:hover { border-bottom-color: currentColor; }
     table {
         width: 100%;

@@ -113,7 +113,31 @@ afterEach(() => {
 });
 
 
+function analysisContact() {
+  return { company: '', email: 'ada@example.test', name: 'Ada Lovelace', notes: '', phone: '' };
+}
+
 describe('MailViewer', () => {
+  it('dismisses the extra actions on Escape and delegates the selected action', async () => {
+    const mail = message('actions');
+    mocks.fetchMessage.mockResolvedValue(mail);
+    await render({ mail });
+    const more = container.querySelector<HTMLButtonElement>('button[aria-label="views_header.more_actions"]');
+    if (!more) throw new Error('Missing more actions button');
+    act(() => { more.click(); });
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    act(() => {
+      action('Smart analysis').focus();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(more);
+    act(() => { more.click(); });
+    await runSmartAnalysis();
+    expect(mocks.extractEntities).toHaveBeenCalledTimes(1);
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('renders the selected summary while the local detail request is pending', async () => {
     let resolveDetail: (value: MailMessage) => void = () => undefined;
     mocks.fetchMessage.mockImplementationOnce(() => new Promise((resolve) => {
@@ -196,13 +220,7 @@ describe('MailViewer', () => {
   it('shows deterministic local results only after manual provider failure', async () => {
     mocks.fetchMessage.mockResolvedValue(message('local-analysis'));
     mocks.extractEntities.mockResolvedValue({
-      contacts: [{
-        company: '',
-        email: 'ada@example.test',
-        name: 'Ada Lovelace',
-        notes: '',
-        phone: '',
-      }],
+      contacts: [analysisContact()],
       analysis_reason: 'timeout',
       events: [],
       degraded_reason: 'providers_failed',
@@ -249,13 +267,7 @@ describe('MailViewer', () => {
   it('shows literal local results when no AI provider is configured', async () => {
     mocks.fetchMessage.mockResolvedValue(message('local-without-provider'));
     mocks.extractEntities.mockResolvedValue({
-      contacts: [{
-        company: '',
-        email: 'ada@example.test',
-        name: 'Ada Lovelace',
-        notes: '',
-        phone: '',
-      }],
+      contacts: [analysisContact()],
       analysis_reason: 'not_configured',
       events: [],
       provider: 'local_deterministic',
@@ -276,13 +288,7 @@ describe('MailViewer', () => {
     mocks.fetchMessage.mockResolvedValue(message('preserve-analysis'));
     mocks.extractEntities
       .mockResolvedValueOnce({
-        contacts: [{
-          company: '',
-          email: 'ada@example.test',
-          name: 'Ada Lovelace',
-          notes: '',
-          phone: '',
-        }],
+        contacts: [analysisContact()],
         events: [],
         provider: 'fixture',
         result_source: 'provider',
@@ -290,13 +296,7 @@ describe('MailViewer', () => {
       })
       .mockResolvedValueOnce({
         analysis_reason: 'timeout',
-        contacts: [{
-          company: '',
-          email: 'ada@example.test',
-          name: 'Ada Lovelace',
-          notes: '',
-          phone: '',
-        }],
+        contacts: [analysisContact()],
         degraded_reason: 'providers_failed',
         events: [],
         local_analysis: {
@@ -320,16 +320,10 @@ describe('MailViewer', () => {
       });
     await render({ mail: message('preserve-analysis') });
 
-    await act(async () => {
-      action('Smart analysis').click();
-      await Promise.resolve();
-    });
+    await runSmartAnalysis();
     expect(container.textContent).toContain('Ada Lovelace');
 
-    await act(async () => {
-      action('Smart analysis').click();
-      await Promise.resolve();
-    });
+    await runSmartAnalysis();
 
     expect(container.textContent).toContain('Ada Lovelace');
     expect(container.textContent).not.toContain('fixture: timeout');
@@ -378,17 +372,11 @@ describe('MailViewer', () => {
       });
     await render({ mail: message('analysis-recovery') });
 
-    await act(async () => {
-      action('Smart analysis').click();
-      await Promise.resolve();
-    });
+    await runSmartAnalysis();
     expect(container.querySelector('[data-mail-analysis-status="results"]'))
       .not.toBeNull();
 
-    await act(async () => {
-      action('Smart analysis').click();
-      await Promise.resolve();
-    });
+    await runSmartAnalysis();
 
     expect(container.querySelector('[data-mail-analysis-status="results"]'))
       .not.toBeNull();
@@ -409,10 +397,7 @@ describe('MailViewer', () => {
     });
     await render({ mail: message('local-analysis-failure') });
 
-    await act(async () => {
-      action('Smart analysis').click();
-      await Promise.resolve();
-    });
+    await runSmartAnalysis();
 
     expect(container.querySelector('[data-mail-analysis-status="internal_error"]')).not.toBeNull();
     expect(container.textContent).toContain('Message body');

@@ -8,6 +8,7 @@ import { isKnownSocialNetwork } from './network/social/socialNetworkModel';
 import type { SocialPost } from '../../../shared/api/social';
 
 export interface SocialColumnProps {
+    readonly emptyMessage?: ReactNode;
     readonly icon?: ReactNode;
     readonly network: string;
     readonly onDelete?: () => void;
@@ -17,6 +18,7 @@ export interface SocialColumnProps {
 }
 
 const Column = ({
+    emptyMessage,
     title,
     icon,
     network,
@@ -29,7 +31,7 @@ const Column = ({
         ? <SocialNetworkIcon network={network} size={22} />
         : <span className="text-xl">{icon}</span>;
     return (
-        <div className="glass-card flex h-full min-w-[calc(100vw-3rem)] max-w-[400px] shrink-0 flex-col overflow-hidden rounded-xl shadow-lg sm:min-w-[360px]">
+        <div className="flex h-full min-w-[calc(100vw-3rem)] max-w-[400px] shrink-0 flex-col overflow-hidden rounded-xl border border-[var(--border-primary)] bg-[var(--bg-primary)] sm:min-w-[360px]">
             <div className="p-4 border-b border-[var(--border-primary)] font-semibold text-[var(--text-primary)] flex justify-between items-center bg-[var(--bg-secondary)]/50 backdrop-blur-md relative z-10">
                 <div className="flex items-center gap-3">
                     {streamIcon}
@@ -64,15 +66,10 @@ const Column = ({
                     posts.map((post) => (
                         <PostCard key={post.id} post={post} />
                     ))
-                ) : (
-                    <div className="flex flex-col items-center justify-center text-[var(--text-secondary)] mt-20 gap-2">
-                        <div className="w-12 h-12 rounded-full bg-[var(--bg-secondary)] flex items-center justify-center mb-2">
-                            {isKnownSocialNetwork(network)
-                                ? <SocialNetworkIcon network={network} size={26} />
-                                : <span className="text-2xl opacity-50">{icon}</span>}
-                        </div>
-                        <p>{t('social.column_empty', "No recent posts")}</p>
-                    </div>
+                ) : emptyMessage !== null && (
+                    <p className="py-6 text-center text-sm text-[var(--text-secondary)]">
+                        {emptyMessage ?? t('social.column_empty', 'No recent posts')}
+                    </p>
                 )}
             </div>
         </div>

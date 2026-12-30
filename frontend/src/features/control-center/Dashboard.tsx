@@ -17,6 +17,7 @@ import {ToolsDialog} from './dashboard/ToolsDialog';
 import {AddMemberDialog} from './dashboard/AddMemberDialog';
 import {PermissionsDialog} from './dashboard/PermissionsDialog';
 import {ConfirmationDialogs} from './dashboard/ConfirmationDialogs';
+import './Dashboard.css';
 
 export default function Dashboard() {
 const state = useDashboard();
@@ -24,16 +25,16 @@ useDashboardKeyboard(state);
 const {t, automationsEnabled, isAdmin, scrollContainerRef, selectedControlTab, setSelectedControlTab, gnosiMode, language} = state;
     return (
         <div className="h-full bg-[var(--bg-primary)] overflow-hidden flex flex-col">
-            <AppHeader icon={Gauge} title={t('dashboard.control_center', 'Control Center')}>
+            <AppHeader inlineActions icon={Gauge} title={t('dashboard.control_center', 'Control Center')}>
                 <div className="flex items-center gap-2">
                     <a
                         href={releaseNotesUrl(language, APP_VERSION)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-tertiary)] px-2 py-1 text-[10px] font-bold uppercase tracking-widest text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+                        className="inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-primary)] bg-[var(--bg-tertiary)] px-2 py-1 text-[10px] font-bold uppercase tracking-widest text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
                         aria-label={t('release_notes.open_aria', { version: APP_VERSION })}
                     >
-                        <Sparkles size={12} aria-hidden="true" />
+                        <Sparkles className="hidden sm:block" size={12} aria-hidden="true" />
                         v{APP_VERSION}
                     </a>
                 </div>
@@ -47,7 +48,7 @@ const {t, automationsEnabled, isAdmin, scrollContainerRef, selectedControlTab, s
                 <div className="w-full max-w-7xl mx-auto p-6 md:p-8 animate-in fade-in duration-300">
                     <div className="w-full">
             {/* Control Center Tabs */}
-            {(automationsEnabled || state.aiEnabled || (isAdmin && gnosiMode === 'org')) && <div>
+            {(automationsEnabled || state.aiEnabled || (isAdmin && gnosiMode === 'org')) && <div className="control-center-content">
                 <SettingsSectionTabs
                     ariaLabel={t('dashboard.control_center')}
                     activeId={selectedControlTab}

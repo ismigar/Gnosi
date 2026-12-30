@@ -40,8 +40,8 @@ return <>{isPermissionsModalOpen && selectedMember && (
                                             }}
                                             className={`p-3 rounded-xl border text-left transition-all ${
                                                 selectedMember.role === role.id
-                                                    ? 'bg-blue-500/10 border-blue-500/30 text-blue-400'
-                                                    : 'bg-[var(--bg-tertiary)] border-[var(--border-primary)] text-[var(--text-secondary)] hover:border-blue-500/20'
+                                                    ? 'bg-[var(--gnosi-action-bg)]/10 border-[var(--gnosi-primary)]/30 text-[var(--gnosi-link)]'
+                                                    : 'bg-[var(--bg-tertiary)] border-[var(--border-primary)] text-[var(--text-secondary)] hover:border-[var(--gnosi-primary)]/20'
                                             }`}
                                         >
                                             <div className="font-bold text-sm uppercase">{role.label}</div>
@@ -80,8 +80,8 @@ return <>{isPermissionsModalOpen && selectedMember && (
                                                 }}
                                                 className={`flex items-center gap-3 p-3 rounded-xl border transition-all text-left ${
                                                     hasCap
-                                                        ? 'bg-blue-500/10 border-blue-500/30 text-blue-400'
-                                                        : 'bg-[var(--bg-tertiary)] border-[var(--border-primary)] text-[var(--text-secondary)] hover:border-blue-500/20'
+                                                        ? 'bg-[var(--gnosi-action-bg)]/10 border-[var(--gnosi-primary)]/30 text-[var(--gnosi-link)]'
+                                                        : 'bg-[var(--bg-tertiary)] border-[var(--border-primary)] text-[var(--text-secondary)] hover:border-[var(--gnosi-primary)]/20'
                                                 }`}
                                             >
                                                 {cap.icon}
@@ -108,7 +108,7 @@ return <>{isPermissionsModalOpen && selectedMember && (
                                             return (
                                                 <div key={v.id} className="flex items-center justify-between p-3 bg-[var(--bg-tertiary)] border border-[var(--border-primary)] rounded-xl hover:border-[var(--border-primary)] transition-colors">
                                                     <div className="flex items-center gap-3">
-                                                        <Layers size={16} className="text-blue-400/50" />
+                                                        <Layers size={16} className="text-[var(--gnosi-link)]/50" />
                                                         <span className="text-sm font-medium text-[var(--text-primary)]">{v.name}</span>
                                                     </div>
                                                     <button
@@ -137,7 +137,7 @@ return <>{isPermissionsModalOpen && selectedMember && (
                                 </button>
                                 <button
                                     onClick={() => { void handleUpdatePermissions(selectedMember.user_id, selectedMember.permissions, selectedMember.role); }}
-                                    className="px-4 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition-all font-medium flex-1 shadow-lg shadow-blue-900/20"
+                                    className="px-4 py-3 bg-[var(--gnosi-action-bg)] hover:brightness-95 text-white rounded-xl transition-all font-medium flex-1 shadow-lg shadow-blue-900/20"
                                 >
                                     {t('common.save_changes')}
                                 </button>

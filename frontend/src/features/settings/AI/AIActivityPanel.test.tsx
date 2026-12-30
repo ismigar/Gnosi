@@ -7,7 +7,7 @@ import { AIActivityPanel } from './AIActivityPanel';
 
 const mocks = vi.hoisted(() => ({
     runs: vi.fn(), reload: vi.fn(), refreshApprovals: vi.fn(), vault: 'first',
-    resources: { skills: [], tools: [], automations: [], approvals: [], jobs: [], auditEvents: [], resourceErrors: {}, error: '', loading: false },
+    resources: { skills: [], tools: [], automations: [], approvals: [] as { confirmation_id: string }[], jobs: [], auditEvents: [], resourceErrors: {}, error: '', loading: false },
 }));
 vi.mock('./useAIResources', () => ({ useAIResources: () => ({ ...mocks.resources, reload: mocks.reload, refreshApprovals: mocks.refreshApprovals }) }));
 vi.mock('../../../shared/hooks/useActiveVaultId', () => ({ useActiveVaultId: () => mocks.vault }));
@@ -25,7 +25,7 @@ function Route({ tab = 'history' }: { readonly tab?: string }) {
 }
 beforeEach(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-    mocks.vault = 'first'; mocks.resources.error = ''; mocks.resources.resourceErrors = {};
+    mocks.vault = 'first'; mocks.resources.error = ''; mocks.resources.resourceErrors = {}; mocks.resources.approvals = [];
     mocks.runs.mockReset(); mocks.refreshApprovals.mockReset();
     mocks.runs.mockResolvedValue({ runs: [{ id: 'run', automation_id: 'auto', automation_name: 'Morning briefing', agent_id: 'brain', skill_id: 'brief', status: 'completed', started_at: 1789804800, finished_at: 1789804802, ai_calls: 1, confirmation_count: 0, result_text: 'Useful final result' }], total: 1, offset: 0 });
     container = document.createElement('div'); document.body.append(container); root = createRoot(container);
@@ -34,6 +34,20 @@ afterEach(async () => { await act(async () => { await Promise.resolve(); root.un
 async function mount(tab = 'history') { await act(async () => { await Promise.resolve(); root.render(<MemoryRouter><Route tab={tab} /></MemoryRouter>); }); }
 
 describe('Unified AI activity', () => {
+    it('switches the schedule origin while retaining a direct link to pending approvals', async () => {
+        mocks.resources.approvals = [{ confirmation_id: 'pending' }];
+        await mount('schedulers');
+        const origin = container.querySelector<HTMLSelectElement>('.activity-origin select');
+        if (!origin) throw new Error('Schedule origin missing');
+        expect(origin.value).toBe('personal');
+        await act(async () => { origin.value = 'system'; origin.dispatchEvent(new Event('change', { bubbles: true })); await Promise.resolve(); });
+        expect(container.querySelector('output')?.textContent).toBe('?tab=schedulers&kind=system');
+        const approval = [...container.querySelectorAll('button')].find(item => item.textContent === 'activity.approvals (1)');
+        if (!approval) throw new Error('Approval alert missing');
+        await act(async () => { approval.click(); await Promise.resolve(); });
+        expect(container.querySelector('output')?.textContent).toBe('?tab=approvals');
+    });
+
     it('uses the accessible app switch to reveal internal runs', async () => {
         await mount();
         const toggle = container.querySelector<HTMLElement>('[role="switch"][aria-label="activity.internal_activity"]');
