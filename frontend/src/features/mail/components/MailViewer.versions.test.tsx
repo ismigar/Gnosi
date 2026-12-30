@@ -116,7 +116,7 @@ describe('MailViewer current bodies and changing conversation headers', () => {
     expect(mocks.fetchMessage).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['alias', 'wrong thread', 'different account', 'duplicate'])(
+  it.each(['alias', 'sparse', 'stale', 'wrong thread', 'different account', 'duplicate'])(
     'keeps a second message open only for a unique matching mailbox alias (%s)', async kind => {
       const thread = deferred<Awaited<ReturnType<typeof mocks.fetchThread>>>();
       const group = { thread_id: '123', gm_thrid: '123' };
@@ -125,7 +125,9 @@ describe('MailViewer current bodies and changing conversation headers', () => {
       mocks.fetchThread.mockReturnValueOnce(thread.promise);
       mocks.fetchMessage.mockResolvedValueOnce({ ...selected, body_text: 'First body' })
         .mockResolvedValueOnce({ ...member, body_html: '<p>Second body</p>' });
-      await render({ mail: { ...selected, thread_messages: [selected, member] } });
+      const summary = { ...member, internet_message_id: kind === 'sparse' ? null
+        : kind === 'stale' ? 'obsolete@example.test' : member.internet_message_id };
+      await render({ mail: { ...selected, thread_messages: [selected, summary] } });
       for (const name of ['Second', 'First']) {
         const button = [...container.querySelectorAll('button')].find(item => item.textContent.includes(name));
         if (!button) throw new Error('Missing header for ' + name);
@@ -142,7 +144,7 @@ describe('MailViewer current bodies and changing conversation headers', () => {
       const extra = kind === 'duplicate' ? [{ ...other, id: 'imap_93', imap_uid: '93' }] : [];
       await settle(() => { thread.resolve({ messages: [...extra, other, first] }); });
       expect(container.textContent).toContain('Updated');
-      if (kind === 'alias') {
+      if (kind === 'alias' || kind === 'sparse' || kind === 'stale') {
         expect(container.querySelector('iframe')).toBe(frame);
         expect(container.textContent).not.toContain('First body');
       } else {

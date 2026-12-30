@@ -168,7 +168,8 @@
   height: 100%;
   overflow: hidden;
   border-inline-end: 1px solid var(--border-primary);
-  transition: width 0.22s ease, background-color 0.2s ease;
+  /* Give the message its final width before the first iframe layout. */
+  transition: background-color 0.2s ease;
 }
 
 .mail-workspace__list--with-detail {
@@ -188,7 +189,6 @@
   background: var(--bg-primary);
   box-shadow: -4px 0 15px -3px rgba(0, 0, 0, 0.05);
   transform: translateX(100%);
-  transition: opacity 0.22s ease, transform 0.22s ease;
 }
 
 .mail-workspace__detail--active {

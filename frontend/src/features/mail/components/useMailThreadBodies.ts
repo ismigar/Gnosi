@@ -60,7 +60,10 @@ function threadKeys({ messages, selectedMail, mailData, accountEmail }: Input, d
     const incoming = uniqueVersions(messages);
     const originals = uniqueVersions(local.map(row => {
       const entry = data[identity(row)];
-      if (mailContentVersion(row) || !entry || !canUseMailBody(row, entry.data, entry.requestedVersion, accountEmail)) return row;
+      // A validated detail supersedes the summary used to fetch it, even
+      // when the original Message-ID was present but out of date.
+      if (!entry || !mailContentVersion(entry.data)
+        || !canUseMailBody(row, entry.data, entry.requestedVersion, accountEmail)) return row;
       return { ...row, internet_message_id: entry.data.internet_message_id };
     }));
     for (const [version, row] of incoming) {
