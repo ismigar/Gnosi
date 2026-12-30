@@ -62,7 +62,7 @@ describe('MailBody', () => {
     expect(iframe?.srcdoc).toContain('loading="eager"');
   });
 
-  it('promotes script-dependent deferred images and appends the theme override', async () => {
+  it('promotes script-dependent deferred images without overriding the sender canvas', async () => {
     act(() => {
       root.render(<MailBody bodyHtml={'<style>body{background:#000}</style><img data-src="https://images.example.test/logo.png">'} />);
     });
@@ -70,9 +70,9 @@ describe('MailBody', () => {
     const source = container.querySelector('iframe')?.srcdoc || '';
     expect(source).toContain('src="https://images.example.test/logo.png"');
     expect(source).toContain('data-gnosi-remote-image="pending"');
-    expect(source).toContain('background: #fff !important');
-    expect(source.lastIndexOf('background: #fff !important'))
-      .toBeGreaterThan(source.indexOf('body{background:#000}'));
+    expect(source).not.toContain('background: #fff !important');
+    expect(source.indexOf('background: #fff;'))
+      .toBeLessThan(source.indexOf('body{background:#000}'));
   });
 
   it('follows the app theme in an open message and respects stored overrides', async () => {
@@ -119,11 +119,10 @@ describe('MailBody', () => {
     await settleIframe();
     const darkSource = container.querySelector('iframe')?.srcdoc || '';
     expect(darkSource).toContain('background: #1a1a1a');
-    expect(darkSource).toContain('.gnosi-remote-image-alt');
-    expect(darkSource).toContain('color: #e2e8f0');
+    expect(darkSource).toContain('color: #e6e6e6');
   });
 
-  it('applies the selected palette to nested sender surfaces and text', async () => {
+  it('keeps a styled HTML fragment on the sender canvas with a dark reader preference', async () => {
     writeStorage(MAIL_DARK_BODY_KEY, '1');
     act(() => {
       root.render(<MailBody bodyHtml={'<div style="background:#fff;color:#000"><h2>Nested content</h2></div>'} />);
@@ -135,10 +134,9 @@ describe('MailBody', () => {
     const theme = document.querySelector<HTMLStyleElement>(
       'style[data-gnosi-mail-theme="true"]',
     );
-    expect(source).toContain('data-gnosi-mail-theme="dark"');
-    expect(theme?.textContent).toContain('body :where(');
-    expect(theme?.textContent).toContain('background-color: transparent !important');
-    expect(theme?.textContent).toContain('color: inherit !important');
+    expect(source).toContain('data-gnosi-mail-theme="light"');
+    expect(document.querySelector('div')?.style.backgroundColor).toBe('rgb(255, 255, 255)');
+    expect(theme?.textContent).not.toContain('background-color: transparent !important');
   });
 
   it('keeps the remote-image fallback readable in the light canvas', async () => {

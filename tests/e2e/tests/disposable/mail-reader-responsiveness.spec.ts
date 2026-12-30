@@ -121,6 +121,9 @@ test('reader reuses a Gmail body, preserves its scope, retries failures and canc
       if (id === selected.id) return route.fulfill({ json: {
         ...selected, thread_id: 'gmail-thread', gm_thrid: '123', internet_message_id: '<synthetic-delivery@example.test>',
         body_html: [
+          '<style>body { margin:24px 0; background:#e9e9ee; color:#232326 } .paper { background:#fdf3ed }</style>',
+          '<div class="paper">Newsletter paper</div>',
+          '<img width="650" height="240" alt="Unavailable logo" src="missing.gif">',
           '<style>.copy { color: #111 !important } .intro { background: white !important }</style>',
           '<p class="copy">Synthetic Gmail body stays available</p>',
           '<p class="intro"><strong style="color:black!important">Details</strong></p>',
@@ -138,14 +141,18 @@ test('reader reuses a Gmail body, preserves its scope, retries failures and canc
           '<img width="640" alt="Percentage" src="cid:logo" style="max-width:120%">',
           '<img width="640" alt="Calculated" src="cid:logo" style="max-width:calc(640px - 8px)">',
           '<img width="640" alt="Variable" src="cid:logo" class="variable" style="--limit:640px"></div>',
-          '<a href="https://example.test/visit" style="background:white">Visit</a>',
+          '<style>.banner { background-color: #163688 !important }</style>',
+          '<div class="banner">Banner</div>',
+          '<a href="https://example.test/bright" style="background:#ffc800;color:white">Bright</a>',
+          '<div style="background:#d52027"><a href="https://example.test/watch" style="color:white;text-decoration:none"><strong>Watch video</strong></a></div>',
+          '<a href="https://example.test/visit" style="background:white">Visit ↗</a>',
         ].join(''),
         attachments: [{ attachment_id: 'part', filename: 'synthetic.txt', content_type: 'text/plain', size: 12 }],
       } });
       if (id === unavailable.id) {
         unavailableReads += 1;
         if (unavailableReads === 1) return route.fulfill({ status: 503, json: { detail: 'Synthetic unavailable body' } });
-        return route.fulfill({ json: { ...unavailable, body_text: 'Synthetic message recovered after retry', attachments: [] } });
+        return route.fulfill({ json: { ...unavailable, body_text: 'Synthetic message recovered after retry https://example.test/plain ↗', attachments: [] } });
       }
       if (id === slow.id) {
         await slowBodyGate;
@@ -197,15 +204,38 @@ test('reader reuses a Gmail body, preserves its scope, retries failures and canc
     await expect(frame).not.toHaveAttribute('data-gnosi-tooltip', /.+/);
     await expect(page.getByRole('tooltip').filter({ hasText: 'mail-body' })).toBeHidden();
     const message = viewer.frameLocator('iframe');
-    await expect(message.locator('body')).toHaveCSS('background-color', 'rgb(26, 26, 26)');
-    await expect(message.locator('.copy')).toHaveCSS('color', 'rgb(230, 230, 230)');
-    await expect(message.locator('strong')).toHaveCSS('color', 'rgb(230, 230, 230)');
-    await expect(message.locator('.intro')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    await expect(message.locator('td')).toHaveCSS('background-image', 'none');
+    const checkCanvas = async () => {
+      await expect.poll(() => frame.evaluate((node: HTMLIFrameElement) =>
+        (node.contentDocument?.documentElement.scrollHeight ?? Infinity) - node.clientHeight,
+      )).toBeLessThanOrEqual(1);
+      await expect(message.locator('body')).toHaveCSS('background-color', 'rgb(233, 233, 238)');
+      await expect(message.locator('.paper')).toHaveCSS('background-color', 'rgb(253, 243, 237)');
+      await expect(message.locator('.paper')).toHaveCSS('color', 'rgb(35, 35, 38)');
+      const missing = message.locator('.gnosi-remote-image-fallback');
+      await expect(missing).toHaveAccessibleName(/Unavailable logo/);
+      await expect(missing).toHaveCSS('width', '18px');
+      await expect(missing).toHaveCSS('height', '18px');
+    };
+    await checkCanvas();
+    await expect(message.locator('.copy')).toHaveCSS('color', 'rgb(17, 17, 17)');
+    const videoLink = message.locator('a[href="https://example.test/watch"]');
+    expect(await videoLink.evaluate(link => getComputedStyle(link, '::after').content)).not.toContain('↗');
+    await expect(message.getByText('Watch video')).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(videoLink.locator('..')).toHaveCSS('background-color', 'rgb(213, 32, 39)');
+    await expect(message.locator('.banner')).toHaveCSS('background-color', 'rgb(22, 54, 136)');
+    await expect(message.getByText('Bright')).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(message.getByText('Bright')).toHaveCSS('background-color', 'rgb(255, 200, 0)');
+    await expect(message.locator('.intro strong')).toHaveCSS('color', 'rgb(0, 0, 0)');
+    await expect(message.locator('.intro')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(message.locator('td')).toHaveCSS('background-image', /linear-gradient/);
     await expectNewsletterLayout(message);
-    await expect(message.locator('a')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(message.locator('a').last()).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await page.screenshot({ path: testInfo.outputPath('newsletter-dark.png') });
     await page.emulateMedia({ colorScheme: 'light' });
-    await expect(message.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await checkCanvas();
+    await expect(message.getByText('Visit ↗')).toHaveCSS('color', 'rgb(0, 107, 96)');
+    expect(await videoLink.evaluate(link => getComputedStyle(link, '::after').content)).not.toContain('↗');
+    await expect(message.getByText('Watch video')).toHaveCSS('color', 'rgb(255, 255, 255)');
     await expect(message.locator('.copy')).toHaveCSS('color', 'rgb(17, 17, 17)');
     await expect(message.locator('td')).toHaveCSS('background-image', /linear-gradient/);
     await expectNewsletterLayout(message);
@@ -231,7 +261,9 @@ test('reader reuses a Gmail body, preserves its scope, retries failures and canc
     await expect(viewer.locator('[data-mail-body-loading]')).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath('reader-body-retry.png') });
     await failure.getByRole('button', { name: 'Try again', exact: true }).click();
-    await expect(viewer).toContainText('Synthetic message recovered after retry');
+    await expect(viewer).toContainText('Synthetic message recovered after retry https://example.test/plain ↗');
+    const plainLink = viewer.locator('a[href="https://example.test/plain"]');
+    expect(await plainLink.evaluate(link => getComputedStyle(link, '::after').content)).not.toContain('↗');
     await expect(failure).toHaveCount(0);
     expect(unavailableReads).toBe(2);
 

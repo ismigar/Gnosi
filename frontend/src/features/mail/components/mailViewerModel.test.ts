@@ -235,9 +235,14 @@ describe('mailViewerModel', () => {
     const offeredFallback = document.querySelector<HTMLElement>(
       '[data-gnosi-remote-image="recovery-offered"]',
     );
-    expect(offeredFallback?.style.inlineSize).toBe('320px');
-    expect(offeredFallback?.style.blockSize).toBe('180px');
-    expect(offeredFallback?.textContent).toContain('Quarterly chart');
+    expect(offeredFallback?.style.inlineSize).toBe('');
+    expect(offeredFallback?.style.blockSize).toBe('');
+    expect(offeredFallback?.getAttribute('title')).toContain('Quarterly chart');
+    const toggle = offeredFallback?.querySelector<HTMLButtonElement>('.gnosi-remote-image-icon');
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    toggle?.click();
+    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+    expect(recoverSource).not.toHaveBeenCalled();
     document.querySelector<HTMLButtonElement>('.gnosi-remote-image-open-original')
       ?.click();
     expect(openOriginalSource).toHaveBeenCalledWith('remote-image-1');
@@ -255,9 +260,9 @@ describe('mailViewerModel', () => {
     expect(fallback?.getAttribute('role')).toBe('group');
     expect(fallback?.getAttribute('aria-label'))
       .toBe('Quarterly chart — Remote image unavailable');
-    expect(fallback?.textContent).toContain('Quarterly chart');
-    expect((fallback as HTMLElement | null)?.style.inlineSize).toBe('320px');
-    expect((fallback as HTMLElement | null)?.style.blockSize).toBe('180px');
+    expect(fallback?.getAttribute('title')).toContain('Quarterly chart');
+    expect((fallback as HTMLElement | null)?.style.inlineSize).toBe('');
+    expect((fallback as HTMLElement | null)?.style.blockSize).toBe('');
     expect(document.querySelector('img')).toBeNull();
     expect(releaseRecoveredSource).toHaveBeenCalledWith('blob:recovered-image');
     cleanup();
@@ -292,12 +297,12 @@ describe('mailViewerModel', () => {
       expect(document.querySelector('[data-gnosi-remote-image="unavailable"]'))
         .not.toBeNull();
     });
-    expect(document.body.textContent).toContain('The safe request timed out');
+    expect(document.querySelector('.gnosi-remote-image-icon')?.getAttribute('aria-label')).toContain('The safe request timed out');
     expect(document.querySelector('[data-gnosi-remote-image-reason="timeout"]'))
       .not.toBeNull();
-    expect(document.body.textContent).toContain('Remote chart');
+    expect(document.querySelector('.gnosi-remote-image-fallback')?.getAttribute('title')).toContain('Remote chart');
     expect(document.body.textContent).not.toContain('images.example.test');
-    const retryButton = document.querySelector<HTMLButtonElement>('button');
+    const retryButton = document.querySelector<HTMLButtonElement>('.gnosi-remote-image-recover');
     expect(retryButton?.textContent).toBe('Try again');
     retryButton?.click();
     await vi.waitFor(() => {
@@ -358,9 +363,9 @@ describe('mailViewerModel', () => {
       '[data-gnosi-remote-image="unavailable"]',
     );
     expect(document.querySelector('img')).toBeNull();
-    expect(fallback?.textContent).toContain('Inline logo');
-    expect(fallback?.style.inlineSize).toBe('120px');
-    expect(fallback?.style.blockSize).toBe('80px');
+    expect(fallback?.getAttribute('title')).toContain('Inline logo');
+    expect(fallback?.style.inlineSize).toBe('');
+    expect(fallback?.style.blockSize).toBe('');
   });
 
   it('keeps an inline image that completed before recovery monitoring began', () => {
@@ -414,9 +419,9 @@ describe('mailViewerModel', () => {
     expect(fallback?.getAttribute('role')).toBe('img');
     expect(fallback?.getAttribute('aria-label'))
       .toBe('Private tracking image — Remote image unavailable');
-    expect(fallback?.textContent).toContain('Private tracking image');
-    expect(fallback?.style.inlineSize).toBe('240px');
-    expect(fallback?.style.blockSize).toBe('90px');
+    expect(fallback?.getAttribute('title')).toContain('Private tracking image');
+    expect(fallback?.style.inlineSize).toBe('');
+    expect(fallback?.style.blockSize).toBe('');
     expect(fallback?.querySelector('button')).toBeNull();
   });
 });

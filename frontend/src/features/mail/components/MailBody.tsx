@@ -56,6 +56,14 @@ function fitMailLayout(doc: Document): void {
 // Let the thread own vertical scrolling. Contain first/last paragraph margins
 // and floats so the body reports its full height independently of the frame.
 const MAIL_LAYOUT = `
+.gnosi-remote-image-fallback { display: inline-block !important; vertical-align: middle; line-height: 0; }
+.gnosi-remote-image-icon { display: inline-grid !important; place-items: center; vertical-align: middle; width: 18px !important; height: 18px !important; min-width: 0 !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 1px solid #8794a4; border-radius: 3px; background: #f5f6f8; color: #334155; font: 15px/1 sans-serif; }
+button.gnosi-remote-image-icon { cursor: pointer; }
+.gnosi-remote-image-actions[hidden] { display: none !important; }
+.gnosi-remote-image-actions:not([hidden]) { display: inline-flex; gap: 4px; flex-wrap: wrap; vertical-align: middle; }
+.gnosi-remote-image-action { padding: 4px 6px; border: 1px solid #94a3b8; border-radius: 4px; background: #fff; color: #334155; font: 12px/1.3 sans-serif; cursor: pointer; }
+/* Frame height is measured from the body box, excluding outer margins. */
+html, body { margin: 0 !important; }
 body { display: flow-root; overflow-wrap: anywhere; height: auto !important; min-height: 0 !important; }
 /* Use the reader leading for simple messages. Layout tables often set
    their own font sizes and rely on the font's natural line height. */
@@ -82,54 +90,41 @@ body { display: flow-root; overflow-wrap: anywhere; height: auto !important; min
 :where(table) { border-collapse: collapse; }
 body > :first-child { margin-top: 0; }
 body > :last-child { margin-bottom: 0; }
-a:is([href^="http://" i], [href^="https://" i], [href^="//"]) {
-  color: var(--mail-external-link) !important; text-decoration: underline; text-underline-offset: 3px;
+@layer {
+  :where(a) { color: #0066ff; }
+  a:is([href^="http://" i], [href^="https://" i], [href^="//"]) {
+    color: var(--mail-external-link); text-decoration: underline; text-underline-offset: 3px;
+  }
 }
-a:is([href^="http://" i], [href^="https://" i], [href^="//"]):not(:has(img))::after { content: "\\202f↗"; font-size: .8em; }
 `;
 
+// Keep the sender's canvas and palette intact. Defaults go before sender
+// rules, and the white backing belongs to the iframe, not to layout tables.
 const EMAIL_CSS_LIGHT = `
 ${MAIL_LAYOUT}
-:root { --mail-external-link: #006b60; }
-html, body { margin: 0 !important; padding: 0 !important; font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 14px; color: #111 !important; background: #fff !important; color-scheme: light; }
-body > :where(table, div, section, main) { background-color: transparent !important; }
-td, th { word-break: break-word; }
-pre, code { white-space: pre-wrap; word-break: break-word; }
-a { color: #0066ff; }
-* { box-sizing: border-box; }
-.gnosi-remote-image-fallback { display: inline-flex; min-height: 52px; min-width: 160px; max-width: 100%; flex-direction: column; gap: 8px; align-items: center; justify-content: center; padding: 12px; border: 1px dashed #aeb4bd; border-radius: 8px; color: #5f6670; background: #f5f6f8; font-size: 12px; text-align: center; }
-.gnosi-remote-image-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
-.gnosi-remote-image-action { appearance: none; border: 1px solid #94a3b8; border-radius: 7px; padding: 5px 9px; color: #334155; background: #fff; font: inherit; font-weight: 600; cursor: pointer; }
-.gnosi-remote-image-action:hover { border-color: #0066ff; color: #0066ff; }
-.gnosi-remote-image-action:disabled { cursor: wait; opacity: .65; }
-.gnosi-remote-image-alt { max-width: 320px; color: #334155; font-weight: 600; overflow-wrap: anywhere; }
-.gnosi-remote-image-detail { max-width: 320px; opacity: .8; }
-`;
-// In the first cascade layer, important reader colors take priority over
-// sender stylesheets without rewriting their layout or inverting images.
-const EMAIL_CSS_DARK = `
 @layer {
-${MAIL_LAYOUT}
-:root { --mail-external-link: #5eead4; }
-html, body { margin: 0 !important; padding: 0 !important; font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 14px; color: #e6e6e6 !important; background: #1a1a1a !important; color-scheme: dark; }
-body :where(address, article, aside, b, blockquote, center, cite, dd, del, div, dl, dt, em, figcaption, figure, font, footer, h1, h2, h3, h4, h5, h6, header, i, ins, li, main, mark, ol, p, s, section, small, span, strong, sub, sup, table, tbody, td, tfoot, th, thead, tr, u, ul) { background-color: transparent !important; background-image: none !important; color: inherit !important; }
-body, body * { -webkit-text-fill-color: currentColor !important; }
-td, th { word-break: break-word; color: inherit; }
-pre, code { white-space: pre-wrap; word-break: break-word; background: #2a2a2a !important; color: #e6e6e6 !important; }
-a { background-color: transparent !important; background-image: none !important; color: #93c5fd !important; }
-blockquote { color: #c0c0c0 !important; }
-hr { border-color: #444; }
-* { box-sizing: border-box; }
-.gnosi-remote-image-fallback { display: inline-flex; min-height: 52px; min-width: 160px; max-width: 100%; flex-direction: column; gap: 8px; align-items: center; justify-content: center; padding: 12px; border: 1px dashed #555d68; border-radius: 8px; color: #c0c6ce !important; background: #25282d !important; font-size: 12px; text-align: center; }
-.gnosi-remote-image-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
-.gnosi-remote-image-action { appearance: none; border: 1px solid #64748b; border-radius: 7px; padding: 5px 9px; color: #dbeafe; background: #1e293b; font: inherit; font-weight: 600; cursor: pointer; }
-.gnosi-remote-image-action:hover { border-color: #60a5fa; color: #bfdbfe; }
-.gnosi-remote-image-action:disabled { cursor: wait; opacity: .65; }
-.gnosi-remote-image-alt { max-width: 320px; color: #e2e8f0 !important; font-weight: 600; overflow-wrap: anywhere; }
-.gnosi-remote-image-detail { max-width: 320px; opacity: .8; }
+  :root { --mail-external-link: #006b60; color-scheme: light; background: #fff; color: #111; }
+  body { padding: 0; font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 14px; }
+  td, th { word-break: break-word; }
+  pre, code { white-space: pre-wrap; word-break: break-word; }
 }
+* { box-sizing: border-box; }
 `;
 
+// Plain correspondence sometimes arrives as an unstyled HTML fragment.
+// Only those fragments follow the reading theme.
+const EMAIL_CSS_DARK = `
+${MAIL_LAYOUT}
+:root { --mail-external-link: #5eead4; color-scheme: dark; }
+html, body { padding: 0; font: 14px -apple-system, BlinkMacSystemFont, sans-serif; color: #e6e6e6; background: #1a1a1a; }
+pre, code { white-space: pre-wrap; word-break: break-word; }
+blockquote { color: #c0c0c0; }
+* { box-sizing: border-box; }
+`;
+
+function hasMailDesign(html: string): boolean {
+  return /<(?:style|table|img|picture|font|header|footer|section|article|main|h[1-6]|hr|center|a)\b|\s(?:style|bgcolor|background|color|text|link|align)\s*=/i.test(html);
+}
 
 interface MailBodyProps {
   readonly imageCache?: MailImageCache;
@@ -176,7 +171,9 @@ export function MailBody({
   const { t } = useTranslation();
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [height, setHeight] = useState(200);
-  const [darkBody, setDarkBody] = useState(readMailDarkBody);
+  const [darkPreference, setDarkPreference] = useState(readMailDarkBody);
+  const designed = useMemo(() => hasMailDesign(bodyHtml ?? ''), [bodyHtml]);
+  const darkBody = darkPreference && !designed;
   const renderedBody = useMemo(() => {
     const remoteSources = new Map<string, string>();
     let remoteImageIndex = 0;
@@ -198,7 +195,7 @@ export function MailBody({
 
   useEffect(() => {
     if (!bodyHtml) return;
-    const update = (): void => { setDarkBody(readMailDarkBody()); };
+    const update = (): void => { setDarkPreference(readMailDarkBody()); };
     // Observe the effective app theme, including changes made by the OS.
     const theme = new MutationObserver(update);
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });

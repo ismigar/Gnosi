@@ -99,17 +99,6 @@ export function buildMailHtmlDocument(
   const document = new DOMParser().parseFromString(sanitizeMailHtml(html), 'text/html');
   normalizeMailQuotes(document.body, 'reader');
   if (options.theme) document.documentElement.dataset.gnosiMailTheme = options.theme;
-  if (options.theme === 'dark') {
-    // Sender inline !important declarations outrank the reader stylesheet.
-    // Only relax their priority on this isolated display copy.
-    for (const element of document.querySelectorAll<HTMLElement>('[style]')) {
-      for (const property of ['color', 'background-color', 'background-image', '-webkit-text-fill-color']) {
-        if (element.style.getPropertyPriority(property) === 'important') {
-          element.style.setProperty(property, element.style.getPropertyValue(property));
-        }
-      }
-    }
-  }
   document.querySelectorAll('base').forEach((element) => { element.remove(); });
   document.querySelectorAll('source').forEach((element) => {
     element.removeAttribute('src');
@@ -175,7 +164,7 @@ export function buildMailHtmlDocument(
       }
     } else if (SAFE_LOCAL_MAIL_IMAGE.test(finalSource)) {
       image.dataset.gnosiLocalImage = 'pending';
-    } else if (finalSource) {
+    } else {
       image.removeAttribute('src');
       image.dataset.gnosiRemoteImage = 'blocked';
     }
@@ -198,8 +187,7 @@ export function buildMailHtmlDocument(
   const theme = document.createElement('style');
   theme.dataset.gnosiMailTheme = 'true';
   theme.textContent = options.themeCss;
-  if (options.theme === 'dark') policy.after(theme);
-  else document.head.append(theme);
+  policy.after(theme);
   return `<!doctype html>${document.documentElement.outerHTML}`;
 }
 
@@ -222,7 +210,7 @@ export function linkPlainMailText(text: string): string {
   const escaped = escapeMailHtml(text).replace(/'/g, '&#39;');
   return escaped.replace(
     /(https?:\/\/[^\s<>"']+)/g,
-    '<a href="$1" target="_blank" rel="noopener noreferrer" class="gnosi-content-link" style="color:var(--gnosi-external-link);text-decoration:underline;text-underline-offset:3px">$1</a>',
+    '<a href="$1" target="_blank" rel="noopener noreferrer" style="color:var(--gnosi-external-link);text-decoration:underline;text-underline-offset:3px">$1</a>',
   );
 }
 
