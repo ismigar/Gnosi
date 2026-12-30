@@ -69,6 +69,7 @@ test('folder counts and app badges follow confirmed reads across selections and 
   await expect(folder('Inbox')).toContainText('2');
   await expect(folder('All mail')).toContainText('106');
   await expect(badge('mail')).toHaveText('2');
+  await expect.soft(badge('mail')).toHaveAttribute('aria-description', '2 unread');
   await page.screenshot({ path: testInfo.outputPath('before.png') });
   await list.getByText('First message', { exact: true }).click();
   await expect.poll(() => reads).toBe(1);
@@ -80,6 +81,7 @@ test('folder counts and app badges follow confirmed reads across selections and 
   await expect(folder('All mail')).toContainText('105');
   await expect(folder('Drafts')).toContainText('1');
   await expect(badge('mail')).toHaveText('1');
+  await expect.soft(badge('mail')).toHaveAttribute('aria-description', '1 unread');
   await page.locator('.mail-workspace__mailboxes').getByRole('button', { name: 'Compose' }).click();
   const subject = page.getByPlaceholder('No subject');
   await subject.fill('Synthetic draft');

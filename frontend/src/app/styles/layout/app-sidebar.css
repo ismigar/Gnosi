@@ -73,6 +73,11 @@
   text-decoration: none;
 }
 
+.app-sidebar__nav .app-sidebar__item,
+.app-quick-access .app-sidebar__item {
+  flex-shrink: 0;
+}
+
 .app-sidebar__badge {
   position: absolute;
   inset-block-start: -3px;

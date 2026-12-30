@@ -40,7 +40,7 @@ test('mail stays still during refresh and accepts shortcuts from the list and HT
     }
     if (row && path.endsWith('/' + row.id)) {
       details.push(row.id);
-      return reply({ ...row, body_html: '<p>Text of ' + row.subject + '</p><div style="height:1800px">More text</div>', attachments: [] });
+      return reply({ ...row, body_html: '<style>body { margin: 28px }</style><p>Text of ' + row.subject + '</p><div style="height:1800px">More text</div>', attachments: [] });
     }
     if (path.endsWith('/events')) return route.fulfill({ contentType: 'text/event-stream', body: 'event: ready\ndata: {}\n\n' });
     if (path.endsWith('/tags') || path.endsWith('/views')) return reply([]);
@@ -64,6 +64,7 @@ test('mail stays still during refresh and accepts shortcuts from the list and HT
   hold = true;
   await first.click();
   await expect(body.getByText('Text of First letter')).toBeVisible();
+  await expect.soft(body.locator('body')).toHaveCSS('margin-left', '0px');
   await expect.poll(() => typeof counts.finish).toBe('function');
   await page.screenshot({ path: testInfo.outputPath('reading.png') });
   expect.soft(await top()).toBe(initialTop);
