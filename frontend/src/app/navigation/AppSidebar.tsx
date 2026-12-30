@@ -74,6 +74,8 @@ interface GlobalSettingsModalProps {
 }
 
 
+const StartupData = lazy(() => import('./sidebar/StartupData'));
+
 const SIDEBAR_SETTINGS_ID = 'app-sidebar';
 
 function getInitialSettingsRequest(): { readonly open: boolean; readonly tab: string } {
@@ -317,6 +319,7 @@ export function AppSidebar() {
                 data-gnosi-tooltip-placement="inline-end"
                 className={`app-sidebar ${mobileOpen ? 'app-sidebar--open' : ''}`}
             >
+                <Suspense fallback={null}><StartupData items={visibleNavItems} /></Suspense>
                 <div className="app-sidebar__header">
                     {/* Logo */}
                     <div className="app-sidebar__logo-wrapper">

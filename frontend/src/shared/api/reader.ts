@@ -55,9 +55,9 @@ export interface ReaderInventoryQuery {
 }
 
 
-export async function fetchReaderSources(): Promise<ReaderSource[]> {
+export async function fetchReaderSources(signal?: AbortSignal, context?: RequestContext): Promise<ReaderSource[]> {
   return unwrapApiResult<ReaderSource[], unknown>(
-    await apiClient.GET('/api/reader/sources'),
+    await apiClient.GET('/api/reader/sources', { signal, headers: requestContextHeaders(context) }),
   );
 }
 
@@ -136,9 +136,12 @@ export async function syncNewsletterAccount(): Promise<NewsletterSyncResult> {
 
 export async function fetchReaderInventory(
   query: ReaderInventoryQuery = {},
+  signal?: AbortSignal,
+  context?: RequestContext,
 ): Promise<ReaderInventory> {
   return unwrapApiResult<ReaderInventory, unknown>(
     await apiClient.GET('/api/reader/inventory', {
+      signal, headers: requestContextHeaders(context),
       params: {
         query: {
           category: query.categories,

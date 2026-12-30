@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRequestContext } from '../hooks/useRequestContext';
+import { prepareQuery } from './prepareQuery';
 import type { RequestContext } from './request-context';
 
 import {
@@ -24,12 +25,12 @@ import {
 
 export const readerQueryKeys = {
   all: ['reader'] as const,
-  articles: (query: ReaderArticlesQuery) => ['reader', 'articles', query] as const,
-  inventory: (query: ReaderInventoryQuery) => ['reader', 'inventory', query] as const,
+  articles: (query: ReaderArticlesQuery, scope: RequestContext) => ['reader', 'articles', query, scope] as const,
+  inventory: (query: ReaderInventoryQuery, scope: RequestContext) => ['reader', 'inventory', query, scope] as const,
   newsletterAccount: ['reader', 'newsletter-account'] as const,
   podcastInfo: (context: RequestContext) => ['reader', 'podcast', 'info', context] as const,
   podcastStatus: (context: RequestContext) => ['reader', 'podcast', 'status', context] as const,
-  sources: ['reader', 'sources'] as const,
+  sources: (scope: RequestContext) => ['reader', 'sources', scope] as const,
 };
 
 
@@ -42,21 +43,34 @@ function queryUsesUnreadOnly(queryKey: readonly unknown[]): boolean {
 }
 
 
+export function prepareNews(scope: RequestContext, owner: AbortSignal) {
+  const articles = { includeContent: false, unreadOnly: false };
+  const inventory = { unreadOnly: true };
+  prepareQuery(scope, owner, readerQueryKeys.articles(articles, scope),
+    signal => fetchReaderArticles(articles, signal, scope));
+  prepareQuery(scope, owner, readerQueryKeys.inventory(inventory, scope),
+    signal => fetchReaderInventory(inventory, signal, scope));
+  prepareQuery(scope, owner, readerQueryKeys.sources(scope), signal => fetchReaderSources(signal, scope));
+}
+
+
 export function useReaderSources() {
+  const scope = useRequestContext();
   return useQuery({
-    queryFn: fetchReaderSources,
-    queryKey: readerQueryKeys.sources,
+    queryFn: ({ signal }) => fetchReaderSources(signal, scope),
+    queryKey: readerQueryKeys.sources(scope),
   });
 }
 
 
 export function useCreateReaderSource() {
+  const scope = useRequestContext();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: createReaderSource,
     onSuccess: async (source) => {
-      queryClient.setQueryData<ReaderSource[]>(readerQueryKeys.sources, (sources) =>
+      queryClient.setQueryData<ReaderSource[]>(readerQueryKeys.sources(scope), (sources) =>
         sources ? [...sources, source] : [source],
       );
       await queryClient.invalidateQueries({ queryKey: readerQueryKeys.all });
@@ -66,12 +80,13 @@ export function useCreateReaderSource() {
 
 
 export function useDeleteReaderSource() {
+  const scope = useRequestContext();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: deleteReaderSource,
     onSuccess: async (_result, sourceId) => {
-      queryClient.setQueryData<ReaderSource[]>(readerQueryKeys.sources, (sources) =>
+      queryClient.setQueryData<ReaderSource[]>(readerQueryKeys.sources(scope), (sources) =>
         sources?.filter((source) => source.id !== sourceId),
       );
       await queryClient.invalidateQueries({ queryKey: readerQueryKeys.all });
@@ -113,22 +128,25 @@ export function useUpdateNewsletterAccount() {
 
 
 export function useReaderArticles(query: ReaderArticlesQuery) {
+  const scope = useRequestContext();
   return useQuery({
-    queryFn: () => fetchReaderArticles(query),
-    queryKey: readerQueryKeys.articles(query),
+    queryFn: ({ signal }) => fetchReaderArticles(query, signal, scope),
+    queryKey: readerQueryKeys.articles(query, scope),
   });
 }
 
 
 export function useReaderInventory(query: ReaderInventoryQuery) {
+  const scope = useRequestContext();
   return useQuery({
-    queryFn: () => fetchReaderInventory(query),
-    queryKey: readerQueryKeys.inventory(query),
+    queryFn: ({ signal }) => fetchReaderInventory(query, signal, scope),
+    queryKey: readerQueryKeys.inventory(query, scope),
   });
 }
 
 
 export function useMarkReaderArticleRead() {
+  const scope = useRequestContext();
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -141,10 +159,10 @@ export function useMarkReaderArticleRead() {
     onMutate: async ({ articleId, read = true, sourceId }) => {
       await queryClient.cancelQueries({ queryKey: readerQueryKeys.all });
       const previousArticles = queryClient.getQueriesData<ReaderArticle[]>({
-        queryKey: ['reader', 'articles'],
+        queryKey: ['reader', 'articles', {}, scope],
       });
       const previousInventories = queryClient.getQueriesData<ReaderInventory>({
-        queryKey: ['reader', 'inventory'],
+        queryKey: ['reader', 'inventory', {}, scope],
       });
       for (const [queryKey, articles] of previousArticles) {
         queryClient.setQueryData<ReaderArticle[]>(

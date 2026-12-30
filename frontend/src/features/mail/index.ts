@@ -1,4 +1,5 @@
 import { lazy } from 'react';
+export { prepareInbox } from './startupInbox';
 
 export const loadMailReaderWindow = () => import('./page/MailReaderWindow');
 export const MailPage = lazy(() => import('./MailPage'));

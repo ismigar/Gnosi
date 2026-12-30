@@ -175,6 +175,16 @@ async function syntheticApi(
   if (pathname === '/api/vault/outgoing-links/synthetic-page') return json(route, []);
   if (pathname === '/api/vault/page-index/status') return json(route, { status: 'ready' });
   if (pathname === '/api/vault/page-index') return json(route, { pages: [SYNTHETIC_PAGE] });
+  if (['/api/reader/inventory', '/api/v1/vaults/synthetic/reader/inventory'].includes(pathname) && request.method() === 'GET') {
+    return json(route, { count: 0, unread_count: 0, read_count: 0, categories: [], feeds: [], record_fields: [] });
+  }
+  if (request.method() === 'GET') {
+    const endpoint = pathname.replace(/^\/api\/v1\/vaults\/synthetic\//, '/api/');
+    if (endpoint === '/api/reader/sources' || endpoint === '/api/reader/articles'
+      || endpoint === '/api/calendar/events' || endpoint === '/api/calendar/calendars') return json(route, []);
+    if (endpoint === '/api/config/graph') return json(route, { settings: {} });
+    if (endpoint === '/api/graph') return json(route, { nodes: [], edges: [], legend: { clusters: [], kinds: [] } });
+  }
   if (pathname === '/api/integrations') return json(route, []);
   if (
     pathname === '/api/calendar/accounts'

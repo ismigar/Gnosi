@@ -81,7 +81,8 @@ export function useMailReaderContent({ account, activeFolder, nearbyMail, warnin
   const cache = useRef(createMailContentCache());
   const shared = useContext(MailPreload);
   const [local] = useState(() => ({ ahead: createMailReadAhead(), imageCache: createMailImageCache() }));
-  const { ahead, imageCache } = shared ?? local;
+  const { ahead } = shared?.queue ?? local;
+  const { imageCache } = shared ?? local;
   const sharedQueue = Boolean(shared);
   const [selectedAttempt, setSelectedAttempt] = useState(0);
   const [thread, setThread] = useState<ThreadContent | null>(null);

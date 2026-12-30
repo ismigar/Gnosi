@@ -1,5 +1,6 @@
 import { fetchMailMessage } from '../../../shared/api/mail';
-import { currentRequestContext, type RequestContext } from '../../../shared/api/request-context';
+import { isCurrentScope } from '../../../shared/api/prepareQuery';
+import type { RequestContext } from '../../../shared/api/request-context';
 import { canUseMailBody, mailContentVersion, tryMailMessageIdentity } from '../mailIdentity';
 import type { MailViewerMessage } from './mailViewerTypes';
 
@@ -42,6 +43,7 @@ interface Slot {
 export function createMailReadAhead() {
   let slots = new Map<string, Slot>();
   let running = 0;
+  let owner: RequestContext | undefined;
   let warm: WarmImages | undefined;
   function cancel(slot: Slot) {
     slot.pending?.abort.abort();
@@ -56,6 +58,11 @@ export function createMailReadAhead() {
     pump();
   }
   function pump() {
+    if (!slots.size) return;
+    if (!owner || !isCurrentScope(owner)) {
+      clear();
+      return;
+    }
     for (const [key, slot] of slots) {
       if (running >= 3) return;
       if (slot.pending) continue;
@@ -86,12 +93,11 @@ export function createMailReadAhead() {
     }
   }
   function prepare(rows: readonly MailViewerMessage[], scope: RequestContext, images?: WarmImages) {
-    const current = currentRequestContext();
-    if (current.userId !== scope.userId || current.userEmail !== scope.userEmail
-      || current.vaultId !== scope.vaultId || current.workspaceId !== scope.workspaceId) {
+    if (!isCurrentScope(scope)) {
       clear();
       return;
     }
+    owner = scope;
     const updated = new Map<string, Slot>();
     for (const row of rows.slice(0, 15)) {
       const next = target(row);
@@ -114,7 +120,7 @@ export function createMailReadAhead() {
   function take(message: MailViewerMessage) {
     const key = target(message)?.key;
     const slot = key && slots.get(key);
-    if (!key || !slot) {
+    if (!key || !slot || !owner || !isCurrentScope(owner)) {
       // A jump outside the prepared range invalidates speculative requests.
       clear();
       return null;

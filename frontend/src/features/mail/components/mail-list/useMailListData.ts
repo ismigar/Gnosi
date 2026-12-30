@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -27,6 +28,7 @@ import {
   filterOutMailThread,
   mailListCacheKey,
 } from './mailListModel';
+import { MailPreload } from '../useMailPreload';
 import { observeMailRemovals, pendingRemovals } from '../../mailChanges';
 import { mailMessageIdentity } from '../../mailIdentity';
 import type { MailIdentityMessage } from '../../mailIdentity';
@@ -110,6 +112,7 @@ export function useMailListData({
   removedMail,
   searchQuery,
 }: UseMailListDataOptions) {
+  const claimInbox = useContext(MailPreload)?.queue.claim;
   const normalizedSearch = searchQuery.trim();
   const [search, setSearch] = useState(normalizedSearch);
   const enabledAccounts = useMemo(() => enabledMailAccounts(accounts), [accounts]);
@@ -243,20 +246,28 @@ export function useMailListData({
       setSyncing(settledCount < emails.length);
     };
 
+    const startup = !options.force && folder === 'INBOX' && !category && !search
+      ? claimInbox?.(emails, abortController.signal) : undefined;
     emails.forEach((email) => {
-      void fetchMailMessages(buildMailListQuery(
+      const fetchPage = () => fetchMailMessages(buildMailListQuery(
         email,
         folder,
         category,
         { force: options.force, search },
-      ), abortController.signal).then((result) => {
+      ), abortController.signal);
+      const pending = startup?.get(email);
+      const page = pending ? pending.then(result => {
+        abortController.signal.throwIfAborted();
+        return result ?? fetchPage();
+      }) : fetchPage();
+      void page.then((result) => {
         publishResult(email, result, Boolean(result.error));
       }).catch(() => {
         if (abortController.signal.aborted) return;
         publishResult(email, EMPTY_MAIL_MESSAGES, true);
       });
     });
-  }, [account, accountsLoading, cacheKey, category, emails, folder, search]);
+  }, [account, accountsLoading, cacheKey, category, claimInbox, emails, folder, search]);
 
   const hasMore = emails.some((email) => (
     !unavailableAccounts.has(email) && (Boolean(pageTokens[email])
