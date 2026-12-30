@@ -75,3 +75,20 @@ it('bounds image memory, expires bytes and drops them when the reader loses perm
   cache.clear();
   expect(cache.get('a')).toBeNull();
 });
+
+it('reuses the account-scoped Graph item ID even if the list omits internetMessageId', async () => {
+  const account = currentRequestContext();
+  const ahead = createMailReadAhead();
+  const graph = {
+    ...message, id: 'AAMk1', source: 'microsoft', imap_folder: null, imap_uid: null,
+    internet_message_id: null,
+  };
+  vi.mocked(fetchMailMessage).mockResolvedValue(graph);
+  ahead.prepare(graph, account);
+  await expect(ahead.take(graph)?.result).resolves.toEqual(graph);
+  ahead.prepare(graph, account);
+  expect(ahead.take({ ...graph, account: 'different@example.test' })).toBeNull();
+  vi.mocked(fetchMailMessage).mockResolvedValue({ ...graph, id: 'AAMk2' });
+  ahead.prepare(graph, account);
+  await expect(ahead.take(graph)?.result).resolves.toBeNull();
+});

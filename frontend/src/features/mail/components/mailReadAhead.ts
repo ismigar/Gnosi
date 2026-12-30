@@ -11,12 +11,14 @@ interface Pending {
 }
 
 // A single, short-lived body read. No read flag, conversation or image requests.
-// Require a versioned provider row. A UID by itself can be reused by the server.
+// IMAP UIDs can be reused, so require a matching Message-ID. Graph exposes
+// an account-scoped item ID even when its listing omits internetMessageId.
 function target(message: MailViewerMessage) {
   const identity = tryMailMessageIdentity(message);
   const version = mailContentVersion(message);
   const email = message.account || message.account_email;
-  if (!identity || !email || !version || message.is_spam || message.category?.toLowerCase() === 'spam'
+  if (!identity || !email || (message.source === 'imap' && !version)
+    || message.is_spam || message.category?.toLowerCase() === 'spam'
     || message.type !== 'Received'
     || (message.source !== 'imap' && message.source !== 'microsoft')) return null;
   return { key: JSON.stringify([identity, message.id, version]), email, version };
@@ -39,7 +41,7 @@ export function createMailReadAhead() {
     const result = fetchMailMessage(message.id, {
       email: next.email, folder: message.imap_folder || undefined,
     }, abort.signal).then(data => {
-      if (abort.signal.aborted || mailContentVersion(data) !== next.version
+      if (abort.signal.aborted || (next.version && mailContentVersion(data) !== next.version)
         || !canUseMailBody(message, data, next.version, next.email)) return null;
       return JSON.stringify(data).length <= 1024 * 1024 ? data : null;
     }).catch(() => null);
