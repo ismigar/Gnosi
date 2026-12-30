@@ -134,6 +134,23 @@ describe('mailViewerModel', () => {
     expect(doc.querySelector('p')?.textContent).toBe('A | B');
   });
 
+  it('keeps newsletter insets intact without dropping reply markers inside tables', () => {
+    const source = buildMailHtmlDocument(
+      '<table><tr><td><blockquote style="margin-left: 24px"><p>&nbsp;Editorial</p></blockquote>'
+      + '<blockquote type="cite">Reply</blockquote>'
+      + '<div class="gmail_quote"><blockquote>Gmail reply</blockquote></div>'
+      + '<blockquote>Thread<blockquote>Old reply</blockquote></blockquote></td></tr></table>',
+      { themeCss: '' },
+    );
+    const doc = new DOMParser().parseFromString(source, 'text/html');
+    const [inset, ...replies] = doc.querySelectorAll('blockquote');
+    expect(inset?.style.marginLeft).toBe('24px');
+    expect(inset?.style.borderLeft).toBe('');
+    expect(inset?.textContent).toBe('\u00a0Editorial');
+    expect(replies).toHaveLength(4);
+    for (const reply of replies) expect(reply.style.borderLeftWidth).toBe('3px');
+  });
+
   it('defers safe remote images, blocks unsafe sources and installs a restrictive CSP', () => {
     const source = buildMailHtmlDocument(
       '<base href="https://redirect.invalid/"><picture><source srcset="https://images.example.test/large.png"><img src="https://images.example.test/a.png" srcset="https://images.example.test/a-2x.png 2x"></picture><img src="https://user:secret@images.example.test/private.png">',

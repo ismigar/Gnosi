@@ -92,7 +92,7 @@ function alignQuotedParagraphs(quote: Element): void {
 }
 
 /** Outlook uses a header followed by siblings instead of a containing blockquote. */
-export function normalizeMailQuotes(root: ParentNode): void {
+export function normalizeMailQuotes(root: ParentNode, mode: 'editor' | 'reader' = 'editor'): void {
   for (const header of Array.from(root.querySelectorAll('p, div')).reverse()) {
     if (header.nextElementSibling?.tagName === 'HR' && upgradeHeader(header)) {
       wrapRemainder(header);
@@ -102,7 +102,13 @@ export function normalizeMailQuotes(root: ParentNode): void {
   }
   for (const quote of root.querySelectorAll('blockquote')) {
     const header = quote.firstElementChild;
-    if (header?.matches('p') && header.querySelector('strong ~ br ~ strong')) {
+    const hasHeader = header?.matches('p') && header.querySelector('strong ~ br ~ strong');
+    // A standalone blockquote in a layout cell is also used as an editorial
+    // inset. Preserve it in the reader unless it is part of a reply.
+    if (mode === 'reader' && !hasHeader && quote.closest('td, th')
+      && !quote.closest('blockquote[type="cite" i], blockquote[cite], .gmail_quote, .yahoo_quoted, blockquote blockquote')
+      && !quote.querySelector('blockquote')) continue;
+    if (hasHeader) {
       (header as HTMLParagraphElement).style.marginBottom = quoteHeaderGap;
     }
     let depth = 0;

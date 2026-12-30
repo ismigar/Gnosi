@@ -97,7 +97,7 @@ export function buildMailHtmlDocument(
   options: MailHtmlDocumentOptions,
 ): string {
   const document = new DOMParser().parseFromString(sanitizeMailHtml(html), 'text/html');
-  normalizeMailQuotes(document.body);
+  normalizeMailQuotes(document.body, 'reader');
   if (options.theme) document.documentElement.dataset.gnosiMailTheme = options.theme;
   if (options.theme === 'dark') {
     // Sender inline !important declarations outrank the reader stylesheet.

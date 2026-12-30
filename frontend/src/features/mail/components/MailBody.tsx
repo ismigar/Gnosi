@@ -20,21 +20,27 @@ import {
 import { installRemoteMailImageRecovery } from './mailRemoteImageRecovery';
 
 
-// A full-window newsletter section cannot size itself from the very frame
-// it is expanding. Keep its content in normal flow, including CSS in <style>.
-function releaseViewportHeights(doc: Document): void {
-  const release = (style: CSSStyleDeclaration): void => {
+// Keep the sender's layout responsive as the pane resizes, including rules
+// inside media queries. Never measure a fixed width into the document.
+function fitMailLayout(doc: Document): void {
+  const fit = (style: CSSStyleDeclaration): void => {
+    // Constrain fixed maxima to their container without enlarging small logos.
+    const maximum = style.maxWidth;
+    if (/^\d+(?:\.\d+)?[a-z]+$/i.test(maximum)) {
+      style.setProperty('max-width', `min(100%, ${maximum})`, style.getPropertyPriority('max-width'));
+    }
+    // A section cannot size itself from the very frame it is expanding.
     for (const name of ['height', 'min-height', 'block-size', 'min-block-size']) {
       if (/\d(?:[sld]?v(?:h|b|max|min))\b/i.test(style.getPropertyValue(name))) style.removeProperty(name);
     }
   };
   const walk = (rules: CSSRuleList): void => {
     for (const rule of Array.from(rules)) {
-      if ('style' in rule && 'selectorText' in rule) release((rule as CSSStyleRule).style);
+      if ('style' in rule && 'selectorText' in rule) fit((rule as CSSStyleRule).style);
       if ('cssRules' in rule) walk((rule as CSSGroupingRule).cssRules);
     }
   };
-  for (const node of doc.querySelectorAll<HTMLElement>('[style]')) release(node.style);
+  for (const node of doc.querySelectorAll<HTMLElement>('[style]')) fit(node.style);
   for (const sheet of Array.from(doc.styleSheets)) {
     if (!sheet.href) walk(sheet.cssRules);
   }
@@ -44,6 +50,12 @@ function releaseViewportHeights(doc: Document): void {
 // and floats so the body reports its full height independently of the frame.
 const MAIL_LAYOUT = `
 body { display: flow-root; overflow-wrap: anywhere; height: auto !important; min-height: 0 !important; }
+/* Use the reader leading for simple messages. Layout tables often set
+   their own font sizes and rely on the font's natural line height. */
+:where(body:not(:has(table))) { line-height: 1.6; }
+:where(img, table) { max-width: 100%; }
+:where(img) { height: auto !important; display: inline-block; }
+:where(table) { border-collapse: collapse; }
 body > :first-child { margin-top: 0; }
 body > :last-child { margin-bottom: 0; }
 a:is([href^="http://" i], [href^="https://" i], [href^="//"]) {
@@ -55,10 +67,8 @@ a:is([href^="http://" i], [href^="https://" i], [href^="//"]):not(:has(img))::af
 const EMAIL_CSS_LIGHT = `
 ${MAIL_LAYOUT}
 :root { --mail-external-link: #006b60; }
-html, body { margin: 0 !important; padding: 0 !important; font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 14px; line-height: 1.6; color: #111 !important; background: #fff !important; color-scheme: light; }
+html, body { margin: 0 !important; padding: 0 !important; font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 14px; color: #111 !important; background: #fff !important; color-scheme: light; }
 body > :where(table, div, section, main) { background-color: transparent !important; }
-img { max-width: 100% !important; height: auto !important; display: inline-block; }
-table { max-width: 100% !important; border-collapse: collapse; }
 td, th { word-break: break-word; }
 pre, code { white-space: pre-wrap; word-break: break-word; }
 a { color: #0066ff; }
@@ -77,15 +87,13 @@ const EMAIL_CSS_DARK = `
 @layer {
 ${MAIL_LAYOUT}
 :root { --mail-external-link: #5eead4; }
-html, body { margin: 0 !important; padding: 0 !important; font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 14px; line-height: 1.6; color: #e6e6e6 !important; background: #1a1a1a !important; color-scheme: dark; }
+html, body { margin: 0 !important; padding: 0 !important; font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 14px; color: #e6e6e6 !important; background: #1a1a1a !important; color-scheme: dark; }
 body :where(address, article, aside, b, blockquote, center, cite, dd, del, div, dl, dt, em, figcaption, figure, font, footer, h1, h2, h3, h4, h5, h6, header, i, ins, li, main, mark, ol, p, s, section, small, span, strong, sub, sup, table, tbody, td, tfoot, th, thead, tr, u, ul) { background-color: transparent !important; background-image: none !important; color: inherit !important; }
 body, body * { -webkit-text-fill-color: currentColor !important; }
-img { max-width: 100% !important; height: auto !important; display: inline-block; }
-table { max-width: 100% !important; border-collapse: collapse; }
 td, th { word-break: break-word; color: inherit; }
 pre, code { white-space: pre-wrap; word-break: break-word; background: #2a2a2a !important; color: #e6e6e6 !important; }
 a { background-color: transparent !important; background-image: none !important; color: #93c5fd !important; }
-blockquote { border-left: 3px solid #444; color: #c0c0c0 !important; }
+blockquote { color: #c0c0c0 !important; }
 hr { border-color: #444; }
 * { box-sizing: border-box; }
 .gnosi-remote-image-fallback { display: inline-flex; min-height: 52px; min-width: 160px; max-width: 100%; flex-direction: column; gap: 8px; align-items: center; justify-content: center; padding: 12px; border: 1px dashed #555d68; border-radius: 8px; color: #c0c6ce !important; background: #25282d !important; font-size: 12px; text-align: center; }
@@ -235,7 +243,7 @@ export function MailBody({
         if (observedBody !== document.body) {
           observer?.disconnect();
           observedBody = document.body;
-          releaseViewportHeights(document);
+          fitMailLayout(document);
           observer?.observe(iframe);
           for (const event of ['load', 'error', 'toggle'] as const) {
             recoveryCleanups.push(subscribeElementEvent(observedBody, event, measure, true));

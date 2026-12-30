@@ -1,9 +1,25 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type FrameLocator } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { integrationsDocumentRoute, mailApiPath } from '../../support/api-routes.ts';
 import { installDisposableNetwork, seedDisposableBrowser } from '../../support/disposable-web.ts';
+
+
+async function expectNewsletterLayout(message: FrameLocator) {
+  const logo = message.getByAltText('Synthetic logo');
+  const banner = message.getByAltText('Wide banner');
+  await expect(logo).toBeVisible();
+  await expect(banner).toBeVisible();
+  await expect(logo).toHaveCSS('width', '160px');
+  await expect(banner).toHaveCSS('width', '280px');
+  await expect(message.getByAltText('Small badge')).toHaveCSS('width', '80px');
+  await expect(message.locator('blockquote')).toHaveCSS('border-left-width', '0px');
+  await expect(message.locator('blockquote')).toHaveCSS('line-height', 'normal');
+  const bounds = await Promise.all([logo, banner].map(image => image.boundingBox()));
+  const centers = bounds.map(box => box && box.x + box.width / 2);
+  expect(centers[0]).toBe(centers[1]);
+}
 
 
 test('reader reuses a Gmail body, preserves its scope, retries failures and cancels stale selections', async ({ context, page }, testInfo) => {
@@ -102,9 +118,15 @@ test('reader reuses a Gmail body, preserves its scope, retries failures and canc
           '<style>.copy { color: #111 !important } .intro { background: white !important }</style>',
           '<p class="copy">Synthetic Gmail body stays available</p>',
           '<p class="intro"><strong style="color:black!important">Details</strong></p>',
-          '<table><tr><td style="background:linear-gradient(white,#eee)!important">Newsletter</td></tr></table>',
+          '<style>.fluid { width:100% !important } @media screen { .wide { max-width:640px } }</style>',
+          '<div style="width:280px">',
+          '<table align="center" cellpadding="0" style="width:100%;max-width:160px"><tr>',
+          '<td style="background:linear-gradient(white,#eee)!important">',
+          '<img class="fluid" alt="Synthetic logo" src="cid:logo">',
+          '<blockquote>Newsletter</blockquote></td></tr></table>',
+          '<img width="640" class="wide" alt="Wide banner" src="cid:logo">',
+          '<img class="fluid" style="max-width:80px" alt="Small badge" src="cid:logo"></div>',
           '<a href="https://example.test/visit" style="background:white">Visit</a>',
-          '<img alt="Synthetic logo" src="cid:logo">',
         ].join(''),
         attachments: [{ attachment_id: 'part', filename: 'synthetic.txt', content_type: 'text/plain', size: 12 }],
       } });
@@ -162,11 +184,13 @@ test('reader reuses a Gmail body, preserves its scope, retries failures and canc
     await expect(message.locator('strong')).toHaveCSS('color', 'rgb(230, 230, 230)');
     await expect(message.locator('.intro')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(message.locator('td')).toHaveCSS('background-image', 'none');
+    await expectNewsletterLayout(message);
     await expect(message.locator('a')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await page.emulateMedia({ colorScheme: 'light' });
     await expect(message.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     await expect(message.locator('.copy')).toHaveCSS('color', 'rgb(17, 17, 17)');
     await expect(message.locator('td')).toHaveCSS('background-image', /linear-gradient/);
+    await expectNewsletterLayout(message);
     expect(detailGets).toEqual([{ id: selected.id, folder: 'INBOX', email: account }]);
     expect(mutations).toEqual([{ pathname: `/api/mail/messages/${selected.id}/read`, folder: 'INBOX', email: account }]);
     await expect.poll(() => assetGets.length).toBeGreaterThan(0);
