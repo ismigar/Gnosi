@@ -16,12 +16,32 @@ import { cleanMailAddress } from './mailViewerModel';
 import type { MailViewerController } from './useMailViewerController';
 
 
+// Moving a mounted iframe to a different sibling position reloads its
+// document. Keep existing rows in their reading order, with fresh headers.
+// New replies keep their positions in the server's sequence.
+function readingOrder({ selectedMail, allThreadMessages, threadRowKey }: MailViewerController) {
+  const local = selectedMail?.thread_messages;
+  if (!local || local.length < 2 || allThreadMessages.length < 2 || local === allThreadMessages) {
+    return allThreadMessages;
+  }
+  const headers = new Map(allThreadMessages.map(row => [threadRowKey(row), row]));
+  const known = new Set(local.map(threadRowKey).filter(key => headers.has(key)));
+  if (known.size < 2 || headers.size !== allThreadMessages.length) return allThreadMessages;
+  const order = known.values();
+  return allThreadMessages.map(row => {
+    if (!known.has(threadRowKey(row))) return row;
+    const next = order.next();
+    return next.done ? row : headers.get(next.value) ?? row;
+  });
+}
+
+
 export function MailThread({ controller }: { readonly controller: MailViewerController }) {
   const { t } = controller;
   const reactionFor = useMailReactions();
   return (
     <div className="mail-thread space-y-2">
-      {controller.allThreadMessages.map((message) => {
+      {readingOrder(controller).map((message) => {
         const identity = mailMessageIdentity(message, controller.account?.email);
         const main = isSelectedMailBody(
           message,
